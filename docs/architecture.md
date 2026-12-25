@@ -355,7 +355,8 @@ requires docstrings with references on every definition and resolves every
 the oldest supported Python version does not have in the examples, tools and
 benchmarks.
 CI (`.github/workflows/ci.yml`) runs ruff, strict mypy, the test suite, and
-every example lab on Python 3.11-3.13. The test step runs
+every example lab on Python 3.11-3.13. A step also runs after a failed one, so
+that one run shows all failures. The test step runs
 `tools/ci_test_report.py`, which uses the same `unittest` discovery as
 `python -m unittest discover -s tests` [REF-PYTHON-UNITTEST] and reports each
 failing test as a run annotation, so a failure is readable without the full

@@ -19,6 +19,7 @@ the mathematics re-derived.
 - `examples/tensor_mathematics_lab.py` used `math.sumprod`, which came with Python 3.12, and
   stopped on Python 3.11. `tests/test_supported_python.py` finds such names in the examples,
   tools and benchmarks, whatever version of Python runs it.
+- A CI run shows every failing step and every failing example, not only the first one.
 
 ### Fixed (missing numbers in the older packages, ADR-0673)
 

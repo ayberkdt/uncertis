@@ -18,6 +18,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
+        id: install
         # One version also gets SciPy. The comparisons with it are skipped
         # elsewhere, and the other versions show that nothing needs it.
         env:
@@ -25,24 +26,36 @@ jobs:
         run: python -m pip install -e ".[dev,visualization$EXTRAS]"
       - name: Lint
         run: python -m ruff check .
+      # The steps below also run after a failed one, so that one run shows all
+      # failures. A failed test once hid an example that failed as well.
       - name: Type-check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m mypy src/uncertis
       - name: Test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/ci_test_report.py
       - name: YKN pilot tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         # science/ykn lies outside tests/. The checks that need YKN skip
         # themselves here and run in the job "ykn"; those that need Lean skip
         # themselves in both.
         run: python -m pytest -q -rs science/ykn
       - name: Benchmarks (quick)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python benchmarks/run.py --quick
       - name: Measurement benchmark (quick)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python benchmarks/run.py --suite measurement --quick
       - name: Examples run
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
           MPLBACKEND: Agg
         run: |
-          for lab in examples/*.py; do python "$lab"; done
+          failed=0
+          for lab in examples/*.py; do
+            python "$lab" || { echo "::error file=$lab::$lab failed"; failed=1; }
+          done
+          exit "$failed"
 
   ykn:
     runs-on: ubuntu-latest
