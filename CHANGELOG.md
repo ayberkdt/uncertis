@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Fixed (examples on Python 3.11)
+
+- `examples/tensor_mathematics_lab.py` used `math.sumprod`, which came with Python 3.12, and
+  stopped on Python 3.11. `tests/test_supported_python.py` finds such names in the examples,
+  tools and benchmarks, whatever version of Python runs it.
+
 ### Fixed (missing numbers in the older packages, ADR-0673)
 
 - Functions of all packages refuse a number that is missing (`nan`), also as a label of a group,

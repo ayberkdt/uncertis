@@ -351,6 +351,9 @@ and rejects both upward imports and cycles. `tests/test_documentation_contract.p
 requires docstrings with references on every definition and resolves every
 `EQ-*` and `REF-*` identifier against the registry and bibliography.
 `tests/test_athens_coverage.py` keeps the 110-topic curriculum ledger honest.
+`tests/test_supported_python.py` looks for names of the standard library that
+the oldest supported Python version does not have in the examples, tools and
+benchmarks.
 CI (`.github/workflows/ci.yml`) runs ruff, strict mypy, the test suite, and
 every example lab on Python 3.11-3.13. The test step runs
 `tools/ci_test_report.py`, which uses the same `unittest` discovery as
