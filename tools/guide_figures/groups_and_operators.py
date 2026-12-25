@@ -1046,7 +1046,8 @@ def _still_to_be_saved() -> tuple[Any, dict[str, str]]:
     facts = {
         "low": f"{share[0]:.0f}",
         "high": f"{share[1]:.0f}",
-        "changed": str(changed),
+        # The count depends on the machine: 228 on Linux, 231 on Windows.
+        "changed": f"{round(changed / 600, 1):.0%}",
         "seconds": f"{0.005 * (len(lost) - 1):.1f}",
     }
     return axes.figure, facts
