@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import random
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from tools import groups_campaign
 from tools.groups_campaign import (
@@ -78,22 +78,34 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the parts and report.
+    """Run the parts for groups and operators.
 
     References:
         [EQ-OPER-RES-001]. No equation is evaluated.
 
     """
-    parser = argparse.ArgumentParser(
-        description=str(groups_campaign.__doc__).split("\n", 1)[0]
-    )
-    parser.add_argument("--part", action="append", choices=sorted(PARTS))
+    return run_parts(str(groups_campaign.__doc__), PARTS, argv)
+
+
+def run_parts(
+    description: str,
+    parts: Mapping[str, tuple[Callable[[random.Random, int], Tally], int]],
+    argv: Sequence[str] | None = None,
+) -> int:
+    """Run the parts that are asked for and report.
+
+    References:
+        [EQ-OPER-RES-001]. No equation is evaluated.
+
+    """
+    parser = argparse.ArgumentParser(description=description.split("\n", 1)[0])
+    parser.add_argument("--part", action="append", choices=sorted(parts))
     parser.add_argument("--count", type=int, help="problems per part")
     parser.add_argument("--seed", type=int, default=0)
     options = parser.parse_args(argv)
     failed = False
-    for name in options.part or PARTS:
-        run, count = PARTS[name]
+    for name in options.part or parts:
+        run, count = parts[name]
         start = time.perf_counter()
         tally = run(random.Random(f"{name}-{options.seed}"), options.count or count)
         print(
