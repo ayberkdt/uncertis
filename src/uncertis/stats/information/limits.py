@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
+    finite_entries,
     finite_real,
     integer_at_least,
     non_negative_real,
@@ -180,6 +181,7 @@ def test_error_limits(
     upper = min(math.sqrt(both), first, second)
     if chernoff is not None:
         rate, s = chernoff
+        finite_entries((rate, s), "chernoff")
         upper = min(upper, first**s * second ** (1.0 - s) * math.exp(-size * rate))
     return ErrorLimits(lower, max(upper, lower), size)
 
@@ -219,7 +221,8 @@ def observations_needed(
     wanted = open_level(error, "error")
     if finite_real(affinity, "affinity") >= 1.0:
         raise ValueError("equal laws cannot be told apart")
-    if min(prior, 1.0 - prior) <= wanted:
+    share = open_level(prior, "prior")
+    if min(share, 1.0 - share) <= wanted:
         return 0, 0
 
     @_equation("EQ-INFO-LIMIT-001")

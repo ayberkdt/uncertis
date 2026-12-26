@@ -134,6 +134,7 @@ uncertis.methodlab.check_invariance transform_input
 uncertis.numerics.EvaluatorGradientProvider.value_and_grad x
 uncertis.numerics.GradientEvaluator.value_and_gradient x
 uncertis.numerics.linalg.solve_upper right_hand_side
+uncertis.numerics.optimize.evolve function
 uncertis.numerics.optimize.minimize_bfgs function
 uncertis.numerics.optimize.minimize_nelder_mead function
 uncertis.numerics.optimize.trust_region_newton_cg hessian_action

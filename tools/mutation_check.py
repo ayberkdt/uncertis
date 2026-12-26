@@ -19052,6 +19052,42 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="A likelihood without an upper bound is maximized.",
     ),
     Mutant(
+        name="empty_without_a_proof",
+        path="uncertis/numerics/optimize/integer.py",
+        old="        if place is not None and not program.empty(table, place):\n",
+        new="        if place is not None and place < 0:\n",
+        tests=(
+            "test_whole_numbers_and_goals.WholeNumberTests.test_numbers_of_very_different_size",
+        ),
+        origin="negative control of ADR-0689",
+        meaning="Rounding errors make a problem with an answer look impossible.",
+    ),
+    Mutant(
+        name="tiny_factors_ignored",
+        path="uncertis/numerics/optimize/integer.py",
+        old=(
+            "                if inside[j] or abs(entry) * (self.high[j] - self.low[j]) "
+            "<= least:\n"
+        ),
+        new="                if inside[j] or abs(entry) <= least:\n",
+        tests=(
+            "test_whole_numbers_and_goals.WholeNumberTests.test_numbers_of_very_different_size",
+        ),
+        origin="negative control of ADR-0689",
+        meaning="An unknown with a tiny factor and a wide range cannot repair a limit.",
+    ),
+    Mutant(
+        name="border_without_a_word",
+        path="uncertis/stats/processes/triggered_events.py",
+        old="            unsettled.append(i)\n",
+        new="            unsettled = []\n",
+        tests=(
+            "test_triggered_events.TriggeredEventsTests.test_record_that_determines_no_delay",
+        ),
+        origin="negative control of ADR-0693",
+        meaning="A delay that the record does not determine looks like a result.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

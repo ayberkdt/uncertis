@@ -96,6 +96,26 @@ class WholeNumberTests(unittest.TestCase):
         self.assertLessEqual(close.value, close.bound + 40.0)
         self.assertLessEqual(close.bound, full.value)
 
+    def test_numbers_of_very_different_size(self) -> None:
+        """A tiny factor with a wide range counts; no case is called empty wrongly."""
+        for whole in (None, [0]):
+            found = solve_integer_program(
+                [0.0, 1.0],
+                bounds=[(0, 1), (0, 1e12)],
+                whole=whole,
+                less=([[1.0, -1e-10]], [0.0]),
+                equal=([[1.0, 0.0]], [1.0]),
+            )
+            self.assertEqual(found.status, "optimal")
+            self.assertAlmostEqual(found.value / 1e10, 1.0, places=9)
+        # The point (1, 0) is allowed. An error is right, "infeasible" is wrong.
+        with self.assertRaises(ArithmeticError):
+            solve_integer_program(
+                [0.0, -2e9],
+                bounds=[(0, 1), (0, 1)],
+                less=([[1e5, 0.05], [-8e9, -1e5]], [1e5, -8e9]),
+            )
+
     def test_wrong_input(self) -> None:
         """Sizes and numbers are checked."""
         with self.assertRaises(ValueError):

@@ -414,7 +414,8 @@ Let `x` satisfy the limits and bounds of a case. For `p <= 0` the product `p . (
 was assumed about where `p` and `q` come from. For the prices of the solved linear program the bound is its value; for prices with rounding errors it is a little lower and still true. If all unknowns and costs are whole, the bound may be rounded up.
 
 A case differs from its parent in one bound of an unknown in the basis. The signs of the costs do not depend on the values of the unknowns, so they stay right, and only this one unknown is outside. Every exchange keeps the signs because of the choice of the smallest quotient. If no unknown can move in the direction
-that repairs the violation, the row itself says that the case is empty.
+that repairs the violation, the row itself says that the case is empty. It is the sum of the limits with the factors in the columns of the slacks, so for all points of the case `sum_j (y'A)_j x_j + y . s = y . b`. The left side lies between the sums of its smallest and largest terms. If `y . b` lies outside of this range by more than the rounding
+errors, no point is left, whatever errors the factors `y` have.
 
 ## 31. Entropy of readings with hidden states (EQ-PROC-HMM-004)
 

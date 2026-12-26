@@ -37,7 +37,12 @@ from random import Random
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core._checks import (
+    finite_entries,
+    integer_at_least,
+    known_number,
+    positive_real,
+)
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics.linalg import Matrix, cholesky
 
@@ -159,9 +164,11 @@ def evolve(
         raise ValueError("at least one unknown is needed")
     first = positive_real(width, "width")
     smallest = positive_real(tolerance, "tolerance")
+    known_number(goal, "goal")
     limits = None
     if bounds is not None:
         limits = [(float(a), float(b)) for a, b in bounds]
+        finite_entries(limits, "bounds")
         if len(limits) != size or any(not a < b for a, b in limits):
             raise ValueError("every unknown needs a lower bound below its upper bound")
         centre = tuple(

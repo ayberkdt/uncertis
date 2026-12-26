@@ -44,7 +44,12 @@ from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_entries, finite_real, integer_at_least
+from uncertis.core._checks import (
+    finite_entries,
+    finite_real,
+    integer_at_least,
+    positive_real,
+)
 from uncertis.numerics.linalg.dense import symmetric_eigen
 from uncertis.numerics.linalg.sparse import COOBuilder, CSRMatrix
 from uncertis.numerics.linalg.sparse_factorization import (
@@ -235,6 +240,7 @@ def surface_spectrum(
     """
     size = len(surface.points)
     wanted = integer_at_least(count, "count")
+    positive_real(tolerance, "tolerance")
     if wanted > size:
         raise ValueError("a surface has not more eigenvalues than points")
     matrix, weights = stiffness(surface), mass_matrix(surface)

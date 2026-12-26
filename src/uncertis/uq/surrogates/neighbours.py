@@ -591,7 +591,7 @@ def _tables(
     points: Sequence[Sequence[float]],
     values: Sequence[float],
     kernel: str,
-    trend: Trend,
+    trend: Trend | None,
 ) -> tuple[Table, Table]:
     """Return points, and readings with the functions of the trend, as numbers.
 
@@ -609,8 +609,9 @@ def _tables(
         raise ValueError("at least two points with one value each are needed")
     if not places[0] or any(len(p) != len(places[0]) for p in places):
         raise ValueError("all points need the same number of coordinates")
+    functions = trend or _constant
     columns = tuple(
-        (float(y), *(float(v) for v in trend(p)))
+        (float(y), *(float(v) for v in functions(p)))
         for p, y in zip(places, values, strict=True)
     )
     if any(len(c) != len(columns[0]) for c in columns):
@@ -633,7 +634,7 @@ def neighbour_process(
     kernel: str = "matern52",
     neighbours: int = 30,
     close: int = 120,
-    trend: Trend = _constant,
+    trend: Trend | None = None,
 ) -> NeighbourProcess:
     """Return a process with given parameters, conditioned on readings.
 
@@ -690,7 +691,7 @@ def neighbour_process(
         (value,),
         data.points,
         data.columns,
-        trend,
+        trend or _constant,
         spread,
         tuple(_in_units(p, scales) for p in data.points),
         PointTree([_in_units(p, _rounded(scales)) for p in data.points]),
@@ -738,7 +739,7 @@ def fit_neighbour_process(
     kernel: str = "matern52",
     neighbours: int = 30,
     close: int = 120,
-    trend: Trend = _constant,
+    trend: Trend | None = None,
     noise: float | None = None,
     lengths: Sequence[float] | None = None,
     tolerance: float = 1e-3,
@@ -755,7 +756,8 @@ def fit_neighbour_process(
         kernel: ``"matern32"``, ``"matern52"`` or ``"squared_exponential"``.
         neighbours: Number of neighbours of every reading in the likelihood.
         close: Number of readings that a prediction is made from.
-        trend: Functions of a point whose combination is the mean.
+        trend: Functions of a point whose combination is the mean, a constant if
+            missing.
         noise: Variance of the noise if it is known; estimated if missing.
         lengths: Lengths to begin with, 0.3 times the range if missing.
         tolerance: The search ends when a step promises a smaller gain of the logarithm

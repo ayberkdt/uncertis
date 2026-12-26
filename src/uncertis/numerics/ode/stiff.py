@@ -274,6 +274,7 @@ def consistent_start(
     """
     state = [float(v) for v in guess]
     finite_entries(state, "guess")
+    finite_real(time, "time")
     floor = [1e-10 * max(1.0, max(map(abs, state), default=1.0))] * len(state)
     system = ImplicitSystem(rhs, len(state), mass, parameters, None, floor)
     if not system.left:

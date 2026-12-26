@@ -48794,7 +48794,7 @@ The logarithm of the likelihood is `sum_failed (ln g - z_i^2 / 2) + sum_stopped 
 In the table `x_B = B^-1 (b - N x_N)` with costs `d` that have the right signs, an unknown outside of its bounds leaves the basis. The one that enters has the smallest `|d_j / t_j|` among those that repair the violation.
 
 - Domain: the table of a solved case, one bound of which was changed.
-- Meaning: a few steps give the answer of the new case. If nothing can enter, the case is empty.
+- Meaning: a few steps give the answer of the new case. If nothing can enter, the row is a sum of the limits that cannot reach its right side. A case is called empty only if this holds for the original numbers with their rounding errors.
 - Code: `numerics.optimize.solve_integer_program`.
 - Source: section 30 of `docs/research/information-and-geometry/derivations.md`.
 

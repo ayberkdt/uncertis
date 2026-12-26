@@ -42,7 +42,7 @@ from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core._checks import integer_at_least, known_number, positive_real
 from uncertis.stats.information._units import InformationUnit, unit_factor
 from uncertis.stats.information.channels import _numbers
 
@@ -238,7 +238,7 @@ class ShortestHistogram:
             [EQ-INFO-NML-002].
 
         """
-        if not self.edges[0] <= value <= self.edges[-1]:
+        if not self.edges[0] <= known_number(value, "value") <= self.edges[-1]:
             return 0.0
         place = bisect_left(self.edges, value)
         return self.densities[min(max(place - 1, 0), len(self.densities) - 1)]

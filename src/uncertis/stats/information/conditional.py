@@ -51,7 +51,11 @@ from operator import itemgetter
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, resolve_stream
-from uncertis.core._checks import confidence_probability, integer_at_least
+from uncertis.core._checks import (
+    confidence_probability,
+    finite_entries,
+    integer_at_least,
+)
 from uncertis.numerics import digamma
 from uncertis.stats.information._units import InformationUnit, unit_factor
 from uncertis.stats.information.estimators import _neighbour_count, _points
@@ -331,6 +335,8 @@ def _past(
 
     """
     a, b = list(map(float, source)), list(map(float, target))
+    finite_entries(a, "source")
+    finite_entries(b, "target")
     if len(a) != len(b):
         raise ValueError("both series need the same length")
     for name, value in (
@@ -388,6 +394,7 @@ def transfer_entropy(
     """
     now, other, own = _past(source, target, history, source_history, lag)
     if permutations == 0:
+        resolve_stream(seed)  # a wrong seed is an error, also where it is not used
         value = conditional_information(other, now, own, k=k, unit=unit)
         return IndependenceTest(value, math.nan, math.nan, 0, unit)
     if seed is None:

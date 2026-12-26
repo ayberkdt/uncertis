@@ -126,8 +126,10 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 | Rough functions | `rough functions` | 6 functions of 10 variables, 20 runs each, against pycma 4.6.0 | all 120 runs reach `1e-9`; 0.99 to 1.02 times the evaluations | met |
 | Hidden Markov chains | `hidden states` | 200 models with sequences of up to eight readings, against all sequences of states; 5 entropies; 3 fits | `7.1e-15`; bounds `3.2e-10` apart and 0.5 standard errors from the simulation; the likelihood never fell | met |
 
-- In 100 mixed problems with up to 20 unknowns the values differ from those of HiGHS by up to `4.7e-8`, relative. Evaluated in rational numbers, the answers of the library violate a limit by at most `1.7e-13`, those of HiGHS by up to `1.0e-7`, which is within its own tolerance. Value and bound of the library
-  are at most `2.9e-13` apart. So the difference is not an error of the library.
+- In 100 mixed problems with up to 20 unknowns the values differ from those of HiGHS by up to `2.8e-8`, relative. Evaluated in rational numbers, the answers of the library violate a limit by at most `2.7e-13`, those of HiGHS by up to `1.0e-6`, which is within its own tolerance. Value and bound of the library
+  are at most `1.2e-13` apart. So the difference is not an error of the library.
+- An attack with numbers between 1e-9 and 1e10 was added after a review of the code. Of 1,500 such problems 1,390 are answered right and 110 are refused with an error; none is answered wrong. The first version called some problems impossible that were not, because it ignored tiny factors of unknowns with a wide range and trusted
+  the rounded table. A case is called empty only with a proof now ([ADR-0689](../../adr/ADR-0689-whole-numbers.md)).
 - A problem with a hundred wrong fronts had no target. The population reached between 87.6 and 99.1 % of the volume there, depending on the seed.
 - With three goals the result is less complete: 91.9 % of the volume of an eighth of a sphere with 60 designs and 93.9 % with 100 designs, after 20,000 evaluations. A finite number of points cannot reach 100 %, and how much of the gap is due to that was not measured.
 - The targets for limits were written before their code, but after the code for goals without limits.
@@ -160,3 +162,9 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 - In 20 records a free search of all parameters by SciPy found the same likelihood within `5.7e-14`. The proved gap of base rates and followers was at most `3.9e-9`.
 - Expected numbers and the probability of silence agree with 20,000 random records within 1.8 standard errors.
 - Records with a changing base rate were not part of the campaign. A fit takes them for triggering, and the guide says so.
+- In an attack with 546 records of one to twelve events other parameters had a larger likelihood in 23 cases, by at most 0.07. In all of them the best delay was longer than the record can show. `open_decays` names such kinds now.
+
+## Missing and infinite numbers
+
+`tools/missing_number_screen.py` repeated the calls of all tests of this work with a missing and with an infinite number, for 216 names. Before the last corrections 14 calls answered a missing number or did not end, among them two tolerances, a goal, and entries of a series that a lag leaves out. They refuse now, and
+`tests/test_wrong_numbers_information.py` keeps it so. One case is accepted with a reason: `evolve` takes a function value that is missing for the worst one, as documented.

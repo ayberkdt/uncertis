@@ -44,7 +44,12 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_entries, finite_real, integer_at_least
+from uncertis.core._checks import (
+    finite_entries,
+    finite_real,
+    integer_at_least,
+    positive_real,
+)
 from uncertis.numerics.differential_algebra import TruncatedSeries
 from uncertis.numerics.geometry import _entries as entries
 from uncertis.numerics.geometry.charts import CoordinateMap, cartesian
@@ -292,6 +297,7 @@ class Curve:
         """
         n = self.dimension
         a, b = finite_real(start, "start"), finite_real(end, "end")
+        positive_real(tolerance, "tolerance")
         first = self.derivatives(a, 1)[1]
         size = math.hypot(*first)
         along = tuple(v / size for v in first)

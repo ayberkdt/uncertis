@@ -41,7 +41,7 @@ from typing import Any, Protocol
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.stats.processes.markov import MarkovChain
 
@@ -710,6 +710,7 @@ def fit_hidden_markov(
     data = [list(s) for s in sequences]
     if not data or any(not s for s in data):
         raise ValueError("every sequence needs at least one reading")
+    positive_real(tolerance, "tolerance")
     size = len(first.start)
     flat = [reading for s in data for reading in s]
     rng = resolve_stream(seed).generator()

@@ -131,7 +131,7 @@ The search finds the zero by itself, because a number of followers cannot be neg
 - **The beginning.** The first faults may follow from faults before the log began. Leave out some mean delays at the start if this matters.
 - **A rate that changes.** New software or a new season changes the base rate and looks like triggering.
 - **Causes.** The model says what follows what. A hidden third thing can cause both.
-- **Few events.** With thirty faults the interval for the followers is so wide that it says little.
+- **Few events.** With thirty faults the interval for the followers is so wide that it says little. With ten, the record may not determine the delay at all; `fit.open_decays` names the kinds for which this happened.
 
 ## What it costs
 

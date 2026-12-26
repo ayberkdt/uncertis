@@ -15,6 +15,7 @@ import statistics
 import warnings
 from collections.abc import Callable, Sequence
 from fractions import Fraction
+from operator import mul
 from typing import Any
 
 import numpy as np
@@ -76,6 +77,59 @@ def whole_numbers(rng: random.Random, count: int) -> Tally:
         best = min(sum(a * v for a, v in zip(cost, x, strict=True)) for x in points)
         tally.expect(found.status == "optimal", "a problem with an answer")
         tally.expect(found.value == best == found.bound, "value and bound")
+
+    def number() -> float:
+        """Return a number of any size between 1e-9 and 1e10, or zero.
+
+        References:
+            [EQ-OPT-INT-001]. No equation is evaluated.
+
+        """
+        if rng.random() < 0.2:
+            return 0.0
+        return rng.choice((-1, 1)) * rng.uniform(1, 9) * 10.0 ** rng.randint(-9, 9)
+
+    for _ in range(5 * count):
+        n, m = rng.randint(1, 4), rng.randint(1, 3)
+        high = [rng.randint(1, 4) for _ in range(n)]
+        cost = [number() for _ in range(n)]
+        less = [[number() for _ in range(n)] for _ in range(m)]
+        begin = [rng.randint(0, h) for h in high]
+        right = [
+            math.fsum(map(mul, row, begin)) + rng.choice((0, 0, 1, -1)) * abs(number())
+            for row in less
+        ]
+        sums = [
+            [
+                sum(map(mul, map(Fraction, row), x)) - Fraction(b)
+                for x in itertools.product(*(range(h + 1) for h in high))
+            ]
+            for row, b in zip(less, right, strict=True)
+        ]
+        costs = [
+            sum(map(mul, map(Fraction, cost), x))
+            for x in itertools.product(*(range(h + 1) for h in high))
+        ]
+        allowed = [
+            c
+            for c, gaps in zip(costs, zip(*sums, strict=True), strict=True)
+            if max(gaps) <= 0
+        ]
+        try:
+            found = solve_integer_program(
+                cost, bounds=[(0, h) for h in high], less=(less, right)
+            )
+        except ArithmeticError:
+            tally.outcomes["refused, numbers of very different size"] += 1
+            continue
+        tally.outcomes["answered, numbers of very different size"] += 1
+        if allowed:
+            best = min(allowed)
+            # Limits may be passed by a billionth of their numbers, never more.
+            fair = found.status == "optimal" and found.value <= best + 1e-9 * (
+                1 + abs(best)
+            )
+            tally.expect(fair, "numbers of very different size")
     for _ in range(100):
         n, m = rng.randint(5, 20), rng.randint(2, 10)
         whole = sorted(rng.sample(range(n), rng.randint(1, n)))

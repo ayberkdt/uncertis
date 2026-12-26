@@ -40,7 +40,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core._checks import finite_entries, integer_at_least, known_labels
 from uncertis.core.random_streams import RandomStream, resolve_stream
 
 __all__ = ["GoalFront", "dominated_volume", "front", "minimize_goals"]
@@ -72,6 +72,8 @@ def front(points: Sequence[Sequence[Any]]) -> tuple[int, ...]:
     """
     if points and any(len(p) != len(points[0]) for p in points):
         raise ValueError("all points need the same number of goals")
+    # Numbers of any kind are allowed, but none that is missing.
+    known_labels(map(tuple, points), "points")
     # In the order of the first goals a point can only be beaten by an earlier one.
     order = sorted(range(len(points)), key=lambda i: tuple(points[i]))
     kept: list[int] = []
@@ -117,7 +119,8 @@ def dominated_volume(points: Sequence[Sequence[Any]], reference: Sequence[Any]) 
         reference: A point that is worse than all interesting answers.
 
     Raises:
-        ValueError: If the numbers of goals differ.
+        ValueError: If the numbers of goals differ, one is missing, or a point that
+            counts is infinite.
 
     Returns:
         The volume of all points that are beaten by at least one of the set and beat the
@@ -132,11 +135,14 @@ def dominated_volume(points: Sequence[Sequence[Any]], reference: Sequence[Any]) 
     """
     if any(len(p) != len(reference) for p in points):
         raise ValueError("points and reference need the same number of goals")
+    known_labels(map(tuple, points), "points")
+    finite_entries(reference, "reference")
     inside = [
         tuple(p)
         for p in points
         if all(x < r for x, r in zip(p, reference, strict=True))
     ]
+    finite_entries(inside, "points")
     return _volume(inside, tuple(reference))
 
 
@@ -392,9 +398,11 @@ def minimize_goals(
         finite_entries(beyond, "limits")
         return found, tuple(max(v, 0.0) for v in beyond)
 
+    known = [tuple(float(v) for v in x) for x in start]
+    finite_entries(known, "start")
     members = [
-        tuple(min(max(float(v), a), b) for v, (a, b) in zip(x, box, strict=True))
-        for x in start
+        tuple(min(max(v, a), b) for v, (a, b) in zip(x, box, strict=True))
+        for x in known
     ][:size]
     while len(members) < size:
         members.append(tuple(a + (b - a) * rng.random() for a, b in box))

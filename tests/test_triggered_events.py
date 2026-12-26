@@ -99,6 +99,7 @@ class TriggeredEventsTests(unittest.TestCase):
         fit = fit_triggered_events(times, end=300.0)
         model, best = fit.model, fit.log_likelihood
         self.assertAlmostEqual(best, model.log_likelihood(times, end=300.0), places=9)
+        self.assertEqual(fit.open_decays, ())
         self.assertGreater(best, truth.log_likelihood(times, end=300.0))
         self.assertLess(fit.gaps[0], 1e-6)
         rng = random.Random(4)
@@ -135,6 +136,20 @@ class TriggeredEventsTests(unittest.TestCase):
                     for row in rows
                 ) - sum(a * b for a, b in zip(y, prices, strict=True))
                 self.assertLessEqual(value, best + 1e-9)
+
+    def test_record_that_determines_no_delay(self) -> None:
+        """The fit names a kind whose best delay is longer than the record."""
+        times = [0.127, 0.724, 0.9445]
+        fit = fit_triggered_events(times, (0, 1, 1), end=1.0)
+        self.assertEqual(fit.open_decays, (1,))
+        slow = TriggeredEvents(
+            fit.model.rates,
+            tuple(tuple(20.0 * v for v in row) for row in fit.model.followers),
+            (fit.model.decays[0], fit.model.decays[1] / 20.0),
+        )
+        self.assertGreater(
+            slow.log_likelihood(times, (0, 1, 1), end=1.0), fit.log_likelihood
+        )
 
     def test_standard_errors(self) -> None:
         """Standard errors come from the curvature of the likelihood."""

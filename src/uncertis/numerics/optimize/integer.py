@@ -106,8 +106,11 @@ class _Table:
         return other
 
     @_equation("EQ-OPT-INT-002")
-    def solve(self, limit: int = 20_000) -> bool:
-        """Repair all violated bounds; return false if this is impossible.
+    def solve(self, limit: int = 20_000) -> int | None:
+        """Repair all violated bounds.
+
+        Returns:
+            Nothing, or the number of a row that cannot be repaired.
 
         Raises:
             ArithmeticError: If the number of steps is reached.
@@ -131,12 +134,14 @@ class _Table:
                         break
                     worst = gap / size
             if place < 0:
-                return True
+                return None
             row, leaving = self.rows[place], self.basis[place]
             rising = self.values[place] < self.low[leaving]
             entering, best, pivot = -1, math.inf, 0.0
+            least = 1e-9 * (1.0 + abs(self.values[place]))
             for j, entry in enumerate(row):
-                if inside[j] or abs(entry) <= 1e-9 or self.low[j] == self.high[j]:
+                # What counts is how far the unknown can move the row.
+                if inside[j] or abs(entry) * (self.high[j] - self.low[j]) <= least:
                     continue
                 helps = (entry > 0.0) == (self.at_high[j] == rising)
                 if not helps:
@@ -147,7 +152,7 @@ class _Table:
                 ):
                     entering, best, pivot = j, min(best, ratio), entry
             if entering < 0:
-                return False
+                return place
             goal = self.low[leaving] if rising else self.high[leaving]
             self._exchange(place, entering, goal)
             self.at_high[leaving] = not rising
@@ -285,7 +290,9 @@ class _Program:
                 for v, a, b in zip(row, self.low, self.high, strict=True)
             )
             start.low.append(0.0)
-            start.high.append(max(right - lowest, 0.0) + 1.0 if i < self.count else 0.0)
+            most = max(right - lowest, 0.0)
+            most += 1.0 + 1e-9 * (abs(right) + abs(lowest))
+            start.high.append(most if i < self.count else 0.0)
             start.at_high.append(False)
         return start
 
@@ -320,6 +327,40 @@ class _Program:
         if self.steps and abs(total) < 1e15:
             return float(math.ceil(total))
         return total
+
+    @_equation("EQ-OPT-INT-001")
+    def empty(self, table: _Table, place: int) -> bool:
+        """Return whether a row of a table proves that no point is left.
+
+        The row is a sum of the limits with factors that stand in the columns of the
+        slacks. If the sum cannot reach its right side anywhere within the bounds, the
+        case is empty. This includes rounding errors, also those of the factors.
+
+        References:
+            [EQ-OPT-INT-001].
+
+        """
+        size, row = len(self.cost), table.rows[place]
+        factors = row[size:]
+        low, high, sizes = [], [], []
+        for j in range(size):
+            pieces = [f * r[j] for f, r in zip(factors, self.rows, strict=True)]
+            slope = math.fsum(pieces)
+            a, b = slope * table.low[j], slope * table.high[j]
+            low.append(min(a, b))
+            high.append(max(a, b))
+            far = max(abs(table.low[j]), abs(table.high[j]))
+            sizes.append((len(pieces) + 4) * math.fsum(map(abs, pieces)) * far)
+        for i, factor in enumerate(factors[: self.count]):
+            a, b = 0.0, factor * table.high[size + i]
+            low.append(min(a, b))
+            high.append(max(a, b))
+            sizes.append(4.0 * abs(b))
+        right = list(map(mul, factors, self.right))
+        sizes += [4.0 * abs(v) for v in right]
+        doubt = 2.3e-16 * math.fsum(sizes)
+        goal = math.fsum(right)
+        return goal < math.fsum(low) - doubt or goal > math.fsum(high) + doubt
 
     @_equation("EQ-OPT-INT-001")
     def allowed(self, x: Sequence[float]) -> bool:
@@ -382,6 +423,9 @@ def solve_integer_program(
         max_cases: Largest number of linear programs.
 
     Raises:
+        ArithmeticError: If rounding errors leave open whether a case is empty or a
+            point is allowed. This happens for limits with numbers of very different
+            size only.
         ValueError: If sizes do not fit or a number is not finite.
 
     Equation:
@@ -436,12 +480,26 @@ def solve_integer_program(
         else:
             table.high[j] = float(math.floor(x))
         cases += 1
-        if not table.solve():
-            return None
-        return program.bound(table), table
+        return None if nothing_left(table) else (program.bound(table), table)
+
+    @_equation("EQ-OPT-INT-001")
+    def nothing_left(table: _Table) -> bool:
+        """Solve the linear program of a case and return whether it is empty.
+
+        Raises:
+            ArithmeticError: If the case seems to be empty and the proof fails.
+
+        References:
+            [EQ-OPT-INT-001].
+
+        """
+        place = table.solve()
+        if place is not None and not program.empty(table, place):
+            raise ArithmeticError("the limits are too badly scaled")
+        return place is not None
 
     root = program.table()
-    if not root.solve():
+    if nothing_left(root):
         return IntegerSolution("infeasible", (), math.inf, math.inf, cases)
     waiting: list[tuple[float, int, _Table]] = [(program.bound(root), 0, root)]
     lowest = waiting[0][0]
@@ -464,7 +522,7 @@ def solve_integer_program(
                     for j in program.whole:
                         fixed.low[j] = fixed.high[j] = float(round(x[j]))
                     cases += 1
-                    if fixed.solve():
+                    if fixed.solve() is None:
                         tried(fixed.point())
                 if value > here + 1e-6 * (1.0 + abs(here)) + allowed:
                     raise ArithmeticError("the limits are too badly scaled")

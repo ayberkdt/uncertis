@@ -330,6 +330,7 @@ def inspection_risk(
     smallest = positive_real(
         begin(standard_normal_cdf(-scores)), "the size at the begin"
     )
+    positive_real(limit, "limit")
     clock = _Clock(crack, block, 0.999 * min(smallest, 0.5 * limit), limit)
     failures: list[list[float]] = [[] for _ in range(len(borders) - 1)]
     found: list[list[float]] = [[] for _ in times]

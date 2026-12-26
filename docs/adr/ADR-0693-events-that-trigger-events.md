@@ -13,10 +13,11 @@ The library had events with a constant rate only. Faults, alarms and shocks come
 1. Rates rise by a step after every event and fade exponentially. The parameters are the mean numbers of direct followers and the decays, because these are the numbers that a reader asks for.
 2. Every kind has its own decay. So the likelihood falls into one problem per kind.
 3. For given decays base rates and followers are found with a bound of what is missing. The decays are searched on a grid between the length of the record and the smallest gap. This part is not proved, and the result says which part is.
-4. Followers that would be negative are zero. They have no standard error, and asking for an interval is an error.
-5. Two events at the same time are refused in a fit, because the likelihood has no upper bound then.
-6. Random records are drawn family by family, which is exact.
-7. Forecasts are formulas: the probability of no event, and the expected number with all followers.
+4. If the likelihood still rises at the end of the grid, the fit says so for this kind. This happens for records with few events.
+5. Followers that would be negative are zero. They have no standard error, and asking for an interval is an error.
+6. Two events at the same time are refused in a fit, because the likelihood has no upper bound then.
+7. Random records are drawn family by family, which is exact.
+8. Forecasts are formulas: the probability of no event, and the expected number with all followers.
 
 ## Alternatives
 

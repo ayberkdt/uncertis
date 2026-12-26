@@ -20,6 +20,8 @@ Common pitfalls:
     - Times that were rounded put events on top of each other, which the model takes
       for very quick triggering.
     - Standard errors have no meaning for a number of followers at zero.
+    - A few events do not determine a delay. ``open_decays`` names the kinds for which
+      the fit ended at a border of the search.
 
 Guide: docs/foundations/faults-that-cause-faults.md
 
@@ -377,6 +379,7 @@ class TriggeredEvents:
 
         """
         last = positive_real(end, "end")
+        integer_at_least(most, "most")
         rng = resolve_stream(seed).generator()
         waiting: list[tuple[float, int]] = []
         for i, rate in enumerate(self.rates):
@@ -420,6 +423,9 @@ class TriggeredEventsFit:
             this order. A number of followers at zero has none, written as ``nan``.
         criterion: Minus two times the logarithm of the likelihood, plus the logarithm
             of the number of events for every parameter that is not at zero.
+        open_decays: Kinds whose decay has no best value within the range that was
+            searched. The likelihood still rises at the end of the range, by little, so
+            the record does not determine delay and followers of this kind.
 
     References:
         [EQ-PROC-TRIGGER-002], [EQ-PROC-TRIGGER-005].
@@ -431,6 +437,7 @@ class TriggeredEventsFit:
     gaps: Vector
     deviations: Matrix
     criterion: float
+    open_decays: tuple[int, ...]
 
     @_equation("EQ-PROC-TRIGGER-005")
     def interval(
@@ -698,7 +705,7 @@ def fit_triggered_events(
     low, high = 0.5 / last, 3.0 / min(gaps, default=last)
     rates, table, speeds, proofs, errors = [], [], [], [], []
     whole = 0.0
-    used = 0
+    used, unsettled = 0, []
     for i in range(size):
         row = _Row(moments, names, last, size, i)
         if decays is None:
@@ -733,6 +740,8 @@ def fit_triggered_events(
             value, slope, bend = other
             if max(abs(m / at[a]) for a, m in zip(free, step, strict=True)) < 1e-10:
                 break
+        if size + 1 in free and abs(slope[-1]) * decay > 1e-6 * counts[i]:
+            unsettled.append(i)
         spread = [math.nan] * (size + 2)
         try:
             factor = cholesky(tuple(tuple(-bend[a][b] for b in free) for a in free))
@@ -755,4 +764,5 @@ def fit_triggered_events(
         tuple(proofs),
         tuple(errors),
         used * math.log(len(moments)) - 2.0 * whole,
+        tuple(unsettled),
     )
