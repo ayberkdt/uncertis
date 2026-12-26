@@ -55,6 +55,7 @@ from uncertis.stats.information._units import InformationUnit, unit_factor
 __all__ = ["ExponentialFamily", "NearestLaw"]
 
 _REFUSED = (ValueError, ZeroDivisionError, OverflowError)
+_NOTHING = "no law of the family was found that fulfils the conditions"
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,7 +259,9 @@ class ExponentialFamily:
         statistics of a sample.
 
         Raises:
-            ArithmeticError: If no law of the family has these means.
+            ArithmeticError: If no law with these means was found. There is none if the
+                means contradict each other, such as a mean square below the square of
+                the mean.
 
         References:
             [EQ-INFO-FAMILY-001]. The convex function ``potential - natural . means`` is
@@ -324,7 +327,8 @@ class ExponentialFamily:
             values: The values that these combinations shall have.
 
         Raises:
-            ArithmeticError: If no law of the family fulfils the conditions.
+            ArithmeticError: If no law was found that fulfils the conditions. They may
+                contradict each other.
 
         Equation:
             [EQ-INFO-FAMILY-002].
@@ -342,6 +346,22 @@ class ExponentialFamily:
         return NearestLaw(found, self.divergence(found, law), multipliers)
 
     @_equation("EQ-INFO-FAMILY-002")
+    def _height(self, place: Sequence[float]) -> float:
+        """Return the potential, infinite outside of the family.
+
+        References:
+            [EQ-INFO-FAMILY-002].
+
+        """
+        try:
+            value = self.potential(place)
+            # The value of a potential may exist where its derivatives do not.
+            cholesky(self.covariance(place))
+        except _REFUSED:
+            return math.inf
+        return value if math.isfinite(value) else math.inf
+
+    @_equation("EQ-INFO-FAMILY-002")
     def _minimized(
         self, origin: Vector, rows: Sequence[Sequence[float]], target: Sequence[float]
     ) -> tuple[Vector, Vector]:
@@ -354,33 +374,13 @@ class ExponentialFamily:
             [EQ-INFO-FAMILY-002].
 
         """
-        size = len(rows)
-
-        @_equation("EQ-INFO-FAMILY-002")
-        def at(c: Sequence[float]) -> tuple[list[float], float]:
-            """Return the natural parameters and the value, infinite outside.
-
-            References:
-                [EQ-INFO-FAMILY-002].
-
-            """
-            place = [
-                o + math.fsum(c[i] * rows[i][k] for i in range(size))
-                for k, o in enumerate(origin)
-            ]
-            try:
-                value = self.potential(place) - math.fsum(map(mul, c, target))
-                # The value of a potential may exist where its derivatives do not.
-                cholesky(self.covariance(place))
-            except _REFUSED:
-                return place, math.inf
-            return place, value if math.isfinite(value) else math.inf
-
-        c, before = [0.0] * size, math.inf
-        place, value = at(c)
-        if value == math.inf:
+        c, place = [0.0] * len(rows), list(origin)
+        height = self._height(place)
+        if height == math.inf:
             raise ValueError("the search starts outside of the family")
-        for _ in range(200):
+        before, scale = math.inf, 1.0
+        # From far away every step comes nearer by a factor only.
+        for _ in range(3000):
             means, spread = self.means(place), self.covariance(place)
             slope = tuple(
                 math.fsum(map(mul, row, means)) - t
@@ -399,19 +399,27 @@ class ExponentialFamily:
             gain = math.fsum(map(mul, step, slope))
             # The square of a step in the metric, without units.
             done = gain <= 1e-24 or 0.25 * before <= gain <= 1e-12
-            before, scale = gain, 1.0
+            pull = math.fsum(map(mul, step, target))
+            # The parameters move with the steps. Computed from the start they would
+            # lose their digits where they are much smaller than those of the start.
+            along = [
+                math.fsum(map(mul, step, column)) for column in zip(*rows, strict=True)
+            ]
+            before, scale = gain, min(16.0 * scale, 1.0)
             while True:
-                trial = [a - scale * b for a, b in zip(c, step, strict=True)]
-                ahead, now = at(trial)
-                if now <= value - 1e-4 * scale * gain + 1e-13 * (1.0 + abs(value)):
+                ahead = [p - scale * a for p, a in zip(place, along, strict=True)]
+                now = self._height(ahead)
+                rounding = 1e-13 * (1.0 + abs(height) + abs(scale * pull))
+                if now - height + scale * pull <= rounding - 1e-4 * scale * gain:
                     break
                 scale *= 0.5
-                if scale < 1e-12:
-                    raise ArithmeticError("no law of the family fulfils the conditions")
-            c, place, value = trial, ahead, now
+                if scale < 1e-300:
+                    raise ArithmeticError(_NOTHING)
+            c = [a - scale * b for a, b in zip(c, step, strict=True)]
+            place, height = ahead, now
             if done:
                 return tuple(place), tuple(c)
-        raise ArithmeticError("no law of the family fulfils the conditions")
+        raise ArithmeticError(_NOTHING)
 
     @_equation("EQ-INFO-FAMILY-003")
     @_source("REF-EFRON-1975", where=None, relation="background")

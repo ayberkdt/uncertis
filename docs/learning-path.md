@@ -1385,9 +1385,7 @@ the capacity of a link and the least information for a given error with a proof,
 data, and the memory of a sequence.
 
 - Requires: P10
-- Lab: none; numbers asserted in
-  [`tests/test_information_channels.py`](../tests/test_information_channels.py) and
-  [`tests/test_information_descriptions.py`](../tests/test_information_descriptions.py)
+- Lab: none; numbers asserted in [`tests/test_information_channels.py`](../tests/test_information_channels.py) and [`tests/test_information_descriptions.py`](../tests/test_information_descriptions.py)
 - Decision record: [ADR-0674](adr/ADR-0674-limits-of-links-and-descriptions.md)
 
 ### A27 — What several readings say together
@@ -1414,8 +1412,7 @@ are the best everywhere, the cost of every limit, and requirements that contradi
 that stability needs, the least information for a cost, and the reading that needs no more.
 
 - Requires: A4, P10
-- Lab: none; numbers asserted in
-  [`tests/test_information_for_control.py`](../tests/test_information_for_control.py)
+- Lab: none; numbers asserted in [`tests/test_information_for_control.py`](../tests/test_information_for_control.py)
 - Decision record: [ADR-0677](adr/ADR-0677-information-for-control.md)
 
 ### A30 — Curves, surfaces and straight ways
@@ -1424,11 +1421,8 @@ that stability needs, the least information for a cost, and the reading that nee
 the border of failure, where straight ways meet again, and a band for a whole regression curve.
 
 - Requires: A11, S7
-- Lab: none; numbers asserted in
-  [`tests/test_curves_and_surfaces.py`](../tests/test_curves_and_surfaces.py) and
-  [`tests/test_curve_bands.py`](../tests/test_curve_bands.py)
-- Decision records: [ADR-0678](adr/ADR-0678-geometry-of-curves-and-surfaces.md),
-  [ADR-0680](adr/ADR-0680-band-for-a-curve.md)
+- Lab: none; numbers asserted in [`tests/test_curves_and_surfaces.py`](../tests/test_curves_and_surfaces.py) and [`tests/test_curve_bands.py`](../tests/test_curve_bands.py)
+- Decision record: [ADR-0678](adr/ADR-0678-geometry-of-curves-and-surfaces.md), [ADR-0680](adr/ADR-0680-band-for-a-curve.md)
 
 ### A31 — Round trips
 
@@ -1445,10 +1439,8 @@ carrying directions and their partners, and bodies that turn themselves without 
 function, nearest laws, the way between normal laws, and curved models.
 
 - Requires: P10, A31
-- Lab: none; numbers asserted in [`tests/test_spaces_of_laws.py`](../tests/test_spaces_of_laws.py)
-  and [`tests/test_polygamma.py`](../tests/test_polygamma.py)
-- Decision records: [ADR-0681](adr/ADR-0681-derivatives-of-the-gamma-function.md),
-  [ADR-0682](adr/ADR-0682-families-of-laws-as-spaces.md)
+- Lab: none; numbers asserted in [`tests/test_spaces_of_laws.py`](../tests/test_spaces_of_laws.py) and [`tests/test_polygamma.py`](../tests/test_polygamma.py)
+- Decision record: [ADR-0681](adr/ADR-0681-derivatives-of-the-gamma-function.md), [ADR-0682](adr/ADR-0682-families-of-laws-as-spaces.md)
 
 ### A33 — The geometry of fitted models
 
@@ -1465,11 +1457,8 @@ fit is, the bias of its estimates, and the simpler model that explains the data 
 file, curvature, exact distances, equations on a surface, and maps from a few readings.
 
 - Requires: A30, P9
-- Lab: none; numbers asserted in
-  [`tests/test_triangle_surfaces.py`](../tests/test_triangle_surfaces.py) and
-  [`tests/test_surface_fields.py`](../tests/test_surface_fields.py)
-- Decision records: [ADR-0684](adr/ADR-0684-surfaces-made-of-triangles.md),
-  [ADR-0685](adr/ADR-0685-fields-on-surfaces.md)
+- Lab: none; numbers asserted in [`tests/test_triangle_surfaces.py`](../tests/test_triangle_surfaces.py) and [`tests/test_surface_fields.py`](../tests/test_surface_fields.py)
+- Decision record: [ADR-0684](adr/ADR-0684-surfaces-made-of-triangles.md), [ADR-0685](adr/ADR-0685-fields-on-surfaces.md)
 
 ### A35 — Stiff equations and constraints
 
@@ -1477,10 +1466,8 @@ file, curvature, exact distances, equations on a surface, and maps from a few re
 events and jumps, balances without a derivative, and derivatives by parameters.
 
 - Requires: A2
-- Lab: none; numbers asserted in
-  [`tests/test_stiff_equations.py`](../tests/test_stiff_equations.py)
-- Decision records: [ADR-0686](adr/ADR-0686-stiff-equations.md),
-  [ADR-0687](adr/ADR-0687-events-and-derivatives-of-stiff-solutions.md)
+- Lab: none; numbers asserted in [`tests/test_stiff_equations.py`](../tests/test_stiff_equations.py)
+- Decision record: [ADR-0686](adr/ADR-0686-stiff-equations.md), [ADR-0687](adr/ADR-0687-events-and-derivatives-of-stiff-solutions.md)
 
 ### A36 — Fatigue and cracks
 
@@ -1488,8 +1475,7 @@ events and jumps, balances without a derivative, and derivatives by parameters.
 irregular load, life curves from tests, growth of cracks, and the risk between inspections.
 
 - Requires: P9, S9
-- Lab: none; numbers asserted in
-  [`tests/test_fatigue_and_cracks.py`](../tests/test_fatigue_and_cracks.py)
+- Lab: none; numbers asserted in [`tests/test_fatigue_and_cracks.py`](../tests/test_fatigue_and_cracks.py)
 - Decision record: [ADR-0688](adr/ADR-0688-fatigue-and-cracks.md)
 
 ### A37 — Whole numbers and several goals
@@ -1498,10 +1484,8 @@ irregular load, life curves from tests, growth of cracks, and the risk between i
 cannot be split, with a proof; the front of all sensible compromises; functions without derivatives.
 
 - Requires: M4, A28
-- Lab: none; numbers asserted in
-  [`tests/test_whole_numbers_and_goals.py`](../tests/test_whole_numbers_and_goals.py)
-- Decision records: [ADR-0689](adr/ADR-0689-whole-numbers.md),
-  [ADR-0690](adr/ADR-0690-several-goals-and-rough-functions.md)
+- Lab: none; numbers asserted in [`tests/test_whole_numbers_and_goals.py`](../tests/test_whole_numbers_and_goals.py)
+- Decision record: [ADR-0689](adr/ADR-0689-whole-numbers.md), [ADR-0690](adr/ADR-0690-several-goals-and-rough-functions.md)
 
 ### A38 — Hidden states
 
@@ -1518,8 +1502,7 @@ today, the date of a change, a model from readings, and how much a new reading s
 that are predicted from their neighbours, what this leaves out, and questions about a whole map.
 
 - Requires: P9, U16
-- Lab: none; numbers asserted in
-  [`tests/test_neighbour_process.py`](../tests/test_neighbour_process.py)
+- Lab: none; numbers asserted in [`tests/test_neighbour_process.py`](../tests/test_neighbour_process.py)
 - Decision record: [ADR-0692](adr/ADR-0692-large-gaussian-processes.md)
 
 ### A40 — Events that trigger events
@@ -1528,8 +1511,7 @@ that are predicted from their neighbours, what this leaves out, and questions ab
 share of events that others cause, a check of the model, and forecasts.
 
 - Requires: P9, S9
-- Lab: none; numbers asserted in
-  [`tests/test_triggered_events.py`](../tests/test_triggered_events.py)
+- Lab: none; numbers asserted in [`tests/test_triggered_events.py`](../tests/test_triggered_events.py)
 - Decision record: [ADR-0693](adr/ADR-0693-events-that-trigger-events.md)
 
 ## Status

@@ -7,6 +7,7 @@ import math
 import random
 import unittest
 from fractions import Fraction
+from operator import mul
 
 from uncertis.numerics.optimize import (
     dominated_volume,
@@ -108,13 +109,70 @@ class WholeNumberTests(unittest.TestCase):
             )
             self.assertEqual(found.status, "optimal")
             self.assertAlmostEqual(found.value / 1e10, 1.0, places=9)
-        # The point (1, 0) is allowed. An error is right, "infeasible" is wrong.
-        with self.assertRaises(ArithmeticError):
-            solve_integer_program(
-                [0.0, -2e9],
-                bounds=[(0, 1), (0, 1)],
-                less=([[1e5, 0.05], [-8e9, -1e5]], [1e5, -8e9]),
+        # Only the point (1, 0) is allowed. Its neighbour violates a limit by 5e-7.
+        found = solve_integer_program(
+            [0.0, -2e9],
+            bounds=[(0, 1), (0, 1)],
+            less=([[1e5, 0.05], [-8e9, -1e5]], [1e5, -8e9]),
+        )
+        self.assertEqual((found.status, found.x), ("optimal", (1.0, 0.0)))
+
+    def test_hostile_numbers(self) -> None:
+        """The answers for factors from 1e-9 to 1e9 are those of an enumeration."""
+        rng = random.Random(12)
+
+        def number() -> float:
+            """Return zero or a number of any size."""
+            size = rng.uniform(1.0, 9.0) * 10.0 ** rng.randint(-9, 9)
+            return rng.choice((-size, size)) if rng.random() < 0.8 else 0.0
+
+        for _ in range(300):
+            high = [rng.randint(1, 3) for _ in range(rng.randint(1, 4))]
+            cost = [number() for _ in high]
+            rows = [[number() for _ in high] for _ in range(rng.randint(1, 3))]
+            known = [rng.randint(0, h) for h in high]
+            right = [math.fsum(map(mul, row, known)) for row in rows]
+            found = solve_integer_program(
+                cost, bounds=[(0, h) for h in high], less=(rows, right)
             )
+            self.assertEqual(found.status, "optimal")
+            for row, side in zip(rows, right, strict=True):
+                terms = list(map(mul, row, found.x))
+                size = abs(side) + math.fsum(map(abs, terms))
+                self.assertLessEqual(math.fsum(terms) - side, 1.01e-9 * size)
+            best = min(
+                math.fsum(map(mul, cost, x))
+                for x in itertools.product(*(range(h + 1) for h in high))
+                if all(
+                    math.fsum((*map(mul, row, x), -side))
+                    <= 1e-15 * math.fsum((abs(side), *map(abs, map(mul, row, x))))
+                    for row, side in zip(rows, right, strict=True)
+                )
+            )
+            largest = max(abs(c * h) for c, h in zip(cost, high, strict=True))
+            self.assertLessEqual(found.value, best + 1e-11 * largest)
+            self.assertLessEqual(found.bound, found.value)
+
+    def test_other_units(self) -> None:
+        """The answer does not depend on the units of costs, limits and unknowns."""
+        rows, right = [[2.0, 3.0, 1.0], [4.0, 1.0, 2.0], [3.0, 4.0, 2.0]], [5, 11, 8]
+        for k in (-600, -100, -40, 40, 100, 600):
+            unit = 2.0**k
+            found = solve_integer_program(
+                [-5.0 * unit, -4.0 * unit, -3.0 * unit],
+                bounds=[(0, 10)] * 3,
+                less=([[unit * v for v in r] for r in rows], [unit * v for v in right]),
+            )
+            self.assertEqual((found.status, found.value), ("optimal", -13.0 * unit))
+        # Five parts of 0.1 nF would be too many: the total must not exceed 0.15 nF.
+        found = solve_integer_program(
+            [-1.0, 0.0],
+            bounds=[(0, 5), (0.0, 1.5e-10)],
+            whole=[0],
+            equal=([[1e-10, -1.0]], [0.0]),
+        )
+        self.assertEqual((found.status, found.x[0]), ("optimal", 1.0))
+        self.assertAlmostEqual(found.x[1] / 1e-10, 1.0, places=9)
 
     def test_wrong_input(self) -> None:
         """Sizes and numbers are checked."""

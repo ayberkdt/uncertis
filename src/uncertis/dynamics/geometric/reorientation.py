@@ -53,7 +53,7 @@ from uncertis.dynamics.geometric.lie_groups import (
 )
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff.graph import trace_program
-from uncertis.numerics.linalg import cholesky, lu_solve
+from uncertis.numerics.linalg import cholesky_of_covariance, lu_solve
 from uncertis.numerics.ode.taylor_series import TaylorFlow
 
 __all__ = ["BodyPart", "JointedBody", "TurningPlan"]
@@ -185,7 +185,7 @@ class JointedBody:
             rows = tuple(tuple(map(float, row)) for row in part.inertia)
             finite_entries(rows, "an inertia")
             try:
-                cholesky(rows, symmetry_tolerance=1e-12 * abs(rows[0][0]))
+                cholesky_of_covariance(rows, tolerance=1e-12)
             except ValueError:
                 raise ValueError("an inertia must be positive definite") from None
             mass = positive_real(part.mass, "a mass")

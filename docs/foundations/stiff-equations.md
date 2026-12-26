@@ -71,7 +71,7 @@ The minus one means that only a falling zero counts. The time of an event is not
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/steps-of-a-thermostat-dark.png"><img alt="Lengths of the steps over an hour on a logarithmic scale: after every switching they fall below a tenth of a second and grow back to minutes, far above the limit of an explicit method" src="../images/guides/steps-of-a-thermostat.png"></picture>
 
-*One hour in 116 steps, with 6 switchings. Right after a switching the steps are shorter than 0.28 s, while the foil follows. Soon they are a thousand times longer; the longest one is 745 s. An explicit method would need at least
+*One hour in 118 steps, with 6 switchings. Right after a switching the steps are shorter than 0.28 s, while the foil follows. Soon they are a thousand times longer; the longest one is 745 s. An explicit method would need at least
 12857 steps.*
 
 ## 3. What if the foil has no heat capacity at all?
@@ -96,7 +96,7 @@ print(f"last switching {flat.events[-1].time:.2f} s, with half a joule per kelvi
 
 ```text
 start: (283.0, 283.0, 0.0)
-last switching 21394.74 s, with half a joule per kelvin 21408.04 s; 110 steps and not 3849
+last switching 21394.74 s, with half a joule per kelvin 21408.04 s; 113 steps and not 3849
 ```
 
 The start had a wrong temperature of the foil. `consistent_start` changes the unknowns without a derivative and nothing else.

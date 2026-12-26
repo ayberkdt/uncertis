@@ -31,9 +31,11 @@ from __future__ import annotations
 
 import heapq
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 from operator import mul
+from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -81,12 +83,12 @@ class _Table:
 
     __slots__ = ("at_high", "basis", "costs", "high", "low", "rows", "values")
 
-    rows: list[list[float]]
-    costs: list[float]
+    rows: list[list[Any]]
+    costs: list[Any]
     basis: list[int]
-    values: list[float]
-    low: list[float]
-    high: list[float]
+    values: list[Any]
+    low: list[Any]
+    high: list[Any]
     at_high: list[bool]
 
     @_equation("EQ-OPT-INT-002")
@@ -106,8 +108,12 @@ class _Table:
         return other
 
     @_equation("EQ-OPT-INT-002")
-    def solve(self, limit: int = 20_000) -> int | None:
+    def solve(self, *, exact: bool = False, limit: int = 20_000) -> int | None:
         """Repair all violated bounds.
+
+        Args:
+            exact: Whether the table holds rational numbers, so nothing is rounded.
+            limit: Largest number of steps.
 
         Returns:
             Nothing, or the number of a row that cannot be repaired.
@@ -122,10 +128,11 @@ class _Table:
         inside = [False] * len(self.costs)
         for j in self.basis:
             inside[j] = True
+        small, equal = (0, 0) if exact else (1e-9, 1e-12)
         for step in range(limit):
-            place, worst = -1, 1e-9
+            place, worst = -1, small
             for i, j in enumerate(self.basis):
-                size = 1.0 + abs(self.values[i])
+                size = 1 + abs(self.values[i])
                 gap = max(self.low[j] - self.values[i], self.values[i] - self.high[j])
                 # After many steps the first violation is taken, which cannot cycle.
                 if gap > worst * size:
@@ -138,7 +145,7 @@ class _Table:
             row, leaving = self.rows[place], self.basis[place]
             rising = self.values[place] < self.low[leaving]
             entering, best, pivot = -1, math.inf, 0.0
-            least = 1e-9 * (1.0 + abs(self.values[place]))
+            least = small * (1 + abs(self.values[place]))
             for j, entry in enumerate(row):
                 # What counts is how far the unknown can move the row.
                 if inside[j] or abs(entry) * (self.high[j] - self.low[j]) <= least:
@@ -147,8 +154,10 @@ class _Table:
                 if not helps:
                     continue
                 ratio = abs(self.costs[j] / entry)
-                if ratio < best - 1e-12 or (
-                    ratio <= best + 1e-12 and abs(entry) > abs(pivot)
+                if (
+                    entering < 0
+                    or ratio < best - equal
+                    or (ratio <= best + equal and abs(entry) > abs(pivot))
                 ):
                     entering, best, pivot = j, min(best, ratio), entry
             if entering < 0:
@@ -205,11 +214,37 @@ class _Table:
         return found
 
 
-class _Program:
-    """The data of an integer program.
+@_equation("EQ-OPT-INT-002")
+def _exponent(value: float) -> int:
+    """Return the exponent of a number that is not zero: ``2^e`` is just above it.
 
     References:
-        [EQ-OPT-INT-001].
+        [EQ-OPT-INT-002]. No equation is evaluated.
+
+    """
+    return math.frexp(value)[1]
+
+
+class _Program:
+    """The data of an integer program in units in which its numbers are near one.
+
+    The units are powers of two. So every number keeps all its digits, and a proof for
+    the numbers here is one for the given numbers.
+
+    Attributes:
+        cost: Costs in units of the largest term of the total cost.
+        rows: Limits, each in units of its largest term.
+        right: Right-hand sides in the same units.
+        low: Lowest values. Unknowns that need not be whole have units of their own.
+        high: Highest values.
+        whole: Numbers of the unknowns that must be whole.
+        step: All costs are multiples of this number; zero if none is known.
+        exact: Below this size sums of such multiples have no rounding error.
+        units: Exponents of the units of the unknowns.
+        price: Exponent of the unit of the cost.
+
+    References:
+        [EQ-OPT-INT-001], [EQ-OPT-INT-002].
 
     """
 
@@ -255,44 +290,108 @@ class _Program:
             self.low[j] = math.ceil(self.low[j] - 1e-9)
             self.high[j] = math.floor(self.high[j] + 1e-9)
         self.count = len(less[0])
-        # All costs whole: then every value is a multiple of a whole number.
-        every = len(self.whole) == size
-        self.steps = every and all(v == int(v) for v in self.cost)
+        self._scale()
+        self.step = self.exact = 0.0
+        if len(self.whole) == size and any(self.cost):
+            parts = [Fraction(v) for v in self.cost if v]
+            scale = max(v.denominator for v in parts)
+            self.step = math.gcd(*(int(v * scale) for v in parts)) / scale
+            self.exact = 2**52 / scale
 
     @_equation("EQ-OPT-INT-002")
-    def table(self) -> _Table:
-        """Return the first table, with the slacks as its basis.
+    def _scale(self) -> None:
+        """Choose the units of the unknowns, the limits and the cost.
+
+        References:
+            [EQ-OPT-INT-002].
+
+        """
+        far = [max(abs(a), abs(b)) for a, b in zip(self.low, self.high, strict=True)]
+        whole = set(self.whole)
+        self.units = [
+            0 if j in whole or f == 0.0 else _exponent(f) for j, f in enumerate(far)
+        ]
+        for j, unit in enumerate(self.units):
+            self.low[j] = math.ldexp(self.low[j], -unit)
+            self.high[j] = math.ldexp(self.high[j], -unit)
+
+        @_equation("EQ-OPT-INT-002")
+        def scaled(row: Sequence[float]) -> tuple[list[float], int]:
+            """Return a row whose largest term is about one, and its exponent.
+
+            References:
+                [EQ-OPT-INT-002]. An unknown that is fixed at zero has no influence.
+
+            """
+            sizes = [
+                _exponent(v) + _exponent(f)
+                for v, f in zip(row, far, strict=True)
+                if v != 0.0 and f != 0.0
+            ]
+            top = max(sizes, default=0)
+            return [
+                math.ldexp(v, unit - top) if f != 0.0 else 0.0
+                for v, f, unit in zip(row, far, self.units, strict=True)
+            ], top
+
+        self.cost, self.price = scaled(self.cost)
+        for i, right in enumerate(self.right):
+            self.rows[i], top = scaled(self.rows[i])
+            # A side beyond this cannot be reached by any sum of the terms.
+            beyond = right != 0.0 and _exponent(right) - top > 80
+            self.right[i] = (
+                math.copysign(2.0**80, right) if beyond else math.ldexp(right, -top)
+            )
+
+    @_equation("EQ-OPT-INT-002")
+    def table(self, case: _Table | None = None) -> _Table:
+        """Return a first table, with the slacks as its basis.
+
+        Args:
+            case: A case whose table is wanted in rational numbers. The limits are then
+                wider by half of the accepted violation. By default the table belongs to
+                the whole problem and holds ordinary numbers.
 
         References:
             [EQ-OPT-INT-002].
 
         """
         size, limits = len(self.cost), len(self.rows)
+        kind: Callable[[float], Any] = float if case is None else Fraction
+        total: Callable[[Iterable[Any]], Any] = math.fsum if case is None else sum
+        sides = self if case is None else case
         start = _Table()
-        start.low, start.high = list(self.low), list(self.high)
+        start.low = [kind(v) for v in sides.low[:size]]
+        start.high = [kind(v) for v in sides.high[:size]]
         start.at_high = [c < 0.0 for c in self.cost]
-        start.costs = [*self.cost, *[0.0] * limits]
+        start.costs = [kind(v) for v in (*self.cost, *[0.0] * limits)]
         start.rows = [
-            [*row, *(1.0 if k == i else 0.0 for k in range(limits))]
+            [kind(v) for v in (*row, *(float(k == i) for k in range(limits)))]
             for i, row in enumerate(self.rows)
         ]
         start.basis = [size + i for i in range(limits)]
-        x = [
-            b if at else a
-            for a, b, at in zip(start.low, start.high, start.at_high, strict=True)
-        ]
+        bounds = list(zip(start.low, start.high, strict=True))
+        x = [b if at else a for (a, b), at in zip(bounds, start.at_high, strict=True)]
         start.values = []
-        for i, (row, right) in enumerate(zip(self.rows, self.right, strict=True)):
-            start.values.append(right - math.fsum(map(mul, row, x)))
-            # The largest slack that the bounds allow is a bound without influence.
-            lowest = math.fsum(
-                v * (a if v > 0.0 else b)
-                for v, a, b in zip(row, self.low, self.high, strict=True)
+        for i, (row, side) in enumerate(zip(start.rows, self.right, strict=True)):
+            right = kind(side)
+            start.values.append(
+                right - total(v * w for v, w in zip(row, x, strict=False))
             )
-            start.low.append(0.0)
-            most = max(right - lowest, 0.0)
-            most += 1.0 + 1e-9 * (abs(right) + abs(lowest))
-            start.high.append(most if i < self.count else 0.0)
+            # The largest slack that the bounds allow is a bound without influence.
+            lowest = total(
+                v * (a if v > 0 else b) for v, (a, b) in zip(row, bounds, strict=False)
+            )
+            most = max(right - lowest, kind(0.0)) + kind(1.0)
+            most += kind(1e-9) * (abs(right) + abs(lowest))
+            room = kind(0.0)
+            if case is not None:
+                room = abs(right) + total(
+                    abs(row[j] * bounds[j][1]) for j in self.whole
+                )
+                room *= kind(5e-10)
+            start.low.append(-room)
+            start.high.append(most if i < self.count else room)
             start.at_high.append(False)
         return start
 
@@ -324,8 +423,8 @@ class _Program:
             sizes.append(2.3e-16 * abs(p * right))
         total = math.fsum(parts)
         total -= 1.01 * math.fsum(sizes) + 4.5e-16 * abs(total)
-        if self.steps and abs(total) < 1e15:
-            return float(math.ceil(total))
+        if self.step and abs(total) < self.exact:
+            return math.ceil(total / self.step) * self.step
         return total
 
     @_equation("EQ-OPT-INT-001")
@@ -367,11 +466,14 @@ class _Program:
         """Return whether a point satisfies all limits and bounds.
 
         References:
-            [EQ-OPT-INT-001]. A violation of 1e-9, relative, is accepted.
+            [EQ-OPT-INT-001]. A violation of 1e-9, relative to the largest value of
+            an unknown or to the terms of a limit, is accepted. The bounds of whole
+            numbers hold exactly.
 
         """
-        for v, a, b in zip(x, self.low, self.high, strict=True):
-            if not a - 1e-9 * (1.0 + abs(a)) <= v <= b + 1e-9 * (1.0 + abs(b)):
+        for j, (v, a, b) in enumerate(zip(x, self.low, self.high, strict=True)):
+            room = 0.0 if j in self.whole else 2e-9
+            if not a - room <= v <= b + room:
                 return False
         for i, (row, right) in enumerate(zip(self.rows, self.right, strict=True)):
             terms = list(map(mul, row, x))
@@ -383,19 +485,259 @@ class _Program:
 
 
 @_equation("EQ-OPT-INT-001")
-def _broken(x: Sequence[float], whole: Sequence[int]) -> list[tuple[float, int]]:
+def _broken(table: _Table, x: Sequence[float], whole: Sequence[int]) -> list[int]:
     """Return the unknowns that are not whole, the middle ones first.
+
+    Rounding errors can put an unknown beyond its bounds. Such a one divides nothing.
 
     References:
         [EQ-OPT-INT-001]. No equation is evaluated.
 
     """
-    found = []
-    for j in whole:
-        away = abs(x[j] - round(x[j]))
-        if away > 1e-7:
-            found.append((-away, j))
-    return sorted(found)
+    found = [
+        (-abs(x[j] - round(x[j])), j)
+        for j in whole
+        if abs(x[j] - round(x[j])) > 1e-7 and table.low[j] < x[j] < table.high[j]
+    ]
+    return [j for _, j in sorted(found)]
+
+
+_Case = tuple[float, _Table]
+
+
+class _Search:
+    """The cases of an integer program that are left, and the best answer so far.
+
+    References:
+        [EQ-OPT-INT-001], [REF-LAND-DOIG-1960].
+
+    """
+
+    @_equation("EQ-OPT-INT-001")
+    def __init__(self, program: _Program, allowed: float, limit: int) -> None:
+        """Start without an answer.
+
+        References:
+            [EQ-OPT-INT-001]. No equation is evaluated.
+
+        """
+        self.program, self.allowed, self.limit = program, allowed, limit
+        self.size = len(program.cost)
+        self.mixed = 0 < len(program.whole) < self.size
+        self.best: tuple[float, ...] = ()
+        self.value = math.inf
+        self.cases = 0
+        # How much the bound rises per unit when an unknown is pushed down or up.
+        self.rises = [[[0.0, 0], [0.0, 0]] for _ in range(self.size)]
+
+    @_equation("EQ-OPT-INT-001")
+    def tried(self, table: _Table, x: Sequence[float]) -> None:
+        """Round a point within its case; keep it if it is allowed and the best one.
+
+        References:
+            [EQ-OPT-INT-001].
+
+        """
+        program = self.program
+        point = list(x[: self.size])
+        for j in program.whole:
+            nearest = float(round(point[j]))
+            point[j] = min(max(nearest, table.low[j]), table.high[j])
+        total = math.fsum(map(mul, program.cost, point))
+        if total < self.value and program.allowed(point):
+            self.best, self.value = tuple(v + 0.0 for v in point), total
+
+    @_equation("EQ-OPT-INT-001")
+    def solved(self, table: _Table) -> _Case | None:
+        """Solve the linear program of a case; return none if the case is empty.
+
+        If rounding errors leave open whether it is empty, it is kept and divided
+        further. The bound holds in any case.
+
+        References:
+            [EQ-OPT-INT-001].
+
+        """
+        self.cases += 1
+        place = table.solve()
+        if place is not None and self.program.empty(table, place):
+            return None
+        return self.program.bound(table), table
+
+    @_equation("EQ-OPT-INT-001")
+    def child(self, parent: _Table, j: int, place: float, up: bool) -> _Case | None:
+        """Return the part of a case in which an unknown is below or above a place.
+
+        References:
+            [EQ-OPT-INT-001].
+
+        """
+        table = parent.copy()
+        if up:
+            table.low[j] = float(math.ceil(place))
+        else:
+            table.high[j] = float(math.floor(place))
+        if table.low[j] > table.high[j]:
+            return None
+        if j not in table.basis:
+            # The unknown moves with its bound, and the others follow.
+            sides = (parent, table)
+            old, new = (t.high[j] if t.at_high[j] else t.low[j] for t in sides)
+            if new != old:
+                for i, row in enumerate(table.rows):
+                    table.values[i] -= row[j] * (new - old)
+        return self.solved(table)
+
+    @_equation("EQ-OPT-INT-001")
+    def parts(
+        self, table: _Table, x: Sequence[float], here: float, most: int
+    ) -> list[_Case | None] | None:
+        """Return both parts of a case, or none if its best answer is known.
+
+        Raises:
+            ArithmeticError: If rounding errors leave the answer open.
+
+        References:
+            [EQ-OPT-INT-001].
+
+        """
+        broken = _broken(table, x, self.program.whole)
+        if broken:
+            return self.promising(table, x, here, broken[:most])
+        whole = self.program.whole
+        if self.mixed:
+            # The other unknowns are found again for the rounded ones.
+            fixed = table.copy()
+            for j in whole:
+                fixed.low[j] = fixed.high[j] = float(round(x[j]))
+            self.cases += 1
+            if fixed.solve() is None:
+                self.tried(fixed, fixed.point())
+        free = [j for j in whole if table.low[j] < table.high[j]]
+        if self.mixed or not whole:
+            # The other unknowns satisfy their limits up to rounding errors only.
+            if self.value <= here + self.allowed + 1e-9 * (1.0 + abs(here)):
+                return None
+            if not free:
+                return self.exactly(table)
+        if not free:
+            return []  # one point was left, and it has been tried
+        # The rounded point is not allowed: cut off one side of it.
+        j = max(free, key=lambda j: (abs(x[j] - round(x[j])), table.high[j]))
+        place = min(max(x[j], table.low[j]), table.high[j])
+        if place == round(place):
+            place += 0.5 if place < table.high[j] else -0.5
+        return [self.child(table, j, place, up) for up in (False, True)]
+
+    @_equation("EQ-OPT-INT-001")
+    @_equation("EQ-OPT-INT-002")
+    def exactly(self, case: _Table) -> list[_Case | None]:
+        """Solve the last linear program of a case in rational numbers.
+
+        This is slow and only done if rounding errors leave the answer open.
+
+        Raises:
+            ArithmeticError: If the program is too large for this.
+
+        References:
+            [EQ-OPT-INT-001], [EQ-OPT-INT-002].
+
+        """
+        exact = self.program.table(case)
+        if len(exact.rows) * len(exact.costs) > 10_000:
+            raise ArithmeticError("the limits are too badly scaled")
+        if exact.solve(exact=True) is not None:
+            return []
+        x = exact.point()
+        self.tried(case, list(map(float, x)))
+        cost = sum(Fraction(c) * v for c, v in zip(self.program.cost, x, strict=False))
+        bound = float(cost)
+        return [(math.nextafter(bound, -math.inf) if bound > cost else bound, case)]
+
+    @_equation("EQ-OPT-INT-001")
+    def promising(
+        self,
+        table: _Table,
+        x: Sequence[float],
+        here: float,
+        broken: Sequence[int],
+    ) -> list[_Case | None]:
+        """Return both parts for the unknown whose division raises the bounds most.
+
+        The first divisions of an unknown are tried, later ones are estimated.
+
+        References:
+            [EQ-OPT-INT-001].
+
+        """
+        best_score, choice = -1.0, broken[0]
+        pair: list[_Case | None] = []
+        for j in broken:
+            down = x[j] - math.floor(x[j])
+            shares = (down, 1.0 - down)
+            known, cut = self.rises[j], []
+            if known[0][1] >= 3 and known[1][1] >= 3:
+                gains = [known[k][0] / known[k][1] * shares[k] for k in (0, 1)]
+            else:
+                cut = [self.child(table, j, x[j], up) for up in (False, True)]
+                gains = [1e6 if c is None else max(c[0] - here, 0.0) for c in cut]
+                for k, case in enumerate(cut):
+                    if case is not None:
+                        known[k][0] += gains[k] / shares[k]
+                        known[k][1] += 1
+            score = max(gains[0], 1e-6) * max(gains[1], 1e-6)
+            if score > best_score:
+                best_score, choice, pair = score, j, cut
+            if self.cases >= self.limit:
+                break
+        return pair or [
+            self.child(table, choice, x[choice], up) for up in (False, True)
+        ]
+
+    @_equation("EQ-OPT-INT-001")
+    @_source("REF-LAND-DOIG-1960", where=None, relation="background")
+    def run(self) -> tuple[str, float]:
+        """Work through the cases; return the status and the bound.
+
+        References:
+            [EQ-OPT-INT-001], [REF-LAND-DOIG-1960].
+
+        """
+        first = self.solved(self.program.table())
+        waiting = [] if first is None else [(first[0], 0, first[1])]
+        dropped, order = math.inf, 0
+        while waiting and self.cases < self.limit:
+            here, _, table = heapq.heappop(waiting)
+            # Follow the better case at once until nothing is left of it.
+            while True:
+                x = table.point()
+                if here < self.value - self.allowed:
+                    self.tried(table, x)
+                nearly = here + 1e-12 * (1.0 + abs(here))
+                if nearly >= self.value - self.allowed:
+                    dropped = min(dropped, here)
+                    break
+                if self.cases >= self.limit:
+                    order += 1
+                    heapq.heappush(waiting, (here, order, table))
+                    break
+                pair = self.parts(table, x, here, 6 if len(waiting) < 40 else 12)
+                if pair is None:
+                    dropped = min(dropped, here)
+                    break
+                kept = sorted((c for c in pair if c is not None), key=lambda c: c[0])
+                if not kept:
+                    break
+                for bound, other in kept[1:]:
+                    order += 1
+                    heapq.heappush(waiting, (max(bound, here), order, other))
+                here, table = max(kept[0][0], here), kept[0][1]
+            while waiting and waiting[0][0] >= self.value - self.allowed:
+                dropped = min(dropped, heapq.heappop(waiting)[0])
+        if not waiting and not self.best:
+            return "infeasible", math.inf
+        bound = min(dropped, self.value, *(w[0] for w in waiting))
+        return "limit" if waiting else "optimal", bound
 
 
 @_equation("EQ-OPT-INT-001")
@@ -423,9 +765,9 @@ def solve_integer_program(
         max_cases: Largest number of linear programs.
 
     Raises:
-        ArithmeticError: If rounding errors leave open whether a case is empty or a
-            point is allowed. This happens for limits with numbers of very different
-            size only.
+        ArithmeticError: If some unknowns need not be whole and rounding errors leave
+            open whether a case is empty or a point is allowed. This happens for limits
+            with numbers of very different size only.
         ValueError: If sizes do not fit or a number is not finite.
 
     Equation:
@@ -438,148 +780,18 @@ def solve_integer_program(
     names = range(len(cost)) if whole is None else whole
     program = _Program(cost, less, equal, bounds, names)
     allowed = non_negative_real(gap, "gap")
-    limit = integer_at_least(max_cases, "max_cases")
-    size = len(program.cost)
+    if allowed:
+        # In the unit of the cost; what is too large for a number allows everything.
+        far = _exponent(allowed) - program.price > 1000
+        allowed = math.inf if far else math.ldexp(allowed, -program.price)
+    search = _Search(program, allowed, integer_at_least(max_cases, "max_cases"))
     if any(a > b for a, b in zip(program.low, program.high, strict=True)):
         return IntegerSolution("infeasible", (), math.inf, math.inf, 0)
-    cases, order = 1, 0
-    best: tuple[float, ...] = ()
-    value = math.inf
-    # How much the bound rises per unit when an unknown is pushed down or up.
-    rises = [[[0.0, 0], [0.0, 0]] for _ in range(size)]
-
-    @_equation("EQ-OPT-INT-001")
-    def tried(x: Sequence[float]) -> None:
-        """Keep a point if it is allowed and better than the best one.
-
-        References:
-            [EQ-OPT-INT-001].
-
-        """
-        nonlocal best, value
-        point = list(x[:size])
-        for j in program.whole:
-            point[j] = float(round(point[j]))
-        total = math.fsum(map(mul, program.cost, point))
-        if total < value and program.allowed(point):
-            best, value = tuple(v + 0.0 for v in point), total
-
-    @_equation("EQ-OPT-INT-001")
-    def child(parent: _Table, j: int, up: bool) -> tuple[float, _Table] | None:
-        """Return bound and table of a case, or none if it is empty.
-
-        References:
-            [EQ-OPT-INT-001].
-
-        """
-        nonlocal cases
-        table = parent.copy()
-        x = parent.values[parent.basis.index(j)]
-        if up:
-            table.low[j] = float(math.ceil(x))
-        else:
-            table.high[j] = float(math.floor(x))
-        cases += 1
-        return None if nothing_left(table) else (program.bound(table), table)
-
-    @_equation("EQ-OPT-INT-001")
-    def nothing_left(table: _Table) -> bool:
-        """Solve the linear program of a case and return whether it is empty.
-
-        Raises:
-            ArithmeticError: If the case seems to be empty and the proof fails.
-
-        References:
-            [EQ-OPT-INT-001].
-
-        """
-        place = table.solve()
-        if place is not None and not program.empty(table, place):
-            raise ArithmeticError("the limits are too badly scaled")
-        return place is not None
-
-    root = program.table()
-    if nothing_left(root):
-        return IntegerSolution("infeasible", (), math.inf, math.inf, cases)
-    waiting: list[tuple[float, int, _Table]] = [(program.bound(root), 0, root)]
-    lowest = waiting[0][0]
-    dropped = math.inf
-    while waiting:
-        lowest, _, table = heapq.heappop(waiting)
-        here = lowest
-        # Follow the better case at once until nothing is left of it.
-        while True:
-            if here >= value - allowed:
-                dropped = min(dropped, here)
-                break
-            x = table.point()
-            broken = _broken(x, program.whole)
-            tried(x)
-            if not broken:
-                if program.whole and len(program.whole) < size and here < value:
-                    # The other unknowns are found again for the rounded ones.
-                    fixed = table.copy()
-                    for j in program.whole:
-                        fixed.low[j] = fixed.high[j] = float(round(x[j]))
-                    cases += 1
-                    if fixed.solve() is None:
-                        tried(fixed.point())
-                if value > here + 1e-6 * (1.0 + abs(here)) + allowed:
-                    raise ArithmeticError("the limits are too badly scaled")
-                dropped = min(dropped, here)
-                break
-            if cases >= limit:
-                order += 1
-                heapq.heappush(waiting, (here, order, table))
-                lowest = min(waiting[0][0], here)
-                break
-            best_score, choice = -1.0, broken[0][1]
-            pair: list[tuple[float, _Table] | None] = [None, None]
-            for _, j in broken[:6] if len(waiting) < 40 else broken[:12]:
-                known = all(rises[j][k][1] >= 3 for k in (0, 1))
-                down = x[j] - math.floor(x[j])
-                shares = (down, 1.0 - down)
-                if known:
-                    gains = [
-                        rises[j][k][0] / rises[j][k][1] * shares[k] for k in (0, 1)
-                    ]
-                    cut: list[tuple[float, _Table] | None] = [None, None]
-                    fresh = False
-                else:
-                    cut = [child(table, j, bool(k)) for k in (0, 1)]
-                    fresh = True
-                    gains = []
-                    for k, case in enumerate(cut):
-                        gain = 1e6 if case is None else max(case[0] - here, 0.0)
-                        gains.append(gain)
-                        if case is not None:
-                            rises[j][k][0] += gain / shares[k]
-                            rises[j][k][1] += 1
-                score = max(gains[0], 1e-6) * max(gains[1], 1e-6)
-                if score > best_score:
-                    best_score, choice = score, j
-                    pair = cut if fresh else [None, None]
-                    chosen_fresh = fresh
-                if cases >= limit:
-                    break
-            if not chosen_fresh:
-                pair = [child(table, choice, bool(k)) for k in (0, 1)]
-            kept = sorted(
-                (case for case in pair if case is not None), key=lambda c: c[0]
-            )
-            if not kept:
-                break
-            for bound, other in kept[1:]:
-                order += 1
-                heapq.heappush(waiting, (max(bound, here), order, other))
-            here, table = max(kept[0][0], here), kept[0][1]
-        if cases >= limit:
-            break
-        while waiting and waiting[0][0] >= value - allowed:
-            dropped = min(dropped, heapq.heappop(waiting)[0])
-    if waiting:
-        bound = min(min(w[0] for w in waiting), dropped, value)
-        return IntegerSolution("limit", best, value, bound, cases)
-    if not best:
-        return IntegerSolution("infeasible", (), math.inf, math.inf, cases)
-    return IntegerSolution("optimal", best, value, min(dropped, value), cases)
+    status, bound = search.run()
+    return IntegerSolution(
+        status,
+        tuple(map(math.ldexp, search.best, program.units)) if search.best else (),
+        math.ldexp(search.value, program.price),
+        math.ldexp(bound, program.price),
+        search.cases,
+    )

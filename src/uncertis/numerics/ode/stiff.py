@@ -252,7 +252,9 @@ def consistent_start(
 ) -> Vector:
     """Return initial values that satisfy the constraints.
 
-    Only the unknowns without a derivative are changed, by the method of Newton.
+    Only the unknowns without a derivative are changed, by the method of Newton. A step
+    is shortened until the next one would be smaller. The accuracy is relative for every
+    unknown, so its unit does not matter.
 
     Args:
         rhs: The right-hand side.
@@ -275,21 +277,60 @@ def consistent_start(
     state = [float(v) for v in guess]
     finite_entries(state, "guess")
     finite_real(time, "time")
-    floor = [1e-10 * max(1.0, max(map(abs, state), default=1.0))] * len(state)
-    system = ImplicitSystem(rhs, len(state), mass, parameters, None, floor)
+    system = ImplicitSystem(rhs, len(state), mass, parameters, None, [0.0] * len(state))
     if not system.left:
         return tuple(state)
-    before = math.inf
-    for _ in range(50):
-        factor = system.constraint_factor(system.derivative(time, state), time)
-        change = system.correction(factor, system.value(time, state))
-        size = max(abs(c) / (abs(y) + 1e-3) for c, y in zip(change, state, strict=True))
-        share = min(1.0, 1.0 / size) if size > 0.0 else 1.0
-        state = [y + share * c for y, c in zip(state, change, strict=True)]
-        if size <= 1e-15 or (size < 1e-10 and size >= 0.5 * before):
+    # From far away an exponential function lets the method come nearer by small steps.
+    for _ in range(1000):
+        try:
+            rows, value = system.derivative(time, state), system.value(time, state)
+        except OutsideError as error:
+            raise ArithmeticError(
+                "the right-hand side or its derivative has no value at the guess or on "
+                f"the way to a solution: {error}"
+            ) from error
+        if system.satisfied(rows, state, value):
             return tuple(state)
-        before = size
+        factor = system.constraint_factor(rows, time)
+        change = system.correction(factor, value)
+        # Every unknown is measured by itself, so units do not matter.
+        scales = [
+            max(abs(y), abs(c)) or 1.0 for y, c in zip(state, change, strict=True)
+        ]
+        size = _largest(change, scales)
+        share = 1.0
+        while True:
+            moved = [y + share * c for y, c in zip(state, change, strict=True)]
+            try:
+                rest = system.correction(factor, system.value(time, moved))
+                left = _largest(rest, scales)
+            except OutsideError:
+                left = math.inf
+            if left <= (1.0 - 0.5 * share) * size:
+                break
+            if share == 1.0 and size <= 1e-6:
+                # So close to the solution only rounding errors stop the method.
+                return tuple(moved if left < size else state)
+            share *= 0.5
+            if share < 1e-30:
+                raise ArithmeticError(
+                    "no values were found that satisfy the constraints"
+                )
+        state = moved
+        if left <= 1e-16:
+            return tuple(state)
     raise ArithmeticError("no values were found that satisfy the constraints")
+
+
+@_equation("EQ-ODE-DAE-002")
+def _largest(change: Sequence[float], scales: Sequence[float]) -> float:
+    """Return the largest change in units of the unknowns.
+
+    References:
+        [EQ-ODE-DAE-002].
+
+    """
+    return max(abs(c) / s for c, s in zip(change, scales, strict=True))
 
 
 @dataclass(slots=True)
@@ -692,13 +733,15 @@ class _Walker:
         time: float,
         state: Vector,
         tangents: Matrix | None,
-        sign: float,
+        span: float,
         first_step: float | None,
     ) -> _Place:
         """Return the place at which an integration begins.
 
         References:
-            [EQ-ODE-RADAU-002]. The first step changes the state by about a percent.
+            [EQ-ODE-RADAU-002]. The first step changes the state by about a percent, or
+            by a percent of the allowed error if the state is zero. It is not longer
+            than a percent of the whole time.
 
         """
         system = self.system
@@ -710,8 +753,9 @@ class _Walker:
         if first_step is None:
             widths = self.widths(state)
             speed = _size(self.slope(time, state, value), widths)
-            level = _size(state, widths)
-            length = 0.01 * level / speed if min(level, speed) > 1e-5 else 1e-6
+            level = max(_size(state, widths), 1.0)
+            # Without a slope nothing is known, so the step is short.
+            length = 0.01 * min(level / speed, span) if speed else 1e-6 * span
         else:
             length = positive_real(first_step, "first_step")
         self.newton.real = None
@@ -1008,7 +1052,7 @@ def integrate_stiff(
             raise ValueError("initial_derivatives needs a row for every unknown")
         tangents = tuple(map(tuple, table))
     state = walker.settled(start, state, search=False)
-    here = walker.begun(start, state, tangents, sign, first_step)
+    here = walker.begun(start, state, tangents, abs(end - start), first_step)
     times, states = [start], [here.state]
     slopes = [] if here.tangents is None else [here.tangents]
     stopped, tries = False, 0
@@ -1032,7 +1076,7 @@ def integrate_stiff(
                 slopes.append(piece.tangents_at_end())
             if jump and not stopped:
                 after, new = jump
-                here = walker.begun(last, after, new, sign, None)
+                here = walker.begun(last, after, new, abs(end - start), None)
                 times.append(last)
                 states.append(here.state)
                 if here.tangents is not None:

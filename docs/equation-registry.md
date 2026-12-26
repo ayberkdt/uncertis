@@ -663,6 +663,16 @@ tolerance `tol >= 0` (`tol = 0` demands exact symmetry).
 - Source: derived here (a definition of a test, not a theorem); no source
   was read.
 
+### EQ-LINALG-FACT-003 — Symmetry test in units of the variables
+
+`|a_ij - a_ji| <= tol * sqrt(a_ii a_jj)` for every `i > j`.
+
+- Domain: a covariance, or another positive definite matrix whose rows and columns have units of their own.
+- Meaning: in such a matrix `|a_ij| < sqrt(a_ii a_jj)`, so every entry is compared with the largest value that it can have. A test against
+  the largest entry of all ([EQ-LINALG-FACT-002]) would accept any error between two variables with small numbers if a third one has large ones.
+- Code: `numerics.linalg.cholesky_of_covariance`.
+- Source: a definition of a test; the bound of the entries is the inequality of Cauchy and Schwarz.
+
 ### EQ-LINALG-005 — Cyclic Jacobi eigenvalue iteration
 
 `A_(k+1)=J_k' A_k J_k`, where each plane rotation `J_k(p,q,theta)` zeroes
@@ -45043,7 +45053,7 @@ closed forms or against a second method.
 
 `P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
 
-- Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite.
+- Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite. States and controls get units, powers of two, in which the entries of `A`, `G` and `Q` that rise and fall with a unit are of the same size.
 - Meaning: after `k` steps `H` is the cost of `2^k` stages, so the convergence is quadratic.
 - Code: `dynamics.control.solve_discrete_riccati`.
 - Source: [REF-LAUB-1979], [REF-CHU-FAN-LIN-2005]. Checked with the scalar equation and with the residual, formed separately in the test.
@@ -48307,7 +48317,7 @@ With the solution `S` of the Riccati equation, the gain `K = (R + B'SB)^-1 B'SA`
 Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `grad f(P_0) - A'L A + L + s T >= 0`. Then every allowed `P` has `f(P) >= f(P_0) - <grad f(P_0), P_0> - trace(L W) - s (J - trace(S W))`.
 
 - Domain: as in [EQ-CTL-INFO-002].
-- Meaning: the tangent of a convex function with multipliers for both limits. It shows how far a design can be from the best one. For all plants also `f >= n/2 log(|det A|^(2/n) + n (det W det T)^(1/n) / (J - trace(S W)))`.
+- Meaning: the tangent of a convex function with multipliers for both limits. It shows how far a design can be from the best one. Every place of the search gives such a bound, and the best one is returned. For all plants also `f >= n/2 log(|det A|^(2/n) + n (det W det T)^(1/n) / (J - trace(S W)))`.
 - Code: `dynamics.control.information_for_control`.
 - Source: section 11 of `docs/research/information-and-geometry/derivations.md`; the last formula [REF-KOSTINA-HASSIBI-2019].
 
@@ -48486,7 +48496,7 @@ Let `L L'` be the covariance of the coefficients, `g(x) = L' b(x) / |L' b(x)|` a
 
 The minimum of `F(o + c B) - c . b` over `c`. With `b = B means(p)` it is the member of the subfamily `o + c B` with the smallest `D(p || member)`. With `o = t_p` and the values `b` of the conditions `B means = b` it is the law with these means and the smallest `D(law || p)`.
 
-- Domain: the convex function has a minimum; otherwise no law of the family fulfils the conditions.
+- Domain: the convex function has a minimum; otherwise no law of the family fulfils the conditions. A search without a result does not prove this.
 - Meaning: maximum likelihood in a subfamily and the smallest change are the same convex problem. For the nearest member `m`: `D(p || q) = D(p || m) + D(m || q)` for every other member `q`.
 - Code: `stats.information.ExponentialFamily.closest_member`, `stats.information.ExponentialFamily.adjusted`, `stats.information.NearestLaw`.
 - Source: [REF-AMARI-NAGAOKA-2000]; section 17 of `docs/research/information-and-geometry/derivations.md`.
@@ -48658,7 +48668,7 @@ The flows without sources and whirls form a space with `2 g` dimensions, plus `b
 `e = (g / h M - J)^-1 (f(t, y) + M (w_1 Z_1 + w_2 Z_2 + w_3 Z_3) / h)`, `w = ((-13 - 7 6^(1/2)) / 3, (-13 + 7 6^(1/2)) / 3, -1 / 3)`, `g` the real eigenvalue. A step is accepted if the mean of `(e_i / (a_i + r |y_i|))^2` is below one.
 
 - Domain: `r = 0.01 R^(2/3)` and `a = A r / R` for the wanted tolerances `R` and `A`, because `e` has the order three and the solution the order five.
-- Meaning: an estimate and no bound. The next length follows from the last two estimates.
+- Meaning: an estimate and no bound. The next length follows from the last two estimates. The first step changes the state by a percent, or by a percent of the allowed error if that is more, and it is not longer than a percent of the whole time.
 - Code: `numerics.integrate_stiff`.
 - Source: [REF-HAIRER-WANNER-1996]; the factor 0.01 comes from the campaign, see [ADR-0686](adr/ADR-0686-stiff-equations.md).
 
@@ -48691,10 +48701,10 @@ Let the columns of `U` and `V` be bases of `U' M = 0` and `M V = 0`. The constra
 
 ### EQ-ODE-DAE-002 — Values that satisfy the constraints
 
-`y <- y - V (U' J V)^-1 U' f(t, y)`, and for derivatives by parameters `S <- S - V (U' J V)^-1 U' (J S + P)`. The slope solves `M y' = f` together with `U' (f_t + J y') = 0`.
+`y <- y - s V (U' J V)^-1 U' f(t, y)`, and for derivatives by parameters `S <- S - V (U' J V)^-1 U' (J S + P)`. The slope solves `M y' = f` together with `U' (f_t + J y') = 0`.
 
-- Domain: constraints of index one ([EQ-ODE-DAE-001]).
-- Meaning: only the unknowns without a derivative change.
+- Domain: constraints of index one ([EQ-ODE-DAE-001]). The share `s <= 1` of a step is halved until the next step with the same derivative would be smaller by the factor `1 - s / 2`.
+- Meaning: only the unknowns without a derivative change. Each of them is measured by its own size, so the result does not depend on units.
 - Code: `numerics.consistent_start`, `numerics.integrate_stiff`.
 - Source: [REF-HAIRER-WANNER-1996]; section 27 of `docs/research/information-and-geometry/derivations.md`.
 
@@ -48785,7 +48795,7 @@ The logarithm of the likelihood is `sum_failed (ln g - z_i^2 / 2) + sum_stopped 
 `c . x >= p . b + q . f + sum_j min(s_j l_j, s_j u_j)`, `s = c - A' p - E' q`.
 
 - Domain: finite bounds; `x` within the bounds and limits of a case.
-- Meaning: the inequality holds for any prices with the right sign, so rounding errors of the linear program cannot make a bound wrong; the errors of its evaluation are subtracted. Cases above a known answer are dropped.
+- Meaning: the inequality holds for any prices with the right sign, so rounding errors of the linear program cannot make a bound wrong; the errors of its evaluation are subtracted. Cases above a known answer are dropped. If all unknowns are whole, the bound rises to the next multiple of the greatest common divisor of the costs.
 - Code: `numerics.optimize.solve_integer_program`, `numerics.optimize.IntegerSolution`.
 - Source: [REF-LAND-DOIG-1960]; section 30 of `docs/research/information-and-geometry/derivations.md`.
 
@@ -48793,8 +48803,8 @@ The logarithm of the likelihood is `sum_failed (ln g - z_i^2 / 2) + sum_stopped 
 
 In the table `x_B = B^-1 (b - N x_N)` with costs `d` that have the right signs, an unknown outside of its bounds leaves the basis. The one that enters has the smallest `|d_j / t_j|` among those that repair the violation.
 
-- Domain: the table of a solved case, one bound of which was changed.
-- Meaning: a few steps give the answer of the new case. If nothing can enter, the row is a sum of the limits that cannot reach its right side. A case is called empty only if this holds for the original numbers with their rounding errors.
+- Domain: the table of a solved case, one bound of which was changed. Units are powers of two: the largest term of every limit and of the cost is about one.
+- Meaning: a few steps give the answer of the new case. If nothing can enter, the row is a sum of the limits that cannot reach its right side. A case is called empty only if this holds for the original numbers with their rounding errors. Otherwise it is divided further, and the last linear program is solved in rational numbers.
 - Code: `numerics.optimize.solve_integer_program`.
 - Source: section 30 of `docs/research/information-and-geometry/derivations.md`.
 
@@ -48892,8 +48902,8 @@ A round replaces start, transitions and readings by their expected shares: `a_ij
 
 Next point: `argmax_i min_(j before) |x_i - x_j|`. Neighbours: three quarters are the nearest points before `i`, one quarter are the nearest ones of the first tenth of the order that are not among them.
 
-- Domain: distances in units of the lengths of the covariance.
-- Meaning: from coarse to fine. Wider points matter when readings have noise.
+- Domain: coordinates as shares of the range of the points with twelve digits, in units of the lengths with two digits.
+- Meaning: from coarse to fine. Wider points matter when readings have noise. Because of the rounding neither units nor the last digits change the choice.
 - Code: `uq.surrogates.neighbour_process`.
 - Source: [REF-GUINNESS-2018] for the order, [REF-STEIN-CHI-WELTY-2004] for points that are not near. The shares were chosen by measurements.
 

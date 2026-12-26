@@ -339,14 +339,16 @@ class TriggeredEvents:
 
         """
         ahead = non_negative_real(horizon, "horizon")
-        now, size = self.intensities(times, kinds, at=end), len(self.rates)
-        # Unknowns: rates, their integrals, and the constant one.
+        now = [ahead * v for v in self.intensities(times, kinds, at=end)]
+        size = len(self.rates)
+        # Unknowns: rates, their integrals, and the constant one. The unit of time is
+        # the horizon, so that all entries are plain numbers.
         table = [[0.0] * (2 * size + 1) for _ in range(2 * size + 1)]
         for i, decay in enumerate(self.decays):
             for j in range(size):
                 table[i][j] = ahead * decay * (self.followers[i][j] - float(i == j))
-            table[i][-1] = ahead * decay * self.rates[i]
-            table[size + i][i] = ahead
+            table[i][-1] = ahead * decay * (ahead * self.rates[i])
+            table[size + i][i] = 1.0
         flow = matrix_exponential(tuple(map(tuple, table)))
         return tuple(
             math.fsum(map(mul, flow[size + i][:size], now)) + flow[size + i][-1]

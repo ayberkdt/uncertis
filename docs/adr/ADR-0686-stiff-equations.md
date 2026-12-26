@@ -21,6 +21,9 @@ derivative, like circuits and thermal networks, could not be written at all.
 6. The rank of `M` is found in rational arithmetic, not with a tolerance. A constraint of higher index is refused with a hint. Initial values that violate a constraint are refused too; `consistent_start` repairs them when it is asked to.
 7. If rounding errors keep the iteration from its goal, a small part of the allowed error is accepted. Before this rule the steps for a circuit with two transistors shrank to nothing.
 
+8. The first step follows from the slope and the whole time, and starting values are found by steps that are measured in units of every unknown itself. The first version used fixed numbers for both. An unknown of the size `1e-20` came back
+   with an error of 25 %, and a clock that runs `1e30` times faster stopped the integration ([ADR-0694](ADR-0694-answers-that-do-not-depend-on-units.md)).
+
 ## Alternatives
 
 - Formulas that use several earlier points (BDF): fewer evaluations for loose tolerances, a restart with small steps after every event, and trouble with oscillations.

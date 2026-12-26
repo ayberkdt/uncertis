@@ -8,8 +8,9 @@ References:
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from fractions import Fraction
+from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
@@ -22,7 +23,7 @@ from uncertis.numerics.linalg.sparse import COOBuilder
 from uncertis.numerics.linalg.sparse_factorization import reverse_cuthill_mckee
 from uncertis.numerics.ode._elimination import PivotedFactor, SingularMatrixError
 
-__all__ = ["ImplicitSystem", "OutsideError", "Rows"]
+__all__ = ["ConstraintFactor", "ImplicitSystem", "OutsideError", "Rows"]
 
 Rows = list[dict[int, float]]
 
@@ -165,32 +166,46 @@ class ImplicitSystem:
     def derivative(self, time: float, state: Sequence[float]) -> Rows:
         """Return the derivative of the right-hand side by the unknowns.
 
+        Raises:
+            OutsideError: If there is no finite value.
+
         References:
             [EQ-ODE-DAE-001].
 
         """
         self.jacobians += 1
+        try:
+            rows = self._derived(time, state)
+        except (ArithmeticError, ValueError) as error:
+            raise OutsideError(str(error)) from error
+        if not all(math.isfinite(v) for row in rows for v in row.values()):
+            raise OutsideError("the derivative of the right-hand side is not finite")
+        return rows
+
+    @_equation("EQ-ODE-DAE-001")
+    def _derived(self, time: float, state: Sequence[float]) -> Rows:
+        """Return the derivative from the user, from dual numbers or from differences.
+
+        References:
+            [EQ-ODE-DAE-001].
+
+        """
         if self._given is not None:
             table = (
                 self._given(time, tuple(state))
                 if self.parameters is None
                 else self._given(time, tuple(state), self.parameters)
             )
-            rows = [{j: float(v) for j, v in enumerate(row) if v} for row in table]
-        elif self.exact:
+            return [{j: float(v) for j, v in enumerate(row) if v} for row in table]
+        if self.exact:
             try:
-                rows = self._differentiated(
+                return self._differentiated(
                     lambda v: self.called(time, v, self.parameters), tuple(state)
                 )
             except TypeError:
                 # The function is not written for dual numbers.
                 self.exact = False
-                rows = self._differences(time, state)
-        else:
-            rows = self._differences(time, state)
-        if not all(math.isfinite(v) for row in rows for v in row.values()):
-            raise OutsideError("the derivative of the right-hand side is not finite")
-        return rows
+        return self._differences(time, state)
 
     @_equation("EQ-ODE-RADAU-004")
     def both_derivatives(
@@ -278,8 +293,10 @@ class ImplicitSystem:
         count = self.evaluations
         base = self.value(time, state)
         rows: Rows = [{} for _ in range(self.size)]
+        # Nothing is known about the size of an unknown that is zero.
+        usual = max(map(abs, state)) or 1.0
         for j in range(self.size):
-            step = 1.5e-8 * max(abs(state[j]), 1e3 * self._thresholds[j])
+            step = 1.5e-8 * (max(abs(state[j]), 1e3 * self._thresholds[j]) or usual)
             moved = list(state)
             moved[j] += step
             step = moved[j] - state[j]
@@ -337,7 +354,7 @@ class ImplicitSystem:
 
     @_equation("EQ-ODE-DAE-001")
     @_source("REF-HAIRER-WANNER-1996", where="Section VI.1", relation="background")
-    def constraint_factor(self, rows: Rows, time: float) -> PivotedFactor:
+    def constraint_factor(self, rows: Rows, time: float) -> ConstraintFactor:
         """Return the factors of the derivative of the constraints by the free unknowns.
 
         Raises:
@@ -347,36 +364,72 @@ class ImplicitSystem:
             [EQ-ODE-DAE-001], [REF-HAIRER-WANNER-1996].
 
         """
-        table = []
+        table: Rows = []
         for u in self.left:
-            slope = [0.0] * self.size
-            for i, weight in enumerate(u):
-                if weight != 0.0:
-                    for j, value in rows[i].items():
-                        slope[j] += weight * value
-            size = max(map(abs, slope), default=0.0)
-            line = {
-                k: math.fsum(a * b for a, b in zip(slope, v, strict=True))
-                for k, v in enumerate(self.right)
-            }
-            # Rounding of sums that cancel is no dependence.
-            table.append({k: v for k, v in line.items() if abs(v) > 1e-14 * size})
+            slope, sizes = self._constraint_slope(u, rows)
+            line = {}
+            for k, v in enumerate(self.right):
+                value = math.fsum(map(mul, slope, v))
+                # Rounding of sums that cancel is no dependence.
+                if abs(value) > 1e-14 * math.fsum(map(mul, sizes, map(abs, v))):
+                    line[k] = value
+            table.append(line)
         message = (
             f"at the time {time:.6g} the constraints do not determine the unknowns "
             "without a derivative: the index is higher than one, differentiate the "
             "constraint first"
         )
         try:
-            factor = PivotedFactor([row or {0: 0.0} for row in table])
+            factor = ConstraintFactor(table)
         except SingularMatrixError:
             raise ValueError(message) from None
         if factor.weakest < 1e-13:
             raise ValueError(message)
         return factor
 
+    @_equation("EQ-ODE-DAE-001")
+    def _constraint_slope(
+        self, weights: Sequence[float], rows: Rows
+    ) -> tuple[list[float], list[float]]:
+        """Return the derivative of a constraint, and the sizes of its terms.
+
+        References:
+            [EQ-ODE-DAE-001].
+
+        """
+        slope, sizes = [0.0] * self.size, [0.0] * self.size
+        for row, weight in zip(rows, weights, strict=True):
+            if weight != 0.0:
+                for j, value in row.items():
+                    slope[j] += weight * value
+                    sizes[j] += abs(weight * value)
+        return slope, sizes
+
+    @_equation("EQ-ODE-DAE-002")
+    def satisfied(
+        self, rows: Rows, state: Sequence[float], left_out: Sequence[float]
+    ) -> bool:
+        """Return whether the constraints hold up to the rounding errors of their terms.
+
+        Args:
+            rows: Derivative of the right-hand side.
+            state: Where the constraints were evaluated.
+            left_out: Value of the right-hand side.
+
+        References:
+            [EQ-ODE-DAE-002].
+
+        """
+        for u in self.left:
+            sizes = self._constraint_slope(u, rows)[1]
+            size = math.fsum(map(mul, sizes, map(abs, state)))
+            if abs(math.fsum(map(mul, u, left_out))) > 4.5e-16 * size:
+                return False
+        return True
+
     @_equation("EQ-ODE-DAE-002")
     def correction(
-        self, factor: PivotedFactor, left_out: Sequence[float]
+        self, factor: ConstraintFactor, left_out: Sequence[float]
     ) -> list[float]:
         """Return the change of the free unknowns that removes a violation.
 
@@ -384,12 +437,74 @@ class ImplicitSystem:
             [EQ-ODE-DAE-002].
 
         """
-        violated = [
-            -math.fsum(a * b for a, b in zip(u, left_out, strict=True))
-            for u in self.left
-        ]
-        shares = factor.solve(violated)
+        shares = factor.solve([-math.fsum(map(mul, u, left_out)) for u in self.left])
         return [
             math.fsum(s * v[j] for s, v in zip(shares, self.right, strict=True))
             for j in range(self.size)
         ]
+
+
+class ConstraintFactor:
+    """The factors of a matrix whose rows and columns have units of their own.
+
+    Every row and every column is divided by its largest entry first. So the size of the
+    pivots says how near the matrix is to a singular one, whatever the units are.
+
+    Raises:
+        SingularMatrixError: If a row or column is empty or has no pivot.
+
+    References:
+        [EQ-ODE-DAE-001].
+
+    """
+
+    __slots__ = ("_columns", "_factor", "_rows", "weakest")
+
+    @_equation("EQ-ODE-DAE-001")
+    def __init__(self, table: Rows) -> None:
+        """Scale and factor the matrix.
+
+        References:
+            [EQ-ODE-DAE-001].
+
+        """
+        self._rows = [max(map(abs, row.values()), default=0.0) for row in table]
+        self._columns = [
+            max(
+                (abs(row.get(j, 0.0)) / big for row, big in self._pairs(table)),
+                default=0.0,
+            )
+            for j in range(len(table))
+        ]
+        if not all(self._rows) or not all(self._columns):
+            raise SingularMatrixError("the matrix has an empty row or column")
+        self._factor = PivotedFactor(
+            [
+                {j: v / big / self._columns[j] for j, v in row.items()}
+                for row, big in self._pairs(table)
+            ]
+        )
+        self.weakest = self._factor.weakest
+
+    @_equation("EQ-ODE-DAE-001")
+    def _pairs(self, table: Rows) -> Iterator[tuple[dict[int, float], float]]:
+        """Return the rows that are not empty with their largest entries.
+
+        References:
+            [EQ-ODE-DAE-001]. No equation is evaluated.
+
+        """
+        return ((row, big) for row, big in zip(table, self._rows, strict=True) if big)
+
+    @_equation("EQ-ODE-DAE-001")
+    def solve(self, right: Sequence[float]) -> list[float]:
+        """Return the solution for a right-hand side.
+
+        References:
+            [EQ-ODE-DAE-001].
+
+        """
+        found = self._factor.solve(
+            [v / big for v, big in zip(right, self._rows, strict=True)]
+        )
+        return [v / big for v, big in zip(found, self._columns, strict=True)]

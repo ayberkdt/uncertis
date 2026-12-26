@@ -54,7 +54,7 @@ for factor in (1.01, 1.1, 1.5, 3.0, 10.0):
 ```
 
 ```text
-with the exact state the angle varies by 0.17 degrees
+root of the least cost: 0.17 degrees
 cost  1.01 times the least one:  66.35 bits per second, at least  66.35
 cost  1.10 times the least one:  35.17 bits per second, at least  35.17
 cost  1.50 times the least one:  18.39 bits per second, at least  18.39

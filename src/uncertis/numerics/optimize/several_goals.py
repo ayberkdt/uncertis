@@ -320,7 +320,7 @@ def _descendant(
     crossed = rng.random() < 0.9
     for a, b, (low, high) in zip(one, two, bounds, strict=True):
         x = a
-        if crossed and rng.random() < 0.5 and abs(a - b) > 1e-14:
+        if crossed and rng.random() < 0.5 and a != b:
             u = rng.random()
             spread = (2.0 * u) ** (1 / 16) if u < 0.5 else (0.5 / (1.0 - u)) ** (1 / 16)
             sign = 1.0 if rng.random() < 0.5 else -1.0

@@ -191,6 +191,33 @@ class DesignTests(unittest.TestCase):
         k = found.feedback
         return [[v * inner for v in row] for row in times(turned(k), k)]
 
+    def test_states_of_very_different_size(self) -> None:
+        """The proof does not get lost if the last steps spoil it."""
+        plant = [
+            [0.0984, -3970.0, 3380.0, 8380.0],
+            [0.00014, 1.76, -0.49, -0.157],
+            [5.55e-05, -0.127, 0.077, 1.73],
+            [-3.05e-06, 0.172, 0.76, 0.0686],
+        ]
+        noise = [
+            [3.72e8, -6290.0, 4810.0, -6780.0],
+            [-6290.0, 0.358, 0.288, 0.847],
+            [4810.0, 0.288, 2.56, 1.36],
+            [-6780.0, 0.847, 1.36, 9.4],
+        ]
+        weights = [7.24e-09, 0.0, 454.0, 1.0]
+        found = information_for_control(
+            plant,
+            [[-1220.0], [0.646], [-0.16], [-0.145]],
+            noise,
+            [[w if i == j else 0.0 for j in range(4)] for i, w in enumerate(weights)],
+            [[444.0]],
+            1.56e7,
+            unit="nats",
+        )
+        self.assertLessEqual(found.lower, found.information)
+        self.assertLess(found.information - found.lower, 1e-5)
+
     def test_limits(self) -> None:
         """More cost needs less information, down to the rate of stability."""
         a, b = [[1.01, 0.05], [0.5, 1.01]], [[0.001], [0.05]]

@@ -48,7 +48,7 @@ from uncertis.core._checks import finite_entries, finite_real
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
-    cholesky,
+    cholesky_of_covariance,
     inverse_spd,
     solve_lower,
     symmetric_eigen,
@@ -325,9 +325,8 @@ def normal_geodesic(
         or any(len(t) != n or any(len(row) != n for row in t) for t in tables)
     ):
         raise ValueError("means and covariances need the same number of variables")
-    sizes = [1e-9 * max(abs(v) for row in t for v in row) for t in tables]
-    half = cholesky(tables[0], symmetry_tolerance=sizes[0])
-    cholesky(tables[1], symmetry_tolerance=sizes[1])
+    half = cholesky_of_covariance(tables[0])
+    cholesky_of_covariance(tables[1])
     # In units of the first law it has the mean zero and the unit matrix.
     mean = solve_lower(half, tuple(b - a for a, b in zip(start, end, strict=True)))
     columns = [solve_lower(half, column) for column in zip(*tables[1], strict=True)]

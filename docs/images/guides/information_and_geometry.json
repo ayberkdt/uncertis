@@ -96,7 +96,7 @@
     "guide": "stiff-equations",
     "alt": "Lengths of the steps over an hour on a logarithmic scale: after every switching they fall below a tenth of a second and grow back to minutes, far above the limit of an explicit method",
     "facts": {
-      "steps": "116",
+      "steps": "118",
       "switchings": "6",
       "longest": "745",
       "explicit": "12857"

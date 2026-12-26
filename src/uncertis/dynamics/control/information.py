@@ -57,6 +57,7 @@ from uncertis.dynamics.control.riccati import (
 from uncertis.numerics.linalg import (
     as_matrix,
     cholesky,
+    cholesky_of_covariance,
     cholesky_solve,
     inverse_spd,
     symmetric_eigen,
@@ -398,24 +399,37 @@ class _Path:
 
 
 @_equation("EQ-CTL-INFO-002")
+@_equation("EQ-CTL-INFO-003")
 def _to_the_end(path: _Path, last: float) -> float:
-    """Follow a path to a sharpness, or as far as rounding allows, and return it.
+    """Follow a path to a sharpness, or as far as rounding allows; return a bound.
+
+    Every place of the path gives a lower bound. The last places give the best ones if
+    rounding errors do not spoil them, so the bounds are tried from the end.
 
     References:
-        [EQ-CTL-INFO-002].
+        [EQ-CTL-INFO-002], [EQ-CTL-INFO-003].
 
     """
     sharp, reached = 1.0, 0.0
-    kept = path.p, path.removed, path.room, path.step
+    kept = [(path.p, path.removed, path.room, path.step)]
+    places = [1.0]
     while reached < last:
         try:
             path.center(sharp)
         except ValueError:
-            path.p, path.removed, path.room, path.step = kept
             break
-        kept = path.p, path.removed, path.room, path.step
+        kept.append((path.p, path.removed, path.room, path.step))
+        places.append(sharp)
         reached, sharp = sharp, min(8.0 * sharp, last)
-    return max(reached, 1.0)
+    end, best = path.information(kept[-1][0]), -math.inf
+    for place, sharp in zip(reversed(kept), reversed(places), strict=True):
+        # No bound is nearer to the least information than this.
+        if best >= end - path.size / sharp:
+            break
+        path.p, path.removed, path.room, path.step = place
+        best = max(best, path.bound(sharp))
+    path.p, path.removed, path.room, path.step = kept[-1]
+    return best
 
 
 @_equation("EQ-CTL-INFO-002")
@@ -487,7 +501,7 @@ def information_for_control(
     if len(w) != size or any(len(row) != size for row in w):
         raise ValueError("the noise needs one row and column for every state")
     try:
-        lower = cholesky(w, symmetry_tolerance=1e-9 * max(abs(v) for r in w for v in r))
+        lower = cholesky_of_covariance(w)
     except ValueError:
         raise ValueError("the noise must act on all states") from None
     regulator = solve_discrete_riccati(a, b, state_cost, control_cost)
@@ -513,9 +527,9 @@ def information_for_control(
         path.p = ((min(ends),),)
         proved = path.information(path.p) * (1.0 - 1e-15)
     else:
-        sharp = _to_the_end(path, (size + 1.0) / tolerance)
+        found = _to_the_end(path, (size + 1.0) / tolerance)
         # The bound belongs to the smaller cost if the limit was moved.
-        proved = 0.0 if limited else path.bound(sharp)
+        proved = 0.0 if limited else found
     reached = max(path.information(path.p), 0.0)
     ahead = path.ahead(path.p)
     values, vectors = symmetric_eigen(

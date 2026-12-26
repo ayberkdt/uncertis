@@ -128,7 +128,7 @@ class Shape:
             [EQ-GEO-SHAPE-004].
 
         """
-        size = math.sqrt(_dot(gradient, gradient))
+        size = math.hypot(*gradient)
         if size == 0.0:
             raise ArithmeticError("the gradient is zero at this point")
         normal = tuple(v / size for v in gradient)
@@ -283,8 +283,8 @@ class Submanifold:
         shares: list[list[float]] = []
         for slope in slopes:
             rest = _without(slope, tangents)
-            size = math.sqrt(_dot(rest, rest))
-            if size <= 1e-13 * math.sqrt(_dot(slope, slope)) or size == 0.0:
+            size = math.hypot(*rest)
+            if size <= 1e-13 * math.hypot(*slope) or size == 0.0:
                 raise ArithmeticError("the parametrization is singular at this point")
             shares.append([*(_dot(slope, t) for t in tangents), size])
             tangents.append(tuple(v / size for v in rest))

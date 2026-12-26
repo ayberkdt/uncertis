@@ -107,7 +107,7 @@ def completed(basis: Sequence[Vector], dimension: int) -> list[Vector]:
             for i in range(dimension)
         ]
         best = max(rests, key=lambda r: _dot(r, r))
-        size = math.sqrt(_dot(best, best))
+        size = math.hypot(*best)
         found.append(tuple(v / size for v in best))
     if float(entries.determinant(found)) < 0.0 and len(basis) < dimension:
         found[-1] = tuple(-v for v in found[-1])
@@ -227,8 +227,8 @@ class Curve:
         sizes: list[float] = []
         for row in rows[1:n]:
             rest = _without(row, basis)
-            size = math.sqrt(_dot(rest, rest))
-            if size <= 1e-13 * math.sqrt(_dot(row, row)) or size == 0.0:
+            size = math.hypot(*rest)
+            if size <= 1e-13 * math.hypot(*row) or size == 0.0:
                 raise ArithmeticError("the curve has no frame at this point")
             basis.append(tuple(v / size for v in rest))
             sizes.append(size)
@@ -331,7 +331,7 @@ class Curve:
                 basis: list[Vector] = []
                 for row in better:
                     rest = _without(row, basis)
-                    size = math.sqrt(_dot(rest, rest))
+                    size = math.hypot(*rest)
                     basis.append(tuple(v / size for v in rest))
                 return tuple(basis)
             before, steps = now, 2 * steps
@@ -396,6 +396,8 @@ class ShapedCurve:
     length: float
     dimension: int
     drift: float
+    _start: Vector = field(repr=False)
+    _unit: float = field(repr=False)
     _solution: TaylorSolution = field(repr=False)
 
     @_equation("EQ-GEO-CURVE-002")
@@ -406,9 +408,12 @@ class ShapedCurve:
             [EQ-GEO-CURVE-002].
 
         """
-        state, n = self._solution(length), self.dimension
+        state, n = self._solution(length / self._unit), self.dimension
         rows = tuple(state[n * (i + 1) : n * (i + 2)] for i in range(n))
-        return state[:n], rows
+        point = tuple(
+            p + self._unit * v for p, v in zip(self._start, state[:n], strict=True)
+        )
+        return point, rows
 
 
 @_equation("EQ-GEO-CURVE-002")
@@ -444,13 +449,19 @@ def curve_from_curvatures(
     n = len(curvatures) + 1
     if n < 2:
         raise ValueError("at least one curvature is needed")
+    whole = finite_real(length, "the length")
     begin = [0.0] * n if point is None else list(map(float, point))
+    finite_entries(begin, "the point")
     axes = [[float(i == j) for j in range(n)] for i in range(n)]
     rows = axes if frame is None else [list(map(float, row)) for row in frame]
     if len(begin) != n or len(rows) != n or any(len(row) != n for row in rows):
         raise ValueError("point and frame need one entry for every coordinate")
     if _defect(rows) > 1e-9:
         raise ValueError("the frame must be orthonormal")
+
+    # The unit is the length of the curve and the origin its start. So point and frame
+    # have numbers of the same size, and both are found with the same accuracy.
+    unit = abs(whole) or 1.0
 
     @_equation("EQ-GEO-CURVE-002")
     def rhs(s: Any, z: Sequence[Any]) -> list[Any]:
@@ -460,7 +471,7 @@ def curve_from_curvatures(
             [EQ-GEO-CURVE-002].
 
         """
-        bends = [k(s) if callable(k) else k for k in curvatures]
+        bends = [unit * (k(unit * s) if callable(k) else k) for k in curvatures]
         e = [z[n * (i + 1) : n * (i + 2)] for i in range(n)]
         found = list(e[0])
         for i in range(n):
@@ -475,10 +486,10 @@ def curve_from_curvatures(
 
     flow = TaylorFlow(rhs, n * (n + 1))
     solution = flow.integrate(
-        [*begin, *(v for row in rows for v in row)], float(length)
+        [*[0.0] * n, *(v for row in rows for v in row)], whole / unit
     )
     last = [solution.final[n * (i + 1) : n * (i + 2)] for i in range(n)]
-    return ShapedCurve(float(length), n, _defect(last), solution)
+    return ShapedCurve(whole, n, _defect(last), tuple(begin), unit, solution)
 
 
 @_equation("EQ-GEO-CURVE-002")

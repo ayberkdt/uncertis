@@ -278,7 +278,8 @@ def surface_spectrum(
             math.sqrt(max(sum(map(mul, r, weights.matvec(r))), 0.0)) for r in rests
         ]
         errors = [
-            r / (v * max(v - r, 1e-300)) for r, v in zip(sizes, tops, strict=False)
+            r / v / (v - r) if r < v else math.inf
+            for r, v in zip(sizes, tops, strict=False)
         ]
         if max(errors) <= tolerance * (found[-1] + shift):
             return SurfaceSpectrum(

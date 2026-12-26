@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, positive_real
-from uncertis.numerics.linalg import cholesky
+from uncertis.numerics.linalg import cholesky, cholesky_of_covariance
 from uncertis.numerics.optimize.convex.geometric import Term, solve_geometric
 from uncertis.stats.information._units import InformationUnit, unit_factor
 
@@ -273,8 +273,7 @@ def normal_information(
     """
     rows = tuple(tuple(map(float, row)) for row in covariance)
     finite_entries(rows, "the covariance")
-    size = max((abs(v) for row in rows for v in row), default=1.0)
-    cholesky(rows, symmetry_tolerance=1e-10 * size)
+    cholesky_of_covariance(rows)
     factor = unit_factor(unit)
 
     @_equation("EQ-INFO-MULTI-001")

@@ -5036,7 +5036,7 @@
    "GeodesicSpread": {"kind": "class", "signature": "(flow, velocity, duration=1.0)", "stability": "experimental"},
    "Metric": {"kind": "class", "signature": "(chart, function)", "stability": "experimental"},
    "Shape": {"kind": "class", "signature": "(point, tangents, normals, second)", "stability": "experimental"},
-   "ShapedCurve": {"kind": "class", "signature": "(length, dimension, drift, _solution)", "stability": "experimental"},
+   "ShapedCurve": {"kind": "class", "signature": "(length, dimension, drift, _start, _unit, _solution)", "stability": "experimental"},
    "Submanifold": {"kind": "class", "signature": "(function, dimension, space)", "stability": "experimental"},
    "Tensor": {"kind": "class", "signature": "(chart, point, indices, components)", "stability": "experimental"},
    "TensorField": {"kind": "class", "signature": "(chart, indices, function)", "stability": "experimental"},
@@ -5222,6 +5222,7 @@
    "check_operator_symmetry": {"kind": "function", "signature": "(operator, *, tolerance=1e-08, seed=0)", "stability": "experimental"},
    "check_symmetric": {"kind": "function", "signature": "(matrix, tolerance)", "stability": "stable"},
    "cholesky": {"kind": "function", "signature": "(matrix, *, symmetry_tolerance=None)", "stability": "stable"},
+   "cholesky_of_covariance": {"kind": "function", "signature": "(matrix, *, tolerance=1e-09)", "stability": "stable"},
    "cholesky_semidefinite": {"kind": "function", "signature": "(matrix, *, tolerance=1e-12)", "stability": "stable"},
    "cholesky_solve": {"kind": "function", "signature": "(lower, right_hand_side)", "stability": "stable"},
    "conjugate_gradient": {"kind": "function", "signature": "(operator, data, *, initial=None, tolerance=1e-10, max_iterations=None, callback=None, verify_residual=False, raise_on_breakdown=False, preconditioner=None)", "stability": "stable"},
@@ -7604,7 +7605,7 @@
    "MultiOutputGaussianProcess": {"kind": "class", "signature": "(kernels, rank, w, kappa, noise_variances, nugget, inputs, values, output_means, output_scales, log_marginal_likelihood, converged, stop_reason, evaluations, at_bound=())", "stability": "provisional"},
    "NargpPrediction": {"kind": "class", "signature": "(mean, variance, mean_mcse, variance_mcse, samples, plugin_mean, plugin_variance, level)", "stability": "provisional"},
    "NargpValidation": {"kind": "class", "signature": "(emulator, rmse, plugin_rmse, coverage, plugin_coverage, max_relative_variance_mcse, max_mean_mcse, predictions)", "stability": "provisional"},
-   "NeighbourProcess": {"kind": "class", "signature": "(kernel, lengths, variance, noise, coefficients, neighbours, close, log_likelihood, at_bound, rounds, _points, _columns, _trend, _spread, _scaled, _tree)", "stability": "provisional"},
+   "NeighbourProcess": {"kind": "class", "signature": "(kernel, lengths, variance, noise, coefficients, neighbours, close, log_likelihood, at_bound, rounds, _points, _columns, _trend, _spread, _scaled, _map, _tree)", "stability": "provisional"},
    "NominalModel": {"kind": "class", "signature": "(kernel, noise_variance, output_mean, nu, period, times, values, weights, log_marginal_likelihood, converged, stop_reason)", "stability": "provisional"},
    "NonlinearMultiFidelityGP": {"kind": "class", "signature": "(levels, input_dimension, nested, kernel_name)", "stability": "provisional"},
    "OperatorGaussianProcess": {"kind": "class", "signature": "(operator, signal_variance, length_scale, operator_points, operator_values, value_points, values, operator_noise, value_noise, log_marginal_likelihood, converged, evaluations)", "stability": "provisional"},
@@ -8006,6 +8007,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7873,
+ "public_names": 7874,
  "schema": 1
 }

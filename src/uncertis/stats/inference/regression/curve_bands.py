@@ -46,7 +46,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import confidence_probability, finite_entries, finite_real
 from uncertis.numerics.geometry.curves import Curve
-from uncertis.numerics.linalg import cholesky
+from uncertis.numerics.linalg import cholesky_of_covariance
 from uncertis.numerics.quadrature.gauss_kronrod import gauss_kronrod
 from uncertis.stats.distributions import Normal
 from uncertis.stats.inference.testing.sampling_distributions import (
@@ -180,9 +180,7 @@ def regression_band(
     size = len(values)
     if len(rows) != size or any(len(row) != size for row in rows):
         raise ValueError("the covariance needs a row for every coefficient")
-    half = cholesky(
-        rows, symmetry_tolerance=1e-9 * max(abs(v) for row in rows for v in row)
-    )
+    half = cholesky_of_covariance(rows)
     path = _path(basis, half, low, high) if size > 1 else _Path(0.0, 0.0, 1.0)
 
     @_equation("EQ-LM-BAND-001")

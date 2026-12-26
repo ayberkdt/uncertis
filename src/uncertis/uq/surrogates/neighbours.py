@@ -151,18 +151,54 @@ def _in_units(point: Vector, lengths: Vector) -> Vector:
     return tuple(x / u for x, u in zip(point, lengths, strict=True))
 
 
-@_equation("EQ-SUR-NEAR-002")
-def _rounded(lengths: Vector) -> Vector:
-    """Return lengths with two digits, for the order and the choice of neighbours.
+@dataclass(frozen=True, slots=True)
+class _Map:
+    """Coordinates for the order and the choice of neighbours.
 
-    An order depends on every digit of a distance, so rounding errors of a fit would
-    change it. Two digits are enough to say what is near.
+    The order depends on every digit of a distance. Therefore coordinates are shares of
+    the range of the points with twelve digits, and lengths have two digits, which are
+    enough to say what is near. So neither units nor rounding errors change who is a
+    neighbour of whom.
 
     References:
         [EQ-SUR-NEAR-002].
 
     """
-    return tuple(float(f"{u:.1e}") for u in lengths)
+
+    lows: Vector
+    ranges: Vector
+    lengths: Vector
+
+    @classmethod
+    @_equation("EQ-SUR-NEAR-002")
+    def of(cls, points: Table, lengths: Vector) -> _Map:
+        """Return the map for some points and the lengths of a covariance.
+
+        References:
+            [EQ-SUR-NEAR-002].
+
+        """
+        columns = list(zip(*points, strict=True))
+        ranges = tuple(
+            (max(c) - min(c)) or u for c, u in zip(columns, lengths, strict=True)
+        )
+        shares = (float(f"{u / r:.1e}") for u, r in zip(lengths, ranges, strict=True))
+        return cls(tuple(map(min, columns)), ranges, tuple(shares))
+
+    @_equation("EQ-SUR-NEAR-002")
+    def __call__(self, point: Vector) -> Vector:
+        """Return the coordinates of a point.
+
+        References:
+            [EQ-SUR-NEAR-002].
+
+        """
+        return tuple(
+            round((x - low) / size, 12) / length
+            for x, low, size, length in zip(
+                point, self.lows, self.ranges, self.lengths, strict=True
+            )
+        )
 
 
 @_equation("EQ-SUR-NEAR-002")
@@ -175,8 +211,7 @@ def _arranged(
         [EQ-SUR-NEAR-002].
 
     """
-    units = _rounded(lengths)
-    scaled = [_in_units(p, units) for p in points]
+    scaled = list(map(_Map.of(points, lengths), points))
     order = spread_order(scaled)
     tree = PointTree([scaled[i] for i in order])
     return _Readings(
@@ -397,6 +432,7 @@ class NeighbourProcess:
     _trend: Trend
     _spread: Table
     _scaled: Table
+    _map: _Map
     _tree: PointTree
 
     @_equation("EQ-SUR-NEAR-004")
@@ -414,7 +450,7 @@ class NeighbourProcess:
 
         """
         points, place = self._scaled, _in_units(point, self.lengths)
-        spot = _in_units(point, _rounded(self.lengths))
+        spot = self._map(point)
         near = _chosen(self._tree, spot, self.close, len(points))
         known = [(math.dist(spot, self._tree.points[j]), j, points[j]) for j in near]
         known += [(length, -1 - n, q) for length, n, q in drawn]
@@ -514,7 +550,7 @@ class NeighbourProcess:
             return ((),) * draws
         scaled = [_in_units(p, self.lengths) for p in chosen]
         functions = [tuple(float(v) for v in self._trend(p)) for p in chosen]
-        spots = [_in_units(p, _rounded(self.lengths)) for p in chosen]
+        spots = [self._map(p) for p in chosen]
         order = spread_order(spots)
         plan = []
         for turn, i in enumerate(order):
@@ -678,6 +714,7 @@ def neighbour_process(
             "rougher kernel or shorter lengths are needed"
         ) from error
     value, best, spread = _with_trend(sums, len(places))
+    way = _Map.of(places, scales)
     return NeighbourProcess(
         kernel,
         scales,
@@ -694,7 +731,8 @@ def neighbour_process(
         trend or _constant,
         spread,
         tuple(_in_units(p, scales) for p in data.points),
-        PointTree([_in_units(p, _rounded(scales)) for p in data.points]),
+        way,
+        PointTree(list(map(way, data.points))),
     )
 
 

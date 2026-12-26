@@ -18723,8 +18723,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="cases_that_lose_points",
         path="uncertis/numerics/optimize/integer.py",
-        old="            table.high[j] = float(math.floor(x))\n",
-        new="            table.high[j] = float(math.floor(x)) - 1.0\n",
+        old="            table.high[j] = float(math.floor(place))\n",
+        new="            table.high[j] = float(math.floor(place)) - 1.0\n",
         tests=("test_whole_numbers_and_goals.WholeNumberTests.test_enumeration",),
         origin="negative control of ADR-0689",
         meaning="Some whole numbers belong to no case.",
@@ -18732,8 +18732,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="stopped_search_without_open_cases",
         path="uncertis/numerics/optimize/integer.py",
-        old="        bound = min(min(w[0] for w in waiting), dropped, value)\n",
-        new="        bound = value\n",
+        old="        bound = min(dropped, self.value, *(w[0] for w in waiting))\n",
+        new="        bound = self.value\n",
         tests=("test_whole_numbers_and_goals.WholeNumberTests.test_limits",),
         origin="negative control of ADR-0689",
         meaning="A search that was stopped claims the best answer.",
@@ -19045,11 +19045,9 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="empty_without_a_proof",
         path="uncertis/numerics/optimize/integer.py",
-        old="        if place is not None and not program.empty(table, place):\n",
-        new="        if place is not None and place < 0:\n",
-        tests=(
-            "test_whole_numbers_and_goals.WholeNumberTests.test_numbers_of_very_different_size",
-        ),
+        old="        if place is not None and self.program.empty(table, place):\n",
+        new="        if place is not None:\n",
+        tests=("test_whole_numbers_and_goals.WholeNumberTests.test_hostile_numbers",),
         origin="negative control of ADR-0689",
         meaning="Rounding errors make a problem with an answer look impossible.",
     ),
@@ -19124,6 +19122,101 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
         origin="negative control of ADR-0676",
         meaning="A search without a result claims a bound.",
+    ),
+    Mutant(
+        name="points_rounded_outside_of_their_case",
+        path="uncertis/numerics/optimize/integer.py",
+        old="            point[j] = min(max(nearest, table.low[j]), table.high[j])\n",
+        new=(
+            "            point[j] = min(max(nearest, program.low[j]), "
+            "program.high[j])\n"
+        ),
+        tests=("test_whole_numbers_and_goals.WholeNumberTests.test_hostile_numbers",),
+        origin="negative control of ADR-0689",
+        meaning="The last point of a case is not tried, and the case is dropped.",
+    ),
+    Mutant(
+        name="costs_in_the_unit_of_the_user",
+        path="uncertis/numerics/optimize/integer.py",
+        old="        self.cost, self.price = scaled(self.cost)\n",
+        new="        self.price = 0\n",
+        tests=("test_whole_numbers_and_goals.WholeNumberTests.test_other_units",),
+        origin="negative control of ADR-0694",
+        meaning="Costs in a large unit look like rounding errors.",
+    ),
+    Mutant(
+        name="first_step_of_a_fixed_length",
+        path="uncertis/numerics/ode/stiff.py",
+        old=(
+            "            length = 0.01 * min(level / speed, span) if speed else 1e-6 * "
+            "span\n"
+        ),
+        new="            length = 1e-6\n",
+        tests=("test_change_of_units.UnitTests.test_numerics",),
+        origin="negative control of ADR-0694",
+        meaning="A slow process seems to end at its begin.",
+    ),
+    Mutant(
+        name="states_in_the_units_of_the_user",
+        path="uncertis/dynamics/control/riccati.py",
+        old="    states = _state_units(a, g, q)\n",
+        new="    states = [0] * n\n",
+        tests=("test_change_of_units.UnitTests.test_engineering",),
+        origin="negative control of ADR-0694",
+        meaning="A state with large numbers hides the others.",
+    ),
+    Mutant(
+        name="asymmetry_against_the_largest_entry",
+        path="uncertis/numerics/linalg/dense.py",
+        old=(
+            "            if abs(row[j] - matrix[j][i]) > allowed * sizes[i] * "
+            "sizes[j]:\n"
+        ),
+        new="            if abs(row[j] - matrix[j][i]) > allowed * max(sizes) ** 2:\n",
+        tests=("test_change_of_units.UnitTests.test_a_wrong_covariance_does_not_hide",),
+        origin="negative control of ADR-0694",
+        meaning="A variable with large numbers hides wrong entries of the others.",
+    ),
+    Mutant(
+        name="neighbours_in_the_unit_of_the_user",
+        path="uncertis/uq/surrogates/neighbours.py",
+        old=(
+            "            (max(c) - min(c)) or u for c, u in zip(columns, lengths, "
+            "strict=True)\n"
+        ),
+        new="            1.0 for c, u in zip(columns, lengths, strict=True)\n",
+        tests=("test_change_of_units.UnitTests.test_statistics",),
+        origin="negative control of ADR-0694",
+        meaning="Other units give other neighbours.",
+    ),
+    Mutant(
+        name="bound_of_the_last_place_only",
+        path="uncertis/dynamics/control/information.py",
+        old="        if best >= end - path.size / sharp:\n",
+        new="        if sharp < places[-1]:\n",
+        tests=(
+            "test_information_for_control.DesignTests.test_states_of_very_different_size",
+        ),
+        origin="negative control of ADR-0677",
+        meaning="Rounding errors of the last step make the proof useless.",
+    ),
+    Mutant(
+        name="search_that_gives_up_early",
+        path="uncertis/stats/information/families.py",
+        old="        for _ in range(3000):\n",
+        new="        for _ in range(30):\n",
+        tests=("test_change_of_units.UnitTests.test_information",),
+        origin="negative control of ADR-0694",
+        meaning="A wide normal law is said not to exist.",
+    ),
+    Mutant(
+        name="constraints_measured_in_ones",
+        path="uncertis/numerics/ode/_implicit_system.py",
+        old="            if abs(math.fsum(map(mul, u, left_out))) > 4.5e-16 * size:\n",
+        new="            if abs(math.fsum(map(mul, u, left_out))) > 4.5e-16:\n",
+        tests=("test_change_of_units.UnitTests.test_numerics",),
+        origin="negative control of ADR-0694",
+        meaning="Small unknowns seem to satisfy a constraint that they violate.",
     ),
     Mutant(
         name="tensor_total_index_is_closed",

@@ -44,8 +44,8 @@ for place in ((45, 55), (97, 60)):
 ```
 
 ```text
-1082 readings, lengths 9.1 km and 8.1 km
-error of a reading: 19.6 m
+1082 readings, lengths 9.0 km and 8.1 km
+error of a reading: 19.7 m
 at (45, 55): -903 m, give or take 18 m; the truth is -931 m
 at (97, 60): 86 m, give or take 79 m; the truth is 101 m
 ```
@@ -69,10 +69,10 @@ for count in (10, 30, 60, 120):
 ```
 
 ```text
- 10 neighbours: logarithm of the likelihood -40.7
+ 10 neighbours: logarithm of the likelihood -37.3
  30 neighbours: logarithm of the likelihood +0.0
- 60 neighbours: logarithm of the likelihood +2.2
-120 neighbours: logarithm of the likelihood +2.7
+ 60 neighbours: logarithm of the likelihood +1.4
+120 neighbours: logarithm of the likelihood +1.9
 ```
 
 From 60 on nothing changes any more. So 30 neighbours lose about two units for all readings together, and ten lose far more.
@@ -93,7 +93,7 @@ print(f"highest point of 400 random landscapes: {tops[200]:.0f} m, 90 % between 
 
 ```text
 highest point of the map: 454 m, of the truth: 456 m
-highest point of 400 random landscapes: 461 m, 90 % between 443 m and 483 m
+highest point of 400 random landscapes: 460 m, 90 % between 444 m and 487 m
 ```
 
 Every random landscape agrees with the readings and with the law of the heights ([EQ-SUR-NEAR-004]). Its highest point lies where it happens to be high, so it is higher than that of the smooth map. The same landscapes answer other questions of this kind: the volume of the crater, or the steepest slope on a way through it.

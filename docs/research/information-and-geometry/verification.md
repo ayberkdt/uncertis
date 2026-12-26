@@ -96,13 +96,14 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 
 | Class of problem | Part | Problems | Worst result | Target |
 |---|---|---|---|---|
-| Stiff equations | `stiff` | 8 problems with 2 to 48 unknowns at the tolerances 1e-4 to 1e-10, against SciPy with 3e-13 | error at most 1.9 times the tolerance in seven problems, 46 times for the ring modulator; 0.42 to 1.39 times the evaluations of the Radau method of SciPy | met |
+| Stiff equations | `stiff` | 8 problems with 2 to 48 unknowns at the tolerances 1e-4 to 1e-10, against SciPy with 3e-13 | error at most 7.6 times the tolerance in seven problems, 46 times for the ring modulator; 0.42 to 1.39 times the evaluations of the Radau method of SciPy | met |
 | Constraints of index one | `constraints` | 4 problems at the same tolerances: a reaction, an absorber, two transistors, a pendulum | 0.42 times the tolerance; constraints of the index two and three refused | met |
-| Times of events | `events` | 50 balls with 5 bounces each, closed form; 6 crossings of two stiff problems | `5.3e-14`; `5.8e-11` | met |
-| Derivatives by parameters | `events`, `sensitivities` | 500 derivatives of times through jumps, closed form; 4 stiff problems against five-point differences of SciPy | `1.0e-14`; `8.6e-7` | met |
+| Times of events | `events` | 50 balls with 5 bounces each, closed form; 6 crossings of two stiff problems | `5.3e-14`; `8.4e-11` | met |
+| Derivatives by parameters | `events`, `sensitivities` | 500 derivatives of times through jumps, closed form; 4 stiff problems against five-point differences of SciPy | `8.7e-15`; `8.6e-7` | met |
 
 - With the constant that the authors of the method use for the allowed estimate, the ring modulator had an error of 680 times the tolerance. The constant was changed until the target was met ([ADR-0686](../../adr/ADR-0686-stiff-equations.md)). This is a
   choice after looking at the eight problems, so the margin for other oscillating circuits is not known.
+- The factor 7.6 belongs to the reaction over 18 orders of magnitude at the tolerance 1e-10. Rounding errors decide there: with another last digit of the first step it was 1.8.
 - The error of the method of SciPy is smaller, at most 11 times the tolerance, because it applies the tolerance to the estimate of the order three itself. This costs up to 2.4 times the evaluations at small tolerances.
 - In time, at the tolerance 1e-8 and with functions written in Python, the solver took between 1.1 times and a fifth of the time of the Radau method of SciPy on the same machine. The compiled LSODA of SciPy is faster: 0.02 s and not 0.12 s for the
   oscillator of van der Pol.
@@ -135,8 +136,9 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 
 - In 100 mixed problems with up to 20 unknowns the values differ from those of HiGHS by up to `2.8e-8`, relative. Evaluated in rational numbers, the answers of the library violate a limit by at most `2.7e-13`, those of HiGHS by up to `1.0e-6`, which is within its own tolerance. Value and bound of the library
   are at most `1.2e-13` apart. So the difference is not an error of the library.
-- An attack with numbers between 1e-9 and 1e10 was added after a review of the code. Of 1,500 such problems 1,390 are answered right and 110 are refused with an error; none is answered wrong. The first version called some problems impossible that were not, because it ignored tiny factors of unknowns with a wide range and trusted
-  the rounded table. A case is called empty only with a proof now ([ADR-0689](../../adr/ADR-0689-whole-numbers.md)).
+- An attack with numbers between 1e-9 and 1e10 was added after a review of the code. All 1,500 problems are answered right. The first version called some problems impossible that were not, because it ignored tiny factors of unknowns with a wide range and trusted the rounded table. The second one refused 110 of them.
+  The attack was repeated outside of the campaign with other seeds: 10,000 problems with whole numbers only, 9,000 with one other unknown of a size between `1e-30` and `1e30`, each against all combinations in rational numbers. No answer, no bound and no claim of a contradiction was wrong
+  ([ADR-0689](../../adr/ADR-0689-whole-numbers.md)).
 - A problem with a hundred wrong fronts had no target. The population reached between 87.6 and 99.1 % of the volume there, depending on the seed.
 - With three goals the result is less complete: 91.9 % of the volume of an eighth of a sphere with 60 designs and 93.9 % with 100 designs, after 20,000 evaluations. A finite number of points cannot reach 100 %, and how much of the gap is due to that was not measured.
 - The targets for limits were written before their code, but after the code for goals without limits.
@@ -148,15 +150,15 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 | Class of problem | Part | Problems | Worst result | Target |
 |---|---|---|---|---|
 | All earlier points as neighbours | `large processes` | 100 random problems with up to 60 points in one to four dimensions, three kernels, three trends, against full tables with NumPy | `1.4e-12` | met |
-| Loss of the likelihood, 30 neighbours | `large processes` | 5,000 points in two dimensions, `matern52`, noise 1 % and 0.01 % of the variance | 0.0054 and 0.0063 nats per point | met |
-| Error of 1,000 predictions, 120 neighbours | `large processes` | the same two problems, against the exact method with full tables | 2.8 % and 0.4 % above the exact error | **missed** with 1 % noise, met with 0.01 % |
-| Time of a fit | `large processes` | the same two problems | 20 s in pure Python on one core | met |
+| Loss of the likelihood, 30 neighbours | `large processes` | 5,000 points in two dimensions, `matern52`, noise 1 % and 0.01 % of the variance | 0.0055 and 0.0066 nats per point | met |
+| Error of 1,000 predictions, 120 neighbours | `large processes` | the same two problems, against the exact method with full tables | 2.7 % and 0.4 % above the exact error | **missed** with 1 % noise, met with 0.01 % |
+| Time of a fit | `large processes` | the same two problems | 21 s in pure Python on one core | met |
 
 - The expected excess of the error, from the variances, is 2.4 % for `matern52` with 1 % noise. With 160 neighbours it was 1.3 %, at more than twice the time. The target of 1 % needs still more.
 - Two kernels had no target. `matern32` with 1 % noise loses 0.0022 nats per point and 0.2 % of accuracy. `squared_exponential` with 1 % noise and 3,000 points loses 0.018 nats per point, and its predictions are expected to be 21 % worse than exact ones. The guide advises against it.
-- Intervals of 90 % after a fit contained between 88.0 and 92.4 % of 1,000 true values in the four problems.
+- Intervals of 90 % after a fit contained between 86.8 and 92.3 % of 1,000 true values in the four problems.
 - The first version used the nearest points only. For 3,000 points with 1 % noise it lost 0.014 nats per point and not 0.009, and its predictions from 30 points were 16 % and not 5 % worse than the exact ones.
-- The first version was not reproducible between versions of Python: the order depends on every digit of the distances. Order and choice of neighbours use lengths with two digits now.
+- The first version was not reproducible between versions of Python: the order depends on every digit of the distances. Order and choice of neighbours use lengths with two digits and coordinates with twelve now, both relative to the range of the points.
 
 ## Events that trigger events
 
@@ -170,6 +172,15 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 - Expected numbers and the probability of silence agree with 20,000 random records within 1.8 standard errors.
 - Records with a changing base rate were not part of the campaign. A fit takes them for triggering, and the guide says so.
 - In an attack with 546 records of one to twelve events other parameters had a larger likelihood in 23 cases, by at most 0.07. In all of them the best delay was longer than the record can show. `open_decays` names such kinds now.
+
+## Other units
+
+The 42 questions of [`tests/test_change_of_units.py`](../../../tests/test_change_of_units.py) are asked in units between `2^-100` and `2^100`. Before the corrections five of them had other answers in some unit without a word, and eight ended with an error
+([ADR-0694](../../adr/ADR-0694-answers-that-do-not-depend-on-units.md)). Separate attacks:
+
+- Starting values: 8,000 circuits, equilibria and powers in units between `1e-60` and `1e60` against closed forms. No wrong value was returned; 53 guesses were refused, because the function overflows there or no step leads away from them.
+- Regulators: 40 plants with one state in units between `2^-200` and `2^200`, for discrete and continuous time. The gains agree within `5e-14`.
+- Information for control: 1,200 known designs for plants with sizes between `1e-6` and `1e6`. No lower bound lies above the information of a known design. For 5 of them bound and design were up to 0.87 nats apart, because the last steps lost the proof. Now it is at most `6e-5`.
 
 ## Missing and infinite numbers
 

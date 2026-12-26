@@ -397,6 +397,9 @@ in first order. This gives the formula of the entry.
 `U' M = 0` gives `0 = U' f(t, y)`. Write `y = W a + V b` with a complement `W` of the null space. `M y' = M W a'` does not contain `b'`. If `U' J V` has an inverse, the constraints determine `b` as a function of `t` and `a`, by the theorem on implicit
 functions, and an ordinary differential equation for `a` is left. If it has none, a solution may still exist, but the constraint has to be differentiated first; the error of the method grows then with `1 / h`.
 
+For starting values let `d` be the step for the present values and `d'` the step that the same derivative gives at the new ones. Close to the solution `|d'| = O(|d|^2)`. If `|d'| > (1 - s / 2) |d|` for the share `s`, the step was too long. This test compares changes of the unknowns with each other: a constraint in other units gives the same steps, and an
+unknown in other units the same ratios. A constraint holds as well as it can if what is left of it is below the rounding error of its terms `|J_ij y_j|`.
+
 The derivative of the constraint by the time is `U' (f_t + J y') = 0`. Together with `M y' = f` this determines `y'`, because `M y' = 0` and `U' J y' = 0` leave only `y' = V b'` with `U' J V b' = 0`.
 
 ## 28. Life curves (EQ-FATIGUE-LIFE-001 to EQ-FATIGUE-LIFE-005)
@@ -424,6 +427,11 @@ was assumed about where `p` and `q` come from. For the prices of the solved line
 A case differs from its parent in one bound of an unknown in the basis. The signs of the costs do not depend on the values of the unknowns, so they stay right, and only this one unknown is outside. Every exchange keeps the signs because of the choice of the smallest quotient. If no unknown can move in the direction
 that repairs the violation, the row itself says that the case is empty. It is the sum of the limits with the factors in the columns of the slacks, so for all points of the case `sum_j (y'A)_j x_j + y . s = y . b`. The left side lies between the sums of its smallest and largest terms. If `y . b` lies outside of this range by more than the rounding
 errors, no point is left, whatever errors the factors `y` have.
+
+If the test fails, nothing is proved, and the case is divided at any unknown with more than one value left. Every division makes both parts smaller, so it ends at single points. A single point is allowed or not; this is a sum of a few products for every limit. So the answer does not depend on the quality of the tables, only the number of cases does.
+With unknowns that need not be whole, a linear program for them is left. In rational numbers the method above makes no errors: it ends with a point or with a row that is a proof.
+
+All costs are multiples of their greatest common divisor `g`, a power of two times a whole number, because every floating-point number is one. A bound may rise to the next multiple of `g`. The products and sums are exact as long as they stay below `2^52` units in the last place of the costs.
 
 ## 31. Entropy of readings with hidden states (EQ-PROC-HMM-004)
 
