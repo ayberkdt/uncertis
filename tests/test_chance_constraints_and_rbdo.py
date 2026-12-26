@@ -1111,7 +1111,9 @@ class LinearRBDOTests(unittest.TestCase):
         loop = rbdo_double_loop(
             lambda d: d[0], [capacity_factory], 3.0, (8.0,), bounds=[(1.0, 20.0)]
         )
-        self.assertAlmostEqual(loop.design[0], expected, 6)
+        # The outer solver ends at a step below 1e-4 of the size, so that the last
+        # digits depend on its path. The default tolerance of the index is 1e-5.
+        self.assertAlmostEqual(loop.design[0], expected, delta=1e-5)
         self.assertLess(sora.evaluations, loop.evaluations)
 
     def test_validation(self) -> None:

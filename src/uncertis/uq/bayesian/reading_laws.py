@@ -985,7 +985,7 @@ class ReadingPosterior:
                 hi = theta
             else:
                 lo = theta
-            if abs(err) <= 1e-15 * total or hi - lo <= 1e-15 * max(1.0, abs(theta)):
+            if abs(err) <= 1e-15 * total or hi - lo <= 1e-15 * max(abs(lo), abs(hi)):
                 break
             slope = m.fun(theta)[0]
             step = theta - err / slope if slope > 0.0 else math.nan

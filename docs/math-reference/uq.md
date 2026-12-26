@@ -1280,7 +1280,7 @@ lower: `t*` maximises `cx(t) + cv(-t) - N` with `cx(t) = #{sub-atoms of X <= t}`
 
 `grad = H^T R^-1 (y - H theta) - S0^-1 (theta - m0)`; Newton `theta <- theta + Q^-1 grad`; gradient `theta <- theta + grad / L`, `L = max_i sum_j |Q_ij| >= lambda_max(Q)`.
 
-- Domain: stop when `||grad|| <= tol max(1, ||grad_0||)`; the result carries `converged`, the method and the gradient source (analytic, central differences with `h = 1e-5 max(1, |theta_j|)`, or reverse-mode differentiation of the theta-dependent log posterior with `R^-1 r` assembled from solves done before recording).
+- Domain: stop when `d = sqrt(grad' Q^-1 grad) <= tol max(1, d_0)`, the distance to the maximum in posterior standard deviations, which has no unit; the result carries `converged`, the method and the gradient source (analytic, central differences with `h = 1e-5 max(1, |theta_j|)`, or reverse-mode differentiation of the theta-dependent log posterior with `R^-1 r` assembled from solves done before recording).
 - Meaning: the log posterior is quadratic, so one Newton step from any point lands on the maximum, which is the posterior mean of [EQ-MEAS-SRC-025]; the fixed step `1/L` makes the gradient iteration a monotone descent on a quadratic.
 - Code: `uq.sources.linear_model.LinearSourceModel.map_estimate`, `uq.sources.linear_model.LinearSourceModel.gradient`, `uq.sources.linear_model.MapEstimate`.
 - Source: derived here (derivation in ADR-0347); the reverse-mode gradient is [EQ-AD-REVERSE-001]. The fixed-step descent on a quadratic is classical and was not read for this entry.

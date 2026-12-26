@@ -251,7 +251,9 @@ class ExponentialDecayTests(unittest.TestCase):
             self.assertAlmostEqual(a, b, delta=1e-7)
         counts = fd.counts
         self.assertEqual((counts.jvp, counts.vjp), (1, 1))
-        self.assertEqual(counts.derivative_value, 2 + 2 * 2)
+        # Three to five evaluations for each of the three directions.
+        self.assertGreaterEqual(counts.derivative_value, 3 * 3)
+        self.assertLessEqual(counts.derivative_value, 3 * 5)
         self.assertEqual(counts.value, 0)
         check = check_derivatives(fd, x, v, w)
         self.assertTrue(check.passed, (check.orders, check.dot_relative_error))
@@ -621,7 +623,8 @@ class MatrixFreeTests(unittest.TestCase):
         solves = sum(1 for h in result.history if h.inner_stop_reason != "none")
         total = result.total_inner_iterations
         self.assertGreaterEqual(result.counts.jvp, total)
-        self.assertLessEqual(result.counts.jvp, total + 2 * solves)
+        # One more measures the size of the field at the end.
+        self.assertLessEqual(result.counts.jvp, total + 2 * solves + 1)
         self.assertLess(result.counts.jvp, n)
         self.assertLess(result.counts.vjp, n)
         self.assertEqual(result.counts.derivative_value, 0)

@@ -167,6 +167,50 @@ except ValueError as error:
 root bracket must change sign
 ```
 
+## 5. Numbers in other units
+
+The answer should not depend on whether a length is given in metres or in nanometres. Two
+fixed numbers stand in the way. The step of a difference is at least `6e-6`, unless a typical
+size is given, and a gradient below `1e-8` counts as zero.
+
+`settled_gradient` and its relatives find the step from the function: a step and 0.37 of it must
+give the same derivative, and a further step must repeat its first digit [EQ-OPT-FD-006].
+`least_squares` uses these steps if it fails with the usual ones.
+`minimize_bfgs` and the other solvers do not accept a small gradient if an unknown is so large, or
+so small, that it means nothing [EQ-OPT-UNIT-002]. A slope that was small from the start proves
+nothing either: the solvers look farther down such a slope. They measure over which length the
+objective changes and go on in these units.
+
+```python
+from uncertis.numerics.optimize import settled_gradient
+
+bump = lambda x: 1.0 / (1.0 + (x[0] / 1e-9) ** 2)
+place = (2e-9,)
+print(f"exact {-4.0 / 25.0 / 1e-9:.6g}")
+for rule in (central_gradient, settled_gradient):
+    slope, calls = rule(bump, place)
+    print(f"{rule.__name__} {slope[0]:.6g} after {calls} calls")
+
+def misfit(x):
+    a, b = x[0] / 3e9 - 1.0, x[1] / 2e-9 - 1.0
+    return a * a + b * b + a * b + a**4
+
+found = minimize_bfgs(misfit, (0.0, 0.0))
+print(found.converged, f"{found.x[0]:.6g} {found.x[1]:.6g}")
+print(found.message)
+```
+
+```text
+exact -1.6e+08
+central_gradient -2.9749e-06 after 2 calls
+settled_gradient -1.6e+08 after 16 calls
+True 3e+09 2e-09
+gradient tolerance met [unknowns in units of their size]
+```
+
+The usual rule has no digit that is right, and does not say so. For unknowns of ordinary size
+both rules return the same number.
+
 ## Choosing a solver
 
 | Problem | Solver | Notes |
@@ -176,6 +220,7 @@ root bracket must change sign
 | Sum of squared residuals | `least_squares` | returns the Jacobian for `gauss_newton_covariance` |
 | Scalar root with a bracket | `brent_root` | guaranteed convergence once the bracket changes sign |
 | Derivatives of a black box | `central_gradient`, `central_jacobian`, `central_hessian` | `2n` (gradient) or `1 + 2n^2` (Hessian) calls |
+| The same for coordinates in any unit | `settled_gradient`, `settled_jacobian`, `estimate_hessian` | 3 or 4 calls per coordinate where the usual step is right |
 
 ## Common pitfalls
 
@@ -190,9 +235,9 @@ root bracket must change sign
   entropy, not reproducible) and needs finite bounds; `adam_minimize`
   defaults to `seed=0`.
 - **Some tolerances are absolute.** `minimize_bfgs` tests the gradient norm
-  against an absolute `gradient_tolerance=1e-8` (besides a relative step
-  test), and `brent_root` stops when the bracket is narrower than an
-  absolute `tolerance=1e-12`, so the scale of `f` and of `x` matters.
+  against `gradient_tolerance=1e-8`, which is absolute for an objective and
+  unknowns of size one or more. `brent_root` stops when the bracket is
+  narrower than an absolute `tolerance=1e-12`, so the scale of `x` matters.
   Nelder-Mead reports `gradient_norm` as `nan`.
 
 ```python

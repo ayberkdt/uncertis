@@ -6,7 +6,7 @@ structural protocol :class:`DifferentiableForward` (``value``, ``jvp``,
 user callbacks and makes the derivative mode an explicit choice: analytic
 ``jvp``/``vjp`` callbacks, or a central-difference ``jvp``. There is no
 implicit fallback from one mode to the other, and a dense
-finite-difference ``vjp`` (``2 n`` forward evaluations) needs
+finite-difference ``vjp`` (three forward evaluations or more per unknown) needs
 ``allow_dense_fd_vjp=True``. :func:`check_derivatives` tests a model with the
 directional Taylor remainder and the adjoint dot test.
 
@@ -29,7 +29,8 @@ Assumptions:
     ``G`` is continuously differentiable near the iterates and the supplied
     ``jvp``/``vjp`` are exact adjoints of each other (run
     :func:`check_derivatives`). A forward value that is not finite at a *trial*
-    point of the line search is a rejected trial, never clipped; a non-finite
+    point of the line search is a rejected trial, never clipped. So is a map that
+    raises ``ValueError`` or an arithmetic error there; a non-finite
     forward value at the initial point, or non-finite derivative output at an
     accepted point, is reported (``ValueError`` and ``"nonfinite"``).
 
@@ -58,7 +59,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from uncertis._scimeta import equation as _equation
@@ -66,9 +67,18 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
 from uncertis.core._checks import integer_at_least as _positive_int
+from uncertis.core._checks import value_or_none
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import euclidean_norm as _norm
 from uncertis.inverse._shared import is_finite as _is_finite
+from uncertis.inverse.nonlinear._fitting_units import (
+    Measure,
+    fits_the_step,
+    measured_size,
+    measured_sizes,
+    solve_in_units,
+    typical_objective,
+)
 from uncertis.numerics.linalg import (
     CallbackOperator,
     IdentityOperator,
@@ -80,8 +90,18 @@ from uncertis.numerics.linalg import (
     lsqr,
     require_operator,
 )
+from uncertis.numerics.optimize import (
+    settled_directional_derivative,
+)
+from uncertis.numerics.optimize._variable_unit import (
+    Attempt,
+    RunSlopes,
+    VariableUnits,
+)
 
 _EPS = 2.0**-52
+_PLAIN = VariableUnits(())
+_NOTHING: Vector = ()
 _DEFAULT_FD_STEP: float = float(_EPS ** (1.0 / 3.0))
 _STOP_CONVERGED = frozenset({"gradient", "step", "discrepancy"})
 
@@ -138,9 +158,9 @@ class ModelCounts:
         jvp: Applications of ``J(x) v``.
         vjp: Applications of ``J(x)' w``.
         derivative_value: Forward evaluations spent *inside* central-difference
-            derivatives (``2`` per JVP, ``2 n`` per dense VJP); ``0`` for
-            analytic derivatives. Total forward cost is
-            ``value + derivative_value``.
+            derivatives (three to four per JVP and ``n`` times as many per dense
+            VJP where the first step fits); ``0`` for analytic derivatives. Total
+            forward cost is ``value + derivative_value``.
 
     References:
         [EQ-INV-GN-002].
@@ -232,12 +252,13 @@ class CallbackForward:
       both actions are derived). Missing pieces raise ``ValueError``; there is
       no finite-difference fallback.
     * ``derivative="central_difference"``: ``J(x) v`` is the central
-      difference ``(G(x + e v) - G(x - e v)) / (2 e)`` with the scale-aware
-      size ``e = step (1 + ||x||_2) / ||v||_2`` (``2`` forward evaluations);
+      difference ``(G(x + e v) - G(x - e v)) / (2 e)`` with a first size
+      ``e = step ||x||_2 / ||v||_2`` that is replaced if it does not fit to the
+      function [EQ-OPT-FD-006] (four forward evaluations or more);
       ``jvp``, ``vjp`` and ``jacobian`` callbacks must NOT be given. The
       adjoint action is refused unless ``allow_dense_fd_vjp=True``, in which
       case it assembles the ``n`` Jacobian columns by central differences
-      (``2 n`` forward evaluations per VJP; documented dense cost) and
+      (``4 n`` forward evaluations per VJP or more; documented dense cost) and
       returns ``J'w`` [EQ-INV-GN-002].
 
     ``value`` is returned as given up to a length check, so a failed
@@ -288,10 +309,10 @@ class CallbackForward:
             jacobian: ``x -> J(x)`` as ``m`` rows of length ``n``; analytic
                 mode only, exclusive with ``jvp``/``vjp``.
             derivative: ``"analytic"`` or ``"central_difference"``.
-            step: Relative central-difference step (default
+            step: Relative first step of the central differences (default
                 ``eps^(1/3)`` ~ 6e-6); central-difference mode only.
-            allow_dense_fd_vjp: Permit the dense ``2 n``-evaluation
-                finite-difference VJP; central-difference mode only.
+            allow_dense_fd_vjp: Permit the dense finite-difference VJP, which costs
+                ``n`` JVPs; central-difference mode only.
 
         Raises:
             TypeError: If a callback is not callable or a dimension is not an
@@ -443,11 +464,11 @@ class CallbackForward:
         vnorm = _norm(v)
         if vnorm == 0.0:
             return (0.0,) * self._m
-        eps = self._step * (1.0 + _norm(x)) / vnorm
-        plus = self._raw_value(tuple(a + eps * b for a, b in zip(x, v, strict=True)))
-        minus = self._raw_value(tuple(a - eps * b for a, b in zip(x, v, strict=True)))
-        self._counts[3] += 2
-        return tuple((p - q) / (2.0 * eps) for p, q in zip(plus, minus, strict=True))
+        slope, used = settled_directional_derivative(
+            self._raw_value, x, v, relative_step=self._step
+        )
+        self._counts[3] += used
+        return slope
 
     @_equation("EQ-INV-GN-001")
     @_equation("EQ-INV-GN-002")
@@ -490,8 +511,8 @@ class CallbackForward:
         """Return ``J(x)' w`` in the declared derivative mode.
 
         In central-difference mode this is refused unless the model was built
-        with ``allow_dense_fd_vjp=True``; then it costs ``2 n`` forward
-        evaluations (the full Jacobian by columns).
+        with ``allow_dense_fd_vjp=True``; then it costs three to four forward
+        evaluations for each of the ``n`` columns of the full Jacobian.
 
         Args:
             x: Linearization point (length ``n``).
@@ -957,7 +978,10 @@ class _Problem:
 
         """
         self.calls[0] += 1
-        value = _as_vector(self.model.value(x), self.m, "value(x)", finite=False)
+        found = value_or_none(lambda: self.model.value(x), first=self.calls[0] == 1)
+        if found is None:
+            return (math.nan,) * self.m, False
+        value = _as_vector(found, self.m, "value(x)", finite=False)
         r = tuple(a - b for a, b in zip(value, self.data, strict=True))
         return r, _is_finite(r)
 
@@ -1031,12 +1055,14 @@ class _Problem:
         tolerance: float,
         max_iterations: int | None,
         condition_limit: float,
+        units: VariableUnits = _PLAIN,
     ) -> KrylovResult:
         """Solve the stacked linearized least-squares problem for the step.
 
         Minimizes ``||[W J; lam L] p + [W r; lam L (x - x_ref)]||`` over ``p``
         by LSQR or CGLS on a callback operator built from ``jvp`` and ``vjp``;
-        the Jacobian is never formed [EQ-INV-GN-004].
+        the Jacobian is never formed [EQ-INV-GN-004]. With units ``U`` of the unknowns
+        the solver works on ``U^-1 p``, which it also returns [EQ-INV-UNIT-001].
 
         References:
             [EQ-INV-GN-004], [EQ-INV-GN-008].
@@ -1052,6 +1078,7 @@ class _Problem:
                 [EQ-INV-GN-004].
 
             """
+            p = units.outer(p)
             top = self.whiten(self.jvp(x, p))
             if not use_penalty:
                 return top
@@ -1067,9 +1094,10 @@ class _Problem:
             """
             head = self.vjp(x, self.whiten_transpose(tuple(u[:m])))
             if not use_penalty:
-                return head
+                return units.outer(head)
             tail = self.penalty.rmatvec(tuple(u[m:]))
-            return tuple(a + lam * b for a, b in zip(head, tail, strict=True))
+            both = tuple(a + lam * b for a, b in zip(head, tail, strict=True))
+            return units.outer(both)
 
         rows = m + (k if use_penalty else 0)
         operator = CallbackOperator((rows, self.n), forward, adjoint, name="gn_step")
@@ -1159,6 +1187,7 @@ def _optional_iterations(value: int | None) -> int | None:
     return None if value is None else _positive_int(value, "inner_max_iterations")
 
 
+@_equation("EQ-INV-UNIT-001")
 @_equation("EQ-INV-GN-003")
 @_equation("EQ-INV-GN-004")
 @_equation("EQ-INV-GN-005")
@@ -1220,7 +1249,9 @@ def gauss_newton_krylov(
     iteration cap (``"max_iterations"``); no acceptable step
     (``"line_search_failure"``); accepted step
     ``||t p|| <= step_tolerance (1 + ||x||)`` (``"step"``); non-finite
-    derivative output (``"nonfinite"``). The inner tolerance is the LSQR
+    derivative output (``"nonfinite"``). These norms have units. A stop that owes
+    itself to the units of the data or of the unknowns is not accepted: the run goes on
+    in units that fit [EQ-INV-UNIT-001]. The inner tolerance is the LSQR
     ``atol = btol`` or the CGLS relative normal-residual tolerance; with
     ``forcing="adaptive"`` it is loosened to
     ``min(1/2, max(inner_tolerance, sqrt(||g_k|| / ||g_0||)))``
@@ -1288,7 +1319,200 @@ def gauss_newton_krylov(
         raise ValueError("armijo and backtracking_factor must lie in (0, 1)")
     tries = _positive_int(max_backtracks, "max_backtracks")
 
-    x = problem.initial
+    options = _KrylovOptions(
+        regularization=lam,
+        gradient_tolerance=gtol,
+        step_tolerance=stol,
+        discrepancy=level,
+        solver=solver,
+        inner_tolerance=eta0,
+        forcing=forcing,
+        inner_cap=inner_cap,
+        condition_limit=conlim,
+        armijo=c1,
+        factor=factor,
+        tries=tries,
+    )
+
+    def run(
+        measure: Measure, point: Vector, budget: int, known: Vector
+    ) -> tuple[Attempt[GaussNewtonResult], int]:
+        """Run in given units.
+
+        References:
+            [EQ-INV-GN-004], [EQ-INV-UNIT-001].
+
+        """
+        end = _gauss_newton_run(problem, point, measure, budget, known, options)
+        return end, end.result.iterations
+
+    def at_start() -> float:
+        """Return the objective at the start, infinite if it has no value.
+
+        References:
+            [EQ-INV-GN-003].
+
+        """
+        start = problem.initial
+        res, finite = problem.residual(start)
+        if not finite:
+            return math.inf
+        return _phi_parts(problem, lam, res, problem.offset(start))[0]
+
+    size = _norm(problem.whiten(problem.data))
+
+    def size_at_start(index: int) -> float:
+        """Return the measured size of one unknown at the start.
+
+        References:
+            [EQ-INV-UNIT-002].
+
+        """
+        return measured_size(
+            index,
+            problem.n,
+            size,
+            lambda v: _change(problem, lam, problem.initial, v),
+        )
+
+    found = solve_in_units(
+        run,
+        problem.initial,
+        typical_objective(0.5 * size * size, at_start),
+        cap,
+        gtol,
+        _merged_fits,
+        size_at_start,
+    )
+    return replace(
+        found, counts=problem.counts(), wall_time=time.perf_counter() - started
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _KrylovOptions:
+    """Validated options of :func:`gauss_newton_krylov`, named as there.
+
+    References:
+        [EQ-INV-GN-005], [EQ-INV-GN-006], [EQ-INV-GN-008].
+
+    """
+
+    regularization: float
+    gradient_tolerance: float
+    step_tolerance: float
+    discrepancy: float | None
+    solver: str
+    inner_tolerance: float
+    forcing: str
+    inner_cap: int | None
+    condition_limit: float
+    armijo: float
+    factor: float
+    tries: int
+
+
+@_equation("EQ-INV-UNIT-001")
+def _merged_fits(
+    earlier: GaussNewtonResult, later: GaussNewtonResult | None
+) -> GaussNewtonResult:
+    """Return the later result with the iterations of both runs.
+
+    References:
+        [EQ-INV-UNIT-001]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(earlier, converged=False, stop_reason="max_iterations")
+    shift = earlier.iterations
+    renumbered = (replace(h, iteration=h.iteration + shift) for h in later.history)
+    return replace(
+        later,
+        iterations=shift + later.iterations,
+        history=(*earlier.history, *renumbered),
+        total_inner_iterations=earlier.total_inner_iterations
+        + later.total_inner_iterations,
+    )
+
+
+@_equation("EQ-INV-UNIT-002")
+def _change(problem: _Problem, lam: float, x: Vector, v: Vector) -> float:
+    """Return ``||[W J(x); lambda L] v||``, zero where it is not finite.
+
+    References:
+        [EQ-INV-UNIT-002].
+
+    """
+    try:
+        top = _norm(problem.whiten(problem.jvp(x, v)))
+    except _NonFiniteError:
+        return 0.0
+    return math.hypot(top, lam * _norm(problem.penalty.matvec(v)))
+
+
+@_equation("EQ-INV-GN-003")
+def _phi_parts(
+    problem: _Problem, lam: float, res: Vector, off: Vector
+) -> tuple[float, float, float]:
+    """Return ``(Phi, misfit, penalty)`` for a residual and offset.
+
+    References:
+        [EQ-INV-GN-003].
+
+    """
+    wr = _norm(problem.whiten(res))
+    mis = 0.5 * wr * wr
+    pen = 0.5 * lam * lam * _dot(off, off)
+    return mis + pen, mis, pen
+
+
+@_equation("EQ-INV-GN-003")
+@_equation("EQ-INV-GN-004")
+@_equation("EQ-INV-GN-005")
+@_equation("EQ-INV-GN-006")
+@_equation("EQ-INV-GN-008")
+@_equation("EQ-INV-UNIT-001")
+@_source(
+    "REF-NOCEDAL-WRIGHT-2006",
+    where="Sections 10.2-10.3, Eqs. (10.14), (10.23), (10.35)",
+    relation="background",
+)
+def _gauss_newton_run(
+    problem: _Problem,
+    start: Vector,
+    measure: Measure,
+    cap: int,
+    known: Vector,
+    options: _KrylovOptions,
+) -> Attempt[GaussNewtonResult]:
+    """Run from a point with given units for the tests and the inner solver.
+
+    Args:
+        problem: The validated problem.
+        start: Starting point.
+        measure: The units.
+        cap: Largest number of iterations.
+        known: Absolute values of the unknowns at the start.
+        options: The options of the caller.
+
+    Raises:
+        ValueError: If the forward map is not finite at the start.
+
+    References:
+        [EQ-INV-GN-003], [EQ-INV-GN-004], [EQ-INV-GN-005], [EQ-INV-GN-006],
+        [EQ-INV-GN-008], [EQ-INV-UNIT-001], [REF-NOCEDAL-WRIGHT-2006].
+
+    """
+    lam, solver, eta0 = options.regularization, options.solver, options.inner_tolerance
+    gtol, stol, level = (
+        options.gradient_tolerance,
+        options.step_tolerance,
+        options.discrepancy,
+    )
+    c1, factor, tries = options.armijo, options.factor, options.tries
+    inner_cap, conlim = options.inner_cap, options.condition_limit
+    units = measure.unknowns
+    x = start
     r, finite = problem.residual(x)
     if not finite:
         raise ValueError("forward map is not finite at the initial point")
@@ -1298,22 +1522,12 @@ def gauss_newton_krylov(
     accepted = 0
     g0 = math.nan
     state: tuple[float, float, float, float, float] = (math.nan,) * 5
-
-    def phi_parts(res: Vector, off: Vector) -> tuple[float, float, float]:
-        """Return ``(Phi, misfit, penalty)`` for a residual and offset.
-
-        References:
-            [EQ-INV-GN-003].
-
-        """
-        wr = _norm(problem.whiten(res))
-        mis = 0.5 * wr * wr
-        pen = 0.5 * lam * lam * _dot(off, off)
-        return mis + pen, mis, pen
+    grad = step = _NOTHING
+    first: RunSlopes | None = None
 
     for k in range(cap + 1):
         off = problem.offset(x)
-        objective, misfit, pen = phi_parts(r, off)
+        objective, misfit, pen = _phi_parts(problem, lam, r, off)
         wnorm = _norm(problem.whiten(r))
         try:
             grad = problem.gradient(x, r, off, lam)
@@ -1336,14 +1550,16 @@ def gauss_newton_krylov(
             reason = "nonfinite"
             state = (objective, misfit, wnorm, pen, math.nan)
             break
+        first = first or RunSlopes(x, objective, grad)
         gnorm = _norm(grad)
+        measured = _norm(measure.gradient(grad))
         if k == 0:
-            g0 = gnorm
+            g0 = measured
         state = (objective, misfit, wnorm, pen, gnorm)
         stop: str | None = None
         if level is not None and wnorm <= level:
             stop = "discrepancy"
-        elif gnorm <= gtol * max(1.0, g0):
+        elif measured <= gtol * max(1.0, g0):
             stop = "gradient"
         elif k == cap:
             stop = "max_iterations"
@@ -1366,10 +1582,12 @@ def gauss_newton_krylov(
             reason = stop
             break
         eta = eta0
-        if forcing == "adaptive" and g0 > 0.0:
-            eta = min(0.5, max(eta0, math.sqrt(gnorm / g0)))
+        if options.forcing == "adaptive" and g0 > 0.0:
+            eta = min(0.5, max(eta0, math.sqrt(measured / g0)))
         try:
-            inner = problem.linear_step(x, r, off, lam, solver, eta, inner_cap, conlim)
+            inner = problem.linear_step(
+                x, r, off, lam, solver, eta, inner_cap, conlim, units
+            )
         except _NonFiniteError:
             history.append(
                 GaussNewtonIteration(
@@ -1389,7 +1607,7 @@ def gauss_newton_krylov(
             reason = "nonfinite"
             break
         inner_total += inner.iterations
-        p = inner.solution
+        p = units.outer(inner.solution)
         slope = _dot(grad, p)
         rejected: list[float] = []
         t = 1.0
@@ -1403,7 +1621,7 @@ def gauss_newton_krylov(
                     rejected.append(math.nan)
                 else:
                     off_trial = problem.offset(trial)
-                    phi_trial = phi_parts(r_trial, off_trial)[0]
+                    phi_trial = _phi_parts(problem, lam, r_trial, off_trial)[0]
                     if phi_trial <= objective + c1 * t * slope + slack:
                         taken = (trial, r_trial, t)
                         break
@@ -1429,6 +1647,7 @@ def gauss_newton_krylov(
             break
         trial, r_trial, t_taken = taken
         step_norm = t_taken * _norm(p)
+        step = tuple(t_taken * v for v in p)
         history.append(
             GaussNewtonIteration(
                 k,
@@ -1446,12 +1665,13 @@ def gauss_newton_krylov(
         )
         x, r = trial, r_trial
         accepted += 1
-        if step_norm <= stol * (1.0 + _norm(x)):
+        if t_taken * _norm(inner.solution) <= stol * (1.0 + _norm(units.inner(x))):
             off = problem.offset(x)
-            objective, misfit, pen = phi_parts(r, off)
+            objective, misfit, pen = _phi_parts(problem, lam, r, off)
             wnorm = _norm(problem.whiten(r))
             try:
-                gnorm = _norm(problem.gradient(x, r, off, lam))
+                grad = problem.gradient(x, r, off, lam)
+                gnorm = _norm(grad)
             except _NonFiniteError:
                 gnorm = math.nan
             state = (objective, misfit, wnorm, pen, gnorm)
@@ -1473,7 +1693,20 @@ def gauss_newton_krylov(
             reason = "step"
             break
     objective, misfit, wnorm, pen, gnorm = state
-    return GaussNewtonResult(
+    if reason == "line_search_failure":
+        if _norm(measure.confirming().gradient(grad)) <= gtol:
+            reason = "gradient"
+    relative, sizes = 0.0, _NOTHING
+    if first is not None and reason in ("gradient", "step", "line_search_failure"):
+        data = max(_norm(problem.whiten(problem.data)), wnorm)
+        last = RunSlopes(x, objective, grad)
+        sizes = measured_sizes(
+            known, first, last, data, lambda v: _change(problem, lam, x, v)
+        )
+        relative = measure.relative(grad, x, objective, sizes)
+        if reason == "step":
+            relative = 0.0 if fits_the_step(step, x, sizes, stol) else math.inf
+    result = GaussNewtonResult(
         estimate=x,
         objective=objective,
         misfit=misfit,
@@ -1489,8 +1722,10 @@ def gauss_newton_krylov(
         total_inner_iterations=inner_total,
         regularization=lam,
         inner_solver=solver,
-        wall_time=time.perf_counter() - started,
+        wall_time=0.0,
     )
+    stalled = reason == "line_search_failure"
+    return Attempt(result, x, relative, result.converged, stalled, sizes=sizes)
 
 
 @_equation("EQ-INV-GN-004")

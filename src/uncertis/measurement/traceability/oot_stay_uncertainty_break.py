@@ -123,6 +123,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least, seeded_generator
+from uncertis.core._dense import relative_step
 from uncertis.measurement.traceability.drift_nonlinear import DriftHistory
 from uncertis.measurement.traceability.oot_age_detection_piecewise import (
     PiecewiseBrownianFit,
@@ -812,8 +813,9 @@ def _score_fit(
             (c11 * gv2 - c12 * gv1) / det_c,
         )
         size = max(
-            abs(d[0]) / (1.0 + abs(m1)),
-            abs(d[1]) / (1.0 + abs(m2)),
+            relative_step(
+                d[:2], (m1, m2), (math.sqrt(a22 / det_a), math.sqrt(a11 / det_a))
+            ),
             abs(d[2]) / v1,
             abs(d[3]) / v2,
         )

@@ -710,7 +710,11 @@ is `{z : 2 (l_max - l_p(z)) <= chi2_1(1 - alpha)}`,
 `chi2_1(c) = Phi^-1((1 + c)/2)^2`.
 
 - Domain: regular GEV likelihood; endpoints bracketed by doubling steps of
-  the delta-method standard error and refined by Brent's method.
+  the delta-method standard error and refined by Brent's method. The fit must have
+  converged, because the likelihood of few maxima can have no largest value. It grows
+  without limit for `xi < -1`, and also for a large shape: at `sigma = xi = -log e`,
+  with the smallest maximum at `t = e`, `l = -log e - n log(-log e) + O(1)` (own
+  derivation). Such a fit is refused.
 - Meaning: asymmetric interval that follows the likelihood; typically
   longer upward than the Wald interval for heavy tails.
 - Code: `engineering.risk.GEVFit.profile_log_likelihood`,

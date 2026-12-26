@@ -927,10 +927,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="adr0478_jacobian_typical_scale_not_forwarded",
         path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
         old=(
-            "        matrix, used = central_jacobian(residual, point, "
+            "        return central_jacobian(residual, point, "
             "typical_scale=typical_scale)\n"
         ),
-        new="        matrix, used = central_jacobian(residual, point)\n",
+        new="        return central_jacobian(residual, point)\n",
         tests=("test_numerical_regressions_round3.LevenbergMarquardtTests",),
         origin="defect 3 of ADR-0478",
         meaning=(
@@ -19792,6 +19792,94 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="unit_of_small_data_is_one",
+        path="uncertis/inverse/nonlinear/_fitting_units.py",
+        old="        if not 0.0 < self.energy < _ORDINARY:\n",
+        new="        if not 0.0 < self.energy < 0.0:\n",
+        tests=(
+            "test_units_of_least_squares.UnitsOfFitsTests.test_every_solver_in_every_unit",
+            "test_units_of_least_squares.MeasureTests.test_units_of_one_change_nothing",
+        ),
+        origin="negative control of ADR-0697",
+        meaning="The gradient of small data meets every tolerance at the start.",
+    ),
+    Mutant(
+        name="a_start_at_zero_has_the_size_one",
+        path="uncertis/inverse/nonlinear/_fitting_units.py",
+        old="    size = data / found if found > 0.0 else 1.0\n",
+        new="    size = 1.0\n",
+        tests=(
+            "test_units_of_least_squares.UnitsOfFitsTests.test_a_start_at_zero",
+            "test_units_of_least_squares.UnitsOfFitsTests.test_random_units",
+            "test_units_of_least_squares.MeasureTests.test_sizes_from_the_data",
+        ),
+        origin="negative control of ADR-0697",
+        meaning=(
+            "The size of an unknown that starts at zero is not taken from the data."
+        ),
+    ),
+    Mutant(
+        name="any_last_step_is_short",
+        path="uncertis/inverse/nonlinear/_fitting_units.py",
+        old="    return longest <= max(_RELATIVE_STEP, 1024.0 * tolerance)\n",
+        new="    return True\n",
+        tests=(
+            "test_units_of_least_squares.UnitsOfFitsTests.test_every_solver_in_every_unit",
+            "test_units_of_least_squares.MeasureTests.test_a_short_step",
+        ),
+        origin="negative control of ADR-0697",
+        meaning="A step of 1e-12 ends a fit of an unknown of 1e-9.",
+    ),
+    Mutant(
+        name="projected_step_in_the_wrong_metric",
+        path="uncertis/inverse/nonlinear/_fitting_units.py",
+        old="        return self.unknowns.outer(self.gradient(g))\n",
+        new="        return self.gradient(g)\n",
+        tests=(
+            "test_units_of_least_squares.UnitsOfFitsTests.test_every_solver_in_every_unit",
+            "test_units_of_least_squares.MeasureTests.test_units_of_one_change_nothing",
+        ),
+        origin="negative control of ADR-0697",
+        meaning="The projected gradient is formed with a step in the wrong units.",
+    ),
+    Mutant(
+        name="a_step_next_to_one",
+        path="uncertis/core/_dense.py",
+        old="            abs(p) / (min(1.0, abs(s) or 1.0) + abs(v))\n",
+        new="            abs(p) / (1.0 + abs(v))\n",
+        tests=(
+            "test_units_of_steps.UnitsOfStepsTests.test_the_same_answers",
+            "test_units_of_steps.UnitsOfStepsTests.test_a_step_and_a_size",
+            "test_units_of_steps.UnitsOfStepsTests.test_known_answers",
+        ),
+        origin="negative control of ADR-0697",
+        meaning=(
+            "Every step of a small unknown counts as short, and a support constraint "
+            "as none."
+        ),
+    ),
+    Mutant(
+        name="small_solutions_of_a_penalty",
+        path="uncertis/inverse/linear/sparse_penalties.py",
+        old="        if step <= tol * min(1.0 + length, 2.0 * longest):\n",
+        new="        if step <= tol * (1.0 + length):\n",
+        tests=("test_units_of_steps.UnitsOfStepsTests.test_the_same_answers",),
+        origin="negative control of ADR-0697",
+        meaning="The reweighting of a small solution ends after its first step.",
+    ),
+    Mutant(
+        name="slopes_of_small_states",
+        path="uncertis/numerics/fractional/equations.py",
+        old="        sizes.append(size if 0.0 < size < 1.0 else 1.0)\n",
+        new="        sizes.append(1.0)\n",
+        tests=("test_units_of_steps.UnitsOfStepsTests.test_the_same_answers",),
+        origin="negative control of ADR-0697",
+        meaning=(
+            "The equations of a small state are solved to a residual that is larger "
+            "than it."
+        ),
+    ),
+    Mutant(
         name="a_slope_that_has_not_fallen",
         path="uncertis/numerics/optimize/_variable_unit.py",
         old="            fell = begun != 0.0 and now <= _SETTLED * abs(begun)\n",
@@ -20149,6 +20237,141 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
         origin="negative control of ADR-0696",
         meaning="SQP does not leave a start far away.",
+    ),
+    Mutant(
+        name="a_fit_from_one",
+        path="uncertis/inverse/nonlinear/_fitting_units.py",
+        old="        if size < _ORDINARY or abs(v) < _ORDINARY * size or i in doubt\n",
+        new="        if size < _ORDINARY or abs(v) < _ORDINARY * size or i in ()\n",
+        tests=(
+            "test_units_of_least_squares.UnitsOfFitsTests.test_a_start_of_one",
+            "test_units_of_least_squares.MeasureTests.test_an_unknown_that_has_not_settled",
+        ),
+        origin="negative control of ADR-0697",
+        meaning="A fit takes a start of one as the size of an unknown of 1e9.",
+    ),
+    Mutant(
+        name="fits_with_the_size_of_a_far_start",
+        path="uncertis/inverse/nonlinear/_fitting_units.py",
+        old="        if size < _ORDINARY or abs(v) < _ORDINARY * size or i in doubt\n",
+        new="        if size < _ORDINARY or i in doubt\n",
+        tests=("test_units_of_least_squares.UnitsOfFitsTests.test_a_start_far_away",),
+        origin="negative control of ADR-0697",
+        meaning="A right fit is refused because its start was far away.",
+    ),
+    Mutant(
+        name="a_gradient_with_a_unit",
+        path="uncertis/numerics/optimize/least_squares/operator_least_squares.py",
+        old="        if max((0.5 * v * v for v in ratios), default=0.0) <= least:\n",
+        new="        if max((0.5 * v * v for v in ratios), default=0.0) <= math.inf:\n",
+        tests=(
+            "test_units_of_least_squares.MatrixFreeFitTests.test_every_unit_and_start",
+        ),
+        origin="negative control of ADR-0697",
+        meaning=(
+            "The matrix-free fit ends at a gradient that is small only by its unit."
+        ),
+    ),
+    Mutant(
+        name="damping_without_the_lengths",
+        path="uncertis/numerics/optimize/least_squares/operator_least_squares.py",
+        old="                    diag, fitted = lengths, True\n",
+        new="                    fitted = True\n",
+        tests=(
+            "test_units_of_least_squares.MatrixFreeFitTests.test_every_unit_and_start",
+        ),
+        origin="negative control of ADR-0697",
+        meaning="The damping of the matrix-free fit stays in the units of the caller.",
+    ),
+    Mutant(
+        name="errors_of_the_model_are_a_misfit",
+        path="uncertis/numerics/optimize/least_squares/operator_least_squares.py",
+        old="        least = level * level * value + _MODEL_ERROR * energy\n",
+        new="        least = level * level * value + 0.0 * energy\n",
+        tests=(
+            "test_units_of_least_squares.MatrixFreeFitTests.test_a_model_with_errors",
+        ),
+        origin="negative control of ADR-0697",
+        meaning="A fit cannot end where the errors of the model hide the rest.",
+    ),
+    Mutant(
+        name="only_ends_in_doubt_are_judged",
+        path="uncertis/inverse/nonlinear/trust_region.py",
+        old="        judged = found.stop_reason == \"gradient\" and x != flag[1]\n",
+        new=(
+            "        judged = found.stop_reason == \"gradient\" and x != flag[1]\n     "
+            "   judged = judged and bool(sizes_in_doubt(known, first, last))\n"
+        ),
+        tests=("test_units_of_least_squares.UnitsOfFitsTests.test_a_start_far_away",),
+        origin="negative control of ADR-0697",
+        meaning="A gradient far below that of a start far away counts as the end.",
+    ),
+    Mutant(
+        name="the_usual_step_or_none",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="    if found.converged or typical_scale is not None or left < 1:\n",
+        new="    if found.converged or left < math.inf:\n",
+        tests=("test_units_of_least_squares.DenseFitTests.test_every_unit_and_start",),
+        origin="negative control of ADR-0697",
+        meaning="A fit without derivatives fails for an unknown of 1e-9.",
+    ),
+    Mutant(
+        name="a_stated_size_is_ignored",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="    if found.converged or typical_scale is not None or left < 1:\n",
+        new="    if found.converged or left < 1:\n",
+        tests=("test_units_of_least_squares.DenseFitTests.test_what_stays_refused",),
+        origin="negative control of ADR-0697",
+        meaning="The sizes that the caller states are not used as they are.",
+    ),
+    Mutant(
+        name="a_part_that_failed_is_returned",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="        again if again.converged else found,\n",
+        new="        again,\n",
+        tests=("test_units_of_least_squares.DenseFitTests.test_what_stays_refused",),
+        origin="negative control of ADR-0697",
+        meaning=(
+            "A failed second part takes the place of the first one, with another "
+            "message."
+        ),
+    ),
+    Mutant(
+        name="a_cosine_that_underflows",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="    return abs(dot(way, tuple(v / fnorm for v in residuals)))\n",
+        new="    return abs(dot(column, residuals)) / (size * fnorm)\n",
+        tests=(
+            "test_units_of_least_squares.DenseFitTests.test_numbers_at_the_end_of_the_range",
+        ),
+        origin="negative control of ADR-0697",
+        meaning="The product of two small norms is zero.",
+    ),
+    Mutant(
+        name="an_error_at_a_trial_point_stops_the_solver",
+        path="uncertis/core/_checks.py",
+        old="    except (ValueError, ArithmeticError):\n        if first:\n",
+        new=(
+            "    except (ValueError, ArithmeticError):\n        if first or not "
+            "first:\n"
+        ),
+        tests=(
+            "test_errors_at_trial_points.ErrorsAtTrialPointsTests.test_a_curve_that_leaves_the_range",
+        ),
+        origin="negative control of ADR-0697",
+        meaning=(
+            "An exponential that leaves the range at a trial point ends the solver "
+            "with an error."
+        ),
+    ),
+    Mutant(
+        name="a_far_start_permits_any_misfit",
+        path="uncertis/numerics/optimize/least_squares/operator_least_squares.py",
+        old="        energy = 0.5 * reach * reach or first_cost\n",
+        new="        energy = max(first_cost, 0.5 * reach * reach)\n",
+        tests=("test_units_of_least_squares.MatrixFreeFitTests.test_a_start_far_away",),
+        origin="negative control of ADR-0697",
+        meaning="The size of the model output is taken from a start that is far away.",
     ),
     Mutant(
         name="tensor_total_index_is_closed",

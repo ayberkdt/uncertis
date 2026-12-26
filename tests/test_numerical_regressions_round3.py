@@ -288,10 +288,10 @@ class LevenbergMarquardtTests(unittest.TestCase):
         self.assertIn("no effect on the residual", result.message)
 
     def test_tiny_parameters_get_steps_of_their_own_size(self) -> None:
-        """Tiny parameters need their typical scale; without it the solve fails."""
+        """A wrong typical scale fails, and a missing one is found."""
         # Rational model with a 1e-7 coefficient and no analytic Jacobian. With
-        # the default typical scale of one the finite-difference column of the
-        # 1e-7 coefficient is wrong, and the solve must not claim a minimum.
+        # a typical scale of one the finite-difference column of the 1e-7
+        # coefficient is wrong, and the solve must not claim a minimum.
         truth = (2.0, -3e-3, 1.5e-7)
         xs = [10.0 * k for k in range(1, 60)]
 
@@ -304,14 +304,16 @@ class LevenbergMarquardtTests(unittest.TestCase):
             return [y - model(b, x) for x, y in zip(xs, ys, strict=True)]
 
         start = [1.8, -2.7e-3, 1.35e-7]
-        blind = least_squares(residual, start, tolerance=1e-14)
+        blind = least_squares(residual, start, tolerance=1e-14, typical_scale=1.0)
         self.assertFalse(blind.converged, blind.message)
-        result = least_squares(
-            residual, start, tolerance=1e-14, typical_scale=[1.0, 1e-3, 1e-7]
-        )
-        self.assertTrue(result.converged, result.message)
-        for got, want in zip(result.x, truth, strict=True):
-            self.assertAlmostEqual(got / want, 1.0, delta=1e-6)
+        for sizes in ([1.0, 1e-3, 1e-7], None):
+            with self.subTest(sizes=sizes):
+                result = least_squares(
+                    residual, start, tolerance=1e-14, typical_scale=sizes
+                )
+                self.assertTrue(result.converged, result.message)
+                for got, want in zip(result.x, truth, strict=True):
+                    self.assertAlmostEqual(got / want, 1.0, delta=1e-6)
 
     def test_far_exponential_start_never_claims_a_false_minimum(self) -> None:
         """Far starts of ``a exp(b t)`` either reach the minimum or fail declared."""
@@ -445,9 +447,14 @@ class LevenbergMarquardtTests(unittest.TestCase):
 
         exact = least_squares(residual, b0, jacobian=jacobian, tolerance=1e-14)
         self.assertTrue(exact.converged)
-        blind = least_squares(residual, b0)
+        blind = least_squares(residual, b0, typical_scale=1.0)
         self.assertFalse(blind.converged, blind.message)
         self.assertIn("finite-difference Jacobian", blind.message)
+        # Without a stated size the solve goes on with steps from the residual.
+        found = least_squares(residual, b0)
+        self.assertTrue(found.converged, found.message)
+        for got, want in zip(found.x, exact.x, strict=True):
+            self.assertLess(abs(got - want), 1e-4 * abs(want))
         scaled = least_squares(residual, b0, typical_scale=[abs(v) for v in b0])
         self.assertTrue(scaled.converged, scaled.message)
         for got, want in zip(scaled.x, exact.x, strict=True):

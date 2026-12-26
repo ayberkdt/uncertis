@@ -227,3 +227,31 @@ def zeros(rows: int, columns: int) -> list[list[float]]:
 
     """
     return [[0.0] * columns for _ in range(rows)]
+
+
+@_equation("EQ-OPT-UNIT-003")
+@_source("REF-DENNIS-SCHNABEL-1996", where="Section 7.2", relation="background")
+def relative_step(
+    step: Sequence[float], x: Sequence[float], sizes: Sequence[float]
+) -> float:
+    """Return the largest step of an unknown next to its size.
+
+    ``max_i |p_i| / (min(1, s_i) + |x_i|)``. With ``s_i >= 1`` this is the usual test
+    with a one in the denominator, which says nothing about much smaller unknowns.
+
+    Args:
+        step: Step ``p``.
+        x: The point.
+        sizes: Typical sizes ``s_i`` of the unknowns, zero for an unknown one.
+
+    References:
+        [EQ-OPT-UNIT-003], [REF-DENNIS-SCHNABEL-1996, Section 7.2].
+
+    """
+    return max(
+        (
+            abs(p) / (min(1.0, abs(s) or 1.0) + abs(v))
+            for p, v, s in zip(step, x, sizes, strict=True)
+        ),
+        default=0.0,
+    )

@@ -106,7 +106,7 @@ class PiecewiseLinearCdf:
             if mass <= 0.0:
                 continue
             m = mass / total
-            if high - low <= 1e-14 * max(1.0, abs(low), abs(high)):
+            if high - low <= 1e-14 * max(abs(low), abs(high)):
                 events.setdefault(0.5 * (low + high), [0.0, 0.0])[1] += m
             else:
                 slope = m / (high - low)

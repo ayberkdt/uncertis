@@ -68,6 +68,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._checks import integer_at_least as _positive_int
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._dense import relative_step
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.engineering.reliability.model_based import (
     ModelLimitState,
@@ -118,6 +119,7 @@ class ConstrainedResult:
     message: str
 
 
+@_equation("EQ-OPT-UNIT-003")
 @_equation("EQ-REL-AUGLAG-001")
 @_source(
     "REF-NOCEDAL-WRIGHT-2006",
@@ -159,7 +161,8 @@ def minimize_constrained(
     penalty ``mu`` is multiplied by ``penalty_growth`` whenever the largest
     violation fails to drop to a quarter of its previous value. The
     iteration stops when ``max_j max(0, c_j) <= tolerance`` and the iterate
-    moved by at most ``sqrt(tolerance) (1 + ||x||)``.
+    moved by at most ``sqrt(tolerance) (min(1, s_i) + |x_i|)`` in every coordinate,
+    where ``s_i`` is its typical size [EQ-OPT-UNIT-003].
 
     The method finds a local solution of a smooth problem. A constraint that is
     only piecewise smooth (such as an order statistic of sampled values) is
@@ -215,6 +218,7 @@ def minimize_constrained(
         raise ValueError("penalty_growth must exceed 1")
     counts = {"objective": 0, "constraints": 0}
     width = [0]
+    sizes = typical_sizes(start, typical_scale, bounds)
 
     def constraint_vector(x: Vector) -> Vector:
         """Evaluate and validate the constraint vector.
@@ -284,10 +288,10 @@ def minimize_constrained(
             for lj, cj in zip(multipliers, values, strict=True)
         ]
         violation = max(0.0, max(values))
-        step = norm(tuple(a - b for a, b in zip(new_x, x, strict=True)))
+        change = tuple(a - b for a, b in zip(new_x, x, strict=True))
         x = new_x
         outer += 1
-        if violation <= tol and step <= math.sqrt(tol) * (1.0 + norm(x)):
+        if violation <= tol and relative_step(change, x, sizes) <= math.sqrt(tol):
             converged = True
             message = "converged"
             break
@@ -307,6 +311,30 @@ def minimize_constrained(
         converged=converged,
         message=message,
     )
+
+
+@_equation("EQ-OPT-UNIT-003")
+def typical_sizes(
+    start: Vector, given: float | Sequence[float] | None, bounds: Bounds | None
+) -> Vector:
+    """Return typical sizes of the design variables, zero for an unknown one.
+
+    They are the given ones, or the values at the start. A variable that starts at zero
+    has the width of its bounds, if it has two.
+
+    References:
+        [EQ-OPT-UNIT-003]. No equation is evaluated.
+
+    """
+    if isinstance(given, (int, float)):
+        return (abs(float(given)),) * len(start)
+    if given is not None:
+        return tuple(abs(float(v)) for v in given)
+    sizes = [abs(v) for v in start]
+    for i, (low, high) in enumerate(bounds or ()):
+        if sizes[i] == 0.0 and low is not None and high is not None:
+            sizes[i] = high - low if math.isfinite(high - low) else 0.0
+    return tuple(sizes)
 
 
 @dataclass(frozen=True, slots=True)
@@ -503,6 +531,7 @@ def _final_betas(
     return tuple(betas)
 
 
+@_equation("EQ-OPT-UNIT-003")
 @_equation("EQ-REL-INV-001")
 @_equation("EQ-REL-SORA-001")
 @_source("REF-DERKIUREGHIAN-ZHANG-LI-1994", where=None, relation="background")
@@ -534,7 +563,8 @@ def rbdo_sora(
     the new design (the point of minimal ``g`` on the sphere
     ``||u|| = beta_target_j``) and the shift becomes ``s_j = mu_j(d) - x*_j``.
     The loop ends when the design moves by at most
-    ``design_tolerance (1 + ||d||)`` and every margin ``g_j(x*_j)`` is at least
+    ``design_tolerance (min(1, s_i) + |d_i|)`` in every coordinate, with ``s_i`` its
+    size at the start [EQ-OPT-UNIT-003], and every margin ``g_j(x*_j)`` is at least
     ``-feasibility_tolerance``; ``g_j(x*_j) >= 0`` is the performance-measure
     statement ``beta_j >= beta_target_j``.
 
@@ -579,6 +609,7 @@ def rbdo_sora(
     design = as_vector(initial_design, name="initial_design")
     cycles = _positive_int(max_cycles, "max_cycles")
     design_tol = _positive(design_tolerance, "design_tolerance")
+    sizes = typical_sizes(design, None, bounds)
     feas_tol = _positive(feasibility_tolerance, "feasibility_tolerance")
     ledger = _Ledger(cost)
     shifts: list[Vector | None] = [None] * len(factories)
@@ -638,17 +669,17 @@ def rbdo_sora(
                 m - x for m, x in zip(means, inverse.design_point_x, strict=True)
             )
             margins.append(margin)
-        step = norm(tuple(a - b for a, b in zip(new_design, design, strict=True)))
+        change = tuple(a - b for a, b in zip(new_design, design, strict=True))
         history.append(
             RBDOIteration(
                 cycle=cycle,
                 design=new_design,
                 cost=float(cost(new_design)),
                 mptp_margins=tuple(margins),
-                step=step,
+                step=norm(change),
             )
         )
-        previous_norm = norm(design)
+        stationary = relative_step(change, design, sizes) <= design_tol
         design = new_design
         if not sub.converged:
             message = "deterministic subproblem did not converge"
@@ -656,7 +687,6 @@ def rbdo_sora(
         if not reassessment_ok:
             message = "inverse reliability analysis did not converge"
             break
-        stationary = step <= design_tol * (1.0 + previous_norm)
         if stationary and min(margins) >= -feas_tol:
             converged = True
             message = "converged"

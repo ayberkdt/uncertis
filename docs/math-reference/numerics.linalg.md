@@ -977,7 +977,6 @@ For `min ||b - A x||^2 + d^2 ||x||^2`: `r = b - A x`, `s = A'r - d^2 x`,
   - [REF-HANSEN-2008](../references.md#ref-hansen-2008): Per Christian Hansen. *Regularization Tools: A Matlab Package for Analysis and Solution of Discrete Ill-Posed Problems*, Version 4.1 for Matlab 7.3. Manual, Informatics and Mathematical Modelling, Technical University of Denmark, March 2008; the package is described in *Numerical Algorithms* 46(2), 189-194, 2007. Chapter 2 covers ill-posedness, Tikhonov regularization and its stacked least-squares form, filter factors, the discrete Picard condition, truncated SVD, the L-curve, generalized cross-validation, and the discrepancy principle; Chapter 4 documents the test problem `deriv2`.
 - Used by:
   - [EQ-INV-GN-004](inverse.md#eq-inv-gn-004--gauss-newton-step-as-a-stacked-linearized-least-squares-problem) Gauss-Newton step as a stacked linearized least-squares problem (code `inverse.nonlinear.gauss_newton._Problem.linear_step` via `numerics.linalg.krylov.cgls`)
-  - [EQ-INV-GN-008](inverse.md#eq-inv-gn-008--inexact-forcing-term-inner-tolerance) Inexact (forcing-term) inner tolerance (code `inverse.nonlinear.gauss_newton._Problem.linear_step` via `numerics.linalg.krylov.cgls`)
 - Registry: [EQ-LINALG-KRY-005](../equation-registry.md#eq-linalg-kry-005--cgls-for-damped-least-squares)
 
 ### EQ-LINALG-KRY-006 — Golub-Kahan bidiagonalization
@@ -998,7 +997,6 @@ For `min ||b - A x||^2 + d^2 ||x||^2`: `r = b - A x`, `s = A'r - d^2 x`,
   - [EQ-LINALG-KRY-007](numerics.linalg.md#eq-linalg-kry-007--lsqr-rotations-and-stopping-tests) LSQR rotations and stopping tests (code `numerics.linalg.krylov.lsqr` via `numerics.linalg.krylov._sym_ortho`; uncertain)
 - Used by:
   - [EQ-INV-GN-004](inverse.md#eq-inv-gn-004--gauss-newton-step-as-a-stacked-linearized-least-squares-problem) Gauss-Newton step as a stacked linearized least-squares problem (code `inverse.nonlinear.gauss_newton._Problem.linear_step` via `numerics.linalg.krylov.lsqr`)
-  - [EQ-INV-GN-008](inverse.md#eq-inv-gn-008--inexact-forcing-term-inner-tolerance) Inexact (forcing-term) inner tolerance (code `inverse.nonlinear.gauss_newton._Problem.linear_step` via `numerics.linalg.krylov.lsqr`)
   - [EQ-LINALG-KRY-007](numerics.linalg.md#eq-linalg-kry-007--lsqr-rotations-and-stopping-tests) LSQR rotations and stopping tests (register Domain)
   - [EQ-LINALG-KRY-008](numerics.linalg.md#eq-linalg-kry-008--lsmr) LSMR (register Domain, formula)
 - See also:
@@ -1024,7 +1022,6 @@ condition estimate exceeds `conlim`.
   - [EQ-LINALG-KRY-006](numerics.linalg.md#eq-linalg-kry-006--golub-kahan-bidiagonalization) Golub-Kahan bidiagonalization (register Domain)
 - Used by:
   - [EQ-INV-GN-004](inverse.md#eq-inv-gn-004--gauss-newton-step-as-a-stacked-linearized-least-squares-problem) Gauss-Newton step as a stacked linearized least-squares problem (code `inverse.nonlinear.gauss_newton._Problem.linear_step` via `numerics.linalg.krylov.lsqr`)
-  - [EQ-INV-GN-008](inverse.md#eq-inv-gn-008--inexact-forcing-term-inner-tolerance) Inexact (forcing-term) inner tolerance (code `inverse.nonlinear.gauss_newton._Problem.linear_step` via `numerics.linalg.krylov.lsqr`)
   - [EQ-LINALG-KRY-006](numerics.linalg.md#eq-linalg-kry-006--golub-kahan-bidiagonalization) Golub-Kahan bidiagonalization (code `numerics.linalg.krylov.lsqr` via `numerics.linalg.krylov._sym_ortho`; uncertain)
 - Registry: [EQ-LINALG-KRY-007](../equation-registry.md#eq-linalg-kry-007--lsqr-rotations-and-stopping-tests)
 

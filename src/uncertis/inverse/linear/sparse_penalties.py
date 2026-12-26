@@ -380,7 +380,8 @@ def irls_regularized_least_squares(
         epsilon: Positive smoothing parameter ``eps``.
         initial: Start ``x_0`` (zero by default, which gives a ridge first
             step with ``lambda^2 = alpha / eps``).
-        tolerance: Relative step tolerance ``||x+ - x|| <= tol (1 + ||x+||)``.
+        tolerance: Relative step tolerance ``||x+ - x|| <= tol min(1 + ||x+||, 2 X)``
+            with ``X`` the largest norm of an iterate so far.
         max_iterations: Outer iteration cap.
         inner_tolerance: Relative normal-residual tolerance of each CGLS
             solve (relative to the warm start).
@@ -494,6 +495,7 @@ def irls_regularized_least_squares(
     inner_cap = 10 * n if inner_max_iterations is None else inner_max_iterations
     inner_failures = 0
     biggest_rise = 0.0
+    longest = _norm2(x)
     stop = "max_iterations"
     for _ in range(max_iterations):
         t = l_op.matvec(x)
@@ -531,7 +533,9 @@ def irls_regularized_least_squares(
         true_history.append(exact)
         step = _norm2(tuple(a - b for a, b in zip(new, x, strict=True)))
         x = new
-        if step <= tol * (1.0 + _norm2(x)):
+        length = _norm2(x)
+        longest = max(longest, length)
+        if step <= tol * min(1.0 + length, 2.0 * longest):
             stop = "tolerance"
             break
     outer = len(inner_hist) if stop != "non_finite" else len(history) - 1

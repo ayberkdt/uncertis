@@ -974,7 +974,7 @@ class PolynomialResponse:
         lo, hi = brackets[0]
         g_lo = g(lo)
         for _ in range(200):
-            if hi - lo <= 4e-16 * max(1.0, abs(lo)):
+            if hi - lo <= 4e-16 * max(abs(lo), abs(hi)):
                 break
             mid = 0.5 * (lo + hi)
             g_mid = g(mid)
@@ -1581,6 +1581,7 @@ class GaussianQuantizedChain:
         if lo > hi:
             raise ValueError("bounds must satisfy lower <= upper")
         ratio = (math.sqrt(5.0) - 1.0) / 2.0
+        width = hi - lo
 
         def f(q: float) -> float:
             """Return the negative log-likelihood.
@@ -1595,7 +1596,7 @@ class GaussianQuantizedChain:
         d = lo + ratio * (hi - lo)
         fc, fd = f(c), f(d)
         for _ in range(200):
-            if hi - lo <= 1e-12 * max(1.0, abs(c)):
+            if hi - lo <= 1e-12 * max(min(1.0, width), abs(c)):
                 break
             if fc < fd:
                 hi, d, fd = d, c, fc

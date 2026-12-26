@@ -7371,7 +7371,29 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-INV-GN-002": [
+      {
+        "certain": true,
+        "equation": "EQ-OPT-FD-006",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-INV-GN-004": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "inverse.nonlinear.gauss_newton._gauss_newton_run",
+            "via": "inverse.nonlinear.gauss_newton._Problem.offset"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-INV-GN-003",
+        "relation": "uses_result"
+      },
       {
         "certain": true,
         "code": [
@@ -7423,27 +7445,15 @@
         "relation": "uses_result"
       },
       {
-        "certain": true,
+        "certain": false,
         "code": [
           {
             "symbol": "inverse.nonlinear.gauss_newton.gauss_newton_krylov",
-            "via": "inverse.nonlinear.gauss_newton._Problem.linear_step"
+            "via": "inverse.nonlinear.gauss_newton.gauss_newton_krylov.<locals>.run"
           }
         ],
         "code_witnesses": 1,
         "equation": "EQ-INV-GN-004",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "inverse.nonlinear.gauss_newton.gauss_newton_krylov",
-            "via": "inverse.nonlinear.gauss_newton._Problem.linear_step"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-INV-GN-008",
         "relation": "uses_result"
       }
     ],
@@ -7499,36 +7509,24 @@
         "certain": true,
         "code": [
           {
-            "symbol": "inverse.nonlinear.gauss_newton._Problem.linear_step",
-            "via": "numerics.linalg.krylov.cgls"
+            "symbol": "inverse.nonlinear.gauss_newton.gauss_newton_krylov",
+            "via": "inverse.nonlinear.gauss_newton._Problem.__init__"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-LINALG-KRY-005",
+        "equation": "EQ-INV-GN-003",
         "relation": "uses_result"
       },
       {
-        "certain": true,
+        "certain": false,
         "code": [
           {
-            "symbol": "inverse.nonlinear.gauss_newton._Problem.linear_step",
-            "via": "numerics.linalg.krylov.lsqr"
+            "symbol": "inverse.nonlinear.gauss_newton.gauss_newton_krylov",
+            "via": "inverse.nonlinear.gauss_newton.gauss_newton_krylov.<locals>.run"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-LINALG-KRY-006",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "inverse.nonlinear.gauss_newton._Problem.linear_step",
-            "via": "numerics.linalg.krylov.lsqr"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-LINALG-KRY-007",
+        "equation": "EQ-INV-GN-004",
         "relation": "uses_result"
       }
     ],
@@ -8124,6 +8122,14 @@
         "code_witnesses": 1,
         "equation": "EQ-INV-NLX-001",
         "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-INV-UNIT-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-INV-NLX-003": [
@@ -8137,20 +8143,6 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-INV-NLX-001",
-        "relation": "uses_result"
-      }
-    ],
-    "EQ-INV-NLX-005": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "inverse.nonlinear.constrained.robust_gauss_newton",
-            "via": "inverse.nonlinear.constrained.robust_weight"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-INV-NLX-004",
         "relation": "uses_result"
       }
     ],
@@ -8235,6 +8227,14 @@
         "code_witnesses": 1,
         "equation": "EQ-INV-NTR-001",
         "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-OPT-FD-006",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-INV-NTR-005": [
@@ -8283,6 +8283,16 @@
         "equation": "EQ-INV-ODE-002",
         "register": [
           "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-INV-ODE-005": [
+      {
+        "certain": true,
+        "equation": "EQ-OPT-FD-006",
+        "register": [
+          "formula"
         ],
         "relation": "registry_reference"
       }
@@ -9175,6 +9185,34 @@
         "code_witnesses": 1,
         "equation": "EQ-INV-UKI-002",
         "relation": "uses_result"
+      }
+    ],
+    "EQ-INV-UNIT-001": [
+      {
+        "certain": true,
+        "equation": "EQ-INV-UNIT-002",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-OPT-UNIT-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-INV-UNIT-002": [
+      {
+        "certain": true,
+        "equation": "EQ-OPT-UNIT-002",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-KOH-POST-001": [
@@ -17132,6 +17170,14 @@
       }
     ],
     "EQ-MEAS-INST-040": [
+      {
+        "certain": true,
+        "equation": "EQ-OPT-FD-006",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      },
       {
         "certain": true,
         "equation": "EQ-WF-CHAININV-001",
@@ -25816,6 +25862,16 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-OPT-LM-001": [
+      {
+        "certain": false,
+        "equation": "EQ-OPT-FD-006",
+        "register": [
+          "Second part"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-OPT-MOM-001": [
       {
         "certain": false,
@@ -25907,6 +25963,16 @@
         "equation": "EQ-OPT-TR-003",
         "register": [
           "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-OPT-OLM-003": [
+      {
+        "certain": false,
+        "equation": "EQ-OPT-OLM-001",
+        "register": [
+          "Use"
         ],
         "relation": "registry_mention"
       }
@@ -28226,6 +28292,18 @@
       }
     ],
     "EQ-REL-SORA-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "engineering.reliability.design_optimization.rbdo_sora",
+            "via": "core._dense.relative_step"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-UNIT-003",
+        "relation": "uses_result"
+      },
       {
         "certain": true,
         "code": [

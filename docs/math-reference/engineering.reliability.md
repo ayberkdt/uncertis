@@ -790,6 +790,7 @@ with `x*_j` the inverse-FORM most-probable target point on the sphere
   - [REF-DU-CHEN-2004](../references.md#ref-du-chen-2004): Xiaoping Du and Wei Chen. "Sequential Optimization and Reliability Assessment Method for Efficient Probabilistic Design." *Journal of Mechanical Design* 126(2), 225-233, 2004. DOI: 10.1115/1.1649968. Confirmed bibliographically only (not opened); the shifting-vector formulation is re-derived from the performance-measure approach of [REF-TU-CHOI-PARK-1999], not copied.
   - [REF-TU-CHOI-PARK-1999](../references.md#ref-tu-choi-park-1999): Jian Tu, Kyung K. Choi, and Young H. Park. "A New Study on Reliability-Based Design Optimization." *Journal of Mechanical Design* 121(4), 557-564, 1999. DOI: [10.1115/1.2829499](https://doi.org/10.1115/1.2829499).
 - Builds on:
+  - [EQ-OPT-UNIT-003](core.md#eq-opt-unit-003--size-of-a-step-next-to-the-size-of-an-unknown) Size of a step next to the size of an unknown (code `engineering.reliability.design_optimization.rbdo_sora` via `core._dense.relative_step`)
   - [EQ-REL-INV-001](engineering.reliability.md#eq-rel-inv-001--inverse-form-threshold-on-the-target-sphere) Inverse FORM threshold on the target sphere (code `engineering.reliability.design_optimization.rbdo_sora` via `engineering.reliability.model_based.inverse_form`)
 - Registry: [EQ-REL-SORA-001](../equation-registry.md#eq-rel-sora-001--shifted-deterministic-constraint-of-one-sora-cycle)
 

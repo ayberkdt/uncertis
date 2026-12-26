@@ -19,7 +19,7 @@ import warnings
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from uncertis import measurement
+from uncertis import inverse, measurement
 from uncertis.inverse import filtering
 from uncertis.measurement.calibration.calibration_eiv import (
     RegressionModel,
@@ -308,6 +308,12 @@ QUESTIONS: dict[str, Question] = {
         for v in row
     ],
     "filter with differences": moving,
+    "directional difference": lambda s: inverse.CallbackForward(
+        2,
+        2,
+        lambda x: (math.exp(x[0] / s), math.sin(x[1] / s) * x[0] / s),
+        derivative="central_difference",
+    ).jvp((0.3 * s, 0.8 * s), (1.0 * s, -2.0 * s)),
 }
 
 

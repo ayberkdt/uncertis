@@ -2507,6 +2507,11 @@ to every column of `J`.
   step `p_h` from `J(h)`; with `D_R` the column norms of `J_R`, if
   `||D_R (p_R - p_h)|| > sqrt(tol) ||D_R x||`, the Jacobian error moves the
   solution and the stop is a failure (ADR-0478).
+- Second part: the usual step `h` suits a parameter of about one. After a failure
+  without derivatives and without stated sizes, the steps of [EQ-OPT-FD-006] are
+  tried at the last point. If a column of `J` changes by more than `sqrt(tol)` of its
+  norm, up to 50 iterations follow with these steps. Their end is returned if it
+  passes the same checks (ADR-0697).
 - Code: `numerics.optimize.least_squares`.
 - Source: [REF-MORE-1978] and [REF-NOCEDAL-WRIGHT-2006, Section 10.3].
 
@@ -2542,6 +2547,26 @@ variance.
 - Meaning: `pred` is the exact decrease of the linearized model `1/2 ||r + J p||^2` for the inexact `p` that the inner solver returned, computed from one `J p` product; the identity follows by expanding `||r + J p||^2 = ||r||^2 + 2 g'p + ||J p||^2` (derived here). The thresholds `1/4` and `3/4` are those of [EQ-OPT-TR-003]; the factors are defaults of this module.
 - Code: `numerics.optimize.operator_least_squares`.
 - Source: derived here; [REF-NOCEDAL-WRIGHT-2006] (gain ratio, classical, not read in this run).
+
+### EQ-OPT-OLM-003 — End of a matrix-free fit in every unit
+
+`max_i (g_i / ||J e_i||)^2 / 2 <= l^2 F + 1e-13 E` with `g = J'r`, `F = ||r||^2 / 2`,
+`l = max(eps^(1/3), 1024 tol)` and `E = ||J x||^2 / 2`, or `F(x_0)` for `J x = 0`. More
+than 64 unknowns are moved together: `(||g||^2 / ||J g||)^2 / 2` takes the place of the
+maximum.
+
+- Domain: a point at which `||g||` is small, or that was reached by a short step.
+- Meaning: the left side is the largest decrease of the linearized cost that one unknown
+  alone can give. For `E = 0` the condition says that the cosine between `r` and every
+  column of `J` is at most `l`. None of the numbers has a unit, while `||g||` is small at
+  every point for small data or large unknowns. `E` stands for the size of the model
+  output, and its share for the errors of the model itself.
+- Use: a run that fails goes on, with `D = diag(||J e_i||)` in [EQ-OPT-OLM-001] if the
+  caller has not given a scaling, until the condition holds.
+- Cost: one product `J v` for each of up to 64 unknowns, and one for `J x`.
+- Code: `numerics.optimize.operator_least_squares`.
+- Source: derived here; the MINPACK routines use a test on the same cosines (classical,
+  not read).
 
 ### EQ-OPT-BRENT-001 — Brent root finding
 
@@ -8223,7 +8248,11 @@ is `{z : 2 (l_max - l_p(z)) <= chi2_1(1 - alpha)}`,
 `chi2_1(c) = Phi^-1((1 + c)/2)^2`.
 
 - Domain: regular GEV likelihood; endpoints bracketed by doubling steps of
-  the delta-method standard error and refined by Brent's method.
+  the delta-method standard error and refined by Brent's method. The fit must have
+  converged, because the likelihood of few maxima can have no largest value. It grows
+  without limit for `xi < -1`, and also for a large shape: at `sigma = xi = -log e`,
+  with the smallest maximum at `t = e`, `l = -log e - n log(-log e) + O(1)` (own
+  derivation). Such a fit is refused.
 - Meaning: asymmetric interval that follows the likelihood; typically
   longer upward than the Wald interval for heavy tails.
 - Code: `engineering.risk.GEVFit.profile_log_likelihood`,
@@ -12923,6 +12952,20 @@ max(eps^(1/3), 1024 tol)`.
 - Source: [REF-DENNIS-SCHNABEL-1996, Sections 7.1 and 7.2] for the scaling and the
   relative gradient; the acceptance bound, the change of units and the distant places
   are derived here.
+
+### EQ-OPT-UNIT-003 — Size of a step next to the size of an unknown
+
+`max_i |p_i| / (min(1, s_i) + |x_i|)` with a typical size `s_i` of `x_i`.
+
+- Domain: `s_i > 0` in the unit of `x_i`; one if no size is known.
+- Meaning: the usual test `|p_i| <= tol (1 + |x_i|)` is met by every step of an unknown
+  that is much smaller than `tol`. With `s_i` in place of the one it has no unit. For
+  `s_i >= 1` nothing changes. In a fit `s_i` is the standard error of the parameter with
+  the others held, and in a design problem the value at the start or the width between
+  the bounds.
+- Code: `core._dense.relative_step`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Section 7.2] for the relative step; the smaller of
+  one and `s_i` is chosen here.
 
 ### EQ-OPT-UNIT-004 — Size of an unknown from the objective
 
@@ -26111,9 +26154,9 @@ Split `z = D x`; `x+ = argmin 1/2 ||W (A x - y)||^2 + rho/2 ||D x - z + u||^2` i
 
 ### EQ-INV-GN-002 — Central-difference JVP and dense finite-difference VJP
 
-`J(x) v ~ (G(x + e v) - G(x - e v)) / (2 e)` with `e = s (1 + ||x||_2) / ||v||_2`, `s = eps^(1/3)` by default; `J'w` by assembling the `n` columns `J(x) e_j` and forming `(J'w)_j = w' (J e_j)`.
+`J(x) v ~ (G(x + e v) - G(x - e v)) / (2 e)` with a step `e` that fits to `G` [EQ-OPT-FD-006], beginning with `s ||x||_2 / ||v||_2`, `s = eps^(1/3)` by default; `J'w` by assembling the `n` columns `J(x) e_j` and forming `(J'w)_j = w' (J e_j)`.
 
-- Domain: `v != 0`; the dense VJP costs `2 n` forward evaluations and requires `allow_dense_fd_vjp=True`.
+- Domain: `v != 0`; the dense VJP costs three to four forward evaluations for each of the `n` columns where the first step fits, and requires `allow_dense_fd_vjp=True`.
 - Meaning: error `O(e^2)` truncation plus `O(eps ||G|| / e)` roundoff; the mode is chosen by the user, never a silent fallback from analytic derivatives.
 - Code: `inverse.nonlinear.gauss_newton.CallbackForward`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
@@ -26171,6 +26214,49 @@ Stop when `||W (G(x_k) - y)|| <= tau delta`.
 - Meaning: loosens the linearized solves far from the solution and tightens them as the gradient falls; the two Krylov solvers measure `eta` differently (see their stopping tests).
 - Code: `inverse.nonlinear.gauss_newton.gauss_newton_krylov`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
+
+### EQ-INV-UNIT-001 — Units of a nonlinear least-squares fit
+
+`Phi(x) = sum_i rho(e_i) + penalty`, `e = W (G(x) - y)`; typical value
+`E = sum_i rho((W y)_i)`, or `Phi(x_0)` for data of zero. The tests use `U g / u`,
+`U^-1 p` and `U^-1 x` with `U = diag(2^{k_i})` as in [EQ-OPT-UNIT-002], and `u = 1`, or
+for `E < 2^-10` the power of two with `1 <= E / u < 2`. A run is accepted if
+`max_i |g_i| max(|x_i|, s_i) / max(Phi, min(1, E))` is at most
+`max(eps^(1/3), 1024 tol)`.
+
+- Domain: finite data; `s_i` typical sizes of the unknowns [EQ-INV-UNIT-002].
+- Meaning: `Phi` for the data alone is what a model output of zero would cost, so that
+  the ratio has no unit. Data of `1e-6` without a noise model make every gradient about
+  `1e-12`; the start then met `||g|| <= 1e-8`. The inner solver works on `W J U`, whose
+  columns have similar lengths. The iterates stay in the units of the caller, and with
+  `U = 1` and `u = 1` they are the same to the last bit.
+- Projected gradient: `U^-1 (x - P(x - U^2 g / u))` for bounds, the projected gradient
+  of the same problem in the unknowns `U^-1 x`.
+- Steps: a last step is short if `max_i |p_i| / max(|x_i|, s_i) <= max(eps^(2/3),
+  1024 tol)`.
+- A run that ends because no step helps any more has converged if its gradient meets the
+  tolerance with `u` the power of two next to `E`, for every `E > 0`.
+- Code: `inverse.nonlinear._fitting_units`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Section 7.2] for the relative gradient and step;
+  the typical value is derived here.
+
+### EQ-INV-UNIT-002 — Size of an unknown from the data
+
+`s_i = ||W y|| / ||[W J; lambda L] e_i||`. For more than 64 unknowns, which are taken as
+the values of one field, `s = max(max_i |x_i|, max_i |t g_i|)` with
+`t = ||g||^2 / ||[W J; lambda L] g||^2`.
+
+- Domain: unknowns that start below `2^-10`, whose slope has not settled
+  ([EQ-OPT-UNIT-002]), or that ended below `2^-10` of their start; `J` at the last
+  point, and at the first one for a start that is small but not zero.
+- Meaning: `s_i` is the change of one unknown that alone would explain the data in the
+  linear model. It scales with the unit of `x_i` and not with that of `y`. `t g` is the
+  step to the lowest point of the linear model along the gradient.
+- Cost: one product `J v` for each such unknown and run.
+- Limit: `J` is that of one point. Where it is zero the size is one.
+- Code: `inverse.nonlinear._fitting_units.measured_size`,
+  `inverse.nonlinear._fitting_units.measured_sizes`.
+- Source: derived here.
 
 ### EQ-INV-LG-001 — Linear-Gaussian posterior in data space
 
@@ -27002,10 +27088,10 @@ Points: spaces of the columns of `X` with `X'X = 1`, `n x p`. Tangent vectors: `
 
 ### EQ-INV-NTR-004 — Central difference of the gradient as Hessian action
 
-`H v ~ (grad Phi(x + e v) - grad Phi(x - e v)) / (2 e)`, `e = h (1 + ||x||) / ||v||`, `h = eps^(1/3)` by default.
+`H v ~ (grad Phi(x + e v) - grad Phi(x - e v)) / (2 e)` with a step `e` that fits to the gradient [EQ-OPT-FD-006], beginning with `h ||x|| / ||v||`, `h = eps^(1/3)` by default.
 
 - Domain: explicit request `hvp="central_difference_of_gradient"`; smooth `G`.
-- Meaning: costs two gradient evaluations (two forward values and two `vjp` calls) per action and carries a truncation error `O(e^2)` and a rounding error `O(eps ||grad|| / e)`; it replaces the whole Hessian (including the Gauss-Newton and penalty parts) and never the first-derivative callbacks. A non-finite perturbed forward value ends the run with `"nonfinite"`.
+- Meaning: costs three or four gradient evaluations (a forward value and a `vjp` call each) per action where the first step fits, and carries a truncation error `O(e^2)` and a rounding error `O(eps ||grad|| / e)`; it replaces the whole Hessian (including the Gauss-Newton and penalty parts) and never the first-derivative callbacks. A non-finite perturbed forward value ends the run with `"nonfinite"`.
 - Code: `inverse.nonlinear.trust_region.newton_trust_region_inversion`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
 
@@ -28262,7 +28348,7 @@ Stop at the first of: `RMSE_val <= tau_val`; no candidate left; `max a <= tau_a`
 
 ### EQ-INV-NLX-002 — Epsilon-active set and reduced Gauss-Newton direction
 
-`A_k = {i : x_i - l_i <= e_k and g_i > 0} union {i : u_i - x_i <= e_k and g_i < 0}`, `e_k = min(m, ||pg(x_k)||)`, `F_k` the complement; `p_F = argmin_q ||W (r + J_F q)||` (LSQR), `p_A = -s g_A` with `s = ||g_A||^2 / ||W J g_A||^2`.
+`A_k = {i : x_i - l_i <= e_k and g_i > 0} union {i : u_i - x_i <= e_k and g_i < 0}`, `e_k = min(m, ||pg(x_k)||)` in the units of [EQ-INV-UNIT-001], `F_k` the complement; `p_F = argmin_q ||W (r + J_F q)||` (LSQR), `p_A = -s g_A` with `s = ||g_A||^2 / ||W J g_A||^2`.
 
 - Domain: `m > 0` the `active_margin`; `J_F` the columns of `J` indexed by `F_k`, applied only through `jvp` and `vjp`.
 - Meaning: variables pushed against a bound by the gradient are frozen to the reduced Gauss-Newton step of the free ones and move only by a scaled steepest descent step, so `g'p < 0` whenever `g != 0`. This is projected Gauss-Newton with an epsilon-active set, not a scaled reflective method. It is a local method (no global optimality for nonlinear `G`).
@@ -28478,9 +28564,9 @@ Store `x_k` for `k` a multiple of `c` (`ceil(N/c) + 1` states); in the reverse s
 
 ### EQ-INV-ODE-005 — External simulator adapter contract
 
-`G` is a user callable `x -> y`; `J v` is the user `jvp` or the central difference `(G(x + e v) - G(x - e v)) / (2 e)`, `e = step (1 + ||x||_2) / ||v||_2`; `J' w` is the user `vjp` or, only if allowed, `(w' J e_1, ..., w' J e_n)` from `n` central-difference columns.
+`G` is a user callable `x -> y`; `J v` is the user `jvp` or the central difference `(G(x + e v) - G(x - e v)) / (2 e)` with a step that fits to `G` [EQ-OPT-FD-006], beginning with `step ||x||_2 / ||v||_2`; `J' w` is the user `vjp` or, only if allowed, `(w' J e_1, ..., w' J e_n)` from `n` central-difference columns.
 
-- Domain: `step` is declared by the caller; the finite-difference `vjp` costs `2 n` calls and must be enabled explicitly.
+- Domain: `step` is declared by the caller; the finite-difference `vjp` costs three to four calls for each of the `n` columns and must be enabled explicitly.
 - Meaning: inputs are validated (finite reals, correct length); every call is guarded and an exception, a non-sequence, wrong-length or non-real output, or a non-finite output is recorded as a `SimulatorFailure` and raised (or, for `value` only, returned as `nan` with `on_failure="record"`). The optional cache is keyed by the exact input, off by default, and never stores failures. The finite-difference truncation error is `O(e^2)` plus rounding `eps/e`; a finite-difference pair is not an exact adjoint pair.
 - Code: `inverse.adjoint.ode.SimulatorAdapter`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
@@ -34962,7 +35048,7 @@ A statistic is meaningful on a scale when its conclusions are invariant under ev
 
 `grad = H^T R^-1 (y - H theta) - S0^-1 (theta - m0)`; Newton `theta <- theta + Q^-1 grad`; gradient `theta <- theta + grad / L`, `L = max_i sum_j |Q_ij| >= lambda_max(Q)`.
 
-- Domain: stop when `||grad|| <= tol max(1, ||grad_0||)`; the result carries `converged`, the method and the gradient source (analytic, central differences with `h = 1e-5 max(1, |theta_j|)`, or reverse-mode differentiation of the theta-dependent log posterior with `R^-1 r` assembled from solves done before recording).
+- Domain: stop when `d = sqrt(grad' Q^-1 grad) <= tol max(1, d_0)`, the distance to the maximum in posterior standard deviations, which has no unit; the result carries `converged`, the method and the gradient source (analytic, central differences with `h = 1e-5 max(1, |theta_j|)`, or reverse-mode differentiation of the theta-dependent log posterior with `R^-1 r` assembled from solves done before recording).
 - Meaning: the log posterior is quadratic, so one Newton step from any point lands on the maximum, which is the posterior mean of [EQ-MEAS-SRC-025]; the fixed step `1/L` makes the gradient iteration a monotone descent on a quadratic.
 - Code: `uq.sources.linear_model.LinearSourceModel.map_estimate`, `uq.sources.linear_model.LinearSourceModel.gradient`, `uq.sources.linear_model.MapEstimate`.
 - Source: derived here (derivation in ADR-0347); the reverse-mode gradient is [EQ-AD-REVERSE-001]. The fixed-step descent on a quadratic is classical and was not read for this entry.
@@ -42021,8 +42107,8 @@ Over `R` simulated record sets, the paired differences `a_hat(estimator) - a_hat
 
 `y = G(theta, w) + e`, `e ~ N(0, R)`, `theta ~ N(m, P)`, `w_j ~ N(w0_j, u_j^2)` independent and shared by the whole record. With `J_theta = dG/dtheta` and `J_w = dG/dw` at the MAP `theta_hat` of the study at `w0`: `H = J_theta' R^-1 J_theta + P^-1`, `C0 = H^-1`, `A = dtheta_hat / dw = -C0 J_theta' R^-1 J_w`, `C_in = A diag(u^2) A'`, `C_prop = C0 + C_in`; the marginal view moves the inputs into the noise, `R_eff = R + J_w diag(u^2) J_w'` and `C_marg = (J_theta' R_eff^-1 J_theta + P^-1)^-1`.
 
-- Domain: a chain accepted by [EQ-WF-CHAININV-001] built by a function of `(theta, w)`, `u_j >= 0`, inputs that are one unknown value for the whole record (they correlate the readings); a given sensitivity is a vector of the record length or a function of `theta`, otherwise central differences of the chain with step `1e-4 (1 + |w_j|)`. The first order needs `u_j` small against the curvature of `G` in `w`.
-- Meaning: `C_prop` is the law of propagation applied through the inverse map, the data variance plus the input variance carried by the MAP; `C_marg` is the covariance of the study that treats the inputs as nuisance quantities with a normal law and is exact for a model linear in `theta` and `w`. `C_marg` is never larger in the trace; the two are equal when an input is confounded with a parameter (a shared offset with a flat prior). `A` is the Gauss-Newton derivative: it drops the residual times the second derivative of `G`, so it is exact at zero residual and differs by that term otherwise. With every `u_j = 0` the three covariances equal `C0` and the marginal study is the plain study. Test chain `y = g (1 + a (T - T0)) (1 + 0.01 (L - 5)) q + c p + b` with temperature `25 +- 2`, pressure `1 +- 0.1` and loading `5 +- 1`, 8 readings, noise 0.05: MAP `(1.99882, 0.50710)`, `C0` diagonal `(2.285e-4, 1.515e-3)`, `C_in` `(6.450e-4, 8.973e-4)`, `C_prop` `(8.735e-4, 2.4126e-3)`, `C_marg` `(8.731e-4, 2.4118e-3)`; all five matrices equal dense Gauss-Jordan algebra of the analytic Jacobians to 1e-10 (relative). The record covariance `J_w diag(u^2) J_w'` equals `InfluenceResponseStage.propagate` with shared temperature and cross input to 1.7e-16 (given sensitivities) and 1.9e-11 (central differences). `A` equals central differences of the MAP re-solved by the inverse study to 2.7e-10 (relative) at zero residual and differs by 1.0e-6 (absolute, the largest entry of `A` being 0.2995) with noisy data. For a response linear in `theta` and `w` the marginal study equals the closed-form Gaussian posterior to 2.1e-10 (covariance) and 1.2e-10 (mean), and the marginal trace is 0.0018 of the propagated one for a pattern `q^2` that the line cannot absorb.
+- Domain: a chain accepted by [EQ-WF-CHAININV-001] built by a function of `(theta, w)`, `u_j >= 0`, inputs that are one unknown value for the whole record (they correlate the readings); a given sensitivity is a vector of the record length or a function of `theta`, otherwise central differences of the chain with steps that fit to it [EQ-OPT-FD-006]. The first order needs `u_j` small against the curvature of `G` in `w`.
+- Meaning: `C_prop` is the law of propagation applied through the inverse map, the data variance plus the input variance carried by the MAP; `C_marg` is the covariance of the study that treats the inputs as nuisance quantities with a normal law and is exact for a model linear in `theta` and `w`. `C_marg` is never larger in the trace; the two are equal when an input is confounded with a parameter (a shared offset with a flat prior). `A` is the Gauss-Newton derivative: it drops the residual times the second derivative of `G`, so it is exact at zero residual and differs by that term otherwise. With every `u_j = 0` the three covariances equal `C0` and the marginal study is the plain study. Test chain `y = g (1 + a (T - T0)) (1 + 0.01 (L - 5)) q + c p + b` with temperature `25 +- 2`, pressure `1 +- 0.1` and loading `5 +- 1`, 8 readings, noise 0.05: MAP `(1.99882, 0.50710)`, `C0` diagonal `(2.285e-4, 1.515e-3)`, `C_in` `(6.450e-4, 8.973e-4)`, `C_prop` `(8.735e-4, 2.4126e-3)`, `C_marg` `(8.731e-4, 2.4118e-3)`; all five matrices equal dense Gauss-Jordan algebra of the analytic Jacobians to 1e-10 (relative). The record covariance `J_w diag(u^2) J_w'` equals `InfluenceResponseStage.propagate` with shared temperature and cross input to 1.7e-16 (given sensitivities) and 3.1e-12 (central differences). `A` equals central differences of the MAP re-solved by the inverse study to 2.7e-10 (relative) at zero residual and differs by 1.0e-6 (absolute, the largest entry of `A` being 0.2995) with noisy data. For a response linear in `theta` and `w` the marginal study equals the closed-form Gaussian posterior to 2.1e-10 (covariance) and 1.2e-10 (mean), and the marginal trace is 0.0018 of the propagated one for a pattern `q^2` that the line cannot absorb.
 - Code: `workflow.chain_inverse_inputs.UncertainInput`, `workflow.chain_inverse_inputs.input_sensitivities`, `workflow.chain_inverse_inputs.input_noise_covariance`, `workflow.chain_inverse_inputs.ChainInputInverse`, `workflow.chain_inverse_inputs.chain_input_inverse`, `workflow.chain_inverse_inputs.InputPropagation`.
 - Source: derived here; the law of propagation of uncertainty of [REF-JCGM-100-2008] and the Gaussian posterior of [REF-KAIPIO-SOMERSALO-2007] are the models, and neither was re-read for this work. The sum `C0 + A diag(u^2) A'` is not the sampling covariance of the MAP unless the prior is flat.
 

@@ -482,6 +482,34 @@ def _remembered(
     return total
 
 
+@_equation("EQ-OPT-UNIT-003")
+def _state_sizes(
+    right: RightHandSide,
+    times: Sequence[float],
+    known: Rows,
+    weights: Sequence[Rows],
+    guess: Sequence[float],
+) -> list[float]:
+    """Return a size of every state variable on one piece, at most one.
+
+    It is the largest of the guess, the known part, and the change that the first slopes
+    give. A variable without any of them has the size one.
+
+    References:
+        [EQ-OPT-UNIT-003]. No equation is evaluated.
+
+    """
+    here = [float(v) for v in right(times[0], tuple(guess))]
+    if len(here) != len(guess):
+        raise ArithmeticError("the right-hand side is not finite")
+    sizes = []
+    for m, value in enumerate(guess):
+        reach = max(math.fsum(map(abs, row)) for row in weights[m])
+        size = max(abs(value), *(abs(row[m]) for row in known), reach * abs(here[m]))
+        sizes.append(size if 0.0 < size < 1.0 else 1.0)
+    return sizes
+
+
 @_equation("EQ-FRAC-IVP-002")
 def _piece(
     right: RightHandSide,
@@ -499,6 +527,7 @@ def _piece(
     """
     n, d = len(times), len(guess)
     x = [[*guess] for _ in times]
+    sizes = _state_sizes(right, times, known, weights, guess)
     last = math.inf
     for _ in range(40):
         rows: list[list[float]] = [[] for _ in range(n * d)]
@@ -511,7 +540,7 @@ def _piece(
             rates.append(here)
             columns = []
             for m in range(d):
-                step = 1e-7 * (1.0 + abs(state[m]))
+                step = 1e-7 * (sizes[m] + abs(state[m]))
                 moved = [v + step * (k == m) for k, v in enumerate(state)]
                 columns.append(
                     [
@@ -535,7 +564,7 @@ def _piece(
         for i in range(n):
             x[i] = [v + change[i * d + k] for k, v in enumerate(x[i])]
         size = largest_error(change)
-        scale = 1.0 + max(abs(v) for state in x for v in state)
+        scale = max(sizes) + max(abs(v) for state in x for v in state)
         if not math.isfinite(size):
             break
         if size <= 1e-14 * scale or (size <= 1e-11 * scale and size >= 0.5 * last):
