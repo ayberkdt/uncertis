@@ -133,3 +133,18 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 - The targets for limits were written before their code, but after the code for goals without limits.
 - Without a penalty for points outside of the bounds the cloud reached the goal in 6, 10 and 14 of 15 runs on three problems whose best point lies on a border, and with it in all ([ADR-0690](../../adr/ADR-0690-several-goals-and-rough-functions.md)). One of these problems is a test now.
 - The bounds of the entropy crossed by `8.9e-16` in the first version because of rounding. They include the rounding errors now.
+
+## Gaussian processes with thousands of points
+
+| Class of problem | Part | Problems | Worst result | Target |
+|---|---|---|---|---|
+| All earlier points as neighbours | `large processes` | 100 random problems with up to 60 points in one to four dimensions, three kernels, three trends, against full tables with NumPy | `1.4e-12` | met |
+| Loss of the likelihood, 30 neighbours | `large processes` | 5,000 points in two dimensions, `matern52`, noise 1 % and 0.01 % of the variance | 0.0054 and 0.0063 nats per point | met |
+| Error of 1,000 predictions, 120 neighbours | `large processes` | the same two problems, against the exact method with full tables | 2.8 % and 0.4 % above the exact error | **missed** with 1 % noise, met with 0.01 % |
+| Time of a fit | `large processes` | the same two problems | 20 s in pure Python on one core | met |
+
+- The expected excess of the error, from the variances, is 2.4 % for `matern52` with 1 % noise. With 160 neighbours it was 1.3 %, at more than twice the time. The target of 1 % needs still more.
+- Two kernels had no target. `matern32` with 1 % noise loses 0.0022 nats per point and 0.2 % of accuracy. `squared_exponential` with 1 % noise and 3,000 points loses 0.018 nats per point, and its predictions are expected to be 21 % worse than exact ones. The guide advises against it.
+- Intervals of 90 % after a fit contained between 88.0 and 92.4 % of 1,000 true values in the four problems.
+- The first version used the nearest points only. For 3,000 points with 1 % noise it lost 0.014 nats per point and not 0.009, and its predictions from 30 points were 16 % and not 5 % worse than the exact ones.
+- The first version was not reproducible between versions of Python: the order depends on every digit of the distances. Order and choice of neighbours use lengths with two digits now.

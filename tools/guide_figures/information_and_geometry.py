@@ -17,6 +17,7 @@
 - ``fatigue-and-cracks``: the risk of a failure against the number of inspections.
 - ``whole-numbers-and-several-goals``: worth and mass of all packages of instruments.
 - ``hidden-states``: what is known about a change on each day, and afterwards.
+- ``thousands-of-readings``: a map of craters from readings along straight tracks.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -28,6 +29,7 @@ from __future__ import annotations
 import itertools
 import math
 import random
+from dataclasses import replace
 from operator import mul
 from typing import Any
 
@@ -87,6 +89,7 @@ from uncertis.stats.information import (
     test_error_limits,
 )
 from uncertis.stats.processes import HiddenMarkovModel, NormalReadings, SurfaceField
+from uncertis.uq.surrogates import fit_neighbour_process
 from uncertis.visualization import theme
 
 from . import GuideFigure
@@ -1226,6 +1229,80 @@ def _pump() -> tuple[Any, dict[str, str]]:
     }
 
 
+@_equation("EQ-SUR-NEAR-004")
+def _landscape(x: float, y: float) -> float:
+    """Return the height of a made-up landscape with three craters.
+
+    References:
+        [EQ-SUR-NEAR-004]. No equation is evaluated.
+
+    """
+    total = 3 * (x - 50) + 60 * math.sin(x / 9) * math.cos(y / 11)
+    craters = ((45, 55, 22, 900), (78, 25, 11, 500), (20, 18, 8, 350))
+    for a, b, size, depth in craters:
+        r = math.dist((x, y), (a, b)) / size
+        total -= depth * math.exp(-((r / 0.75) ** 4))
+        total += 0.45 * depth * math.exp(-(((r - 1) / 0.22) ** 2))
+    return total
+
+
+def _craters() -> tuple[Any, dict[str, str]]:
+    """Draw a map from readings along tracks, with the places where it is uncertain.
+
+    References:
+        [EQ-SUR-NEAR-003], [EQ-SUR-NEAR-004], [REF-UNCERTIS-REPORTING].
+
+    """
+    rng, places = random.Random(1), []
+    for _ in range(24):
+        start, end = rng.uniform(-10, 110), rng.uniform(-10, 110)
+        points = [(start + (end - start) * k / 49, 100 * k / 49) for k in range(50)]
+        places += [p for p in points if 0 <= p[0] <= 100]
+    readings = [_landscape(*p) + rng.gauss(0, 20) for p in places]
+    terrain = replace(fit_neighbour_process(places, readings), close=60)
+    grid = [2.5 * k for k in range(41)]
+    laws = [[terrain.predict_with_variance((x, y)) for x in grid] for y in grid]
+    axes = theme.new_axes(figsize=(6.4, 5.6))
+    palette, grey = theme.active_palette(), theme.role_colour("reference")
+    levels = [-900 + 150 * k for k in range(10)]
+    axes.contourf(
+        grid,
+        grid,
+        [[m for m, _ in row] for row in laws],
+        levels=levels,
+        cmap=theme.sequential_colormap().reversed(),
+        alpha=0.75,
+        extend="both",
+    )
+    axes.contour(
+        grid,
+        grid,
+        [[math.sqrt(v) for _, v in row] for row in laws],
+        levels=[60.0],
+        colors=grey,
+        linewidths=1.3,
+        linestyles=[(0, (4, 3))],
+    )
+    axes.plot(
+        *zip(*places, strict=True),
+        linestyle="none",
+        marker=".",
+        markersize=2.2,
+        color=palette.ink,
+        alpha=0.6,
+    )
+    axes.set_xlim(0, 100)
+    axes.set_ylim(0, 100)
+    axes.set_aspect("equal")
+    theme.axis_labels(axes, "Distance east in km", "Distance north in km")
+    theme.title_block(
+        axes,
+        "A map knows where nobody has measured",
+        "Heights in steps of 150 m, dark is low; dashed: error above 60 m",
+    )
+    return axes.figure, {"readings": str(len(places)), "limit": "60 m"}
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -1357,5 +1434,15 @@ FIGURES = [
             "closer to the true day of the change"
         ),
         draw=_pump,
+    ),
+    GuideFigure(
+        name="three-craters",
+        guide="thousands-of-readings",
+        alt=(
+            "Map of three craters from readings along straight tracks: heights as "
+            "filled contours, and dashed lines around the gaps between the tracks "
+            "where the error is large"
+        ),
+        draw=_craters,
     ),
 ]

@@ -93,6 +93,15 @@
     },
     "audit": "skipped"
   },
+  "three-craters": {
+    "guide": "thousands-of-readings",
+    "alt": "Map of three craters from readings along straight tracks: heights as filled contours, and dashed lines around the gaps between the tracks where the error is large",
+    "facts": {
+      "readings": "1082",
+      "limit": "60 m"
+    },
+    "audit": "skipped"
+  },
   "turn-per-area": {
     "guide": "round-trips",
     "alt": "Lines of equal turn per area over the angles of two booms, with an ellipse that starts at rest and lies where the values are largest",

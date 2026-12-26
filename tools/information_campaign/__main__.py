@@ -21,6 +21,7 @@ from tools.information_campaign import (
     laws,
     links,
     meshes,
+    processes,
     repeated_loads,
     stiff,
     variables,
@@ -74,6 +75,7 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "goals with limits": (choices.goals_with_limits, 5),
     "rough functions": (choices.rough_functions, 20),
     "hidden states": (choices.hidden_states, 200),
+    "large processes": (processes.large_processes, 100),
 }
 
 if __name__ == "__main__":

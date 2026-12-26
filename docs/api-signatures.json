@@ -7601,6 +7601,7 @@
    "MultiOutputGaussianProcess": {"kind": "class", "signature": "(kernels, rank, w, kappa, noise_variances, nugget, inputs, values, output_means, output_scales, log_marginal_likelihood, converged, stop_reason, evaluations, at_bound=())", "stability": "provisional"},
    "NargpPrediction": {"kind": "class", "signature": "(mean, variance, mean_mcse, variance_mcse, samples, plugin_mean, plugin_variance, level)", "stability": "provisional"},
    "NargpValidation": {"kind": "class", "signature": "(emulator, rmse, plugin_rmse, coverage, plugin_coverage, max_relative_variance_mcse, max_mean_mcse, predictions)", "stability": "provisional"},
+   "NeighbourProcess": {"kind": "class", "signature": "(kernel, lengths, variance, noise, coefficients, neighbours, close, log_likelihood, at_bound, rounds, _points, _columns, _trend, _spread, _scaled, _tree)", "stability": "provisional"},
    "NominalModel": {"kind": "class", "signature": "(kernel, noise_variance, output_mean, nu, period, times, values, weights, log_marginal_likelihood, converged, stop_reason)", "stability": "provisional"},
    "NonlinearMultiFidelityGP": {"kind": "class", "signature": "(levels, input_dimension, nested, kernel_name)", "stability": "provisional"},
    "OperatorGaussianProcess": {"kind": "class", "signature": "(operator, signal_variance, length_scale, operator_points, operator_values, value_points, values, operator_noise, value_noise, log_marginal_likelihood, converged, evaluations)", "stability": "provisional"},
@@ -7685,6 +7686,7 @@
    "fit_latent_force_state_space": {"kind": "function", "signature": "(channels, times, values, *, lengthscale, smoothness=1.5, free=None, max_iterations=60)", "stability": "provisional"},
    "fit_multi_output_gp": {"kind": "function", "signature": "(inputs, values, kernels, *, rank=1, nugget=1e-08, estimate_noise=True, initial_noise_variance=0.05, restarts=2, seed=None, max_iterations=150)", "stability": "provisional"},
    "fit_nargp": {"kind": "function", "signature": "(designs, responses, *, kernel='squared_exponential', nugget=1e-08, restarts=4, seed=None, max_iterations=100)", "stability": "provisional"},
+   "fit_neighbour_process": {"kind": "function", "signature": "(points, values, *, kernel='matern52', neighbours=30, close=120, trend=<function>, noise=None, lengths=None, tolerance=0.001)", "stability": "provisional"},
    "fit_nominal_model": {"kind": "function", "signature": "(times, values, *, period, period_bounds=None, trend='matern32', robust=False, nu=4.0, em_iterations=8, start_from=None, restarts=2, nugget=1e-08, max_iterations=100, seed=None)", "stability": "provisional"},
    "fit_operator_gp": {"kind": "function", "signature": "(operator, operator_points, operator_values, *, value_points=(), values=(), signal_variance=1.0, length_scale=1.0, operator_noise=1e-06, value_noise=1e-08, optimize=False, max_iterations=60)", "stability": "provisional"},
    "fit_operator_inference": {"kind": "function", "signature": "(basis, snapshots, derivatives, *, inputs=None, constant=False, quadratic=False, regularization=0.0, quadratic_regularization=None)", "stability": "provisional"},
@@ -7728,6 +7730,7 @@
    "matern_state_space": {"kind": "function", "signature": "(smoothness, lengthscale)", "stability": "provisional"},
    "multi_indices": {"kind": "function", "signature": "(dimension, degree, *, q_norm=1.0)", "stability": "provisional"},
    "nargp_kernel": {"kind": "function", "signature": "(dimension, *, kernel='matern52', rho_length_scales=None, f_length_scale=1.0, f_variance=1.0, delta_length_scales=None, delta_variance=0.1)", "stability": "provisional"},
+   "neighbour_process": {"kind": "function", "signature": "(points, values, *, lengths, variance, noise, kernel='matern52', neighbours=30, close=120, trend=<function>)", "stability": "provisional"},
    "network_jet": {"kind": "function", "signature": "(network, parameters, t)", "stability": "provisional"},
    "normalized_information_matrix": {"kind": "function", "signature": "(expansion)", "stability": "provisional"},
    "operator_covariances": {"kind": "function", "signature": "(operator, delta, length_scale, signal_variance)", "stability": "provisional"},
@@ -8000,6 +8003,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7867,
+ "public_names": 7870,
  "schema": 1
 }

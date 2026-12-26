@@ -4,7 +4,9 @@
 and analytic moments and Sobol indices; ``sparse_chaos`` selects a sparse PCE
 basis by hybrid least-angle regression or orthogonal matching pursuit with
 degree and q-norm adaptivity; ``gaussian_process`` fits GP
-regression with ARD kernels by maximum marginal likelihood; ``pc_kriging``
+regression with ARD kernels by maximum marginal likelihood;
+``neighbours`` does so for thousands of points, by conditioning every
+reading on its neighbours; ``pc_kriging``
 fits universal kriging with an arbitrary regression trend and PC-Kriging, a
 universal kriging model whose trend is a LAR-selected sparse PCE; ``ensemble``
 fits deep ensembles of Gaussian mean-variance networks whose predictive
@@ -29,6 +31,8 @@ Main entry points:
         LHS design of the model.
     ``fit_gaussian_process``: GP regression on given points by maximum
         marginal likelihood.
+    ``fit_neighbour_process`` (experimental): GP regression for thousands of
+        readings, with work that grows like their number.
     ``GaussianProcessRegularization``: opt-in bounds and prior that keep GP
         hyperparameters away from degenerate optima.
     ``fit_universal_kriging``: kriging with a regression trend (ordinary
@@ -260,6 +264,11 @@ from uncertis.uq.surrogates.multifidelity import (
     RecursiveCoKriging,
     fit_recursive_cokriging,
     gaussian_process_from_hyperparameters,
+)
+from uncertis.uq.surrogates.neighbours import (
+    NeighbourProcess,
+    fit_neighbour_process,
+    neighbour_process,
 )
 from uncertis.uq.surrogates.nonlinear_multifidelity import (
     NargpPrediction,
@@ -551,6 +560,9 @@ __all__ = [
     "fit_deep_ensemble",
     "fit_deep_ensemble_to_model",
     "fit_gaussian_process",
+    "NeighbourProcess",
+    "fit_neighbour_process",
+    "neighbour_process",
     "fit_gaussian_process_to_model",
     "fit_pc_kriging",
     "fit_polynomial_chaos",

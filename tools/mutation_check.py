@@ -18877,6 +18877,100 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The staircase of beaten points has wrong steps.",
     ),
     Mutant(
+        name="far_boxes_skipped_too_early",
+        path="uncertis/uq/surrogates/_point_tree.py",
+        old=(
+            "                waiting += [(max(gap, abs(step)), pair[1 - side]), (gap, "
+            "pair[side])]\n"
+        ),
+        new=(
+            "                waiting += [(2.0 * max(gap, abs(step)), pair[1 - side]), "
+            "(gap, pair[side])]\n"
+        ),
+        tests=("test_neighbour_process.PointTreeTests.test_near_points",),
+        origin="negative control of ADR-0692",
+        meaning="Some near points are not found.",
+    ),
+    Mutant(
+        name="order_with_old_distances",
+        path="uncertis/uq/surrogates/_point_tree.py",
+        old="        if -negative != near[i]:\n            continue\n",
+        new="        if near[i] < 0.0:\n            continue\n",
+        tests=("test_neighbour_process.PointTreeTests.test_order",),
+        origin="negative control of ADR-0692",
+        meaning="A point follows because of a distance that is no longer true.",
+    ),
+    Mutant(
+        name="noise_forgotten_in_the_table",
+        path="uncertis/uq/surrogates/neighbours.py",
+        old="    total, axes = variance + noise, range(size)\n",
+        new="    total, axes = variance, range(size)\n",
+        tests=(
+            "test_neighbour_process.NeighbourProcessTests.test_trend_and_likelihood",
+        ),
+        origin="negative control of ADR-0692",
+        meaning="The likelihood is that of exact readings.",
+    ),
+    Mutant(
+        name="half_of_the_table_turned",
+        path="uncertis/uq/surrogates/neighbours.py",
+        old="                target[a] += _sumprod(line, both[:a])\n",
+        new="                target[a] += 0.0 * _sumprod(line, both[:a])\n",
+        tests=("test_neighbour_process.NeighbourProcessTests.test_derivatives",),
+        origin="negative control of ADR-0692",
+        meaning="The slope uses only one triangle of a symmetric table.",
+    ),
+    Mutant(
+        name="information_without_the_mean",
+        path="uncertis/uq/surrogates/neighbours.py",
+        old=(
+            "                share = 0.5 * rate * rates[k] + _sumprod(inner[j], "
+            "inner[k]) / spread\n"
+        ),
+        new="                share = 0.5 * rate * rates[k]\n",
+        tests=("test_neighbour_process.NeighbourProcessTests.test_information",),
+        origin="negative control of ADR-0692",
+        meaning="The steps of the fit forget that the prediction changes too.",
+    ),
+    Mutant(
+        name="trend_that_is_known",
+        path="uncertis/uq/surrogates/neighbours.py",
+        old="        return mean, variance + math.fsum(map(mul, gaps, turned))\n",
+        new="        return mean, variance\n",
+        tests=(
+            "test_neighbour_process.NeighbourProcessTests.test_trend_and_likelihood",
+        ),
+        origin="negative control of ADR-0692",
+        meaning="Far from all readings the error is too small.",
+    ),
+    Mutant(
+        name="functions_drawn_one_by_one",
+        path="uncertis/uq/surrogates/neighbours.py",
+        old=(
+            "            near = sorted((math.dist(spots[i], spots[j]), j) for j in "
+            "order[:turn])\n"
+        ),
+        new=(
+            "            near = sorted((math.dist(spots[i], spots[j]), j) for j in "
+            "order[:0])\n"
+        ),
+        tests=("test_neighbour_process.NeighbourProcessTests.test_random_functions",),
+        origin="negative control of ADR-0692",
+        meaning="Neighbouring values of a random function do not know each other.",
+    ),
+    Mutant(
+        name="singular_tables_accepted",
+        path="uncertis/uq/surrogates/neighbours.py",
+        old=(
+            "            if pivot <= _KNOWN * total:\n                raise "
+            "_SingularError(\"a value is determined by its neighbours\")\n"
+        ),
+        new="            pivot = max(pivot, _KNOWN * total)\n",
+        tests=("test_neighbour_process.NeighbourProcessTests.test_wrong_input",),
+        origin="negative control of ADR-0692",
+        meaning="Readings that contradict each other are smoothed in silence.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

@@ -6442,6 +6442,21 @@
       "title": "Application of the Simplex Method to a Transportation Problem",
       "year": 1951
     },
+    "REF-DATTA-ETAL-2016": {
+      "authors": "Abhirup Datta, Sudipto Banerjee, Andrew O. Finley, and Alan E. Gelfand",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12551,
+      "identifiers": {
+        "doi": "10.1080/01621459.2015.1044091"
+      },
+      "kind": "article",
+      "title": "Hierarchical Nearest-Neighbor Gaussian Process Models for Large Geostatistical Datasets",
+      "year": 2016
+    },
     "REF-DAUBECHIES-DEFRISE-DEMOL-2004": {
       "authors": "Ingrid Daubechies, Michel Defrise, and Christine De Mol",
       "bibliographic_check": {
@@ -10564,6 +10579,36 @@
       "kind": "article",
       "title": "A Survey of Model Reduction by Balanced Truncation and Some New Results",
       "year": 2004
+    },
+    "REF-GUINNESS-2018": {
+      "authors": "Joseph Guinness",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "pmc.ncbi.nlm.nih.gov",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12558,
+      "identifiers": {
+        "doi": "10.1080/00401706.2018.1437476"
+      },
+      "kind": "article",
+      "title": "Permutation and Grouping Methods for Sharpening Gaussian Process Approximations",
+      "year": 2018
+    },
+    "REF-GUINNESS-2021": {
+      "authors": "Joseph Guinness",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "par.nsf.gov",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12564,
+      "identifiers": {
+        "doi": "10.1007/s11222-021-09999-1"
+      },
+      "kind": "article",
+      "title": "Gaussian process learning via Fisher scoring of Vecchia's approximation",
+      "year": 2021
     },
     "REF-GUSTAFSON-SCHEERES-2009": {
       "authors": "Eric D. Gustafson and Daniel J. Scheeres",
@@ -25575,6 +25620,21 @@
       "title": "Estimation of the Mean of a Multivariate Normal Distribution",
       "year": 1981
     },
+    "REF-STEIN-CHI-WELTY-2004": {
+      "authors": "Michael L. Stein, Zhiyi Chi, and Leah J. Welty",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "ideas.repec.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12570,
+      "identifiers": {
+        "doi": "10.1046/j.1369-7412.2003.05512.x"
+      },
+      "kind": "article",
+      "title": "Approximating likelihoods for large spatial data sets",
+      "year": 2004
+    },
     "REF-STEINLECHNER-2016": {
       "authors": "Michael Steinlechner",
       "bibliographic_check": {
@@ -27026,6 +27086,21 @@
       "sha256": "6ed6b4c906e8f657da2cfb1a1172c921bfd791eb87305e92959fab5c655b4f87",
       "title": "Sensitivity Analysis in Observational Research: Introducing the E-Value",
       "year": 2017
+    },
+    "REF-VECCHIA-1988": {
+      "authors": "A. V. Vecchia",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12577,
+      "identifiers": {
+        "doi": "10.1111/j.2517-6161.1988.tb01729.x"
+      },
+      "kind": "article",
+      "title": "Estimation and Model Identification for Continuous Spatial Processes",
+      "year": 1988
     },
     "REF-VEHTARI-ETAL-2021": {
       "authors": "Aki Vehtari, Andrew Gelman, Daniel Simpson, Bob Carpenter, and Paul-Christian Bürkner",

@@ -422,3 +422,15 @@ For a process in balance `H(Y_n | Y_1..Y_(n-1))` falls with `n` to the entropy `
 `H(Y_n | Y_1..Y_(n-1), S_1) = H(Y_n | S_1, Y_1..Y_(n-1), Y_0, Y_(-1), ...) <= H(Y_n | Y_(n-1), ..., Y_(-k))` for all `k`, and the right side tends to `h`.
 
 A link that adds such readings, `Y = X + Z` modulo the number of values `q`, has `I(X_1..X_n; Y_1..Y_n) = H(Y_1..Y_n) - H(Z_1..Z_n) <= n log q - H(Z_1..Z_n)`, because `Z` does not depend on `X`. Independent inputs with equal probabilities make all outputs equally probable and reach the bound. So the capacity is `log q - h`.
+
+## 32. Predicting every reading from its neighbours (EQ-SUR-NEAR-001, EQ-SUR-NEAR-003)
+
+The product of the laws `q(y_i | y_N(i))` is a density, whatever sets `N(i)` of earlier points are chosen, because every factor integrates to one in the order from the last to the first. If each factor is the conditional law under the exact density `p`, the loss is
+`E_p[log p(y) - log q(y)] = sum_i (h(y_i | y_N(i)) - h(y_i | y_1..y_(i-1)))`. Every term is the information that the points left out still have about `y_i`. So it is not negative, and it falls when a set grows. For normal laws it is half the logarithm of the quotient of the two variances.
+
+The slope of each factor has the expectation zero under the exact law with the true parameters, because the factor is the exact conditional law for given `y_N(i)`. So a fit is not biased by the number of neighbours to first order; it only uses less of the information.
+
+For the derivatives let `K` belong to the neighbours and the point together, with the point last, and `b = (-w, 1)`. Then `K b = (0, v)`, `v = b . K b` and `e = b . (y - m)`. From `dw = K_N^-1 (dk - dK_N w)` follows `dv = b . dK b`, since the terms with `dw` cancel, and `de = -dw . (y_N - m_N) = -(dK b)_N . K_N^-1 (y_N - m_N)`.
+Under the law of the neighbours the expectation of `de_j de_k` is `q_j,N . K_N^-1 q_k,N`. The change by the variance of the function needs no table of its own: `(K - s I) b = (0, v) - s b` for the noise `s`.
+
+The best trend `beta` for given parameters has a slope of zero. So the slope of the likelihood with the best trend is the partial one at this trend, and sums of products of all columns, readings and trend functions, are enough to evaluate it after the pass.

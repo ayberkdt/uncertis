@@ -12547,3 +12547,35 @@ Evolution Strategies." *Evolutionary Computation* 9(2), 159-195, 2001. DOI:
 A. H. Land and A. G. Doig. "An Automatic Method of Solving Discrete Programming
 Problems." *Econometrica* 28(3), 497-520, 1960. DOI:
 [10.2307/1910129](https://doi.org/10.2307/1910129).
+
+## REF-DATTA-ETAL-2016
+
+Abhirup Datta, Sudipto Banerjee, Andrew O. Finley, and Alan E. Gelfand. "Hierarchical
+Nearest-Neighbor Gaussian Process Models for Large Geostatistical Datasets." *Journal of
+the American Statistical Association* 111(514), 800-812, 2016. DOI:
+[10.1080/01621459.2015.1044091](https://doi.org/10.1080/01621459.2015.1044091).
+
+## REF-GUINNESS-2018
+
+Joseph Guinness. "Permutation and Grouping Methods for Sharpening Gaussian Process
+Approximations." *Technometrics* 60(4), 415-429, 2018. DOI:
+[10.1080/00401706.2018.1437476](https://doi.org/10.1080/00401706.2018.1437476).
+
+## REF-GUINNESS-2021
+
+Joseph Guinness. "Gaussian process learning via Fisher scoring of Vecchia's
+approximation." *Statistics and Computing* 31, 25, 2021. DOI:
+[10.1007/s11222-021-09999-1](https://doi.org/10.1007/s11222-021-09999-1).
+
+## REF-STEIN-CHI-WELTY-2004
+
+Michael L. Stein, Zhiyi Chi, and Leah J. Welty. "Approximating likelihoods for large
+spatial data sets." *Journal of the Royal Statistical Society: Series B* 66(2), 275-296,
+2004. DOI:
+[10.1046/j.1369-7412.2003.05512.x](https://doi.org/10.1046/j.1369-7412.2003.05512.x).
+
+## REF-VECCHIA-1988
+
+A. V. Vecchia. "Estimation and Model Identification for Continuous Spatial Processes."
+*Journal of the Royal Statistical Society: Series B* 50(2), 297-312, 1988. DOI:
+[10.1111/j.2517-6161.1988.tb01729.x](https://doi.org/10.1111/j.2517-6161.1988.tb01729.x).

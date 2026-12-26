@@ -48878,3 +48878,39 @@ A round replaces start, transitions and readings by their expected shares: `a_ij
 - Meaning: the entropy of a new reading, given the endless past, lies between both numbers; they approach each other with `n`.
 - Code: `stats.processes.HiddenMarkovModel.entropy_rate`.
 - Source: section 31 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-SUR-NEAR-001 — Likelihood from neighbours
+
+`p(y) = prod_i p(y_i | y_N(i))`, `N(i)` some points before `i`. With `w = K_N^-1 k`, `v = k_ii - k . w`: `p(y_i | y_N(i))` is normal with the mean `m_i + w . (y_N - m_N)` and the variance `v`.
+
+- Domain: a covariance with positive definite tables; noise is part of the diagonal.
+- Meaning: a normal law of all readings again. It equals the exact one if `N(i)` contains all points before `i`. Its expected logarithm under the exact law is never above that of the exact one, and it rises when `N(i)` grows.
+- Code: `uq.surrogates.neighbour_process`, `uq.surrogates.NeighbourProcess`.
+- Source: [REF-VECCHIA-1988], [REF-DATTA-ETAL-2016]; section 32 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-SUR-NEAR-002 — Order and choice of the neighbours
+
+Next point: `argmax_i min_(j before) |x_i - x_j|`. Neighbours: three quarters are the nearest points before `i`, one quarter are the nearest ones of the first tenth of the order that are not among them.
+
+- Domain: distances in units of the lengths of the covariance.
+- Meaning: from coarse to fine. Wider points matter when readings have noise.
+- Code: `uq.surrogates.neighbour_process`.
+- Source: [REF-GUINNESS-2018] for the order, [REF-STEIN-CHI-WELTY-2004] for points that are not near. The shares were chosen by measurements.
+
+### EQ-SUR-NEAR-003 — Derivatives in one pass
+
+With `b = (-w, 1)`, `q_j = (dK / dt_j) b` and `a = K_N^-1 (y_N - m_N)`: `dv / dt_j = b . q_j`, `de / dt_j = -q_j,N . a` for the error `e` of the prediction. Information: `I_jk = sum_i (v_j v_k / (2 v^2) + q_j,N . K_N^-1 q_k,N / v)`, `v_j = dv / dt_j`. Step: `I^-1` times the slope.
+
+- Domain: logarithms of lengths, variance and noise; trend `m = H beta` with the best `beta` for every set of parameters.
+- Meaning: likelihood, slope, information and trend from one pass over the points.
+- Code: `uq.surrogates.fit_neighbour_process`.
+- Source: [REF-GUINNESS-2021]; section 32 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-SUR-NEAR-004 — Prediction from neighbours
+
+`E f(x) = h . beta + k . K_N^-1 (y_N - H_N beta)`, `Var f(x) = k_xx - k . K_N^-1 k + g . C g`, `g = h - H_N' K_N^-1 k`, `C` the covariance of `beta`. Random functions: point by point, each after the readings and the values that were drawn before.
+
+- Domain: `f` without the noise of a new reading.
+- Meaning: the law of the function at a point, given its neighbours. The uncertainty of lengths and variances is not included.
+- Code: `uq.surrogates.NeighbourProcess`.
+- Source: [REF-DATTA-ETAL-2016], [REF-RASMUSSEN-WILLIAMS-2006, Section 2.7].

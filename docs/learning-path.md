@@ -1512,6 +1512,16 @@ today, the date of a change, a model from readings, and how much a new reading s
 - Lab: none; numbers asserted in [`tests/test_hidden_markov.py`](../tests/test_hidden_markov.py)
 - Decision record: [ADR-0691](adr/ADR-0691-hidden-markov-chains.md)
 
+### A39 — Maps from thousands of readings
+
+[How Do You Make a Map From Thousands of Readings?](foundations/thousands-of-readings.md): readings
+that are predicted from their neighbours, what this leaves out, and questions about a whole map.
+
+- Requires: P9, U16
+- Lab: none; numbers asserted in
+  [`tests/test_neighbour_process.py`](../tests/test_neighbour_process.py)
+- Decision record: [ADR-0692](adr/ADR-0692-large-gaussian-processes.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on
