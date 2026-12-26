@@ -3072,9 +3072,10 @@ Variance ratio `Var_h(s_i)/C(0)`, decay distance `max{ min(s_i, L - s_i) : |Var_
 
 - Domain: as EQ-INV-LG-001.
 - Meaning: an exact draw from the posterior (not an approximation); in parameter space `z = z_mean + L^-T xi`, `L L' = I + K'K`.
-- Code: `inverse.gaussian.linear.GaussianLinearPosterior.sample`.
+- Code: `inverse.gaussian.linear.GaussianLinearPosterior.sample`, `stats.processes.SurfacePrediction.sample`.
 - Source: [REF-KAIPIO-SOMERSALO-2007].
   - [REF-KAIPIO-SOMERSALO-2007](../references.md#ref-kaipio-somersalo-2007): Jari Kaipio and Erkki Somersalo. "Statistical Inverse Problems: Discretization, Model Reduction and Inverse Crimes." *Journal of Computational and Applied Mathematics* 198(2), 493-504, 2007. Simulating data with the same discretization that inverts them (the inverse crime) hides the discretization and truncation error and makes reconstructions look better than they are; the approximation error should be modelled or the data generated with a finer model. DOI: [10.1016/j.cam.2005.09.027](https://doi.org/10.1016/j.cam.2005.09.027).
+- Also names: [`stats.processes`](stats.processes.md)
 - Builds on:
   - [EQ-INV-LG-001](inverse.md#eq-inv-lg-001--linear-gaussian-posterior-in-data-space) Linear-Gaussian posterior in data space (register Domain)
 - Registry: [EQ-INV-LG-005](../equation-registry.md#eq-inv-lg-005--exact-conditional-simulation)

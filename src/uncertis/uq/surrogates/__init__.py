@@ -119,7 +119,8 @@ Common pitfalls:
       or ``RandomStream``. Results computed on a surrogate inherit its error
       silently, so report its leave-one-out error with them.
 
-Guide: docs/foundations/surrogate-models.md
+Guide: docs/foundations/surrogate-models.md; for thousands of readings
+docs/foundations/thousands-of-readings.md
 
 References:
     [REF-XIU-KARNIADAKIS-2002], [REF-SUDRET-2008],

@@ -104,7 +104,8 @@ The private ``_common`` holds the callable aliases, machine epsilon, and value
 validation that several families share.
 
 Guide: docs/prerequisites/optimization.md; for whole numbers, several goals and
-rough functions docs/foundations/whole-numbers-and-several-goals.md
+rough functions docs/foundations/whole-numbers-and-several-goals.md, for products of
+powers docs/foundations/geometric-programs.md
 
 References:
     [REF-NOCEDAL-WRIGHT-2006] (BFGS, line searches, least squares),

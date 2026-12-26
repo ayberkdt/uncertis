@@ -1569,6 +1569,7 @@ position in input order.
   Experimental.
 - Used by:
   - [EQ-CTL-COL-001](dynamics.control.md#eq-ctl-col-001--hermite-simpson-collocation) Hermite-Simpson collocation (code `dynamics.control.direct._Grid.problem.<locals>.hessian` via `numerics.linalg.sparse.from_triplets`; code `dynamics.control.direct._Grid.problem.<locals>.jacobian` via `numerics.linalg.sparse.from_triplets`)
+  - [EQ-NUM-SURFLAP-001](numerics.surfaces.md#eq-num-surflap-001--the-laplace-operator-of-a-surface) The Laplace operator of a surface (code `numerics.surfaces.operators.mass_matrix` via `numerics.linalg.sparse.COOBuilder.to_csr`; code `numerics.surfaces.operators.stiffness` via `numerics.linalg.sparse.COOBuilder.to_csr`)
   - [EQ-POSE-ADJ-001](inverse.md#eq-pose-adj-001--most-likely-elements-of-a-network) Most likely elements of a network (code `inverse.pose_graphs.least_squares._Network.assembled` via `numerics.linalg.sparse.from_triplets`)
 - Registry: [EQ-LINALG-SPARSE-001](../equation-registry.md#eq-linalg-sparse-001--canonical-compressed-storage-and-triplet-assembly)
 

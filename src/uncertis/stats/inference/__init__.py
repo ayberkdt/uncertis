@@ -123,7 +123,9 @@ Common pitfalls:
       design points; one bad leverage point can still break it.
 
 Guide: docs/foundations/hypothesis-testing-and-bootstrap.md
-(robust and quantile regression: docs/foundations/robust-and-quantile-regression.md)
+(robust and quantile regression: docs/foundations/robust-and-quantile-regression.md;
+bands for curves: docs/foundations/curves-and-surfaces.md; curvature and limits of
+models: docs/foundations/model-geometry.md)
 
 References:
     [REF-CASELLA-BERGER-2002], [REF-EFRON-TIBSHIRANI-1993],

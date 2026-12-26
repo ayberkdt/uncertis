@@ -145,3 +145,34 @@ The targets of the parts in step 7 were added after step 6 and before their code
 | Hidden Markov chains | Probabilities, most probable paths and expected counts equal an enumeration of all paths within `1e-12` for 200 random models. The likelihood never falls during a fit. The bounds of the entropy rate contain a value from simulation and are closer than `1e-6` |
 | Gaussian processes with thousands of points | With all earlier points as neighbours, likelihood and predictions equal those of dense formulas within `1e-9` for 100 random problems. For 5,000 points in two dimensions with 30 neighbours: at most 0.01 nats per point are lost against the exact likelihood, the error of 1,000 predictions is at most 1 % above that of the exact method, and the whole fit takes at most ten minutes on one core without NumPy |
 | Events that trigger events | The likelihood equals a double sum within `1e-12` for 200 random records. In 200 simulations the 95 % intervals of the parameters hold in at least 90 %. The transformed times of the true model pass a test at 5 % as often as they should, within the 99 % interval |
+
+## 5. What came out, and where the methods end
+
+All steps of section 3 were done. The records are ADR-0674 to ADR-0693, the measurements are in
+[verification.md](verification.md), the derivations in [derivations.md](derivations.md). Missed
+targets: one of 1,500 projections with other seeds, the third tone of a coarse sphere, one of six
+covariances for a short length, and the error of predictions from neighbours with noise.
+
+- **Capacity and rates** need finite tables. Links with a memory are covered only where they add
+  their errors ([hidden states](../../foundations/hidden-states.md)).
+- **Information from samples** is an estimate. In more than a few dimensions it needs far more
+  points than one has.
+- **Geodesics and connections** work with coordinates that cover the way. A path that leaves its
+  chart is refused.
+- **Surfaces made of triangles** should have triangles without very flat angles. The exact shortest
+  ways are meant for some thousand points.
+- **The stiff solver** factorizes full tables. It is made for up to about a hundred unknowns. Large
+  equations with sparse tables, and constraints of a higher index, are left out. A compiled solver
+  is faster for small problems.
+- **Fatigue** sums up damage and ignores the order of the loads. Two inspections of the same crack
+  are taken as independent.
+- **Integer programs** have no cuts. Some dozen limits and up to some hundred unknowns are the
+  range that was tried.
+- **Several goals and rough functions** are searches without a proof.
+- **Hidden states** have durations with a geometric law, and **triggered events** fade
+  exponentially. A changing base rate looks like triggering.
+- **Gaussian processes from neighbours** lose more for very smooth kernels, for much noise, and in
+  many dimensions.
+
+While reading the library for this work, the rule of Gauss and Legendre was found in at least nine
+places. Merging them is a task of its own.

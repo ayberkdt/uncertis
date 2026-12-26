@@ -140,7 +140,8 @@ Common pitfalls:
       ``admath.exp`` and friends. At a kink such as ``abs`` at zero the
       derivative is defined as 0.
 
-Guide: docs/prerequisites/numerical-integration.md
+Guide: docs/prerequisites/numerical-integration.md; for stiff equations
+docs/foundations/stiff-equations.md
 
 References:
     [REF-PIESSENS-QUADPACK-1983] (Gauss-Kronrod and its error estimate),

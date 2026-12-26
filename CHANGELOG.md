@@ -14,6 +14,52 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Added (information, geometry and gaps of the core, ADR-0674 to ADR-0693, experimental)
+
+Limits that no method can pass, what curvature changes, and tools that were missing in the
+core. Targets were fixed before the code, and the ones that were missed are named. Standard
+library only. The reports are in `docs/research/information-and-geometry/`.
+
+- `stats.information`: capacities of links, also with a cost of the inputs, and rates for a
+  description with an allowed error, both with proved bounds; codes of finite length, best
+  quantizers, water filling; histograms and context trees with the shortest description
+  (ADR-0674). Information that several variables share or only have together, conditional
+  information and transfer entropy from samples with tests, limits for tests and estimators, and
+  projections of laws on conditions (ADR-0675). Families of laws as curved spaces, and distances
+  between normal laws of several variables (ADR-0682).
+- `numerics.optimize`: `minimize_posynomial` for designs with products of powers, with a proof
+  (ADR-0676); `solve_integer_program` with a bound that rounding cannot spoil (ADR-0689);
+  `front`, `dominated_volume` and `minimize_goals` for several goals with limits, and `evolve`
+  for functions with kinks and many valleys (ADR-0690).
+- `dynamics.control`: the least rate of data that stability needs, and the least information for
+  a cost, with the sensor that reaches it (ADR-0677).
+- `numerics.geometry`: curves and their curvatures, surfaces of any dimension inside a space,
+  the spread of geodesics with conjugate points (ADR-0678), other connections and what a round
+  trip changes (ADR-0679). `dynamics.geometric.JointedBody` plans turns without a torque
+  (ADR-0679).
+- `stats.inference`: bands for a whole curve (ADR-0680), curvature of a regression with the bias
+  that follows from it, and the limits that a model runs into along weak directions (ADR-0683).
+- `numerics.surfaces`: surfaces made of triangles with tones, exact shortest ways, parts of a
+  flow, and STL and OBJ files (ADR-0684). `stats.processes.SurfaceField`: random fields on them
+  and maps from readings (ADR-0685).
+- `numerics.integrate_stiff`: an implicit solver of the order five for stiff equations and for
+  constraints of index one (ADR-0686), with events, jumps and derivatives by parameters
+  (ADR-0687).
+- `engineering.fatigue`: cycles of a load, life curves from tests that were stopped early, growth
+  of cracks, and the risk between inspections (ADR-0688).
+- `stats.processes`: `HiddenMarkovModel` with fits and bounds of its entropy (ADR-0691), and
+  `TriggeredEvents` for faults that cause faults (ADR-0693).
+- `uq.surrogates.fit_neighbour_process`: Gaussian processes with thousands of points (ADR-0692).
+- Derivatives of the gamma function of every order in all kinds of automatic differentiation
+  (ADR-0681).
+- Fifteen guides with 16 figures. `python -m tools.information_campaign` repeats the
+  measurements with random problems and independent references.
+
+### Changed (reliability, ADR-0678)
+
+- The principal curvatures of a limit state in `engineering.reliability` come from
+  `numerics.geometry`. The values are the same.
+
 ### Fixed (examples on Python 3.11)
 
 - `examples/tensor_mathematics_lab.py` used `math.sumprod`, which came with Python 3.12, and
