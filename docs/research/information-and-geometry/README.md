@@ -76,7 +76,7 @@ implicit Runge-Kutta ── events ── constraints ── sensitivities
 1. Capacity, rate and distortion, description length.
 2. Several variables, limits, projections, information for control.
 3. Curves, surfaces inside a space, Jacobi fields, connections and holonomy, confidence bands.
-4. Statistical manifolds.
+4. Statistical manifolds, nonlinearity of a regression, limits of a model.
 5. Surfaces made of triangles and random fields on them.
 6. The stiff solver.
 7. The other gaps of the core, in the order fatigue, hidden Markov models and point processes,
@@ -117,6 +117,8 @@ enumeration, 30 or more digits with another library, or a different algorithm.
 | Turning a body without a torque | The angular momentum of the motion is zero within `1e-12`; the attitude agrees with a simulation of the parts within `1e-8` |
 | Confidence bands | In simulations with 100,000 samples the coverage is never below the nominal value by more than three standard errors, for six designs; the band is narrower than that of Scheffé in every one |
 | Statistical manifolds | Known curvatures of five families within `1e-9`. Distances of normal laws of several variables agree with integrated geodesics within `1e-7` for 100 pairs |
+| Nonlinearity of a regression (added after step 3) | The intrinsic curvature does not change with the choice of the parameters, within `1e-10`, for 100 random models. The largest curvature is not below that of a search with 100,000 directions. The predicted bias of the estimates agrees with simulations within four standard errors in five models |
+| Limits of a model (added after step 3) | In five models whose limits are known by hand the way along the weakest direction ends in one of them, and the parameters that grow without bound are named correctly. The width agrees with a reference integration within `1e-6` |
 | Surfaces made of triangles | The sum of the angle defects is `2 pi chi` within `1e-10`. The eigenvalues of the sphere converge with an observed order between 1.8 and 2.2. Distances agree with an exhaustive unfolding on 100 small surfaces within `1e-9` |
 | Fields on surfaces | The covariance on the sphere agrees with its series within 2 % for 2,562 points; the prediction from readings equals that of the dense formulas within `1e-8` |
 
