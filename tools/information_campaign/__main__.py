@@ -31,6 +31,7 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "estimators": (variables.estimators, 20),
     "projections": (variables.projections, 300),
     "programs": (designs.programs, 300),
+    "control": (designs.control, 100),
 }
 
 if __name__ == "__main__":

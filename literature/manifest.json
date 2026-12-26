@@ -14964,6 +14964,21 @@
       "title": "FFTs on the Rotation Group",
       "year": 2008
     },
+    "REF-KOSTINA-HASSIBI-2019": {
+      "authors": "Victoria Kostina and Babak Hassibi",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12377,
+      "identifiers": {
+        "doi": "10.1109/TAC.2019.2912256"
+      },
+      "kind": "article",
+      "title": "Rate-Cost Tradeoffs in Control",
+      "year": 2019
+    },
     "REF-KOTZ-BALAKRISHNAN-JOHNSON-2000": {
       "authors": "Samuel Kotz, N. Balakrishnan, and Norman L. Johnson",
       "bibliographic_check": {
@@ -18893,6 +18908,21 @@
       "open_access": "closed",
       "title": "On Estimating Regression",
       "year": 1964
+    },
+    "REF-NAIR-EVANS-2004": {
+      "authors": "Girish N. Nair and Robin J. Evans",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12383,
+      "identifiers": {
+        "doi": "10.1137/S0363012902402116"
+      },
+      "kind": "article",
+      "title": "Stabilizability of Stochastic Linear Systems with Finite Feedback Data Rates",
+      "year": 2004
     },
     "REF-NASA-CARA-HANDBOOK": {
       "authors": "",
@@ -25880,6 +25910,21 @@
       "kind": "article",
       "title": "Synthesis and stabilization of complex behaviors through online trajectory optimization",
       "year": 2012
+    },
+    "REF-TATIKONDA-MITTER-2004": {
+      "authors": "Sekhar Tatikonda and Sanjoy Mitter",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12389,
+      "identifiers": {
+        "doi": "10.1109/TAC.2004.831187"
+      },
+      "kind": "article",
+      "title": "Control Under Communication Constraints",
+      "year": 2004
     },
     "REF-TEMME-1979": {
       "authors": "N. M. Temme",

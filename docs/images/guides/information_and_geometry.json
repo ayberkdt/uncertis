@@ -21,6 +21,16 @@
     },
     "audit": "skipped"
   },
+  "information-for-a-rod": {
+    "guide": "information-for-control",
+    "alt": "Bits per second against the cost: the curve of the best sensor falls to the rate that stability needs, the curve for a camera that sees only the angle lies above it",
+    "facts": {
+      "stable": "4.6",
+      "best": "18.4",
+      "camera": "34.5"
+    },
+    "audit": "skipped"
+  },
   "mass-of-a-bracket": {
     "guide": "geometric-programs",
     "alt": "Mass of the lightest bracket against the allowed bending: a falling line that becomes flat where the strength decides",

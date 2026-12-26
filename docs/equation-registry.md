@@ -48283,3 +48283,30 @@ For `y >= 0` and `w_jk >= 0` with `sum_k w_jk = 1` and `c + sum_jk y_j w_jk a_jk
 - Meaning: a limit that is loosened by one percent lowers the best value by about `y_j` percent. For contradictory limits the same bound shows that some limit is always broken.
 - Code: `numerics.optimize.GeometricSolution`, `numerics.optimize.OptimalDesign`.
 - Source: [REF-BOYD-ETAL-2007], [REF-CHIANG-BOYD-2004].
+
+### EQ-CTL-INFO-001 — Least rate that stability needs
+
+`R >= sum over |l_i| > 1 of log |l_i|` for each step, with the eigenvalues `l_i` of `A` in `x+ = A x + B u + w`.
+
+- Domain: any controller that sees the state only through a link with the rate `R`; the state shall stay bounded in the mean square.
+- Meaning: the uncertainty about the state grows by this amount in every step and has to be removed again. For `A = exp(F h)` the rate per time is the sum of the positive real parts of the eigenvalues of `F`.
+- Code: `dynamics.control.least_data_rate`.
+- Source: [REF-TATIKONDA-MITTER-2004], [REF-NAIR-EVANS-2004].
+
+### EQ-CTL-INFO-002 — Least information for a mean cost
+
+With the solution `S` of the Riccati equation, the gain `K = (R + B'SB)^-1 B'SA` and `T = K'(R + B'SB)K`: minimize `1/2 log det(A P A' + W) - 1/2 log det P` over covariances `P` with `P <= A P A' + W` and `trace(S W) + trace(T P) <= J`. A design that needs no more reads `y = C x + v` with `C'C = P^-1 - (A P A' + W)^-1` and unit noise, filters with the gain `P C'` and uses `u = -K z`.
+
+- Domain: `x+ = A x + B u + w` with independent normal noise of the positive definite covariance `W`, mean of `x'Q x + u'R u` for ever, `J > trace(S W)`.
+- Meaning: `P` is the uncertainty that is left after a reading. The information of a reading is what makes the covariance of the prediction fall to `P`. For one state `1/2 log(a^2 + W T / (J - S W))`.
+- Code: `dynamics.control.information_for_control`, `dynamics.control.ControlInformation`.
+- Source: [REF-TANAKA-MOHAJERIN-ESFAHANI-MITTER-2018]; section 11 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-CTL-INFO-003 — Lower bound of the information for control
+
+Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `grad f(P_0) - A'L A + L + s T >= 0`. Then every allowed `P` has `f(P) >= f(P_0) - <grad f(P_0), P_0> - trace(L W) - s (J - trace(S W))`.
+
+- Domain: as in [EQ-CTL-INFO-002].
+- Meaning: the tangent of a convex function with multipliers for both limits. It shows how far a design can be from the best one. For all plants also `f >= n/2 log(|det A|^(2/n) + n (det W det T)^(1/n) / (J - trace(S W)))`.
+- Code: `dynamics.control.information_for_control`.
+- Source: section 11 of `docs/research/information-and-geometry/derivations.md`; the last formula [REF-KOSTINA-HASSIBI-2019].

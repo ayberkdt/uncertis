@@ -18042,6 +18042,52 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The sensitivity of a limit belongs to its neighbour.",
     ),
     Mutant(
+        name="rate_counts_stable_modes",
+        path="uncertis/dynamics/control/information.py",
+        old=(
+            "    return math.fsum(math.log(v) for v in sizes if v > 1.0) * "
+            "_factor(unit)\n"
+        ),
+        new=(
+            "    return math.fsum(math.log(v) for v in sizes if v > 0.0) * "
+            "_factor(unit)\n"
+        ),
+        tests=("test_information_for_control.RateTests.test_unstable_modes_count",),
+        origin="negative control of ADR-0677",
+        meaning="Stable modes lower the rate that the unstable ones need.",
+    ),
+    Mutant(
+        name="cost_of_the_error_without_input",
+        path="uncertis/dynamics/control/information.py",
+        old="    weight = even(times(times(transposed(gain), inner), gain))\n",
+        new="    weight = as_matrix(state_cost)\n",
+        tests=("test_information_for_control.DesignTests.test_one_state",),
+        origin="negative control of ADR-0677",
+        meaning="An error of the estimate costs as much as an error of the state.",
+    ),
+    Mutant(
+        name="bound_without_the_noise",
+        path="uncertis/dynamics/control/information.py",
+        old="                return tangent - noise - price * self.limit\n",
+        new="                return tangent - price * self.limit\n",
+        tests=(
+            "test_information_for_control.DesignTests.test_stable_plant_without_information",
+        ),
+        origin="negative control of ADR-0677",
+        meaning="The lower bound is larger than the information of a design.",
+    ),
+    Mutant(
+        name="reading_without_its_prediction",
+        path="uncertis/dynamics/control/information.py",
+        old="        even(plus(inverse_spd(path.p), inverse_spd(ahead), -1.0))\n",
+        new="        even(plus(inverse_spd(path.p), inverse_spd(ahead), 0.0))\n",
+        tests=(
+            "test_information_for_control.DesignTests.test_designs_keep_their_promise",
+        ),
+        origin="negative control of ADR-0677",
+        meaning="The sensor is more exact than the design that is promised.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

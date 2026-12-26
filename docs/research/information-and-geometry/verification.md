@@ -22,6 +22,7 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 | Conditional information | `samples` | 5 normal laws with 1,000 points; 500 tests with and without a condition | 0.1 to 0.9 standard errors; 18 and 20 alarms, allowed are 13 to 38 | met |
 | Limits | `tests`, `estimators` | 300 pairs of laws by enumeration, 8 estimators at 2 sizes | no exact error outside; every risk at least 1.13 times the bound | met |
 | Projections | `projections` | 300 laws, 300 tables, 100 contradictions | means `8.3e-14`, bounds `9.4e-13` apart; all contradictions proved | met, see below |
+| Information for control | `control` | 100 plants with 1 to 5 states, 12 of them with one state | cost off by `1.2e-13`, information by `3.8e-13`, `1.1e-9` above the lower bound; the formula for one state within `1e-12` | met |
 | Geometric programs | `programs` | 300 programs, 100 contradictions | bounds `2.5e-10` apart, reference `1.1e-7`; all contradictions proved | none was fixed |
 
 - The reference for capacities, rates, splits and geometric programs is the conic solver Clarabel 0.11.1 with exponential cones. Where it

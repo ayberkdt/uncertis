@@ -23,6 +23,8 @@ Main entry points:
     ``steer``: smooth inputs from one state to another, also for systems such as cars
         that move in some directions only by turning forth and back.
     ``SafetyFilter``: the smallest change of an input that keeps limits of the state.
+    ``least_data_rate``, ``information_for_control``: how much a controller must learn
+        about the state, with sensor, filter and feedback.
 
 Assumptions:
     Functions are written with operators and
@@ -34,7 +36,8 @@ Common pitfalls:
 
 Guide: docs/foundations/optimal-control.md; for the structure of nonlinear systems
 docs/foundations/nonlinear-control-structure.md (ADR-0642, ADR-0666); for safety filters
-docs/foundations/safe-sets.md (ADR-0659).
+docs/foundations/safe-sets.md (ADR-0659); for controllers that see little
+docs/foundations/information-for-control.md (ADR-0677).
 
 References:
     [EQ-CTL-LQR-001], [EQ-CTL-DDP-001], [EQ-CTL-COL-001], [EQ-CTL-PMP-001],
@@ -46,6 +49,11 @@ References:
 from uncertis.dynamics.control.direct import ControlSolution, solve_by_collocation
 from uncertis.dynamics.control.dynamic_programming import FeedbackLaw, solve_hjb
 from uncertis.dynamics.control.indirect import Extremal, solve_extremal
+from uncertis.dynamics.control.information import (
+    ControlInformation,
+    information_for_control,
+    least_data_rate,
+)
 from uncertis.dynamics.control.problem import OptimalControlProblem
 from uncertis.dynamics.control.riccati import (
     RiccatiSolution,
@@ -90,6 +98,7 @@ __all__ = [
     "ChanceConstraint",
     "ClosedLoop",
     "ControlAffineSystem",
+    "ControlInformation",
     "ControlSolution",
     "DistributionPlan",
     "Extremal",
@@ -109,6 +118,8 @@ __all__ = [
     "TensorFeedback",
     "accessibility",
     "feedback_linearizability",
+    "information_for_control",
+    "least_data_rate",
     "observability",
     "optimize_trajectory",
     "relative_degree",

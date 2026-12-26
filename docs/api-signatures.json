@@ -194,6 +194,7 @@
    "ChanceConstraint": {"kind": "class", "signature": "(stage, normal, limit, on='state')", "stability": "experimental"},
    "ClosedLoop": {"kind": "class", "signature": "(cost, states, inside)", "stability": "experimental"},
    "ControlAffineSystem": {"kind": "class", "signature": "(dimension, inputs, drift=None, outputs=None, input_names=())", "stability": "experimental"},
+   "ControlInformation": {"kind": "class", "signature": "(information, lower, cost, least_cost, sensor, filter_gain, feedback, error_covariance, unit)", "stability": "experimental"},
    "ControlSolution": {"kind": "class", "signature": "(times, states, controls, middle_controls, costates, terminal_multipliers, cost, error, converged, minimum, message, iterations, _slopes)", "stability": "experimental"},
    "DistributionPlan": {"kind": "class", "signature": "(means, controls, feedback, corrections, covariances, control_covariances, cost, risks, allowed)", "stability": "experimental"},
    "Extremal": {"kind": "class", "signature": "(duration, initial_costate, terminal_multipliers, cost, residual, hamiltonian_change, iterations, _pieces, _units)", "stability": "experimental"},
@@ -213,6 +214,8 @@
    "TensorFeedback": {"kind": "class", "signature": "(box, values, iterations, change, residual, converged, reason, _grid, _controls, _drift, _actuators, _cost, _weights, _discount)", "stability": "experimental"},
    "accessibility": {"kind": "function", "signature": "(system, point, *, depth=5)", "stability": "experimental"},
    "feedback_linearizability": {"kind": "function", "signature": "(system, point, *, order=4)", "stability": "experimental"},
+   "information_for_control": {"kind": "function", "signature": "(transition, control, noise, state_cost, control_cost, cost, *, tolerance=1e-09, unit='bits')", "stability": "experimental"},
+   "least_data_rate": {"kind": "function", "signature": "(transition, *, unit='bits')", "stability": "experimental"},
    "observability": {"kind": "function", "signature": "(system, point, *, depth=None)", "stability": "experimental"},
    "optimize_trajectory": {"kind": "function", "signature": "(dynamics, stage_cost, terminal_cost, initial, guess, *, control_limits=None, curvature=True, tolerance=1e-09, max_iterations=500)", "stability": "experimental"},
    "relative_degree": {"kind": "function", "signature": "(system, point)", "stability": "experimental"},
@@ -7917,6 +7920,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7788,
+ "public_names": 7791,
  "schema": 1
 }

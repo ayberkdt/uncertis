@@ -154,3 +154,34 @@ the states with the value zero can have a positive probability. A linear program
 largest set of states that can be excluded in this way: maximize `sum_x s_x` with
 `sum_i l_i (f_i(x) - t_i) <= -s_x`, `0 <= s_x <= 1`. The problem on the other states has a
 solution with positive probabilities, and Newton's method finds it.
+
+## 11. Least information for control (EQ-CTL-INFO-002, EQ-CTL-INFO-003)
+
+Let `P` be the covariance of the state given all readings up to now, for the stationary loop. Before the next reading the covariance
+is `A P A' + W`, whatever the input was. A reading can only lower it: `P <= A P A' + W`. Its information is
+`1/2 log det(A P A' + W) - 1/2 log det P`. The cost of any controller that acts on the readings is at least that of `u = -K z` with
+the conditional mean `z`, and this is `trace(S W) + trace(T P)`. The first part is paid even with exact knowledge, because the noise acts
+before anybody can react.
+
+With `det(A P A' + W) = det W det P det(P^-1 + A'W^-1 A)` the information is
+`f(P) = 1/2 log det W + 1/2 log det(P^-1 + A'W^-1 A)`. The map `P -> (P^-1 + G)^-1` is concave for positive matrices, and
+`-log det` is convex and falls, so `f` is convex. Both limits are linear in `P`. So the problem is convex, and
+
+`f(P) >= f(P_0) + <grad f(P_0), P - P_0>`.
+
+For allowed `P` the numbers `<L, A P A' + W - P>` and `s (D - <T, P>)` are nonnegative, with `D = J - trace(S W)`. Subtract them on the
+right side. The terms with `P` add up to `<grad f(P_0) - A'L A + L + s T, P>`, which is nonnegative by assumption. What remains is
+the bound.
+
+The multipliers come from the central path. At a point of the path with the sharpness `t` they are `L = M^-1 / t` and
+`s = 1 / (t r)`, where `M` and `r` are what is left in the two limits. Then the matrix in the assumption is zero, and the bound is `(n + 1) / t`
+below the value. `M` is nearly singular in every direction that is not measured. It is therefore carried along with its own steps
+and not computed as a difference, and `L` is corrected with the next Newton step. The sign of the matrix is made safe by
+taking the tangent at `(1 + e) P_0` with the smallest `e` from a short list that works.
+
+The last formula of the registry: by the inequality of Minkowski
+`det(A P A' + W)^(1/n) >= |det A|^(2/n) det(P)^(1/n) + det(W)^(1/n)`, and `det(P)^(1/n) <= trace(T P) / (n det(T)^(1/n)) <= D / (n det(T)^(1/n))` by the
+inequality between the two means.
+
+A design that reaches `P`: a reading with `C'C = P^-1 - (A P A' + W)^-1` changes the inverse of the covariance from the
+second matrix to the first one.

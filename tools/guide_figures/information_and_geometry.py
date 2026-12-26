@@ -5,6 +5,8 @@
 - ``shared-information``: the error of the best test between two failure rates, with
   the bounds that hold for every test.
 - ``geometric-programs``: the mass of the lightest bracket against the allowed bending.
+- ``information-for-control``: bits per second that keep a rod upright, against the
+  cost, for the best reading and for a reading of the angle only.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -22,6 +24,12 @@ from matplotlib import ticker
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.dynamics.control import (
+    information_for_control,
+    least_data_rate,
+    solve_discrete_riccati,
+)
+from uncertis.numerics.linalg import Matrix, matmul, transpose
 from uncertis.numerics.optimize import (
     OptimalDesign,
     minimize_posynomial,
@@ -253,6 +261,119 @@ def _mass() -> tuple[Any, dict[str, str]]:
     }
 
 
+# -- control --------------------------------------------------------------------
+
+
+def _angle_only(
+    a: Matrix, w: Matrix, cost: Matrix, weight: Matrix, exact: float
+) -> tuple[float, float]:
+    """Return cost and information per step if only the first state is read.
+
+    ``exact`` is one over the variance of the reading.
+
+    References:
+        [EQ-CTL-INFO-002].
+
+    """
+    p = w
+    for _ in range(4000):
+        ahead = matmul(matmul(a, p), transpose(a))
+        ahead = tuple(
+            tuple(x + y for x, y in zip(r, s, strict=True))
+            for r, s in zip(ahead, w, strict=True)
+        )
+        share = exact / (1.0 + exact * ahead[0][0])
+        p = tuple(
+            tuple(ahead[i][j] - share * ahead[i][0] * ahead[0][j] for j in range(2))
+            for i in range(2)
+        )
+
+    def total(x: Matrix, y: Matrix) -> float:
+        """Return the trace of a product of symmetric matrices.
+
+        References:
+            [EQ-CTL-INFO-002].
+
+        """
+        return math.fsum(x[i][j] * y[i][j] for i in range(2) for j in range(2))
+
+    return total(cost, w) + total(weight, p), 0.5 * math.log2(1.0 + exact * ahead[0][0])
+
+
+def _rod() -> tuple[Any, dict[str, str]]:
+    """Draw the bits that keep a rod upright against the cost.
+
+    References:
+        [EQ-CTL-INFO-001], [EQ-CTL-INFO-002], [REF-UNCERTIS-REPORTING].
+
+    """
+    period, speed = 0.05, math.sqrt(9.81 / 0.98)
+    c, s = math.cosh(speed * period), math.sinh(speed * period)
+    rod = ((c, s / speed), (speed * s, c))
+    push = ((0.5 * period**2,), (period,))
+    gusts = ((2e-7, 5e-6), (5e-6, 2e-4))
+    angle, force = ((1.0, 0.0), (0.0, 0.0)), ((1e-4,),)
+    regulator = solve_discrete_riccati(rod, push, angle, force)
+    least = information_for_control(rod, push, gusts, angle, force, 1.0).least_cost
+    k, future = regulator.gain[0], regulator.cost
+    inner = force[0][0] + math.fsum(
+        push[i][0] * future[i][j] * push[j][0] for i in range(2) for j in range(2)
+    )
+    weight = tuple(tuple(inner * k[i] * k[j] for j in range(2)) for i in range(2))
+    factors = [1.0 + 0.02 * 1.0595**i for i in range(97)]
+    best = [
+        information_for_control(rod, push, gusts, angle, force, f * least).information
+        / period
+        for f in factors
+    ]
+    camera = [
+        _angle_only(rod, gusts, future, weight, 10.0 ** (1.5 + 0.05 * i))
+        for i in range(120)
+    ]
+    axes = theme.new_axes(figsize=SIZE)
+    blue, dark, grey = (
+        theme.role_colour(r) for r in ("model", "observed", "reference")
+    )
+    axes.plot(factors, best, color=blue, linewidth=2.0)
+    axes.plot(
+        [cost / least for cost, _ in camera],
+        [used / period for _, used in camera],
+        color=dark,
+        linewidth=2.0,
+    )
+    rate = least_data_rate(rod) / period
+    axes.axhline(rate, color=grey, linewidth=1.2, linestyle="--")
+    axes.set_xlim(1.0, 6.0)
+    axes.set_ylim(0.0, 60.0)
+    theme.direct_labels(
+        axes,
+        [
+            (2.05, 24.0, "camera that sees the angle only", dark),
+            (1.12, 11.0, "best reading", blue),
+            (4.3, 1.6, "needed for stability", grey),
+        ],
+    )
+    theme.axis_labels(
+        axes, "Cost over the least cost", "Information in bits per second"
+    )
+    theme.title_block(
+        axes,
+        "A few bits per second keep a rod upright",
+        "Rod of 0.98 m, controlled 20 times per second",
+    )
+    low, high = 1.5, 9.0
+    while high - low > 1e-9:
+        middle = 0.5 * (low + high)
+        cost, used = _angle_only(rod, gusts, future, weight, 10.0**middle)
+        low, high = (middle, high) if cost > 1.5 * least else (low, middle)
+    half = information_for_control(rod, push, gusts, angle, force, 1.5 * least)
+    return axes.figure, {
+        "stable": f"{rate:.1f}",
+        "best": f"{half.information / period:.1f}",
+        "camera": f"{used / period:.1f}",
+    }
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -280,5 +401,15 @@ FIGURES = [
             "that becomes flat where the strength decides"
         ),
         draw=_mass,
+    ),
+    GuideFigure(
+        name="information-for-a-rod",
+        guide="information-for-control",
+        alt=(
+            "Bits per second against the cost: the curve of the best sensor falls to "
+            "the rate that stability needs, the curve for a camera that sees only the "
+            "angle lies above it"
+        ),
+        draw=_rod,
     ),
 ]

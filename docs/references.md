@@ -12373,3 +12373,21 @@ weighting method: basic properties." *IEEE Transactions on Information Theory* 4
 
 Zhiyi Zhang. "Entropy Estimation in Turing's Perspective." *Neural Computation* 24(5),
 1368-1389, 2012. DOI: [10.1162/NECO_a_00266](https://doi.org/10.1162/NECO_a_00266).
+
+## REF-KOSTINA-HASSIBI-2019
+
+Victoria Kostina and Babak Hassibi. "Rate-Cost Tradeoffs in Control." *IEEE Transactions
+on Automatic Control* 64(11), 4525-4540, 2019. DOI:
+[10.1109/TAC.2019.2912256](https://doi.org/10.1109/TAC.2019.2912256).
+
+## REF-NAIR-EVANS-2004
+
+Girish N. Nair and Robin J. Evans. "Stabilizability of Stochastic Linear Systems with
+Finite Feedback Data Rates." *SIAM Journal on Control and Optimization* 43(2), 413-436,
+2004. DOI: [10.1137/S0363012902402116](https://doi.org/10.1137/S0363012902402116).
+
+## REF-TATIKONDA-MITTER-2004
+
+Sekhar Tatikonda and Sanjoy Mitter. "Control Under Communication Constraints." *IEEE
+Transactions on Automatic Control* 49(7), 1056-1068, 2004. DOI:
+[10.1109/TAC.2004.831187](https://doi.org/10.1109/TAC.2004.831187).

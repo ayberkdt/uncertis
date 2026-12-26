@@ -1408,6 +1408,16 @@ are the best everywhere, the cost of every limit, and requirements that contradi
 - Lab: none; numbers asserted in [`tests/test_geometric_programs.py`](../tests/test_geometric_programs.py)
 - Decision record: [ADR-0676](adr/ADR-0676-geometric-programs.md)
 
+### A29 — Control with little information
+
+[How Much Information Does a Controller Need?](foundations/information-for-control.md): the rate
+that stability needs, the least information for a cost, and the reading that needs no more.
+
+- Requires: A4, P10
+- Lab: none; numbers asserted in
+  [`tests/test_information_for_control.py`](../tests/test_information_for_control.py)
+- Decision record: [ADR-0677](adr/ADR-0677-information-for-control.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on
