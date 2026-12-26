@@ -28,6 +28,8 @@ A law with known means existed for intervals, not for tables.
    affinity is known.
 8. `information_projection` and `fit_margins` return a lower bound of the divergence with the law. Contradictory conditions are no
    error but a result with a proof. Conditions that can only just be fulfilled are solved on the states that remain possible.
+   A linear program proposes these states and the contradiction, and both claims are then checked for all states with the exact
+   differences of the quantities. The first version trusted the program and was wrong in 2 % of problems made to break it.
 
 ## Measurements
 

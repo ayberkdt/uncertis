@@ -71,7 +71,8 @@ class GeometricSolution:
 
     Attributes:
         status: ``"optimal"``, ``"infeasible"``, ``"unbounded"`` or ``"stalled"``. The
-            last one means that the tolerance was not reached.
+            last one means that the tolerance was not reached, for example because the
+            limits can only just be satisfied.
         logs: Logarithms of the quantities.
         value: Value of the linear objective.
         multipliers: One number for every limit; for an infeasible problem the weights
@@ -380,7 +381,11 @@ class _Path:
 
     @_equation("EQ-OPT-GP-002")
     def bound(self) -> float:
-        """Return the value of the second problem.
+        """Return a value that the objective cannot fall below.
+
+        It is the value of the second problem. Errors that are left in its equations
+        are moved to the multipliers of the intervals of the logarithms, so that the
+        equations hold exactly, and rounding errors are subtracted.
 
         References:
             [EQ-OPT-GP-002].
@@ -395,10 +400,18 @@ class _Path:
                 for (factor, _), share in zip(terms, shares, strict=True)
                 if share > 0.0
             ]
-        for low, high, p, q in zip(self.low, self.high, self.p, self.q, strict=True):
+        doubt = 0.0
+        for i, (low, high, p, q, left) in enumerate(
+            zip(self.low, self.high, self.p, self.q, self.left, strict=True)
+        ):
             if p > 0.0:
+                p, q = p + max(left, 0.0), q + max(-left, 0.0)
                 parts += [p * low, -q * high]
-        return math.fsum(parts)
+                sizes = [self.cost[i], p, q, *map(mul, self.slopes[i], self.y)]
+                sizes += [a[i] * v for a, v in zip(self.equations, self.v, strict=True)]
+                doubt += math.fsum(map(abs, sizes)) * max(abs(low), abs(high))
+        doubt += math.fsum(map(abs, parts))
+        return math.fsum(parts) - 9e-16 * doubt
 
 
 @_equation("EQ-OPT-GP-001")
@@ -574,11 +587,17 @@ def solve_geometric(
                 # Errors in the equations move the bound by at most this much.
                 doubt = 2.0 * _REACH * (size + 1) * found.residual
                 proved = found.value - found.gap > doubt
+                if proved:
+                    return replace(
+                        found, status="infeasible", logs=found.logs[:-1], value=math.inf
+                    )
+                # The limits can only just be satisfied, so nothing bounds the value.
                 return replace(
                     found,
-                    status="infeasible" if proved else "stalled",
+                    status="stalled",
                     logs=found.logs[:-1],
-                    value=math.inf,
+                    value=math.fsum(map(mul, c, found.logs)),
+                    gap=math.inf,
                 )
             begin = list(found.logs[:-1])
     path = _Path(program, c, rows, levels, begin)
@@ -813,7 +832,8 @@ class OptimalDesign:
         status: ``"optimal"``, ``"infeasible"``, ``"unbounded"`` or ``"stalled"``.
         values: The quantities.
         value: The smallest value of the objective.
-        bound: A lower bound of the objective from the second problem.
+        bound: No design has a smaller value, also if the search stalled. Zero if
+            nothing better is known.
         sensitivities: By how many percent the best value falls if a limit is loosened
             by one percent, in the order of the limits. For an infeasible problem the
             weights of the limits that contradict each other; zero for the others.

@@ -48259,10 +48259,10 @@ With the prior probabilities `a`, `b = 1 - a`, the affinity `r = integral sqrt(p
 
 ### EQ-INFO-PROJECT-003 — Proof that no law fulfils the conditions
 
-If `sum_i l_i (f_i(x) - t_i) < 0` for all states `x` of `p`, no law on these states has the means `t`.
+If `sum_i l_i (f_i(x) - t_i) < -e sum_i |l_i|` for all states `x` of `p`, no law on these states has means within `e` of `t`.
 
 - Domain: finite laws.
-- Meaning: the mean of a negative quantity cannot be zero. If the largest value is zero, only its states can have a positive probability; they are found with a linear program.
+- Meaning: the mean of a negative quantity cannot be zero. `e` is the tolerance, in units of the range of a quantity. If the largest value is zero, only its states can have a positive probability; they are found with a linear program, and what follows from them is checked for all states.
 - Code: `stats.information.information_projection`, `stats.information.fit_margins`.
 - Source: section 10 of `docs/research/information-and-geometry/derivations.md`.
 

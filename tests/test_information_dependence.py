@@ -7,6 +7,7 @@ import math
 import random
 import unittest
 from collections.abc import Callable, Iterator, Sequence
+from operator import mul
 
 from uncertis.stats.information import (
     bhattacharyya_coefficient,
@@ -462,6 +463,57 @@ class ProjectionTests(unittest.TestCase):
         self.assertAlmostEqual(found.law[0], 0.0, places=11)
         self.assertAlmostEqual(found.law[1], 0.375, places=11)
         self.assertAlmostEqual(found.divergence, -math.log(0.8), places=11)
+
+    def test_tiny_probabilities(self) -> None:
+        """A known law with a tiny probability is no contradiction, and bounds hold."""
+        problems = [
+            # The conditions can only just be fulfilled, up to rounding errors.
+            (
+                [1.0999879001330986e-05, 0.9999890001209987],
+                [[0.019, -5.25e-06], [17200.0, -0.032], [1.72e-05, -531000.0]],
+                [1.0 - 3.186651407523381e-09, 3.186651407523381e-09],
+            ),
+            # A state seems to vanish and has the probability 2e-11.
+            (
+                [0.7724284029817935, 0.005136199212582689, 0.01558846453624318]
+                + [0.20684693326938067],
+                [[-221.0, 90.0, -0.0107, 94.8], [5.35e-06, -1.09e-06, 1.22, -0.00102]],
+                [0.20010363140838167, 2.0267227327984978e-11, 0.0, 0.799896368571351],
+            ),
+        ]
+        rng = random.Random(9)
+        for _ in range(100):
+            size, count = rng.randint(2, 7), rng.randint(1, 4)
+            law, other = (
+                [10.0 ** rng.uniform(-12, 0) for _ in range(size)] for _ in range(2)
+            )
+            other = [p * (rng.random() < 0.7) for p in other]
+            other[0] += 1e-3
+            features = [
+                [rng.gauss(0, 1) * 10.0 ** rng.uniform(-6, 6) for _ in law]
+                for _ in range(count)
+            ]
+            problems.append(
+                (
+                    [p / math.fsum(law) for p in law],
+                    features,
+                    [p / math.fsum(other) for p in other],
+                )
+            )
+        for law, features, other in problems:
+            means = [math.fsum(map(mul, f, other)) for f in features]
+            found = information_projection(law, features, means)
+            self.assertTrue(found.possible)
+            self.assertLessEqual(found.lower, found.divergence)
+            distance = math.fsum(
+                p * math.log(p / q) for p, q in zip(other, law, strict=True) if p
+            )
+            # The means are rounded; large multipliers magnify this.
+            slack = 1e-15 * math.fsum(
+                abs(w) * max(map(abs, f))
+                for w, f in zip(found.multipliers, features, strict=True)
+            )
+            self.assertLessEqual(found.lower, distance + 1e-10 + slack)
 
     def test_contradictions(self) -> None:
         """If no law exists, a combination of the conditions proves it."""

@@ -66,7 +66,8 @@ class Projection:
     """The nearest law that fulfils conditions on means.
 
     Attributes:
-        possible: Whether a law fulfils the conditions.
+        possible: False if it is proved that no law fulfils the conditions within the
+            tolerance.
         law: The probabilities of all states; empty if no law exists.
         multipliers: One number for every condition. The new probabilities are the old
             ones times the exponential of their sum with the measured quantities. If no
@@ -74,7 +75,8 @@ class Projection:
         divergence: Divergence of the new law from the old one.
         lower: Lower bound of the divergence of every law that fulfils the conditions.
         error: Largest error of a condition.
-        converged: Whether the conditions are fulfilled as exactly as wanted.
+        converged: Whether the conditions are fulfilled as exactly as wanted. If not,
+            it is open whether a law fulfils them; the lower bound holds all the same.
 
     References:
         [EQ-INFO-PROJECT-001], [EQ-INFO-PROJECT-003].
@@ -119,15 +121,17 @@ def _tilted(
 ) -> tuple[list[float], float]:
     """Return the changed law and the logarithm of its normalization.
 
+    Every row holds the quantities of a state and then their rounding errors.
+
     References:
         [EQ-INFO-PROJECT-001].
 
     """
-    powers = [_power(weights, row) for row in rows]
-    top = max(a + v for a, (v, _) in zip(logs, powers, strict=True))
+    powers = [_power([*weights, *weights], row) for row in rows]
+    top = max(math.fsum((a, *power)) for a, power in zip(logs, powers, strict=True))
     parts = [
-        math.exp(math.fsum((a, v, -top))) * (1.0 + rest)
-        for a, (v, rest) in zip(logs, powers, strict=True)
+        math.exp(math.fsum((a, *power, -top)))
+        for a, power in zip(logs, powers, strict=True)
     ]
     total = math.fsum(parts)
     return [v / total for v in parts], top + math.log(total)
@@ -175,31 +179,60 @@ def information_projection(
     finite_entries(tuple(means), "the means")
     states = [int(i) for (i,) in given]  # type: ignore[call-overload]
     logs = [math.log(p) for p in given.values()]
-    # Every quantity is counted from its wanted mean in units of its range.
-    scales, columns = [], []
+    # Every quantity is counted from its wanted mean in units of its range, a power of
+    # two. The second half of a row holds the rounding errors of the differences, so
+    # both halves together are exact.
+    scales, columns, tails = [], [], []
     for f, t in zip(features, means, strict=True):
         values = [float(f[i]) for i in states]
-        scale = max(max(values) - min(values), max(abs(v - t) for v in values)) or 1.0
+        width = max(max(values) - min(values), max(abs(v - t) for v in values))
+        scale = 2.0 ** math.frexp(width)[1] if width else 1.0
         scales.append(scale)
-        columns.append([(v - t) / scale for v in values])
-    rows = [list(row) for row in zip(*columns, strict=True)] or [[] for _ in states]
+        gaps = [v - t for v in values]
+        columns.append([gap / scale for gap in gaps])
+        tails.append(
+            [
+                math.fsum((v, -t, -gap)) / scale
+                for v, gap in zip(values, gaps, strict=True)
+            ]
+        )
+    rows = [list(row) for row in zip(*columns, *tails, strict=True)]
+    rows = rows or [[] for _ in states]
     found = _climb(logs, rows, tolerance, max_iterations)
+    lower = _dual(logs, rows, found.weights, 0.0)
     if not found.converged and not found.contradiction:
         # A condition can only just be fulfilled: some states must vanish.
         kept, direction = _possible_states(rows)
-        if not kept:
+        if _impossible(direction, rows, tolerance):
             found = replace(found, weights=direction, contradiction=True)
-        elif len(kept) < len(rows):
+        elif 0 < len(kept) < len(rows):
             part = _climb(
                 [logs[i] for i in kept],
                 [rows[i] for i in kept],
                 tolerance,
                 max_iterations,
             )
-            states = [states[i] for i in kept]
-            rows = [rows[i] for i in kept]
-            logs = [logs[i] for i in kept]
-            found = part
+            # Far along the direction the other states count for nothing. Every sum of
+            # both gives a bound, so none depends on how well the direction is known.
+            size = max(map(abs, direction)) or 1.0
+            sums = [
+                [
+                    w + length / size * d
+                    for w, d in zip(part.weights, direction, strict=True)
+                ]
+                for length in (10.0 ** (0.25 * k) for k in range(-8, 49))
+            ]
+            proofs = [w for w in sums if _impossible(w, rows, tolerance)]
+            if proofs:
+                found = replace(part, weights=proofs[0], contradiction=True)
+            elif part.converged or part.error <= tolerance:
+                # Rounding errors of the means could make the conditions impossible at
+                # this border and the bound infinite. So it holds for near means too.
+                lower = max(_dual(logs, rows, w, part.error) for w in sums)
+                states = [states[i] for i in kept]
+                rows = [rows[i] for i in kept]
+                logs = [logs[i] for i in kept]
+                found = part
     weights, q, total = found.weights, found.law, found.total
     error, converged, contradiction = found.error, found.converged, found.contradiction
     multipliers = tuple(w / s for w, s in zip(weights, scales, strict=True))
@@ -209,17 +242,54 @@ def information_projection(
     for i, p in zip(states, q, strict=True):
         full[i] = p
     # log(q / p) is the power minus the logarithm of the normalization.
-    gains = (math.fsum(map(mul, weights, row)) for row in rows)
+    gains = (_power([*weights, *weights], row)[0] for row in rows)
     divergence = math.fsum(map(mul, q, gains)) - total
     return Projection(
         True,
         tuple(full),
         multipliers,
         max(divergence, 0.0),
-        max(-total, 0.0),
+        max(min(lower, divergence), 0.0),
         error,
         converged or error <= tolerance,
     )
+
+
+@_equation("EQ-INFO-PROJECT-001")
+def _dual(
+    logs: Sequence[float],
+    rows: Sequence[Sequence[float]],
+    weights: Sequence[float],
+    error: float,
+) -> float:
+    """Return a divergence that no law with means near the wanted ones falls below.
+
+    References:
+        [EQ-INFO-PROJECT-001]. It holds for all weights and for all laws whose means
+        are at most ``error`` away. The sums of the products are exact up to their last
+        digit, so few rounding errors are left to subtract.
+
+    """
+    total = _tilted(logs, rows, weights)[1]
+    doubt = 9e-16 * (1.0 + abs(total) + max(map(abs, logs)))
+    return -total - doubt - error * math.fsum(map(abs, weights))
+
+
+@_equation("EQ-INFO-PROJECT-003")
+def _impossible(
+    weights: Sequence[float], rows: Sequence[Sequence[float]], tolerance: float
+) -> bool:
+    """Return whether every law misses a condition by more than the tolerance.
+
+    A sum of the quantities is then negative in all states, and by more than errors of
+    this size, or rounding errors, can explain.
+
+    References:
+        [EQ-INFO-PROJECT-003].
+
+    """
+    edge = max(math.fsum(map(mul, weights, row)) for row in rows)
+    return edge < -(tolerance + 1e-15) * math.fsum(map(abs, weights))
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,17 +319,23 @@ def _climb(
 ) -> _Climb:
     """Search the multipliers for conditions with the wanted mean zero.
 
+    Every row holds the quantities of a state and then their rounding errors.
+
     References:
         [EQ-INFO-PROJECT-001], [EQ-INFO-PROJECT-003].
 
     """
-    columns = list(zip(*rows, strict=True)) if rows[0] else []
+    both = list(zip(*rows, strict=True)) if rows[0] else []
+    columns, tails = both[: len(both) // 2], both[len(both) // 2 :]
     weights = [0.0] * len(columns)
     q, total = _tilted(logs, rows, weights)
     error, polished = 0.0, 0
     nearest, best = math.inf, None
     for _ in range(max_iterations):
-        off = [math.fsum(map(mul, q, column)) for column in columns]
+        off = [
+            math.fsum((*map(mul, q, a), *map(mul, q, b)))
+            for a, b in zip(columns, tails, strict=True)
+        ]
         error = max(map(abs, off), default=0.0)
         if error <= tolerance:
             # The bounds meet up to the sum of the errors times the multipliers.
@@ -270,11 +346,8 @@ def _climb(
             if best is not None and (nearest <= 0.1 * tolerance or polished == 25):
                 return best
             polished += 1
-        size = max(map(abs, weights))
-        if size > 0.0:
-            edge = max(math.fsum(map(mul, weights, row)) for row in rows)
-            if edge < -1e-12 * size * len(columns):
-                return _Climb(weights, q, total, error, False, True)
+        if _impossible(weights, rows, tolerance):
+            return _Climb(weights, q, total, error, False, True)
         matrix = [
             [
                 math.fsum(p * x * y for p, x, y in zip(q, a, b, strict=True))
@@ -293,13 +366,19 @@ def _climb(
         for p, gain in zip(q, gains, strict=True):
             if p > 0.0 and gain > mean:
                 length = min(length, (2.0 - math.log(p)) / (gain - mean))
-        while True:
+        while length >= 1e-10:
             fresh = [w + length * s for w, s in zip(weights, step, strict=True)]
-            new, value = _tilted(logs, rows, fresh)
-            if value <= total - 1e-4 * length * rise + 1e-15 or length < 1e-10:
-                break
+            # Weights beyond this size have no digits left for the probabilities.
+            if max(map(abs, fresh)) < 1e13:
+                new, value = _tilted(logs, rows, fresh)
+                if value <= total - 1e-4 * length * rise + 1e-15:
+                    break
             length *= 0.5
+        else:
+            break
         weights, q, total = fresh, new, value
+    if best is not None:
+        return best
     return _Climb(weights, q, total, error, False, False)
 
 
@@ -316,7 +395,9 @@ def _possible_states(
         [EQ-INFO-PROJECT-003].
 
     """
-    count, size = len(rows), len(rows[0])
+    size = len(rows[0]) // 2
+    rows = [row[:size] for row in rows]
+    count = len(rows)
     # Largest sum of numbers s between zero and one with s_x <= -d . f_x.
     limits = [
         [*row, *(float(x == other) for other in range(count))]

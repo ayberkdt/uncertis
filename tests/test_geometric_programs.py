@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import random
 import unittest
+from typing import Any
 
 from uncertis.numerics.optimize import (
     Posynomial,
@@ -174,6 +175,49 @@ class SolverTests(unittest.TestCase):
             found = solve_geometric([1.0] * size, limits)
             self.assertEqual(found.status, "infeasible")
             self.assertAlmostEqual(math.fsum(found.multipliers), 1.0, places=6)
+
+    def test_limits_that_can_only_just_be_satisfied(self) -> None:
+        """Without room between the limits there is a design and no false bound."""
+        x, y = positive_variables("x", "y")
+        found = minimize_posynomial(x + y, [x <= 1.0, 1.0 <= x, y >= 2.0 * x])
+        self.assertEqual(found.status, "stalled")
+        self.assertAlmostEqual(found.values["x"], 1.0, places=6)
+        self.assertLessEqual(found.bound, 3.0 + 1e-9)
+        # An equation says the same and is solved.
+        found = minimize_posynomial(x + y, [x.equals(1.0), y >= 2.0 * x])
+        self.assertEqual(found.status, "optimal")
+        self.assertAlmostEqual(found.value, 3.0, places=8)
+        self.assertLessEqual(found.bound, 3.0)
+
+    def test_the_bound_holds_for_a_known_design(self) -> None:
+        """No bound lies above the value of a design that is allowed."""
+        rng = random.Random(5)
+        for _ in range(60):
+            names = "abc"[: rng.randint(1, 3)]
+            quantities = positive_variables(*names)
+            place = {n: 10.0 ** rng.uniform(-6, 6) for n in names}
+
+            def product(
+                quantities: Any = quantities, place: Any = place, names: str = names
+            ) -> tuple[Any, float]:
+                """Return a random product and its value at the known design."""
+                powers = [rng.choice((-2, -1, -0.5, 1, 2)) for _ in names]
+                factor = 10.0 ** rng.uniform(-9, 9)
+                term, value = factor, factor
+                for q, n, e in zip(quantities, names, powers, strict=True):
+                    term, value = term * q**e, value * place[n] ** e
+                return term, value
+
+            limits = []
+            for _ in range(rng.randint(1, 3)):
+                (first, a), (second, b) = product(), product()
+                limits.append(first + second <= (a + b) * rng.choice((1.0, 1.01, 10)))
+            for q, n in zip(quantities, names, strict=True):
+                limits += [q <= 100.0 * place[n], q >= 0.01 * place[n]]
+            (first, a), (second, b) = product(), product()
+            found = minimize_posynomial(first + second, limits)
+            self.assertIn(found.status, ("optimal", "stalled"))
+            self.assertLessEqual(found.bound, (a + b) * (1.0 + 1e-9))
 
     def test_an_interrupted_search_proves_nothing(self) -> None:
         """Without enough steps nothing is claimed about the limits."""

@@ -21,15 +21,22 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 | Several variables | `several`, `parts` | 400 chain rules, 200 splits, 8 gates in the tests | `8.9e-16`; proved error `4.6e-11`; reference `2.6e-10` | met |
 | Conditional information | `samples` | 5 normal laws with 1,000 points; 500 tests with and without a condition | 0.1 to 0.9 standard errors; 18 and 20 alarms, allowed are 13 to 38 | met |
 | Limits | `tests`, `estimators` | 300 pairs of laws by enumeration, 8 estimators at 2 sizes | no exact error outside; every risk at least 1.13 times the bound | met |
-| Projections | `projections` | 300 laws, 300 tables, 100 contradictions | means `8.3e-14`, bounds `9.4e-13` apart; all contradictions proved | met, see below |
+| Projections | `projections` | 300 laws, 300 tables, 100 contradictions | means `7.6e-14`; bounds at most `9.4e-13` apart for all but one law, `4.6e-11` there; all contradictions proved | **missed** by one law of 300 |
 | Information for control | `control` | 100 plants with 1 to 5 states, 12 of them with one state | cost off by `1.2e-13`, information by `3.8e-13`, `1.1e-9` above the lower bound; the formula for one state within `1e-12` | met |
 | Geometric programs | `programs` | 300 programs, 100 contradictions | bounds `2.5e-10` apart, reference `1.1e-7`; all contradictions proved | none was fixed |
 
 - The reference for capacities, rates, splits and geometric programs is the conic solver Clarabel 0.11.1 with exponential cones. Where it
   lies outside of the bounds, the error is its own: both bounds are evaluated with outward rounding. The largest value belongs to a
   source whose error limit is the smallest possible one, where no point lies inside the limits.
-- Projections: with the seeds 2 to 6 one of 1,500 laws had bounds `1.1e-12` apart, just above the target of `1e-12`. Its multipliers are
-  so large that the rounding errors of the means count.
+- Projections: with the seeds 1 to 6 five of 1,800 laws have bounds more than `1e-12` apart, the largest distance is `6.1e-9`. In all of them states must vanish, and the conditions can only just be fulfilled. Rounding errors of the given means count there, so
+  the bound holds for near means as well and is less sharp.
+- The first version met the target and was wrong in rare cases. An attack with 4,000 problems whose probabilities reach down to `1e-12` and whose quantities differ by twelve orders of magnitude found 85 for which it claimed that no law exists, although one was known, and ten with a bound above the divergence of a known law. The claims rested on
+  thresholds of a linear program. They are now checked for all states, with the rounding errors of the differences carried along. In 12,000 problems of this kind no claim is wrong; 63 are reported as open.
+- Geometric programs: in an attack with 590 problems whose numbers span eighteen orders of magnitude, each with a known design, no
+  contradiction was claimed. But for 127 problems whose limits can only just be satisfied the first version returned an infinite bound.
+  No bound lies above the value of the known design now. 130 of these problems are reported as stalled.
+- The same attack on capacities (150 channels with probabilities down to `1e-300`, against bounds with 40 digits), rates (119 sources) and
+  parts of the information of three variables (150 laws) found no wrong bound.
 - The evidence of context trees for a memory crossed the limit of 5 % in 1 of 2,000 sequences without memory, looked at 13 times each. The
   bound is careful: a mean over many trees pays for all of them.
 - The limits of entropies from counts contained the exact value in all of 2,000 samples at 95 %. They are wide. The estimate was nearer

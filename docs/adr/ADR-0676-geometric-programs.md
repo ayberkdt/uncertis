@@ -24,6 +24,9 @@ solver of ADR-0620 has no exponential cone.
    contradict each other. Otherwise the status is `"stalled"` and nothing is claimed.
 6. Designs are written as formulas with `positive_variables`. A formula that is no sum of products raises an error when it is
    written, not when it is solved.
+7. The bound of the value holds for every end of the search. Errors that are left in the equations of the second problem are moved to
+   the multipliers of the intervals of item 4, so that these equations hold exactly. If the limits can only just be satisfied, the
+   search stalls and says so, and the bound is zero. The first version returned an infinite bound there.
 
 ## Measurements
 

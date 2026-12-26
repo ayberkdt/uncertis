@@ -18013,15 +18013,6 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The lower limit of the error falls half as fast as it should.",
     ),
     Mutant(
-        name="contradiction_is_not_checked",
-        path="uncertis/stats/information/projection.py",
-        old="            if edge < -1e-12 * size * len(columns):\n",
-        new="            if edge < math.inf:\n",
-        tests=("test_information_dependence.ProjectionTests.test_random_conditions",),
-        origin="negative control of ADR-0675",
-        meaning="Any condition that is not met at once counts as impossible.",
-    ),
-    Mutant(
         name="contradiction_without_a_proof",
         path="uncertis/numerics/optimize/convex/geometric.py",
         old="                proved = found.value - found.gap > doubt\n",
@@ -19086,6 +19077,53 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
         origin="negative control of ADR-0693",
         meaning="A delay that the record does not determine looks like a result.",
+    ),
+    Mutant(
+        name="contradiction_is_not_checked",
+        path="uncertis/stats/information/projection.py",
+        old="    return edge < -(tolerance + 1e-15) * math.fsum(map(abs, weights))\n",
+        new="    return edge < math.inf\n",
+        tests=("test_information_dependence.ProjectionTests.test_random_conditions",),
+        origin="negative control of ADR-0675",
+        meaning="Any condition that is not met at once counts as impossible.",
+    ),
+    Mutant(
+        name="bound_without_the_vanishing_states",
+        path="uncertis/stats/information/projection.py",
+        old=(
+            "                lower = max(_dual(logs, rows, w, part.error) for w in "
+            "sums)\n"
+        ),
+        new="                lower = -part.total\n",
+        tests=("test_information_dependence.ProjectionTests.test_tiny_probabilities",),
+        origin="negative control of ADR-0675",
+        meaning="The bound assumes that some states vanish, without a proof.",
+    ),
+    Mutant(
+        name="contradiction_of_a_part",
+        path="uncertis/stats/information/projection.py",
+        old=(
+            "            if proofs:\n                found = replace(part, "
+            "weights=proofs[0], contradiction=True)\n"
+        ),
+        new=(
+            "            if proofs or part.contradiction:\n                found = "
+            "replace(part, contradiction=True)\n"
+        ),
+        tests=("test_information_dependence.ProjectionTests.test_tiny_probabilities",),
+        origin="negative control of ADR-0675",
+        meaning="A contradiction among some of the states counts for all.",
+    ),
+    Mutant(
+        name="bound_of_a_search_that_stalled",
+        path="uncertis/numerics/optimize/convex/geometric.py",
+        old="                    gap=math.inf,\n",
+        new="                    gap=-1.0,\n",
+        tests=(
+            "test_geometric_programs.SolverTests.test_limits_that_can_only_just_be_satisfied",
+        ),
+        origin="negative control of ADR-0676",
+        meaning="A search without a result claims a bound.",
     ),
     Mutant(
         name="tensor_total_index_is_closed",

@@ -150,7 +150,7 @@ The targets of the parts in step 7 were added after step 6 and before their code
 
 All steps of section 3 were done. The records are ADR-0674 to ADR-0693, the measurements are in
 [verification.md](verification.md), the derivations in [derivations.md](derivations.md). Missed
-targets: one of 1,500 projections with other seeds, the third tone of a coarse sphere, one of six
+targets: one of 300 projections at a border, the third tone of a coarse sphere, one of six
 covariances for a short length, and the error of predictions from neighbours with noise.
 
 - **Capacity and rates** need finite tables. Links with a memory are covered only where they add

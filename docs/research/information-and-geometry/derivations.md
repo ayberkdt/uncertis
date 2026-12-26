@@ -155,6 +155,14 @@ largest set of states that can be excluded in this way: maximize `sum_x s_x` wit
 `sum_i l_i (f_i(x) - t_i) <= -s_x`, `0 <= s_x <= 1`. The problem on the other states has a
 solution with positive probabilities, and Newton's method finds it.
 
+A linear program finds such an `l` in floating point, so what follows from it must not rest on the
+program. For a law whose means are at most `e` away from `t`, in units of the ranges,
+`sum_i l_i E_q (f_i - t_i) >= -e sum_i |l_i|`. So the conditions are out of reach by more than `e` if the
+inner sum stays below `-e sum_i |l_i|` for all states. In the same way
+`D(q || p) >= sum_i l_i t_i - log Z(l) - e sum_i |l_i|` for every `l`, computed with all states. Far along
+the direction the states that should vanish count for nothing in `Z`, so the bound of the smaller problem
+is reached without assuming that they vanish.
+
 ## 11. Least information for control (EQ-CTL-INFO-002, EQ-CTL-INFO-003)
 
 Let `P` be the covariance of the state given all readings up to now, for the stationary loop. Before the next reading the covariance
