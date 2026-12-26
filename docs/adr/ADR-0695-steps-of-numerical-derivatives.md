@@ -6,7 +6,7 @@
 
 ## Context
 
-After ADR-0694 all calls that the tests make were repeated with their numbers in other units, also those of older modules. Many answers changed without a word. A p-value of `1e-5` became `0.99998` for a response in a unit that is `2^30` times as large, and a Fisher information was wrong by a factor of fifty.
+After ADR-0694 about 21,000 calls from the tests were repeated with their numbers in other units, up to a factor of `2^40`, also those of older modules. These are a few calls for each function, none longer than 0.12 seconds and none with more than 1,500 numbers, so options that no such call uses were not seen. Many answers changed without a word. A p-value of `1e-5` became `0.99998` for a response in a unit that is `2^30` times as large, and a Fisher information was wrong by a factor of fifty.
 
 Most of these had one cause. A central difference needs a step that suits the distance over which the function changes. The usual rule is `6e-6 max(|x|, 1)`. For a length of `1e-9` metres the step is then six thousand times the length, and no digit is right. The rule was called in more than twenty places without a typical size, and it was written out again by hand in about twenty more, as `1e-5 max(1, |x|)` or `1e-4 (1 + |x|)`.
 

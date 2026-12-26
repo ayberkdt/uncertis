@@ -55,6 +55,50 @@ library only. The reports are in `docs/research/information-and-geometry/`.
 - Fifteen guides with 16 figures. `python -m tools.information_campaign` repeats the
   measurements with random problems and independent references.
 
+### Fixed (answers that depended on units, ADR-0694 to ADR-0697)
+
+About 21,000 calls from the tests, a few for each function, were repeated with numbers up
+to `1e12` times larger or smaller. Many functions had returned another answer without a word.
+
+- Numerical derivatives take their steps from the function and not from the size of a
+  coordinate: `settled_jacobian`, `settled_gradient`, `settled_hessian`,
+  `settled_matrix_derivatives` and `settled_directional_derivative` in `numerics.optimize`.
+  About forty functions use them now, among them information matrices, standard errors, the
+  delta method, filters and designs. `estimate_hessian` also says how large the errors are, and
+  its inverse is refused where they could make a matrix singular (ADR-0695).
+- `minimize_bfgs`, `minimize_lbfgs`, `minimize_box_projected`, `trust_region_newton_cg`, the
+  proximal methods, `minimize_nelder_mead`, `minimize_sqp` and `minimize_interior_point` no
+  longer say that they converged where the size of an unknown hides the gradient. They measure
+  the unknowns in units of their size and go on. A small slope counts only if it has become
+  small during the run; otherwise the objective is evaluated a few times farther down this
+  slope. Runs from starts far below or far above the size of the unknowns end at the minimum
+  more often than before. The radius of a trust region may grow to `1e10` in place of `1e3`, and
+  there is a new option `typical_scale` (ADR-0696).
+- `minimize_bfgs` with bounds that are far apart, such as 0 and `1e7` for a number of about one,
+  ended without convergence and often at another place. It goes on without the far bound now,
+  and still evaluates nothing outside of the box. An end "at the rounding resolution" of the
+  objective also needs a small relative gradient (ADR-0696).
+- `minimize_interior_point_sparse` and the methods on manifolds end without convergence in the
+  same case, and say why. The absolute tolerances of `primal_dual_hybrid_gradient` and `admm` are
+  relative to the size of a problem whose numbers are far below one (ADR-0696).
+- Nonlinear least-squares solvers for inverse problems returned their start for small data
+  without a noise model, and `operator_least_squares` and `sparse_least_squares` did so for
+  unknowns far from one. `least_squares` could return its start as converged if the steps of its
+  differences did not suit the unknowns. It now goes on with steps that are found from the
+  residual, and converges where it failed before (ADR-0697).
+- Tests of steps in about thirty functions no longer call every step of a small unknown short
+  (ADR-0697).
+- `trust_region_newton_cg`, `operator_least_squares`, `sparse_least_squares` and the nonlinear
+  solvers for inverse problems reject a step to a point where the model raises `ValueError` or an
+  arithmetic error. `math.exp` of a large number ended them with an error before (ADR-0697).
+- `tools/nist_solver_check.py` gives the nonlinear reference problems of NIST to ten solvers. Of
+  540 runs, 52 were wrong and called converged before, and none is now.
+- `GEVFit.profile_return_level` refuses a fit that has not converged. For four maxima whose
+  likelihood has no largest value it returned an interval below the largest of them.
+- Quantile regression, survival models with covariates, latent force models, total variation,
+  implicit measurement equations and tests with resampling compared differences with fixed
+  numbers. They compare with the size of the values now (ADR-0694, ADR-0695).
+
 ### Changed (reliability, ADR-0678)
 
 - The principal curvatures of a limit state in `engineering.reliability` come from

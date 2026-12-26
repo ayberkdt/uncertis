@@ -36,7 +36,7 @@ except where a routine says otherwise.
 | Oracles that do not depend on the library | `docs/oracle-coverage.md`, `docs/oracle-registry.json` (each entry carries an evidence grade A to E) | present; entries without a grade are listed as such |
 | Parity with other implementations at stated versions | `docs/research/distribution-tail-parity.md`; `tests/test_optimization_reference_parity.py`, `tests/test_quadrature_reference_parity.py`, `tests/test_distribution_tail_parity.py` | present for those three areas only |
 | Defects found by the assurance programme, with the wrong value before and the value after | the decision records ADR-0478 to ADR-0502, each with a verification table | present |
-| Mutation checks (a known defect is installed and the matched tests must fail) | `python tools/mutation_check.py`; `tests/oracle_mutations.py` | present for 974 mutants written by hand, each with a stated origin; a campaign over 523 of them killed 521 and left 1 surviving and 1 invalid, and the 451 added since were each killed by their own tests (gate status of the progress document). No generated mutation of the code base has been run |
+| Mutation checks (a known defect is installed and the matched tests must fail) | `python tools/mutation_check.py`; `tests/oracle_mutations.py` | present for 1,577 mutants written by hand, each with a stated origin; a campaign over 523 of them killed 521 and left 1 surviving and 1 invalid (gate status of the progress document). The 451 of the records up to ADR-0563 were each killed by their own tests; the later ones were run with the changes that added them, and never all together. No generated mutation of the code base has been run |
 | Statement and branch coverage | the gate status section of the progress document | measured once by hand: 95.98 % of the lines and 88.58 % of the branches of the package, 98.10 % of the branches of `numerics` and `core`. It is not measured in continuous integration |
 | Accuracy against cost across methods | `docs/benchmarks.md`, `benchmarks/results/` | present for the benchmarked cases; not a general accuracy and cost frontier |
 
@@ -70,6 +70,7 @@ python tools/assurance_ledger.py --run report.json  # the tests named in the led
 python tools/generate_oracle_registry.py            # the oracle registry is current
 python tools/build_proof_matrix.py --check          # the proof matrix is current
 python tools/nist_strd_check.py <dir>               # needs the public NIST files
+python tools/nist_solver_check.py <dir>             # the same problems, ten solvers
 ```
 
 The worked examples are the guides under `docs/foundations/`; their code

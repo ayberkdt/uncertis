@@ -153,6 +153,10 @@ All steps of section 3 were done. The records are ADR-0674 to ADR-0693, the meas
 targets: one of 300 projections at a border, the third tone of a coarse sphere, one of six
 covariances for a short length, and the error of predictions from neighbours with noise.
 
+ADR-0694 to ADR-0697 followed from a question that was not planned: does an answer stay the same if
+its numbers are given in other units? In many older functions it did not. Optimizers and fits could
+return their start as the answer, and numerical derivatives could be wrong in every digit.
+
 - **Capacity and rates** need finite tables. Links with a memory are covered only where they add
   their errors ([hidden states](../../foundations/hidden-states.md)).
 - **Information from samples** is an estimate. In more than a few dimensions it needs far more

@@ -182,6 +182,28 @@ The 42 questions of [`tests/test_change_of_units.py`](../../../tests/test_change
 - Regulators: 40 plants with one state in units between `2^-200` and `2^200`, for discrete and continuous time. The gains agree within `5e-14`.
 - Information for control: 1,200 known designs for plants with sizes between `1e-6` and `1e6`. No lower bound lies above the information of a known design. For 5 of them bound and design were up to 0.87 nats apart, because the last steps lost the proof. Now it is at most `6e-5`.
 
+## Steps, optimizers and fits in other units
+
+After ADR-0694 about 21,000 calls from all tests were repeated in other units as well, a few for each function and none longer than 0.12 seconds. What was wrong and how it was repaired is in
+[ADR-0695](../../adr/ADR-0695-steps-of-numerical-derivatives.md) for derivatives, in [ADR-0696](../../adr/ADR-0696-units-of-the-unknowns-of-an-optimizer.md) for optimizers and in [ADR-0697](../../adr/ADR-0697-units-in-fits-and-in-the-size-of-steps.md) for fits and tests of steps. The tables of the random attacks stand there. In short:
+
+| Questions | Wrong before, without a word | Wrong now |
+|---|---|---|
+| 22 older functions with numerical derivatives, four units each | 45 of 88 | 0 |
+| 20 functions that test the length of a step, four units each | 17 of 80 | 0 |
+| Random Jacobians in units from `1e-30` to `1e30` | 1,142 of 2,923 | 1 |
+| Five optimizers on random problems in which every unknown has its own unit | 153 of 1,250 | 0 |
+| The same with starts far below the size of the unknowns | 166 of 1,217 | 0 |
+| Six least-squares solvers for data of `1e-6` | five returned their start | 0 |
+| Matrix-free least squares from far away | 184 of 200 | 0 |
+| `least_squares` without derivatives, random models and units | 18 of 600 | 0 |
+| Ten solvers on the 54 nonlinear reference problems of NIST | 52 of 540 | 0 |
+
+- The numbers of the new code come from seeds that were not used while it was written, where the tables say so. Limits of the methods: a feature that is narrower than all steps is not seen, and an optimizer can end without convergence in units that differ by many orders. It then says so.
+- The reference problems of NIST are the strictest of these checks, since nobody made them for it. `tools/nist_solver_check.py` runs them. In 540 runs the certified values or the same fit were found 322 times before and 444 times now. The site of NIST could not be reached from here. The data files came from the source archive of lmfit 1.3.4 on the Python package index, which holds copies of them.
+- Fresh random problems found faults that the tests had not shown, in the older code and in the first versions of the new one. The rule for optimizers was written anew after one wrong answer in 5,000 runs. The records list these faults.
+- Planted errors: 88 for these three records. In the first runs more than twenty of them were not found by any test. One of these showed that a rule of the search did harm for functions with errors of their own, and another one that the optimizers still accepted wrong places if the unknowns of a problem have different units. For the others tests were added, or the rule was dropped, because nothing needed it.
+
 ## Missing and infinite numbers
 
 `tools/missing_number_screen.py` repeated the calls of all tests of this work with a missing and with an infinite number, for 216 names. Before the last corrections 14 calls answered a missing number or did not end, among them two tolerances, a goal, and entries of a series that a lag leaves out. They refuse now, and

@@ -460,3 +460,29 @@ The best trend `beta` for given parameters has a slope of zero. So the slope of 
 **Expected numbers.** The rise `r_i - m_i` fades with the rate `b_i` and jumps by `a_ij b_i` at an event of kind `j`, which comes with the rate `r_j`. So `d E r_i / dt = -b_i (E r_i - m_i) + b_i sum_j a_ij E r_j`. Together with the integrals and the constant one this is a linear equation, and a single matrix exponential solves it exactly.
 
 **No event.** Without an event the rise only fades: `r_i(T + s) = m_i + (r_i(T) - m_i) exp(-b_i s)`. The probability of no event is the exponential of minus its integral.
+
+## 34. Steps and units (EQ-OPT-FD-006 to EQ-OPT-FD-009, EQ-OPT-UNIT-002, EQ-OPT-UNIT-004, EQ-INV-UNIT-001, EQ-OPT-OLM-003)
+
+**Two quotients.** With `D(h) = f'(x) + h^2 f'''(x) / 6 + O(h^4)` and `k = c h` the difference `D(h) - D(k)` is `(1 - c^2)` of the error of `D(h)`, 0.863 of it for `c = 0.37`. Errors of the values of size `r` add at most `r / k` to `D(k)`. So the difference plus the rounding is an estimate of the error of `D(h)`, as long as the fourth order does not count.
+For a wave with the period `P` and `h = m P` the quotient is zero. `D(k)` is zero as well if `c m` is whole; for `c = 1/2` this is every second `m`, for `c = 37/100` every hundredth.
+
+**Why the factors between the steps are irrational.** Let `h = m P + d` with a small `d`, so that the difference over `h` is that over `d`. For a whole or decimal factor `q` with `q m` whole, the difference over `q h` is that over `q d`, and both second differences divided by the squares of their steps agree. The next step then confirms the wrong one. For an irrational `q` the phase `q m P` is spread evenly over the period, and an agreement within a share `e` has a probability of about `e` at each step.
+
+**Where good steps are.** Let the function have the size `A` and errors `R A`. Over short steps its difference is an error, about `R A`, over long ones it is about `A`, and in between it grows with the first or second power of the step. So the largest rise between two neighbouring steps encloses the steps that are of use, also if none of them was tried.
+
+**Relative gradient.** Let `x_i = s_i z_i` with sizes `s_i >= |x_i|`. The change of `f` for a change of `x_i` by its own size is `g_i s_i = df/dz_i` to first order. It does not depend on the unit of `x_i`. If `|g_i| <= t` and all sizes are at most 1024, then `|g_i| s_i <= 1024 t`, so the test adds nothing for such unknowns.
+
+**A slope that has settled.** Let `g(x) = g_0 + H (x - x_0)` along one unknown, with its minimum at `m = x_0 - g_0 / H`. Then `g(x) / g_0 = (m - x) / (m - x_0)`. A slope that has fallen to a thousandth shows that all but a thousandth of the way is done. If the unknown is far larger than its way so far, the slope has not changed. With other unknowns the slope is `g_0 + H (x - x_0) + sum_k H_ik (x_k - x_0k)`, and the last term can take it to zero as well. The decrease that belongs to the unknown itself is `|g_0 (x - x_0)|` to first order, half of this for a parabola. If this is below a thousandth of the whole decrease, the other unknowns have moved the slope.
+
+**What is left.** The lowest value along one unknown is lower by `g^2 / (2 H)`. With `s = sqrt(2 F / H)` this is `F (|g| s / F)^2 / 4`. A relative gradient of `6e-6` in measured sizes therefore leaves `1e-11 F`.
+
+**Before the rise.** Let `f` be convex and higher by `r` at the distance `d` down the slope, and `a = |g| d`. Then `f >= f(x) - a` on the way. The parabola with the same slope and rise is `f(x) - a u + (a + r) u^2` with `u = t / d`. It is lowest at `u = a / (2 (a + r))`, by `a^2 / (4 (a + r))`.
+
+**A felt size.** For a parabola with the second derivative `H` along `e_i`, taken at its lowest place, `f(x + l e_i) - f(x) = H l^2 / 2`. The length for the change `F` is `s = sqrt(2 F / H) = l / sqrt(c)` with `c = H l^2 / (2 F)`. In the unknowns `z_i = x_i / s_i` every second derivative is `H s^2 = 2 F`. If `F` were the change since a start `n` sizes away, it would be about `n^2` for a parabola and `n^4` for a fourth power, and the length `n` times too large or more. The step from `l` to `l / sqrt(c)` is exact for a parabola, and for `f` of another power the next steps correct it.
+At a place with a slope the first steps are longer than needed, since the slope adds `|g| l`; the search moves up the slope, so that both terms have the same sign and cannot cancel.
+
+**Fits.** For `Phi(x) = ||W (G(x) - y)||^2 / 2` the value at an output of zero is `E = ||W y||^2 / 2`. If the data are multiplied by `a`, and the model with them, `Phi`, `E` and the gradient grow by `a^2`. So `g_i s_i / E` has no unit. For a robust loss whose threshold is multiplied as well the same holds with `E = sum rho((W y)_i)`. For a given threshold `rho` grows with the first power of large residuals, and `||W y||^2` would be far too large.
+If one unknown alone explains the data in the linear model, `W J e_i s = W y` in the least squares sense gives `|s| <= ||W y|| / ||W J e_i||`, with equality for parallel vectors.
+Along one unknown the linearized cost `||r + J e_i t||^2 / 2` is lowest at `t = -g_i / ||J e_i||^2`, by `(g_i / ||J e_i||)^2 / 2`. With `g_i = (J e_i)' r` this is `||r||^2 / 2` times the square of the cosine between `r` and the column, and has no unit.
+
+**Errors of a matrix.** Let `A = D (S + E) D` with the measured correlation-like matrix `S + E` and `|E_ij| <= e`. Then `||E||_2 <= sqrt(sum E_ij^2) <= n e`, and no eigenvalue moves by more than this. If the smallest one of `S + E` is above `10 n e`, `(S + E)^-1` differs from `S^-1` by at most about a tenth of its norm.
