@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -40,6 +40,15 @@ from uncertis.numerics.optimize._objective_unit import (
     STALL_NOTE,
     UNIT_ONE,
     ObjectiveUnit,
+)
+from uncertis.numerics.optimize._variable_unit import (
+    Attempt,
+    CountedValue,
+    RunSlopes,
+    VariableUnits,
+    relative_gradient,
+    solve_in_fitting_units,
+    usual_sizes,
 )
 from uncertis.numerics.optimize.results import OptimizationResult
 from uncertis.numerics.optimize.unconstrained.bfgs import _strong_wolfe
@@ -266,6 +275,7 @@ def _safeguarded_pair(
     return None
 
 
+@_equation("EQ-OPT-UNIT-002")
 @_equation("EQ-OPT-BFGS-002")
 @_equation("EQ-OPT-LBFGS-001")
 @_equation("EQ-OPT-LBFGS-002")
@@ -319,7 +329,9 @@ def minimize_lbfgs(
 
     Unit of the objective: when its size at the start is below one, the run
     uses ``2^k f`` and the tolerance is relative to that size
-    [EQ-OPT-UNIT-001]; the result is in the unit of ``f``.
+    [EQ-OPT-UNIT-001]; the result is in the unit of ``f``. Where the sizes of the
+    unknowns make the gradient test meaningless, the run goes on with every unknown in
+    units of its size [EQ-OPT-UNIT-002].
 
     Args:
         function: Smooth scalar objective; ``ValueError`` or a non-finite
@@ -374,6 +386,109 @@ def minimize_lbfgs(
         raise ValueError("gradient_tolerance must be non-negative")
     if curvature not in ("skip", "damp"):
         raise ValueError("curvature must be 'skip' or 'damp'")
+    typical = usual_sizes(start)
+    spent = [0, 0]
+    cap = max_function_evaluations
+    probe = CountedValue(function, None if cap is None else lambda: cap - spent[1])
+
+    def attempt(units: VariableUnits, point: Vector) -> Attempt[LBFGSResult] | None:
+        """Run from a point in given units, with what is left of the budgets.
+
+        References:
+            [EQ-OPT-LBFGS-001], [EQ-OPT-UNIT-002].
+
+        """
+        left = max_iterations - spent[0]
+        evaluations = max_function_evaluations
+        if evaluations is not None:
+            evaluations -= spent[1] + probe.calls
+        if any(spent) and (left < 1 or (evaluations is not None and evaluations < 1)):
+            return None
+        found = _lbfgs_in_units(
+            function,
+            gradient,
+            point,
+            units,
+            typical=units.typical(typical),
+            memory=memory,
+            tolerance=tolerance,
+            max_iterations=left,
+            max_function_evaluations=evaluations,
+            curvature=curvature,
+        )
+        spent[0] += found.result.iterations
+        spent[1] += found.result.function_evaluations
+        return found
+
+    found = solve_in_fitting_units(
+        attempt, start, typical, tolerance, _merged, value=probe
+    )
+    return replace(
+        found,
+        evaluations=found.evaluations + probe.calls,
+        function_evaluations=found.function_evaluations + probe.calls,
+    )
+
+
+@_equation("EQ-OPT-UNIT-002")
+def _merged(earlier: LBFGSResult, later: LBFGSResult | None) -> LBFGSResult:
+    """Return the later result with the counts of both runs.
+
+    References:
+        [EQ-OPT-UNIT-002]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(
+            earlier,
+            converged=False,
+            stop_reason="budget",
+            status=_STATUS_BY_STOP["budget"],
+            message="budget spent before the gradient was small in the units of the "
+            "unknowns",
+        )
+    return replace(
+        later,
+        iterations=earlier.iterations + later.iterations,
+        evaluations=earlier.evaluations + later.evaluations,
+        function_evaluations=earlier.function_evaluations + later.function_evaluations,
+        gradient_evaluations=earlier.gradient_evaluations + later.gradient_evaluations,
+        skipped_updates=earlier.skipped_updates + later.skipped_updates,
+        damped_updates=earlier.damped_updates + later.damped_updates,
+    )
+
+
+@_equation("EQ-OPT-LBFGS-001")
+@_equation("EQ-OPT-LBFGS-002")
+@_equation("EQ-OPT-UNIT-001")
+@_equation("EQ-OPT-UNIT-002")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 7.2", relation="background")
+def _lbfgs_in_units(
+    function: ScalarFunction,
+    gradient: Callable[[Vector], Sequence[float]],
+    start: Vector,
+    units: VariableUnits,
+    *,
+    typical: Vector,
+    memory: int,
+    tolerance: float,
+    max_iterations: int,
+    max_function_evaluations: int | None,
+    curvature: str,
+) -> Attempt[LBFGSResult]:
+    """Run from a point of the caller with the unknowns in given units.
+
+    The arguments are those of :func:`minimize_lbfgs`, already validated, and the result
+    is in the units of the caller.
+
+    Equation:
+        [EQ-OPT-LBFGS-001], [EQ-OPT-LBFGS-002], [EQ-OPT-UNIT-001],
+        [EQ-OPT-UNIT-002].
+
+    References:
+        [REF-NOCEDAL-WRIGHT-2006, Section 7.2].
+
+    """
     size = len(start)
     counts = [0, 0]
     unit = UNIT_ONE
@@ -391,7 +506,7 @@ def minimize_lbfgs(
         ):
             raise _BudgetExhausted
         counts[0] += 1
-        result = function(point)
+        result = function(units.outer(point))
         if isinstance(result, bool):
             raise TypeError("objective must return a real number")
         return unit.scaled(float(result))
@@ -404,17 +519,18 @@ def minimize_lbfgs(
 
         """
         counts[1] += 1
-        values = as_vector(gradient(point), name="gradient")
+        values = as_vector(gradient(units.outer(point)), name="gradient")
         if len(values) != size:
             raise ValueError("gradient length must equal the dimension")
-        return unit.scaled_vector(values)
+        return unit.scaled_vector(units.outer(values))
 
-    x = start
+    x = units.inner(start)
     value = value_of(x)
     if not math.isfinite(value):
         raise ValueError("objective is not finite at the starting point")
     g = gradient_of(x)
     unit = ObjectiveUnit.at_start(value, g, x)
+    first = RunSlopes(units.outer(x), value, units.inner(g))
     value, g = unit.scaled(value), unit.scaled_vector(g)
     records: deque[tuple[Vector, Vector, float]] = deque(maxlen=memory)
     skipped = 0
@@ -453,6 +569,8 @@ def minimize_lbfgs(
             search = _strong_wolfe(
                 value_of, gradient_of, x, value, g, direction, slope, initial
             )
+            if search is not None and search[1] == x:
+                search = None  # a step that rounds to nothing
             if search is None and use_history:
                 records.clear()
                 direction = tuple(-gi for gi in g)
@@ -461,7 +579,7 @@ def minimize_lbfgs(
                 search = _strong_wolfe(
                     value_of, gradient_of, x, value, g, direction, slope, initial
                 )
-            if search is None:
+            if search is None or search[1] == x:
                 floor = _ROUNDING_FACTOR * _EPS * abs(value)
                 if g_norm <= unit.stall_tolerance(tolerance):
                     stop_reason = "gradient"
@@ -498,15 +616,17 @@ def minimize_lbfgs(
     except _BudgetExhausted:
         stop_reason = "budget"
         message = "objective evaluation budget exhausted"
-    value, g = unit.physical(value), unit.physical_vector(g)
-    return LBFGSResult(
+    relative = relative_gradient(g, x, value, units.inner(typical))
+    value, g = unit.physical(value), units.inner(unit.physical_vector(g))
+    x = units.outer(x)
+    result = LBFGSResult(
         x=x,
         value=value,
         gradient_norm=norm(g),
         iterations=iterations,
         evaluations=counts[0] + counts[1],
         converged=stop_reason == "gradient",
-        message=unit.note(message),
+        message=units.note(unit.note(message)),
         gradient=g,
         stop_reason=stop_reason,
         status=_STATUS_BY_STOP[stop_reason],
@@ -515,4 +635,15 @@ def minimize_lbfgs(
         history_size=len(records),
         skipped_updates=skipped,
         damped_updates=damped,
+    )
+    stalled = stop_reason in ("line_search", "resolution")
+    return Attempt(
+        result,
+        x,
+        relative,
+        result.converged,
+        stalled,
+        g,
+        first=first,
+        value=value,
     )

@@ -39,7 +39,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -51,6 +51,14 @@ from uncertis.numerics.optimize._objective_unit import (
     STALL_NOTE,
     UNIT_ONE,
     ObjectiveUnit,
+)
+from uncertis.numerics.optimize._variable_unit import (
+    Attempt,
+    CountedValue,
+    RunSlopes,
+    VariableUnits,
+    solve_in_fitting_units,
+    usual_sizes,
 )
 from uncertis.numerics.optimize.results import OptimizationResult
 from uncertis.numerics.optimize.unconstrained.lbfgs import (
@@ -475,6 +483,7 @@ def box_kkt_report(
     )
 
 
+@_equation("EQ-OPT-UNIT-002")
 @_equation("EQ-OPT-ARMIJO-001")
 @_equation("EQ-OPT-BOX-002")
 @_equation("EQ-OPT-LBFGS-001")
@@ -518,6 +527,9 @@ def minimize_box_projected(
     budget (``"budget"``, the last accepted iterate is returned); or a
     Cauchy backtracking that finds no decrease in 50 halvings
     (``"backtracking"``, status ``"stagnation"``).
+
+    Where the sizes of the unknowns make this residual meaningless, the run goes on with
+    every unknown in units of its size [EQ-OPT-UNIT-002].
 
     Args:
         function: Smooth objective, evaluated only inside the box.
@@ -569,6 +581,126 @@ def minimize_box_projected(
     lo, hi = _box(lower, upper, size)
     if any(xi < a or xi > b for xi, a, b in zip(start, lo, hi, strict=True)):
         raise ValueError("x0 must lie inside the bounds")
+    typical = usual_sizes(start)
+    spent = [0, 0]
+
+    def inside(x: Vector) -> float:
+        """Return the objective, which has no value outside the bounds here.
+
+        References:
+            [EQ-OPT-BOX-002], [EQ-OPT-UNIT-002].
+
+        """
+        if any(xi < a or xi > b for xi, a, b in zip(x, lo, hi, strict=True)):
+            return math.inf
+        return function(x)
+
+    cap = max_function_evaluations
+    probe = CountedValue(inside, None if cap is None else lambda: cap - spent[1])
+
+    def attempt(units: VariableUnits, point: Vector) -> Attempt[BoxResult] | None:
+        """Run from a point in given units, with what is left of the budgets.
+
+        References:
+            [EQ-OPT-BOX-002], [EQ-OPT-UNIT-002].
+
+        """
+        left = max_iterations - spent[0]
+        evaluations = max_function_evaluations
+        if evaluations is not None:
+            evaluations -= spent[1] + probe.calls
+        if any(spent) and (left < 1 or (evaluations is not None and evaluations < 1)):
+            return None
+        found = _box_in_units(
+            function,
+            gradient,
+            point,
+            lo,
+            hi,
+            units,
+            typical=units.typical(typical),
+            memory=memory,
+            tolerance=tolerance,
+            max_iterations=left,
+            max_function_evaluations=evaluations,
+        )
+        spent[0] += found.result.iterations
+        spent[1] += found.result.function_evaluations
+        return found
+
+    found = solve_in_fitting_units(
+        attempt, start, typical, tolerance, _merged, value=probe
+    )
+    return replace(
+        found,
+        evaluations=found.evaluations + probe.calls,
+        function_evaluations=found.function_evaluations + probe.calls,
+    )
+
+
+@_equation("EQ-OPT-UNIT-002")
+def _merged(earlier: BoxResult, later: BoxResult | None) -> BoxResult:
+    """Return the later result with the counts of both runs.
+
+    References:
+        [EQ-OPT-UNIT-002]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(
+            earlier,
+            converged=False,
+            stop_reason="budget",
+            status=_STATUS_BY_STOP["budget"],
+            message="budget spent before the gradient was small in the units of the "
+            "unknowns",
+        )
+    return replace(
+        later,
+        iterations=earlier.iterations + later.iterations,
+        evaluations=earlier.evaluations + later.evaluations,
+        function_evaluations=earlier.function_evaluations + later.function_evaluations,
+        gradient_evaluations=earlier.gradient_evaluations + later.gradient_evaluations,
+        cauchy_backtracks=earlier.cauchy_backtracks + later.cauchy_backtracks,
+        subspace_steps=earlier.subspace_steps + later.subspace_steps,
+    )
+
+
+@_equation("EQ-OPT-ARMIJO-001")
+@_equation("EQ-OPT-BOX-002")
+@_equation("EQ-OPT-LBFGS-001")
+@_equation("EQ-OPT-UNIT-001")
+@_equation("EQ-OPT-UNIT-002")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 16.7", relation="background")
+def _box_in_units(
+    function: ScalarFunction,
+    gradient: Callable[[Vector], Sequence[float]],
+    start: Vector,
+    lower: Vector,
+    upper: Vector,
+    units: VariableUnits,
+    *,
+    typical: Vector,
+    memory: int,
+    tolerance: float,
+    max_iterations: int,
+    max_function_evaluations: int | None,
+) -> Attempt[BoxResult]:
+    """Run from a point of the caller with the unknowns in given units.
+
+    The arguments are those of :func:`minimize_box_projected`, already validated, and
+    the result is in the units of the caller.
+
+    Equation:
+        [EQ-OPT-BOX-002], [EQ-OPT-ARMIJO-001], [EQ-OPT-LBFGS-001],
+        [EQ-OPT-UNIT-001], [EQ-OPT-UNIT-002].
+
+    References:
+        [REF-NOCEDAL-WRIGHT-2006, Section 16.7].
+
+    """
+    size = len(start)
+    lo, hi = units.inner(lower), units.inner(upper)
     counts = [0, 0]
     unit = UNIT_ONE
 
@@ -585,7 +717,7 @@ def minimize_box_projected(
         ):
             raise _BudgetExhausted
         counts[0] += 1
-        result = function(point)
+        result = function(units.outer(point))
         if isinstance(result, bool):
             raise TypeError("objective must return a real number")
         number = float(result)
@@ -599,17 +731,18 @@ def minimize_box_projected(
 
         """
         counts[1] += 1
-        values = as_vector(gradient(point), name="gradient")
+        values = as_vector(gradient(units.outer(point)), name="gradient")
         if len(values) != size:
             raise ValueError("gradient length must equal the dimension")
-        return unit.scaled_vector(values)
+        return unit.scaled_vector(units.outer(values))
 
-    x = start
+    x = units.inner(start)
     value = value_of(x)
     if not math.isfinite(value):
         raise ValueError("objective is not finite at the starting point")
     g = gradient_of(x)
     unit = ObjectiveUnit.at_start(value, g, x)
+    first = RunSlopes(units.outer(x), value, units.inner(g))
     value, g = unit.scaled(value), unit.scaled_vector(g)
     pairs: deque[tuple[Vector, Vector]] = deque(maxlen=max(memory, 1))
     iterations = 0
@@ -722,19 +855,25 @@ def minimize_box_projected(
     except _BudgetExhausted:
         stop_reason = "budget"
         message = "objective evaluation budget exhausted"
-    value, g = unit.physical(value), unit.physical_vector(g)
-    pg_norm = norm(_residual(x, g, lo, hi, 1.0))
+    # The same residual for unknowns of size one: a narrow box makes it small as well.
+    inner = units.inner(typical)
+    own = VariableUnits.of(tuple(map(max, map(abs, x), inner)))
+    way = _residual(own.inner(x), own.outer(g), own.inner(lo), own.inner(hi), 1.0)
+    relative = max(map(abs, way)) / max(abs(value), 1.0)
+    value, g = unit.physical(value), units.inner(unit.physical_vector(g))
+    x = units.outer(x)
+    pg_norm = norm(_residual(x, g, lower, upper, 1.0))
     report = box_kkt_report(
-        x, g, lo, hi, tolerance=tolerance, bound_tolerance=tolerance
+        x, g, lower, upper, tolerance=tolerance, bound_tolerance=tolerance
     )
-    return BoxResult(
+    result = BoxResult(
         x=x,
         value=value,
         gradient_norm=pg_norm,
         iterations=iterations,
         evaluations=counts[0] + counts[1],
         converged=stop_reason == "projected_gradient",
-        message=unit.note(message),
+        message=units.note(unit.note(message)),
         gradient=g,
         stop_reason=stop_reason,
         status=_STATUS_BY_STOP[stop_reason],
@@ -744,4 +883,20 @@ def minimize_box_projected(
         subspace_steps=subspace,
         history_size=len(pairs) if memory > 0 else 0,
         kkt=report,
+    )
+    # The gradient may still fall towards a bound at which the unknown rests.
+    free = tuple(
+        0.0 if xi in (a, b) else gi
+        for xi, gi, a, b in zip(x, g, lower, upper, strict=True)
+    )
+    stalled = stop_reason == "backtracking"
+    return Attempt(
+        result,
+        x,
+        relative,
+        result.converged,
+        stalled,
+        free,
+        first=first,
+        value=value,
     )

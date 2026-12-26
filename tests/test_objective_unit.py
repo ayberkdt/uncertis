@@ -487,7 +487,11 @@ class DifferenceStepTests(unittest.TestCase):
     """A difference step below the resolution of ``f`` proves nothing."""
 
     def test_a_start_with_a_slope_is_not_a_minimum(self) -> None:
-        """``c (x - 1)^2`` from zero with steps far below one (ADR-0497, item 11)."""
+        """``c (x - 1)^2`` from zero with steps far below one (ADR-0497, item 11).
+
+        The differences see no slope at the start. The run goes on in a larger unit and
+        reaches the minimum (ADR-0696).
+        """
         for c in (1e-20, 1.0, 1e20):
             for scale in (1e-12, 1e-30, 1e-200):
                 with self.subTest(c=c, scale=scale):
@@ -496,8 +500,8 @@ class DifferenceStepTests(unittest.TestCase):
                         (0.0,),
                         typical_scale=scale,
                     )
-                    self.assertFalse(result.converged)
-                    self.assertIn("typical_scale", result.message)
+                    self.assertTrue(result.converged, result.message)
+                    self.assertAlmostEqual(result.x[0], 1.0, delta=1e-7)
 
     def test_larger_steps_still_reach_the_minimum(self) -> None:
         """From ``typical_scale = 1e-10`` on the difference sees the slope."""

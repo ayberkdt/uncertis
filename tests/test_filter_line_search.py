@@ -845,7 +845,9 @@ class DefaultRoutePinTests(unittest.TestCase):
 
     The numbers are those of the route before ADR-0445 (checked on the base
     tree). Floats are compared with a tolerance because the barrier update
-    uses a power function whose last bit can differ between C libraries.
+    uses a power function whose last bit can differ between C libraries. The
+    evaluations of MI-23 and MI-25 include 6 each that measure an unknown that starts at
+    zero (ADR-0696).
     """
 
     def check(self, problem, start, status, counts, x_hex, value_hex, **kwargs):
@@ -873,7 +875,7 @@ class DefaultRoutePinTests(unittest.TestCase):
             base.mi23(),
             (0.0,),
             "converged",
-            (5, 5, 0, 0, 34),
+            (5, 5, 0, 0, 40),
             ("0x1.fffffff53abf6p-1",),
             "0x1.0000000ac540ap+0",
         )
@@ -889,7 +891,7 @@ class DefaultRoutePinTests(unittest.TestCase):
             base.mi25(),
             (0.0, 0.5),
             "converged",
-            (7, 7, 1, 0, 48),
+            (7, 7, 1, 0, 54),
             ("0x1.fffffff539e3cp-1", "-0x1.5fe6dde400000p-57"),
             "0x1.0000000ac61c4p+0",
         )

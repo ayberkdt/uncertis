@@ -93,6 +93,11 @@ from uncertis.numerics.optimize._objective_unit import (
     UNIT_ONE,
     ObjectiveUnit,
 )
+from uncertis.numerics.optimize._variable_unit import (
+    HIDDEN_NOTE,
+    CountedValue,
+    RunSlopes,
+)
 from uncertis.numerics.optimize.manifold.embedded import (
     Manifold,
     TransportManifold,
@@ -105,6 +110,7 @@ from uncertis.numerics.optimize.manifold.first_order import (
     _armijo,
     _combine,
     _gradient_of,
+    _hidden_by_size,
     _positive_count,
     _scale,
 )
@@ -118,6 +124,7 @@ _STATUS_BY_REASON = {
     "nonfinite_objective": "nonfinite",
     "step": "stagnation",
     "nonfinite": "nonfinite",
+    "size": "stagnation",
 }
 
 
@@ -454,6 +461,7 @@ def riemannian_lbfgs(
         )
     unit = ObjectiveUnit.at_start(fx, g, x)
     fx, g, gn = unit.scaled(fx), unit.scaled_vector(g), unit.scaled(gn)
+    begin = RunSlopes(x, fx, g)
     history = [gn]
     pairs: list[tuple[Vector, Vector, float]] = []
     iterations = retractions = failures = nonfinite_values = 0
@@ -561,7 +569,15 @@ def riemannian_lbfgs(
     )
     if stalled:
         reason = "gradient"
+    left = math.inf if budget is None else budget - objective_evaluations
+    distant = CountedValue(value_of, lambda: left)
+    if reason == "gradient" and _hidden_by_size(
+        mf, g, x, fx, tolerance, begin, distant
+    ):
+        stalled, reason = False, "size"
+    objective_evaluations += distant.calls
     messages = {
+        "size": HIDDEN_NOTE,
         "gradient": "first-order stationary point: tangent gradient norm within "
         "tolerance (second-order condition not checked)",
         "max_iterations": "iteration limit reached",

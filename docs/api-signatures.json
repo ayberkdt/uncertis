@@ -5520,7 +5520,7 @@
    "streaming_objective": {"kind": "function", "signature": "(sampler, loss, gradient, *, batch_size=1)", "stability": "experimental"},
    "svrg_minimize": {"kind": "function", "signature": "(component, n, x0, *, step_size, epochs, steps_per_epoch=None, snapshot='last', bounds=None, tolerance=None, monitor=False, record_ids=False, on_nonfinite='raise', seed=0)", "stability": "experimental"},
    "svrg_theorem_check": {"kind": "function", "signature": "(*, smoothness, strong_convexity, step_size, steps_per_epoch, snapshot='random', components_convex=True, bounds=None)", "stability": "experimental"},
-   "trust_region_newton_cg": {"kind": "function", "signature": "(objective, gradient, hessian_action, initial, *, radius=1.0, max_radius=1000.0, eta=0.1, gradient_tolerance=1e-08, max_iterations=200, inner_tolerance=0.5, forcing='superlinear', inner_max_iterations=None, minimum_radius=1e-14)", "stability": "stable"},
+   "trust_region_newton_cg": {"kind": "function", "signature": "(objective, gradient, hessian_action, initial, *, radius=None, max_radius=None, eta=0.1, gradient_tolerance=1e-08, max_iterations=200, inner_tolerance=0.5, forcing='superlinear', inner_max_iterations=None, minimum_radius=1e-14, typical_scale=None)", "stability": "stable"},
    "two_loop_direction": {"kind": "function", "signature": "(vector, pairs, *, scale=None)", "stability": "experimental"},
    "uniform_component_objective": {"kind": "function", "signature": "(component, n)", "stability": "experimental"},
    "vector_to_matrix": {"kind": "function", "signature": "(vector)", "stability": "experimental"},

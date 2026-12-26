@@ -105,7 +105,9 @@ class StatedObjectiveNoiseTests(unittest.TestCase):
                     self.assertEqual(stated.x, plain.x)
                     self.assertEqual(stated.value, plain.value)
                     self.assertEqual(stated.iterations, plain.iterations)
-                    self.assertEqual(stated.evaluations, plain.evaluations)
+                    # A run that has not converged also measures its unknowns.
+                    extra = plain.evaluations - stated.evaluations
+                    self.assertIn(extra, range(9))
                     distance = math.hypot(
                         stated.x[0] - _CENTRE[0], stated.x[1] - _CENTRE[1]
                     )

@@ -188,6 +188,12 @@ QUESTIONS: dict[str, Question] = {
         inference.fit_linear_mixed_model(rows(s), Y, [inference.random_effect(GROUPS)]),
         s,
     ),
+    "generalized mixed model": lambda s: slopes(
+        inference.fit_generalized_linear_mixed_model(
+            [(1.0, s * a) for a in A], HITS, [inference.random_effect(GROUPS)]
+        ),
+        s,
+    ),
     "quantile, response": lambda s: [
         b / s
         for b in inference.fit_quantile_regression(

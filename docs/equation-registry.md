@@ -2466,6 +2466,10 @@ contraction `t=+-1/2`, followed by shrinkage toward the best vertex.
   simplex around the best point: convergence is reported only when the
   restart reproduces the value to the tolerance and the point to its square
   root, after at most three restarts.
+- Units: the spread of the values is compared with `tol max(e, |f|)`, `e` the largest
+  value on the first simplex and at most one. If an unknown starts below `2^-10`, but
+  not at zero, and ends there, simplices with edges relative to the unknowns confirm
+  the point once more.
 - Meaning: derivative-free minimization for noisy or non-smooth objectives.
 - Code: `numerics.optimize.minimize_nelder_mead`.
 - Source: [REF-NELDER-MEAD-1965].
@@ -12860,16 +12864,112 @@ For `0 < S < 1` the solver minimises `2^k f` with the integer `k` that gives
 - Code: `numerics.optimize._objective_unit.ObjectiveUnit`.
 - Source: [REF-DENNIS-SCHNABEL-1996, Section 7.2].
 
+### EQ-OPT-UNIT-002 — Units of the unknowns of an optimizer
+
+`x_i = 2^{k_i} z_i` with `1 <= 2^{-k_i} max(|x_i|, t_i) < 2`, where `t_i` is the typical
+size of `x_i` (`|x0_i|`, or one for a start at zero). A run that meets its gradient test
+is accepted only if `max_i |g_i| max(|x_i|, t_i) / max(|f|, 1) <=
+max(eps^(1/3), 1024 tol)`.
+
+- Domain: finite, nonzero sizes; `f` in the unit of [EQ-OPT-UNIT-001].
+- Meaning: the left side is the relative gradient of Dennis and Schnabel, which has no
+  unit. With `|g_i| <= tol` and sizes up to 1024 it is at most `1024 tol`, so the runs
+  of such problems do not change. A run that is refused goes on from its last point in
+  `z`, where `d f / d z_i = 2^{k_i} g_i`, with the same tolerance. The same is tried
+  after a run in which no step lowered `f`, if some `|k_i|` is ten or more. After three
+  changes of units a run that is still refused ends without convergence.
+- Unknowns in doubt: a small slope proves nothing for an unknown whose slope has not
+  settled. It has settled if its terms cancel at the end, `|sum t_j| <= 1e-3 max |t_j|`,
+  as those of a Lagrangian do, or if `|g_i(x)| <= 1e-3 |g_i(x_0)|` and
+  `|g_i(x_0) (x_i - x_{0,i})| >= 1e-3 |f(x_0) - f(x)|`. The slope of an unknown of `1e9`
+  that starts at zero, or at one, is small from the start, and does not fall. It can
+  fall because another unknown has moved. The second condition then says that the
+  unknown itself had no share in the decrease.
+- Distant places: for such an unknown the objective is evaluated at
+  `x - 10^p 2^{k_i} sign(g_i) e_i`, `p = 1, 3, ..., 15`, for one such unknown after the
+  other (to both sides where the slope is zero), until it rises by more than
+  `v = max(1e3 eps |f|, min(eps^(1/3) max(|f|, min(1, E)), 1e-3 E))`. Here `E` is the
+  change of the objective in the run, or its size if it has not changed visibly. A
+  decrease above `v` says that the unit is larger, and the run goes on from the lowest
+  place. The second term counts next to a constant in the objective, and the first one
+  stands for rounding errors. If the first of these moves changes `f` by more than ten
+  times what the slope says, the function has a shape at this distance, and nothing is
+  changed. A unit `2^{k_i}` below that of the caller can itself be wrong, so that the
+  distances `10^p` with `p = -9, -7, ..., 3` in the caller's unit follow if `f` stays
+  flat. More than 64 unknowns are moved together along the scaled gradient.
+- A minimum before the place at which `f` rises: for a convex function it is lower by at
+  most `a = |g_i| d`, with the distance `d` of the rise. If `a` is above `v`, and above
+  the `10 tol min(1, |f|)` that the tolerance permits over ten units, up to eight values
+  between are taken. The parabola through `f(x)`, the slope and the value at `d`, higher
+  by `r`, is lowest at `d a / (2 (a + r))`; the interval gets smaller until a value is
+  visibly lower, or until `a` is not visible.
+- Slopes from differences: one of zero can come from steps that are too short. The
+  difference over ten units on both sides takes its place, if `f` rises on one side and
+  falls on the other, and has fallen by less than half of this after one unit.
+- Common unit: a trust region and a proximal step belong to a norm of `x`. There all
+  `k_i` are equal, unless the sizes of up to 64 unknowns of a trust region were measured
+  ([EQ-OPT-UNIT-004]). For `h(z) = g(u z)` the proximal map is
+  `prox_{t h}(z) = prox_{u^2 t g}(u z) / u`.
+- Constrained problems: the residual of the Karush-Kuhn-Tucker conditions is formed with
+  the sizes as the scales of the unknowns ([EQ-OPT-NLP-001]); a problem that states
+  scales of its own is not touched. The sparse interior-point method and the methods on
+  manifolds with the metric of the space around them end without convergence in place of
+  a change of units. On manifolds the entries in doubt that a retraction moves along a
+  line are looked at.
+- Cost: nothing for an unknown that has settled, and one value for most others.
+- Limit: a slope can fall by `1e-3` because of other unknowns although the unknown
+  itself has moved by a visible part. It then counts as settled.
+- Code: `numerics.optimize._variable_unit`, `numerics.optimize.constrained._sizes`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Sections 7.1 and 7.2] for the scaling and the
+  relative gradient; the acceptance bound, the change of units and the distant places
+  are derived here.
+
+### EQ-OPT-UNIT-004 — Size of an unknown from the objective
+
+`s_i = l / sqrt(c)` with `c = |f(x + l e_i) - f(x)| / F` and `0.01 <= c <= 100`;
+`F = min(E, max(|f(x)|, 1))` with `E = |f(x0) - f(x)|`, or `E = max(|f(x)|, |f(x0)|)`
+where this change is not visible.
+
+- Domain: up to 64 unknowns. The length `l` begins with the larger of `|x_i|` and
+  `|x_{0,i}|`, with one for a start at zero. It is divided by `sqrt(c)`, and by at most
+  `1e4`, until `c` lies between the limits; it grows by `1000` while no change is seen.
+  After twelve values on each side an unknown counts as one that changes nothing, and
+  keeps its size.
+- Meaning: for a parabola `s_i` is the length over which `f` changes by `F`, so that in
+  the units `s_i` all second derivatives are `2 F`. A constant in `f` does not count.
+  From a start far away `f` can fall by twenty orders. This change belongs to lengths as
+  large as the way, so that `F` is no larger than the last value, or one.
+- Constrained problems: the Lagrangian with the multipliers of the last point takes the
+  place of `f`, and `c` is the largest of its change and of the changes
+  `|Delta c_j| / C_j` with `C_j = max(|c_j(x)|, |c_j(x_0)|)`. The Lagrangian of a linear
+  program is flat, and its slope is a rounding error; there the constraints say how far
+  an unknown can go. Only the unknowns in doubt of [EQ-OPT-UNIT-002] and those that
+  start at zero are measured. If a run is refused with the sizes of the start, those
+  with `|x_i| < |x_{0,i}|` are measured too, and it is judged again. A run that
+  converged goes on if `|r_i| s_i / F` is not small for the slope `r_i` of the
+  Lagrangian by a measured unknown: a constant in the objective does not count.
+- Limit: the lengths depend on the point, and are only used as units. They change the
+  path of a run, and not what it accepts.
+- Code: `numerics.optimize._variable_unit.felt_sizes`,
+  `numerics.optimize.constrained._sizes.sizes_at_the_end`,
+  `numerics.optimize.constrained._sizes.hidden_by_unknown_sizes`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Section 7.1] for scaling by typical sizes; the
+  measurement is derived here.
+
 ### EQ-OPT-BFGS-002 — Initial inverse-Hessian scaling and stopping rules
 
 Before the first update `H_0 = (s'y / y'y) I`. Stop when `||g||_2 <= tol` in
 the unit of [EQ-OPT-UNIT-001], or when `max_i |s_i| / max(|x_i|, typ_i) <=
 eps^(2/3)`, or when a line search fails with predicted decrease
-`-g'p/2 <= 16 eps |f|`; a finite-difference gradient also stops at
+`-g'p/2 <= 16 eps |f|`. The last two ends count only if the relative gradient of
+[EQ-OPT-UNIT-002] is at most `eps^(1/3)`: the model behind `p` can be wrong by any
+factor after a few steps. A finite-difference gradient also stops at
 `||g|| <= ||(eps |f| / h_i)_i||` when that resolution exceeds `tol`, unless a
 displacement larger than `h_i` lowers `f` with a relative slope above
-`eps^(1/3)`; that point is refused. Any other line-search failure, and the
-iteration limit, are reported as not converged.
+`eps^(1/3)`. The run then goes on in other units of the unknowns
+([EQ-OPT-UNIT-002]), as after any other line-search failure for unknowns whose
+size is far from one. If this does not help, and at the iteration limit, the
+run is reported as not converged.
 
 - Domain: smooth objectives; an additive constant in `f` enters only through
   the unit and the two floating-point resolution limits.
@@ -12888,6 +12988,12 @@ in `z` with gradient `(dF/dx)(dx/dz)`.
   width (or of `max(1, |bound|)`) because `dx/dz = 0` there.
 - Meaning: unconstrained minimization whose every evaluation lies in the box;
   a minimum on a bound is a stationary point in `z`.
+- Bounds far apart: with two bounds `dx/dz` is about `(u - l) / 2`. If this is a million
+  times the size of `x`, no gradient by `z` is small, and `z` near `-pi/2` has no digits
+  left for `x`. If `minimize_bfgs` has not converged, it goes on without those of two
+  bounds that are more than 1024 sizes ([EQ-OPT-UNIT-004]) from the last point. The
+  other maps do not depend on the width. Outside of all bounds the objective still has
+  no value (derived here, ADR-0696).
 - Code: `numerics.optimize.BoxTransform`, `numerics.optimize.minimize_bfgs`,
   `numerics.optimize.minimize_nelder_mead`, `numerics.optimize.multi_start`.
 - Source: [REF-JAMES-ROOS-1975].
@@ -25908,6 +26014,7 @@ discrepancy rule uses the expected whitened noise norm `delta = sqrt(m)`.
 
 - Domain: iterates of EQ-OPT-PROX-008.
 - Meaning: `p` lies in `partial f(x+) + K'y+` and `d` in `partial g*(y+) - K x+`, so both vanish exactly at a saddle point. No primal-dual gap is reported.
+- Stop: `||p|| <= sqrt(n) abs min(1, P) + rel max(||(x - x+)/tau||, ||K'y+||)`, where `P` is the largest value so far of the maximum and of `L ||y||`, and the same for `d`. Without `P` the absolute part accepted every point of a problem whose objective is `1e-8`. If `eps |x| / tau` is above the tolerance, the steps round to nothing. The point has then to be a fixed point of `prox_{t f}(x - t K'y)` for `t = 1e4 tau` to `1e16 tau` as well, up to the rounding errors of `x` and `t K'y` (derived here).
 - Code: `numerics.optimize.convex.proximal.PDHGResult`.
 - Source: [REF-CHAMBOLLE-POCK-2011].
 
@@ -25922,10 +26029,11 @@ discrepancy rule uses the expected whitened noise norm `delta = sqrt(m)`.
 
 ### EQ-OPT-PROX-011 — ADMM residuals, stopping and penalty adaptation
 
-`r = L x+ - z+`, `s = rho L'(z+ - z)`; stop when `||r|| <= sqrt(m) abs + rel max(||L x||, ||z||)` and `||s|| <= sqrt(n) abs + rel ||rho L'u||`; residual balancing multiplies/divides `rho` by a factor and rescales `u` so that `rho u` is preserved.
+`r = L x+ - z+`, `s = rho L'(z+ - z)`; stop when `||r|| <= sqrt(m) abs min(1, R) + rel max(||L x||, ||z||)` and `||s|| <= sqrt(n) abs min(1, S) + rel ||rho L'u||`; residual balancing multiplies/divides `rho` by a factor and rescales `u` so that `rho u` is preserved.
 
 - Domain: iterates of EQ-OPT-PROX-010.
 - Meaning: primal feasibility and dual feasibility measures. Adaptation is capped (`max_rho_updates`) so that `rho` is eventually fixed.
+- Units: `R` is the largest value so far of `||L x||`, `||z||` and `||x|| ||L'u|| / ||u||`, and `S` that of `||rho L'u||` and `||s||`. In a problem whose numbers are far below one the absolute tolerance is one in these units (derived here). The last term of `R` stands for the terms of `L x`, which can cancel.
 - Code: `numerics.optimize.convex.proximal.ADMMResult`.
 - Source: [REF-BOYD-ETAL-2011].
 
@@ -26717,7 +26825,7 @@ tridiagonal solves (`HeatSolveCounts`).
 `rho_k = (f(x_k) - f(x_k + p_k)) / (m_k(0) - m_k(p_k))`; the step is taken iff `rho_k > eta` (`0 <= eta < 1/4`); `Delta_(k+1) = ||p_k|| / 4` if `rho_k < 1/4`; `Delta_(k+1) = min(2 Delta_k, Delta_max)` if `rho_k > 3/4` and `||p_k|| = Delta_k`; otherwise `Delta_(k+1) = Delta_k`.
 
 - Domain: smooth `f`; predicted reduction positive.
-- Meaning: Nocedal-Wright Algorithm 4.1. A trial with a non-finite objective is a rejected step and shrinks the radius like `rho < 1/4`; the value is never clipped. When the predicted reduction is below `16 eps |f|` the ratio is not resolvable in floating point: the step is then taken iff `f` did not increase by more than that floor and the radius is kept (`rho` recorded as `nan`). With a gradient tolerance below what the objective can resolve the run ends with `"radius_collapse"`, not `"gradient"`.
+- Meaning: Nocedal-Wright Algorithm 4.1. A trial with a non-finite objective is a rejected step and shrinks the radius like `rho < 1/4`; the value is never clipped. When the predicted reduction is below `16 eps |f|` the ratio is not resolvable in floating point: the step is then taken iff `f` did not increase by more than that floor and the radius is kept (`rho` recorded as `nan`). A step that rounds to nothing ends the run. With a gradient tolerance below what the objective can resolve the run ends with `"radius_collapse"`, not `"gradient"`.
 - Code: `numerics.optimize.unconstrained.trust_region.trust_region_newton_cg`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
 
@@ -44084,7 +44192,7 @@ At `(x, lambda, nu)` the subproblem is `min_p grad f' p + 1/2 p'Bp` subject to `
 
 ### EQ-OPT-SQP-002 — Powell-damped BFGS approximation of the Hessian of the Lagrangian and convexification
 
-After an accepted step `s = x_+ - x` with new multipliers `(lambda_+, nu_+)` let `y = grad f(x_+) - grad f(x) + (Jc(x_+) - Jc(x))'lambda_+ + (Jg(x_+) - Jg(x))'nu_+` (the gradient of the Lagrangian at both points, the SAME multipliers). With `B` symmetric positive definite, `theta = 1` if `s'y >= 0.2 s'Bs` and `theta = 0.8 s'Bs / (s'Bs - s'y)` otherwise, `r = theta y + (1 - theta) B s`, the update is `B_+ = B - B s s'B / s'Bs + r r' / s'r`. In both cases `s'r >= 0.2 s'Bs > 0` (for `theta < 1`: `s'r = s'Bs + theta (s'y - s'Bs) = 0.2 s'Bs`), so in exact arithmetic `B_+` is positive definite and `B_+ s = r`; in floating point a guard tests positive definiteness after each update and resets a failing matrix to the identity (`bfgs_guard_resets`). The first update replaces `B = I` by `(r's / s's) I`. For the exact option the Hessian `W = grad^2 f + sum lambda_i grad^2 c_i + sum nu_i grad^2 g_i` is used; if its smallest eigenvalue is below `-1e-9 max(1, ||W||_max)` the subproblem uses `W + tau I` with `tau = -lambda_min + 1e-3 max(1, ||W||_max)`, and `tau` is recorded.
+After an accepted step `s = x_+ - x` with new multipliers `(lambda_+, nu_+)` let `y = grad f(x_+) - grad f(x) + (Jc(x_+) - Jc(x))'lambda_+ + (Jg(x_+) - Jg(x))'nu_+` (the gradient of the Lagrangian at both points, the SAME multipliers). With `B` symmetric positive definite, `theta = 1` if `s'y >= 0.2 s'Bs` and `theta = 0.8 s'Bs / (s'Bs - s'y)` otherwise, `r = theta y + (1 - theta) B s`, the update is `B_+ = B - B s s'B / s'Bs + r r' / s'r`. In both cases `s'r >= 0.2 s'Bs > 0` (for `theta < 1`: `s'r = s'Bs + theta (s'y - s'Bs) = 0.2 s'Bs`), so in exact arithmetic `B_+` is positive definite and `B_+ s = r`; in floating point a guard tests positive definiteness after each update and resets a failing matrix to the identity (`bfgs_guard_resets`). A failed line search resets `B` once to `max(1, max_i |grad_i f|) I`, whose step without constraints is no longer than one in every coordinate; from a start far away that of the identity can be too long by twenty orders. The first update replaces the multiple of `I` by `(r's / s's) I`. For the exact option the Hessian `W = grad^2 f + sum lambda_i grad^2 c_i + sum nu_i grad^2 g_i` is used; if its smallest eigenvalue is below `-1e-9 max(1, ||W||_max)` the subproblem uses `W + tau I` with `tau = -lambda_min + 1e-3 max(1, ||W||_max)`, and `tau` is recorded.
 
 - Domain: `s'Bs > 0` and `s'r > 0` (otherwise the update is skipped and counted). `W + tau I` is NOT the exact Hessian: the shift is part of the result (`hessian_shifts`, `max_hessian_shift`), and the status message of a converged run says that a convexified Hessian was used. The criterion is the positive semidefiniteness of the whole matrix `W` (the subproblem solver requires it), not of its reduced matrix on the null space of the active rows, so a shift can be applied where the reduced matrix is positive definite.
 - Meaning: for MI-25 `grad_x L = (2 (x - 2) + 2 nu x, 2 y + 2 nu y)`, so along any step `y = (2 + 2 nu_+) s` and `B` converges to `4` in the explored direction (`2 I + 2 nu I = 4 I` at `nu = 1`); with the multiplier sign reversed it would be `(2 - 2 nu_+) s`, near zero.

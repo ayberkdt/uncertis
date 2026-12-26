@@ -91,8 +91,8 @@ print(tuple(round(v, 4) for v in simplex.x), simplex.converged, simplex.evaluati
 ```
 
 ```text
-(1.0, 1.0) True 99
-(1.0, 1.0) True 234
+(1.0, 1.0) True 102
+(1.0, 1.0) True 237
 (1.0, 1.0) True 286
 ```
 

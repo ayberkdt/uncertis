@@ -25586,6 +25586,20 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-OPT-BFGS-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.optimize.unconstrained.bfgs.minimize_bfgs",
+            "via": "numerics.optimize._variable_unit.felt_sizes"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-UNIT-004",
+        "relation": "uses_result"
+      }
+    ],
     "EQ-OPT-BFGS-002": [
       {
         "certain": true,
@@ -25594,9 +25608,58 @@
           "formula"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-OPT-UNIT-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.optimize.unconstrained.bfgs.minimize_bfgs",
+            "via": "numerics.optimize._variable_unit.felt_sizes"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-UNIT-004",
+        "relation": "uses_result"
+      }
+    ],
+    "EQ-OPT-BOX-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.optimize.unconstrained.bfgs.minimize_bfgs",
+            "via": "numerics.optimize._variable_unit.felt_sizes"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-UNIT-004",
+        "register": [
+          "Bounds far apart"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-OPT-BOX-002": [
+      {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "numerics.optimize.unconstrained.box_projected.minimize_box_projected",
+            "via": "numerics.optimize.unconstrained.box_projected.minimize_box_projected.<locals>.attempt"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-LBFGS-001",
+        "relation": "uses_result"
+      },
       {
         "certain": true,
         "equation": "EQ-OPT-PROX-007",
@@ -25821,30 +25884,11 @@
     "EQ-OPT-NLP-003": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.optimize.constrained.interior_point.minimize_interior_point",
-            "via": "numerics.optimize.constrained.interior_point._corrected_step"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-OPT-NLP-002",
         "register": [
           "formula"
         ],
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.optimize.constrained.interior_point.minimize_interior_point",
-            "via": "numerics.optimize.constrained.interior_point._linear_certificate"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-OPT-NLP-004",
-        "relation": "uses_result"
+        "relation": "registry_reference"
       }
     ],
     "EQ-OPT-OLM-001": [
@@ -26108,32 +26152,6 @@
           "Domain"
         ],
         "relation": "registry_reference"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.optimize.constrained.sqp.minimize_sqp",
-            "via": "numerics.optimize.constrained.sqp._bfgs_update"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-OPT-SQP-002",
-        "relation": "uses_result"
-      }
-    ],
-    "EQ-OPT-SQP-003": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.optimize.constrained.sqp.minimize_sqp",
-            "via": "numerics.optimize.constrained.sqp._bfgs_update"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-OPT-SQP-002",
-        "relation": "uses_result"
       }
     ],
     "EQ-OPT-TR-001": [
@@ -26146,47 +26164,50 @@
         "relation": "registry_mention"
       }
     ],
-    "EQ-OPT-TR-003": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.optimize.unconstrained.trust_region.trust_region_newton_cg",
-            "via": "numerics.optimize.unconstrained.trust_region.steihaug_cg"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-OPT-TR-004",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-OPT-TR-004": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.optimize.unconstrained.trust_region.steihaug_cg",
-            "via": "numerics.optimize.unconstrained.trust_region.steihaug_cg.<locals>.finish"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-OPT-TR-001",
         "register": [
           "formula"
         ],
-        "relation": "uses_result"
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-OPT-UNIT-002": [
+      {
+        "certain": false,
+        "equation": "EQ-OPT-NLP-001",
+        "register": [
+          "Constrained problems"
+        ],
+        "relation": "registry_mention"
       },
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.optimize.unconstrained.trust_region.steihaug_cg",
-            "via": "numerics.optimize.unconstrained.trust_region._boundary_tau"
-          }
+        "equation": "EQ-OPT-UNIT-001",
+        "register": [
+          "Domain"
         ],
-        "code_witnesses": 1,
-        "equation": "EQ-OPT-TR-002",
-        "relation": "uses_result"
+        "relation": "registry_reference"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-OPT-UNIT-004",
+        "register": [
+          "Common unit"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-OPT-UNIT-004": [
+      {
+        "certain": false,
+        "equation": "EQ-OPT-UNIT-002",
+        "register": [
+          "Constrained problems"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-OPT-VR-002": [
@@ -26197,6 +26218,20 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-OPT-WOLFE-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.optimize.unconstrained.bfgs.minimize_bfgs",
+            "via": "numerics.optimize._variable_unit.felt_sizes"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-UNIT-004",
+        "relation": "uses_result"
       }
     ],
     "EQ-OT-LP-001": [

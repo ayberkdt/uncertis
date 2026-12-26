@@ -1075,8 +1075,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0479_bfgs_relative_gradient_gate_off",
         path="uncertis/numerics/optimize/unconstrained/bfgs.py",
-        old="            if relative_gradient > _RELATIVE_GRADIENT_TOLERANCE:\n",
-        new="            if relative_gradient > math.inf:\n",
+        old="            if relative > _RELATIVE_GRADIENT_TOLERANCE:\n",
+        new="            if relative > math.inf:\n",
         tests=("test_assurance_unbounded_objectives",),
         origin="defect 4 of ADR-0479",
         meaning=(
@@ -19468,6 +19468,267 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="size_of_the_unknowns_ignored",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="    return relative > max(_RELATIVE_GRADIENT, _ORDINARY * tolerance)\n",
+        new="    return relative > math.inf\n",
+        tests=(
+            "test_units_of_the_unknowns.UnitsOfTheUnknownsTests.test_the_same_minimum",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A gradient that is small because of a large unknown is accepted.",
+    ),
+    Mutant(
+        name="stalled_runs_are_given_up",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="        if not (hidden or (attempt.stalled and apart >= 10)):\n",
+        new="        if not hidden:\n",
+        tests=(
+            "test_units_of_the_unknowns.UnitsOfTheUnknownsTests.test_the_same_minimum",
+            "test_units_of_the_unknowns.MixedUnitsTests.test_converged_runs_are_at_the_minimum",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "A run whose steps are lost next to a large unknown is not tried in other "
+            "units."
+        ),
+    ),
+    Mutant(
+        name="a_flat_start_is_a_minimum",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old=(
+            "    return (place, best, felt) if first - best > visible else (x, first, "
+            "felt)\n"
+        ),
+        new="    return x, first, felt\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_a_start_at_zero",
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_a_proximal_step_from_zero",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A start at zero with a slope of 1e-9 is accepted as the minimum.",
+    ),
+    Mutant(
+        name="a_function_that_falls_for_ever",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="    size = max(abs(now), min(1.0, energy))\n",
+        new="    size = abs(now)\n",
+        tests=("test_units_of_the_unknowns.LowerPlaceTests.test_errors_next_to_zero",),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "A misfit that falls to zero at infinity is followed to a slope of 1e5."
+        ),
+    ),
+    Mutant(
+        name="sizes_are_not_measured",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old=(
+            "        if (hidden or attempt.stalled) and value is not None and "
+            "checked:\n            felt = felt_sizes(value, start, point, "
+            "attempt.gradient)\n"
+        ),
+        new=(
+            "        if (hidden or attempt.stalled) and value is not None and "
+            "checked:\n            felt = ()\n"
+        ),
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_a_start_at_zero",
+            "test_units_of_the_unknowns.MixedUnitsTests.test_converged_runs_are_at_the_minimum",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "The size of an unknown is guessed from the place that the run reached."
+        ),
+    ),
+    Mutant(
+        name="the_constant_is_the_size",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old=(
+            "    return change if _VISIBLE * size < change < math.inf else size or "
+            "1.0\n"
+        ),
+        new="    return size or 1.0\n",
+        tests=(
+            "test_lbfgs_box.LBFGSReviewRegressionTests.test_resolution_and_line_search_labels_are_pinned",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A large constant in the objective makes all unknowns seem large.",
+    ),
+    Mutant(
+        name="sizes_of_the_start_for_ever",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old=(
+            "        return self.outer((1.0,) * len(given)) if self.chosen else given\n"
+        ),
+        new="        return given\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_converged_runs_are_at_the_minimum",
+            "test_objective_unit.DifferenceStepTests.test_a_start_with_a_slope_is_not_a_minimum",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A run in other units is judged with the sizes of the start.",
+    ),
+    Mutant(
+        name="radius_of_a_thousand",
+        path="uncertis/numerics/optimize/unconstrained/trust_region.py",
+        old="_LARGEST_RADIUS = 1e10\n",
+        new="_LARGEST_RADIUS = 1e3\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_a_start_at_zero",
+            "test_units_of_the_unknowns.MixedUnitsTests.test_converged_runs_are_at_the_minimum",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A trust region needs all its attempts to reach an unknown of 1e6.",
+    ),
+    Mutant(
+        name="differences_longer_than_the_unknown",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old=(
+            "        coarse or message.startswith((_NO_DECREASE, _STILL_MOVING, "
+            "_UNSEEN)),\n"
+        ),
+        new="        message.startswith((_NO_DECREASE, _STILL_MOVING, _UNSEEN)),\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_differences_next_to_zero",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The gradient of an unknown of 1e-5 is formed with steps of 6e-6.",
+    ),
+    Mutant(
+        name="flat_lagrangian_of_a_program",
+        path="uncertis/numerics/optimize/constrained/_sizes.py",
+        old="        found = max(felt, abs(shift) / self.energy)\n",
+        new="        found = abs(shift) / self.energy\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_linear_and_quadratic_programs",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "Rounding errors in the flat Lagrangian of a linear program are taken for "
+            "a slope."
+        ),
+    ),
+    Mutant(
+        name="a_sparse_start_at_zero",
+        path="uncertis/numerics/optimize/constrained/interior_point_sparse.py",
+        old=(
+            "            above.union(first.unsettled(state.x, unit.physical(state.f), "
+            "outer))\n"
+        ),
+        new=(
+            "            above.union(j for j in range(0) if first.unsettled(state.x, "
+            "unit.physical(state.f), outer))\n"
+        ),
+        tests=(
+            "test_units_of_the_unknowns.UnitsOfTheUnknownsTests.test_methods_without_units_say_so",
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_of_one",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The sparse solver accepts its start at zero for unknowns of 1e9.",
+    ),
+    Mutant(
+        name="a_free_start_at_zero_on_a_manifold",
+        path="uncertis/numerics/optimize/manifold/first_order.py",
+        old=(
+            "    way = tuple(-slope if i in doubt else 0.0 for i, slope in "
+            "enumerate(g))\n"
+        ),
+        new="    way = tuple(0.0 * slope * len(doubt) for slope in g)\n",
+        tests=(
+            "test_units_of_the_unknowns.UnitsOfTheUnknownsTests.test_methods_without_units_say_so",
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_of_one",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "Descent in a linear space accepts its start at zero for unknowns of 1e9."
+        ),
+    ),
+    Mutant(
+        name="a_constrained_start_at_zero",
+        path="uncertis/numerics/optimize/constrained/_sizes.py",
+        old=(
+            "        sizes[i] = max(abs(x[i]), felt_size(change, x, i, 1.0, "
+            "start[i]))\n"
+        ),
+        new="        sizes[i] = max(abs(x[i]), size_of(start[i]))\n",
+        tests=("test_units_of_the_unknowns.MixedUnitsTests.test_constrained_solvers",),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "An unknown that starts at zero has the size one in a constrained problem."
+        ),
+    ),
+    Mutant(
+        name="another_minimum_is_a_unit",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="        if shaped:\n            break\n",
+        new="        if shaped and not shaped:\n            break\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_another_minimum_far_away_changes_nothing",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A lower minimum far away is taken for a sign of a larger unit.",
+    ),
+    Mutant(
+        name="one_unit_for_a_trust_region",
+        path="uncertis/numerics/optimize/unconstrained/trust_region.py",
+        old="        separable=True,\n",
+        new="        separable=False,\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_a_start_at_zero",
+            "test_units_of_the_unknowns.MixedUnitsTests.test_converged_runs_are_at_the_minimum",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "Unknowns of very different sizes share one unit, and the run ends early."
+        ),
+    ),
+    Mutant(
+        name="simplex_edges_of_a_tenth",
+        path="uncertis/numerics/optimize/unconstrained/nelder_mead.py",
+        old="                if any(small) and not own:\n",
+        new="                if any(small) and own:\n",
+        tests=("test_units_of_the_unknowns.StartsWithoutASizeTests.test_a_simplex",),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "A small unknown is confirmed by a simplex that is much larger than it."
+        ),
+    ),
+    Mutant(
+        name="proximal_step_without_its_square",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old="            lambda z, t: units.inner(prox(units.outer(z), t * u * u)),\n",
+        new="            lambda z, t: units.inner(prox(units.outer(z), t * u)),\n",
+        tests=(
+            "test_units_of_the_unknowns.UnitsOfTheUnknownsTests.test_the_same_minimum",
+            "test_units_of_the_unknowns.UnitsOfTheUnknownsTests.test_a_penalty",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The proximal parameter is not changed with the square of the unit.",
+    ),
+    Mutant(
+        name="bound_multiplier_in_the_wrong_unit",
+        path="uncertis/numerics/optimize/constrained/sqp.py",
+        old="        tuple(v / s for v, s in zip(given, scales, strict=True))\n",
+        new="        tuple(v for v, s in zip(given, scales, strict=True))\n",
+        tests=(
+            "test_units_of_the_unknowns.UnitsOfTheUnknownsTests.test_a_bound_and_its_multiplier",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The multiplier of a bound stays in the units of the run.",
+    ),
+    Mutant(
+        name="box_with_a_length_of_one",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old="    transform = None if box is None else box.in_units(units)\n",
+        new="    transform = box\n",
+        tests=("test_units_of_the_unknowns.MixedUnitsTests.test_a_bound_on_one_side",),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "The transformation of bounds keeps its length of one next to large "
+            "unknowns."
+        ),
+    ),
+    Mutant(
         name="residuals_that_count_as_zero",
         path="uncertis/stats/inference/regression/quantile.py",
         old="    tolerance = 1e-10 * max(abs(y) for y in response)\n",
@@ -19529,6 +19790,365 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
             "The sensitivities of a latent force are returned in the units of the "
             "search."
         ),
+    ),
+    Mutant(
+        name="a_slope_that_has_not_fallen",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="            fell = begun != 0.0 and now <= _SETTLED * abs(begun)\n",
+        new="            fell = begun != 0.0\n",
+        tests=(
+            "test_units_of_the_unknowns.RunSlopesTests.test_each_reason",
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_of_one",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A slope that is as small as at the start counts as settled.",
+    ),
+    Mutant(
+        name="slopes_that_other_unknowns_move",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="            if not fell or share < _SETTLED * change:\n",
+        new="            if not fell:\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_slope_that_falls_because_of_another_unknown",
+            "test_units_of_the_unknowns.RunSlopesTests.test_each_reason",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="An unknown without a share in the decrease counts as settled.",
+    ),
+    Mutant(
+        name="terms_that_cancel_say_nothing",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="            if largest > 0.0 and now <= _SETTLED * largest:\n",
+        new="            if largest < 0.0 and now <= _SETTLED * largest:\n",
+        tests=("test_units_of_the_unknowns.RunSlopesTests.test_each_reason",),
+        origin="negative control of ADR-0696",
+        meaning="Every unknown of a problem with constraints is in doubt.",
+    ),
+    Mutant(
+        name="no_place_before_the_rise",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="    for _ in range(8):\n        drop = rate * long\n",
+        new="    for _ in range(0):\n        drop = rate * long\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_minimum_within_ten_units",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A minimum between the end and the first distant place is not seen.",
+    ),
+    Mutant(
+        name="one_parabola_before_the_rise",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="    for _ in range(8):\n        drop = rate * long\n",
+        new="    for _ in range(1):\n        drop = rate * long\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_minimum_far_before_the_rise",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A parabola through a place far too high decides.",
+    ),
+    Mutant(
+        name="loose_tolerances_are_ignored",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="    limits = visible, max(visible, 10.0 * tolerance * min(1.0, size))\n",
+        new="    limits = visible, visible\n",
+        tests=(
+            "test_objective_unit.RestrictionTests.test_an_objective_of_size_one_or_more_is_not_rescaled",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A run goes on although the caller asked for a coarse answer.",
+    ),
+    Mutant(
+        name="differences_that_see_nothing",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="            slopes[i] = (up - down) / (20.0 * unit[i])\n",
+        new="            slopes[i] = 0.0 * (up - down) / (20.0 * unit[i])\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_differences_that_see_nothing",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A slope that the differences cannot see is taken as zero.",
+    ),
+    Mutant(
+        name="a_hill_is_a_slope",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="        if 0.0 <= near <= 0.5 * (here - min(up, down)):\n",
+        new="        if near < math.inf:\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_another_minimum_far_away_changes_nothing",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A difference across a hill is taken as a slope.",
+    ),
+    Mutant(
+        name="a_step_from_zero_is_a_size",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old=(
+            "    side, usual = math.copysign(1.0, slope), max(abs(x[index]), "
+            "size_of(start))\n"
+        ),
+        new="    side, usual = math.copysign(1.0, slope), size_of(x[index])\n",
+        tests=("test_units_of_the_unknowns.FeltSizeTests.test_a_small_step_from_zero",),
+        origin="negative control of ADR-0696",
+        meaning="An unknown that has moved by 1e-37 from zero gets this size.",
+    ),
+    Mutant(
+        name="sizes_from_the_foot_of_a_line",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="        if 0.01 <= found <= 100.0:\n",
+        new="        if 1e-4 <= found <= 100.0:\n",
+        tests=("test_units_of_the_unknowns.FeltSizeTests.test_a_line",),
+        origin="negative control of ADR-0696",
+        meaning="The size of an unknown on a slope is a hundred times too small.",
+    ),
+    Mutant(
+        name="constrained_starts_of_one",
+        path="uncertis/numerics/optimize/constrained/_sizes.py",
+        old=(
+            "    doubt = sorted(zeros.union(known.unsettled(), below if far else ()))\n"
+        ),
+        new="    doubt = sorted(zeros.union(below if far else ()))\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_of_one",
+            "test_units_of_the_unknowns.MixedUnitsTests.test_starts_far_below_the_size",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A constrained solver takes a start of one as a size.",
+    ),
+    Mutant(
+        name="a_constant_hides_the_slope",
+        path="uncertis/numerics/optimize/constrained/_sizes.py",
+        old="        return hides_the_gradient(far / end.energy, tolerance)\n",
+        new="        return hides_the_gradient(0.0 * far / end.energy, tolerance)\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_constant_in_the_objective",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="Next to a constant in the objective a slope looks small.",
+    ),
+    Mutant(
+        name="entries_of_a_manifold_move_together",
+        path="uncertis/numerics/optimize/manifold/first_order.py",
+        old="        for move in (ways if len(free) <= FEW else [free])\n",
+        new="        for move in (ways if len(free) <= 1 else [free])\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_one_unknown_starts_at_its_minimum",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="Entries of different sizes are moved by one common length.",
+    ),
+    Mutant(
+        name="a_mapping_that_rounds_to_nothing",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old="        usual_length(x) > 1.0 or 2.0**-52 * size > tolerance * step\n",
+        new="        usual_length(x) > 1.0\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsWithoutASizeTests.test_a_proximal_step_that_rounds_to_nothing",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A proximal step below the rounding errors counts as a fixed point.",
+    ),
+    Mutant(
+        name="absolute_primal_tolerance",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old=(
+            "            p_tol = math.sqrt(n) * atol * min(1.0, p_top) + rtol * "
+            "p_size\n"
+        ),
+        new="            p_tol = math.sqrt(n) * atol + rtol * p_size\n",
+        tests=(
+            "test_units_of_the_unknowns.SplittingMethodsTests.test_units_of_the_problem",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The absolute tolerance accepts every point of a small problem.",
+    ),
+    Mutant(
+        name="absolute_dual_tolerance",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old=(
+            "            d_tol = math.sqrt(m) * atol * min(1.0, d_top) + rtol * "
+            "d_size\n"
+        ),
+        new="            d_tol = math.sqrt(m) * atol + rtol * d_size\n",
+        tests=(
+            "test_units_of_the_unknowns.SplittingMethodsTests.test_small_values_of_the_operator",
+            "test_units_of_the_unknowns.SplittingMethodsTests.test_units_of_the_problem",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The same for the second residual.",
+    ),
+    Mutant(
+        name="absolute_tolerance_of_a_splitting",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old=(
+            "            eps_dual = math.sqrt(n) * atol * min(1.0, s_top) + rtol * "
+            "s_size\n"
+        ),
+        new="            eps_dual = math.sqrt(n) * atol + rtol * s_size\n",
+        tests=(
+            "test_units_of_the_unknowns.SplittingMethodsTests.test_units_of_the_problem",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The same for the alternating direction method.",
+    ),
+    Mutant(
+        name="absolute_feasibility_of_a_splitting",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old=(
+            "            eps_primal = math.sqrt(m) * atol * min(1.0, r_top) + rtol * "
+            "r_size\n"
+        ),
+        new="            eps_primal = math.sqrt(m) * atol + rtol * r_size\n",
+        tests=(
+            "test_units_of_the_unknowns.SplittingMethodsTests.test_small_values_of_the_operator",
+            "test_units_of_the_unknowns.SplittingMethodsTests.test_units_of_the_problem",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The same for its constraint.",
+    ),
+    Mutant(
+        name="a_primal_dual_step_that_rounds_to_nothing",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old="    if 2.0**-52 * largest <= tolerance * step:\n",
+        new="    if 2.0**-52 * largest <= math.inf:\n",
+        tests=(
+            "test_units_of_the_unknowns.SplittingMethodsTests.test_units_of_the_problem",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "A point counts as a fixed point because a step is below its rounding "
+            "errors."
+        ),
+    ),
+    Mutant(
+        name="terms_of_a_difference_cancel",
+        path="uncertis/numerics/optimize/convex/proximal.py",
+        old=(
+            "            r_top = max(r_top, r_size, _norm(x) * (back / u_size if "
+            "u_size else 0.0))\n"
+        ),
+        new="            r_top = max(r_top, r_size)\n",
+        tests=(
+            "test_proximal_sparse.TotalVariationTests.test_two_point_closed_form_both_methods",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "Where the terms of L x cancel, the tolerance is below the rounding errors."
+        ),
+    ),
+    Mutant(
+        name="an_end_at_rounding_without_a_small_gradient",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old=(
+            "        if message.startswith((\"gradient \", _RESOLUTION)) or message == "
+            "STALL_NOTE\n"
+        ),
+        new="        if message.startswith(\"gradient \") or message == STALL_NOTE\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_an_end_at_rounding",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "A model of a few steps predicts no decrease, and the point counts as the "
+            "minimum."
+        ),
+    ),
+    Mutant(
+        name="the_width_of_a_box_is_a_size",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old="        if near == sides and (again or near == box):\n",
+        new="        if not again:\n",
+        tests=("test_units_of_the_unknowns.BoundsFarApartTests.test_any_width",),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "With bounds of 1e7 around an unknown of one BFGS does not find the "
+            "minimum."
+        ),
+    ),
+    Mutant(
+        name="a_new_run_from_the_minimum",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old="        point, sides = start if again else found.x, near\n",
+        new="        point, sides = found.x, near\n",
+        tests=("test_units_of_the_unknowns.BoundsFarApartTests.test_mixed_units",),
+        origin="negative control of ADR-0696",
+        meaning="A new run that starts next to the minimum cannot confirm it.",
+    ),
+    Mutant(
+        name="a_far_bound_is_forgotten",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old="            function if sides is box else inside,\n",
+        new="            function,\n",
+        tests=(
+            "test_units_of_the_unknowns.BoundsFarApartTests.test_a_rough_objective_stays_in_the_box",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The objective is evaluated outside of the box.",
+    ),
+    Mutant(
+        name="the_rest_next_to_a_constant",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old=(
+            "    visible = max(_VISIBLE * size, min(_RELATIVE_GRADIENT * size, "
+            "_SETTLED * energy))\n"
+        ),
+        new="    visible = _RELATIVE_GRADIENT * size\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_small_way_next_to_a_constant",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "A hundredth of the way is left, and does not count next to a constant in "
+            "the objective."
+        ),
+    ),
+    Mutant(
+        name="units_from_the_whole_way",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="    return min(typical_change(now, before), max(abs(now), 1.0))\n",
+        new="    return typical_change(now, before)\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_far_away",
+        ),
+        origin="negative control of ADR-0696",
+        meaning=(
+            "The objective has fallen by twenty orders, and this change gives the "
+            "units."
+        ),
+    ),
+    Mutant(
+        name="constrained_sizes_of_a_far_start",
+        path="uncertis/numerics/optimize/constrained/_sizes.py",
+        old=(
+            "    doubt = sorted(zeros.union(known.unsettled(), below if far else ()))\n"
+        ),
+        new="    doubt = sorted(zeros.union(known.unsettled(), ()))\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_far_away",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A constrained solver keeps the size of a start far away.",
+    ),
+    Mutant(
+        name="sparse_sizes_of_a_far_start",
+        path="uncertis/numerics/optimize/constrained/interior_point_sparse.py",
+        old="            for sizes in (usual_sizes(start), (0.0,) * n)\n",
+        new="            for sizes in (usual_sizes(start), usual_sizes(start))\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_far_away",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The sparse method refuses a right end because the start was far away.",
+    ),
+    Mutant(
+        name="a_first_step_of_twenty_orders",
+        path="uncertis/numerics/optimize/constrained/sqp.py",
+        old="                b_mat = _identity(n, max(1.0, *map(abs, state.grad)))\n",
+        new="                b_mat = _identity(n)\n",
+        tests=(
+            "test_units_of_the_unknowns.StartsThatSayNothingTests.test_a_start_far_away",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="SQP does not leave a start far away.",
     ),
     Mutant(
         name="tensor_total_index_is_closed",

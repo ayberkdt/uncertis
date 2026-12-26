@@ -19,6 +19,9 @@ from uncertis.numerics.optimize.unconstrained.bounds import Bounds, BoxTransform
 _DIVERGENCE_FACTOR = 1.0 / _EPS
 _SMALLEST = 8.0 * _EPS  # relative size of a simplex without room for a step
 
+# Unknowns that start below this and stay there are looked at in their own size.
+_SMALL_START = 2.0**-10
+
 # A claimed convergence is confirmed by restarts from a fresh simplex; this is
 # the largest number of restarts before the claim is declared unconfirmed.
 _MAX_RESTARTS = 3
@@ -26,6 +29,8 @@ _MAX_RESTARTS = 3
 
 @_equation("EQ-OPT-BOX-001")
 @_equation("EQ-OPT-NM-001")
+@_equation("EQ-OPT-UNIT-001")
+@_equation("EQ-OPT-UNIT-002")
 @_source("REF-JAMES-ROOS-1975", where=None, relation="background")
 @_source("REF-NELDER-MEAD-1965", where=None, relation="background")
 @_source(
@@ -71,6 +76,12 @@ def minimize_nelder_mead(
     are made, all counted in ``max_evaluations``; the number of restarts is
     stated in the message.
 
+    Units. The value spread is compared with ``tolerance max(e, |f|)``, where ``e`` is
+    the largest value on the first simplex, at most one [EQ-OPT-UNIT-001]. If an unknown
+    starts below ``1/1024``, but not at zero, and ends there, the edges of ``0.1`` say
+    nothing about it. The claim is then confirmed once more by simplices with edges
+    relative to the unknowns themselves [EQ-OPT-UNIT-002].
+
     Args:
         function: Scalar objective; non-finite values are treated as ``+inf``.
         x0: Finite starting point.
@@ -87,7 +98,7 @@ def minimize_nelder_mead(
         ValueError: If ``x0`` is empty or outside the bounds.
 
     Equation:
-        [EQ-OPT-NM-001], [EQ-OPT-BOX-001].
+        [EQ-OPT-NM-001], [EQ-OPT-BOX-001], [EQ-OPT-UNIT-001], [EQ-OPT-UNIT-002].
 
     References:
         [REF-NELDER-MEAD-1965], [REF-NOCEDAL-WRIGHT-2006, Section 9.5],
@@ -138,17 +149,20 @@ def minimize_nelder_mead(
     scales = [max(1.0, abs(c)) for c in start]
     point_tolerance = math.sqrt(tolerance)
     iterations = 0
-    restarts = 0
+    restarts, limit = 0, _MAX_RESTARTS
     claimed: tuple[Vector, float] | None = None
     centre = start
+    own: Vector = ()  # sizes of the unknowns, once simplices follow them
+    unit: float | None = None
     while True:
-        point, value, used, status, message = _iterate(
+        point, value, used, status, message, unit = _iterate(
             f,
             counter,
-            _initial_simplex(centre, initial_step),
+            _initial_simplex(centre, initial_step, own),
             tolerance,
             max_evaluations,
             divergence_bound,
+            unit,
         )
         iterations += used
         if claimed is not None and status == "limit":
@@ -173,9 +187,22 @@ def minimize_nelder_mead(
                 abs(a - b) / max(abs(a), abs(b), scale)
                 for a, b, scale in zip(point, claimed[0], scales, strict=True)
             )
-            same_value = value_change <= tolerance * max(1.0, abs(claimed[1]))
+            same_value = value_change <= tolerance * max(unit, abs(claimed[1]))
             if same_value and displacement <= point_tolerance:
                 best = (point, value) if value < claimed[1] else claimed
+                small = [
+                    0.0 < abs(s) < _SMALL_START > abs(c)
+                    for s, c in zip(start, best[0], strict=True)
+                ]
+                if any(small) and not own:
+                    own = tuple(
+                        max(abs(s), abs(c)) or 1.0
+                        for s, c in zip(start, best[0], strict=True)
+                    )
+                    scales, unit = list(own), None
+                    claimed, centre = best, best[0]
+                    restarts, limit = restarts + 1, restarts + _MAX_RESTARTS
+                    continue
                 return OptimizationResult(
                     best[0],
                     best[1],
@@ -186,7 +213,7 @@ def minimize_nelder_mead(
                     f"simplex tolerance met, confirmed by {restarts} "
                     f"restart{'s' if restarts > 1 else ''}",
                 )
-            if restarts >= _MAX_RESTARTS:
+            if restarts >= limit:
                 best = (point, value) if value < claimed[1] else claimed
                 return OptimizationResult(
                     best[0],
@@ -206,19 +233,21 @@ def minimize_nelder_mead(
 
 @_equation("EQ-OPT-NM-001")
 @_source("REF-NELDER-MEAD-1965", where=None, relation="background")
-def _initial_simplex(centre: Vector, step: float) -> list[Vector]:
+def _initial_simplex(centre: Vector, step: float, sizes: Vector = ()) -> list[Vector]:
     """Return the axis-aligned starting simplex around ``centre``.
 
-    Vertex ``i`` moves coordinate ``i`` by ``step * max(1, |centre_i|)``.
+    Vertex ``i`` moves coordinate ``i`` by ``step * max(1, |centre_i|)``, or by ``step``
+    times a given size.
 
     References:
-        [EQ-OPT-NM-001], [REF-NELDER-MEAD-1965].
+        [EQ-OPT-NM-001], [EQ-OPT-UNIT-002], [REF-NELDER-MEAD-1965].
 
     """
     simplex = [tuple(centre)]
     for index in range(len(centre)):
         vertex = list(centre)
-        vertex[index] += step * max(1.0, abs(centre[index]))
+        size = sizes[index] if sizes else max(1.0, abs(centre[index]))
+        vertex[index] += step * size
         simplex.append(tuple(vertex))
     return simplex
 
@@ -256,19 +285,25 @@ def _iterate(
     tolerance: float,
     max_evaluations: int,
     divergence_bound: float,
-) -> tuple[Vector, float, int, str, str]:
+    unit: float | None,
+) -> tuple[Vector, float, int, str, str, float]:
     """Run the simplex iteration until tolerance, divergence or the limit.
 
     ``counter[0]`` is the running total of objective evaluations, shared by
-    all runs. Returns ``(point, value, iterations, status, message)`` where
-    ``status`` is ``"tolerance"``, ``"diverged"``, ``"failed"`` or ``"limit"``.
+    all runs. ``unit`` is the size of the objective below which its spread is not
+    compared any more, or ``None`` to take it from the values of this simplex. Returns
+    ``(point, value, iterations, status, message, unit)`` where ``status`` is
+    ``"tolerance"``, ``"diverged"``, ``"failed"`` or ``"limit"``.
 
     References:
-        [EQ-OPT-NM-001], [REF-NELDER-MEAD-1965].
+        [EQ-OPT-NM-001], [EQ-OPT-UNIT-001], [REF-NELDER-MEAD-1965].
 
     """
     size = len(simplex) - 1
     values = [f(vertex) for vertex in simplex]
+    if unit is None:
+        largest = max((abs(v) for v in values if math.isfinite(v)), default=0.0)
+        unit = min(1.0, largest) or 1.0
     iterations = 0
     while counter[0] < max_evaluations:
         order = sorted(range(size + 1), key=lambda i: values[i])
@@ -285,8 +320,9 @@ def _iterate(
                 "simplex diverged: a vertex is non-finite or has left the range "
                 f"{divergence_bound:.3g} in which the relative tests are "
                 "meaningful (the objective appears unbounded below)",
+                unit,
             )
-        near = abs(values[-1] - values[0]) <= tolerance * max(1.0, abs(values[0]))
+        near = abs(values[-1] - values[0]) <= tolerance * max(unit, abs(values[0]))
         if near or math.isinf(values[-1]):
             size_now = max(
                 norm(tuple(a - b for a, b in zip(v, simplex[0], strict=True)))
@@ -300,6 +336,7 @@ def _iterate(
                     iterations,
                     "tolerance",
                     "simplex tolerance met",
+                    unit,
                 )
             # Next to points without a value the values of a small simplex never agree.
             floor = math.sqrt(tolerance) if math.isinf(values[0]) else _SMALLEST
@@ -311,6 +348,7 @@ def _iterate(
                     "failed",
                     "the simplex shrank to one point, but not every vertex has a "
                     "finite value",
+                    unit,
                 )
         iterations += 1
         centroid = tuple(
@@ -365,4 +403,5 @@ def _iterate(
         iterations,
         "limit",
         "evaluation limit reached",
+        unit,
     )
