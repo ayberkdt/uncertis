@@ -41,6 +41,16 @@
     },
     "audit": "skipped"
   },
+  "looking-for-cracks": {
+    "guide": "fatigue-and-cracks",
+    "alt": "Probability of a failure against the number of inspections on a logarithmic scale: with a method that finds small cracks it falls much faster than with the naked eye",
+    "facts": {
+      "none": "15",
+      "device": "0.74",
+      "eye": "8"
+    },
+    "audit": "skipped"
+  },
   "mass-of-a-bracket": {
     "guide": "geometric-programs",
     "alt": "Mass of the lightest bracket against the allowed bending: a falling line that becomes flat where the strength decides",

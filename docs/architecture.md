@@ -41,7 +41,7 @@ cycles.
 | 2 | `stats.inference`, `stats.multivariate`, `uq`, `stats.processes`, `stats.information`, `stats.directional`, `dynamics.control`, `dynamics.stochastic`, `dynamics.operators`, `dynamics.reduction`, `dynamics.reachability`, `dynamics.symmetry` | optimal control; systems driven by noise; linear operators of nonlinear systems; models with few states; states that a system can reach; what a system conserves; laws of directions, rotations and poses; estimation, regression, survival, Bayesian computation, multivariate laws, stochastic processes, information measures, UQ vocabulary and verification |
 | 3 | `uq.monte_carlo`, `uq.modeling`, `stats.causal`, `stats.generative` | estimators and work accounting; **the central `ProbabilisticModel`**; causal graphs and effect estimation; normalizing flows and energy-based models |
 | 4 | `uq.propagation`, `inverse` | forward propagation; calibration (with model discrepancy) and posterior prediction |
-| 5 | `engineering.reliability`, `uq.sensitivity`, `uq.surrogates`, `uq.validation`, `measurement`, `measurement.design` | failure probability, sensitivity indices, emulators, validation evidence, physical measurement, experimental design |
+| 5 | `engineering.reliability`, `engineering.fatigue`, `uq.sensitivity`, `uq.surrogates`, `uq.validation`, `measurement`, `measurement.design` | failure probability, sensitivity indices, emulators, validation evidence, physical measurement, experimental design |
 | 6 | `engineering.risk`, `engineering.systems`, `engineering.cost`, `inverse.filtering`, `inverse.assimilation`, `stats.conformal` | risk measures, extremes, and decision analysis; exact system reliability on BDDs; life-cycle cost, cost-risk and schedule-risk analysis; sequential state estimation; conformal prediction |
 | 7 | `workflow`, `stats.timeseries`, `methodlab`, `engineering.aerospace` | `UQStudy`: every analysis on one model, one seed tree, one report; ARIMA models on the Kalman filter; estimator combinators, certification checks, and pre-specified simulation studies; propulsion and mission models with uncertainty |
 | 9 | `visualization` | optional themed figures (Matplotlib) |
@@ -54,7 +54,7 @@ cycles.
    (6)  engineering.risk · engineering.systems · engineering.cost
         inverse.filtering · inverse.assimilation · stats.conformal
          |
-   (5)  engineering.reliability · uq.sensitivity · uq.surrogates
+   (5)  engineering.reliability · engineering.fatigue · uq.sensitivity · uq.surrogates
         uq.validation · measurement · measurement.design
          |
    (4)  uq.propagation · inverse
@@ -156,6 +156,7 @@ Carlo, LHS, Halton, Sobol). See ADR-0014 and
 | `uq.propagation` | Design-based propagation, output distributions, proved bounds of probabilities, quantiles and means | Distribution implementations |
 | `inverse` | Observation/noise models, calibration problems, Kennedy-O'Hagan discrepancy, posterior prediction, networks of poses (`inverse.pose_graphs`) | Validation claims |
 | `engineering.reliability` | Limit states, FORM/SORM, multiple design points, IS, subset and line sampling, AK-MCS, AK-SS, systems | Generic probability foundations |
+| `engineering.fatigue` | Cycles of irregular loads, life curves from tests, growth of cracks, risk between inspections | Failure probabilities of general limit states (`engineering.reliability`), lives without loads (`stats.inference`) |
 | `uq.sensitivity` | Local derivatives, Sobol, Morris, ranking and screening | Input-distribution implementations |
 | `uq.surrogates` | PCE and GP emulators and the surrogate forward-model adapter | Analyses on the emulator |
 | `uq.validation` | Discrepancy and validation evidence, proper scoring rules, forecast calibration, distribution-shift tests | Parameter inference |

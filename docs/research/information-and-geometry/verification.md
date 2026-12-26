@@ -102,3 +102,16 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 - The reaction over 18 orders of magnitude needs a reference without the conserved sum. With four unknowns rounding errors spoiled the reference of SciPy in the fifth digit.
 - The first version stopped at the circuit with two transistors, because rounding errors kept the iteration above its goal. The rule that was added is tested by a mutant.
 - An absolute tolerance of 1e-13 for a voltage that is computed from currents with errors of the same size ended in one of 62 restarts with the message that the tolerance is below the rounding errors.
+
+## Repeated loads
+
+| Class of problem | Part | Problems | Worst result | Target |
+|---|---|---|---|---|
+| Counting of load cycles | `cycles` | 1,000 random signals with up to 40 values, against nested loops in rational numbers, once open and once repeated | the same cycles in all | met |
+| Damage of a narrow-band load | `cycles` | 2 bands, 24 signals with 1,500 waves each | 0.992 and 0.995 times the closed form, 1.0 and 0.4 standard errors | met |
+| Life curves from tests | `life curves` | 50 data sets with stopped tests, against a direct maximization; 2,000 simulations of the design value | `9.2e-9`; held in 95.4 % for a promise of 95 % without stops, in 97.7 % with stops | met |
+| Growth of cracks | `cracks` | 100 closed forms; 100 lives with four laws against 30 digits; 10 blocks against 3,000 repetitions cycle by cycle | `8.9e-16`; `1.4e-15`; `2.3e-5` | met |
+| Inspections | `inspections` | 5 plans with 1,000,000 parts each; one law with a threshold with 100,000 parts in small steps | 2.3 and 2.5 standard errors | met |
+
+- With stopped tests the design value is careful and not exact. The first version used the normal law of the estimates and held in 86.8 % only. It was replaced.
+- The first version of the risk refused laws with a threshold. They are supported now: cracks below it can be found, but break nothing.

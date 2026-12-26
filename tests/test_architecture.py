@@ -52,6 +52,7 @@ LAYER = {
     "uncertis.inverse": 4,
     "uncertis.measurement.design": 5,
     "uncertis.engineering.reliability": 5,
+    "uncertis.engineering.fatigue": 5,
     "uncertis.uq.sensitivity": 5,
     "uncertis.uq.validation": 5,
     "uncertis.measurement": 5,

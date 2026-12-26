@@ -14,6 +14,7 @@
 - ``model-geometry``: the way from a fit to a simpler model along a flat valley.
 - ``triangle-surfaces``: the wall of a pipe elbow, unrolled, as a map from readings.
 - ``stiff-equations``: the lengths of the steps for a battery with a thermostat.
+- ``fatigue-and-cracks``: the risk of a failure against the number of inspections.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -37,6 +38,13 @@ from uncertis.dynamics.control import (
     solve_discrete_riccati,
 )
 from uncertis.dynamics.geometric import BodyPart, JointedBody
+from uncertis.engineering.fatigue import (
+    Crack,
+    DetectionCurve,
+    GrowthLaw,
+    count_cycles,
+    inspection_risk,
+)
 from uncertis.numerics import StiffEvent, admath, integrate_stiff
 from uncertis.numerics.geometry import (
     CoordinateMap,
@@ -60,6 +68,7 @@ from uncertis.numerics.optimize import (
     positive_variables,
 )
 from uncertis.numerics.surfaces import TriangleSurface
+from uncertis.stats.distributions import LogNormal
 from uncertis.stats.inference import (
     fit_linear_model,
     model_limits,
@@ -1059,6 +1068,59 @@ def _thermostat() -> tuple[Any, dict[str, str]]:
     }
 
 
+# -- fatigue ---------------------------------------------------------------------
+
+
+@_equation("EQ-FATIGUE-INSPECT-001")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _looking() -> tuple[Any, dict[str, str]]:
+    """Draw the risk of a failure against the number of inspections.
+
+    References:
+        [EQ-FATIGUE-INSPECT-001], [REF-UNCERTIS-REPORTING].
+
+    """
+    flight = [0, -20, -5, -25, 60, 95, 70, 110, 55, 90, 80, 150, 60, 85, 65, 100]
+    flight += [-30, 10, -20, 0]
+    block = count_cycles(flight, rest="repeat").cycles
+    law = GrowthLaw.with_closure(2e-11, 2.9, threshold=2.0, toughness=36.0)
+    edge = Crack(law, lambda size: 1.12)
+    limit = edge.critical(150.0, 36.0, 0.05)
+    begin = LogNormal(math.log(0.0002), 0.5)
+    end, counts = 400_000.0, range(6)
+    axes = theme.new_axes(figsize=SIZE)
+    facts = {}
+    for name, label, median, role, place in (
+        ("device", "with a device: 2 mm", 0.002, "observed", (3.1, 2.4)),
+        ("eye", "with the eye: 6 mm", 0.006, "model", (3.1, 13.0)),
+    ):
+        finder = DetectionCurve(median, 0.4, 0.98)
+        risks = []
+        for count in counts:
+            # The looks are spread over the second half of the service.
+            plan = [end * (0.4 + 0.6 * k / (count + 1)) for k in range(1, count + 1)]
+            found = inspection_risk(
+                edge, block, begin.quantile, limit, finder, plan, end, scatter=0.25
+            )
+            risks.append(100.0 * found.total)
+        colour = theme.role_colour(role)
+        axes.plot(counts, risks, color=colour, linewidth=2.0, marker="o", markersize=6)
+        theme.direct_labels(axes, [(*place, label, colour)])
+        facts["none"] = f"{risks[0]:.0f}"
+        facts[name] = f"{risks[-1]:.2g}"
+    axes.set_yscale("log")
+    axes.set_xlim(-0.15, 5.15)
+    axes.set_ylim(0.1, 30.0)
+    axes.yaxis.set_major_formatter(ticker.FormatStrFormatter("%g"))
+    theme.axis_labels(axes, "Number of inspections", "Failures in % of the parts")
+    theme.title_block(
+        axes,
+        "Finding small cracks saves more than looking more often",
+        "400 000 flights; labels: size that is found in half of all looks",
+    )
+    return axes.figure, facts
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -1160,5 +1222,15 @@ FIGURES = [
             "far above the limit of an explicit method"
         ),
         draw=_thermostat,
+    ),
+    GuideFigure(
+        name="looking-for-cracks",
+        guide="fatigue-and-cracks",
+        alt=(
+            "Probability of a failure against the number of inspections on a "
+            "logarithmic scale: with a method that finds small cracks it falls much "
+            "faster than with the naked eye"
+        ),
+        draw=_looking,
     ),
 ]

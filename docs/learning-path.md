@@ -1482,6 +1482,16 @@ events and jumps, balances without a derivative, and derivatives by parameters.
 - Decision records: [ADR-0686](adr/ADR-0686-stiff-equations.md),
   [ADR-0687](adr/ADR-0687-events-and-derivatives-of-stiff-solutions.md)
 
+### A36 — Fatigue and cracks
+
+[How Long Will a Part Live Under Repeated Loads?](foundations/fatigue-and-cracks.md): cycles in an
+irregular load, life curves from tests, growth of cracks, and the risk between inspections.
+
+- Requires: P9, S9
+- Lab: none; numbers asserted in
+  [`tests/test_fatigue_and_cracks.py`](../tests/test_fatigue_and_cracks.py)
+- Decision record: [ADR-0688](adr/ADR-0688-fatigue-and-cracks.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

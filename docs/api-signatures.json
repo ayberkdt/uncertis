@@ -849,6 +849,21 @@
    "spare_demand_mean": {"kind": "function", "signature": "(failure_rate, units, period)", "stability": "experimental"},
    "spare_plan_cost": {"kind": "function", "signature": "(mean, spares, unit_cost, shortage_cost)", "stability": "experimental"}
   },
+  "uncertis.engineering.fatigue": {
+   "Crack": {"kind": "class", "signature": "(law, shape=None)", "stability": "experimental"},
+   "CycleCount": {"kind": "class", "signature": "(cycles, rest)", "stability": "experimental"},
+   "DetectionCurve": {"kind": "class", "signature": "(median, width, ceiling=1.0)", "stability": "experimental"},
+   "GrowthLaw": {"kind": "class", "signature": "(coefficient, exponent, walker=1.0, toughness=inf, forman=False, threshold=0.0, powers=(0.0, 0.0), closure=None)", "stability": "experimental"},
+   "InspectionRisk": {"kind": "class", "signature": "(failures, found, survival, total)", "stability": "experimental"},
+   "LifeCurve": {"kind": "class", "signature": "(reference, cycles, slope, slope_below=None, scatter=0.0)", "stability": "experimental"},
+   "LifeCurveFit": {"kind": "class", "signature": "(curve, covariance, log_likelihood, failures, exact)", "stability": "experimental"},
+   "LoadCycle": {"kind": "class", "signature": "(low, high, count=1.0)", "stability": "experimental"},
+   "count_cycles": {"kind": "function", "signature": "(signal, *, rest='halves', gate=0.0)", "stability": "experimental"},
+   "equivalent_range": {"kind": "function", "signature": "(cycle, rule, value=0.5)", "stability": "experimental"},
+   "fit_life_curve": {"kind": "function", "signature": "(ranges, lives, stopped=None)", "stability": "experimental"},
+   "inspection_risk": {"kind": "function", "signature": "(crack, loads, begin, limit, detection, inspections, end, *, scatter)", "stability": "experimental"},
+   "turning_points": {"kind": "function", "signature": "(signal, *, gate=0.0)", "stability": "experimental"}
+  },
   "uncertis.engineering.reliability": {
    "AKMCSIteration": {"kind": "class", "signature": "(training_size, population, probability, min_learning, coefficient_of_variation, lower_probability=nan, upper_probability=nan)", "stability": "provisional"},
    "AKMCSResult": {"kind": "class", "signature": "(limit_state, probability, standard_error, coefficient_of_variation, population, predicted_failures, evaluations, initial_size, added, min_learning, converged, message, history, surrogate, refits, reference_probability, reference_evaluations, misclassified, learning='U', learning_threshold=2.0, stopping='learning', lower_probability=nan, upper_probability=nan, training_points=(), training_values=())", "stability": "provisional"},
@@ -7970,6 +7985,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7839,
+ "public_names": 7852,
  "schema": 1
 }

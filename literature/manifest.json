@@ -7411,6 +7411,21 @@
       "title": "A Modified Regula Falsi Method for Computing the Root of an Equation",
       "year": 1971
     },
+    "REF-DOWNING-SOCIE-1982": {
+      "authors": "S. D. Downing and D. F. Socie",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12496,
+      "identifiers": {
+        "doi": "10.1016/0142-1123(82)90018-4"
+      },
+      "kind": "article",
+      "title": "Simple rainflow counting algorithms",
+      "year": 1982
+    },
     "REF-DOWSON-LANDAU-1982": {
       "authors": "D. C. Dowson and B. V. Landau",
       "bibliographic_check": {
@@ -8789,6 +8804,21 @@
       "kind": "article",
       "title": "Explicit Error Bounds for Carleman Linearization",
       "year": 2017
+    },
+    "REF-FORMAN-KEARNEY-ENGLE-1967": {
+      "authors": "R. G. Forman, V. E. Kearney, and R. M. Engle",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12502,
+      "identifiers": {
+        "doi": "10.1115/1.3609637"
+      },
+      "kind": "article",
+      "title": "Numerical Analysis of Crack Propagation in Cyclic-Loaded Structures",
+      "year": 1967
     },
     "REF-FORNBERG-1988": {
       "authors": "Bengt Fornberg",
@@ -18495,6 +18525,21 @@
       "title": "Stochastic Numerics for Mathematical Physics",
       "year": 2004
     },
+    "REF-MINER-1945": {
+      "authors": "Milton A. Miner",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12508,
+      "identifiers": {
+        "doi": "10.1115/1.4009458"
+      },
+      "kind": "article",
+      "title": "Cumulative Damage in Fatigue",
+      "year": 1945
+    },
     "REF-MIRA-SOLGI-IMPARATO-2013": {
       "authors": "Antonietta Mira, Reza Solgi, and Daniele Imparato",
       "bibliographic_check": {
@@ -19590,6 +19635,21 @@
       "kind": "article",
       "title": "A Simple, Positive Semi-Definite, Heteroskedasticity and Autocorrelation Consistent Covariance Matrix",
       "year": 1987
+    },
+    "REF-NEWMAN-1984": {
+      "authors": "J. C. Newman",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12513,
+      "identifiers": {
+        "doi": "10.1007/BF00020751"
+      },
+      "kind": "article",
+      "title": "A crack opening stress equation for fatigue crack growth",
+      "year": 1984
     },
     "REF-NIESEN-WRIGHT-2012": {
       "authors": "Jitse Niesen and Will M. Wright",
@@ -20825,6 +20885,21 @@
       "sha256": "21a461334a44211677296e7fc08657ae7381ac80eed1526fb06619abc7c751f1",
       "title": "A General Framework for the Parametrization of Hierarchical Models",
       "year": 2007
+    },
+    "REF-PARIS-ERDOGAN-1963": {
+      "authors": "P. Paris and F. Erdogan",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12519,
+      "identifiers": {
+        "doi": "10.1115/1.3656900"
+      },
+      "kind": "article",
+      "title": "A Critical Analysis of Crack Propagation Laws",
+      "year": 1963
     },
     "REF-PARK-SCHEERES-2006": {
       "authors": "Ryan S. Park and Daniel J. Scheeres",

@@ -50,6 +50,7 @@ PACKAGE_STABILITY: Mapping[str, Stability] = MappingProxyType(
         "uq.propagation": "provisional",
         "inverse": "provisional",
         "engineering.reliability": "provisional",
+        "engineering.fatigue": "experimental",
         "uq.sensitivity": "provisional",
         "uq.surrogates": "provisional",
         "uq.validation": "provisional",

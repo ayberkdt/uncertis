@@ -63,6 +63,7 @@
       "5": [
         "measurement.design",
         "engineering.reliability",
+        "engineering.fatigue",
         "uq.sensitivity",
         "uq.validation",
         "measurement",

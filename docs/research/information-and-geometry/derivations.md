@@ -390,3 +390,20 @@ in first order. This gives the formula of the entry.
 functions, and an ordinary differential equation for `a` is left. If it has none, a solution may still exist, but the constraint has to be differentiated first; the error of the method grows then with `1 / h`.
 
 The derivative of the constraint by the time is `U' (f_t + J y') = 0`. Together with `M y' = f` this determines `y'`, because `M y' = 0` and `U' J y' = 0` leave only `y' = V b'` with `U' J V b' = 0`.
+
+## 28. Life curves (EQ-FATIGUE-LIFE-001 to EQ-FATIGUE-LIFE-005)
+
+A narrow-band normal load is a wave with a slowly changing size. Its highs `h` have the density `h / s^2 exp(-h^2 / (2 s^2))`, and every wave is a cycle with the range `2 h`. With `u = h^2 / (2 s^2)` the density is `exp(-u)` and the range is
+`2 s (2 u)^(1/2)`. For one exponent `E (r / r_0)^m = q^m integral u^(m/2) exp(-u) du`. The border `r = r_0` is `u_0 = 1 / q^2`; it cuts the integral into both incomplete gamma functions.
+
+In `g = 1 / s` and `d = b / s` the numbers `z_i = g y_i - d . x_i` are linear. `ln g`, `-z^2 / 2` and `ln P(Z > z)` are concave functions, so the sum is concave: the damped method of Newton finds the only top.
+
+Without stopped tests `x . b` is normal around the true line with the deviation `w s`, `w^2 = x' (X'X)^-1 x`, and independent of `s'`. The bound `x . b - k s'` lies below the quantile `x . b_0 - z_p s` if `((x . b - x . b_0) / (w s) + z_p / w) / (s' / s) <= k / w`. The left side has the
+noncentral law of Student with `n - 2` degrees of freedom and the shift `z_p / w`. The estimate of `ln s` has the variance `1 / (2 n)`; the code uses this relation to get the degrees of freedom for tests with stops too.
+
+## 29. Cracks (EQ-FATIGUE-GROWTH-002, EQ-FATIGUE-INSPECT-001)
+
+The size after one more block is `a + G(a)`. For small steps `dN / da = 1 / G(a)`; the first neglected term changes `N` by `ln(G(a_1) / G(a_0)) / 2`, half a block for every factor `e` in the growth.
+
+Let `L(a)` be the life from `a` to the limit for the factor one. A factor `c` divides all lives by `c`. So a crack that starts at `a_0` has `L(a(t)) = L(a_0) - c t`, and it fails at `T = L(a_0) / c`. For a given `a_0` the times of the plan cut the axis of `ln c` into intervals. Within
+each of them the product of the probabilities to miss the crack is smooth, so the rule of Gauss converges fast.

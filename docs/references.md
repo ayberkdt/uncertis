@@ -12492,3 +12492,32 @@ geodesic problem." *ACM Transactions on Graphics* 28(4), 1-8, 2009. DOI:
 Ernst Hairer and Gerhard Wanner. "Stiff differential equations solved by Radau methods."
 *Journal of Computational and Applied Mathematics* 111(1-2), 93-111, 1999. DOI:
 [10.1016/S0377-0427(99)00134-X](https://doi.org/10.1016/S0377-0427(99)00134-X).
+
+## REF-DOWNING-SOCIE-1982
+
+S. D. Downing and D. F. Socie. "Simple rainflow counting algorithms." *International
+Journal of Fatigue* 4(1), 31-40, 1982. DOI:
+[10.1016/0142-1123(82)90018-4](https://doi.org/10.1016/0142-1123(82)90018-4).
+
+## REF-FORMAN-KEARNEY-ENGLE-1967
+
+R. G. Forman, V. E. Kearney, and R. M. Engle. "Numerical Analysis of Crack Propagation
+in Cyclic-Loaded Structures." *Journal of Basic Engineering* 89(3), 459-463, 1967. DOI:
+[10.1115/1.3609637](https://doi.org/10.1115/1.3609637).
+
+## REF-MINER-1945
+
+Milton A. Miner. "Cumulative Damage in Fatigue." *Journal of Applied Mechanics* 12(3),
+A159-A164, 1945. DOI: [10.1115/1.4009458](https://doi.org/10.1115/1.4009458).
+
+## REF-NEWMAN-1984
+
+J. C. Newman. "A crack opening stress equation for fatigue crack growth." *International
+Journal of Fracture* 24(4), R131-R135, 1984. DOI:
+[10.1007/BF00020751](https://doi.org/10.1007/BF00020751).
+
+## REF-PARIS-ERDOGAN-1963
+
+P. Paris and F. Erdogan. "A Critical Analysis of Crack Propagation Laws." *Journal of
+Basic Engineering* 85(4), 528-533, 1963. DOI:
+[10.1115/1.3656900](https://doi.org/10.1115/1.3656900).

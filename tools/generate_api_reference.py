@@ -122,6 +122,7 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "life-cycle cost, and rocket propulsion models with uncertainty.",
         (
             "engineering.reliability",
+            "engineering.fatigue",
             "engineering.systems",
             "engineering.risk",
             "engineering.cost",

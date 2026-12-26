@@ -48697,3 +48697,84 @@ Let the columns of `U` and `V` be bases of `U' M = 0` and `M V = 0`. The constra
 - Meaning: only the unknowns without a derivative change.
 - Code: `numerics.consistent_start`, `numerics.integrate_stiff`.
 - Source: [REF-HAIRER-WANNER-1996]; section 27 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-CYCLE-001 — Cycles in an irregular load
+
+For four highs and lows `a, b, c, d` in a row: if `|c - b| <= |b - a|` and `|c - b| <= |d - c|`, the move between `b` and `c` is a closed cycle; it is taken out, and `a` and `d` become neighbours.
+
+- Domain: the turning points of a load. What is left first grows and then falls in its ranges.
+- Meaning: the material closes small loops inside of large ones. A signal that is repeated closes all loops, and its largest cycle joins its highest and its lowest load.
+- Code: `engineering.fatigue.count_cycles`, `engineering.fatigue.turning_points`, `engineering.fatigue.LoadCycle`.
+- Source: [REF-DOWNING-SOCIE-1982].
+
+### EQ-FATIGUE-LIFE-001 — Life curve
+
+`ln N = ln N_0 - m ln(r / r_0) + s z`, `z` standard normal, with another exponent for `r < r_0` if one is given.
+
+- Domain: the range `r > 0` of a load with a constant size.
+- Meaning: the median life is `N_0` at the range `r_0`; a share `p` of the parts survives the life with `z` at the quantile `1 - p`.
+- Code: `engineering.fatigue.LifeCurve`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-LIFE-002 — Sum of the damage
+
+`D = sum n_i / N(r_i)`; failure is expected at `D = 1`.
+
+- Domain: cycles with the numbers `n_i` and the ranges `r_i`.
+- Meaning: every cycle uses its share of the life. The order of the cycles is ignored, which is the main weakness of the rule.
+- Code: `engineering.fatigue.LifeCurve.damage`.
+- Source: [REF-MINER-1945].
+
+### EQ-FATIGUE-LIFE-003 — Influence of the mean load
+
+Goodman: `r / (1 - M / S)`. Gerber: `r / (1 - (M / S)^2)`. Walker: `2 h^(1 - w) (r / 2)^w`.
+
+- Domain: a cycle with the range `r`, the mean `M` and the high `h`; the strength `S`; `0 <= w <= 1`. Goodman and Gerber are used for `M > 0` only.
+- Meaning: the range around the mean zero that does the same damage. `w = 1/2` is the rule of Smith, Watson and Topper.
+- Code: `engineering.fatigue.equivalent_range`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-LIFE-004 — Damage of a random load with one frequency
+
+`E D = (n / N_0) (q^m G(1 + m/2, u_0) + q^m' g(1 + m'/2, u_0))`, `q = 2 2^(1/2) s / r_0`, `u_0 = q^-2`, with the upper and the lower incomplete gamma function `G` and `g`.
+
+- Domain: a normal load with the deviation `s` and a narrow band, `n` cycles; the exponents `m` above and `m'` below `r_0`.
+- Meaning: the highs have the law of Rayleigh. For a wide band the formula is careful in most cases, but not proved to be.
+- Code: `engineering.fatigue.LifeCurve.random_damage`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-LIFE-005 — Life curve from tests
+
+The logarithm of the likelihood is `sum_failed (ln g - z_i^2 / 2) + sum_stopped ln P(Z > z_i)`, `z_i = g y_i - d . x_i`, with `g = 1 / s` and `d` the coefficients over `s`. Design: `x . b - t w s'`, `t` the quantile of the noncentral law of Student for the shift `z_p / w`.
+
+- Domain: lives `y_i` in logarithms, loads in the rows `x_i`; at least three failures at two loads.
+- Meaning: the function is concave in `(d, g)`, so there is one top. The design is exact without stopped tests; with them `w` and the degrees of freedom come from the precision of the estimates.
+- Code: `engineering.fatigue.fit_life_curve`, `engineering.fatigue.LifeCurveFit`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-GROWTH-001 — Growth of a crack in one cycle
+
+`K = S (pi a)^(1/2) Y(a)`. Paris: `C dK^m`. Walker: `C (dK / (1 - R)^(1 - w))^m`. Forman: `C dK^m / ((1 - R) K_c - dK)`. With closure: `C ((1 - f) / (1 - R) dK)^n (1 - dK_0 / dK)^p / (1 - K_max / K_c)^q`.
+
+- Domain: the range `dK` and the ratio `R < 1` of the lowest to the highest `K`. `f` is the function of Newman for the opening of the crack.
+- Meaning: zero below the threshold `dK_0`, without a limit at the toughness `K_c`.
+- Code: `engineering.fatigue.GrowthLaw`, `engineering.fatigue.Crack.intensity`.
+- Source: [REF-PARIS-ERDOGAN-1963], [REF-FORMAN-KEARNEY-ENGLE-1967], [REF-NEWMAN-1984].
+
+### EQ-FATIGUE-GROWTH-002 — Life of a crack
+
+`N = integral_(a_0)^(a_1) da / sum_i n_i (da/dN)_i(a)`.
+
+- Domain: a block of cycles that is repeated; the growth in one block is small against the size.
+- Meaning: number of repetitions until the size `a_1`, infinite if the growth stops on the way. The size after `N` repetitions is the inverse function.
+- Code: `engineering.fatigue.Crack.life`, `engineering.fatigue.Crack.grown`, `engineering.fatigue.Crack.critical`.
+- Source: section 29 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-INSPECT-001 — Risk between inspections
+
+`P_k = E[1(t_(k-1) < T <= t_k) prod_(j < k) (1 - q(a(t_j)))]`, `T = L(a_0) / c`, `L(a(t)) = L(a_0) - c t`.
+
+- Domain: the size `a_0` at the begin and the factor `c` of the growth are independent, `c` log-normal; `L` is the life that is left at the mean growth; `q` is the probability to find a crack of a size.
+- Meaning: probability that a part fails between two inspections and all inspections before missed the crack. Together with the findings and the survival the probabilities add up to one.
+- Code: `engineering.fatigue.inspection_risk`, `engineering.fatigue.DetectionCurve`, `engineering.fatigue.InspectionRisk`.
+- Source: section 29 of `docs/research/information-and-geometry/derivations.md`.

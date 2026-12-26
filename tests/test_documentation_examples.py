@@ -73,6 +73,7 @@ PACKAGE_GUIDES: dict[str, str] = {
     "engineering.aerospace": "foundations/aerospace-propulsion-uq.md",
     "engineering.cost": "foundations/cost-analysis.md",
     "engineering.reliability": "foundations/advanced-reliability.md",
+    "engineering.fatigue": "foundations/fatigue-and-cracks.md",
     "engineering.risk": "foundations/risk-analysis.md",
     "engineering.systems": "foundations/system-reliability.md",
     "inverse": "foundations/inverse-problems-and-calibration.md",
