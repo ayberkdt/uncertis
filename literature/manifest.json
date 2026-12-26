@@ -2520,6 +2520,21 @@
       "title": "Transitional Markov Chain Monte Carlo: Observations and Improvements",
       "year": 2016
     },
+    "REF-BEUME-NAUJOKS-EMMERICH-2007": {
+      "authors": "Nicola Beume, Boris Naujoks, and Michael Emmerich",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12525,
+      "identifiers": {
+        "doi": "10.1016/j.ejor.2006.08.008"
+      },
+      "kind": "article",
+      "title": "SMS-EMOA: Multiobjective selection based on dominated hypervolume",
+      "year": 2007
+    },
     "REF-BEYLKIN-MONZON-2005": {
       "authors": "Gregory Beylkin and Lucas Monzón",
       "bibliographic_check": {
@@ -6665,6 +6680,21 @@
       "open_access": "gold",
       "title": "Isotone Optimization in R: Pool-Adjacent-Violators Algorithm (PAVA) and Active Set Methods",
       "year": 2009
+    },
+    "REF-DEB-ETAL-2002": {
+      "authors": "Kalyanmoy Deb, Amrit Pratap, Sameer Agarwal, and T. Meyarivan",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12532,
+      "identifiers": {
+        "doi": "10.1109/4235.996017"
+      },
+      "kind": "article",
+      "title": "A fast and elitist multiobjective genetic algorithm: NSGA-II",
+      "year": 2002
     },
     "REF-DEFAZIO-BACH-LACOSTE-JULIEN-2014": {
       "authors": "Aaron Defazio, Francis Bach and Simon Lacoste-Julien",
@@ -11096,6 +11126,21 @@
       "open_access": "closed",
       "title": "The Use of the L-Curve in the Regularization of Discrete Ill-Posed Problems",
       "year": 1993
+    },
+    "REF-HANSEN-OSTERMEIER-2001": {
+      "authors": "Nikolaus Hansen and Andreas Ostermeier",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12539,
+      "identifiers": {
+        "doi": "10.1162/106365601750190398"
+      },
+      "kind": "article",
+      "title": "Completely Derandomized Self-Adaptation in Evolution Strategies",
+      "year": 2001
     },
     "REF-HANSEN-WALSTER-2003": {
       "authors": "Eldon Hansen and G. William Walster",
@@ -15890,6 +15935,21 @@
       "kind": "article",
       "title": "An Iteration Method for the Solution of the Eigenvalue Problem of Linear Differential and Integral Operators",
       "year": 1950
+    },
+    "REF-LAND-DOIG-1960": {
+      "authors": "A. H. Land and A. G. Doig",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12545,
+      "identifiers": {
+        "doi": "10.2307/1910129"
+      },
+      "kind": "article",
+      "title": "An Automatic Method of Solving Discrete Programming Problems",
+      "year": 1960
     },
     "REF-LANDWEBER-1951": {
       "authors": "L. Landweber",

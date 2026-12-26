@@ -31,6 +31,12 @@ Main entry points:
     ``minimize_posynomial``, ``positive_variables`` (experimental): designs whose
         costs and limits are sums of products of powers, with a bound that shows
         that no better design exists.
+    ``solve_integer_program`` (experimental): linear programs in which some
+        unknowns are whole numbers, with a bound that rounding cannot spoil.
+    ``minimize_goals``, ``front``, ``dominated_volume`` (experimental): the best
+        compromises between several goals.
+    ``evolve`` (experimental): functions with noise, kinks or many valleys, by a
+        cloud of points that learns their shape.
 
 Assumptions:
     The minimizers find a local minimum near the start; nothing certifies a
@@ -88,13 +94,17 @@ subpackages (ADR-0452); the names below are relative to this package:
   fixed-batch and replicated sample-average approximation (experimental);
 - ``results``: ``OptimizationResult``, ``LeastSquaresResult``, ``RootResult``,
   ``MultiStartResult``;
+- ``integer``: ``solve_integer_program``;
+- ``several_goals``: ``minimize_goals``, ``front`` and ``dominated_volume``;
+- ``evolution``: ``evolve``;
 - ``constrained``, ``convex`` and ``manifold``: SQP and interior-point
   methods, quadratic programs and proximal methods, and Riemannian solvers.
 
 The private ``_common`` holds the callable aliases, machine epsilon, and value
 validation that several families share.
 
-Guide: docs/prerequisites/optimization.md
+Guide: docs/prerequisites/optimization.md; for whole numbers, several goals and
+rough functions docs/foundations/whole-numbers-and-several-goals.md
 
 References:
     [REF-NOCEDAL-WRIGHT-2006] (BFGS, line searches, least squares),
@@ -103,7 +113,9 @@ References:
     [REF-KINGMA-BA-2015] (Adam), [REF-BECK-TEBOULLE-2009],
     [REF-CHAMBOLLE-POCK-2011], [REF-BOYD-ETAL-2011] (proximal methods),
     [REF-STEIHAUG-1983] (trust region), [REF-VANDENBERGHE-BOYD-1996] (conic
-    programs).
+    programs), [REF-LAND-DOIG-1960] (whole numbers),
+    [REF-BEUME-NAUJOKS-EMMERICH-2007] (several goals),
+    [REF-HANSEN-OSTERMEIER-2001] (evolution).
 
 """
 
@@ -203,6 +215,7 @@ from uncertis.numerics.optimize.convex.proximal import (
     prox_pointwise_l2,
     soft_threshold,
 )
+from uncertis.numerics.optimize.evolution import EvolutionResult, evolve
 from uncertis.numerics.optimize.finite_differences import (
     JACOBIAN_CHECK_STATUSES,
     CheckedJacobian,
@@ -211,6 +224,10 @@ from uncertis.numerics.optimize.finite_differences import (
     central_jacobian,
     checked_central_jacobian,
     forward_gradient,
+)
+from uncertis.numerics.optimize.integer import (
+    IntegerSolution,
+    solve_integer_program,
 )
 from uncertis.numerics.optimize.least_squares.checked import (
     CheckedLeastSquares,
@@ -272,6 +289,12 @@ from uncertis.numerics.optimize.results import (
     RootResult,
 )
 from uncertis.numerics.optimize.root_finding import brent_root
+from uncertis.numerics.optimize.several_goals import (
+    GoalFront,
+    dominated_volume,
+    front,
+    minimize_goals,
+)
 from uncertis.numerics.optimize.sparse_derivatives import (
     SparseDerivativeProblem,
     SparseHessianProvider,
@@ -514,4 +537,12 @@ __all__ = [
     "minimize_posynomial",
     "positive_variables",
     "solve_geometric",
+    "EvolutionResult",
+    "GoalFront",
+    "IntegerSolution",
+    "dominated_volume",
+    "evolve",
+    "front",
+    "minimize_goals",
+    "solve_integer_program",
 ]

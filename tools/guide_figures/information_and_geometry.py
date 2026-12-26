@@ -15,6 +15,8 @@
 - ``triangle-surfaces``: the wall of a pipe elbow, unrolled, as a map from readings.
 - ``stiff-equations``: the lengths of the steps for a battery with a thermostat.
 - ``fatigue-and-cracks``: the risk of a failure against the number of inspections.
+- ``whole-numbers-and-several-goals``: worth and mass of all packages of instruments.
+- ``hidden-states``: what is known about a change on each day, and afterwards.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -26,6 +28,7 @@ from __future__ import annotations
 import itertools
 import math
 import random
+from operator import mul
 from typing import Any
 
 from matplotlib import ticker
@@ -64,6 +67,7 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize import (
     OptimalDesign,
+    front,
     minimize_posynomial,
     positive_variables,
 )
@@ -82,7 +86,7 @@ from uncertis.stats.information import (
     shortest_histogram,
     test_error_limits,
 )
-from uncertis.stats.processes import SurfaceField
+from uncertis.stats.processes import HiddenMarkovModel, NormalReadings, SurfaceField
 from uncertis.visualization import theme
 
 from . import GuideFigure
@@ -1121,6 +1125,107 @@ def _looking() -> tuple[Any, dict[str, str]]:
     return axes.figure, facts
 
 
+def _instruments() -> tuple[Any, dict[str, str]]:
+    """Draw the worth of all packages of instruments against their mass.
+
+    References:
+        [EQ-OPT-GOALS-001], [REF-UNCERTIS-REPORTING].
+
+    """
+    mass = (12.0, 8.5, 21.0, 6.0, 2.5, 3.0, 16.0, 4.5)
+    power = (18, 22, 65, 10, 3, 8, 50, 6)
+    worth = (9, 7, 13, 5, 2, 4, 10, 3)
+    packages = [
+        (sum(map(mul, mass, p)), -float(sum(map(mul, worth, p))))
+        for p in itertools.product((0, 1), repeat=8)
+        if p[1] <= p[0] and sum(map(mul, power, p)) <= 110
+    ]
+    sensible = sorted({packages[i] for i in front(packages)})
+    prices = [k / 1000 for k in range(1, 3000)]
+    priced = sorted({min(packages, key=lambda g: q * g[0] + g[1]) for q in prices})
+    axes = theme.new_axes(figsize=SIZE)
+    grey, blue = theme.role_colour("context"), theme.role_colour("observed")
+    red = theme.role_colour("model")
+    dots = {"linestyle": "none", "marker": "o"}
+    for group, colour, size in (
+        (packages, grey, 4),
+        (sensible, blue, 6),
+        (priced, red, 9),
+    ):
+        masses, worths = [g[0] for g in group], [-g[1] for g in group]
+        axes.plot(masses, worths, color=colour, markersize=size, **dots)
+        if group is sensible:
+            axes.step(masses, worths, where="post", color=colour, linewidth=1.4)
+    theme.direct_labels(
+        axes,
+        [
+            (1.0, 30.5, "best for some price per kilogram", red),
+            (10.0, 22.5, "sensible", blue),
+            (35.0, 14.5, "beaten by another package", grey),
+        ],
+    )
+    axes.set_xlim(-1.5, 57.0)
+    axes.set_ylim(-1.0, 39.0)
+    theme.axis_labels(axes, "Mass of the package in kg", "Worth of the package")
+    theme.title_block(
+        axes,
+        "A price per kilogram misses most of the sensible choices",
+        "Every dot is a package of instruments within the power of the satellite",
+    )
+    return axes.figure, {
+        "packages": str(len(packages)),
+        "sensible": str(len(sensible)),
+        "priced": str(len(priced)),
+    }
+
+
+def _pump() -> tuple[Any, dict[str, str]]:
+    """Draw what is known about a hidden change on each day and afterwards.
+
+    References:
+        [EQ-PROC-HMM-001], [REF-UNCERTIS-REPORTING].
+
+    """
+    pump = HiddenMarkovModel(
+        start=(1.0, 0.0, 0.0),
+        transitions=((0.97, 0.03, 0.0), (0.0, 0.95, 0.05), (0.0, 0.0, 1.0)),
+        readings=NormalReadings(means=(1.0, 1.6, 2.8), deviations=(0.4, 0.5, 0.8)),
+    )
+    states, readings = pump.sample(60, seed=1)
+    change = next(k for k, state in enumerate(states) if state) + 1
+    days = range(1, len(readings) + 1)
+    then = [
+        100.0 * (1.0 - pump.probabilities(readings[:d]).states[-1][0]) for d in days
+    ]
+    now = [100.0 * (1.0 - p[0]) for p in pump.probabilities(readings).states]
+    alarm = next(d for d, p in zip(days, then, strict=True) if p > 90.0)
+    dated = next(d for d, p in zip(days, now, strict=True) if p > 50.0)
+    axes = theme.new_axes(figsize=SIZE)
+    grey = theme.role_colour("reference")
+    axes.axvline(change, color=grey, linewidth=1.2, linestyle=(0, (4, 3)))
+    for values, role, place, label in (
+        (then, "model", (31.0, 60.0), "with the readings until this day"),
+        (now, "observed", (31.0, 82.0), "with all readings"),
+    ):
+        colour = theme.role_colour(role)
+        axes.plot(days, values, color=colour, linewidth=2.0)
+        theme.direct_labels(axes, [(*place, label, colour)])
+    theme.direct_labels(axes, [(change - 11.5, 91.0, "true change", grey)])
+    axes.set_xlim(0, 60)
+    axes.set_ylim(-2, 104)
+    theme.axis_labels(axes, "Day", "Probability of a change in %")
+    theme.title_block(
+        axes,
+        "An alarm comes late, and the date is found afterwards",
+        "One simulated pump; the state is seen only through its vibration",
+    )
+    return axes.figure, {
+        "change": f"day {change}",
+        "alarm": f"day {alarm}",
+        "dated": f"day {dated}",
+    }
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -1232,5 +1337,25 @@ FIGURES = [
             "faster than with the naked eye"
         ),
         draw=_looking,
+    ),
+    GuideFigure(
+        name="packages-of-instruments",
+        guide="whole-numbers-and-several-goals",
+        alt=(
+            "Worth of all packages of instruments against their mass: the sensible "
+            "ones form a staircase, and only a few of its steps can be found with a "
+            "price per kilogram"
+        ),
+        draw=_instruments,
+    ),
+    GuideFigure(
+        name="a-pump-that-wears",
+        guide="hidden-states",
+        alt=(
+            "Probability that a simulated pump is no longer healthy over sixty days: "
+            "what was known on each day rises late, and what is known afterwards rises "
+            "closer to the true day of the change"
+        ),
+        draw=_pump,
     ),
 ]

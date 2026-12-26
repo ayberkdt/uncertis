@@ -1,4 +1,14 @@
 {
+  "a-pump-that-wears": {
+    "guide": "hidden-states",
+    "alt": "Probability that a simulated pump is no longer healthy over sixty days: what was known on each day rises late, and what is known afterwards rises closer to the true day of the change",
+    "facts": {
+      "change": "day 21",
+      "alarm": "day 30",
+      "dated": "day 26"
+    },
+    "audit": "skipped"
+  },
   "band-for-a-curve": {
     "guide": "curves-and-surfaces",
     "alt": "Thrust over time with a fitted parabola: the band for the whole curve is wider than the intervals for single places",
@@ -59,6 +69,16 @@
       "two": "2.20",
       "point": "1.99",
       "flat": "2.20"
+    },
+    "audit": "skipped"
+  },
+  "packages-of-instruments": {
+    "guide": "whole-numbers-and-several-goals",
+    "alt": "Worth of all packages of instruments against their mass: the sensible ones form a staircase, and only a few of its steps can be found with a price per kilogram",
+    "facts": {
+      "packages": "127",
+      "sensible": "26",
+      "priced": "8"
     },
     "audit": "skipped"
   },

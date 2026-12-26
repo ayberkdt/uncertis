@@ -140,5 +140,6 @@ The targets of the parts in step 7 were added after step 6 and before their code
 | Inspections | The probability of failure between inspections within four standard errors of a simulation of 1,000,000 parts, in five cases |
 | Integer programs | The optimum of an enumeration in 300 random problems, with a proof by bounds. Problems without a solution are recognized in all of 50 cases |
 | Several goals | The dominated volume equals that of an inclusion and exclusion in rational numbers for 200 random sets. On four usual problems the volume is at least 99 % of that of the exact front |
+| Limits for designs with several goals (added while its guide was written, before the code) | In three problems whose front lies on limits, one of them in several pieces, every returned design satisfies all limits, and the volume is at least 98 % of that of the exact front |
 | Rough functions | The value `1e-9` in at least 19 of 20 runs for six usual functions of ten variables with one valley, with at most 1.3 times the evaluations of the program of the author of the method, in the median |
 | Hidden Markov chains | Probabilities, most probable paths and expected counts equal an enumeration of all paths within `1e-12` for 200 random models. The likelihood never falls during a fit. The bounds of the entropy rate contain a value from simulation and are closer than `1e-6` |

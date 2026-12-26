@@ -48778,3 +48778,103 @@ The logarithm of the likelihood is `sum_failed (ln g - z_i^2 / 2) + sum_stopped 
 - Meaning: probability that a part fails between two inspections and all inspections before missed the crack. Together with the findings and the survival the probabilities add up to one.
 - Code: `engineering.fatigue.inspection_risk`, `engineering.fatigue.DetectionCurve`, `engineering.fatigue.InspectionRisk`.
 - Source: section 29 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-INT-001 — Whole numbers by cases
+
+`min c . x`, `A x <= b`, `E x = f`, `l <= x <= u`, some `x_j` whole. A case with a value `x_j = v` that is not whole is replaced by `x_j <= floor(v)` and `x_j >= ceil(v)`. For all prices `p <= 0` of the limits and `q` of the equations:
+`c . x >= p . b + q . f + sum_j min(s_j l_j, s_j u_j)`, `s = c - A' p - E' q`.
+
+- Domain: finite bounds; `x` within the bounds and limits of a case.
+- Meaning: the inequality holds for any prices with the right sign, so rounding errors of the linear program cannot make a bound wrong; the errors of its evaluation are subtracted. Cases above a known answer are dropped.
+- Code: `numerics.optimize.solve_integer_program`, `numerics.optimize.IntegerSolution`.
+- Source: [REF-LAND-DOIG-1960]; section 30 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-INT-002 — Linear programs with one changed bound
+
+In the table `x_B = B^-1 (b - N x_N)` with costs `d` that have the right signs, an unknown outside of its bounds leaves the basis. The one that enters has the smallest `|d_j / t_j|` among those that repair the violation.
+
+- Domain: the table of a solved case, one bound of which was changed.
+- Meaning: a few steps give the answer of the new case. If nothing can enter, the case is empty.
+- Code: `numerics.optimize.solve_integer_program`.
+- Source: section 30 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-GOALS-001 — Front
+
+`a` beats `b` if `a_k <= b_k` for all goals and `a != b`. The front contains the points that no other one beats.
+
+- Domain: finite sets of points; all goals are to be small.
+- Meaning: the sensible compromises.
+- Code: `numerics.optimize.front`.
+- Source: [REF-DEB-ETAL-2002].
+
+### EQ-OPT-GOALS-002 — Dominated volume
+
+`V(P, r) = volume of the union over p in P of the boxes [p, r]`. Cut at the values of the last goal: `V = sum_k (z_(k+1) - z_k) V(P_k', r')` with the points up to the height `z_k` without their last goal.
+
+- Domain: points before the reference `r`; others do not count.
+- Meaning: one number for the quality of a set. It grows if and only if the front becomes better.
+- Code: `numerics.optimize.dominated_volume`.
+- Source: [REF-BEUME-NAUJOKS-EMMERICH-2007].
+
+### EQ-OPT-GOALS-003 — Population along a front
+
+One new design at a time from two members; then a member is removed. If some violate the limits `c_k(x) <= 0`, it is the one with the largest `sum_k max(c_k, 0) / max over members of max(c_k, 0)`. Otherwise it is the member of the worst front with the smallest volume of its own.
+
+- Domain: unknowns with bounds; goals in units of their spread within the worst front.
+- Meaning: the volume of the population never falls, as long as one front contains it. Returned designs satisfy all limits. This is a search and proves nothing.
+- Code: `numerics.optimize.minimize_goals`, `numerics.optimize.GoalFront`.
+- Source: [REF-BEUME-NAUJOKS-EMMERICH-2007], [REF-DEB-ETAL-2002].
+
+### EQ-OPT-EVO-001 — Moving cloud
+
+`x_i = m + s A z_i`, `m <- m + s sum_i w_i A z_(i)`, `(i)` the order of the values.
+
+- Domain: `z_i` standard normal, weights `w_i` that fall with the rank. Points outside of bounds are judged at the border with a penalty.
+- Meaning: only the order of the values is used, so a rising function of them changes nothing.
+- Code: `numerics.optimize.evolve`, `numerics.optimize.EvolutionResult`.
+- Source: [REF-HANSEN-OSTERMEIER-2001].
+
+### EQ-OPT-EVO-002 — Learning of size and shape
+
+`p <- (1 - c) p + (c (2 - c) M)^(1/2) sum w_i z_(i)`, `s <- s exp(c / d (|p| / E|z| - 1))`, `C <- (1 - c_1 - c_m sum w) C + c_1 q q' + c_m sum_i w_i y_(i) y_(i)'`, `C = A A'`.
+
+- Domain: `M = 1 / sum w_i^2` over the good points; `q` is a second path in the space of the unknowns; bad points have negative weights.
+- Meaning: steps in the same direction make the cloud larger, steps back and forth make it smaller. The covariance learns the shape of the valley.
+- Code: `numerics.optimize.evolve`.
+- Source: [REF-HANSEN-OSTERMEIER-2001].
+
+### EQ-PROC-HMM-001 — Probabilities of hidden states
+
+`f_t(j) = b_j(y_t) sum_i f_(t-1)(i) a_ij / s_t`, `r_t(i) = sum_j a_ij b_j(y_(t+1)) r_(t+1)(j) / s_(t+1)`, `P(state_t = i | y) = f_t(i) r_t(i)`, `log L = sum_t log s_t`.
+
+- Domain: a chain with the transitions `a`, readings with the densities `b_j`, `s_t` makes the sum of `f_t` one.
+- Meaning: exact sums over all sequences of states with a number of steps that grows like the length.
+- Code: `stats.processes.HiddenMarkovModel`, `stats.processes.StateProbabilities`.
+- Source: [REF-BAUM-ETAL-1970], [REF-RABINER-1989].
+
+### EQ-PROC-HMM-002 — Most probable sequence of states
+
+`v_t(j) = log b_j(y_t) + max_i (v_(t-1)(i) + log a_ij)`; the way back follows the choices.
+
+- Domain: as [EQ-PROC-HMM-001].
+- Meaning: the sequence of states with the largest probability together with the readings. It contains no impossible change.
+- Code: `stats.processes.HiddenMarkovModel.most_probable`.
+- Source: [REF-VITERBI-1967].
+
+### EQ-PROC-HMM-003 — Model from readings
+
+A round replaces start, transitions and readings by their expected shares: `a_ij <- E n_ij / sum_j E n_ij`, and means and deviations by those with the weights `P(state_t = i | y)`.
+
+- Domain: one or several sequences; several starts with random shares.
+- Meaning: the likelihood never falls in a round. The end is a top of the likelihood, not always the highest one.
+- Code: `stats.processes.fit_hidden_markov`, `stats.processes.HiddenMarkovFit`, `stats.processes.TableReadings`, `stats.processes.NormalReadings`, `stats.processes.PoissonReadings`.
+- Source: [REF-BAUM-ETAL-1970].
+
+### EQ-PROC-HMM-004 — Entropy of the readings
+
+`H(Y_1..Y_n, S_1) - H(Y_1..Y_(n-1), S_1) <= h <= H(Y_1..Y_n) - H(Y_1..Y_(n-1))`.
+
+- Domain: the chain in balance, readings from a table, `S_1` the first state.
+- Meaning: the entropy of a new reading, given the endless past, lies between both numbers; they approach each other with `n`.
+- Code: `stats.processes.HiddenMarkovModel.entropy_rate`.
+- Source: section 31 of `docs/research/information-and-geometry/derivations.md`.

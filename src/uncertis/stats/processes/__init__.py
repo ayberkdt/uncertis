@@ -18,7 +18,8 @@ probability-flow ODE); ``neural_sde`` owns SDEs with network coefficients
 fitted by Euler pseudo-likelihood; ``first_passage`` owns the time at which a
 process first reaches a moving limit; ``quadratic_functionals`` owns the law of
 the integral of the square of a Gaussian process; ``surface_fields`` owns random
-fields on surfaces made of triangles and maps from readings.
+fields on surfaces made of triangles and maps from readings; ``hidden_markov``
+owns Markov chains that are only seen through readings.
 
 Main entry points:
     ``MarkovChain``: finite discrete-time chain with classification,
@@ -40,6 +41,9 @@ Main entry points:
         diffusion.
     ``SurfaceField``: a random field on a curved surface, and the map from a few
         readings.
+    ``HiddenMarkovModel``: probabilities of hidden states, the most probable
+        sequence, forecasts and the entropy of the readings.
+    ``fit_hidden_markov``: such a model from sequences of readings.
 
 Assumptions:
     Markov chains are time-homogeneous on a finite state space. Kernels
@@ -64,11 +68,12 @@ Common pitfalls:
       ``drift - volatility^2 / 2``.
 
 Guide: docs/foundations/stochastic-processes-and-random-fields.md; for surfaces
-docs/foundations/triangle-surfaces.md
+docs/foundations/triangle-surfaces.md, for hidden states
+docs/foundations/hidden-states.md
 
 References:
     [REF-NORRIS-1997], [REF-KLOEDEN-PLATEN-1992], [REF-GHANEM-SPANOS-1991],
-    [REF-RASMUSSEN-WILLIAMS-2006], [REF-SONG-ETAL-2021].
+    [REF-RASMUSSEN-WILLIAMS-2006], [REF-SONG-ETAL-2021], [REF-RABINER-1989].
 
 """
 
@@ -92,6 +97,15 @@ from uncertis.stats.processes.ctmc import (
     TransientSolution,
 )
 from uncertis.stats.processes.first_passage import FirstPassage, first_passage
+from uncertis.stats.processes.hidden_markov import (
+    HiddenMarkovFit,
+    HiddenMarkovModel,
+    NormalReadings,
+    PoissonReadings,
+    StateProbabilities,
+    TableReadings,
+    fit_hidden_markov,
+)
 from uncertis.stats.processes.markov import AbsorptionAnalysis, MarkovChain
 from uncertis.stats.processes.neural_sde import (
     DIFFUSION_MODELS,
@@ -230,4 +244,11 @@ __all__ = [
     "weak_convergence_study",
     "SurfaceField",
     "SurfacePrediction",
+    "HiddenMarkovFit",
+    "HiddenMarkovModel",
+    "NormalReadings",
+    "PoissonReadings",
+    "StateProbabilities",
+    "TableReadings",
+    "fit_hidden_markov",
 ]

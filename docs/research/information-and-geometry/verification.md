@@ -115,3 +115,21 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 
 - With stopped tests the design value is careful and not exact. The first version used the normal law of the estimates and held in 86.8 % only. It was replaced.
 - The first version of the risk refused laws with a threshold. They are supported now: cracks below it can be found, but break nothing.
+
+## Choices and hidden states
+
+| Class of problem | Part | Problems | Worst result | Target |
+|---|---|---|---|---|
+| Integer programs | `whole numbers` | 300 enumerations, 265 problems without a solution | value, bound and enumeration are the same number in all; every empty problem recognized | met |
+| Several goals | `goals` | volumes of 200 random sets in rational numbers; 4 usual problems with 3 seeds, 100 designs and 20,000 evaluations | the same volumes; 99.2 % of the volume of the exact front | met |
+| Limits for designs with several goals | `goals with limits` | 3 problems with 5 seeds, 60 designs and 20,000 evaluations | all designs within all limits; 98.5 % of the volume | met |
+| Rough functions | `rough functions` | 6 functions of 10 variables, 20 runs each, against pycma 4.6.0 | all 120 runs reach `1e-9`; 0.99 to 1.02 times the evaluations | met |
+| Hidden Markov chains | `hidden states` | 200 models with sequences of up to eight readings, against all sequences of states; 5 entropies; 3 fits | `7.1e-15`; bounds `3.2e-10` apart and 0.5 standard errors from the simulation; the likelihood never fell | met |
+
+- In 100 mixed problems with up to 20 unknowns the values differ from those of HiGHS by up to `4.7e-8`, relative. Evaluated in rational numbers, the answers of the library violate a limit by at most `1.7e-13`, those of HiGHS by up to `1.0e-7`, which is within its own tolerance. Value and bound of the library
+  are at most `2.9e-13` apart. So the difference is not an error of the library.
+- A problem with a hundred wrong fronts had no target. The population reached between 87.6 and 99.1 % of the volume there, depending on the seed.
+- With three goals the result is less complete: 91.9 % of the volume of an eighth of a sphere with 60 designs and 93.9 % with 100 designs, after 20,000 evaluations. A finite number of points cannot reach 100 %, and how much of the gap is due to that was not measured.
+- The targets for limits were written before their code, but after the code for goals without limits.
+- Without a penalty for points outside of the bounds the cloud reached the goal in 6, 10 and 14 of 15 runs on three problems whose best point lies on a border, and with it in all ([ADR-0690](../../adr/ADR-0690-several-goals-and-rough-functions.md)). One of these problems is a test now.
+- The bounds of the entropy crossed by `8.9e-16` in the first version because of rounding. They include the rounding errors now.

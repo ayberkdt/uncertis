@@ -15,6 +15,7 @@ from tools.groups_campaign.__main__ import run_parts
 from tools.groups_campaign._tally import Tally
 from tools.information_campaign import (
     bands,
+    choices,
     designs,
     geometry,
     laws,
@@ -68,6 +69,11 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "life curves": (repeated_loads.life_curves, 2000),
     "cracks": (repeated_loads.cracks, 100),
     "inspections": (repeated_loads.inspections, 5),
+    "whole numbers": (choices.whole_numbers, 300),
+    "goals": (choices.goals, 200),
+    "goals with limits": (choices.goals_with_limits, 5),
+    "rough functions": (choices.rough_functions, 20),
+    "hidden states": (choices.hidden_states, 200),
 }
 
 if __name__ == "__main__":

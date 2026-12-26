@@ -18718,6 +18718,165 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="Only the last inspection counts.",
     ),
     Mutant(
+        name="bound_at_the_low_ends",
+        path="uncertis/numerics/optimize/integer.py",
+        old="            parts.append(min(slope * low, slope * high))\n",
+        new="            parts.append(slope * low)\n",
+        tests=(
+            "test_whole_numbers_and_goals.WholeNumberTests.test_enumeration",
+            "test_whole_numbers_and_goals.WholeNumberTests.test_limits",
+        ),
+        origin="negative control of ADR-0689",
+        meaning="The bound of a case is no bound.",
+    ),
+    Mutant(
+        name="cases_that_lose_points",
+        path="uncertis/numerics/optimize/integer.py",
+        old="            table.high[j] = float(math.floor(x))\n",
+        new="            table.high[j] = float(math.floor(x)) - 1.0\n",
+        tests=("test_whole_numbers_and_goals.WholeNumberTests.test_enumeration",),
+        origin="negative control of ADR-0689",
+        meaning="Some whole numbers belong to no case.",
+    ),
+    Mutant(
+        name="stopped_search_without_open_cases",
+        path="uncertis/numerics/optimize/integer.py",
+        old="        bound = min(min(w[0] for w in waiting), dropped, value)\n",
+        new="        bound = value\n",
+        tests=("test_whole_numbers_and_goals.WholeNumberTests.test_limits",),
+        origin="negative control of ADR-0689",
+        meaning="A search that was stopped claims the best answer.",
+    ),
+    Mutant(
+        name="better_in_all_goals",
+        path="uncertis/numerics/optimize/several_goals.py",
+        old=(
+            "    return all(x <= y for x, y in zip(a, b, strict=True)) and tuple(a) != "
+            "tuple(b)\n"
+        ),
+        new="    return all(x < y for x, y in zip(a, b, strict=True))\n",
+        tests=("test_whole_numbers_and_goals.GoalTests.test_front",),
+        origin="negative control of ADR-0690",
+        meaning=(
+            "Points on the front have a neighbour that is as good or better in all "
+            "goals."
+        ),
+    ),
+    Mutant(
+        name="slices_up_to_the_top",
+        path="uncertis/numerics/optimize/several_goals.py",
+        old=(
+            "        above = order[k + 1][-1] if k + 1 < len(order) else "
+            "reference[-1]\n"
+        ),
+        new="        above = reference[-1]\n",
+        tests=("test_whole_numbers_and_goals.GoalTests.test_volume",),
+        origin="negative control of ADR-0690",
+        meaning="The volume counts parts several times.",
+    ),
+    Mutant(
+        name="cloud_that_stays_round",
+        path="uncertis/numerics/optimize/evolution.py",
+        old="                root = cholesky(tuple(map(tuple, table)))\n",
+        new="                cholesky(tuple(map(tuple, table)))\n",
+        tests=("test_whole_numbers_and_goals.EvolutionTests.test_badly_scaled",),
+        origin="negative control of ADR-0690",
+        meaning="The cloud does not learn the shape of the function.",
+    ),
+    Mutant(
+        name="points_outside_without_a_penalty",
+        path="uncertis/numerics/optimize/evolution.py",
+        old="        cloud.sort(key=lambda c: c[0] + (spread + 1e-300) * c[1])\n",
+        new="        cloud.sort(key=lambda c: c[0])\n",
+        tests=("test_whole_numbers_and_goals.EvolutionTests.test_border_and_inside",),
+        origin="negative control of ADR-0690",
+        meaning=(
+            "A cloud that walks away outside of the bounds does not find the other "
+            "unknowns."
+        ),
+    ),
+    Mutant(
+        name="changes_without_their_probability",
+        path="uncertis/stats/processes/hidden_markov.py",
+        old="                    changes[i][j].append(now[i] * row[j] * later[j])\n",
+        new="                    changes[i][j].append(now[i] * later[j])\n",
+        tests=("test_hidden_markov.HiddenTests.test_all_sequences",),
+        origin="negative control of ADR-0691",
+        meaning="Changes are counted that are impossible.",
+    ),
+    Mutant(
+        name="best_state_and_not_best_way",
+        path="uncertis/stats/processes/hidden_markov.py",
+        old="                ways = [best[i] + logs[i][j] for i in size]\n",
+        new="                ways = [best[i] for i in size]\n",
+        tests=("test_hidden_markov.HiddenTests.test_all_sequences",),
+        origin="negative control of ADR-0691",
+        meaning="The best sequence may contain an impossible change.",
+    ),
+    Mutant(
+        name="entropy_with_unknown_first_state",
+        path="uncertis/stats/processes/hidden_markov.py",
+        old="            lowers.append(math.fsum(known))\n",
+        new="            lowers.append(math.fsum(whole))\n",
+        tests=("test_hidden_markov.HiddenTests.test_entropy",),
+        origin="negative control of ADR-0691",
+        meaning="The lower bound is the upper one.",
+    ),
+    Mutant(
+        name="limits_in_their_own_units",
+        path="uncertis/numerics/optimize/several_goals.py",
+        old=(
+            "        math.fsum(v / unit for v, unit in zip(e, units, strict=True) if "
+            "unit)\n"
+        ),
+        new="        math.fsum(v for v, unit in zip(e, units, strict=True) if unit)\n",
+        tests=("test_whole_numbers_and_goals.GoalTests.test_limits",),
+        origin="negative control of ADR-0690",
+        meaning="A limit with a large unit hides the others.",
+    ),
+    Mutant(
+        name="designs_beyond_limits_returned",
+        path="uncertis/numerics/optimize/several_goals.py",
+        old="    allowed = [i for i, e in enumerate(excess) if not any(e)]\n",
+        new="    allowed = list(range(size))\n",
+        tests=("test_whole_numbers_and_goals.GoalTests.test_limits",),
+        origin="negative control of ADR-0690",
+        meaning="Designs that violate all limits are returned without a word.",
+    ),
+    Mutant(
+        name="best_member_goes",
+        path="uncertis/numerics/optimize/several_goals.py",
+        old=(
+            "    return layer[min(range(len(layer)), key=lambda k: (shares[k], "
+            "points[k]))]\n"
+        ),
+        new=(
+            "    return layer[max(range(len(layer)), key=lambda k: (shares[k], "
+            "points[k]))]\n"
+        ),
+        tests=("test_whole_numbers_and_goals.GoalTests.test_population",),
+        origin="negative control of ADR-0690",
+        meaning="The population loses its most valuable members.",
+    ),
+    Mutant(
+        name="second_lowest_point_forgotten",
+        path="uncertis/numerics/optimize/several_goals.py",
+        old="                elif y < second:\n                    second = y\n",
+        new="                elif y < lowest:\n                    second = y\n",
+        tests=("test_whole_numbers_and_goals.GoalTests.test_volume_of_one_point",),
+        origin="negative control of ADR-0690",
+        meaning="A part that two points dominate is given to one of them.",
+    ),
+    Mutant(
+        name="steps_that_stay",
+        path="uncertis/numerics/optimize/several_goals.py",
+        old="            while end < len(steps) and points[steps[end]][2] >= third:\n",
+        new="            while end < len(steps) and points[steps[end]][2] < third:\n",
+        tests=("test_whole_numbers_and_goals.GoalTests.test_front",),
+        origin="negative control of ADR-0690",
+        meaning="The staircase of beaten points has wrong steps.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

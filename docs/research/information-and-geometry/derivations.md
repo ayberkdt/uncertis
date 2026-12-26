@@ -407,3 +407,18 @@ The size after one more block is `a + G(a)`. For small steps `dN / da = 1 / G(a)
 
 Let `L(a)` be the life from `a` to the limit for the factor one. A factor `c` divides all lives by `c`. So a crack that starts at `a_0` has `L(a(t)) = L(a_0) - c t`, and it fails at `T = L(a_0) / c`. For a given `a_0` the times of the plan cut the axis of `ln c` into intervals. Within
 each of them the product of the probabilities to miss the crack is smooth, so the rule of Gauss converges fast.
+
+## 30. Bounds that rounding cannot spoil (EQ-OPT-INT-001, EQ-OPT-INT-002)
+
+Let `x` satisfy the limits and bounds of a case. For `p <= 0` the product `p . (A x - b)` is not negative, and `q . (E x - f)` is zero. So `c . x >= c . x - p . (A x - b) - q . (E x - f) = p . b + q . f + s . x`, and every term `s_j x_j` is at least the smaller one of its values at both bounds. Nothing
+was assumed about where `p` and `q` come from. For the prices of the solved linear program the bound is its value; for prices with rounding errors it is a little lower and still true. If all unknowns and costs are whole, the bound may be rounded up.
+
+A case differs from its parent in one bound of an unknown in the basis. The signs of the costs do not depend on the values of the unknowns, so they stay right, and only this one unknown is outside. Every exchange keeps the signs because of the choice of the smallest quotient. If no unknown can move in the direction
+that repairs the violation, the row itself says that the case is empty.
+
+## 31. Entropy of readings with hidden states (EQ-PROC-HMM-004)
+
+For a process in balance `H(Y_n | Y_1..Y_(n-1))` falls with `n` to the entropy `h` of a new reading, because more knowledge does not raise an entropy. For the lower side `H(Y_n | Y_1..Y_(n-1), S_1)`: the first state contains everything that the readings before it say about the later ones. So
+`H(Y_n | Y_1..Y_(n-1), S_1) = H(Y_n | S_1, Y_1..Y_(n-1), Y_0, Y_(-1), ...) <= H(Y_n | Y_(n-1), ..., Y_(-k))` for all `k`, and the right side tends to `h`.
+
+A link that adds such readings, `Y = X + Z` modulo the number of values `q`, has `I(X_1..X_n; Y_1..Y_n) = H(Y_1..Y_n) - H(Z_1..Z_n) <= n log q - H(Z_1..Z_n)`, because `Z` does not depend on `X`. Independent inputs with equal probabilities make all outputs equally probable and reach the bound. So the capacity is `log q - h`.

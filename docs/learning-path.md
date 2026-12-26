@@ -1492,6 +1492,26 @@ irregular load, life curves from tests, growth of cracks, and the risk between i
   [`tests/test_fatigue_and_cracks.py`](../tests/test_fatigue_and_cracks.py)
 - Decision record: [ADR-0688](adr/ADR-0688-fatigue-and-cracks.md)
 
+### A37 — Whole numbers and several goals
+
+[How Do You Choose Among Many Designs?](foundations/whole-numbers-and-several-goals.md): choices that
+cannot be split, with a proof; the front of all sensible compromises; functions without derivatives.
+
+- Requires: M4, A28
+- Lab: none; numbers asserted in
+  [`tests/test_whole_numbers_and_goals.py`](../tests/test_whole_numbers_and_goals.py)
+- Decision records: [ADR-0689](adr/ADR-0689-whole-numbers.md),
+  [ADR-0690](adr/ADR-0690-several-goals-and-rough-functions.md)
+
+### A38 — Hidden states
+
+[What State Is a Machine In if You Can Only Listen to It?](foundations/hidden-states.md): the state
+today, the date of a change, a model from readings, and how much a new reading says.
+
+- Requires: P9, S6, A26
+- Lab: none; numbers asserted in [`tests/test_hidden_markov.py`](../tests/test_hidden_markov.py)
+- Decision record: [ADR-0691](adr/ADR-0691-hidden-markov-chains.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

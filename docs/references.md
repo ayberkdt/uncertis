@@ -12521,3 +12521,29 @@ Journal of Fracture* 24(4), R131-R135, 1984. DOI:
 P. Paris and F. Erdogan. "A Critical Analysis of Crack Propagation Laws." *Journal of
 Basic Engineering* 85(4), 528-533, 1963. DOI:
 [10.1115/1.3656900](https://doi.org/10.1115/1.3656900).
+
+## REF-BEUME-NAUJOKS-EMMERICH-2007
+
+Nicola Beume, Boris Naujoks, and Michael Emmerich. "SMS-EMOA: Multiobjective selection
+based on dominated hypervolume." *European Journal of Operational Research* 181(3),
+1653-1669, 2007. DOI:
+[10.1016/j.ejor.2006.08.008](https://doi.org/10.1016/j.ejor.2006.08.008).
+
+## REF-DEB-ETAL-2002
+
+Kalyanmoy Deb, Amrit Pratap, Sameer Agarwal, and T. Meyarivan. "A fast and elitist
+multiobjective genetic algorithm: NSGA-II." *IEEE Transactions on Evolutionary
+Computation* 6(2), 182-197, 2002. DOI:
+[10.1109/4235.996017](https://doi.org/10.1109/4235.996017).
+
+## REF-HANSEN-OSTERMEIER-2001
+
+Nikolaus Hansen and Andreas Ostermeier. "Completely Derandomized Self-Adaptation in
+Evolution Strategies." *Evolutionary Computation* 9(2), 159-195, 2001. DOI:
+[10.1162/106365601750190398](https://doi.org/10.1162/106365601750190398).
+
+## REF-LAND-DOIG-1960
+
+A. H. Land and A. G. Doig. "An Automatic Method of Solving Discrete Programming
+Problems." *Econometrica* 28(3), 497-520, 1960. DOI:
+[10.2307/1910129](https://doi.org/10.2307/1910129).
