@@ -25,7 +25,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Matrix, Vector, inverse_spd, solve_spd, symmetrize
-from uncertis.numerics.optimize import central_jacobian, minimize_bfgs
+from uncertis.numerics.optimize import minimize_bfgs, settled_jacobian
 from uncertis.stats.distributions import Exponential, LogNormal, Weibull
 from uncertis.stats.inference.survival.data import (
     SurvivalData,
@@ -461,7 +461,7 @@ def fit_parametric_survival(
     size = len(estimates)
     covariance: Matrix | None
     try:
-        jacobian, _ = central_jacobian(gradient, estimates, relative_step=1e-5)
+        jacobian, _ = settled_jacobian(gradient, estimates, relative_step=1e-5)
         inverse = inverse_spd(symmetrize(jacobian, relative_tolerance=1e-5))
         covariance = inverse
         errors = tuple(math.sqrt(max(inverse[i][i], 0.0)) for i in range(size))

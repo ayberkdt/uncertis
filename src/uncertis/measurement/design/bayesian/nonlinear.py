@@ -26,8 +26,8 @@ from a calibration problem) and offers three estimators with stated bias:
   approximation at the data-generating parameter,
   ``E_theta[1/2 log det(I + Sigma^(1/2)' J' R^-1 J Sigma^(1/2))]``. Exact for
   linear models; for nonlinear models it is an approximation with no
-  guaranteed sign of the error, and it is cheap (``2 p`` evaluations per
-  prior draw).
+  guaranteed sign of the error, and it is cheap (three to four
+  evaluations per parameter and prior draw).
 
 :func:`exhaustive_nonlinear_design` and :func:`greedy_nonlinear_design`
 choose ``m`` points from a finite candidate set by maximizing one of the
@@ -67,6 +67,9 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     log_det_spd,
+)
+from uncertis.numerics.optimize import (
+    settled_jacobian,
 )
 
 ForwardFunction = Callable[[Vector, float], float]
@@ -518,6 +521,7 @@ def contrastive_lower_bound_eig(
     )
 
 
+@_equation("EQ-OPT-FD-006")
 @_equation("EQ-DES-NOED-003")
 @_equation("EQ-OED-EIG-LIN-001")
 @_equation("EQ-OED-LAP-001")
@@ -548,14 +552,15 @@ def laplace_eig(
     """Estimate the EIG by the Gauss-Newton Laplace approximation.
 
     For each prior draw ``theta_n`` the Jacobian ``J_n`` of the design
-    predictions is taken by central differences with step
-    ``step * max(1, |theta_i|)`` and the posterior is approximated by the
-    Gaussian with precision ``Sigma^-1 + J' R^-1 J`` centered at ``theta_n``;
+    predictions is taken by central differences with the first step
+    ``step * max(1, |theta_i|)`` [EQ-OPT-FD-006], and the posterior is approximated by
+    the Gaussian with precision ``Sigma^-1 + J' R^-1 J`` centered at ``theta_n``;
     the estimate averages ``1/2 log det(I + L' J' R^-1 J L)``, ``L L' =
     Sigma`` ([EQ-DES-NOED-003]). It is exact for models linear in ``theta``
     (``J`` constant) and an approximation otherwise: it ignores the data
     noise in the posterior mode and non-Gaussian posterior shape. The sign
-    of its error is not known. Cost ``2 p`` predictions per draw.
+    of its error is not known. Cost three to four
+    predictions per parameter and draw.
 
     Args:
         model: Experiment model.
@@ -595,15 +600,10 @@ def laplace_eig(
     terms = []
     for _ in range(count):
         theta = model._draw(factor, theta_rng)
-        jac = [[0.0] * p for _ in range(m)]
-        for i in range(p):
-            delta = h * max(1.0, abs(theta[i]))
-            up = (*theta[:i], theta[i] + delta, *theta[i + 1 :])
-            dn = (*theta[:i], theta[i] - delta, *theta[i + 1 :])
-            g_up = model._predict(up, points)
-            g_dn = model._predict(dn, points)
-            for j in range(m):
-                jac[j][i] = (g_up[j] - g_dn[j]) / (2.0 * delta) / scales[j]
+        slopes, _ = settled_jacobian(
+            lambda v: model._predict(v, points), theta, relative_step=h
+        )
+        jac = [[v / s for v in row] for row, s in zip(slopes, scales, strict=True)]
         # B = (R^-1/2 J) L, gram = B' B
         b = [
             [math.fsum(jac[j][k] * factor[k][i] for k in range(p)) for i in range(p)]

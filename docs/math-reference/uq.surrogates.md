@@ -912,8 +912,8 @@ maximize the concentrated likelihood [EQ-SUR-UK-001], [EQ-SUR-UK-002].
 
 Next point: `argmax_i min_(j before) |x_i - x_j|`. Neighbours: three quarters are the nearest points before `i`, one quarter are the nearest ones of the first tenth of the order that are not among them.
 
-- Domain: distances in units of the lengths of the covariance.
-- Meaning: from coarse to fine. Wider points matter when readings have noise.
+- Domain: coordinates as shares of the range of the points with twelve digits, in units of the lengths with two digits.
+- Meaning: from coarse to fine. Wider points matter when readings have noise. Because of the rounding neither units nor the last digits change the choice.
 - Code: `uq.surrogates.neighbour_process`.
 - Source: [REF-GUINNESS-2018] for the order, [REF-STEIN-CHI-WELTY-2004] for points that are not near. The shares were chosen by measurements.
   - [REF-GUINNESS-2018](../references.md#ref-guinness-2018): Joseph Guinness. "Permutation and Grouping Methods for Sharpening Gaussian Process Approximations." *Technometrics* 60(4), 415-429, 2018. DOI: [10.1080/00401706.2018.1437476](https://doi.org/10.1080/00401706.2018.1437476).

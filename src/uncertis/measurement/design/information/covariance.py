@@ -32,7 +32,7 @@ Common pitfalls:
       be best elsewhere, and a covariance that depends on ``theta`` makes the
       information of a design depend on the parameter even for a mean that is
       linear in it.
-    - Central differences use the step ``step * (1 + |theta_i|)``; pass exact
+    - Central differences start with ``step * max(1, |theta_i|)``; pass exact
       derivatives when the model has them, the default step is accurate to
       about 1e-8 relative for smooth functions.
     - The A criterion is ``inf`` for a singular information matrix, and the D
@@ -73,6 +73,10 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_solve,
     inverse_spd,
+)
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+    settled_matrix_derivatives,
 )
 from uncertis.uq import SourceLikelihood
 
@@ -224,27 +228,6 @@ class ParameterGaussianModel:
         return as_matrix(self._covariance(self._theta(theta)), name="covariance")
 
     @_equation("EQ-MEAS-SRC-020")
-    def _shifted(self, point: Vector, i: int, sign: float) -> tuple[Vector, float]:
-        """Return ``theta`` moved by ``sign * h`` in coordinate ``i`` and ``h``.
-
-        Args:
-            point: Parameter vector.
-            i: Coordinate.
-            sign: ``+1`` or ``-1``.
-
-        Returns:
-            The shifted vector and the step ``h``.
-
-        References:
-            [EQ-MEAS-SRC-020]. No mathematical equation is evaluated.
-
-        """
-        h = self._step * (1.0 + abs(point[i]))
-        moved = list(point)
-        moved[i] += sign * h
-        return tuple(moved), h
-
-    @_equation("EQ-MEAS-SRC-020")
     def mean_derivatives(self, theta: Sequence[float]) -> tuple[Vector, ...]:
         """Return the ``p`` vectors ``mu_i = d mu / d theta_i``.
 
@@ -268,16 +251,8 @@ class ParameterGaussianModel:
             if any(len(r) != self._p for r in rows):
                 raise ValueError("the mean Jacobian needs one column per parameter")
             return tuple(tuple(r[i] for r in rows) for i in range(self._p))
-        columns: list[Vector] = []
-        for i in range(self._p):
-            up, h = self._shifted(point, i, 1.0)
-            dn, _ = self._shifted(point, i, -1.0)
-            gu = self.mean(up)
-            gd = self.mean(dn)
-            columns.append(
-                tuple((a - b) / (2.0 * h) for a, b in zip(gu, gd, strict=True))
-            )
-        return tuple(columns)
+        slopes, _ = settled_jacobian(self.mean, point, relative_step=self._step)
+        return tuple(zip(*slopes, strict=True))
 
     @_equation("EQ-MEAS-SRC-020")
     def covariance_derivative_matrices(
@@ -308,19 +283,9 @@ class ParameterGaussianModel:
             if len(given) != self._p:
                 raise ValueError("one covariance derivative per parameter is needed")
             return given
-        out: list[Matrix] = []
-        for i in range(self._p):
-            up, h = self._shifted(point, i, 1.0)
-            dn, _ = self._shifted(point, i, -1.0)
-            ru = self.covariance(up)
-            rd = self.covariance(dn)
-            out.append(
-                tuple(
-                    tuple((a - b) / (2.0 * h) for a, b in zip(ra, rb, strict=True))
-                    for ra, rb in zip(ru, rd, strict=True)
-                )
-            )
-        return tuple(out)
+        return settled_matrix_derivatives(
+            self.covariance, point, relative_step=self._step
+        )[0]
 
     @_equation("EQ-MEAS-SRC-020")
     def depends_on_parameters(self, theta: Sequence[float]) -> bool:

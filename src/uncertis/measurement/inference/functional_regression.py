@@ -720,7 +720,7 @@ def concurrent_functional_band(
         for j in range(m)
     ]
     ssr = [sum(v * v for v in col) for col in resid]
-    scale = max(1.0, max(abs(v) for r in rows for v in r))
+    scale = max(abs(v) for r in rows for v in r)
     varying = [j for j in range(m) if ssr[j] > (1e-12 * scale) ** 2 * n]
     if not varying:
         raise ValueError("every grid point is fitted exactly: no residual spread")

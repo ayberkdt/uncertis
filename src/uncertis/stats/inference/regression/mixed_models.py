@@ -80,10 +80,10 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize import (
     OptimizationResult,
-    central_hessian,
-    central_jacobian,
+    estimate_hessian,
     minimize_bfgs,
     minimize_nelder_mead,
+    settled_jacobian,
 )
 from uncertis.stats.inference.bayesian.conjugate import student_t_quantile
 from uncertis.stats.inference.estimation.fitting import information_criteria
@@ -1822,15 +1822,14 @@ def _satterthwaite_inputs(
         covariance = _beta_covariance(state, values[-1] * values[-1])
         return tuple(value for row in covariance for value in row)
 
-    scale = [max(abs(value), 0.1) for value in psi]
-    hessian, _ = central_hessian(deviance, psi, typical_scale=scale)
-    jacobian, _ = central_jacobian(flattened, psi, typical_scale=scale)
+    curvature = estimate_hessian(deviance, psi)
+    jacobian, _ = settled_jacobian(flattened, psi)
     gradients = tuple(
         tuple(tuple(jacobian[j * p + k][index] for k in range(p)) for j in range(p))
         for index in range(m)
     )
     try:
-        inverse = inverse_spd(tuple(tuple(v for v in row) for row in hessian))
+        inverse = curvature.inverse()
     except ValueError:
         return (), gradients
     return tuple(tuple(2.0 * v for v in row) for row in inverse), gradients
@@ -3163,7 +3162,13 @@ def fit_generalized_linear_mixed_model(
         tolerance,
         max_iterations,
         structure.diagonal_theta,
-        [1.0] * m + [max(abs(b), 1.0) for b in start_glm.coefficients],
+        [1.0] * m
+        + [
+            max(abs(b), error if math.isfinite(error) else 0.0) or 1.0
+            for b, error in zip(
+                start_glm.coefficients, start_glm.standard_errors, strict=True
+            )
+        ],
     )
     if not optimum.converged:
         warnings.warn(
@@ -3176,12 +3181,10 @@ def fit_generalized_linear_mixed_model(
     x_hat = (*theta, *beta)
     cache.pop("u", None)
     value = deviance(x_hat)
-    hessian, _ = central_hessian(
-        deviance, x_hat, typical_scale=[max(abs(v), 0.1) for v in x_hat]
-    )
+    curvature = estimate_hessian(deviance, x_hat)
     p = len(beta)
     try:
-        inverse = inverse_spd(hessian)
+        inverse = curvature.inverse()
         covariance = tuple(
             tuple(2.0 * inverse[m + i][m + j] for j in range(p)) for i in range(p)
         )

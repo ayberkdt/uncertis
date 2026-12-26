@@ -1427,6 +1427,8 @@ With `alpha=1-confidence`, `lambda_lo=chi2_{alpha/2}(2M)/2` (`0` when
 - Source: [REF-HOHENBICHLER-RACKWITZ-1986], [REF-DITLEVSEN-MADSEN-1996].
   - [REF-HOHENBICHLER-RACKWITZ-1986](../references.md#ref-hohenbichler-rackwitz-1986): Michael Hohenbichler and Rudiger Rackwitz. "Sensitivity and Importance Measures in Structural Reliability." *Civil Engineering Systems* 3(4), 203-209, 1986. Cited for the derivative of the reliability index with respect to distribution and design parameters at the design point. Metadata checked against Crossref (2026-11-27). DOI: [10.1080/02630258608970445](https://doi.org/10.1080/02630258608970445).
   - [REF-DITLEVSEN-MADSEN-1996](../references.md#ref-ditlevsen-madsen-1996): Ove Ditlevsen and Henrik O. Madsen. *Structural Reliability Methods*. Wiley, 1996.
+- Builds on:
+  - [EQ-OPT-FD-006](numerics.optimize.md#eq-opt-fd-006--steps-of-a-central-difference-that-are-found-from-the-function) Steps of a central difference that are found from the function (code `engineering.reliability.reliability_sensitivity.form_sensitivities` via `numerics.optimize.settled_differences.settled_gradient`; code `engineering.reliability.reliability_sensitivity.form_sensitivities_finite_difference` via `numerics.optimize.settled_differences.settled_gradient`)
 - Used by:
   - [EQ-REL-RSENS-002](engineering.reliability.md#eq-rel-rsens-002--first-order-probability-sensitivity) First-order probability sensitivity (register Domain)
 - Registry: [EQ-REL-RSENS-001](../equation-registry.md#eq-rel-rsens-001--form-sensitivity-of-the-reliability-index)

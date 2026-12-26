@@ -91,6 +91,7 @@ from uncertis.core._checks import positive_real as _positive
 from uncertis.core._scalar import logistic as _expit
 from uncertis.measurement.traceability.oot_covariates_modes import (
     _central_hessian,
+    _coefficient_units,
     _covariance,
     _maximize,
 )
@@ -985,7 +986,16 @@ def fit_tv_cure_weibull(
         return ell, [g[i] for i in free_idx]
 
     sub0 = [full0[i] for i in free_idx]
-    sub, ell, grad, converged = _maximize(evaluate, sub0)
+    seen = [row for path in prep.paths for row in path.values]
+    units = (
+        1.0,
+        *(_coefficient_units(seen) if k else ()),
+        1.0,
+        *((1.0, *_coefficient_units(prep.cure)) if prep.cure else ()),
+    )
+    sub, ell, grad, converged = _maximize(
+        evaluate, sub0, units=[units[i] for i in free_idx]
+    )
     full = expand(sub)
     cov_sub = _covariance(_central_hessian(evaluate, sub))
     cov: Matrix | None = None

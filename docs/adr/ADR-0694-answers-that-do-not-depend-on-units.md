@@ -43,4 +43,4 @@ Most of these came without a warning, so a user could not have noticed them. The
 ## Consequences
 
 - Numbers beyond about `1e±150` can still overflow in squares. Then there is an error or an infinite number, and no wrong ordinary one was seen.
-- The guides did not change except for three numbers of steps.
+- In the guides, three numbers of steps changed, and the likelihoods and heights in the guide on thousands of readings, whose neighbours are now chosen in the unit of the data.

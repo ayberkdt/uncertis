@@ -39,7 +39,7 @@ from uncertis.numerics.linalg import (
     inverse_spd,
     solve_lower,
 )
-from uncertis.numerics.optimize import central_gradient, central_hessian
+from uncertis.numerics.optimize import settled_hessian, settled_jacobian
 from uncertis.stats.distributions import (
     Bernoulli,
     Beta,
@@ -635,8 +635,8 @@ def numerical_fisher_information(
 
     ``family(theta)`` must return an object with ``log_pdf`` (continuous)
     or ``log_pmf`` (discrete). Derivatives in ``theta`` are central finite
-    differences (:func:`uncertis.numerics.optimize.central_gradient` and
-    :func:`~uncertis.numerics.optimize.central_hessian`, steps relative to
+    differences (:func:`uncertis.numerics.optimize.settled_jacobian` and
+    :func:`~uncertis.numerics.optimize.settled_hessian`, first steps relative to
     ``max(1, |theta_i|)``). The expectation over ``X ~ f(.; theta)`` is
 
     * ``integration="quadrature"``: continuous laws use Simpson quadrature in
@@ -710,29 +710,36 @@ def numerical_fisher_information(
     else:
         nodes = _integer_nodes(law, _positive(tail_mass, name="tail_mass"))
     size = len(theta)
-    total = [[0.0] * size for _ in range(size)]
-    for x, weight in nodes:
-        point = int(x) if not continuous else x
+    points = [x if continuous else int(x) for x, _ in nodes]
+    weights = [weight for _, weight in nodes]
 
-        def log_f(values: Sequence[float], point: float = point) -> float:
-            """Return ``log f(x; theta)`` at the fixed observation.
+    def log_f(values: Vector) -> list[float]:
+        """Return ``log f(x; theta)`` at every node.
 
-            References:
-                [EQ-IG-FISHER-001], [REF-CASELLA-BERGER-2002, Section 7.3].
+        References:
+            [EQ-IG-FISHER-001], [REF-CASELLA-BERGER-2002, Section 7.3].
 
-            """
-            return _log_density(family(tuple(values)))(point)
+        """
+        density = _log_density(family(values))
+        return [density(x) for x in points]
 
-        if method == "score":
-            score, _ = central_gradient(log_f, theta, relative_step=step)
-            for i in range(size):
-                for j in range(size):
-                    total[i][j] += weight * score[i] * score[j]
-        else:
-            hessian, _ = central_hessian(log_f, theta, relative_step=step)
-            for i in range(size):
-                for j in range(size):
-                    total[i][j] -= weight * hessian[i][j]
+    total: Sequence[Sequence[float]]
+    if method == "score":
+        scores, _ = settled_jacobian(log_f, theta, relative_step=step)
+        total = [
+            [
+                math.fsum(w * s[i] * s[j] for w, s in zip(weights, scores, strict=True))
+                for j in range(size)
+            ]
+            for i in range(size)
+        ]
+    else:
+        # The mean of the second derivatives is the second derivative of the mean.
+        total, _ = settled_hessian(
+            lambda v: -math.fsum(w * f for w, f in zip(weights, log_f(v), strict=True)),
+            theta,
+            relative_step=step,
+        )
     return tuple(
         tuple(0.5 * (total[i][j] + total[j][i]) for j in range(size))
         for i in range(size)

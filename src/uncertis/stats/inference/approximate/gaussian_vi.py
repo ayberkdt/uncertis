@@ -43,7 +43,7 @@ from uncertis.core.validation import (
 )
 from uncertis.numerics import GRADIENT_OPTIONS, GradientEvaluator
 from uncertis.numerics.linalg import Matrix, Vector, as_vector
-from uncertis.numerics.optimize import central_gradient
+from uncertis.numerics.optimize import settled_gradient
 from uncertis.stats.inference.mcmc.core import LogDensity, MarkovChain, MCMCResult
 
 GradientFunction = Callable[[Vector], Sequence[float]]
@@ -458,8 +458,8 @@ def advi(
         initial: Initial mean (``L`` starts at ``initial_scale I``).
         family: ``"mean-field"`` or ``"full-rank"``.
         gradient: ``"auto"`` (default; forward-mode autodiff, one call per
-            gradient sample, falling back to central differences with ``2 d``
-            extra calls when ``log p`` rejects dual numbers; ``None`` means
+            gradient sample, falling back to central differences with ``3 d``
+            extra calls or more when ``log p`` rejects dual numbers; ``None`` means
             the same), ``"auto-reverse"`` (reverse mode with the same
             fallback), ``"autodiff"``/``"forward"``, ``"reverse"``,
             ``"finite-difference"``/``"finite"``, or an analytic
@@ -475,7 +475,7 @@ def advi(
         tolerance: Relative ELBO change regarded as converged.
         initial_scale: Initial standard deviation of every coordinate.
         draws: Independent draws from the fitted ``q`` to return.
-        relative_step: Finite-difference step relative to ``max(1, |x_i|)``.
+        relative_step: First difference step relative to ``max(1, |x_i|)``.
         seed: Integer seed or stream; ``None`` is not reproducible.
         names: Optional coordinate names.
 
@@ -595,7 +595,7 @@ def advi(
             [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
         """
-        values, _ = central_gradient(function, point, relative_step=h)
+        values, _ = settled_gradient(function, point, relative_step=h)
         return values
 
     evaluator = GradientEvaluator(

@@ -231,7 +231,7 @@ def _centred(
     mean = [sum(r[j] for r in rows) / n for j in range(m)]
     cols = [[r[j] - mean[j] for r in rows] for j in range(m)]
     quad = [sum(v * v for v in col) for col in cols]
-    scale = max(1.0, max(abs(v) for r in rows for v in r))
+    scale = max(abs(v) for r in rows for v in r)
     moves = [q > (1e-12 * scale) ** 2 * n for q in quad]
     return mean, cols, quad, moves
 
@@ -583,7 +583,7 @@ def functional_permutation_test(
     weights = _trapezoid_weights(pts)
     pooled = rows1 + rows2
     n = n1 + n2
-    scale = max(1.0, max(abs(v) for r in pooled for v in r))
+    scale = max(abs(v) for r in pooled for v in r)
     gmean = [sum(r[j] for r in pooled) / n for j in range(m)]
     cols = [[r[j] - gmean[j] for r in pooled] for j in range(m)]
     sqs = [[v * v for v in col] for col in cols]

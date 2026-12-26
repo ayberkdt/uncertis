@@ -12591,3 +12591,9 @@ Alan G. Hawkes. "Spectra of some self-exciting and mutually exciting point proce
 Yosihiko Ogata. "Statistical Models for Earthquake Occurrences and Residual Analysis for
 Point Processes." *Journal of the American Statistical Association* 83(401), 9-27, 1988.
 DOI: [10.1080/01621459.1988.10478560](https://doi.org/10.1080/01621459.1988.10478560).
+
+## REF-MORE-WILD-2011
+
+Jorge J. Moré and Stefan M. Wild. "Estimating Computational Noise." *SIAM Journal on
+Scientific Computing* 33(3), 2011. DOI:
+[10.1137/100786125](https://doi.org/10.1137/100786125).

@@ -18954,6 +18954,21 @@
       "title": "Benchmarking Derivative-Free Optimization Algorithms",
       "year": 2009
     },
+    "REF-MORE-WILD-2011": {
+      "authors": "Jorge J. Moré and Stefan M. Wild",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "epubs.siam.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12595,
+      "identifiers": {
+        "doi": "10.1137/100786125"
+      },
+      "kind": "article",
+      "title": "Estimating Computational Noise",
+      "year": 2011
+    },
     "REF-MORI-SUGIHARA-2001": {
       "authors": "Masatake Mori and Masaaki Sugihara",
       "bibliographic_check": {

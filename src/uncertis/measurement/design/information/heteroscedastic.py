@@ -104,6 +104,7 @@ from uncertis.numerics.linalg import (
     inverse_spd,
     log_det_spd,
 )
+from uncertis.numerics.optimize import settled_gradient
 
 __all__ = [
     "HeteroscedasticDesign",
@@ -120,6 +121,7 @@ __all__ = [
 
 GradientFunction = Callable[[Vector, float], Sequence[float]]
 _MAX_DESIGNS = 200_000
+_FIRST_STEP = float((2.0**-52) ** (1.0 / 3.0))
 _CRITERIA = ("D", "A")
 
 
@@ -136,8 +138,8 @@ class HeteroscedasticModel:
         dimension: Length ``p`` of ``theta``.
         mean_gradient: Optional exact ``(theta, d) -> grad mu``.
         noise_gradient: Optional exact ``(theta, d) -> grad sigma``.
-        step: Relative step of the four-point central differences used for a
-            missing gradient.
+        step: Relative first step of the central differences used for a missing
+            gradient.
 
     References:
         [EQ-MEAS-DES-104]. No mathematical equation is evaluated.
@@ -149,7 +151,7 @@ class HeteroscedasticModel:
     dimension: int
     mean_gradient: GradientFunction | None = None
     noise_gradient: GradientFunction | None = None
-    step: float = 1e-3
+    step: float = _FIRST_STEP
 
     @_equation("EQ-MEAS-DES-104")
     def __post_init__(self) -> None:
@@ -234,15 +236,14 @@ class HeteroscedasticModel:
             d: Design point.
 
         Returns:
-            Exact values, or the four-point central differences
-            ``[8 (f(x + h) - f(x - h)) - (f(x + 2h) - f(x - 2h))] / (12 h)``
-            with ``h = step max(1, |x_i|)``.
+            Exact values, or central differences whose steps fit to the function
+            [EQ-OPT-FD-006], beginning with ``step max(1, |x_i|)``.
 
         Raises:
             ValueError: If an exact gradient has the wrong length.
 
         References:
-            [EQ-MEAS-DES-104]. The four-point stencil is classical, not read.
+            [EQ-MEAS-DES-104], [EQ-OPT-FD-006].
 
         """
         if exact is not None:
@@ -252,24 +253,9 @@ class HeteroscedasticModel:
             if len(out) != self.dimension:
                 raise ValueError("gradient must have length dimension")
             return out
-        values = []
-        for i in range(self.dimension):
-            h = self.step * max(1.0, abs(theta[i]))
-
-            def at(shift: float, index: int = i) -> float:
-                """Return the function with coordinate ``index`` shifted.
-
-                References:
-                    [EQ-MEAS-DES-104]. No mathematical equation is evaluated.
-
-                """
-                moved = (*theta[:index], theta[index] + shift, *theta[index + 1 :])
-                return float(function(moved, d))
-
-            values.append(
-                (8.0 * (at(h) - at(-h)) - (at(2.0 * h) - at(-2.0 * h))) / (12.0 * h)
-            )
-        return tuple(values)
+        return settled_gradient(
+            lambda moved: float(function(moved, d)), theta, relative_step=self.step
+        )[0]
 
     @_equation("EQ-MEAS-DES-104")
     def gradients(self, theta: Sequence[float], d: float) -> tuple[Vector, Vector]:
@@ -348,7 +334,7 @@ def noise_of_mean(
     mean_parameters: int,
     noise_parameters: int = 0,
     mean_gradient: GradientFunction | None = None,
-    step: float = 1e-3,
+    step: float = _FIRST_STEP,
 ) -> HeteroscedasticModel:
     """Build a model whose noise is a function of the mean.
 
@@ -363,7 +349,7 @@ def noise_of_mean(
         noise_parameters: Length of ``phi``.
         mean_gradient: Optional exact ``(theta_1, d) -> grad mu`` (length
             ``mean_parameters``).
-        step: Relative central-difference step.
+        step: Relative first step of the central differences.
 
     Returns:
         :class:`HeteroscedasticModel` of dimension ``mean_parameters +

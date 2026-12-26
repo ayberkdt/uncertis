@@ -324,7 +324,6 @@ symmetrized, `(H + H')/2`.
   - [EQ-AD-HESSIAN-001](numerics.md#eq-ad-hessian-001--forward-over-forward-hessian) Forward-over-forward Hessian (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.curvature`)
   - [EQ-AD-REVERSE-001](numerics.md#eq-ad-reverse-001--reverse-mode-adjoint-sweep) Reverse-mode (adjoint) sweep (register formula; code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.negative_tape`)
   - [EQ-OPT-BFGS-001](numerics.optimize.md#eq-opt-bfgs-001--bfgs-inverse-hessian-update) BFGS inverse-Hessian update (code `stats.inference.mcmc.core.laplace_approximation` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
-  - [EQ-OPT-FD-002](numerics.optimize.md#eq-opt-fd-002--central-difference-hessian) Central difference Hessian (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.curvature`)
 - Used by:
   - [EQ-AD-PROD-001](numerics.md#eq-ad-prod-001--jacobian-vector-product-by-one-forward-tangent) Jacobian-vector product by one forward tangent (register formula)
   - [EQ-GEN-EBM-002](stats.generative.md#eq-gen-ebm-002--implicit-score-matching-objective) Implicit score-matching objective (register Code; code `stats.generative.energy.EnergyModel.energy_laplacian` via `numerics.autodiff.reverse.reverse_value_gradient_and_hessian`; code `stats.generative.energy.score_matching_objective` via `numerics.autodiff.reverse.reverse_value_gradient_and_hessian`)
@@ -1848,7 +1847,7 @@ is `(t_n, y_n)` for `n = 0..N`.
 `e = (g / h M - J)^-1 (f(t, y) + M (w_1 Z_1 + w_2 Z_2 + w_3 Z_3) / h)`, `w = ((-13 - 7 6^(1/2)) / 3, (-13 + 7 6^(1/2)) / 3, -1 / 3)`, `g` the real eigenvalue. A step is accepted if the mean of `(e_i / (a_i + r |y_i|))^2` is below one.
 
 - Domain: `r = 0.01 R^(2/3)` and `a = A r / R` for the wanted tolerances `R` and `A`, because `e` has the order three and the solution the order five.
-- Meaning: an estimate and no bound. The next length follows from the last two estimates.
+- Meaning: an estimate and no bound. The next length follows from the last two estimates. The first step changes the state by a percent, or by a percent of the allowed error if that is more, and it is not longer than a percent of the whole time.
 - Code: `numerics.integrate_stiff`.
 - Source: [REF-HAIRER-WANNER-1996]; the factor 0.01 comes from the campaign, see [ADR-0686](adr/ADR-0686-stiff-equations.md).
   - [REF-HAIRER-WANNER-1996](../references.md#ref-hairer-wanner-1996): Ernst Hairer and Gerhard Wanner. *Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems*. Second revised edition. Springer Series in Computational Mathematics 14. Springer, Berlin, Heidelberg, 1996. ISBN 978-3-540-60452-5. DOI: [10.1007/978-3-642-05221-7](https://doi.org/10.1007/978-3-642-05221-7). Section IV.2 gives the stability analysis of explicit Runge-Kutta methods, including the stability region `|1 + h lambda| <= 1` of explicit Euler.
@@ -1898,10 +1897,10 @@ Let the columns of `U` and `V` be bases of `U' M = 0` and `M V = 0`. The constra
 
 ### EQ-ODE-DAE-002 — Values that satisfy the constraints
 
-`y <- y - V (U' J V)^-1 U' f(t, y)`, and for derivatives by parameters `S <- S - V (U' J V)^-1 U' (J S + P)`. The slope solves `M y' = f` together with `U' (f_t + J y') = 0`.
+`y <- y - s V (U' J V)^-1 U' f(t, y)`, and for derivatives by parameters `S <- S - V (U' J V)^-1 U' (J S + P)`. The slope solves `M y' = f` together with `U' (f_t + J y') = 0`.
 
-- Domain: constraints of index one ([EQ-ODE-DAE-001]).
-- Meaning: only the unknowns without a derivative change.
+- Domain: constraints of index one ([EQ-ODE-DAE-001]). The share `s <= 1` of a step is halved until the next step with the same derivative would be smaller by the factor `1 - s / 2`.
+- Meaning: only the unknowns without a derivative change. Each of them is measured by its own size, so the result does not depend on units.
 - Code: `numerics.consistent_start`, `numerics.integrate_stiff`.
 - Source: [REF-HAIRER-WANNER-1996]; section 27 of `docs/research/information-and-geometry/derivations.md`.
   - [REF-HAIRER-WANNER-1996](../references.md#ref-hairer-wanner-1996): Ernst Hairer and Gerhard Wanner. *Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems*. Second revised edition. Springer Series in Computational Mathematics 14. Springer, Berlin, Heidelberg, 1996. ISBN 978-3-540-60452-5. DOI: [10.1007/978-3-642-05221-7](https://doi.org/10.1007/978-3-642-05221-7). Section IV.2 gives the stability analysis of explicit Runge-Kutta methods, including the stability region `|1 + h lambda| <= 1` of explicit Euler.

@@ -732,7 +732,8 @@ class NewtonPointOutsideTheSupport(unittest.TestCase):
             with self.subTest(gradient=option):
                 result = laplace_approximation(log_density, (start,), gradient=option)
                 self.assertFalse(result.converged)
-                self.assertEqual(result.mode, (start,))
+                # The window is all that a run in units of the mode can use.
+                self.assertAlmostEqual(result.mode[0], start, delta=1.01e-6)
                 self.assertAlmostEqual(
                     result.covariance[0][0] / scale**2, 1.0, delta=1e-9
                 )

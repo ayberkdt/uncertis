@@ -528,7 +528,7 @@ def fit_zero_inflated(
         return _zi_terms(counts, zeros, y, offsets, parameters, negative_binomial)[1]
 
     outcome = newton_maximize(objective, gradient, start, max_iterations=max_iterations)
-    covariance = inverse_information(outcome.hessian)
+    covariance = inverse_information(outcome.hessian, outcome.hessian_error)
     pointwise, _ = _zi_terms(counts, zeros, y, offsets, outcome.x, negative_binomial)
     return _assemble(
         "zero-inflated",
@@ -756,7 +756,7 @@ def fit_hurdle(
         )[1]
 
     outcome = newton_maximize(objective, gradient, start, max_iterations=max_iterations)
-    count_cov = inverse_information(outcome.hessian)
+    count_cov = inverse_information(outcome.hessian, outcome.hessian_error)
     q = len(zeros[0])
     count_size = len(outcome.x)
     size = count_size + q

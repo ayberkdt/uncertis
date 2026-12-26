@@ -55,10 +55,9 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_semidefinite,
     cholesky_solve,
-    inverse_spd,
     solve_lower,
 )
-from uncertis.numerics.optimize import central_hessian
+from uncertis.numerics.optimize import estimate_hessian
 from uncertis.stats.distributions import Normal
 from uncertis.stats.inference.bayesian.conjugate import student_t_quantile
 from uncertis.stats.inference.multivariate.em import EMResult, expectation_maximization
@@ -911,12 +910,12 @@ def _mean_information_covariance(
         frozen = tuple(tuple(row) for row in sigma)
         return _observed_log_likelihood(groups, mu, frozen)
 
-    hessian, _ = central_hessian(
-        objective, (0.0,) * (width + len(pairs)), relative_step=relative_step
+    start = (0.0,) * (width + len(pairs))
+    found = estimate_hessian(
+        lambda theta: -objective(theta), start, relative_step=relative_step
     )
-    information = tuple(tuple(-value for value in row) for row in hessian)
     try:
-        inverse = inverse_spd(information)
+        inverse = found.inverse()
     except ValueError:
         return None
     return tuple(

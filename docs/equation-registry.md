@@ -12722,6 +12722,117 @@ value `D_k + (D_k - D_(k-1)) / 3`, estimate `|D_k - D_(k-1)| / 3 + r_k`,
 - Source: [REF-RIDDERS-1982], [REF-NOCEDAL-WRIGHT-2006, Section 8.1],
   [REF-DENNIS-SCHNABEL-1996, Section 5.4].
 
+### EQ-OPT-FD-006 — Steps of a central difference that are found from the function
+
+`D(h) = [f(x + h e_j) - f(x - h e_j)] / (2 h)` and
+`S(h) = [f(x + h e_j) - 2 f(x) + f(x - h e_j)] / h^2` at `h` and at `k = 0.37 h`;
+estimated error of the derivative `(|D(h) - D(k)| + r) / max(|D(h)|, |D(k)|)` with
+`r = eps (|f(x + k)| + 2 |f(x)| + |f(x - k)|) / k`, and the same with `S` for a second
+derivative (`r` is then divided by `k / 2`).
+
+- Domain: `f` smooth over some distance around `x`, with relative errors of a few units
+  in the last place. `D(h) - D(k) = 0.863 h^2 f'''(x) / 6 + O(h^4)`, 0.863 of the error
+  of `D(h)`; the error of `S(h)` behaves in the same way. With `k = h / 2` all places
+  could be in step with a periodic `f`, which then looks constant.
+- Usual step: `h = eps^(1/3) max(|x_j|, 1)` as in [EQ-OPT-FD-001], and
+  `1e-4 max(|x_j|, 1)` for second derivatives. It is kept, without `f(x - k)`, when
+  `|f(x + h) - 2 f(x) + f(x - h)|` and `|f(x + k) - f(x) - D(h) k|` are at most
+  `1e-5` of `|f(x + h) - f(x - h)|`: the first excludes a term of second order and
+  errors of `f` itself, and the second one a term of third order.
+- Rule: a level is settled at an estimate of `1e-5` (`1e-4` for `S`). For `|x_j| < 0.1`
+  steps relative to `|x_j|` alone are tried too, and the usual one is dropped if they
+  contradict it or have a hundred times less error. Then the step goes down by factors
+  of about 100, until shorter steps only show errors of `f`, and then up.
+- Agreement by chance: `D(h)` and `D(k)` can agree over a multiple of a period, or
+  because of the errors of `f`. The factors `sqrt(1.1) 100`, `sqrt(1.1) / 100`,
+  `sqrt(0.02)` and `sqrt(30)` between the steps are irrational, so that a multiple of a
+  period does not stay one. A level that is settled on the way down counts only if a
+  step of `0.14 h` repeats its first digit. A level is left out if two shorter ones
+  differ from it by more than 100 of their errors, or if one with two digits that a
+  further step repeats differs from it by half. If none is settled, steps of `0.14` and
+  `5.5` times the best one are tried, at most twice. The best one has the smallest error
+  if another step repeats its first digit. Otherwise it stands where the difference
+  `|D(h)| h` rises most from step to step: below that it is an error of `f`, and above it
+  has the size of `f`. A level that no other step repeats has the estimated error one.
+  Every output of a vector function has a level of its own.
+- Small coordinates: `|x_j| < h` says nothing about the unit. An output that does not
+  change over `h` is looked at `1e5 h` and `1e10 h` away. A settled one is compared with
+  its own parabola `D m + S m^2 / 2` at `m = 1e-3 h`, `1e-6 h` and `1e-9 h`. A deviation
+  that repeats at `0.37 m` and `0.37^2 m` belongs to a short feature, and steps from
+  `1e3 m` on are not used.
+- Borders: where `f` has no value on one side, `3 f(x) - 3 f(x + s) + f(x + 2 s)` stands
+  for `f(x - s)`, which gives the one-sided quotient [EQ-OPT-FD-004]. Second derivatives
+  need both sides. If `f` ends so near `x` that only rounding errors are left, the
+  derivative is refused.
+- Stationary points: where `D` does not stand out from `r`, it is accepted if
+  `r <= 1e-3 h |S|` and `|D(h) - D(k)| <= max(4 r, 1e-5 h |S|)`, a small share of the
+  change of the derivative over one step.
+- Directions: `d/dt f(x + t v)` is taken with `v` in the length of `x`, at a `t` of the
+  size of the coordinates that move. If no output changes, larger moves are tried. An
+  output that stands still, but not from `x` to `x + v`, is measured with `v` as it is.
+- Meaning: two steps that agree are an observation and no bound. A feature narrower than
+  all steps is not seen, and for a coordinate that is exactly zero units far from
+  `1e-14 ... 1e10` can be missed.
+- Code: `numerics.optimize.settled_jacobian`, `numerics.optimize.settled_gradient`,
+  `numerics.optimize.settled_directional_derivative`,
+  `numerics.optimize.settled_matrix_derivatives`, `numerics.optimize._step_search`.
+- Source: [REF-RIDDERS-1982] for differences at several steps,
+  [REF-NOCEDAL-WRIGHT-2006, Section 8.1] for the quotients; the rule is derived here.
+
+### EQ-OPT-FD-007 — Mixed second derivative with a step for each coordinate
+
+`H_ij = [f(+,+) - f(+,-) - f(-,+) + f(-,-)] / (4 h_i h_j)` with
+`f(+,-) = f(x + h_i e_i - h_j e_j)`. The value is kept if the quotient with `0.37 h_i`
+and `0.37 h_j` differs from it by at most `1e-3 max(|H_ij|, 0.1 sqrt(|H_ii H_jj|))`.
+
+- Domain: `f` smooth in the plane of both coordinates. The steps come from the second
+  derivatives by one coordinate [EQ-OPT-FD-006].
+- Meaning: `H_ij / sqrt(|H_ii H_jj|)` has no unit and is at most one for a positive
+  definite matrix, so that `0.1` of it is a size that counts. A function can be straight
+  along both axes and still have a mixed derivative, as `x + x^3 y` at `(1, 0)`. The
+  steps of the axes then say nothing.
+- Search: if the quotients differ, the two coordinates take turns, each with the steps
+  of [EQ-OPT-FD-006] for the first derivative of the other one's difference, until two
+  results agree. A result with an estimated error above `0.1` is refused with a
+  `ValueError`.
+- Limit: like [EQ-OPT-FD-006].
+- Code: `numerics.optimize.settled_hessian`, `numerics.optimize.estimate_hessian`,
+  `numerics.optimize._mixed_differences`.
+- Source: [REF-NOCEDAL-WRIGHT-2006, Section 8.1] for the quotient; the test and the
+  search are derived here.
+
+### EQ-OPT-FD-008 — Errors of a function from its differences
+
+`sigma_k^2 = gamma_k mean_i (Delta^k f_i)^2` with `gamma_k = (k!)^2 / (2 k)!` and
+`f_i = f(x + i h v)`; for independent errors of variance `sigma^2` its mean is `sigma^2`
+for every `k` for which the `k`th derivative of the smooth part does not count.
+
+- Domain: seven places a distance of `2^-40` of the coordinate apart, `k = 2, 3, 4`.
+- Meaning: `Delta^k` removes polynomials below degree `k` and adds the errors with the
+  binomial coefficients, `sum_j C(k, j)^2 = C(2 k, k) = 1 / gamma_k`. The largest of the
+  three values, doubled, is the error with which a mixed derivative of a rough function
+  is judged [EQ-OPT-FD-007].
+- Limit: seven values give the size of the errors within a factor of about two.
+- Code: `numerics.optimize._mixed_differences`.
+- Source: the idea is that of [REF-MORE-WILD-2011], found through its abstract; the
+  article was not read. The identity is the variance of a linear combination.
+
+### EQ-OPT-FD-009 — Inverse of a matrix that is known up to errors
+
+`A = D (S + E) D` with `D = diag(sqrt(A_ii))`, `|E_ij| <= e`. `A` is inverted only if
+the smallest eigenvalue of `S + E` is above `10 n e`.
+
+- Domain: symmetric `A` with positive diagonal, `n x n`; `e` the largest estimated
+  relative error of the differences.
+- Meaning: `||E||_2 <= n e`, so that by Weyl's inequality every eigenvalue moves by at
+  most `n e`. Above ten times this the matrix is positive definite, and the inverse is
+  right to about ten per cent. Below it a singular matrix cannot be told from a regular
+  one: two parameters of which the data know only the sum then had a standard error of
+  about `3e7`, by rounding alone.
+- Limit: `e` is an estimate and not a bound.
+- Code: `numerics.optimize.HessianEstimate`.
+- Source: derived here; Weyl's inequality in [REF-GOLUB-VANLOAN-2013, Section 8.1].
+
 ### EQ-OPT-WOLFE-001 — Strong Wolfe conditions
 
 Accept `alpha` when `f(x + alpha p) <= f(x) + c1 alpha g'p` and
@@ -31443,7 +31554,7 @@ coordinate `i` passes iff
 
 ### EQ-WF-CHAININV-001 — Measurement chain as the forward model and likelihood of an inverse study
 
-`G(theta) = latent prediction of the chain built at theta`, `J_ij = (G_i(theta + h_j e_j) - G_i(theta - h_j e_j)) / (2 h_j)`, `h_j = step (1 + |theta_j|)`; `Gamma = sigma^2 I` for a white noise stage and `blockdiag(Sigma, ..., Sigma)` for a cross-channel stage; prior `theta ~ N(m0, diag(t^2))`.
+`G(theta) = latent prediction of the chain built at theta`, `J_ij = (G_i(theta + h_j e_j) - G_i(theta - h_j e_j)) / (2 h_j)` with steps that fit to `G` [EQ-OPT-FD-006], beginning with `step max(1, |theta_j|)`; `Gamma = sigma^2 I` for a white noise stage and `blockdiag(Sigma, ..., Sigma)` for a cross-channel stage; prior `theta ~ N(m0, diag(t^2))`.
 
 - Domain: a chain with deterministic smooth stages and a last white or cross-channel Gaussian noise stage; no clipping, quantizer or hysteresis; heteroscedastic noise (its covariance depends on `theta`) and an outlier mixture are refused.
 - Meaning: the posterior of `theta` for a response affine in `theta` is the linear-Gaussian one: precision `diag(1/t^2) + A' Gamma^-1 A` and mean `Lambda^-1 (A' Gamma^-1 (y - c) + diag(1/t^2) m0)`, where `c` collects the known temperature shift. The MAP and the Laplace marginal variances of the study equal these to `1e-6` (the finite-difference Jacobian is exact up to rounding for a linear response and approximate otherwise). The normalized log-likelihood of the chain equals the study's misfit plus its normalizing constant.
@@ -31463,7 +31574,7 @@ coordinate `i` passes iff
 
 `log p(y | theta) = -1/2 r' Gamma(theta)^-1 r - 1/2 log det Gamma(theta) - (m/2) log(2 pi)`, `r = y - G(theta)`; for white noise `Gamma = s^2 I`: `-m log s - RSS(theta)/(2 s^2) - (m/2) log(2 pi)`. With a flat prior and `G` affine the maximum is the least-squares fit with `s^2 = RSS/m`, the value there is `-m/2 (log(2 pi s^2) + 1)`, and the observed information of `s` is `2 m / s^2` (of `log s`, `2 m`). Log-posterior `= log p(y | theta) + log N(theta; m0, diag(t^2))`; Laplace covariance `(-Hessian of the log-posterior at the MAP)^-1`.
 
-- Domain: a chain with a white or cross-channel Gaussian noise stage whose covariance may depend on `theta` (a standard deviation or a covariance scale among the parameters); the log-determinant term is what makes the noise parameter identifiable. The builder must return a valid chain wherever the Newton line search evaluates it (use `exp` of a log standard deviation to keep it positive); an invalid point counts as `-inf`. Derivatives are central finite differences with step `1e-4 (1 + |theta_i|)`, so the Hessian is accurate to about `1e-6` relative.
+- Domain: a chain with a white or cross-channel Gaussian noise stage whose covariance may depend on `theta` (a standard deviation or a covariance scale among the parameters); the log-determinant term is what makes the noise parameter identifiable. The builder must return a valid chain wherever the Newton line search evaluates it (use `exp` of a log standard deviation to keep it positive); an invalid point counts as `-inf`. Derivatives are central differences whose steps fit to the function [EQ-OPT-FD-006]. The Hessian is inverted only if it is positive definite beyond their errors [EQ-OPT-FD-009].
 - Meaning: `InverseStudy` holds `Gamma` fixed, so a noise parameter needs its own posterior. This one is checked against the log-density of independent normal readings, against `k (2 log s^2 + log det C)` for `Gamma = s^2 C` with two channels, and against the least-squares closed form above (MAP to `1e-6`, Laplace standard deviations to `1e-5` relative).
 - Code: `workflow.likelihood_adapter.NoiseInferenceProblem`, `workflow.likelihood_adapter.NoiseMapEstimate`.
 - Source: [REF-KAIPIO-SOMERSALO-2007]; the log-determinant likelihood and the closed forms are textbook Gaussian algebra recomputed in the tests, and the adapter is derived here from [EQ-MEAS-NOISE-006] and [EQ-WF-CHAININV-001].
@@ -34680,7 +34791,7 @@ A statistic is meaningful on a scale when its conclusions are invariant under ev
 
 `y ~ N(mu(theta), R(theta))`, `I_ij = mu_i' R^-1 mu_j + 1/2 tr(R^-1 R_i R^-1 R_j)`, `s_i = mu_i' R^-1 r + 1/2 (r' R^-1 R_i R^-1 r - tr(R^-1 R_i))`, `r = y - mu`, `mu_i = d mu / d theta_i`, `R_i = d R / d theta_i`.
 
-- Domain: `R(theta)` symmetric positive definite and differentiable at the parameter; the mean and covariance derivatives are exact when given and central differences with step `h (1 + |theta_i|)` otherwise.
+- Domain: `R(theta)` symmetric positive definite and differentiable at the parameter; the mean and covariance derivatives are exact when given and central differences with steps that fit to the functions [EQ-OPT-FD-006] otherwise.
 - Meaning: the score has mean zero and covariance `I(theta)` at the true parameter, and `I(theta)` is the negative Hessian of the expected log-likelihood at that parameter. When `R` does not depend on `theta` every `R_i` is zero and `I = J' R^-1 J`, the information of [EQ-MEAS-SRC-012] (checked at relative 1e-12). For `n` independent readings `N(mu, s2)` with `theta = (mu, s2)` the matrix is `diag(n / s2, n / (2 s2^2))`.
 - Code: `measurement.design.information.covariance.ParameterGaussianModel`, `measurement.design.information.covariance.ParameterGaussianModel.information`, `measurement.design.information.covariance.ParameterGaussianModel.score`, `measurement.design.information.covariance.ParameterGaussianModel.log_likelihood`, `measurement.design.information.covariance.fixed_covariance_model`.
 - Source: the information is [EQ-MEAS-DES-002]; the score is derived here from the Gaussian log-density (derivative of `-1/2 ln det R - 1/2 r' R^-1 r`) and checked by central differences of a dense Gauss-Jordan log-density, the Hessian of the closed-form expected log-likelihood by Richardson-extrapolated differences, and seeded simulation within Monte Carlo standard errors. No external source was read for it.
@@ -36868,7 +36979,7 @@ Distinct times `t_0 < t_1 < ...`; between them `m_k^- = F(t_k - t_(k-1)) m_(k-1)
 
 `nll_prof(t) = min_{theta_-i} nll(theta | theta_i = t)`, `LR(t) = 2 (nll_prof(t) - nll_min)`, interval `{t : LR(t) <= chi2_{1, p}}`; Wald `theta_i +- z_{(1+p)/2} sqrt((H^-1)_ii)` with `H = d^2 nll / d theta^2`
 
-- Domain: a true negative log-likelihood and a grid bracketing the estimate; the Hessian by central differences of step `1e-4 (1 + |theta_i|)`. Classification: `flat_profile` if `max LR <= tol * chi2_{1, p}` (default `tol = 1e-3`), `practically_nonidentifiable` if a side of the interval is not bounded inside the grid, otherwise `identified`. A grid cannot prove structural non-identifiability; a flat profile is a candidate to confirm by the Jacobian rank.
+- Domain: a true negative log-likelihood and a grid bracketing the estimate; the Hessian by central differences whose steps fit to the function [EQ-OPT-FD-006], inverted only beyond their errors [EQ-OPT-FD-009]. Classification: `flat_profile` if `max LR <= tol * chi2_{1, p}` (default `tol = 1e-3`), `practically_nonidentifiable` if a side of the interval is not bounded inside the grid, otherwise `identified`. A grid cannot prove structural non-identifiability; a flat profile is a candidate to confirm by the Jacobian rank.
 - Meaning: for a straight line with known noise the profile is exactly quadratic, `LR(t) = ((t - b) / se)^2` (observed to 1e-6), and the profile interval `[1.84052, 2.14281]` equals the Wald interval `[1.84045, 2.14288]` for slope 1.99167 and `se = 0.0771517` within the linear-interpolation bound `h^2 / (8 d)`. For the offset-plus-intercept design of FX-11-OFFSET-CONFOUNDING the profile of the offset is flat (largest ratio 2e-16, singular values 3.16228 and 0, Hessian singular, no Wald interval); with the anchor the singular values are 3.24422 and 0.689248, `Var(c) = 6/5` and the profile interval is `c +- 1.959964 sqrt(6/5)`.
 - Code: `measurement.inference.profile_likelihood_sbc.profile_adapter`, `measurement.inference.profile_likelihood_sbc.ProfileAdapterResult`, `measurement.inference.profile_likelihood_sbc.numerical_hessian`.
 - Source: [REF-RAUE-ETAL-2009] (profile likelihood and the flat versus non-crossing profile), through `inverse.profile_likelihood`; Wilks' threshold `chi2_{1, p}`.
@@ -37951,7 +38062,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 
 `EIG_lin = 1/2 ln det(I + S J_m' C^-1 J_m)`, `J_m = d g(theta; x) / d theta` at `theta = m`, for `y = g(theta; x) + e`, `e ~ N(0, C)`.
 
-- Domain: `g` differentiable in `theta` at `m`, `S` and `C` symmetric positive definite; the Jacobian is analytic when given and a central difference with step `h max(1, |theta_i|)` otherwise.
+- Domain: `g` differentiable in `theta` at `m`, `S` and `C` symmetric positive definite; the Jacobian is analytic when given and a central difference with steps that fit to `g` [EQ-OPT-FD-006] otherwise.
 - Meaning: the gain of the linear model `g(m) + J_m (theta - m)`, EQ-MEAS-DES-050 with `F = J_m`. It is exact when `g` is linear and is evaluated at one point, so it can be far from the gain of a nonlinear model: for `g = t x + 0.4 (t x)^2` at `x = 1, 2`, prior `N(0.5, 0.16)` and noise `0.3^2 [[1, 0.6], [0.6, 1]]` it is 1.62216 against the exact gain 1.56526 from quadrature.
 - Code: `measurement.design.metrology.nonlinear_gain.linearized_correlated_gain`, `measurement.design.metrology.nonlinear_gain.NonlinearGainEstimate`.
 - Source: derived here; checked against the hand formula `1/2 ln(1 + s |L^-1 J|^2)` for one parameter at 1e-8, against the dense closed form for a linear model at 1e-12 and against a quadrature of the exact gain. Experimental, no novelty is claimed.
@@ -37988,7 +38099,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 `dP-_t = dF P_{t-1} F' + F dP_{t-1} F' + F P_{t-1} dF' + dQ`, `dS_t = H dP-_t H' + dR`, `dK_t = (dP-_t H' - K_t dS_t) S_t^-1`, `dP_t = (I - K_t H) dP-_t - dK_t H P-_t`, with `dP_0 = 0` (known prior); a step without a reading has `dP_t = dP-_t`. Here `d` is the derivative with respect to one parameter `theta_i`, `P-_t = F P_{t-1} F' + Q`, `S_t = H P-_t H' + R` and `K_t = P-_t H' S_t^-1`.
 
 - Domain: `F(theta)`, `Q(theta)` (positive semidefinite) and `R(theta)` (positive definite) differentiable at `theta`; `H`, `m_0` and `P_0` known and free of `theta`.
-- Meaning: the sensitivities of the innovation covariance and of the gain that the information and the score of EQ-MEAS-DES-061 and EQ-MEAS-DES-063 need. They come from differentiating the recursion of EQ-FILT-KF-001 to EQ-FILT-KF-003 and use the filter run of `inverse.filtering.kalman_filter` for `P`, `P-`, `S` and `K`. `dF`, `dQ` and `dR` are exact when given and central differences with step `step (1 + |theta_i|)` otherwise; the two agree to 2.8e-11 relative on the two-state example.
+- Meaning: the sensitivities of the innovation covariance and of the gain that the information and the score of EQ-MEAS-DES-061 and EQ-MEAS-DES-063 need. They come from differentiating the recursion of EQ-FILT-KF-001 to EQ-FILT-KF-003 and use the filter run of `inverse.filtering.kalman_filter` for `P`, `P-`, `S` and `K`. `dF`, `dQ` and `dR` are exact when given and central differences otherwise, whose steps fit to the functions [EQ-OPT-FD-006]; the two agree to 2.1e-13 relative on the two-state example.
 - Code: `inverse.filtering.state_space_information.StateSpaceParameterModel`.
 - Source: derived here by the product rule and checked through the information of EQ-MEAS-DES-061 against the dense stacked route. [REF-SARKKA-2013] for the Kalman recursion. Experimental, no novelty is claimed.
 
@@ -38132,7 +38243,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 `dP-_i = dF_i P F' + F dP_i F' + F P dF_i' + dQ_i`, `dS_i = dH_i P- H' + H dP-_i H' + H P- dH_i' + dR_i`, `dK_i = (dP-_i H' + P- dH_i' - K dS_i) S^-1`, `dP_i = (I - K H) dP-_i - (dK_i H + K dH_i) P-`; for the mean `g_i = dF_i m + F dm_i`, `dnu_i = -(dH_i m- + H g_i)` and `dm_i = g_i + dK_i nu + K dnu_i`; the recursion starts from `dP_0,i = d P_0 / dtheta_i` and `dm_0,i = d m_0 / dtheta_i`.
 
 - Domain: as EQ-MEAS-DES-060, with `H`, `m_0` and `P_0` functions of `theta` or constants (derivative zero); `S_t` positive definite; a step without a reading keeps `dm = g` and `dP = dP-`.
-- Meaning: the sensitivities that the information of EQ-MEAS-DES-091 and the score of EQ-MEAS-DES-092 need when a parameter sits in the observation matrix, in the prior mean or in the prior covariance. With constant `H`, `m_0` and `P_0` every term with `dH`, `dm_0` or `dP_0` vanishes and the recursion is that of EQ-MEAS-DES-060. Derivatives of a function without an exact derivative are central differences with step `step (1 + |theta_i|)`; on the two-state example with eight parameters (two in `H`, one in `m_0`, one in `P_0`) exact and differenced information differ by 2.8e-11 relative.
+- Meaning: the sensitivities that the information of EQ-MEAS-DES-091 and the score of EQ-MEAS-DES-092 need when a parameter sits in the observation matrix, in the prior mean or in the prior covariance. With constant `H`, `m_0` and `P_0` every term with `dH`, `dm_0` or `dP_0` vanishes and the recursion is that of EQ-MEAS-DES-060. Derivatives of a function without an exact derivative are central differences whose steps fit to it [EQ-OPT-FD-006]; on the two-state example with eight parameters (two in `H`, one in `m_0`, one in `P_0`) exact and differenced information differ by 2.3e-13 relative.
 - Code: `inverse.filtering.state_space_observation_information.StateSpaceObservationModel`, `inverse.filtering.state_space_observation_information.ModelDerivatives`.
 - Source: derived here by the product rule from EQ-FILT-KF-001 to EQ-FILT-KF-003 and checked through EQ-MEAS-DES-091 against the dense stacked route, which uses no Kalman step. [REF-SARKKA-2013] for the filter, not re-read for this entry. Experimental, no novelty is claimed.
 
@@ -38239,10 +38350,10 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 
 `I = sum_j [ g_mu g_mu' / sigma^2 + 2 g_sigma g_sigma' / sigma^2 ]`, `g_mu = grad_theta mu(theta; d_j)`, `g_sigma = grad_theta sigma(theta; d_j)`; the first term is the mean part and the second the variance part.
 
-- Domain: independent readings `y_j ~ N(mu(theta; d_j), sigma(theta; d_j)^2)` with `sigma > 0`, `theta` of length `p`, gradients exact when given and four-point central differences `[8 (f(x + h) - f(x - h)) - (f(x + 2h) - f(x - 2h))] / (12 h)`, `h = 1e-3 max(1, |x_i|)`, otherwise; repeated design points are independent readings and the information adds.
-- Meaning: the derivation is the Gaussian score identity `I_ab = d_a mu' S^-1 d_b mu + tr(S^-1 d_a S S^-1 d_b S) / 2` with `S = diag(sigma^2)`, whose second term is `2 g_sigma g_sigma' / sigma^2` for each reading. It equals the dense joint-Gaussian information built from a dense covariance matrix, with the mean vector and the matrix differentiated by five-point differences and the algebra by Gauss-Jordan elimination, to 1.3e-11 (decay mean, `sigma = 0.2 mu`), 5.0e-10 (linear mean, `sigma^2 = phi_0^2 + (phi_1 mu)^2`, four parameters) and 2.7e-13 (three parameters, `sigma = exp(theta_2 + 0.3 theta_1 d)`), six readings, relative to the largest entry. For `n` readings of `N(theta, phi^2)` with the standard deviation as a parameter it is `diag(n / phi^2, 2 n / phi^2)` to 1e-12. When `sigma` does not depend on `theta` the variance part is exactly zero and the total equals `J' R^-1 J` (to 1e-12 with exact gradients, 1e-8 with differences). Central differences equal exact gradients to 1.2e-11 relative.
+- Domain: independent readings `y_j ~ N(mu(theta; d_j), sigma(theta; d_j)^2)` with `sigma > 0`, `theta` of length `p`, gradients exact when given and central differences with steps that fit to the functions [EQ-OPT-FD-006] otherwise; repeated design points are independent readings and the information adds.
+- Meaning: the derivation is the Gaussian score identity `I_ab = d_a mu' S^-1 d_b mu + tr(S^-1 d_a S S^-1 d_b S) / 2` with `S = diag(sigma^2)`, whose second term is `2 g_sigma g_sigma' / sigma^2` for each reading. It equals the dense joint-Gaussian information built from a dense covariance matrix, with the mean vector and the matrix differentiated by five-point differences and the algebra by Gauss-Jordan elimination, to 1.3e-11 (decay mean, `sigma = 0.2 mu`), 5.0e-10 (linear mean, `sigma^2 = phi_0^2 + (phi_1 mu)^2`, four parameters) and 2.7e-13 (three parameters, `sigma = exp(theta_2 + 0.3 theta_1 d)`), six readings, relative to the largest entry. For `n` readings of `N(theta, phi^2)` with the standard deviation as a parameter it is `diag(n / phi^2, 2 n / phi^2)` to 1e-12. When `sigma` does not depend on `theta` the variance part is exactly zero and the total equals `J' R^-1 J` (to 1e-12 with exact gradients, 1e-8 with differences). Central differences equal exact gradients to 1.5e-10 relative.
 - Code: `measurement.design.information.heteroscedastic.HeteroscedasticModel`, `measurement.design.information.heteroscedastic.heteroscedastic_information`, `measurement.design.information.heteroscedastic.point_information`, `measurement.design.information.heteroscedastic.HeteroscedasticInformation`.
-- Source: derived here; the Gaussian information identity and the five-point stencil are classical and were not read for this entry. Experimental, no novelty is claimed.
+- Source: derived here; the Gaussian information identity is classical and was not read for this entry. Experimental, no novelty is claimed.
 
 ### EQ-MEAS-DES-105 — Information when the noise is a function of the mean
 
@@ -38374,7 +38485,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 
 `Phi_loc(d) = ln det(M_d(theta_0) + V^-1)`, `Phi_pb(d) = (1/K) sum_k ln det(M_d(theta_k) + V^-1)`, `theta_k ~ N(m, V)`, `M_d(theta) = sum_(i in d) J_i(theta) J_i(theta)' / s_i`, `J_i = d eta(x_i, theta) / d theta`.
 
-- Domain: readings `y_i = eta(x_i, theta) + e_i`, `e_i ~ N(0, s_i)`, a response differentiable in `theta`, a proper prior for the pseudo-Bayesian criterion (a flat prior drops `V^-1` in the local one); the draws are fixed by the seed and shared by all designs. The gradient is analytic when given and otherwise the five-point difference with step `max(1, |theta_k|) / 64`. The exchange search is the greedy start and best-improvement exchange of EQ-MEAS-DES-015 with a ridge tier for singular matrices.
+- Domain: readings `y_i = eta(x_i, theta) + e_i`, `e_i ~ N(0, s_i)`, a response differentiable in `theta`, a proper prior for the pseudo-Bayesian criterion (a flat prior drops `V^-1` in the local one); the draws are fixed by the seed and shared by all designs. The gradient is analytic when given and otherwise a central difference with a step that fits to the response [EQ-OPT-FD-006]. The exchange search is the greedy start and best-improvement exchange of EQ-MEAS-DES-015 with a ridge tier for singular matrices.
 - Meaning: the Gaussian-linearised expected gain about `theta` is `1/2 [ln det(M + V^-1) + ln det V]`, so `Phi` ranks designs by it; for a response linear in `theta` the gradient does not depend on `theta`, both criteria equal the log determinant of the posterior precision and the search returns the D-criterion design of `goal_oriented_exchange_design`. For a straight line with noise variance `0.5 + x^2`, prior ((1.5, 0.3), (0.3, 0.8)) and four runs the search equals that design with the analytic gradient (criterion difference from the dense determinant below 1e-12) and with differences (below 1e-8), at any guess. For one reading `y = x theta` (FX-12-EIG-SCALAR, prior variance 4, noise 1) `1/2 [Phi + ln 4]` is 0.8047189562 for both criteria. For the response `theta_0 exp(-theta_1 x)` with noise variance `0.05 + 0.02 x`, eight candidates 0.2 to 1.6 and three runs the enumeration of 120 multisets at the guess (1.2, 0.9) agrees with a scan of all 512 ordered designs (value 4.060252, a tie between (0.2, 0.2, 1.2) and (0.2, 1.2, 1.2)) and the exchange search with four restarts reaches it; the locally optimal design is (0.2, 0.2, 1.6) at the guess (1, 0.2) and a different one at (1, 3). The pseudo-Bayesian criterion with 12 draws (prior mean (1, 1), variances 0.04 and 0.09, four runs, 330 multisets) is 6.853131 for the enumeration and the exchange search, the design (0.2, 0.2, 0.2, 1.0).
 - Code: `measurement.design.metrology.tail_gain.NonlinearForwardProblem`, `measurement.design.metrology.tail_gain.local_design_criterion`, `measurement.design.metrology.tail_gain.pseudo_bayesian_design_criterion`, `measurement.design.metrology.tail_gain.nonlinear_exchange_design`, `measurement.design.metrology.tail_gain.enumerate_nonlinear_design`, `measurement.design.metrology.tail_gain.NonlinearExchangeResult`.
 - Source: derived here from EQ-MEAS-DES-015 and EQ-MEAS-DES-014; the information matrix of a nonlinear regression and the locally optimal criterion are classical ([REF-FEDOROV-1972]) and the pseudo-Bayesian average is the usual one ([REF-CHALONER-VERDINELLI-1995]); neither was re-read for this entry. Experimental, no novelty is claimed.

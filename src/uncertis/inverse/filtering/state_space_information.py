@@ -39,7 +39,7 @@ Common pitfalls:
     - The prior ``m_0, P_0`` and the matrix ``H`` are known and do not carry
       parameters; a parameter in ``H`` is expressed by comparing candidate
       sensors, each with its own ``H``.
-    - Central differences use the step ``step * (1 + |theta_i|)``; pass exact
+    - Central differences start with ``step * max(1, |theta_i|)``; pass exact
       derivatives when the model has them.
     - A parameter that the schedule cannot identify gives a singular
       information matrix, ``-inf`` for the D criterion and ``inf`` for the A
@@ -82,6 +82,9 @@ from uncertis.numerics.linalg import (
     as_matrix,
     as_vector,
     inverse_spd,
+)
+from uncertis.numerics.optimize import (
+    settled_matrix_derivatives,
 )
 
 __all__ = [
@@ -302,29 +305,17 @@ def _central_matrices(
         step: Relative step, positive.
 
     Returns:
-        One matrix per parameter, ``(f(theta + h e_i) - f(theta - h e_i)) /
-        (2 h)`` with ``h = step (1 + |theta_i|)``.
+        One matrix per parameter: central differences whose steps fit to the function.
 
     References:
-        [EQ-MEAS-DES-060]. The central difference quotient.
+        [EQ-MEAS-DES-060], [EQ-OPT-FD-006].
 
     """
-    out: list[Matrix] = []
-    for i, value in enumerate(theta):
-        h = step * (1.0 + abs(value))
-        up = list(theta)
-        down = list(theta)
-        up[i] = value + h
-        down[i] = value - h
-        plus = as_matrix(function(up), name="matrix function")
-        minus = as_matrix(function(down), name="matrix function")
-        out.append(
-            tuple(
-                tuple((a - b) / (2.0 * h) for a, b in zip(r1, r2, strict=True))
-                for r1, r2 in zip(plus, minus, strict=True)
-            )
-        )
-    return tuple(out)
+    return settled_matrix_derivatives(
+        lambda v: as_matrix(function(list(v)), name="matrix function"),
+        tuple(theta),
+        relative_step=step,
+    )[0]
 
 
 @dataclass(frozen=True)

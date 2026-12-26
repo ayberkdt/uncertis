@@ -113,9 +113,12 @@ from uncertis.measurement.estimation.bias_reversion_estimate import (
     fit_bias_reversion,
     simulate_bias_readings,
 )
-from uncertis.numerics.linalg import inverse_spd
 from uncertis.numerics.linalg.dense import Matrix, symmetric_eigen
-from uncertis.numerics.optimize import brent_root, central_hessian, minimize_nelder_mead
+from uncertis.numerics.optimize import (
+    brent_root,
+    estimate_hessian,
+    minimize_nelder_mead,
+)
 
 __all__ = [
     "NoiseReversionFit",
@@ -1251,11 +1254,11 @@ def fit_bias_reversion_unknown_noise(
     nan = math.nan
     condition = nan
     try:
-        hessian, _ = central_hessian(objective, x)
-        eigenvalues, _vectors = symmetric_eigen(hessian)
+        curvature = estimate_hessian(objective, x)
+        eigenvalues, _vectors = symmetric_eigen(curvature.matrix)
         if eigenvalues[0] > 0.0:
             condition = eigenvalues[-1] / eigenvalues[0]
-        cov = inverse_spd(hessian)
+        cov = curvature.inverse()
         positive = (
             all(cov[i][i] > 0.0 for i in range(size)) and condition <= _MAX_CONDITION
         )

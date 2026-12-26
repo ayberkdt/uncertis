@@ -149,7 +149,7 @@ With the solution `S` of the Riccati equation, the gain `K = (R + B'SB)^-1 B'SA`
 Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `grad f(P_0) - A'L A + L + s T >= 0`. Then every allowed `P` has `f(P) >= f(P_0) - <grad f(P_0), P_0> - trace(L W) - s (J - trace(S W))`.
 
 - Domain: as in [EQ-CTL-INFO-002].
-- Meaning: the tangent of a convex function with multipliers for both limits. It shows how far a design can be from the best one. For all plants also `f >= n/2 log(|det A|^(2/n) + n (det W det T)^(1/n) / (J - trace(S W)))`.
+- Meaning: the tangent of a convex function with multipliers for both limits. It shows how far a design can be from the best one. Every place of the search gives such a bound, and the best one is returned. For all plants also `f >= n/2 log(|det A|^(2/n) + n (det W det T)^(1/n) / (J - trace(S W)))`.
 - Code: `dynamics.control.information_for_control`.
 - Source: section 11 of `docs/research/information-and-geometry/derivations.md`; the last formula [REF-KOSTINA-HASSIBI-2019].
   - [REF-KOSTINA-HASSIBI-2019](../references.md#ref-kostina-hassibi-2019): Victoria Kostina and Babak Hassibi. "Rate-Cost Tradeoffs in Control." *IEEE Transactions on Automatic Control* 64(11), 4525-4540, 2019. DOI: [10.1109/TAC.2019.2912256](https://doi.org/10.1109/TAC.2019.2912256).
@@ -181,7 +181,7 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
 
 `P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
 
-- Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite.
+- Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite. States and controls get units, powers of two, in which the entries of `A`, `G` and `Q` that rise and fall with a unit are of the same size.
 - Meaning: after `k` steps `H` is the cost of `2^k` stages, so the convergence is quadratic.
 - Code: `dynamics.control.solve_discrete_riccati`.
 - Source: [REF-LAUB-1979], [REF-CHU-FAN-LIN-2005]. Checked with the scalar equation and with the residual, formed separately in the test.
@@ -189,7 +189,7 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
   - [REF-CHU-FAN-LIN-2005](../references.md#ref-chu-fan-lin-2005): E. K.-W. Chu, H.-Y. Fan, and W.-W. Lin. "A structure-preserving doubling algorithm for continuous-time algebraic Riccati equations." *Linear Algebra and its Applications* 396, 55-80, 2005. DOI: [10.1016/j.laa.2004.10.010](https://doi.org/10.1016/j.laa.2004.10.010).
 - Used by:
   - [EQ-CTL-KKT-001](dynamics.control.md#eq-ctl-kkt-001--newton-system-by-stages) Newton system by stages (register Source)
-  - [EQ-CTL-LQR-002](dynamics.control.md#eq-ctl-lqr-002--continuous-riccati-equation) Continuous Riccati equation (register formula)
+  - [EQ-CTL-LQR-002](dynamics.control.md#eq-ctl-lqr-002--continuous-riccati-equation) Continuous Riccati equation (register formula; code `dynamics.control.riccati.solve_continuous_riccati` via `dynamics.control.riccati._Regulator.solution`)
 - Registry: [EQ-CTL-LQR-001](../equation-registry.md#eq-ctl-lqr-001--discrete-riccati-equation-by-doubling)
 
 ### EQ-CTL-LQR-002 — Continuous Riccati equation
@@ -203,7 +203,7 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
   - [REF-LAUB-1979](../references.md#ref-laub-1979): A. Laub. "A Schur method for solving algebraic Riccati equations." *IEEE Transactions on Automatic Control* 24(6), 913-921, 1979. DOI: [10.1109/TAC.1979.1102178](https://doi.org/10.1109/TAC.1979.1102178).
   - [REF-CHU-FAN-LIN-2005](../references.md#ref-chu-fan-lin-2005): E. K.-W. Chu, H.-Y. Fan, and W.-W. Lin. "A structure-preserving doubling algorithm for continuous-time algebraic Riccati equations." *Linear Algebra and its Applications* 396, 55-80, 2005. DOI: [10.1016/j.laa.2004.10.010](https://doi.org/10.1016/j.laa.2004.10.010).
 - Builds on:
-  - [EQ-CTL-LQR-001](dynamics.control.md#eq-ctl-lqr-001--discrete-riccati-equation-by-doubling) Discrete Riccati equation by doubling (register formula)
+  - [EQ-CTL-LQR-001](dynamics.control.md#eq-ctl-lqr-001--discrete-riccati-equation-by-doubling) Discrete Riccati equation by doubling (register formula; code `dynamics.control.riccati.solve_continuous_riccati` via `dynamics.control.riccati._Regulator.solution`)
 - Registry: [EQ-CTL-LQR-002](../equation-registry.md#eq-ctl-lqr-002--continuous-riccati-equation)
 
 ## `uncertis.dynamics.control.safety_filter`

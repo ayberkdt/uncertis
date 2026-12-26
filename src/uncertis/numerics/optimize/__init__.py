@@ -61,8 +61,10 @@ Common pitfalls:
       return a ``(value, calls)`` pair, not the derivative alone.
     - ``minimize_nelder_mead`` reports ``gradient_norm`` as ``nan``, and
       ``minimize_bfgs`` tests the gradient norm against an absolute
-      ``gradient_tolerance`` (``1e-8``), so rescaling the objective changes
-      when it stops.
+      ``gradient_tolerance`` (``1e-8``) for objectives of size one or more, so
+      that rescaling a large objective changes when it stops. For a small
+      objective, and for unknowns far from one, the test is in their units, and
+      ``message`` says so.
 
 These solvers are deliberately small and transparent: each returns its
 evaluation count and a convergence flag instead of silently returning the last
@@ -76,6 +78,11 @@ subpackages (ADR-0452); the names below are relative to this package:
   ``central_jacobian``, ``central_hessian``, and
   ``checked_central_jacobian`` (a Jacobian with a per-entry error estimate
   and status, returned as ``CheckedJacobian``);
+- ``settled_differences``: ``settled_jacobian``, ``settled_gradient``,
+  ``settled_hessian``, ``settled_matrix_derivatives`` and
+  ``settled_directional_derivative``, whose steps are found from the function and not
+  from the size of the coordinates; ``estimate_hessian`` with ``HessianEstimate``, whose
+  inverse is refused where errors of the differences could make the matrix singular;
 - ``unconstrained.bfgs``: ``minimize_bfgs`` and its strong-Wolfe line search;
 - ``unconstrained.nelder_mead``: ``minimize_nelder_mead``;
 - ``unconstrained.multistart``: ``multi_start``;
@@ -290,6 +297,15 @@ from uncertis.numerics.optimize.results import (
     RootResult,
 )
 from uncertis.numerics.optimize.root_finding import brent_root
+from uncertis.numerics.optimize.settled_differences import (
+    HessianEstimate,
+    estimate_hessian,
+    settled_directional_derivative,
+    settled_gradient,
+    settled_hessian,
+    settled_jacobian,
+    settled_matrix_derivatives,
+)
 from uncertis.numerics.optimize.several_goals import (
     GoalFront,
     dominated_volume,
@@ -426,6 +442,13 @@ __all__ = [
     "prox_l1",
     "prox_nonnegative_l1",
     "prox_pointwise_l2",
+    "HessianEstimate",
+    "estimate_hessian",
+    "settled_directional_derivative",
+    "settled_gradient",
+    "settled_hessian",
+    "settled_jacobian",
+    "settled_matrix_derivatives",
     "soft_threshold",
     "AdamResult",
     "BoxKKTReport",

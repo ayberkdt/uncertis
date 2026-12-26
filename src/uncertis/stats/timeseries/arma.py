@@ -62,7 +62,7 @@ from uncertis.numerics.linalg import (
     sandwich,
     transpose,
 )
-from uncertis.numerics.optimize import central_hessian, minimize_bfgs
+from uncertis.numerics.optimize import estimate_hessian, minimize_bfgs
 from uncertis.stats.inference import information_criteria
 from uncertis.stats.timeseries.descriptive import (
     LjungBoxResult,
@@ -1202,8 +1202,7 @@ def fit_arima(
     errors: Vector | None = None
     covariance: Matrix | None = None
     try:
-        hessian, _ = central_hessian(negative_log_likelihood, point)
-        inverse = inverse_spd(hessian)
+        inverse = estimate_hessian(negative_log_likelihood, point).inverse()
         jacobian = [1.0] * (len(point) - 1) + [sigma2]
         covariance = tuple(
             tuple(jacobian[i] * inverse[i][j] * jacobian[j] for j in range(len(point)))

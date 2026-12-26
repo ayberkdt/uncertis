@@ -69,6 +69,9 @@ from uncertis.numerics.linalg import (
     matmul,
     transpose,
 )
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+)
 
 __all__ = [
     "DynamicCalibrationTimingEffect",
@@ -876,16 +879,15 @@ def dynamic_calibration_timing_effect(
     bias_w = [math.fsum(jac[i][a] * bias_u[a] for a in range(m)) for i in range(m)]
     if order == 2:
         hess_terms = [0.0] * m
-        for j in range(m):
-            h = 1e-5 * max(1.0, abs(u[j]))
-            up = tuple(v + h if i == j else v for i, v in enumerate(u))
-            dn = tuple(v - h if i == j else v for i, v in enumerate(u))
-            jp = _calibration_jacobian(up, w)
-            jm = _calibration_jacobian(dn, w)
-            for i in range(m):
-                for a in range(m):
-                    hess = (jp[i][a] - jm[i][a]) / (2.0 * h)
-                    hess_terms[i] += 0.5 * hess * cov1[a][j]
+        slopes, _ = settled_jacobian(
+            lambda v: [entry for row in _calibration_jacobian(v, w) for entry in row],
+            u,
+            relative_step=1e-5,
+        )
+        for i in range(m):
+            for a in range(m):
+                for j in range(m):
+                    hess_terms[i] += 0.5 * slopes[i * m + a][j] * cov1[a][j]
         bias_w = [b + t for b, t in zip(bias_w, hess_terms, strict=True)]
     values = _calibration_map(u, w)
     labels = tuple(

@@ -74,6 +74,9 @@ from uncertis.engineering.reliability.design_optimization import (
     minimize_constrained,
 )
 from uncertis.numerics.linalg import Matrix, Vector, as_vector
+from uncertis.numerics.optimize import (
+    settled_gradient,
+)
 
 __all__ = [
     "BoxUncertainty",
@@ -705,7 +708,7 @@ class ScenarioMinimaxResult:
             ``t`` at the solution is within the solver tolerance of it).
         scenario_values: ``f_j(x)`` for every scenario.
         active: Indices ``j`` with ``value - f_j(x) <= active_tolerance
-            (1 + |value|)``.
+            (s + |value|)``, ``s`` the largest ``|f_i(x)|`` but at most one.
         multipliers: Multiplier of each constraint ``f_j(x) - t <= 0``; at a
             stationary point they are nonnegative and sum to one.
         multiplier_sum: ``sum_j multipliers_j``.
@@ -838,12 +841,13 @@ def minimize_scenario_maximum(
             raise ValueError("an objective returned a nonfinite value")
         return out
 
-    t0 = max(values_at(start))
+    first = values_at(start)
+    t0 = max(first)
     # The epigraph variable is shifted and scaled, s = (t - t0) / t_scale, and
     # every constraint is divided by t_scale, so that neither the step test nor
     # the feasibility test of the solver is dominated by the size of the
     # starting value of the maximum. The multipliers are unchanged by this.
-    t_scale = max(abs(t0), 1.0)
+    t_scale = max(abs(t0), min(1.0, max(map(abs, first))) or 1.0)
     if typical_scale is None:
         design_scale: Vector = tuple(max(abs(v), 1.0) for v in start)
     elif isinstance(typical_scale, Sequence):
@@ -886,25 +890,16 @@ def minimize_scenario_maximum(
     t = t0 + t_scale * inner.x[n]
     scenario_values = values_at(x)
     value = max(scenario_values)
+    size = min(1.0, max(map(abs, scenario_values)))
     active = tuple(
         j
         for j, v in enumerate(scenario_values)
-        if value - v <= active_tol * (1.0 + abs(value))
+        if value - v <= active_tol * (size + abs(value))
     )
     multiplier_sum = math.fsum(inner.multipliers)
     # stationarity of the Lagrangian in x: sum_j lambda_j grad f_j(x) = 0,
     # gradients by central differences
-    gradients = []
-    for f in scenarios:
-        row = []
-        for i in range(n):
-            h = 1e-6 * max(abs(x[i]), 1.0)
-            up = list(x)
-            down = list(x)
-            up[i] += h
-            down[i] -= h
-            row.append((float(f(tuple(up))) - float(f(tuple(down)))) / (2.0 * h))
-        gradients.append(row)
+    gradients = [settled_gradient(f, x, relative_step=1e-6)[0] for f in scenarios]
     stationarity = math.hypot(
         *(
             math.fsum(

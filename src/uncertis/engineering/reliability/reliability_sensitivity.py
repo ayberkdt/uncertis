@@ -51,7 +51,7 @@ from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.model_based import _hlrf_iterate
 from uncertis.engineering.reliability.simulation import _level_cov
 from uncertis.numerics.linalg import Vector, as_vector, dot, norm
-from uncertis.numerics.optimize import central_gradient
+from uncertis.numerics.optimize import central_gradient, settled_gradient
 from uncertis.uq.modeling import standard_normal_cdf
 
 ParametricLimitState = Callable[[Vector, Vector], float]
@@ -243,6 +243,7 @@ def _form_search(
     return u, grad, ok, message, count
 
 
+@_equation("EQ-OPT-FD-006")
 @_equation("EQ-REL-RSENS-001")
 @_equation("EQ-REL-RSENS-002")
 @_source("REF-DITLEVSEN-MADSEN-1996", where=None, relation="background")
@@ -270,11 +271,11 @@ def form_sensitivities(
     ``d beta / d theta_k = (dG/dtheta_k)(u*) / ||grad_u G(u*)||``
 
     and ``d P_f1 / d theta_k = -phi(beta) d beta / d theta_k``. The partials
-    ``dG/dtheta_k`` are central differences of ``G`` at fixed ``u*`` with step
-    ``parameter_step * max(1, |theta_k|)``, so the cost is ``2 |theta|``
-    evaluations in addition to the search. Distribution parameters and design
-    parameters enter in the same way, because both are columns of ``theta``
-    in ``G(u; theta)``.
+    ``dG/dtheta_k`` are central differences of ``G`` at fixed ``u*`` with the first
+    step ``parameter_step * max(1, |theta_k|)`` [EQ-OPT-FD-006], so the cost is three
+    to four evaluations per parameter in addition to the search. Distribution
+    parameters and design parameters enter in the same way, because both are columns of
+    ``theta`` in ``G(u; theta)``.
 
     Args:
         limit_state: ``G(u, theta)`` with failure ``G <= 0``.
@@ -327,8 +328,7 @@ def form_sensitivities(
         """
         return float(limit_state(u, values))
 
-    steps = tuple(step * max(1.0, abs(t)) for t in theta)
-    partials, calls = central_gradient(at_fixed_point, theta, step=steps)
+    partials, calls = settled_gradient(at_fixed_point, theta, relative_step=step)
     dbeta = tuple(p / length for p in partials)
     density = _INV_SQRT_TWO_PI * math.exp(-0.5 * beta * beta)
     return FORMSensitivityResult(
@@ -346,6 +346,7 @@ def form_sensitivities(
     )
 
 
+@_equation("EQ-OPT-FD-006")
 @_equation("EQ-REL-RSENS-001")
 @_source("REF-HASOFER-LIND-1974", where=None, relation="background")
 @_source("REF-HOHENBICHLER-RACKWITZ-1986", where=None, relation="background")
@@ -365,10 +366,10 @@ def form_sensitivities_finite_difference(
 ) -> Vector:
     """Return ``d beta / d theta`` by central differences of full FORM runs.
 
-    Every parameter is perturbed by ``+-h`` with ``h = relative_step
-    max(1, |theta_k|)`` and FORM is re-run from the same start point. This
-    is the independent check of :func:`form_sensitivities`; it costs two
-    searches per parameter.
+    Every parameter is perturbed, first by ``relative_step max(1, |theta_k|)``
+    [EQ-OPT-FD-006], and FORM is re-run from the same start point. This is the
+    independent check of :func:`form_sensitivities`; it costs three searches or more
+    per parameter.
 
     Args:
         limit_state: ``G(u, theta)`` with failure ``G <= 0``.
@@ -417,13 +418,7 @@ def form_sensitivities_finite_difference(
             raise ValueError(f"perturbed FORM search failed: {text}")
         return -dot(grad, u) / norm(grad)
 
-    out: list[float] = []
-    for k, t in enumerate(theta):
-        h = rel * max(1.0, abs(t))
-        plus = theta[:k] + (t + h,) + theta[k + 1 :]
-        minus = theta[:k] + (t - h,) + theta[k + 1 :]
-        out.append((beta_at(plus) - beta_at(minus)) / (2.0 * h))
-    return tuple(out)
+    return settled_gradient(beta_at, theta, relative_step=rel)[0]
 
 
 @_equation("EQ-REL-RSENS-003")

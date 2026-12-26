@@ -4963,8 +4963,14 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0498_held_basals_gradient_keeps_conversion",
         path="uncertis/uq/surrogates/latent_force.py",
-        old="        if not basals_held:\n            for c in range(count):\n",
-        new="        if True:\n            for c in range(count):\n",
+        old=(
+            "            if not basals_held:\n"
+            "                converted[c] += b[c] * grad[2 * count + c]\n"
+        ),
+        new=(
+            "            if True:\n"
+            "                converted[c] += b[c] * grad[2 * count + c]\n"
+        ),
         tests=("test_assurance_guard_latent_force_fixed.HeldBasalsStayExactly",),
         origin="defect 16 of ADR-0498",
         meaning=(
@@ -19217,6 +19223,312 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_change_of_units.UnitTests.test_numerics",),
         origin="negative control of ADR-0694",
         meaning="Small unknowns seem to satisfy a constraint that they violate.",
+    ),
+    Mutant(
+        name="odd_curves_look_straight",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old=(
+            "            bend = max(abs(a - 2.0 * now + b), abs(near[i] - now - part * "
+            "quotient))\n"
+        ),
+        new="            bend = abs(a - 2.0 * now + b)\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_an_odd_curve_is_not_straight",
+            "test_settled_differences.SettledDifferencesTests.test_a_flat_place",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="A curve of third order hides the slope at a point.",
+    ),
+    Mutant(
+        name="agreement_by_chance_is_enough",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old=(
+            "            self._take(self._confirmed(level) if ratio < 1.0 else level)\n"
+        ),
+        new="            self._take(level)\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_random_functions_in_random_units",
+            "test_settled_differences.SettledDifferencesTests.test_agreements_by_chance",
+            "test_settled_differences.SettledDifferencesTests.test_errors_of_the_function_in_every_unit",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="Two quotients of errors agree by chance, and the search stops there.",
+    ),
+    Mutant(
+        name="multiples_of_a_period_agree",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old="_FAR_LONGER: Final = math.sqrt(1.1e4)\n",
+        new="_FAR_LONGER: Final = 100.0\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_agreements_by_chance",
+            "test_settled_differences.SettledDifferencesTests.test_errors_of_the_function_in_every_unit",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "A step that is a multiple of a period is confirmed by ten times the step."
+        ),
+    ),
+    Mutant(
+        name="the_search_ends_at_a_lucky_step",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old="        return self._repeated(good, tried, 1e-3) and all(\n",
+        new="        return good.error(self.order) < 1e-3 and all(\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_agreements_by_chance",
+            "test_settled_differences.SettledDifferencesTests.test_errors_of_the_function_in_every_unit",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="A step that agrees by chance ends the search before the good steps.",
+    ),
+    Mutant(
+        name="refined_next_to_the_smallest_error",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old=(
+            "        if self._repeated(best, tried, 0.1):\n            return best\n   "
+            "     found = "
+        ),
+        new="        if best:\n            return best\n        found = ",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_agreements_by_chance",
+            "test_settled_differences.SettledDifferencesTests.test_errors_of_the_function_in_every_unit",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "The search is refined where two errors agree and not where the function "
+            "is seen."
+        ),
+    ),
+    Mutant(
+        name="one_step_for_all_outputs",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old=(
+            "            self.best(i).first[0] if v is None else v for i, v in "
+            "enumerate(quotients)\n"
+        ),
+        new=(
+            "            self.tried[i][-1].first[0] if v is None else v\n            "
+            "for i, v in enumerate(quotients)\n"
+        ),
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_every_output_has_its_own_step",
+            "test_settled_differences.SettledDifferencesTests.test_a_flat_place",
+            "test_settled_differences.SettledDifferencesTests.test_errors_of_the_function_in_every_unit",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "Every output gets the last step that was tried, whether it fits or not."
+        ),
+    ),
+    Mutant(
+        name="unchanged_outputs_have_no_slope",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old="_FAR: Final = (1e5, 1e10)\n",
+        new="_FAR: Final = ()\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_a_bell_at_zero_in_a_large_unit",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "An output that does not change over the usual step is taken as constant."
+        ),
+    ),
+    Mutant(
+        name="pulses_next_to_a_drift",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old="_NEAR: Final = (1e-3, 1e-6, 1e-9)\n",
+        new="_NEAR: Final = ()\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_something_short_next_to_something_long",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="A short pulse at the point is not looked for.",
+    ),
+    Mutant(
+        name="a_line_beyond_the_border",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old="            3.0 * (now - a) + b\n",
+        new="            2.0 * now - a + 0.0 * b\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_next_to_a_border",
+            "test_settled_differences.SettledDifferencesTests.test_at_a_border",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "Where a function ends it is continued by a line in place of a parabola."
+        ),
+    ),
+    Mutant(
+        name="short_steps_have_no_say",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old="        return len(against) >= 2 or any(\n",
+        new="        return len(against) >= 99 and any(\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_a_pulse_in_a_function_with_errors",
+            "test_settled_differences.SettledDifferencesTests.test_errors_of_the_function_in_every_unit",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "A parabola over a long step dominates, although shorter steps exclude it."
+        ),
+    ),
+    Mutant(
+        name="rounding_errors_at_a_border",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old="        return h >= 0.1 * needed and not bent\n",
+        new="        return True\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_next_to_a_border",
+            "test_settled_differences.SettledDifferencesTests.test_at_a_border",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "The quotient of rounding errors next to the end of a function is returned."
+        ),
+    ),
+    Mutant(
+        name="digits_of_a_zero_slope",
+        path="uncertis/numerics/optimize/_step_search.py",
+        old=(
+            "            if noise <= 1e-3 * change and off <= max(4.0 * noise, 1e-5 * "
+            "change):\n"
+        ),
+        new="            if noise <= 0.0 * change:\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_a_stationary_point",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="At a minimum the search goes on for digits that a zero does not have.",
+    ),
+    Mutant(
+        name="mixed_steps_of_the_axes",
+        path="uncertis/numerics/optimize/_mixed_differences.py",
+        old=(
+            "        size, limit = max(abs(one), abs(two), self._floor(i, j)), _CLOSE\n"
+        ),
+        new=(
+            "        size, limit = max(abs(one), abs(two), self._floor(i, j)), "
+            "math.inf\n"
+        ),
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_mixed_derivatives_of_straight_axes",
+            "test_settled_differences.SettledDifferencesTests.test_random_products_in_random_units",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "The steps of the two axes are used for the mixed derivative without a "
+            "test."
+        ),
+    ),
+    Mutant(
+        name="singular_matrix_by_rounding",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old="        if min(symmetric_eigen(scaled)[0]) <= 10.0 * size * self.error:\n",
+        new="        if min(symmetric_eigen(scaled)[0]) <= 0.0 * size * self.error:\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_the_inverse_of_a_matrix_of_differences",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "A singular information matrix is inverted if rounding errors make it "
+            "regular."
+        ),
+    ),
+    Mutant(
+        name="directions_with_the_length_of_the_point",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "    walks = [(size / length, moving / size), (size / length, 0.0)] if "
+            "size > 0.0 else []\n"
+        ),
+        new="    walks = [(size / length, 1.0)] if size > 0.0 else []\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_directions_in_mixed_units",
+            "test_settled_differences.SettledDifferencesTests.test_every_output_of_a_direction",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "A small unknown that moves alone is given the size of the largest one."
+        ),
+    ),
+    Mutant(
+        name="outputs_that_stand_still",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old="    if not still:\n        return slopes, evaluations\n    there = ",
+        new=(
+            "    if still or not still:\n        return slopes, evaluations\n    there "
+            "= "
+        ),
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_every_output_of_a_direction",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "An output that does not change over the step of another one has the slope "
+            "zero."
+        ),
+    ),
+    Mutant(
+        name="residuals_that_count_as_zero",
+        path="uncertis/stats/inference/regression/quantile.py",
+        old="    tolerance = 1e-10 * max(abs(y) for y in response)\n",
+        new="    tolerance = 1e-10 * max(1.0, max(abs(y) for y in response))\n",
+        tests=(
+            "test_units_of_older_functions.OlderFunctionsTests.test_the_same_answers",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="Residuals of a small response are all treated as zero.",
+    ),
+    Mutant(
+        name="limit_of_a_coefficient_step",
+        path="uncertis/measurement/traceability/oot_covariates_modes.py",
+        old=(
+            "        math.ldexp(1.0, 1 - math.frexp(max(map(abs, column)) or 1.0)[1])\n"
+        ),
+        new="        1.0\n",
+        tests=(
+            "test_units_of_older_functions.OlderFunctionsTests.test_the_same_answers",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "A coefficient of a covariate in nanometres moves by at most three per "
+            "step."
+        ),
+    ),
+    Mutant(
+        name="implicit_start_is_the_solution",
+        path="uncertis/uq/gum/propagation.py",
+        old="        if share <= (step_tol if converged else 1e-3 * step_tol):\n",
+        new="        if converged or share <= 1e-3 * step_tol:\n",
+        tests=(
+            "test_units_of_older_functions.OlderFunctionsTests.test_the_same_answers",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="A small residual is taken as a solved equation, whatever its unit.",
+    ),
+    Mutant(
+        name="ties_with_a_fixed_width",
+        path="uncertis/uq/validation/shift.py",
+        old="    tolerance = 1e-12 * max(map(abs, (observed, *draws)))\n",
+        new="    tolerance = 1e-12\n",
+        tests=(
+            "test_units_of_older_functions.OlderFunctionsTests.test_the_same_answers",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="All statistics of small values count as ties.",
+    ),
+    Mutant(
+        name="sensitivities_in_ones",
+        path="uncertis/uq/surrogates/latent_force.py",
+        old="            converted[count + c] *= slopes[c]\n",
+        new="            converted[count + c] *= 1.0\n",
+        tests=(
+            "test_units_of_older_functions.OlderFunctionsTests.test_the_same_answers",
+        ),
+        origin="negative control of ADR-0695",
+        meaning=(
+            "The sensitivities of a latent force are returned in the units of the "
+            "search."
+        ),
     ),
     Mutant(
         name="tensor_total_index_is_closed",

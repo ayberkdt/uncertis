@@ -30,10 +30,10 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
-from uncertis.numerics.linalg import Matrix, Vector, inverse_spd
+from uncertis.numerics.linalg import Matrix, Vector
 from uncertis.numerics.optimize import (
     OptimizationResult,
-    central_hessian,
+    estimate_hessian,
     minimize_bfgs,
     minimize_nelder_mead,
 )
@@ -1159,8 +1159,7 @@ def _observed_information(
         )
 
     try:
-        hessian, _ = central_hessian(objective, (0.0,) * len(free))
-        covariance_v = inverse_spd(hessian)
+        covariance_v = estimate_hessian(objective, (0.0,) * len(free)).inverse()
     except ValueError:
         return (
             undefined,

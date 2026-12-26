@@ -161,7 +161,8 @@ class DerivativeBasedTests(unittest.TestCase):
         fd = dgsm(ishigami(False), "y", 4096, seed=3)
         self.assertEqual(fd.gradient_method, "finite-difference")
         self.assertIn("AutodiffUnsupportedError", fd.gradient_fallback_reason)
-        self.assertEqual(fd.evaluations, 4096 * 7)
+        self.assertGreaterEqual(fd.evaluations, 4096 * 10)
+        self.assertLessEqual(fd.evaluations, 4096 * 13)
         for got, also, want in zip(auto.nu, fd.nu, exact, strict=True):
             self.assertAlmostEqual(got / want, 1.0, delta=0.03)
             self.assertAlmostEqual(got / also, 1.0, delta=1e-6)

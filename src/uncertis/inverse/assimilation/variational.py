@@ -34,7 +34,7 @@ from uncertis.numerics.linalg import (
     symmetrize,
     transpose,
 )
-from uncertis.numerics.optimize import central_jacobian, minimize_bfgs
+from uncertis.numerics.optimize import minimize_bfgs, settled_jacobian
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,7 +164,7 @@ def three_dimensional_variational(
         if observation_jacobian is not None:
             matrix = as_matrix(observation_jacobian(state), name="observation_jacobian")
         else:
-            matrix, _ = central_jacobian(observe, state)
+            matrix, _ = settled_jacobian(observe, state)
         if len(matrix) != len(y) or len(matrix[0]) != len(x_b):
             raise ValueError("observation Jacobian has the wrong shape")
         return matrix

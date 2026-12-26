@@ -276,14 +276,14 @@ def _permutation_setup(
 def _p_value(observed: float, draws: Sequence[float]) -> float:
     """Return ``(1 + #{T_b >= T_obs - tol}) / (1 + B)``.
 
-    The tolerance ``1e-12 max(1, |T_obs|)`` keeps exact ties counted as ties
+    The tolerance, ``1e-12`` of the largest statistic, keeps exact ties counted as ties
     despite summation-order roundoff.
 
     References:
         [EQ-VAL-SHIFT-PERM-001], [REF-PHIPSON-SMYTH-2010].
 
     """
-    tolerance = 1e-12 * max(1.0, abs(observed))
+    tolerance = 1e-12 * max(map(abs, (observed, *draws)))
     hits = sum(1 for value in draws if value >= observed - tolerance)
     return (1 + hits) / (1 + len(draws))
 

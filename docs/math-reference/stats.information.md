@@ -583,7 +583,7 @@ marginal space.
 
 The minimum of `F(o + c B) - c . b` over `c`. With `b = B means(p)` it is the member of the subfamily `o + c B` with the smallest `D(p || member)`. With `o = t_p` and the values `b` of the conditions `B means = b` it is the law with these means and the smallest `D(law || p)`.
 
-- Domain: the convex function has a minimum; otherwise no law of the family fulfils the conditions.
+- Domain: the convex function has a minimum; otherwise no law of the family fulfils the conditions. A search without a result does not prove this.
 - Meaning: maximum likelihood in a subfamily and the smallest change are the same convex problem. For the nearest member `m`: `D(p || q) = D(p || m) + D(m || q)` for every other member `q`.
 - Code: `stats.information.ExponentialFamily.closest_member`, `stats.information.ExponentialFamily.adjusted`, `stats.information.NearestLaw`.
 - Source: [REF-AMARI-NAGAOKA-2000]; section 17 of `docs/research/information-and-geometry/derivations.md`.
@@ -809,10 +809,10 @@ With the prior probabilities `a`, `b = 1 - a`, the affinity `r = integral sqrt(p
 
 ### EQ-INFO-PROJECT-003 — Proof that no law fulfils the conditions
 
-If `sum_i l_i (f_i(x) - t_i) < 0` for all states `x` of `p`, no law on these states has the means `t`.
+If `sum_i l_i (f_i(x) - t_i) < -e sum_i |l_i|` for all states `x` of `p`, no law on these states has means within `e` of `t`.
 
 - Domain: finite laws.
-- Meaning: the mean of a negative quantity cannot be zero. If the largest value is zero, only its states can have a positive probability; they are found with a linear program.
+- Meaning: the mean of a negative quantity cannot be zero. `e` is the tolerance, in units of the range of a quantity. If the largest value is zero, only its states can have a positive probability; they are found with a linear program, and what follows from them is checked for all states.
 - Code: `stats.information.information_projection`, `stats.information.fit_margins`.
 - Source: section 10 of `docs/research/information-and-geometry/derivations.md`.
 - Registry: [EQ-INFO-PROJECT-003](../equation-registry.md#eq-info-project-003--proof-that-no-law-fulfils-the-conditions)

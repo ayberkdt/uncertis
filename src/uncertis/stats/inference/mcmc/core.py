@@ -69,16 +69,16 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     cholesky,
-    inverse_spd,
     log_det_spd,
     matvec,
     solve_lower,
     symmetrize,
 )
 from uncertis.numerics.optimize import (
+    HessianEstimate,
     OptimizationResult,
     central_gradient,
-    central_hessian,
+    estimate_hessian,
     minimize_bfgs,
 )
 from uncertis.stats.descriptive import median, quantile, ranks
@@ -2339,8 +2339,8 @@ def laplace_approximation(
         gradient: ``"auto"``, ``"auto-reverse"``, ``"autodiff"``/``"forward"``,
             ``"reverse"``, ``"finite-difference"``/``"finite"``, an analytic
             gradient of ``log p``, or ``None`` (same as ``"auto"``).
-        relative_step: Finite-difference Hessian step relative to
-            ``max(1, |x_i|)``.
+        relative_step: First step of a finite-difference Hessian relative to
+            ``max(1, |x_i|)``; a step that does not fit is replaced.
         max_iterations: BFGS iteration limit.
 
     Returns:
@@ -2484,7 +2484,7 @@ def laplace_approximation(
     )
     extra_calls = 0
 
-    def curvature(point: Vector) -> tuple[Vector | None, Matrix, str]:
+    def curvature(point: Vector) -> tuple[Vector | None, HessianEstimate, str]:
         """Return the gradient of ``-log p`` (when free), its Hessian, and the method.
 
         References:
@@ -2509,12 +2509,12 @@ def laplace_approximation(
                 if math.isfinite(value) and all(
                     math.isfinite(entry) for row in exact for entry in row
                 ):
-                    return tuple(slope), exact, automatic_label
-        matrix, count = central_hessian(negative, point, relative_step=relative_step)
-        extra_calls += count
-        return None, matrix, "finite-difference"
+                    return tuple(slope), HessianEstimate(exact, 0.0, 0), automatic_label
+        found = estimate_hessian(negative, point, relative_step=relative_step)
+        extra_calls += found.evaluations
+        return None, found, "finite-difference"
 
-    def inverse_of(hessian: Matrix) -> tuple[Matrix, float]:
+    def inverse_of(hessian: HessianEstimate) -> tuple[Matrix, float]:
         """Return the covariance and ``log det H`` of a Hessian of ``-log p``.
 
         References:
@@ -2522,7 +2522,7 @@ def laplace_approximation(
 
         """
         try:
-            return _average_transpose(inverse_spd(hessian)), log_det_spd(hessian)
+            return _average_transpose(hessian.inverse()), log_det_spd(hessian.matrix)
         except ValueError as error:
             raise ValueError(
                 "Hessian of -log p is not positive definite at the located point"

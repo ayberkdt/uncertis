@@ -1245,7 +1245,7 @@ def _default_start(
         decays.append(rate)
         stds.append(std)
         means.append(mean)
-        noise.append(max(0.01 * var, 1e-8))
+        noise.append(0.01 * var if var > 0.0 else 1e-8 * (mean * mean or 1.0))
     return tuple(decays), tuple(stds), tuple(means), ell, tuple(noise)
 
 
@@ -1381,11 +1381,17 @@ def fit_latent_force_model(
             f"unknown parameter group in fixed; choose from {sorted(groups)}"
         )
     basals_held = "basals" in held
+    # Sensitivities and levels have the units of the values. They are measured in powers
+    # of two near the spread of a channel, and the sensitivities also by its rate.
+    heights = tuple(math.ldexp(1.0, math.frexp(v)[1]) for v in std0)
+    slopes = tuple(
+        h * math.ldexp(1.0, math.frexp(r)[1]) for h, r in zip(heights, d0, strict=True)
+    )
     # full vector layout: log D (P), S (P), mu = B/D (P), log l, log noise (P)
     full_start = (
         tuple(math.log(v) for v in d0)
-        + s0
-        + tuple(b / r for b, r in zip(b0, d0, strict=True))
+        + tuple(s / u for s, u in zip(s0, slopes, strict=True))
+        + tuple(b / r / u for b, r, u in zip(b0, d0, heights, strict=True))
         + (math.log(l0),)
         + tuple(math.log(v) for v in n0)
     )
@@ -1421,13 +1427,12 @@ def fit_latent_force_model(
 
         """
         d = tuple(math.exp(v) for v in theta[:count])
-        s = tuple(theta[count : 2 * count])
+        s = tuple(v * u for v, u in zip(theta[count : 2 * count], slopes, strict=True))
         if basals_held:
             b = b0
         else:
-            b = tuple(
-                m * r for m, r in zip(theta[2 * count : 3 * count], d, strict=True)
-            )
+            levels = zip(theta[2 * count : 3 * count], heights, d, strict=True)
+            b = tuple(m * u * r for m, u, r in levels)
         ell = math.exp(theta[3 * count])
         noise = tuple(math.exp(v) for v in theta[3 * count + 1 :])
         return d, s, b, ell, noise
@@ -1454,16 +1459,20 @@ def fit_latent_force_model(
         # d/dlog D |_mu = d/dlog D |_B + B d/dB and d/dmu = D d/dB; held
         # basals stay B itself and the decay gradient is the plain partial
         converted = list(grad)
-        if not basals_held:
-            for c in range(count):
+        for c in range(count):
+            converted[count + c] *= slopes[c]
+            if not basals_held:
                 converted[c] += b[c] * grad[2 * count + c]
-                converted[2 * count + c] = d[c] * grad[2 * count + c]
+                converted[2 * count + c] = d[c] * grad[2 * count + c] * heights[c]
         result = (-value, tuple(-converted[i] for i in free_index))
         if len(cache) > 8:
             cache.clear()
         cache[reduced] = result
         return result
 
+    # The unit of every number of the search, for the gradient that is reported.
+    ones = (1.0,) * count
+    units = (*ones, *slopes, *heights, 1.0, *ones)
     start = tuple(full_start[i] for i in free_index)
     generator = resolve_stream(seed).child("lfm-fit").generator()
     best: tuple[float, Vector, bool, str, float] | None = None
@@ -1494,7 +1503,12 @@ def fit_latent_force_model(
                 result.x,
                 result.converged,
                 result.message,
-                result.gradient_norm,
+                math.hypot(
+                    *(
+                        g / units[i]
+                        for i, g in zip(free_index, objective(result.x)[1], strict=True)
+                    )
+                ),
             )
     if best is None:
         raise ValueError(f"no start gave a valid latent force model: {last_error}")

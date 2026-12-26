@@ -1106,8 +1106,6 @@ the negative log-likelihood in `u` at the estimate and diagonal Jacobian
 - Code: `stats.inference.estimation.fitting._observed_information`, `stats.inference.fit_distribution`.
 - Source: [REF-CASELLA-BERGER-2002, Section 10.1].
   - [REF-CASELLA-BERGER-2002](../references.md#ref-casella-berger-2002): George Casella and Roger L. Berger. *Statistical Inference*. 2nd edition. Duxbury, 2002.
-- Builds on:
-  - [EQ-OPT-FD-002](numerics.optimize.md#eq-opt-fd-002--central-difference-hessian) Central difference Hessian (code `stats.inference.estimation.fitting._observed_information` via `numerics.optimize.finite_differences.central_hessian`)
 - Used by:
   - [EQ-EVA-GPD-001](engineering.risk.md#eq-eva-gpd-001--threshold-excesses-and-the-gpd-likelihood) Threshold excesses and the GPD likelihood (code `engineering.risk.hazard.extremes.fit_gpd` via `stats.inference.estimation.fitting.fit_distribution`)
 - Registry: [EQ-INF-MLE-GEN-002](../equation-registry.md#eq-inf-mle-gen-002--observed-information-covariance-by-the-delta-method)
@@ -1514,7 +1512,6 @@ ESS positive for strongly antithetic chains.
   - [EQ-AD-HESSIAN-001](numerics.md#eq-ad-hessian-001--forward-over-forward-hessian) Forward-over-forward Hessian (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.curvature`)
   - [EQ-AD-REVERSE-001](numerics.md#eq-ad-reverse-001--reverse-mode-adjoint-sweep) Reverse-mode (adjoint) sweep (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.negative_tape`; uncertain)
   - [EQ-OPT-BFGS-001](numerics.optimize.md#eq-opt-bfgs-001--bfgs-inverse-hessian-update) BFGS inverse-Hessian update (code `stats.inference.mcmc.core.laplace_approximation` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
-  - [EQ-OPT-FD-002](numerics.optimize.md#eq-opt-fd-002--central-difference-hessian) Central difference Hessian (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.curvature`)
 - Registry: [EQ-LAPLACE-001](../equation-registry.md#eq-laplace-001--laplace-approximation)
 
 ### EQ-MCMC-ESS-002 — Split, bulk, and tail effective sample size

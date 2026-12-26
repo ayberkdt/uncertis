@@ -63,6 +63,9 @@ from uncertis.measurement.traceability.traceability import (
     TraceabilityGraph,
 )
 from uncertis.numerics.linalg import inverse_spd, solve_spd, symmetric_eigen
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+)
 from uncertis.stats.distributions import Normal
 from uncertis.uq.sources.graph import (
     EvaluationType,
@@ -859,17 +862,10 @@ def _num_hessian(
         [EQ-MEAS-TRC-005].
 
     """
-    cols: list[list[float]] = []
-    for j in range(3):
-        h = 1e-5 * max(1.0, abs(theta[j]))
-        up = list(theta)
-        dn = list(theta)
-        up[j] += h
-        dn[j] -= h
-        gu = _loglik_grad(up, obs)[1]
-        gd = _loglik_grad(dn, obs)[1]
-        cols.append([(gu[i] - gd[i]) / (2.0 * h) for i in range(3)])
-    return [[0.5 * (cols[j][i] + cols[i][j]) for j in range(3)] for i in range(3)]
+    slopes, _ = settled_jacobian(
+        lambda v: _loglik_grad(v, obs)[1], tuple(theta), relative_step=1e-5
+    )
+    return [[0.5 * (slopes[i][j] + slopes[j][i]) for j in range(3)] for i in range(3)]
 
 
 @dataclass(frozen=True)

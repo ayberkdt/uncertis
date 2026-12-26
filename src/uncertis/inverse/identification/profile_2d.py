@@ -64,7 +64,10 @@ from uncertis.numerics.linalg import (
     as_vector,
     singular_value_decomposition,
 )
-from uncertis.numerics.optimize import minimize_bfgs
+from uncertis.numerics.optimize import (
+    minimize_bfgs,
+    settled_jacobian,
+)
 from uncertis.stats.distributions import ChiSquare
 
 _EPS = 2.0**-52
@@ -1001,17 +1004,8 @@ def _fd_jacobian(
         [EQ-INV-PLX-005]; implementation helper.
 
     """
-    jac = [[0.0] * len(point) for _ in range(rows)]
-    for k in range(len(point)):
-        h = _EPS ** (1.0 / 3.0) * max(1.0, abs(point[k]))
-        up = list(point)
-        dn = list(point)
-        up[k] += h
-        dn[k] -= h
-        f_up, f_dn = function(tuple(up)), function(tuple(dn))
-        for i in range(rows):
-            jac[i][k] = (f_up[i] - f_dn[i]) / (2.0 * h)
-    return jac
+    matrix, _ = settled_jacobian(lambda x: function(x)[:rows], point)
+    return [list(row) for row in matrix]
 
 
 @_equation("EQ-INV-PLX-005")

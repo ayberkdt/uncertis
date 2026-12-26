@@ -84,6 +84,9 @@ from uncertis.measurement.traceability.oot_interval_brownian import (
 )
 from uncertis.measurement.traceability.oot_noisy_replacement import _legendre
 from uncertis.numerics.linalg import cholesky, inverse_spd, solve_spd
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+)
 
 __all__ = [
     "CompetingWeibullFit",
@@ -118,27 +121,37 @@ def _central_hessian(
         theta: Parameter vector.
 
     Returns:
-        The symmetrized matrix of central differences of the scores with
-        step ``1e-5``.
+        The symmetrized matrix of central differences of the scores, with steps
+        that suit the units of the parameters.
 
     References:
-        [EQ-MEAS-TRC-050]. Numerical differentiation of the scores.
+        [EQ-MEAS-TRC-050], [EQ-OPT-FD-006].
 
     """
     p = len(theta)
-    h = 1e-5
-    rows: list[list[float]] = []
-    for j in range(p):
-        up = list(theta)
-        dn = list(theta)
-        up[j] += h
-        dn[j] -= h
-        gu = evaluate(up)[1]
-        gd = evaluate(dn)[1]
-        rows.append([(a - b) / (2.0 * h) for a, b in zip(gu, gd, strict=True)])
+    rows, _ = settled_jacobian(
+        lambda v: evaluate(v)[1], tuple(theta), relative_step=1e-5
+    )
     return tuple(
         tuple(0.5 * (rows[i][j] + rows[j][i]) for j in range(p)) for i in range(p)
     )
+
+
+@_equation("EQ-MEAS-TRC-050")
+def _coefficient_units(rows: Sequence[Sequence[float]]) -> list[float]:
+    """Return the change of a coefficient that counts as one, for every covariate.
+
+    It is one over a power of two near the largest covariate, so that a step limit and a
+    test of the slope mean the same for a covariate in metres and in nanometres.
+
+    References:
+        [EQ-MEAS-TRC-050]. No mathematical equation is evaluated.
+
+    """
+    return [
+        math.ldexp(1.0, 1 - math.frexp(max(map(abs, column)) or 1.0)[1])
+        for column in zip(*rows, strict=True)
+    ]
 
 
 @_equation("EQ-MEAS-TRC-050")
@@ -147,6 +160,7 @@ def _maximize(
     evaluate: Callable[[Sequence[float]], tuple[float, list[float]]],
     theta0: Sequence[float],
     *,
+    units: Sequence[float] | None = None,
     max_iter: int = 200,
 ) -> tuple[list[float], float, list[float], bool]:
     """Maximize a log-likelihood by damped Newton iteration.
@@ -154,6 +168,8 @@ def _maximize(
     Args:
         evaluate: Maps a parameter vector to ``(log-likelihood, scores)``.
         theta0: Starting vector.
+        units: Changes of the parameters that count as one, for the step limit and the
+            stopping rules; all one if missing.
         max_iter: Maximum number of Newton steps.
 
     Returns:
@@ -172,18 +188,29 @@ def _maximize(
 
     """
     theta = list(theta0)
+    size = [1.0] * len(theta) if units is None else list(units)
     ell, grad = evaluate(theta)
     converged = False
+
+    def steepness(slopes: Sequence[float]) -> list[float]:
+        """Return the change of the log-likelihood for one unit of every parameter.
+
+        References:
+            [EQ-MEAS-TRC-050]. No mathematical equation is evaluated.
+
+        """
+        return [g * u for g, u in zip(slopes, size, strict=True)]
+
     for _ in range(max_iter):
         hess = _central_hessian(evaluate, theta)
         neg = tuple(tuple(-v for v in row) for row in hess)
         try:
             direction = list(solve_spd(neg, tuple(grad)))
         except ValueError:
-            norm = math.sqrt(sum(g * g for g in grad))
-            scale = 0.1 / (1.0 + norm)
-            direction = [scale * g for g in grad]
-        big = max(abs(d) for d in direction)
+            slopes = steepness(grad)
+            scale = 0.1 / (1.0 + math.sqrt(sum(g * g for g in slopes)))
+            direction = [scale * u * g for g, u in zip(slopes, size, strict=True)]
+        big = max(abs(d) / u for d, u in zip(direction, size, strict=True))
         if big > 3.0:
             direction = [d * 3.0 / big for d in direction]
         step = 1.0
@@ -198,16 +225,16 @@ def _maximize(
                 break
             step *= 0.5
         if not accepted:
-            converged = max(abs(g) for g in grad) < 1e-6
+            converged = max(map(abs, steepness(grad))) < 1e-6
             break
-        moved = max(abs(step * d) for d in direction)
+        moved = max(abs(step * d) / u for d, u in zip(direction, size, strict=True))
         theta = cand
         ell, grad = new
-        scale_t = 1.0 + sum(abs(t) for t in theta)
+        scale_t = 1.0 + sum(abs(t) / u for t, u in zip(theta, size, strict=True))
         if moved < 1e-13 * scale_t:
-            converged = max(abs(g) for g in grad) < 1e-6
+            converged = max(map(abs, steepness(grad))) < 1e-6
             break
-        if moved < 1e-10 and max(abs(g) for g in grad) < 1e-8:
+        if moved < 1e-10 and max(map(abs, steepness(grad))) < 1e-8:
             converged = True
             break
     return theta, ell, grad, converged
@@ -575,7 +602,10 @@ def fit_covariate_weibull(
         return ell, [g[i] for i in free_idx]
 
     sub0 = [full0[i] for i in free_idx]
-    sub, ell, grad, converged = _maximize(evaluate, sub0)
+    units = (1.0, *_coefficient_units(z), 1.0)
+    sub, ell, grad, converged = _maximize(
+        evaluate, sub0, units=[units[i] for i in free_idx]
+    )
     full = expand(sub)
     cov_sub = _covariance(_central_hessian(evaluate, sub))
     cov: Matrix | None = None

@@ -106,7 +106,10 @@ from uncertis.core.validation import (
 )
 from uncertis.inverse.sampling.reference_samplers import QuadratureReference
 from uncertis.numerics.linalg import Matrix, Vector, as_vector, solve_spd
-from uncertis.numerics.optimize import minimize_bfgs
+from uncertis.numerics.optimize import (
+    minimize_bfgs,
+    settled_gradient,
+)
 from uncertis.stats.inference import stein_variational_gradient_descent
 from uncertis.stats.processes import gauss_legendre
 from uncertis.uq.modeling import gauss_hermite
@@ -585,7 +588,7 @@ class TriangularTransportMap:
             candidate = t - residual / slope
             if not low < candidate < high:
                 candidate = 0.5 * (low + high)
-            if abs(candidate - t) <= 1e-15 * (1.0 + abs(t)):
+            if abs(candidate - t) <= 1e-15 * max(abs(candidate), abs(t)):
                 return candidate
             t = candidate
         raise ValueError("monotone inverse did not converge")
@@ -1538,7 +1541,7 @@ def fit_triangular_map_from_density(
         quadrature_order: Gauss-Legendre nodes for the integral.
         min_slope: Slope floor in ``(0, 1)``.
         gradient: Optional ``grad log pi~``; central differences with step
-            ``1e-6 max(1, |x_i|)`` otherwise.
+            ``1e-6 max(1, |x_i|)`` as first steps otherwise.
         reference: ``"gauss-hermite"`` or ``"monte-carlo"``.
         reference_order: Gauss-Hermite nodes per dimension.
         reference_samples: Monte Carlo reference points.
@@ -1626,13 +1629,7 @@ def fit_triangular_map_from_density(
             if len(g) != d:
                 raise ValueError("gradient must have length dimension")
             return g
-        out = []
-        for i in range(d):
-            h = 1e-6 * max(1.0, abs(x[i]))
-            hi = (*x[:i], x[i] + h, *x[i + 1 :])
-            lo = (*x[:i], x[i] - h, *x[i + 1 :])
-            out.append((log_density(hi) - log_density(lo)) / (2.0 * h))
-        return tuple(out)
+        return settled_gradient(log_density, x, relative_step=1e-6)[0]
 
     def objective(theta: Vector) -> tuple[float, Vector]:
         """Return the training objective and its gradient.

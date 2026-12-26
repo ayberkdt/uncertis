@@ -94,7 +94,6 @@ gamma_hat_p`, asymptotic `Cov(phi_hat) ~ sigma^2 Gamma_p^-1 / n`.
   - [EQ-INF-IC-002](stats.inference.md#eq-inf-ic-002--small-sample-corrected-aic) Small-sample corrected AIC (code `stats.timeseries.arma.fit_arima` via `stats.inference.estimation.fitting.information_criteria`)
   - [EQ-INF-IC-003](stats.inference.md#eq-inf-ic-003--bayesian-schwarz-information-criterion) Bayesian (Schwarz) information criterion (code `stats.timeseries.arma.fit_arima` via `stats.inference.estimation.fitting.information_criteria`)
   - [EQ-OPT-BFGS-001](numerics.optimize.md#eq-opt-bfgs-001--bfgs-inverse-hessian-update) BFGS inverse-Hessian update (code `stats.timeseries.arma.fit_arima` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
-  - [EQ-OPT-FD-002](numerics.optimize.md#eq-opt-fd-002--central-difference-hessian) Central difference Hessian (code `stats.timeseries.arma.fit_arima` via `numerics.optimize.finite_differences.central_hessian`)
   - [EQ-TS-LIK-001](stats.timeseries.md#eq-ts-lik-001--exact-likelihood-by-prediction-error-decomposition) Exact likelihood by prediction-error decomposition (code `stats.timeseries.arma.fit_arima` via `stats.timeseries.arma._concentrated`)
   - [EQ-TS-PARAM-001](stats.timeseries.md#eq-ts-param-001--partial-autocorrelation-reparameterization) Partial-autocorrelation reparameterization (code `stats.timeseries.arma.fit_arima` via `stats.timeseries.arma.fit_arima.<locals>.unpack`)
 - Registry: [EQ-TS-SE-001](../equation-registry.md#eq-ts-se-001--observed-information-standard-errors)
