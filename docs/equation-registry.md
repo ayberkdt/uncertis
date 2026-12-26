@@ -48914,3 +48914,48 @@ With `b = (-w, 1)`, `q_j = (dK / dt_j) b` and `a = K_N^-1 (y_N - m_N)`: `dv / dt
 - Meaning: the law of the function at a point, given its neighbours. The uncertainty of lengths and variances is not included.
 - Code: `uq.surrogates.NeighbourProcess`.
 - Source: [REF-DATTA-ETAL-2016], [REF-RASMUSSEN-WILLIAMS-2006, Section 2.7].
+
+### EQ-PROC-TRIGGER-001 — Events that raise the rate of others
+
+`r_i(t) = m_i + sum over t_k < t of a_(i, k_k) b_i exp(-b_i (t - t_k))`.
+
+- Domain: base rates `m_i >= 0`, followers `a_ij >= 0`, decays `b_i > 0`; a record that begins without a past.
+- Meaning: `a_ij` is the mean number of direct followers of kind `i` of an event of kind `j`, and `1 / b_i` their mean delay. The same process is a sum of families: spontaneous events with a random number of followers each.
+- Code: `stats.processes.TriggeredEvents`.
+- Source: [REF-HAWKES-1971].
+
+### EQ-PROC-TRIGGER-002 — Likelihood of a record
+
+`log L = sum_k log r_(k_k)(t_k) - sum_i (m_i T + sum_k a_(i, k_k) (1 - exp(-b_i (T - t_k))))`.
+
+- Domain: as [EQ-PROC-TRIGGER-001], record from 0 to `T`.
+- Meaning: the sums over the past at an event follow from those at the event before, so the work grows like the number of events.
+- Code: `stats.processes.TriggeredEvents.log_likelihood`.
+- Source: [REF-OGATA-1988].
+
+### EQ-PROC-TRIGGER-003 — Growth and mean numbers
+
+`R = (I - A)^-1 m` for the rates in the long run; `x' = B (A - I) x + B m` for the expected rates `x(t)`, `B` the diagonal table of the decays.
+
+- Domain: `R` exists if the largest eigenvalue of `A` lies below one.
+- Meaning: the size of a generation of followers grows by this eigenvalue in the long run. The integral of `x` is the expected number of events.
+- Code: `stats.processes.TriggeredEvents.growth`, `.mean_rates`, `.expected_events`.
+- Source: [REF-HAWKES-1971]; section 33 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-PROC-TRIGGER-004 — Clock of the model
+
+`s_k = integral from 0 to t_k of r_i(t) dt` for the events `t_k` of the kind `i`. `P(no event until T + h) = exp(-sum_i (m_i h + (r_i(T) - m_i) (1 - exp(-b_i h)) / b_i))`.
+
+- Domain: as [EQ-PROC-TRIGGER-001].
+- Meaning: for the right model the gaps `s_k - s_(k-1)` are independent and exponential with the mean one. If parameters were fitted to the same record, they look better than they should.
+- Code: `stats.processes.TriggeredEvents.rescaled_gaps`, `.no_event`.
+- Source: [REF-OGATA-1988].
+
+### EQ-PROC-TRIGGER-005 — Fit with a proof for given decays
+
+`f(x) = sum_k log(x . u_k) - c . x`, `x >= 0`. With `g_j = sum_k u_kj / (x . u_k)`, `q = max_j g_j / c_j` and `n` events: `max f - f(x) <= n log q - n + c . x`.
+
+- Domain: `x` the base rate and the followers of one kind, `u_k = (1, b S_1(t_k), ...)`, `c` their prices in the likelihood. The decays are searched on a grid and refined.
+- Meaning: base rates and followers are the best ones for the decays that were found, with a proof. Standard errors come from the curvature of all parameters.
+- Code: `stats.processes.fit_triggered_events`, `stats.processes.TriggeredEventsFit`.
+- Source: section 33 of `docs/research/information-and-geometry/derivations.md`; [REF-OGATA-1988] for the likelihood.

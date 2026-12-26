@@ -18971,6 +18971,87 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="Readings that contradict each other are smoothed in silence.",
     ),
     Mutant(
+        name="event_that_triggers_itself",
+        path="uncertis/stats/processes/triggered_events.py",
+        old=(
+            "        seen.append([list(row) for row in now])\n        now[kind][0] += "
+            "1.0\n"
+        ),
+        new=(
+            "        now[kind][0] += 1.0\n        seen.append([list(row) for row in "
+            "now])\n"
+        ),
+        tests=("test_triggered_events.TriggeredEventsTests.test_double_sum",),
+        origin="negative control of ADR-0693",
+        meaning="An event counts as its own cause.",
+    ),
+    Mutant(
+        name="price_without_the_end",
+        path="uncertis/stats/processes/triggered_events.py",
+        old="        rest[kind][0] -= math.expm1(-decay * left)\n",
+        new="        rest[kind][0] += 1.0\n",
+        tests=("test_triggered_events.TriggeredEventsTests.test_double_sum",),
+        origin="negative control of ADR-0693",
+        meaning="Followers after the end of the record are missed.",
+    ),
+    Mutant(
+        name="clock_without_the_past",
+        path="uncertis/stats/processes/triggered_events.py",
+        old="                counts[name] += 1\n",
+        new="                counts[name] += name == i\n",
+        tests=("test_triggered_events.TriggeredEventsTests.test_clock",),
+        origin="negative control of ADR-0693",
+        meaning="The clock forgets the events of other kinds.",
+    ),
+    Mutant(
+        name="forecast_without_followers",
+        path="uncertis/stats/processes/triggered_events.py",
+        old=(
+            "                table[i][j] = ahead * decay * (self.followers[i][j] - "
+            "float(i == j))\n"
+        ),
+        new="                table[i][j] = -ahead * decay * float(i == j)\n",
+        tests=("test_triggered_events.TriggeredEventsTests.test_forecasts",),
+        origin="negative control of ADR-0693",
+        meaning="The expected number contains direct followers of the past only.",
+    ),
+    Mutant(
+        name="proof_without_the_worst_direction",
+        path="uncertis/stats/processes/triggered_events.py",
+        old="        ratio = max(slopes[k] / prices[k] for k in useful)\n",
+        new="        ratio = min(slopes[k] / prices[k] for k in useful)\n",
+        tests=("test_triggered_events.TriggeredEventsTests.test_proved_gap",),
+        origin="negative control of ADR-0693",
+        meaning="The search stops before the best point and claims a proof.",
+    ),
+    Mutant(
+        name="curvature_without_the_decay",
+        path="uncertis/stats/processes/triggered_events.py",
+        old="                bend[j + 1][-1] += value / rate\n",
+        new="                bend[j + 1][-1] += 0.0 * value / rate\n",
+        tests=("test_triggered_events.TriggeredEventsTests.test_standard_errors",),
+        origin="negative control of ADR-0693",
+        meaning="Standard errors ignore that followers and decay are found together.",
+    ),
+    Mutant(
+        name="followers_of_a_wrong_kind",
+        path="uncertis/stats/processes/triggered_events.py",
+        old="                mean, spent = self.followers[i][kind], 0.0\n",
+        new="                mean, spent = self.followers[kind][i], 0.0\n",
+        tests=("test_triggered_events.TriggeredEventsTests.test_two_kinds",),
+        origin="negative control of ADR-0693",
+        meaning="Cause and effect are exchanged in random records.",
+    ),
+    Mutant(
+        name="equal_times_accepted",
+        path="uncertis/stats/processes/triggered_events.py",
+        old="    if gaps and min(gaps) <= 0.0:\n",
+        new="    if gaps and min(gaps) < 0.0:\n",
+        tests=("test_triggered_events.TriggeredEventsTests.test_wrong_input",),
+        origin="negative control of ADR-0693",
+        meaning="A likelihood without an upper bound is maximized.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

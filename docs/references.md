@@ -12579,3 +12579,15 @@ spatial data sets." *Journal of the Royal Statistical Society: Series B* 66(2), 
 A. V. Vecchia. "Estimation and Model Identification for Continuous Spatial Processes."
 *Journal of the Royal Statistical Society: Series B* 50(2), 297-312, 1988. DOI:
 [10.1111/j.2517-6161.1988.tb01729.x](https://doi.org/10.1111/j.2517-6161.1988.tb01729.x).
+
+## REF-HAWKES-1971
+
+Alan G. Hawkes. "Spectra of some self-exciting and mutually exciting point processes."
+*Biometrika* 58(1), 83-90, 1971. DOI:
+[10.1093/biomet/58.1.83](https://doi.org/10.1093/biomet/58.1.83).
+
+## REF-OGATA-1988
+
+Yosihiko Ogata. "Statistical Models for Earthquake Occurrences and Residual Analysis for
+Point Processes." *Journal of the American Statistical Association* 83(401), 9-27, 1988.
+DOI: [10.1080/01621459.1988.10478560](https://doi.org/10.1080/01621459.1988.10478560).

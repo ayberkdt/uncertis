@@ -6818,6 +6818,8 @@
    "TableReadings": {"kind": "class", "signature": "(table)", "stability": "provisional"},
    "TrainedScore": {"kind": "class", "signature": "(network, parameters, optimization, weighting, training_points)", "stability": "provisional"},
    "TransientSolution": {"kind": "class", "signature": "(states, time, probabilities, error_bound, truncation_error_bound, rounding_error_bound, uniformization_rate, method, terms)", "stability": "provisional"},
+   "TriggeredEvents": {"kind": "class", "signature": "(rates, followers, decays)", "stability": "provisional"},
+   "TriggeredEventsFit": {"kind": "class", "signature": "(model, log_likelihood, gaps, deviations, criterion)", "stability": "provisional"},
    "VarianceExplodingSDE": {"kind": "class", "signature": "(sigma_min=0.01, sigma_max=50.0)", "stability": "provisional"},
    "VariancePreservingSDE": {"kind": "class", "signature": "(beta_min=0.1, beta_max=20.0)", "stability": "provisional"},
    "VectorSamplePath": {"kind": "class", "signature": "(times, states)", "stability": "provisional"},
@@ -6830,6 +6832,7 @@
    "first_passage": {"kind": "function", "signature": "(process, boundary, initial, horizon, *, nodes=60)", "stability": "provisional"},
    "fit_hidden_markov": {"kind": "function", "signature": "(sequences, first, *, starts=10, rounds=1000, tolerance=1e-09, seed=None)", "stability": "provisional"},
    "fit_neural_sde": {"kind": "function", "signature": "(model, paths, *, step=None, iterations=600, batch_size=128, learning_rate=0.02, tail_fraction=0.25, standardize=True, seed=0)", "stability": "provisional"},
+   "fit_triggered_events": {"kind": "function", "signature": "(times, kinds=None, *, end, decays=None)", "stability": "provisional"},
    "gauss_legendre": {"kind": "function", "signature": "(order, lower=-1.0, upper=1.0)", "stability": "provisional"},
    "interval_rule": {"kind": "function", "signature": "(lower, upper, nodes, *, rule='gauss_legendre')", "stability": "provisional"},
    "karhunen_loeve": {"kind": "function", "signature": "(kernel, points, weights=None, *, mean=0.0, variance_fraction=0.95, max_terms=None)", "stability": "provisional"},
@@ -8003,6 +8006,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7870,
+ "public_names": 7873,
  "schema": 1
 }

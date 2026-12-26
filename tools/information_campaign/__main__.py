@@ -76,6 +76,7 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "rough functions": (choices.rough_functions, 20),
     "hidden states": (choices.hidden_states, 200),
     "large processes": (processes.large_processes, 100),
+    "triggered events": (processes.triggered_events, 200),
 }
 
 if __name__ == "__main__":

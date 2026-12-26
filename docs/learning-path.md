@@ -1522,6 +1522,16 @@ that are predicted from their neighbours, what this leaves out, and questions ab
   [`tests/test_neighbour_process.py`](../tests/test_neighbour_process.py)
 - Decision record: [ADR-0692](adr/ADR-0692-large-gaussian-processes.md)
 
+### A40 — Events that trigger events
+
+[Do Faults Cause More Faults?](foundations/faults-that-cause-faults.md): clusters or chance, the
+share of events that others cause, a check of the model, and forecasts.
+
+- Requires: P9, S9
+- Lab: none; numbers asserted in
+  [`tests/test_triggered_events.py`](../tests/test_triggered_events.py)
+- Decision record: [ADR-0693](adr/ADR-0693-events-that-trigger-events.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

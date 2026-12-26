@@ -434,3 +434,12 @@ For the derivatives let `K` belong to the neighbours and the point together, wit
 Under the law of the neighbours the expectation of `de_j de_k` is `q_j,N . K_N^-1 q_k,N`. The change by the variance of the function needs no table of its own: `(K - s I) b = (0, v) - s b` for the noise `s`.
 
 The best trend `beta` for given parameters has a slope of zero. So the slope of the likelihood with the best trend is the partial one at this trend, and sums of products of all columns, readings and trend functions, are enough to evaluate it after the pass.
+
+## 33. Events that trigger events (EQ-PROC-TRIGGER-003, EQ-PROC-TRIGGER-005)
+
+**A bound for the fit.** For any `y >= 0` the logarithm is concave, so `sum_k log((y . u_k) / (x . u_k)) <= n log((1/n) sum_k (y . u_k) / (x . u_k)) = n log(y . g / n)`, and `y . g <= q (y . c)`. Hence `f(y) <= sum_k log(x . u_k) + n log(q s / n) - s` with `s = y . c`. The right side is largest at `s = n` and has the value
+`sum_k log(x . u_k) + n log q - n` there. Subtracting `f(x)` gives `n log q - n + c . x`. At the best point `g_j <= c_j` for all `j`, with equality where `x_j > 0`, so the bound is zero there. The step `x_j <- x_j g_j / c_j` never lowers `f`, which is the same inequality with the parts of each logarithm as weights.
+
+**Expected numbers.** The rise `r_i - m_i` fades with the rate `b_i` and jumps by `a_ij b_i` at an event of kind `j`, which comes with the rate `r_j`. So `d E r_i / dt = -b_i (E r_i - m_i) + b_i sum_j a_ij E r_j`. Together with the integrals and the constant one this is a linear equation, and a single matrix exponential solves it exactly.
+
+**No event.** Without an event the rise only fades: `r_i(T + s) = m_i + (r_i(T) - m_i) exp(-b_i s)`. The probability of no event is the exponential of minus its integral.

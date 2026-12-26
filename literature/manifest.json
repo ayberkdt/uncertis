@@ -11396,6 +11396,21 @@
       "title": "Monte Carlo Sampling Methods Using Markov Chains and Their Applications",
       "year": 1970
     },
+    "REF-HAWKES-1971": {
+      "authors": "Alan G. Hawkes",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12583,
+      "identifiers": {
+        "doi": "10.1093/biomet/58.1.83"
+      },
+      "kind": "article",
+      "title": "Spectra of some self-exciting and mutually exciting point processes",
+      "year": 1971
+    },
     "REF-HEDGES-1981": {
       "authors": "Larry V. Hedges",
       "bibliographic_check": {
@@ -20478,6 +20493,21 @@
       "kind": "book",
       "title": "Tables for Normal Tolerance Limits, Sampling Plans, and Screening",
       "year": 1980
+    },
+    "REF-OGATA-1988": {
+      "authors": "Yosihiko Ogata",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12589,
+      "identifiers": {
+        "doi": "10.1080/01621459.1988.10478560"
+      },
+      "kind": "article",
+      "title": "Statistical Models for Earthquake Occurrences and Residual Analysis for Point Processes",
+      "year": 1988
     },
     "REF-OHAGAN-1991": {
       "authors": "Anthony O'Hagan",

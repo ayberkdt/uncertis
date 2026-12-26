@@ -148,3 +148,15 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 - Intervals of 90 % after a fit contained between 88.0 and 92.4 % of 1,000 true values in the four problems.
 - The first version used the nearest points only. For 3,000 points with 1 % noise it lost 0.014 nats per point and not 0.009, and its predictions from 30 points were 16 % and not 5 % worse than the exact ones.
 - The first version was not reproducible between versions of Python: the order depends on every digit of the distances. Order and choice of neighbours use lengths with two digits now.
+
+## Events that trigger events
+
+| Class of problem | Part | Problems | Worst result | Target |
+|---|---|---|---|---|
+| Likelihood | `triggered events` | 200 random records with one to three kinds, against the double sum | `3.2e-15` | met |
+| Intervals of 95 % | `triggered events` | 200 simulations with about 400 events | base rate 93.5 %, followers 95.5 %, decay 93.0 % | met |
+| Clock of the true model | `triggered events` | 200 simulations, test of Kolmogorov and Smirnov at 5 % | refused in 5.5 % | met |
+
+- In 20 records a free search of all parameters by SciPy found the same likelihood within `5.7e-14`. The proved gap of base rates and followers was at most `3.9e-9`.
+- Expected numbers and the probability of silence agree with 20,000 random records within 1.8 standard errors.
+- Records with a changing base rate were not part of the campaign. A fit takes them for triggering, and the guide says so.

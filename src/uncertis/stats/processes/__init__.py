@@ -19,7 +19,8 @@ fitted by Euler pseudo-likelihood; ``first_passage`` owns the time at which a
 process first reaches a moving limit; ``quadratic_functionals`` owns the law of
 the integral of the square of a Gaussian process; ``surface_fields`` owns random
 fields on surfaces made of triangles and maps from readings; ``hidden_markov``
-owns Markov chains that are only seen through readings.
+owns Markov chains that are only seen through readings; ``triggered_events``
+owns events that raise the rates of others.
 
 Main entry points:
     ``MarkovChain``: finite discrete-time chain with classification,
@@ -44,6 +45,8 @@ Main entry points:
     ``HiddenMarkovModel``: probabilities of hidden states, the most probable
         sequence, forecasts and the entropy of the readings.
     ``fit_hidden_markov``: such a model from sequences of readings.
+    ``TriggeredEvents``, ``fit_triggered_events``: faults that cause faults, with
+        rates, forecasts and a check of the model.
 
 Assumptions:
     Markov chains are time-homogeneous on a finite state space. Kernels
@@ -69,7 +72,8 @@ Common pitfalls:
 
 Guide: docs/foundations/stochastic-processes-and-random-fields.md; for surfaces
 docs/foundations/triangle-surfaces.md, for hidden states
-docs/foundations/hidden-states.md
+docs/foundations/hidden-states.md, for triggered events
+docs/foundations/faults-that-cause-faults.md
 
 References:
     [REF-NORRIS-1997], [REF-KLOEDEN-PLATEN-1992], [REF-GHANEM-SPANOS-1991],
@@ -171,6 +175,11 @@ from uncertis.stats.processes.surface_fields import (
     SurfaceField,
     SurfacePrediction,
 )
+from uncertis.stats.processes.triggered_events import (
+    TriggeredEvents,
+    TriggeredEventsFit,
+    fit_triggered_events,
+)
 
 __all__ = [
     "DIFFUSION_MODELS",
@@ -245,10 +254,13 @@ __all__ = [
     "SurfaceField",
     "SurfacePrediction",
     "HiddenMarkovFit",
+    "TriggeredEvents",
+    "TriggeredEventsFit",
     "HiddenMarkovModel",
     "NormalReadings",
     "PoissonReadings",
     "StateProbabilities",
     "TableReadings",
     "fit_hidden_markov",
+    "fit_triggered_events",
 ]

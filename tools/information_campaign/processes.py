@@ -1,7 +1,9 @@
 """Gaussian processes with thousands of points, and events that trigger events.
 
 References:
-    [EQ-SUR-NEAR-001], [EQ-SUR-NEAR-003], [EQ-SUR-NEAR-004].
+    [EQ-SUR-NEAR-001], [EQ-SUR-NEAR-003], [EQ-SUR-NEAR-004],
+    [EQ-PROC-TRIGGER-002], [EQ-PROC-TRIGGER-003], [EQ-PROC-TRIGGER-004],
+    [EQ-PROC-TRIGGER-005].
 
 """
 
@@ -13,9 +15,10 @@ import time
 from typing import Any
 
 import numpy as np
-from scipy import linalg
+from scipy import linalg, optimize, stats
 
 from tools.groups_campaign._tally import Tally
+from uncertis.stats.processes import TriggeredEvents, fit_triggered_events
 from uncertis.uq.surrogates import fit_neighbour_process, neighbour_process
 
 
@@ -171,4 +174,104 @@ def large_processes(rng: random.Random, count: int) -> Tally:
             tally.expect(loss <= 0.01, f"{name}: loss {loss:.4f}")
             tally.expect(seen <= 1.01, f"{name}: error {seen:.4f}")
             tally.expect(taken <= 600, f"{name}: {taken:.0f} s")
+    return tally
+
+
+def _double_sum(model: TriggeredEvents, times: Any, kinds: Any, end: float) -> float:
+    """Return the logarithm of a likelihood by its definition.
+
+    References:
+        [EQ-PROC-TRIGGER-002].
+
+    """
+    terms = []
+    for n, (time_, kind) in enumerate(zip(times, kinds, strict=True)):
+        row, decay = model.followers[kind], model.decays[kind]
+        rate = model.rates[kind] + math.fsum(
+            row[other] * decay * math.exp(-decay * (time_ - earlier))
+            for earlier, other in zip(times[:n], kinds[:n], strict=True)
+        )
+        terms.append(math.log(rate))
+    for rate, row, decay in zip(
+        model.rates, model.followers, model.decays, strict=True
+    ):
+        terms.append(-rate * end)
+        terms += [
+            row[kind] * (math.exp(-decay * (end - time_)) - 1)
+            for time_, kind in zip(times, kinds, strict=True)
+        ]
+    return math.fsum(terms)
+
+
+def triggered_events(rng: random.Random, count: int) -> Tally:
+    """Check likelihood, fit, clock and forecasts of events that trigger events.
+
+    References:
+        [EQ-PROC-TRIGGER-002], [EQ-PROC-TRIGGER-003], [EQ-PROC-TRIGGER-004],
+        [EQ-PROC-TRIGGER-005].
+
+    """
+    tally = Tally()
+    for _ in range(count):
+        size = rng.randint(1, 3)
+        model = TriggeredEvents(
+            tuple(rng.uniform(0.1, 1) for _ in range(size)),
+            tuple(
+                tuple(rng.uniform(0, 0.9 / size) for _ in range(size))
+                for _ in range(size)
+            ),
+            tuple(rng.uniform(0.2, 5) for _ in range(size)),
+        )
+        times, kinds = model.sample(30.0, seed=rng.randrange(10**9))
+        exact = _double_sum(model, times, kinds, 30.0)
+        gap = abs(model.log_likelihood(times, kinds, end=30.0) - exact)
+        tally.note("difference to the double sum", gap / (1 + abs(exact)))
+        tally.expect(gap <= 1e-12 * (1 + abs(exact)), f"double sum {gap:.1e}")
+
+    truth = TriggeredEvents((0.5,), ((0.5,),), (2.0,))
+    held, refused = [0, 0, 0], 0
+    for number in range(count):
+        times, _ = truth.sample(400.0, seed=rng.randrange(10**9))
+        fitted = fit_triggered_events(times, end=400.0)
+        tally.note("proved gap of a fit", max(fitted.gaps))
+        for k, value in enumerate((0.5, 0.5, 2.0)):
+            low, high = fitted.interval(0, k)
+            held[k] += low <= value <= high
+        gaps = truth.rescaled_gaps(times, end=400.0)[0]
+        refused += stats.kstest(gaps, "expon").pvalue < 0.05
+        if number < 20:
+            other = optimize.minimize(
+                lambda p, times=times: (
+                    -TriggeredEvents(
+                        (math.exp(p[0]),), ((math.exp(p[1]),),), (math.exp(p[2]),)
+                    ).log_likelihood(times, end=400.0)
+                ),
+                [math.log(0.5), math.log(0.5), math.log(2.0)],
+                method="Nelder-Mead",
+                options={"xatol": 1e-9, "fatol": 1e-11, "maxiter": 4000},
+            )
+            lead = fitted.log_likelihood + other.fun
+            tally.note("lead over another search", lead)
+            tally.expect(lead >= -1e-7, f"another search is better by {-lead:.1e}")
+    for name, number in zip(("base rate", "followers", "decay"), held, strict=True):
+        tally.note(f"{name}: share of right intervals", number / count)
+        tally.expect(number >= 0.9 * count, f"{name}: {number} of {count}")
+    low, high = stats.binom.interval(0.99, count, 0.05)
+    tally.note("true model refused at 5 %", refused / count)
+    tally.expect(low <= refused <= high, f"refused {refused} of {count}")
+
+    model = TriggeredEvents((0.3, 0.1), ((0.3, 0.5), (0.2, 0.1)), (1.0, 3.0))
+    draws = [model.sample(4.0, seed=rng.randrange(10**9)) for _ in range(20_000)]
+    whole = model.expected_events((), end=1e-9, horizon=4.0)
+    for kind in range(2):
+        numbers = [k.count(kind) for _, k in draws]
+        error = float(np.mean(numbers)) - whole[kind]
+        spread = float(np.std(numbers)) / math.sqrt(len(draws))
+        tally.note("expected number, standard errors", abs(error) / spread)
+        tally.expect(abs(error) <= 4 * spread, "expected number of events")
+    calm = model.no_event((), end=1e-9, horizon=4.0)
+    share = sum(not t for t, _ in draws) / len(draws)
+    spread = math.sqrt(calm * (1 - calm) / len(draws))
+    tally.note("no event, standard errors", abs(share - calm) / spread)
+    tally.expect(abs(share - calm) <= 4 * spread, "probability of no event")
     return tally

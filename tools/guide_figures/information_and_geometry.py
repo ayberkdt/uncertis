@@ -18,6 +18,7 @@
 - ``whole-numbers-and-several-goals``: worth and mass of all packages of instruments.
 - ``hidden-states``: what is known about a change on each day, and afterwards.
 - ``thousands-of-readings``: a map of craters from readings along straight tracks.
+- ``faults-that-cause-faults``: the rate of faults, which jumps with every fault.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -88,7 +89,13 @@ from uncertis.stats.information import (
     shortest_histogram,
     test_error_limits,
 )
-from uncertis.stats.processes import HiddenMarkovModel, NormalReadings, SurfaceField
+from uncertis.stats.processes import (
+    HiddenMarkovModel,
+    NormalReadings,
+    SurfaceField,
+    TriggeredEvents,
+    fit_triggered_events,
+)
 from uncertis.uq.surrogates import fit_neighbour_process
 from uncertis.visualization import theme
 
@@ -1303,6 +1310,62 @@ def _craters() -> tuple[Any, dict[str, str]]:
     return axes.figure, {"readings": str(len(places)), "limit": "60 m"}
 
 
+def _faults() -> tuple[Any, dict[str, str]]:
+    """Draw the rate of faults over a part of a log.
+
+    References:
+        [EQ-PROC-TRIGGER-001], [EQ-PROC-TRIGGER-005], [REF-UNCERTIS-REPORTING].
+
+    """
+    truth = TriggeredEvents(rates=(0.05,), followers=((0.45,),), decays=(1 / 3,))
+    days, _ = truth.sample(1500, seed=4)
+    model = fit_triggered_events(days, end=1500).model
+    first, last = 600.0, 800.0
+    # Two values at every fault, before and after it, make the jumps upright.
+    marks = [first + 0.25 * k for k in range(801)]
+    inside = [t for t in days if first <= t <= last]
+    points = sorted(
+        [(t, len([d for d in days if d < t])) for t in marks + inside]
+        + [(t, len([d for d in days if d <= t])) for t in inside]
+    )
+    rates = [model.intensities(days[:n], at=t)[0] for t, n in points]
+    axes = theme.new_axes(figsize=SIZE)
+    blue, red = theme.role_colour("observed"), theme.role_colour("model")
+    grey = theme.role_colour("reference")
+    axes.axhline(model.rates[0], color=grey, linewidth=1.2, linestyle=(0, (4, 3)))
+    axes.plot([t for t, _ in points], rates, color=blue, linewidth=1.5)
+    axes.plot(
+        inside,
+        [-0.02] * len(inside),
+        linestyle="none",
+        marker="o",
+        markersize=4,
+        color=red,
+    )
+    theme.direct_labels(
+        axes,
+        [
+            (684.0, 0.024 + model.rates[0], "base rate", grey),
+            (684.0, -0.02, "faults", red),
+        ],
+    )
+    axes.set_xlim(first, last)
+    axes.set_ylim(-0.045, 1.06 * max(rates))
+    axes.set_yticks([0.0, 0.1, 0.2, 0.3])
+    theme.axis_labels(axes, "Day", "Faults per day")
+    theme.title_block(
+        axes,
+        "Every fault makes the next days more dangerous",
+        "Rate from a fit to 1500 days; each fault raises it for some days",
+    )
+    rise = model.followers[0][0] * model.decays[0]
+    return axes.figure, {
+        "days": f"{last - first:.0f} days",
+        "rise": f"{rise:.2f} per day",
+        "base": f"{model.rates[0]:.3f} per day",
+    }
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -1444,5 +1507,15 @@ FIGURES = [
             "where the error is large"
         ),
         draw=_craters,
+    ),
+    GuideFigure(
+        name="faults-and-their-rate",
+        guide="faults-that-cause-faults",
+        alt=(
+            "Rate of faults over two hundred days: it jumps with every fault and falls "
+            "back to the base rate, and faults that come close together push it far "
+            "above"
+        ),
+        draw=_faults,
     ),
 ]
