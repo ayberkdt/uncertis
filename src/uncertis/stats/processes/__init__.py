@@ -17,7 +17,8 @@ matching, and reverse-time samplers (reverse SDE, predictor-corrector,
 probability-flow ODE); ``neural_sde`` owns SDEs with network coefficients
 fitted by Euler pseudo-likelihood; ``first_passage`` owns the time at which a
 process first reaches a moving limit; ``quadratic_functionals`` owns the law of
-the integral of the square of a Gaussian process.
+the integral of the square of a Gaussian process; ``surface_fields`` owns random
+fields on surfaces made of triangles and maps from readings.
 
 Main entry points:
     ``MarkovChain``: finite discrete-time chain with classification,
@@ -37,6 +38,8 @@ Main entry points:
         Gaussian process, with a small relative error in both tails.
     ``reverse_sde_sample``: reverse-time sampler of a score-based
         diffusion.
+    ``SurfaceField``: a random field on a curved surface, and the map from a few
+        readings.
 
 Assumptions:
     Markov chains are time-homogeneous on a finite state space. Kernels
@@ -60,7 +63,8 @@ Common pitfalls:
       ``S0 exp(drift t)``; the drift of ``log S`` is
       ``drift - volatility^2 / 2``.
 
-Guide: docs/foundations/stochastic-processes-and-random-fields.md
+Guide: docs/foundations/stochastic-processes-and-random-fields.md; for surfaces
+docs/foundations/triangle-surfaces.md
 
 References:
     [REF-NORRIS-1997], [REF-KLOEDEN-PLATEN-1992], [REF-GHANEM-SPANOS-1991],
@@ -149,6 +153,10 @@ from uncertis.stats.processes.semi_markov import (
     SemiMarkovTransient,
     SemiMarkovTransitionMatrix,
 )
+from uncertis.stats.processes.surface_fields import (
+    SurfaceField,
+    SurfacePrediction,
+)
 
 __all__ = [
     "DIFFUSION_MODELS",
@@ -220,4 +228,6 @@ __all__ = [
     "train_score_network",
     "uniform_grid",
     "weak_convergence_study",
+    "SurfaceField",
+    "SurfacePrediction",
 ]

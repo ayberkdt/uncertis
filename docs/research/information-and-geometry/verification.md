@@ -65,3 +65,22 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
   ([ADR-0679](../../adr/ADR-0679-round-trips.md)).
 - The length of the simple embedding of normal laws, without the skew matrix, was up to 7 % larger than the distance. The lower bound was between 81 % and 100 % of it.
 - The largest curvature of a model was at least 77 % of its upper limit. The limit is not always reached, because not every symmetric matrix belongs to a direction.
+
+## Surfaces made of triangles
+
+| Class of problem | Part | Problems | Worst result | Target |
+|---|---|---|---|---|
+| Theorem of Gauss and Bonnet | `topology` | 400 rough surfaces: balls, rings, sheets and bands | `5.7e-15`; every number of handles and borders correct | met |
+| Tones | `tones` | 100 surfaces against a dense solver with other formulas; the unit sphere with 162 to 2,562 points | `5.6e-15`, inside of the returned bounds; order 1.92 to 2.00 for the first two tones | met, the third one see below |
+| Exact distances | `distances` | 100 surfaces, 15,356 pairs of points, against a search over all sequences of triangles; 437 points with more than a full angle | relative error `2.3e-15`; ways as long as the distances within `2.7e-15` | met |
+| Parts of a flow | `flows` | 100 surfaces | parts orthogonal within `5.5e-16`; every number of circulations correct | none was fixed |
+| Covariance of fields on the sphere | `fields` | 2,562 points, 3 lengths, 3 degrees of smoothness, 2 kinds of points, against the series | 0.1 % to 0.4 % at points with six neighbours, up to 2.1 % at the twelve with five | met for the lengths 0.8 and 1.2; missed by one of six cases for 0.6 |
+| Map from readings | `fields` | 100 surfaces with 2 to 6 readings inside of triangles, against dense formulas | values `2.1e-14`, deviations `7.9e-14`, evidence `1.4e-13` | met |
+
+- The target for the covariance was 2 % with 2,562 points, without a length. For the length 0.6 an edge is an eighth of the length. The largest error there, 2.05 %, belongs to the roughest field at a
+  point with five neighbours.
+- With the usual joined masses the errors were 2.5 %, 7 % and 0.9 %, 3 % for the lengths 1.2 and 0.6 at points with six and with five neighbours. This comparison led to the choice of the masses in
+  [ADR-0684](../../adr/ADR-0684-surfaces-made-of-triangles.md).
+- The third tone of the sphere has the order 1.67 from 162 to 642 points, below the range of the target, and 1.92 from there to 2,562 points. For so few points it is too fine.
+- Two rules of the first version were superfluous and were removed or are tested by the amount of work only: borders need no rule of their own, and cutting bundles saves a fifth of the work but does not
+  change a distance.

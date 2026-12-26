@@ -23,6 +23,7 @@
         "numerics.integral_equations",
         "numerics.sets",
         "numerics.topology",
+        "numerics.surfaces",
         "numerics.fractional"
       ],
       "1": [

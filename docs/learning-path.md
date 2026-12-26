@@ -1459,6 +1459,18 @@ fit is, the bias of its estimates, and the simpler model that explains the data 
 - Lab: none; numbers asserted in [`tests/test_model_geometry.py`](../tests/test_model_geometry.py)
 - Decision record: [ADR-0683](adr/ADR-0683-geometry-of-fitted-models.md)
 
+### A34 — Surfaces made of triangles
+
+[What Is True on the Surface of a Real Part?](foundations/triangle-surfaces.md): checks of a
+file, curvature, exact distances, equations on a surface, and maps from a few readings.
+
+- Requires: A30, P9
+- Lab: none; numbers asserted in
+  [`tests/test_triangle_surfaces.py`](../tests/test_triangle_surfaces.py) and
+  [`tests/test_surface_fields.py`](../tests/test_surface_fields.py)
+- Decision records: [ADR-0684](adr/ADR-0684-surfaces-made-of-triangles.md),
+  [ADR-0685](adr/ADR-0685-fields-on-surfaces.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

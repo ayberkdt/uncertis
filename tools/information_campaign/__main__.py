@@ -19,6 +19,7 @@ from tools.information_campaign import (
     geometry,
     laws,
     links,
+    meshes,
     variables,
 )
 
@@ -52,6 +53,11 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "curved models": (laws.curved_models, 100),
     "biases": (laws.biases, 20_000),
     "edges": (laws.edges, 5),
+    "topology": (meshes.topology, 400),
+    "tones": (meshes.tones, 100),
+    "distances": (meshes.distances, 100),
+    "flows": (meshes.flows, 100),
+    "fields": (meshes.fields, 100),
 }
 
 if __name__ == "__main__":

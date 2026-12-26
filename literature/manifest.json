@@ -7667,6 +7667,21 @@
       "title": "Asymptotic Minimax Character of the Sample Distribution Function and of the Classical Multinomial Estimator",
       "year": 1956
     },
+    "REF-DZIUK-1988": {
+      "authors": "Gerhard Dziuk",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12464,
+      "identifiers": {
+        "doi": "10.1007/BFb0082865"
+      },
+      "kind": "article",
+      "title": "Finite Elements for the Beltrami operator on arbitrary surfaces",
+      "year": 1988
+    },
     "REF-E-VANDEN-EIJNDEN-2010": {
       "authors": "Weinan E and Eric Vanden-Eijnden",
       "bibliographic_check": {
@@ -18316,6 +18331,21 @@
       "title": "Reliability Allocation and Optimization for Complex Systems",
       "year": 2000
     },
+    "REF-MEYER-ETAL-2003": {
+      "authors": "Mark Meyer, Mathieu Desbrun, Peter Schröder, and Alan H. Barr",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12471,
+      "identifiers": {
+        "doi": "10.1007/978-3-662-05105-4_2"
+      },
+      "kind": "article",
+      "title": "Discrete Differential-Geometry Operators for Triangulated 2-Manifolds",
+      "year": 2003
+    },
     "REF-MEYER-MUSCO-MUSCO-WOODRUFF-2021": {
       "authors": "Raphael A. Meyer, Cameron Musco, Christopher Musco, and David P. Woodruff",
       "bibliographic_check": {
@@ -18517,6 +18547,21 @@
       "kind": "article",
       "title": "A time-dependent Hamilton-Jacobi formulation of reachable sets for continuous dynamic games",
       "year": 2005
+    },
+    "REF-MITCHELL-MOUNT-PAPADIMITRIOU-1987": {
+      "authors": "Joseph S. B. Mitchell, David M. Mount, and Christos H. Papadimitriou",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12478,
+      "identifiers": {
+        "doi": "10.1137/0216045"
+      },
+      "kind": "article",
+      "title": "The Discrete Geodesic Problem",
+      "year": 1987
     },
     "REF-MITML-0-4-5": {
       "authors": "Simon Grund, Alexander Robitzsch and Oliver Luedtke. R package `mitml` (",
@@ -28443,6 +28488,21 @@
       "open_access": "closed",
       "title": "On the Solution of Renewal-Type Integral Equations",
       "year": 1989
+    },
+    "REF-XIN-WANG-2009": {
+      "authors": "Shi-Qing Xin and Guo-Jin Wang",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12484,
+      "identifiers": {
+        "doi": "10.1145/1559755.1559761"
+      },
+      "kind": "article",
+      "title": "Improving Chen and Han's algorithm on the discrete geodesic problem",
+      "year": 2009
     },
     "REF-XIU-KARNIADAKIS-2002": {
       "authors": "Dongbin Xiu and George Em Karniadakis",

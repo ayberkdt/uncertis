@@ -12,6 +12,7 @@
 - ``round-trips``: the turn per area for two booms, with the loop of a plan.
 - ``spaces-of-laws``: ellipses along the straight way between two normal laws.
 - ``model-geometry``: the way from a fit to a simpler model along a flat valley.
+- ``triangle-surfaces``: the wall of a pipe elbow, unrolled, as a map from readings.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -57,6 +58,7 @@ from uncertis.numerics.optimize import (
     minimize_posynomial,
     positive_variables,
 )
+from uncertis.numerics.surfaces import TriangleSurface
 from uncertis.stats.inference import (
     fit_linear_model,
     model_limits,
@@ -70,6 +72,7 @@ from uncertis.stats.information import (
     shortest_histogram,
     test_error_limits,
 )
+from uncertis.stats.processes import SurfaceField
 from uncertis.visualization import theme
 
 from . import GuideFigure
@@ -823,6 +826,146 @@ def _valley() -> tuple[Any, dict[str, str]]:
     }
 
 
+# -- surfaces made of triangles --------------------------------------------------
+
+
+@_equation("EQ-PROC-SURFFIELD-002")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _elbow() -> tuple[Any, dict[str, str]]:
+    """Draw the thickness of a pipe elbow from sixteen readings, unrolled.
+
+    References:
+        [EQ-PROC-SURFFIELD-002], [REF-UNCERTIS-REPORTING].
+
+    """
+    readings = {
+        (5, 0): 5.81,
+        (5, 120): 5.91,
+        (5, -120): 5.89,
+        (20, 60): 5.79,
+        (25, -60): 5.79,
+        (30, 0): 5.04,
+        (35, 180): 5.89,
+        (45, -30): 4.84,
+        (50, 30): 4.69,
+        (55, 90): 5.94,
+        (60, -90): 5.93,
+        (70, 0): 5.01,
+        (85, 150): 6.03,
+        (85, -150): 6.04,
+        (85, 60): 5.94,
+        (80, -45): 5.79,
+    }
+
+    @_equation("EQ-NUM-SURFACE-001")
+    def place(bend: float, turn: float) -> tuple[float, float, float]:
+        """Return a point of the pipe from two angles.
+
+        References:
+            [EQ-NUM-SURFACE-001]. No equation is evaluated.
+
+        """
+        away = 100.0 + 40.0 * math.cos(turn)
+        return away * math.cos(bend), away * math.sin(bend), 40.0 * math.sin(turn)
+
+    along = [4.5 * k for k in range(21)]
+    around = [11.25 * k for k in range(32)]
+    pipe = TriangleSurface.grid(
+        place,
+        [math.radians(v) for v in along],
+        [math.radians(v) for v in around],
+        closed=(False, True),
+    )
+    spots = []
+    for bend, turn in readings:
+        spot = place(math.radians(bend), math.radians(turn))
+        gaps = [math.dist(p, spot) for p in pipe.points]
+        spots.append(gaps.index(min(gaps)))
+    field = SurfaceField(pipe, 120.0, 0.6)
+    wall = field.predict(spots, list(readings.values()), 0.05, mean=None)
+    spread = wall.deviations()
+    # The rows run along the bend; the pipe is cut open on its inside.
+    order = [(k + 16) % 32 for k in range(33)]
+    height = [-180.0 + 11.25 * k for k in range(33)]
+
+    @_equation("EQ-PROC-SURFFIELD-002")
+    def table(values: Any) -> list[list[float]]:
+        """Return numbers of points as rows of the unrolled pipe.
+
+        References:
+            [EQ-PROC-SURFFIELD-002]. No equation is evaluated.
+
+        """
+        return [[values[32 * i + j] for i in range(21)] for j in order]
+
+    axes = theme.new_axes(figsize=SIZE)
+    palette = theme.active_palette()
+    dark, grey = theme.role_colour("model"), theme.role_colour("reference")
+    levels = [4.5, 4.8, 5.1, 5.4, 5.7, 6.0, 6.3]
+    ramp = theme.sequential_colormap().reversed()
+    axes.contourf(
+        along, height, table(wall.values), levels=levels, cmap=ramp, alpha=0.75
+    )
+    lines = axes.contour(
+        along,
+        height,
+        table(wall.values),
+        levels=levels[1:-1],
+        colors=palette.ink,
+        linewidths=0.7,
+    )
+    axes.clabel(lines, fmt="%.1f", fontsize=8)
+    axes.contour(
+        along,
+        height,
+        table(spread),
+        levels=[0.4],
+        colors=grey,
+        linewidths=1.4,
+        linestyles="--",
+    )
+    seen = [(math.floor(k / 32), k % 32) for k in spots]
+    x = [along[i] for i, _ in seen]
+    y = [around[j] if around[j] < 180.0 else around[j] - 360.0 for _, j in seen]
+    axes.scatter(x, y, s=30, color=dark, edgecolor=palette.canvas, zorder=5)
+    thin = min(range(len(spread)), key=wall.values.__getitem__)
+    axes.annotate(
+        f"{wall.values[thin]:.2f} mm",
+        (along[thin // 32], around[thin % 32]),
+        xytext=(11, -4),
+        textcoords="offset points",
+        color=palette.canvas,
+        fontsize=10,
+        fontweight="bold",
+    )
+    axes.scatter(
+        [along[thin // 32]],
+        [around[thin % 32]],
+        s=90,
+        marker="x",
+        linewidth=2.0,
+        color=palette.canvas,
+        zorder=6,
+    )
+    axes.set_xlim(0.0, 90.0)
+    axes.set_ylim(-180.0, 180.0)
+    axes.set_yticks([-180, -90, 0, 90, 180])
+    theme.axis_labels(
+        axes, "Along the bend in degrees", "Around the pipe in degrees, 0 is outside"
+    )
+    theme.title_block(
+        axes,
+        "The wall is thin on the outside of the bend",
+        "Thickness in mm from 16 readings (dots), unrolled; dashed: least known parts",
+    )
+    return axes.figure, {
+        "readings": f"{len(readings)}",
+        "thin": f"{wall.values[thin]:.2f}",
+        "spread": f"{spread[thin]:.2f}",
+        "worst": f"{max(spread):.2f}",
+    }
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -905,5 +1048,14 @@ FIGURES = [
             "runs from the fit along the valley to large values of the highest speed"
         ),
         draw=_valley,
+    ),
+    GuideFigure(
+        name="wall-of-an-elbow",
+        guide="triangle-surfaces",
+        alt=(
+            "Unrolled wall of a pipe elbow as a map: the thickness falls towards the "
+            "middle of the outside, sixteen readings are spread over the surface"
+        ),
+        draw=_elbow,
     ),
 ]

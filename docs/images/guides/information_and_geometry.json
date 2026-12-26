@@ -71,6 +71,17 @@
     },
     "audit": "skipped"
   },
+  "wall-of-an-elbow": {
+    "guide": "triangle-surfaces",
+    "alt": "Unrolled wall of a pipe elbow as a map: the thickness falls towards the middle of the outside, sixteen readings are spread over the surface",
+    "facts": {
+      "readings": "16",
+      "thin": "4.57",
+      "spread": "0.22",
+      "worst": "0.52"
+    },
+    "audit": "skipped"
+  },
   "way-between-laws": {
     "guide": "spaces-of-laws",
     "alt": "Two long ellipses that lie across each other, with smaller ones between them along a bent line; the ellipse of the mean covariance is much larger",

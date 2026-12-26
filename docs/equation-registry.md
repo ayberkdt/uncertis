@@ -25985,7 +25985,7 @@ Stop when `||W (G(x_k) - y)|| <= tau delta`.
 
 - Domain: as EQ-INV-LG-001.
 - Meaning: an exact draw from the posterior (not an approximation); in parameter space `z = z_mean + L^-T xi`, `L L' = I + K'K`.
-- Code: `inverse.gaussian.linear.GaussianLinearPosterior.sample`.
+- Code: `inverse.gaussian.linear.GaussianLinearPosterior.sample`, `stats.processes.SurfacePrediction.sample`.
 - Source: [REF-KAIPIO-SOMERSALO-2007].
 
 ### EQ-INV-LG-006 — Posterior predictive of a linear functional
@@ -48544,3 +48544,102 @@ The geodesic of the metric `V' V` in the logarithms of the parameters starts at 
 - Meaning: the length is measured in standard deviations of the readings. If it is small, the readings cannot tell the model from its limit, which has one parameter less.
 - Code: `stats.inference.model_limits`, `stats.inference.ModelLimit`, `numerics.geometry.GeodesicFlow.followed`.
 - Source: [REF-TRANSTRUM-QIU-2014]; section 20 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFACE-001 — Triangles that form a surface
+
+Every directed side `(i, j)` belongs to at most one triangle, and the triangles at a point form one fan: the map `j -> k` over its triangles `(i, j, k)` is one path or one cycle.
+
+- Domain: finite lists of points and triangles without equal corners or zero area.
+- Meaning: the surface is a manifold with a consistent orientation, with or without borders. Crossings in space are not checked.
+- Code: `numerics.surfaces.TriangleSurface`, `numerics.surfaces.read_surface`.
+- Source: section 21 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFACE-002 — Missing angles
+
+`sum over points (2 pi - angles) + sum over border points (pi - angles) = 2 pi X`, `X = points - edges + triangles = 2 c - 2 g - b`.
+
+- Domain: surfaces of [EQ-NUM-SURFACE-001] with `c` parts, `g` handles and `b` borders.
+- Meaning: the theorem of Gauss and Bonnet holds exactly for every mesh. The angle that is missing at a point is its curvature times its area.
+- Code: `numerics.surfaces.TriangleSurface.missing_angles`, `numerics.surfaces.TriangleSurface.euler`, `numerics.surfaces.TriangleSurface.handles`.
+- Source: section 21 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFACE-003 — Areas and curvatures at points
+
+The area of a point is the part of the triangles that is nearer to it than to the other corners, `(1/8) sum (cot a_ij + cot b_ij) |x_i - x_j|^2`, and a half or a quarter of a triangle with an obtuse angle. The curvature is the missing angle over the area, the mean curvature vector is `(1 / (4 A_i)) sum (cot a_ij + cot b_ij) (x_j - x_i)`.
+
+- Domain: triangles with an area; `a_ij` and `b_ij` are the angles opposite to the edge.
+- Meaning: the areas add up to the area of the surface. The vector points in the direction in which the area falls fastest.
+- Code: `numerics.surfaces.TriangleSurface.point_areas`, `numerics.surfaces.TriangleSurface.curvatures`, `numerics.surfaces.TriangleSurface.mean_curvatures`.
+- Source: [REF-MEYER-ETAL-2003].
+
+### EQ-NUM-SURFLAP-001 — The Laplace operator of a surface
+
+`S_ij = -(cot a_ij + cot b_ij) / 2` for the edges, rows with the sum zero. A triangle of the area `A` gives its corners the masses `A / 12 ((4 - 3 q) I + q 1 1')` with the spread `q`.
+
+- Domain: functions that are linear in every triangle; `0 <= q <= 1`.
+- Meaning: `u' S u` is the integral of the square of the gradient. `q = 1` gives the exact integrals of products, `q = 0` a third of the area for every corner. With `q = 1/2` the largest errors of both matrices cancel on even meshes.
+- Code: `numerics.surfaces.stiffness`, `numerics.surfaces.mass_matrix`, `numerics.surfaces.masses`, `numerics.surfaces.surface_gradient`.
+- Source: [REF-DZIUK-1988], [REF-MEYER-ETAL-2003]; section 24 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFLAP-002 — Tones of a surface
+
+`S u = v M u`. The largest eigenvalues of `B = (S + s M)^-1 M` are `1 / (v + s)`. `B` is symmetric in the product with `M`. For a function `u` of the length one and a number `t` there is an eigenvalue of `B` within `|B u - t u|`.
+
+- Domain: `s > 0`; a block of functions is multiplied by `B` until the bound is small.
+- Meaning: the lowest eigenvalues with their functions. On the unit sphere they approach `l (l + 1)`, each `2 l + 1` times.
+- Code: `numerics.surfaces.surface_spectrum`, `numerics.surfaces.SurfaceSpectrum`.
+- Source: [REF-DZIUK-1988].
+
+### EQ-NUM-SURFLAP-003 — State of balance
+
+`S u = f` with `sum f = 0` over every connected part.
+
+- Domain: nothing leaves the surface at its borders.
+- Meaning: temperature, potential or concentration for given sources and sinks, up to a constant.
+- Code: `numerics.surfaces.balanced`.
+- Source: [REF-DZIUK-1988].
+
+### EQ-NUM-SURFDIST-001 — Exact distances on triangles
+
+A shortest way is straight in the unfolded triangles and bends only at sources, at points with more than a full angle and at borders. A bundle of rays with the unfolded source `I` and the distance `d` before it is dropped on the side `(a, b)` with the interval `[p, q]` if `D(a) + |a q| < d + |I q|` or `D(b) + |b p| < d + |I p|`. Of two bundles through one side to the same upper corner, the longer one is cut where its rays would cross the shorter one.
+
+- Domain: surfaces of [EQ-NUM-SURFACE-001].
+- Meaning: distances and ways are exact on the triangles, up to rounding.
+- Code: `numerics.surfaces.surface_distances`, `numerics.surfaces.SurfaceDistances`.
+- Source: [REF-MITCHELL-MOUNT-PAPADIMITRIOU-1987], [REF-XIN-WANG-2009]; section 22 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFHODGE-001 — Parts of a flow
+
+A flow `f` has a number for every edge. In a triangle it is the field `sum f_ij (l_i grad l_j - l_j grad l_i)`. `f = d u + w + h`: `d u` minimizes `|f - d u|`, `h` is the projection to the flows without sources and whirls, `w` is the rest.
+
+- Domain: the products are integrals over the triangles; with them `|d u|^2 = u' S u`.
+- Meaning: the three parts are orthogonal. `w` has no sources, `d u` no whirls.
+- Code: `numerics.surfaces.flow_parts`, `numerics.surfaces.FlowParts`, `numerics.surfaces.edge_flow`.
+- Source: section 23 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFHODGE-002 — Circulations
+
+The flows without sources and whirls form a space with `2 g` dimensions, plus `b - 1` for every part with `b > 0` borders.
+
+- Domain: surfaces of [EQ-NUM-SURFACE-001]. A tree of points and a tree of triangles leave exactly this number of edges; each of them gives a flow without whirls, from which the slope of a potential is taken away.
+- Meaning: circulation around handles and between borders.
+- Code: `numerics.surfaces.circulations`.
+- Source: section 23 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-PROC-SURFFIELD-001 — Fields on a surface
+
+`(k^2 - D)^((n+1)/2) (x / s) = white noise`, `k = (8 n)^(1/2) / length`, `s = deviation (4 pi n)^(1/2) k^n`. With the matrices of [EQ-NUM-SURFLAP-001], `K = k^2 M(1/2) + S` and `N = M((n+1) / (2 n))`: `cov(x) = s^2 K^-1 N K^-1 ... N K^-1` with `n + 1` factors `K^-1`.
+
+- Domain: smoothness `n = 1, 2, ...`; `D` is the Laplace operator of the surface, nothing flows out at a border.
+- Meaning: in a plane the covariance is that of Matérn. On a surface it follows the ways along the surface and is always positive.
+- Code: `stats.processes.SurfaceField`.
+- Source: [REF-LINDGREN-RUE-LINDSTROM-2011]; the choice of the masses in section 24 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-PROC-SURFFIELD-002 — Map from readings
+
+`x = m + C A' (A C A' + R)^-1 (y - m)`, covariance `C - C A' (A C A' + R)^-1 A C`. If the mean is estimated, the variance grows by `(1 - A C_i' (A C A' + R)^-1 1)^2 / (1' (A C A' + R)^-1 1)`.
+
+- Domain: readings `y` at points or inside of triangles with the weights `A` and the independent errors `R`.
+- Meaning: only one solution with the sparse matrix per reading is needed, not the whole covariance.
+- Code: `stats.processes.SurfaceField.predict`, `stats.processes.SurfacePrediction`.
+- Source: [REF-LINDGREN-RUE-LINDSTROM-2011], [REF-RASMUSSEN-WILLIAMS-2006].

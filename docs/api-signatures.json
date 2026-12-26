@@ -5562,6 +5562,24 @@
    "spectral_projector": {"kind": "function", "signature": "(matrix, inside)", "stability": "experimental"},
    "transient_growth": {"kind": "function", "signature": "(matrix, *, tolerance=0.001)", "stability": "experimental"}
   },
+  "uncertis.numerics.surfaces": {
+   "FlowParts": {"kind": "class", "signature": "(potential, slope, whirl, circulation, shares)", "stability": "experimental"},
+   "SurfaceDistances": {"kind": "class", "signature": "(sources, distances, windows, _surface, _found)", "stability": "experimental"},
+   "SurfaceSpectrum": {"kind": "class", "signature": "(values, functions, errors)", "stability": "experimental"},
+   "TriangleSurface": {"kind": "class", "signature": "(points, triangles)", "stability": "experimental"},
+   "balanced": {"kind": "function", "signature": "(surface, sources)", "stability": "experimental"},
+   "circulations": {"kind": "function", "signature": "(surface)", "stability": "experimental"},
+   "edge_flow": {"kind": "function", "signature": "(surface, field)", "stability": "experimental"},
+   "flow_parts": {"kind": "function", "signature": "(surface, flow)", "stability": "experimental"},
+   "mass_matrix": {"kind": "function", "signature": "(surface, spread=0.5)", "stability": "experimental"},
+   "masses": {"kind": "function", "signature": "(surface)", "stability": "experimental"},
+   "read_surface": {"kind": "function", "signature": "(path)", "stability": "experimental"},
+   "stiffness": {"kind": "function", "signature": "(surface)", "stability": "experimental"},
+   "surface_distances": {"kind": "function", "signature": "(surface, sources)", "stability": "experimental"},
+   "surface_gradient": {"kind": "function", "signature": "(surface, values)", "stability": "experimental"},
+   "surface_spectrum": {"kind": "function", "signature": "(surface, count, *, tolerance=1e-08)", "stability": "experimental"},
+   "write_surface": {"kind": "function", "signature": "(path, surface, *, text=False)", "stability": "experimental"}
+  },
   "uncertis.numerics.tensor": {
    "AdjointSolution": {"kind": "class", "signature": "(value, correction, adjoint, primal, residual, adjoint_residual, converged)", "stability": "experimental"},
    "CanonicalForm": {"kind": "class", "signature": "(weights, factors, error, iterations, condition, converged=True)", "stability": "experimental"},
@@ -6762,6 +6780,8 @@
    "SemiMarkovTransient": {"kind": "class", "signature": "(states, time, probabilities, error_estimate, steps)", "stability": "provisional"},
    "SemiMarkovTransitionMatrix": {"kind": "class", "signature": "(states, time, matrix, error_estimate, steps)", "stability": "provisional"},
    "SquaredPathLaw": {"kind": "class", "signature": "(eigenvalues, *, trace=None, square_trace=None)", "stability": "provisional"},
+   "SurfaceField": {"kind": "class", "signature": "(surface, length, deviation=1.0, *, smoothness=1, even=False)", "stability": "provisional"},
+   "SurfacePrediction": {"kind": "class", "signature": "(values, mean, log_evidence, weights, _field, _columns, _lower, _spread, _rows, _errors)", "stability": "provisional"},
    "TrainedScore": {"kind": "class", "signature": "(network, parameters, optimization, weighting, training_points)", "stability": "provisional"},
    "TransientSolution": {"kind": "class", "signature": "(states, time, probabilities, error_bound, truncation_error_bound, rounding_error_bound, uniformization_rate, method, terms)", "stability": "provisional"},
    "VarianceExplodingSDE": {"kind": "class", "signature": "(sigma_min=0.01, sigma_max=50.0)", "stability": "provisional"},
@@ -7945,6 +7965,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7816,
+ "public_names": 7834,
  "schema": 1
 }

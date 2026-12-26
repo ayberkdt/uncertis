@@ -18333,6 +18333,178 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The simpler model keeps the old parameters.",
     ),
     Mutant(
+        name="separate_fans_accepted",
+        path="uncertis/numerics/surfaces/mesh.py",
+        old="            if count < len(links) or len(starts) > 1:\n",
+        new="            if False:\n",
+        tests=("test_triangle_surfaces.MeshTests.test_what_is_no_surface",),
+        origin="negative control of ADR-0684",
+        meaning="Two cones that touch in one point are taken for a surface.",
+    ),
+    Mutant(
+        name="corner_areas_without_the_obtuse_rule",
+        path="uncertis/numerics/surfaces/mesh.py",
+        old="            obtuse = min(corners) < 0.0\n",
+        new="            obtuse = False\n",
+        tests=("test_triangle_surfaces.MeshTests.test_areas_of_the_corners",),
+        origin="negative control of ADR-0684",
+        meaning="Points get areas outside of their triangles.",
+    ),
+    Mutant(
+        name="handles_without_borders",
+        path="uncertis/numerics/surfaces/mesh.py",
+        old=(
+            "        return (2 * len(self.parts) - len(self.borders) - self.euler) // "
+            "2\n"
+        ),
+        new="        return (2 * len(self.parts) - self.euler) // 2\n",
+        tests=("test_triangle_surfaces.MeshTests.test_shapes",),
+        origin="negative control of ADR-0684",
+        meaning="A ring with two borders has a handle.",
+    ),
+    Mutant(
+        name="masses_that_lose_area",
+        path="uncertis/numerics/surfaces/operators.py",
+        old="            own = area * (4.0 - 2.0 * share) / 12.0\n",
+        new="            own = area * (4.0 - 3.0 * share) / 12.0\n",
+        tests=("test_triangle_surfaces.OperatorTests.test_masses",),
+        origin="negative control of ADR-0684",
+        meaning="The masses do not add up to the area.",
+    ),
+    Mutant(
+        name="tones_without_the_shift",
+        path="uncertis/numerics/surfaces/operators.py",
+        old="        found = [1.0 / v - shift for v in tops[:wanted]]\n",
+        new="        found = [1.0 / v for v in tops[:wanted]]\n",
+        tests=("test_triangle_surfaces.OperatorTests.test_tones_of_a_ball",),
+        origin="negative control of ADR-0684",
+        meaning="All eigenvalues are too large by the shift.",
+    ),
+    Mutant(
+        name="rays_dropped_too_early",
+        path="uncertis/numerics/surfaces/distances.py",
+        old=(
+            "            known[a] + window.high < ends[1] - scale\n            or "
+            "known[b] + length - window.low < ends[0] - scale\n        ):\n            "
+            "return\n"
+        ),
+        new=(
+            "            known[a] + window.low < ends[1] - scale\n            or "
+            "known[b] + length - window.high < ends[0] - scale\n        ):\n           "
+            " return\n"
+        ),
+        tests=(
+            "test_triangle_surfaces.DistanceTests.test_rules_of_a_distance",
+            "test_triangle_surfaces.DistanceTests.test_cube",
+        ),
+        origin="negative control of ADR-0684",
+        meaning="A bundle is dropped although a part of it is needed.",
+    ),
+    Mutant(
+        name="no_ways_over_saddle_points",
+        path="uncertis/numerics/surfaces/distances.py",
+        old="    bending = [angle < -1e-12 for angle in surface.missing_angles]\n",
+        new="    bending = [False for angle in surface.missing_angles]\n",
+        tests=("test_triangle_surfaces.DistanceTests.test_rules_of_a_distance",),
+        origin="negative control of ADR-0684",
+        meaning="Points with more than a full angle throw a shadow.",
+    ),
+    Mutant(
+        name="products_of_the_wrong_sides",
+        path="uncertis/numerics/surfaces/flows.py",
+        old="            ((a + b + 3 * c) / 12, (b - a - c) / 12, (a - b - c) / 12),\n",
+        new="            ((a + b + 3 * c) / 12, (a - b - c) / 12, (b - a - c) / 12),\n",
+        tests=("test_triangle_surfaces.FlowTests.test_energy_of_a_slope",),
+        origin="negative control of ADR-0684",
+        meaning="The parts of a flow are not orthogonal.",
+    ),
+    Mutant(
+        name="whirl_with_the_circulation",
+        path="uncertis/numerics/surfaces/flows.py",
+        old=(
+            "    whirl = tuple(g - s - a for g, s, a in zip(given, slope, around, "
+            "strict=True))\n"
+        ),
+        new=(
+            "    whirl = tuple(g - s for g, s, a in zip(given, slope, around, "
+            "strict=True))\n"
+        ),
+        tests=("test_triangle_surfaces.FlowTests.test_parts",),
+        origin="negative control of ADR-0684",
+        meaning="The circulation is counted twice.",
+    ),
+    Mutant(
+        name="corners_counted_back_wrongly",
+        path="uncertis/numerics/surfaces/files.py",
+        old=(
+            "                names.append(name - 1 if name > 0 else len(points) + "
+            "name)\n"
+        ),
+        new=(
+            "                names.append(name - 1 if name > 0 else len(points) + name "
+            "- 1)\n"
+        ),
+        tests=("test_triangle_surfaces.FileTests.test_faces_and_counting_back",),
+        origin="negative control of ADR-0684",
+        meaning="Faces of some OBJ files get the wrong corners.",
+    ),
+    Mutant(
+        name="field_with_joined_masses",
+        path="uncertis/stats/processes/surface_fields.py",
+        old="        self._spread = (nu + 1.0) / (2.0 * nu)\n",
+        new="        self._spread = 0.0\n",
+        tests=("test_surface_fields.FieldTests.test_sphere",),
+        origin="negative control of ADR-0685",
+        meaning="The error of the mesh is ten times larger.",
+    ),
+    Mutant(
+        name="noise_without_its_common_part",
+        path="uncertis/stats/processes/surface_fields.py",
+        old="            common = (2.0 - single) / 3.0 * math.fsum(draws)\n",
+        new="            common = 0.0 * math.fsum(draws)\n",
+        tests=("test_surface_fields.FieldTests.test_samples",),
+        origin="negative control of ADR-0685",
+        meaning="Samples do not have the covariance of the field.",
+    ),
+    Mutant(
+        name="map_with_a_known_mean",
+        path="uncertis/stats/processes/surface_fields.py",
+        old="                value += gap * gap * self._spread\n",
+        new="                value += 0.0 * gap\n",
+        tests=("test_surface_fields.FieldTests.test_map",),
+        origin="negative control of ADR-0685",
+        meaning="An estimated mean is taken for a known one.",
+    ),
+    Mutant(
+        name="evidence_without_its_constant",
+        path="uncertis/stats/processes/surface_fields.py",
+        old="                -0.5 * count * math.log(math.tau),\n",
+        new="                -0.0 * count,\n",
+        tests=("test_surface_fields.FieldTests.test_map",),
+        origin="negative control of ADR-0685",
+        meaning="The evidence is no logarithm of a density.",
+    ),
+    Mutant(
+        name="rays_that_are_never_cut",
+        path="uncertis/numerics/surfaces/distances.py",
+        old="                if split < entry:\n",
+        new="                if split > entry:\n",
+        tests=("test_triangle_surfaces.DistanceTests.test_work",),
+        origin="negative control of ADR-0684",
+        meaning="Bundles are followed that cannot give a shortest way.",
+    ),
+    Mutant(
+        name="samples_with_exact_readings",
+        path="uncertis/stats/processes/surface_fields.py",
+        old="            + error * generator.gauss(0.0, 1.0)\n",
+        new="            + 0.0 * error * generator.gauss(0.0, 1.0)\n",
+        tests=("test_surface_fields.FieldTests.test_fields_that_agree_with_readings",),
+        origin="negative control of ADR-0685",
+        meaning=(
+            "Fields given the readings vary too much where the readings have errors."
+        ),
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

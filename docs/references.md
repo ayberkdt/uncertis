@@ -12460,3 +12460,29 @@ type Lax pair." arXiv preprint, 2023.
 Mark K. Transtrum and Peng Qiu. "Model Reduction by Manifold Boundaries." *Physical
 Review Letters* 113(9), 098701, 2014. DOI:
 [10.1103/PhysRevLett.113.098701](https://doi.org/10.1103/PhysRevLett.113.098701).
+
+## REF-DZIUK-1988
+
+Gerhard Dziuk. "Finite Elements for the Beltrami operator on arbitrary surfaces."
+*Partial Differential Equations and Calculus of Variations*, Lecture Notes in
+Mathematics, 142-155, 1988. DOI:
+[10.1007/BFb0082865](https://doi.org/10.1007/BFb0082865).
+
+## REF-MEYER-ETAL-2003
+
+Mark Meyer, Mathieu Desbrun, Peter Schröder, and Alan H. Barr. "Discrete
+Differential-Geometry Operators for Triangulated 2-Manifolds." *Visualization and
+Mathematics III*, Mathematics and Visualization, 35-57, 2003. DOI:
+[10.1007/978-3-662-05105-4_2](https://doi.org/10.1007/978-3-662-05105-4_2).
+
+## REF-MITCHELL-MOUNT-PAPADIMITRIOU-1987
+
+Joseph S. B. Mitchell, David M. Mount, and Christos H. Papadimitriou. "The Discrete
+Geodesic Problem." *SIAM Journal on Computing* 16(4), 647-668, 1987. DOI:
+[10.1137/0216045](https://doi.org/10.1137/0216045).
+
+## REF-XIN-WANG-2009
+
+Shi-Qing Xin and Guo-Jin Wang. "Improving Chen and Han's algorithm on the discrete
+geodesic problem." *ACM Transactions on Graphics* 28(4), 1-8, 2009. DOI:
+[10.1145/1559755.1559761](https://doi.org/10.1145/1559755.1559761).

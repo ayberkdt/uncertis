@@ -313,3 +313,51 @@ of `A(h_1, h_1)` is `sum_i A_ii`.
 If the predictions approach their limit like `exp(-k x)` along the path `x`, the length that is left is `c exp(-k x)`, so the speed is `dx/ds = 1 / (k c exp(-k x))`, and the length is
 `1 / (k u)` with `k = d(log u)/dx`. At a fold the predictions depend on the square of the distance `x* - x`. The length that is left is `c (x* - x)^2`, the speed `1 / (2 c (x* - x))`, `k = 1 / (x* - x)`, and
 the length is `1 / (2 k u)`. The code tells both cases apart by looking behind the edge: after a fold the predictions move away again.
+
+## 21. Triangles as a surface (EQ-NUM-SURFACE-001, EQ-NUM-SURFACE-002)
+
+If every directed side occurs once, two triangles at an edge run through it in opposite directions, so the orientation is consistent. The triangles at a point with the map
+`j -> k` form paths and cycles. One cycle is a disk around an inner point, one path a half disk at a border; anything else is no surface.
+
+The angles of all `F` triangles add up to `pi F`. With `V_b` border points the sum of the missing angles is `2 pi (V - V_b) + pi V_b - pi F`. Every triangle has three sides, inner edges count twice and border
+edges once, and there are as many border edges as border points: `3 F = 2 E - V_b`. So the sum is `2 pi V - pi V_b - pi F = 2 pi V - 2 pi E + 2 pi F`.
+
+## 22. Bundles of rays (EQ-NUM-SURFDIST-001)
+
+A shortest way does not pass through a point with less than a full angle, because it could be shortened on one side. In the plane of two unfolded triangles a way that is not straight could be
+shortened. So the ways are straight between sources, saddle points and borders.
+
+Let `x` be a place in `[p, q]` on the side and let a way of the bundle go on from there. If `D(a) + |a q| < d + |I q|`, consider the triangle `a`, `q`, `I`: the ray from `I` through `x` and beyond is
+crossed or replaced by the way over `a`: `D(a) + |a x| <= D(a) + |a q| - |x q| < d + |I q| - |x q| <= d + |I x|`. So every place in the interval is reached earlier over `a`. The other side is the same.
+
+Two bundles enter a triangle through the same side at `x_1` and `x_2 < x_1` on their ways to the upper corner `c`, and the first way is shorter. A ray of the second bundle between `x_2` and `x_1` that leaves on the side beyond
+`c` crosses the segment from `x_1` to `c` at a place `r`. If the second way to `r` were shorter, then the second way over `r` to `c` would be shorter than the first one. So these rays are not needed. For rays that enter beyond `x_1` this argument
+does not hold, and they are kept.
+
+## 23. Parts of a flow (EQ-NUM-SURFHODGE-001, EQ-NUM-SURFHODGE-002)
+
+With `g_ij = grad l_i . grad l_j` in a triangle of the area `A`: `g_ij = -cot(c) / (2 A)` for the angle `c` opposite to the side, `g_ii = (cot b + cot c) / (2 A)`, and the integrals of `l_i l_j` are `A / 12` and `A / 6`. This gives the products of the
+fields of two sides: `(cot a + cot b + 3 cot c) / 12` for a side with itself, `c` opposite to it, and `(cot s - cot p - cot q) / 12` for two sides with the common corner `s`. For `f = d u` the sum is `u' S u`, because the fields
+of a slope add up to the gradient.
+
+The minimum over `u` gives `d' (f - d u) = 0` in these products: the rest has no sources. The harmonic flows have neither whirls nor sources, so they are orthogonal to all slopes. The rest minus its projection to them is the whirling part.
+
+Count the edges of a connected surface: `V - 1` are in a tree of points. The other edges connect the triangles, and the outside as one more node if there is a border. A tree over them has `F - 1` edges without and `F` edges with a border. So
+`E - V - F + 2 = 2 - X = 2 g` or `E - V - F + 1 = 1 - X = 2 g + b - 1` edges are left. Give one of them the value one, the others and the tree of points zero; then every triangle, from the last ones of the tree on, determines the value of its door by
+the condition of no whirl.
+
+## 24. Masses that cancel an error (EQ-NUM-SURFLAP-001, EQ-PROC-SURFFIELD-001)
+
+Take equal triangles with three equal sides `h`. A point has the area `a = 3^(1/2) h^2 / 2` and six neighbours `e_j`, and every edge has the weight `1 / 3^(1/2)` in `S`. For a wave with the wave vector `k` the sum of
+`(k . e_j)^2` is `3 h^2 k^2` and that of `(k . e_j)^4` is `9 h^4 k^4 / 4`. So `S` multiplies the wave by
+
+`3^(-1/2) sum (1 - cos(k . e_j)) = a (k^2 - h^2 k^4 / 16 + O(h^4 k^6))`,
+
+and the masses with the spread `q` multiply it by `a (1 - q + q / 2 + (q / 12) sum cos(k . e_j)) = a (1 - q h^2 k^2 / 8 + O(h^4 k^4))`. The quotient is `k^2 (1 + (2 q - 1) h^2 k^2 / 16 + ...)`. With `q = 1/2` only the fourth
+order is left.
+
+For a field let `K = c^2 M(1/2) + S`. It multiplies a wave by `a m (c^2 + k^2)` with `m = 1 - h^2 k^2 / 16`, up to the fourth order. The exact field has the density `(c^2 + k^2)^-(n+1)`, so the values at the points need the
+factor `(c^2 + k^2)^-(n+1) / a`. The matrix `K^-1 N K^-1 ... N K^-1` with `n` masses `N` that multiply by `a p` has the factor `p^n / m^(n+1) (c^2 + k^2)^-(n+1) / a`. So `p = m^((n+1)/n)`, which is `1 - (n + 1) h^2 k^2 / (16 n)`, up
+to the fourth order. This is the spread `q = (n + 1) / (2 n)`: the exact products for `n = 1`, and nearly the mean for large `n`.
+
+On a mesh whose points have different numbers of neighbours the cancellation is not complete there. The campaign shows both cases.
