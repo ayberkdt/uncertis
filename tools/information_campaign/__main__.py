@@ -13,7 +13,7 @@ from collections.abc import Callable
 from tools import information_campaign
 from tools.groups_campaign.__main__ import run_parts
 from tools.groups_campaign._tally import Tally
-from tools.information_campaign import designs, links, variables
+from tools.information_campaign import bands, designs, geometry, links, variables
 
 PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "channels": (links.channels, 500),
@@ -32,6 +32,14 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "projections": (variables.projections, 300),
     "programs": (designs.programs, 300),
     "control": (designs.control, 100),
+    "curves": (geometry.curves, 200),
+    "surfaces": (geometry.surfaces, 200),
+    "spreading": (geometry.spreading, 100),
+    "shortest": (geometry.shortest, 200),
+    "round trips": (geometry.round_trips, 100),
+    "turning": (geometry.turning, 50),
+    "plans": (geometry.plans, 12),
+    "bands": (bands.bands, 100_000),
 }
 
 if __name__ == "__main__":

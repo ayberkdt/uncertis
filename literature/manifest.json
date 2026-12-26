@@ -590,6 +590,21 @@
       "title": "Information Geometry and Its Applications",
       "year": 2016
     },
+    "REF-AMARI-NAGAOKA-2000": {
+      "authors": "Shun-ichi Amari and Hiroshi Nagaoka",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12395,
+      "identifiers": {
+        "doi": "10.1090/mmono/191"
+      },
+      "kind": "book",
+      "title": "Methods of Information Geometry",
+      "year": 2000
+    },
     "REF-AMENT-ETAL-2023": {
       "authors": "Sebastian Ament, Samuel Daulton, David Eriksson, Maximilian Balandat, and Eytan Bakshy",
       "bibliographic_check": {
@@ -12181,6 +12196,21 @@
       "title": "Analysis of a Complex of Statistical Variables into Principal Components",
       "year": 1933
     },
+    "REF-HOTELLING-1939": {
+      "authors": "Harold Hotelling",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12401,
+      "identifiers": {
+        "doi": "10.2307/2371512"
+      },
+      "kind": "article",
+      "title": "Tubes and Spheres in n-Spaces, and a Class of Statistical Problems",
+      "year": 1939
+    },
     "REF-HOUSEHOLDER-1958": {
       "authors": "A. S. Householder",
       "bibliographic_check": {
@@ -13491,6 +13521,21 @@
       "sha256": "2e62b8a499425dc0d2ef705423110c2fb7a73c2bb3ebd128133722a113928d70",
       "title": "Constructing Sobol Sequences with Better Two-Dimensional Projections",
       "year": 2008
+    },
+    "REF-JOHANSEN-JOHNSTONE-1990": {
+      "authors": "Søren Johansen and Iain M. Johnstone",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12407,
+      "identifiers": {
+        "doi": "10.1214/aos/1176347620"
+      },
+      "kind": "article",
+      "title": "Hotelling's Theorem on the Volume of Tubes: Some Illustrations in Simultaneous Inference and Data Analysis",
+      "year": 1990
     },
     "REF-JOHNSON-1978": {
       "authors": "Charles R. Johnson",
@@ -18511,6 +18556,21 @@
       "title": "A Note on Enforcing Stationarity in Autoregressive-Moving Average Models",
       "year": 1984
     },
+    "REF-MONTGOMERY-1990": {
+      "authors": "Richard Montgomery",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12414,
+      "identifiers": {
+        "doi": "10.1007/BF02096874"
+      },
+      "kind": "article",
+      "title": "Isoholonomic problems and some applications",
+      "year": 1990
+    },
     "REF-MONTGOMERY-2017": {
       "authors": "Douglas C. Montgomery",
       "bibliographic_check": {
@@ -18908,6 +18968,21 @@
       "open_access": "closed",
       "title": "On Estimating Regression",
       "year": 1964
+    },
+    "REF-NAIMAN-1986": {
+      "authors": "Daniel Q. Naiman",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12420,
+      "identifiers": {
+        "doi": "10.1214/aos/1176350040"
+      },
+      "kind": "article",
+      "title": "Conservative Confidence Bands in Curvilinear Regression",
+      "year": 1986
     },
     "REF-NAIR-EVANS-2004": {
       "authors": "Girish N. Nair and Robin J. Evans",
@@ -25566,6 +25641,21 @@
       "kind": "book",
       "title": "Stochastic Finite Element Methods and Reliability: A State-of-the-Art Report",
       "year": 2000
+    },
+    "REF-SUN-LOADER-1994": {
+      "authors": "Jiayang Sun and Clive R. Loader",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12426,
+      "identifiers": {
+        "doi": "10.1214/aos/1176325631"
+      },
+      "kind": "article",
+      "title": "Simultaneous Confidence Bands for Linear Regression and Smoothing",
+      "year": 1994
     },
     "REF-SUSSMANN-1983": {
       "authors": "Héctor J. Sussmann",

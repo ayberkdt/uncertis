@@ -18088,6 +18088,150 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The sensor is more exact than the design that is promised.",
     ),
     Mutant(
+        name="torsion_without_its_sign",
+        path="uncertis/numerics/geometry/curves.py",
+        old="        sizes.append(_dot(rows[n], last))\n",
+        new="        sizes.append(abs(_dot(rows[n], last)))\n",
+        tests=("test_curves_and_surfaces.CurveTests.test_screw",),
+        origin="negative control of ADR-0678",
+        meaning="Left and right screws have the same torsion.",
+    ),
+    Mutant(
+        name="frame_with_one_reflection",
+        path="uncertis/numerics/geometry/curves.py",
+        old="            vectors = [_mirrored(v, other) for v in mirrored]\n",
+        new="            vectors = mirrored\n",
+        tests=("test_curves_and_surfaces.CurveTests.test_quiet_frame",),
+        origin="negative control of ADR-0678",
+        meaning="The moved frame does not follow the direction of the curve.",
+    ),
+    Mutant(
+        name="second_form_of_skew_tangents",
+        path="uncertis/numerics/geometry/submanifolds.py",
+        old="            second.append(_in_basis(raw, shares))\n",
+        new="            second.append(tuple(map(tuple, raw)))\n",
+        tests=("test_curves_and_surfaces.SubmanifoldTests.test_ball",),
+        origin="negative control of ADR-0678",
+        meaning="The curvatures depend on the parameters.",
+    ),
+    Mutant(
+        name="level_set_bends_the_other_way",
+        path="uncertis/numerics/geometry/submanifolds.py",
+        old="                -0.5 * (_dot(rows[j], s) + _dot(rows[i], t)) / size\n",
+        new="                0.5 * (_dot(rows[j], s) + _dot(rows[i], t)) / size\n",
+        tests=("test_curves_and_surfaces.SubmanifoldTests.test_level_sets",),
+        origin="negative control of ADR-0678",
+        meaning="A sphere bends away from its center.",
+    ),
+    Mutant(
+        name="conjugate_points_without_the_rest",
+        path="uncertis/numerics/geometry/jacobi.py",
+        old=(
+            "            passed = round((ahead - self._turns(time, unit)[1]) / "
+            "math.pi)\n"
+        ),
+        new="            passed = round(ahead / math.pi)\n",
+        tests=("test_curves_and_surfaces.SpreadTests.test_opposite_points",),
+        origin="negative control of ADR-0678",
+        meaning="Conjugate points are counted too early.",
+    ),
+    Mutant(
+        name="neighbour_without_its_connection",
+        path="uncertis/numerics/geometry/jacobi.py",
+        old=(
+            "            rate = [rows[n + i][k] - float(c) for i, c in "
+            "enumerate(carried)]\n"
+        ),
+        new="            rate = [rows[n + i][k] for i, c in enumerate(carried)]\n",
+        tests=("test_curves_and_surfaces.SpreadTests.test_opposite_points",),
+        origin="negative control of ADR-0678",
+        meaning="The rate of a neighbour depends on the coordinates.",
+    ),
+    Mutant(
+        name="dual_rule_without_the_slope",
+        path="uncertis/numerics/geometry/connections.py",
+        old="                        slope(rows[j * n + k], i),\n",
+        new="                        times(0, slope(rows[j * n + k], i)),\n",
+        tests=("test_round_trips.ConnectionTests.test_pairs",),
+        origin="negative control of ADR-0679",
+        meaning="The dual of the dual is another rule.",
+    ),
+    Mutant(
+        name="round_trip_the_other_way",
+        path="uncertis/numerics/geometry/connections.py",
+        old=(
+            "        return (math.atan2(turned[1][0] - turned[0][1], turned[0][0] + "
+            "turned[1][1]),)\n"
+        ),
+        new=(
+            "        return (math.atan2(turned[0][1] - turned[1][0], turned[0][0] + "
+            "turned[1][1]),)\n"
+        ),
+        tests=("test_round_trips.HolonomyTests.test_pendulum",),
+        origin="negative control of ADR-0679",
+        meaning="A pendulum on the northern half turns the wrong way.",
+    ),
+    Mutant(
+        name="body_turns_with_its_parts",
+        path="uncertis/dynamics/geometric/reorientation.py",
+        old="            return _cross(w, [-v for v in _solved(inertia, momentum)])\n",
+        new="            return _cross(w, _solved(inertia, momentum))\n",
+        tests=("test_round_trips.TurningTests.test_two_wheels",),
+        origin="negative control of ADR-0679",
+        meaning="The base turns with the wheel and not against it.",
+    ),
+    Mutant(
+        name="turn_without_the_order",
+        path="uncertis/dynamics/geometric/reorientation.py",
+        old="                        product[k],\n",
+        new="                        0.0 * product[k],\n",
+        tests=("test_round_trips.TurningTests.test_small_loops",),
+        origin="negative control of ADR-0679",
+        meaning="The turns of two joints are added as if their order did not matter.",
+    ),
+    Mutant(
+        name="momentum_without_the_way",
+        path="uncertis/dynamics/geometric/reorientation.py",
+        old="                    momenta[k][a].append(part.mass * path[a])\n",
+        new="                    momenta[k][a].append(0.0 * path[a])\n",
+        tests=("test_round_trips.TurningTests.test_momentum",),
+        origin="negative control of ADR-0679",
+        meaning="Parts that move on a circle have no angular momentum.",
+    ),
+    Mutant(
+        name="closed_curve_without_a_start",
+        path="uncertis/stats/inference/regression/curve_bands.py",
+        old="        round_trip += _ends(factor / path.narrow, degrees, side)\n",
+        new="        round_trip += 0.0\n",
+        tests=("test_curve_bands.BandTests.test_circles_of_every_size",),
+        origin="first version of ADR-0680",
+        meaning="The band of a short closed curve is narrower than that of one point.",
+    ),
+    Mutant(
+        name="crossings_with_too_many_degrees",
+        path="uncertis/stats/inference/regression/curve_bands.py",
+        old=(
+            "        near = math.exp(-0.5 * degrees * math.log1p(factor * factor / "
+            "degrees))\n"
+        ),
+        new=(
+            "        near = math.exp(-0.5 * (degrees + 1) * math.log1p(factor * factor "
+            "/ degrees))\n"
+        ),
+        tests=("test_curve_bands.BandTests.test_straight_line",),
+        origin="negative control of ADR-0680",
+        meaning="The estimated variance is taken as better known than it is.",
+    ),
+    Mutant(
+        name="plan_without_the_curvature",
+        path="uncertis/dynamics/geometric/reorientation.py",
+        old="                    across[j][k] -= bend[k] * speed[i]\n",
+        new="                    across[j][k] -= 0.0 * speed[i]\n",
+        tests=("test_round_trips.TurningTests.test_smallest_loop",),
+        origin="negative control of ADR-0679",
+        meaning="The change of a round trip counts one joint only.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

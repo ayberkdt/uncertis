@@ -36,3 +36,25 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
   to the exact entropy than the entropy of the shares in 1,443 of 2,000 samples, not in all.
 - The bound for the end of a uniform law is 13 times below the risk of the best of four estimators over the range from 1 to 2. It has the right
   power of the number of readings and a poor factor.
+
+## Differential geometry
+
+| Class of problem | Part | Problems | Worst result | Target |
+|---|---|---|---|---|
+| Curvatures of curves | `curves` | 200 curves in 3 to 5 dimensions, against determinants in 50 digits | relative error `2.6e-13` | met |
+| Curves from their curvatures | `curves` | 100 curves with constant curvatures found again, 20 with changing ones | `1.0e-14`; `3.1e-13` | met |
+| Surfaces in a space | `surfaces` | 200 surfaces in 3 to 5 dimensions; the reference knows the inner metric only | relative error `1.2e-14` | met |
+| Conjugate points | `spreading` | 100 geodesics in spheres and products of spheres, 165 points with the multiplicities 1 and 2 | relative error `1.6e-14`, every multiplicity correct | met |
+| Shortest ways | `shortest` | 200 geodesics on ellipsoids; 83 called not the shortest | a shorter way found in all 83 cases | met |
+| Round trips | `round trips` | 100 loops in 5 geometries | `5.1e-15` | met |
+| Turning without a torque | `turning` | 50 bodies with 1 to 4 arms, followed as points with a mass | angular momentum `7.8e-16`, attitude `4.3e-13` | met |
+| Planned turns | `plans` | 12 bodies with 3 arms, turns up to 11 degrees in six loops | all planned, attitude `6.0e-11` | none was fixed |
+| Band for a whole curve | `bands` | 6 designs, variance known and estimated, 100,000 samples each | coverage 0.950 to 0.955 at 95 %, 0.883 to 0.999 times the width of Scheffé | met |
+
+- No conjugate point does not mean that a geodesic is the shortest way. In 24 of the 200 cases there was none, and still another way was shorter. The
+  library makes no statement there.
+- For a straight line that is seen far outside of its readings the band is only 0.1 % narrower than that of Scheffé. The gain grows with the number of
+  coefficients.
+- The coverage of a band for a straight line is exact; for the other designs it is a little too large, at most by half a percent here.
+- The planner was replaced during the campaign. Its first version refused 5 of 5 random bodies for which loops with small motions exist
+  ([ADR-0679](../../adr/ADR-0679-round-trips.md)).

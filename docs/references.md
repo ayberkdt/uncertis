@@ -12391,3 +12391,40 @@ Finite Feedback Data Rates." *SIAM Journal on Control and Optimization* 43(2), 4
 Sekhar Tatikonda and Sanjoy Mitter. "Control Under Communication Constraints." *IEEE
 Transactions on Automatic Control* 49(7), 1056-1068, 2004. DOI:
 [10.1109/TAC.2004.831187](https://doi.org/10.1109/TAC.2004.831187).
+
+## REF-AMARI-NAGAOKA-2000
+
+Shun-ichi Amari and Hiroshi Nagaoka. *Methods of Information Geometry*. Translations of
+Mathematical Monographs 191. American Mathematical Society, 2000. DOI:
+[10.1090/mmono/191](https://doi.org/10.1090/mmono/191).
+
+## REF-HOTELLING-1939
+
+Harold Hotelling. "Tubes and Spheres in n-Spaces, and a Class of Statistical Problems."
+*American Journal of Mathematics* 61(2), 440-460, 1939. DOI:
+[10.2307/2371512](https://doi.org/10.2307/2371512).
+
+## REF-JOHANSEN-JOHNSTONE-1990
+
+Søren Johansen and Iain M. Johnstone. "Hotelling's Theorem on the Volume of Tubes: Some
+Illustrations in Simultaneous Inference and Data Analysis." *The Annals of Statistics*
+18(2), 652-684, 1990. DOI:
+[10.1214/aos/1176347620](https://doi.org/10.1214/aos/1176347620).
+
+## REF-MONTGOMERY-1990
+
+Richard Montgomery. "Isoholonomic problems and some applications." *Communications in
+Mathematical Physics* 128(3), 565-592, 1990. DOI:
+[10.1007/BF02096874](https://doi.org/10.1007/BF02096874).
+
+## REF-NAIMAN-1986
+
+Daniel Q. Naiman. "Conservative Confidence Bands in Curvilinear Regression." *The Annals
+of Statistics* 14(3), 896-906, 1986. DOI:
+[10.1214/aos/1176350040](https://doi.org/10.1214/aos/1176350040).
+
+## REF-SUN-LOADER-1994
+
+Jiayang Sun and Clive R. Loader. "Simultaneous Confidence Bands for Linear Regression
+and Smoothing." *The Annals of Statistics* 22(3), 1328-1345, 1994. DOI:
+[10.1214/aos/1176325631](https://doi.org/10.1214/aos/1176325631).

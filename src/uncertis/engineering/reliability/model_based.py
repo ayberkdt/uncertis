@@ -25,16 +25,15 @@ from uncertis.core._checks import positive_real as _require_positive
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics import AutodiffUnsupportedError, Dual
 from uncertis.numerics.autodiff.forward import _differentiation, _seeds
+from uncertis.numerics.geometry.submanifolds import Shape
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
     as_vector,
     cholesky,
     dot,
-    matmul,
     norm,
     solve_upper,
-    symmetric_eigen,
     transpose,
 )
 from uncertis.numerics.optimize import brent_root, central_gradient, central_hessian
@@ -1192,7 +1191,9 @@ def principal_curvatures(gradient: Vector, hessian: Matrix) -> Vector:
 
     With ``alpha = -grad G / ||grad G||`` and an orthonormal rotation ``R``
     whose last row is ``alpha``, the curvatures are the eigenvalues of the
-    leading ``(n-1) x (n-1)`` block of ``R H R' / ||grad G||``.
+    leading ``(n-1) x (n-1)`` block of ``R H R' / ||grad G||``. For a function
+    instead of its derivatives, and for the directions, see
+    :func:`uncertis.numerics.geometry.level_set_shape`.
 
     Args:
         gradient: Non-zero gradient of ``G`` at the design point.
@@ -1220,15 +1221,9 @@ def principal_curvatures(gradient: Vector, hessian: Matrix) -> Vector:
         raise ValueError("gradient must be non-zero")
     if size == 1:
         return ()
-    alpha = tuple(-component / grad_norm for component in grad)
-    tangent = _rotation_with_last_row(alpha)[:-1]
-    block = matmul(matmul(tangent, hessian), transpose(tangent))
-    scaled = tuple(
-        tuple(0.5 * (block[i][j] + block[j][i]) / grad_norm for j in range(size - 1))
-        for i in range(size - 1)
-    )
-    values, _ = symmetric_eigen(scaled)
-    return values
+    # The shape has the normal to the safe side, the curvatures belong to ``alpha``.
+    shape = Shape.of_level_set((0.0,) * size, grad, hessian)
+    return tuple(-value for value in reversed(shape.principal()[0]))
 
 
 @_equation("EQ-REL-SORM-001")

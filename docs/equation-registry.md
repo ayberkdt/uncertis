@@ -48310,3 +48310,156 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
 - Meaning: the tangent of a convex function with multipliers for both limits. It shows how far a design can be from the best one. For all plants also `f >= n/2 log(|det A|^(2/n) + n (det W det T)^(1/n) / (J - trace(S W)))`.
 - Code: `dynamics.control.information_for_control`.
 - Source: section 11 of `docs/research/information-and-geometry/derivations.md`; the last formula [REF-KOSTINA-HASSIBI-2019].
+
+### EQ-GEO-CURVE-001 — Frame and curvatures of a curve
+
+From `c', c'', ..., c^(n)` the method of Gram and Schmidt gives orthogonal vectors `E_1, ..., E_n` and the frame `e_i = E_i / |E_i|`. The curvatures are `k_i = |E_(i+1)| / (|E_i| |c'|)`. The last vector is chosen so that the frame is right-handed, and the last curvature is `<c^(n), e_n> / (|E_(n-1)| |c'|)` with its sign.
+
+- Domain: smooth curves in `n >= 2` dimensions whose first `n - 1` derivatives are independent.
+- Meaning: `e_i' = |c'| (k_i e_(i+1) - k_(i-1) e_(i-1))`. The numbers do not change if the curve is moved, turned or traversed at another speed. In space they are curvature and torsion.
+- Code: `numerics.geometry.Curve`, `numerics.geometry.CurveFrame`.
+- Source: [REF-LEE-2018]; section 12 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-CURVE-002 — Curve from its curvatures
+
+`dx/ds = e_1`, `de_i/ds = k_i(s) e_(i+1) - k_(i-1)(s) e_(i-1)`.
+
+- Domain: smooth functions `k_i` of the length `s`.
+- Meaning: the curvatures determine a curve up to its position and attitude.
+- Code: `numerics.geometry.curve_from_curvatures`, `numerics.geometry.ShapedCurve`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-CURVE-003 — A frame without unnecessary turns
+
+`u' = -<u, T'> T` for the vectors `u` across the curve with the unit tangent `T`. One step from `x_0` to `x_1` is the reflection in the plane between both points, followed by the reflection that brings the mirrored tangent to the tangent at `x_1`.
+
+- Domain: any curve without a zero speed, also where it is straight. The step has an error of the fourth order, which is removed by comparing two step lengths.
+- Meaning: the frame turns as little as the direction of the curve requires. On a closed curve in space it returns turned by the angle `-integral of torsion`, up to full turns.
+- Code: `numerics.geometry.Curve.quiet_frame`.
+- Source: section 12 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-SHAPE-001 — Second fundamental form
+
+`h^a_ij = <d_i d_j x, n_a>` for the tangents `d_i x` and orthonormal normals `n_a`, expressed in an orthonormal basis of the tangents.
+
+- Domain: maps with independent derivatives from `m` parameters to `n > m` coordinates.
+- Meaning: the acceleration across the submanifold of a curve that runs inside of it.
+- Code: `numerics.geometry.Submanifold`, `numerics.geometry.Shape`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-SHAPE-002 — Principal and mean curvature
+
+The principal curvatures are the eigenvalues of `h^a` in an orthonormal basis. The mean curvature is the vector `sum_a (trace h^a / m) n_a`.
+
+- Domain: as in [EQ-GEO-SHAPE-001].
+- Meaning: one over the radii of the circles that fit best, with their directions. The sign is positive if the surface bends towards the normal.
+- Code: `numerics.geometry.Shape.principal`, `numerics.geometry.Shape.mean_curvature`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-SHAPE-003 — Equation of Gauss
+
+`R(i, j, k, m) = sum_a (h^a_im h^a_jk - h^a_ik h^a_jm)`; `R(i, j, j, i)` is the curvature of the plane of two orthonormal tangents.
+
+- Domain: submanifolds of a flat space.
+- Meaning: the inner curvature follows from the bending. For a surface in space it is the product of both principal curvatures and does not change when the surface is bent without a stretch.
+- Code: `numerics.geometry.Shape.riemann`, `numerics.geometry.Shape.scalar_curvature`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-SHAPE-004 — Shape of a level set
+
+`h_ij = -<t_i, H t_j> / |g|` with the gradient `g` and the matrix `H` of second derivatives of `f`, the normal `g / |g|` and orthonormal tangents `t_i`.
+
+- Domain: points of `f(x) = c` with a gradient that is not zero.
+- Meaning: the same curvatures without parameters. The normal points to larger values of `f`.
+- Code: `numerics.geometry.level_set_shape`.
+- Source: section 13 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-JACOBI-001 — Neighbouring geodesics
+
+`D^2 J / dt^2 + R(J, c') c' = 0` along the geodesic `c`. The fields are the derivatives of the solution of the equation of geodesics with respect to its start `(x, v)`.
+
+- Domain: smooth metrics.
+- Meaning: `J` is the distance vector to a neighbouring geodesic to first order. The spread is the ratio to flat space: `sin(s/r) / (s/r)` on a sphere of the radius `r`.
+- Code: `numerics.geometry.GeodesicSpread`.
+- Source: [REF-LEE-2018]; section 14 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-JACOBI-002 — Conjugate points
+
+`c(t)` is conjugate to `c(0)` if a field `J` that is not zero has `J(0) = J(t) = 0`. Behind the first conjugate point the geodesic is not the shortest way between its ends.
+
+- Domain: positive definite metrics.
+- Meaning: the multiplicity is the number of independent fields. At the opposite point of a sphere in `n + 1` dimensions it is `n - 1`.
+- Code: `numerics.geometry.GeodesicSpread.conjugate_points`, `numerics.geometry.ConjugatePoint`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-JACOBI-003 — Counting conjugate points
+
+Let `A(t)` hold the fields with `A(0) = 0` and `A'(0) = I`, and `B(t)` their rates, both in an orthonormal basis. The number of conjugate points in `(0, t)` is `[arg det(B + i A / u) - sum_k arccot(u l_k)] / pi` with the eigenvalues `l_k` of `B A^-1` and any unit of time `u`.
+
+- Domain: `arg` is followed continuously from `t = 0`, `arccot` lies between `0` and `pi`.
+- Meaning: every conjugate point is a half turn. The count is a whole number, so points of any multiplicity are found.
+- Code: `numerics.geometry.GeodesicSpread.conjugate_points`.
+- Source: section 14 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-CONNECT-001 — Rules for carrying vectors
+
+`w^k' = -G^k_ij c^i' w^j` along the curve `c`. The rule of a metric has the symbols of Christoffel. The dual rule of `G` for a metric `g` is `G*^k_im = g^kj (d_i g_jm - g_lm G^l_ij)`. With a symmetric tensor `T`: `G^(a)k_ij = G^(0)k_ij - a/2 g^km T_ijm`.
+
+- Domain: smooth components.
+- Meaning: if `u` is carried by a rule and `w` by the dual one, `g(u, w)` stays the same. The rules for `a` and `-a` are dual to each other.
+- Code: `numerics.geometry.Connection`.
+- Source: [REF-AMARI-NAGAOKA-2000], [REF-LEE-2018].
+
+### EQ-GEO-CONNECT-002 — Torsion and curvature of a rule
+
+`T^k_ij = G^k_ij - G^k_ji` and `R^i_jkm = d_k G^i_mj - d_m G^i_kj + G^i_kp G^p_mj - G^i_mp G^p_kj`.
+
+- Domain: smooth components; the first lower index of `G` is the direction of the way.
+- Meaning: the torsion says how far small parallelograms stay open, the curvature how much a small round trip changes a vector.
+- Code: `numerics.geometry.Connection.torsion`, `numerics.geometry.Connection.curvature`.
+- Source: [REF-LEE-2018], [REF-AMARI-NAGAOKA-2000].
+
+### EQ-GEO-CONNECT-003 — Round trips
+
+`w(end) = P w(start)` with the matrix solution of [EQ-GEO-CONNECT-001]. On a surface with a metric the angle of a round trip is the integral of the curvature over the enclosed area, up to full turns.
+
+- Domain: closed curves.
+- Meaning: the plane of the pendulum of Foucault turns by `2 pi (1 - sin latitude)` in a day, against the ground.
+- Code: `numerics.geometry.Connection.transport`, `numerics.geometry.Connection.holonomy`, `numerics.geometry.holonomy_angles`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-TURN-001 — Turn of a body without a torque
+
+`I(q) w + h(q, q') = 0` with the inertia `I` of the whole body about its center of mass and the momentum `h` of the joints. The attitude obeys `Q' = Q [w]`, where `[w]` is the matrix of the vector product.
+
+- Domain: rigid parts, joints as functions of the time, no angular momentum.
+- Meaning: `w` is linear in the rates of the joints. So the turn depends on the path of the joints and not on the speed.
+- Code: `dynamics.geometric.JointedBody`, `dynamics.geometric.BodyPart`.
+- Source: [REF-MONTGOMERY-1990]; section 15 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-TURN-002 — Turn per area of a small loop
+
+With `w = A_j(q) q_j'`: a small loop of the area `a` from the joint `i` to the joint `j` turns the body by `a F_ij`, `F_ij = d_i A_j - d_j A_i + A_i x A_j`.
+
+- Domain: small loops; for a plane body the last term is zero, and the turn of any loop is the integral of `F` over its area.
+- Meaning: the curvature of the rule that carries attitudes. Where it is zero, small loops of the joints do not turn the body.
+- Code: `dynamics.geometric.JointedBody.turn_per_area`.
+- Source: [REF-MONTGOMERY-1990]; section 15 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-TURN-003 — Loop for a wanted turn
+
+The joints follow `q + a sin t + b (1 - cos t)`, whose area in the plane of the joints `i` and `j` is `pi (a_i b_j - a_j b_i)`. The smallest areas with `sum F_ij area_ij = v` give the first guess. A change `d(t)` of the loop changes the attitude `Q` at its end by the rotation `integral Q(t) sum_ij F_ij d_i q_j' dt` to first order. With this derivative the ellipse is changed until it has the wanted turn and `|a|^2 + |b|^2` has a minimum under this condition.
+
+- Domain: turns that are reached by a loop of this kind. Larger ones need several loops.
+- Meaning: the joints return to their start, the body does not. The minimum is a local one.
+- Code: `dynamics.geometric.JointedBody.plan_turn`, `dynamics.geometric.TurningPlan`.
+- Source: section 15 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-BAND-001 — Band for a whole regression curve
+
+Let `L L'` be the covariance of the coefficients, `g(x) = L' b(x) / |L' b(x)|` a path on the sphere with the length `k`, and `T(x) = (fit - truth) / standard error`. For a limit on one side: `P(max T > c) <= k/(2 pi) (1 + c^2/v)^(-v/2) + P(t_v > c)`. The first term is the mean number of upward crossings, the second one the probability at the start. If the path is closed by the shortest way of the length `d` between its ends, `k` becomes `k + d` and the second term `P(t_v > c / cos(a/2))`, where `a` is the angle between any two of its points. For limits on both sides all terms are doubled, and a path that is closed at the opposite of its start has the length `k + pi - d` and no second term.
+
+- Domain: normal errors with a common variance, `v` degrees of freedom; `(1 + c^2/v)^(-v/2)` becomes `exp(-c^2/2)` for a known variance.
+- Meaning: the smallest `c` for which one of these bounds has the wanted value gives a band that contains the whole curve with at least this confidence. For two coefficients the part that is counted twice is subtracted; then the result is exact for a straight line. The band of Scheffé is used if it is narrower.
+- Code: `stats.inference.regression_band`, `stats.inference.CurveBand`.
+- Source: [REF-NAIMAN-1986], [REF-JOHANSEN-JOHNSTONE-1990], [REF-SUN-LOADER-1994], [REF-HOTELLING-1939]; section 16 of `docs/research/information-and-geometry/derivations.md`.

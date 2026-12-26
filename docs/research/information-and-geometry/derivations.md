@@ -185,3 +185,82 @@ inequality between the two means.
 
 A design that reaches `P`: a reading with `C'C = P^-1 - (A P A' + W)^-1` changes the inverse of the covariance from the
 second matrix to the first one.
+
+## 12. Curves (EQ-GEO-CURVE-001, EQ-GEO-CURVE-003)
+
+Let `V_i` be the span of the first `i` derivatives and `E_i` the part of `c^(i)` that is orthogonal to `V_(i-1)`. The derivative of `e_i` lies
+in `V_(i+1)`, and its product with `e_(i+1)` is `<c^(i+1), e_(i+1)> / |E_i| = |E_(i+1)| / |E_i|`, because
+`e_i = (c^(i) + lower derivatives) / |E_i|`. Since the matrix of the products `<e_i', e_j>` is skew, only neighbours are left. Division by
+the speed gives the rate per length.
+
+A frame without unnecessary turns has `u' = f T` for every vector `u` across the curve. From `<u, T> = 0` follows `f = -<u, T'>`. This
+equation keeps all products of such vectors. A reflection keeps products too, so the double reflection gives an orthonormal frame at every
+step. It is symmetric under an exchange of both ends, so its error contains only even powers of the step: of order five in one
+step and four in total. Two step lengths remove the leading term.
+
+## 13. Level sets (EQ-GEO-SHAPE-004)
+
+Let `x(s)` run inside of `f(x) = c`. Two derivatives give `<g, x'> = 0` and `<g, x''> + <x', H x'> = 0`. So the acceleration along
+`n = g / |g|` is `-<x', H x'> / |g|`. Polarization gives the form for two tangents.
+
+## 14. Conjugate points (EQ-GEO-JACOBI-003)
+
+In a parallel orthonormal frame the fields obey `A'' = -R A` with a symmetric matrix `R`. So `A^T A'` is symmetric: its derivative is, and it is
+zero at the start. With `B = A'` the matrix `U = (B + i A)(A^T A + B^T B)^(-1/2)` is unitary. Write `B A^-1 = O diag(l_k) O^T` where `A`
+is regular, and `l_k = cot(f_k)` with `0 < f_k < pi`. Then `det(B + i A) = det A prod_k (l_k + i) = det A prod_k exp(i f_k) / sin(f_k)`,
+so `arg det(B + i A) = sum f_k` up to a multiple of `pi`. Each `f_k` starts at zero. It leaves the interval at `pi` exactly where a vector `v` has
+`A v = 0`. There it moves upwards, because the derivative of `<v, A^T B v>` is `|B v|^2 > 0` up to a term with `A v`. So the continuous angle
+minus the sum of the `f_k` in `(0, pi)` counts the half turns, that is the conjugate points with their multiplicities.
+
+The angles depend on the unit of time but the points do not. An orthonormal frame that is not parallel changes `A` and `B` by the same
+orthogonal matrix, if `B` is the covariant derivative. The count does not change. So no frame is carried along: the factor of
+Cholesky of the metric at each point is enough.
+
+## 15. Turns without a torque (EQ-GEO-TURN-001 to EQ-GEO-TURN-003)
+
+Let the part `i` have the center `r_i(q)` and the attitude `R_i(q)` in the axes of the base, and let `s_i` be the center relative to the center of
+mass. With the angular velocity `w` of the base in its own axes, the angular momentum about the center of mass is
+
+`sum_i [m_i s_i x (w x s_i + s_i') + R_i J_i R_i^T (w + W_i)]`, `[W_i] = R_i' R_i^T`.
+
+The terms with `w` give `I(q) w`, the others `h`. Zero momentum gives `w = -I^-1 h`, linear in `q'`: `w = sum_j A_j(q) q_j'`.
+
+For a small loop expand `Q(T) = I + integral [w] dt + integral over s < t of [w(s)] [w(t)]`. The first integral is
+`sum_(i<j) (d_i A_j - d_j A_i) a_ij` by the theorem of Stokes. In the second one the symmetric part vanishes for a closed loop, and the rest is
+`sum_(i<j) [A_i x A_j] a_ij`, because `[[A_i], [A_j]] = [A_i x A_j]`. Together this is `F_ij a_ij`.
+
+For a loop of any size let `Q' = Q [w]` and let the joints change by `d(t)`, zero at both ends. The matrix `X = (change of Q) Q^-1` obeys
+`X' = Q [change of w] Q^-1` with the change `sum_ij d_i A_j d_i q_j' + sum_j A_j d_j'` (`d_i A_j` is a derivative, `d_i` a change). Integration by
+parts of the last term and `Q' = Q [w]` give `X(T) = integral Q [sum_ij F_ij d_i q_j'] Q^-1 dt`. So the curvature along the way is the derivative of a round trip, and small loops
+are the special case above.
+
+The first guess uses the smallest areas in the sense of least squares. For up to three joints every set of areas belongs to one
+ellipse: the skew matrix with the entries `a_ij / pi` has rank two and is `a b' - b a'`. For more joints the nearest such matrix is taken. The turn is approached in parts, because
+the area of a loop grows with the square of its size.
+
+Then the part of `(a, b)` that is orthogonal to the three gradients is removed step by step, and every step is followed by the smallest correction of the turn. A step
+is taken only if the size after the correction falls. At the end `(a, b)` is a combination of the gradients, which is the condition for a minimum.
+
+## 16. Bands (EQ-LM-BAND-001)
+
+`(fit - truth)(x) = <L' b(x), Z> s / sigma` with a standard normal vector `Z`, so `T(x) = <g(x), Z> / S` with the unit vector `g` and
+`S^2 = chi^2_v / v`. If `T` exceeds `c` anywhere, then it does so at the start, or it crosses `c` upwards later. The probability is at most the sum of
+the probability at the start and the mean number of upward crossings.
+
+Let `s` be the length along the path and `S` be given. `<g, Z>` and its derivative `<g', Z>` are independent standard normal numbers, because `g` and
+`g'` are orthogonal unit vectors. The mean number of upward crossings of `c S` per length is the density of the first one at `c S` times the
+mean of the positive part of the second one: `exp(-c^2 S^2 / 2) / sqrt(2 pi) * 1 / sqrt(2 pi)`. The mean over `S` is
+`(1 + c^2/v)^(-v/2) / (2 pi)`, by the moment generating function of `chi^2_v`. The number of dimensions does not appear.
+
+A longer path has a larger maximum, so the path may be closed by the shortest way between its ends. On a closed path `T` returns to its value. If it exceeds `c` but
+never crosses it, it exceeds `c` everywhere, so also at two points `g_1` and `g_2` with the angle `a` between them. Then the unit vector `m` in the
+middle has `<m, Z> / S = (T_1 + T_2) / (2 cos(a/2)) > c / cos(a/2)`. It is not correct to leave this term out: for a very small circle the length is
+nearly zero, but the probability is that of a single point.
+
+For limits on both sides the same holds for `-T`. If the path is closed at `-g(start)`, then it is one half of a closed path of twice the length on
+which `T` changes its sign, so `T` cannot exceed `c` everywhere, and the second term is zero.
+
+For two coefficients the path is an arc of the circle. Write `Z = R U` with `U` uniform on the circle and `w = c S / R`. The band fails if `U` lies
+in an arc of the length `k + 2 arccos w` or in the opposite one. The probability is `min(1, (k + 2 arccos w) / pi)`, and the sum above counts more than
+one where the arcs meet, that is for `R / S > c / sin(k/2)`. This part is subtracted. For a straight line the path does not turn back, and the
+result is exact. For `k -> pi` it becomes the band for all combinations.

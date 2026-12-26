@@ -16,6 +16,7 @@ Main entry points:
         (BCa by default).
     ``adjust_p_values``: Bonferroni, Holm, BH, and BY adjustment.
     ``fit_linear_model``: OLS and WLS through Householder QR.
+    ``regression_band``: a band that contains a whole regression curve.
     ``linear_model_anova`` / ``factorial_design``: type I, II, and III ANOVA
         tables; ``nested_f_test``, ``breusch_pagan_test``, ``durbin_watson``.
     ``marginal_means``: estimated marginal means with Tukey-Kramer contrasts.
@@ -430,6 +431,7 @@ from uncertis.stats.inference.regression.count import (
     fit_poisson_regression,
     poisson_overdispersion_test,
 )
+from uncertis.stats.inference.regression.curve_bands import CurveBand, regression_band
 from uncertis.stats.inference.regression.glm import (
     GLMConvergenceWarning,
     GLMFamily,
@@ -1158,4 +1160,6 @@ __all__ = [
     "quantile_average",
     "triangular_from_quantiles",
     "triangular_from_three_points",
+    "CurveBand",
+    "regression_band",
 ]

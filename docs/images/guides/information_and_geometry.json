@@ -1,4 +1,14 @@
 {
+  "band-for-a-curve": {
+    "guide": "curves-and-surfaces",
+    "alt": "Thrust over time with a fitted parabola: the band for the whole curve is wider than the intervals for single places",
+    "facts": {
+      "single": "84",
+      "factor": "3.84",
+      "pointwise": "2.57"
+    },
+    "audit": "skipped"
+  },
   "bins-from-the-data": {
     "guide": "information-limits",
     "alt": "Density of delays: a histogram with bins of different widths follows a narrow peak and a long tail, while bins of equal width flatten the peak",
@@ -39,6 +49,28 @@
       "two": "2.20",
       "point": "1.99",
       "flat": "2.20"
+    },
+    "audit": "skipped"
+  },
+  "turn-per-area": {
+    "guide": "round-trips",
+    "alt": "Lines of equal turn per area over the angles of two booms, with an ellipse that starts at rest and lies where the values are largest",
+    "facts": {
+      "reach": "68",
+      "most": "0.151",
+      "rounds": "6"
+    },
+    "audit": "skipped"
+  },
+  "where-straight-ways-meet": {
+    "guide": "curves-and-surfaces",
+    "alt": "Straight ways on a flattened ball come together near the opposite point; the points where neighbouring ways meet form a star with four tips",
+    "facts": {
+      "ways": "48",
+      "wide": "18",
+      "high": "19",
+      "first": "2.83",
+      "last": "3.28"
     },
     "audit": "skipped"
   }

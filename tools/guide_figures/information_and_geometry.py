@@ -7,6 +7,9 @@
 - ``geometric-programs``: the mass of the lightest bracket against the allowed bending.
 - ``information-for-control``: bits per second that keep a rod upright, against the
   cost, for the best reading and for a reading of the angle only.
+- ``curves-and-surfaces``: straight ways on a flattened ball near the opposite point,
+  with the points where neighbours meet; and two bands around a fitted curve.
+- ``round-trips``: the turn per area for two booms, with the loop of a plan.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -29,12 +32,22 @@ from uncertis.dynamics.control import (
     least_data_rate,
     solve_discrete_riccati,
 )
+from uncertis.dynamics.geometric import BodyPart, JointedBody
+from uncertis.numerics import admath
+from uncertis.numerics.geometry import (
+    GeodesicFlow,
+    GeodesicSpread,
+    Metric,
+    Submanifold,
+    tensor,
+)
 from uncertis.numerics.linalg import Matrix, matmul, transpose
 from uncertis.numerics.optimize import (
     OptimalDesign,
     minimize_posynomial,
     positive_variables,
 )
+from uncertis.stats.inference import fit_linear_model, regression_band
 from uncertis.stats.information import (
     bhattacharyya_coefficient,
     chernoff_information,
@@ -374,6 +387,255 @@ def _rod() -> tuple[Any, dict[str, str]]:
     }
 
 
+# -- geometry -------------------------------------------------------------------
+
+
+@_equation("EQ-GEO-JACOBI-002")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _meeting() -> tuple[Any, dict[str, str]]:
+    """Draw geodesics of a flattened ball near the opposite point.
+
+    References:
+        [EQ-GEO-JACOBI-002], [REF-UNCERTIS-REPORTING].
+
+    """
+    flat = 0.9
+    ball = Submanifold(
+        lambda u: (
+            admath.cos(u[0]) * admath.cos(u[1]),
+            admath.cos(u[0]) * admath.sin(u[1]),
+            flat * admath.sin(u[0]),
+        ),
+        2,
+        3,
+    )
+    flow = GeodesicFlow(Metric.induced(ball.map))
+    chart = flow.metric.chart
+    axes = theme.new_axes(figsize=SIZE)
+    blue, dark, grey = (
+        theme.role_colour(r) for r in ("observed", "model", "reference")
+    )
+    meetings, times = [], []
+    count = 12
+    for k in range(count):
+        angle = math.radians(90.0 * (k + 0.5) / count)
+        # At the equator a step to the north has the length ``flat`` per radian.
+        start = tensor(
+            chart, (0.0, 0.0), "u", (math.sin(angle) / flat, math.cos(angle))
+        )
+        way = flow.geodesic(start, 3.7)
+        (point, *_) = GeodesicSpread(flow, start, 3.7).conjugate_points()
+        times.append(point.time)
+        meetings.append(
+            (math.degrees(float(point.point[1])) - 180.0, math.degrees(point.point[0]))
+        )
+        for first, last, colour in (
+            (0.72 * point.time, point.time, blue),
+            (point.time, 3.7, grey),
+        ):
+            path = [way.at(first + (last - first) * i / 60) for i in range(61)]
+            x = [math.degrees(float(p[1])) - 180.0 for p in path]
+            y = [math.degrees(float(p[0])) for p in path]
+            for sign_x, sign_y in itertools.product((1, -1), repeat=2):
+                axes.plot(
+                    [sign_x * v for v in x],
+                    [sign_y * v for v in y],
+                    color=colour,
+                    linewidth=0.9,
+                    alpha=0.8 if colour == blue else 0.35,
+                )
+    for sign_x, sign_y in itertools.product((1, -1), repeat=2):
+        axes.scatter(
+            [sign_x * x for x, _ in meetings],
+            [sign_y * y for _, y in meetings],
+            s=16,
+            color=dark,
+            zorder=5,
+        )
+    axes.set_xlim(-45.0, 45.0)
+    axes.set_ylim(-24.0, 24.0)
+    theme.axis_labels(
+        axes, "Longitude from the opposite point in degrees", "Latitude in degrees"
+    )
+    theme.title_block(
+        axes,
+        "Behind a star of meeting points straight on is a detour",
+        "48 ways on a ball flattened by 10 %; dots: neighbours meet, pale: behind",
+    )
+    return axes.figure, {
+        "ways": f"{4 * count}",
+        "wide": f"{max(abs(x) for x, _ in meetings):.0f}",
+        "high": f"{max(abs(y) for _, y in meetings):.0f}",
+        "first": f"{min(times):.2f}",
+        "last": f"{max(times):.2f}",
+    }
+
+
+@_equation("EQ-LM-BAND-001")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _bands() -> tuple[Any, dict[str, str]]:
+    """Draw a fitted curve with the intervals for one place and for the whole curve.
+
+    References:
+        [EQ-LM-BAND-001], [REF-UNCERTIS-REPORTING].
+
+    """
+    times = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5]
+    thrust = [10.3, 14.1, 17.2, 18.6, 19.6, 18.9, 17.5, 14.9]
+    fit = fit_linear_model([[1.0, t, t * t] for t in times], thrust)
+    band = regression_band(
+        lambda t: (1, t, t * t),
+        fit.coefficients,
+        fit.covariance,
+        (0.0, 3.5),
+        degrees=fit.df_residual,
+    )
+    grid = [3.5 * k / 140 for k in range(141)]
+    share = band.pointwise / band.factor
+    half = [high - value for _, value, high in map(band.at, grid)]
+    # How often do the intervals for single places contain the whole true curve?
+    rng, hits, count = random.Random(11), 0, 2000
+    rows = [(1.0, t, t * t) for t in grid[::4]]
+    design = [(1.0, t, t * t) for t in times]
+    sizes = [h / band.factor / fit.residual_standard_error for h in half[::4]]
+    solve = [
+        [
+            math.fsum(fit.unscaled_covariance[i][j] * r[j] for j in range(3))
+            for r in design
+        ]
+        for i in range(3)
+    ]
+    for _ in range(count):
+        noise = [rng.gauss(0.0, 1.0) for _ in times]
+        error = [math.fsum(a * b for a, b in zip(r, noise, strict=True)) for r in solve]
+        left = math.fsum(
+            (e - math.fsum(a * b for a, b in zip(r, error, strict=True))) ** 2
+            for r, e in zip(design, noise, strict=True)
+        )
+        limit = band.pointwise * math.sqrt(left / fit.df_residual)
+        hits += all(
+            abs(math.fsum(a * b for a, b in zip(r, error, strict=True))) <= limit * s
+            for r, s in zip(rows, sizes, strict=True)
+        )
+    axes = theme.new_axes(figsize=SIZE)
+    blue, dark, grey = (
+        theme.role_colour(r) for r in ("observed", "model", "reference")
+    )
+    axes.fill_between(
+        grid, [-h for h in half], half, color=blue, alpha=0.18, linewidth=0.0
+    )
+    for sign in (1.0, -1.0):
+        axes.plot(grid, [sign * h for h in half], color=blue, linewidth=1.8)
+        axes.plot(
+            grid,
+            [sign * share * h for h in half],
+            color=grey,
+            linewidth=1.4,
+            linestyle="--",
+        )
+    axes.axhline(0.0, color=grey, linewidth=0.8)
+    axes.scatter(times, fit.residuals, s=26, color=dark, zorder=5)
+    axes.set_xlim(-0.05, 3.55)
+    axes.set_ylim(-0.6, 0.6)
+    theme.direct_labels(
+        axes,
+        [
+            (1.3, 0.37, "band for the whole curve", blue),
+            (1.3, 0.09, "intervals for single places", grey),
+            (2.56, -0.125, "readings", dark),
+        ],
+    )
+    theme.axis_labels(axes, "Time in s", "Distance from the fitted parabola in N")
+    theme.title_block(
+        axes,
+        "A band for the whole curve is wider than intervals for places",
+        "Parabola through eight readings of a thrust, 95 %",
+    )
+    return axes.figure, {
+        "single": f"{100.0 * hits / count:.0f}",
+        "factor": f"{band.factor:.2f}",
+        "pointwise": f"{band.pointwise:.2f}",
+    }
+
+
+@_equation("EQ-GEO-TURN-002")
+@_equation("EQ-GEO-TURN-003")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _swing() -> tuple[Any, dict[str, str]]:
+    """Draw the turn per area for two booms and the loop of a plan.
+
+    References:
+        [EQ-GEO-TURN-002], [EQ-GEO-TURN-003], [REF-UNCERTIS-REPORTING].
+
+    """
+
+    @_equation("EQ-GEO-TURN-001")
+    def boom(side: int, joint: int) -> BodyPart:
+        """Return a boom on one side of the box.
+
+        References:
+            [EQ-GEO-TURN-001].
+
+        """
+        return BodyPart(
+            5.0,
+            ((0.01, 0, 0), (0, 0.42, 0), (0, 0, 0.42)),
+            lambda q: (
+                side * (0.5 + 0.5 * admath.cos(q[joint])),
+                side * 0.5 * admath.sin(q[joint]),
+                0 * q[joint],
+            ),
+            lambda q: (
+                (admath.cos(q[joint]), -admath.sin(q[joint]), 0 * q[joint]),
+                (admath.sin(q[joint]), admath.cos(q[joint]), 0 * q[joint]),
+                (0 * q[joint], 0 * q[joint], 1 + 0 * q[joint]),
+            ),
+        )
+
+    box = BodyPart(20.0, ((2, 0, 0), (0, 2, 0), (0, 0, 3)), (0, 0, 0))
+    body = JointedBody([box, boom(1, 0), boom(-1, 1)], 2)
+    rest = (-0.6, 1.0)
+    plan = body.plan_turn(rest, (0.0, 0.0, math.radians(30.0)), loops=6)
+    grid = [math.radians(-150.0 + 7.5 * i) for i in range(41)]
+    table = [[body.turn_per_area((a, b))[0, 1][2] for a in grid] for b in grid]
+    axes = theme.new_axes(figsize=SIZE)
+    blue, grey = (theme.role_colour(r) for r in ("observed", "reference"))
+    degrees = [math.degrees(v) for v in grid]
+    lines = axes.contour(
+        degrees,
+        degrees,
+        table,
+        levels=[-0.06, -0.04, -0.02, 0.0, 0.02, 0.04, 0.06],
+        colors=grey,
+        linewidths=1.0,
+    )
+    axes.clabel(lines, fmt="%.2f", fontsize=8)
+    path = [plan.path(0.02 * math.pi * k) for k in range(101)]
+    x, y = ([math.degrees(float(p[i])) for p in path] for i in (0, 1))
+    axes.plot(x, y, color=blue, linewidth=2.2)
+    axes.fill(x, y, color=blue, alpha=0.12, linewidth=0.0)
+    axes.scatter([x[0]], [y[0]], s=36, color=blue, zorder=5)
+    theme.direct_labels(
+        axes,
+        [
+            (math.degrees(rest[0]) - 24.0, math.degrees(rest[1]) + 3.0, "rest", blue),
+        ],
+    )
+    theme.axis_labels(
+        axes, "Angle of the first boom in degrees", "Angle of the second one in degrees"
+    )
+    theme.title_block(
+        axes,
+        "The loop goes where the booms turn the body most",
+        "Lines: turn per area of a loop; ellipse: loop for 30 degrees in six rounds",
+    )
+    return axes.figure, {
+        "reach": f"{math.degrees(max(plan.reach)):.0f}",
+        "most": f"{max(map(max, table)):.3f}",
+        "rounds": f"{plan.loops}",
+    }
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -411,5 +673,32 @@ FIGURES = [
             "angle lies above it"
         ),
         draw=_rod,
+    ),
+    GuideFigure(
+        name="where-straight-ways-meet",
+        guide="curves-and-surfaces",
+        alt=(
+            "Straight ways on a flattened ball come together near the opposite point; "
+            "the points where neighbouring ways meet form a star with four tips"
+        ),
+        draw=_meeting,
+    ),
+    GuideFigure(
+        name="band-for-a-curve",
+        guide="curves-and-surfaces",
+        alt=(
+            "Thrust over time with a fitted parabola: the band for the whole curve is "
+            "wider than the intervals for single places"
+        ),
+        draw=_bands,
+    ),
+    GuideFigure(
+        name="turn-per-area",
+        guide="round-trips",
+        alt=(
+            "Lines of equal turn per area over the angles of two booms, with an "
+            "ellipse that starts at rest and lies where the values are largest"
+        ),
+        draw=_swing,
     ),
 ]

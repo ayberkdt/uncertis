@@ -18,6 +18,7 @@ Main entry points:
     ``symplectic_map``, ``symplectic_defect``: the motion of a cloud of states as a
         polynomial that keeps the symplectic form.
     ``modified_hamiltonian``: backward error analysis.
+    ``JointedBody``: turning a body without a torque, by moving its parts.
     ``birkhoff_normal_form``: nonlinear frequencies and approximate integrals.
 
 Assumptions:
@@ -29,7 +30,8 @@ Common pitfalls:
       fewer operations. These methods pay for long times.
     - A small energy error is no proof of an accurate orbit.
 
-Guide: docs/foundations/geometric-integration.md
+Guide: docs/foundations/geometric-integration.md; for turns without a torque
+docs/foundations/round-trips.md (ADR-0679).
 
 References:
     [EQ-GEO-SYM-001], [EQ-GEO-SYM-003], [EQ-GEO-VAR-001], [EQ-GEO-LIE-001],
@@ -57,6 +59,11 @@ from uncertis.dynamics.geometric.normal_form import (
     BirkhoffNormalForm,
     birkhoff_normal_form,
 )
+from uncertis.dynamics.geometric.reorientation import (
+    BodyPart,
+    JointedBody,
+    TurningPlan,
+)
 from uncertis.dynamics.geometric.taylor_map import symplectic_defect, symplectic_map
 from uncertis.dynamics.geometric.variational import (
     VariationalIntegrator,
@@ -82,4 +89,7 @@ __all__ = [
     "rotation_logarithm",
     "symplectic_defect",
     "symplectic_map",
+    "BodyPart",
+    "JointedBody",
+    "TurningPlan",
 ]

@@ -1418,6 +1418,27 @@ that stability needs, the least information for a cost, and the reading that nee
   [`tests/test_information_for_control.py`](../tests/test_information_for_control.py)
 - Decision record: [ADR-0677](adr/ADR-0677-information-for-control.md)
 
+### A30 — Curves, surfaces and straight ways
+
+[How Does a Curve or a Surface Bend?](foundations/curves-and-surfaces.md): curvatures and frames,
+the border of failure, where straight ways meet again, and a band for a whole regression curve.
+
+- Requires: A11, S7
+- Lab: none; numbers asserted in
+  [`tests/test_curves_and_surfaces.py`](../tests/test_curves_and_surfaces.py) and
+  [`tests/test_curve_bands.py`](../tests/test_curve_bands.py)
+- Decision records: [ADR-0678](adr/ADR-0678-geometry-of-curves-and-surfaces.md),
+  [ADR-0680](adr/ADR-0680-band-for-a-curve.md)
+
+### A31 — Round trips
+
+[Why Does a Round Trip Change a Direction?](foundations/round-trips.md): the pendulum, rules for
+carrying directions and their partners, and bodies that turn themselves without a torque.
+
+- Requires: A12, A30
+- Lab: none; numbers asserted in [`tests/test_round_trips.py`](../tests/test_round_trips.py)
+- Decision record: [ADR-0679](adr/ADR-0679-round-trips.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on
