@@ -62,6 +62,26 @@
     },
     "audit": "skipped"
   },
+  "valley-to-a-limit": {
+    "guide": "model-geometry",
+    "alt": "Lines of equal misfit form a long valley that is open to the right; a way runs from the fit along the valley to large values of the highest speed",
+    "facts": {
+      "width": "1.51",
+      "ratio": "69.0"
+    },
+    "audit": "skipped"
+  },
+  "way-between-laws": {
+    "guide": "spaces-of-laws",
+    "alt": "Two long ellipses that lie across each other, with smaller ones between them along a bent line; the ellipse of the mean covariance is much larger",
+    "facts": {
+      "distance": "5.51",
+      "one": "0.88",
+      "two": "0.66",
+      "mixed": "1.42"
+    },
+    "audit": "skipped"
+  },
   "where-straight-ways-meet": {
     "guide": "curves-and-surfaces",
     "alt": "Straight ways on a flattened ball come together near the opposite point; the points where neighbouring ways meet form a star with four tips",

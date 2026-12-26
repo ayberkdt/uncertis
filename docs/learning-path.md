@@ -1439,6 +1439,26 @@ carrying directions and their partners, and bodies that turn themselves without 
 - Lab: none; numbers asserted in [`tests/test_round_trips.py`](../tests/test_round_trips.py)
 - Decision record: [ADR-0679](adr/ADR-0679-round-trips.md)
 
+### A32 — Spaces of laws
+
+[How Far Apart Are Two Laws?](foundations/spaces-of-laws.md): exponential families from one
+function, nearest laws, the way between normal laws, and curved models.
+
+- Requires: P10, A31
+- Lab: none; numbers asserted in [`tests/test_spaces_of_laws.py`](../tests/test_spaces_of_laws.py)
+  and [`tests/test_polygamma.py`](../tests/test_polygamma.py)
+- Decision records: [ADR-0681](adr/ADR-0681-derivatives-of-the-gamma-function.md),
+  [ADR-0682](adr/ADR-0682-families-of-laws-as-spaces.md)
+
+### A33 — The geometry of fitted models
+
+[Can the Data Tell the Model From a Simpler One?](foundations/model-geometry.md): how nonlinear a
+fit is, the bias of its estimates, and the simpler model that explains the data as well.
+
+- Requires: S7, A32
+- Lab: none; numbers asserted in [`tests/test_model_geometry.py`](../tests/test_model_geometry.py)
+- Decision record: [ADR-0683](adr/ADR-0683-geometry-of-fitted-models.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

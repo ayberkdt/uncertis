@@ -33,6 +33,8 @@
   entropy from counts.
 * :mod:`.limits` — errors that no test and no estimator can avoid.
 * :mod:`.projection` — the nearest law with given means or sums.
+* :mod:`.families` — exponential families with their metric and both flat connections.
+* :mod:`.normal_laws` — the straight way between normal laws of several variables.
 
 Entropies, KL and Renyi divergences take ``unit="nats"`` (natural
 logarithm) or ``unit="bits"``; transport costs are in the units of the cost
@@ -62,6 +64,8 @@ Main entry points:
     ``conditional_information``, ``transfer_entropy``: estimates from samples.
     ``observations_needed``, ``two_point_bound``: what no method can do better.
     ``information_projection``, ``fit_margins``: the nearest law with conditions.
+    ``ExponentialFamily``: families of laws as curved spaces.
+    ``normal_geodesic``: distance and way between two normal laws.
 
 Assumptions:
     PMFs are finite and sum to one within ``1e-9``; joint tables index
@@ -88,7 +92,8 @@ Common pitfalls:
       are not comparable with a counting-measure convention.
 
 Guide: docs/foundations/information-theory.md,
-docs/foundations/information-limits.md, docs/foundations/shared-information.md
+docs/foundations/information-limits.md, docs/foundations/shared-information.md,
+docs/foundations/spaces-of-laws.md
 
 References:
     [REF-COVER-THOMAS-2006], [REF-KOZACHENKO-LEONENKO-1987],
@@ -176,6 +181,7 @@ from uncertis.stats.information.estimators import (
     kozachenko_leonenko_entropy,
     ksg_mutual_information,
 )
+from uncertis.stats.information.families import ExponentialFamily, NearestLaw
 from uncertis.stats.information.geometry import (
     bernoulli_fisher_information,
     beta_fisher_information,
@@ -206,6 +212,7 @@ from uncertis.stats.information.limits import (
     test_error_limits,
     two_point_bound,
 )
+from uncertis.stats.information.normal_laws import NormalGeodesic, normal_geodesic
 from uncertis.stats.information.projection import (
     FittedTable,
     Projection,
@@ -261,12 +268,15 @@ __all__ = [
     "CountEntropy",
     "ErrorLimits",
     "EstimateBound",
+    "ExponentialFamily",
     "FittedTable",
     "GaussianBarycenter",
     "IndependenceTest",
     "InformationParts",
     "InformationUnit",
     "JointInformation",
+    "NearestLaw",
+    "NormalGeodesic",
     "OptimalityCertificate",
     "PowerAllocation",
     "Projection",
@@ -346,6 +356,7 @@ __all__ = [
     "mutual_information",
     "normal_entropy",
     "normal_fisher_information",
+    "normal_geodesic",
     "normal_information",
     "normal_wasserstein",
     "numerical_fisher_information",

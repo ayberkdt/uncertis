@@ -264,3 +264,52 @@ For two coefficients the path is an arc of the circle. Write `Z = R U` with `U` 
 in an arc of the length `k + 2 arccos w` or in the opposite one. The probability is `min(1, (k + 2 arccos w) / pi)`, and the sum above counts more than
 one where the arcs meet, that is for `R / S > c / sin(k/2)`. This part is subtracted. For a straight line the path does not turn back, and the
 result is exact. For `k -> pi` it becomes the band for all combinations.
+
+## 17. Exponential families (EQ-INFO-FAMILY-001, EQ-INFO-FAMILY-002)
+
+Derivatives of `integral exp(t . s - F) h = 1` give the moments. For `q` near `p` the divergence is `(t_q - t_p)' [integral over r of (1 - r) d^2 F] (t_q - t_p)`,
+the remainder of the expansion of `F`. The code uses this form if the difference of the potentials would lose digits.
+
+The function `c -> F(o + c B) - c . b` is convex, and its derivative is `B means - b`. For the nearest member: `D(p || o + c B) = F(o + c B) - c . B means(p) + constant`. For
+the smallest change: among all laws with `B means = b` the law `m` with `t_m = t_p + c B` has
+`D(q || p) - D(q || m) = F(t_p) - F(t_m) + (t_m - t_p) . means(q) = F(t_p) - F(t_m) + c . b`, which is the same for all `q` with the conditions. With `q = m` it is `D(m || p)`, so
+`D(q || p) = D(q || m) + D(m || p)`, and `m` is the nearest one.
+
+## 18. Normal laws (EQ-INFO-NORMAL-001, EQ-INFO-NORMAL-002)
+
+With `A = M^-1 dM` the blocks below the diagonal are `dm'`, `-dm` and `w = dK + (m dm' - dm m') / 2`, a skew matrix. The metric `trace((G^-1 dG)^2) / 4` of the space
+of positive definite matrices becomes
+
+`dm' S^-1 dm + trace((S^-1 dS)^2) / 2 + trace(S^-1 w S^-1 w') / 2`.
+
+The first two terms are the information metric of the normal laws. The third one is not negative. So a way of matrices is never shorter than its way of normal
+laws, and both have the same length if `w = 0` along the way. Adding a constant skew matrix to `K` is a multiplication `N G N'` with a fixed `N`, which does not change the
+metric. So the scalar product of the velocity with this motion is constant along a geodesic. If it is zero at the start, `w` is zero everywhere, and the geodesic of
+matrices gives a geodesic of normal laws.
+
+At `G = I` the velocity is `X = log G`, and `w` is its block in the last rows and first columns. It is skew: the exchange `J` of the first and the last block has
+`J G J = G^-1`, so `J X J = -X`. The derivative of `|log G|^2 / 4` with respect to `K` is the trace of `X G^-1 dG / 2`, which is the product of the same block with `dK`. So the minimum
+over `K` is a geodesic between the two laws.
+
+With `K = 0` one gets the length of another way. In the campaign it was up to 7 % too long.
+
+The lower bound: the matrices with the blocks `S + m m'`, `m`, `1` contain the normal laws with their metric, and the distance in the larger space is not
+longer.
+
+## 19. Nonlinear models (EQ-LM-NONLIN-001, EQ-LM-NONLIN-002)
+
+Along `t(r) = t_0 + r d` the predictions are `y_0 + r V d + r^2 W(d, d) / 2`. Relative to the length `r |V d|` of the step the quadratic term is `r |W(d, d)| / (2 |V d|)`; at the border of the
+region `r |V d|` is the radius. The part along the tangent plane can be changed by other parameters, the part across it cannot.
+
+For the mean over directions let `u` be uniform on the sphere: the mean of `u_i u_j u_k u_l` is `(d_ij d_kl + d_ik d_jl + d_il d_jk) / (p (p + 2))`. For the upper limit write the bending vector as a linear function
+of the matrix `u u'`, whose norm is one.
+
+The estimate solves `V' (y - f(t)) = 0`. With errors `e` of unit variance and `h = R (t - t_0)` the first order is `h_1 = Q' e`. The second order gives
+`h_2 = -Q' A(h_1, h_1) / 2 + (terms with e across the plane)`, and the last terms have the mean zero, because the parts of `e` along and across the plane are independent. The mean
+of `A(h_1, h_1)` is `sum_i A_ii`.
+
+## 20. Edges (EQ-LM-LIMIT-001)
+
+If the predictions approach their limit like `exp(-k x)` along the path `x`, the length that is left is `c exp(-k x)`, so the speed is `dx/ds = 1 / (k c exp(-k x))`, and the length is
+`1 / (k u)` with `k = d(log u)/dx`. At a fold the predictions depend on the square of the distance `x* - x`. The length that is left is `c (x* - x)^2`, the speed `1 / (2 c (x* - x))`, `k = 1 / (x* - x)`, and
+the length is `1 / (2 k u)`. The code tells both cases apart by looking behind the edge: after a fold the predictions move away again.

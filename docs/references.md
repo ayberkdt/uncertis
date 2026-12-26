@@ -12428,3 +12428,35 @@ of Statistics* 14(3), 896-906, 1986. DOI:
 Jiayang Sun and Clive R. Loader. "Simultaneous Confidence Bands for Linear Regression
 and Smoothing." *The Annals of Statistics* 22(3), 1328-1345, 1994. DOI:
 [10.1214/aos/1176325631](https://doi.org/10.1214/aos/1176325631).
+
+## REF-BATES-WATTS-1980
+
+Douglas M. Bates and Donald G. Watts. "Relative Curvature Measures of Nonlinearity."
+*Journal of the Royal Statistical Society: Series B* 42(1), 1-25, with discussion, 1980.
+DOI:
+[10.1111/j.2517-6161.1980.tb01094.x](https://doi.org/10.1111/j.2517-6161.1980.tb01094.x).
+
+## REF-CALVO-OLLER-1990
+
+Miquel Calvo and Josep M. Oller. "A distance between multivariate normal distributions
+based in an embedding into the siegel group." *Journal of Multivariate Analysis* 35(2),
+223-242, 1990. DOI:
+[10.1016/0047-259X(90)90026-E](https://doi.org/10.1016/0047-259X(90)90026-E).
+
+## REF-EFRON-1975
+
+Bradley Efron. "Defining the Curvature of a Statistical Problem (with Applications to
+Second Order Efficiency)." *The Annals of Statistics* 3(6), 1189-1242, 1975. DOI:
+[10.1214/aos/1176343282](https://doi.org/10.1214/aos/1176343282).
+
+## REF-KOBAYASHI-2023
+
+Shimpei Kobayashi. "Geodesics of multivariate normal distributions and a Toda lattice
+type Lax pair." arXiv preprint, 2023.
+[arXiv:2304.12575](https://arxiv.org/abs/2304.12575).
+
+## REF-TRANSTRUM-QIU-2014
+
+Mark K. Transtrum and Peng Qiu. "Model Reduction by Manifold Boundaries." *Physical
+Review Letters* 113(9), 098701, 2014. DOI:
+[10.1103/PhysRevLett.113.098701](https://doi.org/10.1103/PhysRevLett.113.098701).

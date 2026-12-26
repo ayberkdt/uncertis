@@ -90,6 +90,7 @@ from uncertis.numerics.differential_algebra.monomials import (
     MultiIndex,
     monomial_basis,
 )
+from uncertis.numerics.special.polygamma import polygamma
 
 __all__ = [
     "Coefficient",
@@ -1840,8 +1841,7 @@ class TruncatedSeries(_TapeOperand):
         """Evaluate ``admath.<name>(*arguments)`` in series arithmetic.
 
         Raises:
-            AutodiffUnsupportedError: For a function without a series rule
-                (``lgamma``, ``digamma``, ``trigamma``).
+            AutodiffUnsupportedError: For a function without a series rule.
 
         References:
             [EQ-DA-FUNCTION-001], [EQ-DA-RADIAL-001].
@@ -1853,6 +1853,11 @@ class TruncatedSeries(_TapeOperand):
             return cast(float, _hypot(arguments))
         if name == "fsum":
             return cast(float, _fsum(arguments))
+        if name in _GAMMA_ORDERS or name == "polygamma":
+            self._require_float(f"admath.{name}")
+            order = _GAMMA_ORDERS.get(name, -1)
+            order = cast(int, arguments[0]) if name == "polygamma" else order
+            return cast(float, _gamma_derivative(order, self))
         rule = _UNARY_RULES.get(name)
         if rule is None:
             raise _unsupported(f"admath.{name} of a TruncatedSeries")
@@ -2556,6 +2561,31 @@ def _erfc(x: TruncatedSeries) -> TruncatedSeries:
 
     """
     return _radial(x, math.erfc(x.value), _exp(-(x * x)) * -_TWO_OVER_SQRT_PI)
+
+
+#: ``log Gamma`` counts as the derivative of ``digamma`` of the order minus one.
+_GAMMA_ORDERS = {"lgamma": -1, "digamma": 0, "trigamma": 1}
+
+
+@_equation("EQ-DA-FUNCTION-001")
+@_equation("EQ-NUM-POLYGAMMA-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.15", relation="background")
+def _gamma_derivative(order: int, x: TruncatedSeries) -> TruncatedSeries:
+    """Return ``log Gamma`` or a derivative of it for a series.
+
+    References:
+        [EQ-DA-FUNCTION-001], [EQ-NUM-POLYGAMMA-001],
+        [REF-NIST-DLMF-GAMMA, Section 5.15].
+
+    """
+    center = float(x.value)
+    rest, highest = x - x.value, x._basis.order
+    found = TruncatedSeries.constant(x._basis, 0.0, exact=False)
+    for k in range(highest, -1, -1):
+        level = order + k
+        value = polygamma(level, center) if level >= 0 else math.lgamma(center)
+        found = found * rest + value / math.factorial(k)
+    return found
 
 
 @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")

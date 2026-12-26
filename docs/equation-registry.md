@@ -48463,3 +48463,84 @@ Let `L L'` be the covariance of the coefficients, `g(x) = L' b(x) / |L' b(x)|` a
 - Meaning: the smallest `c` for which one of these bounds has the wanted value gives a band that contains the whole curve with at least this confidence. For two coefficients the part that is counted twice is subtracted; then the result is exact for a straight line. The band of Scheffé is used if it is narrower.
 - Code: `stats.inference.regression_band`, `stats.inference.CurveBand`.
 - Source: [REF-NAIMAN-1986], [REF-JOHANSEN-JOHNSTONE-1990], [REF-SUN-LOADER-1994], [REF-HOTELLING-1939]; section 16 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-POLYGAMMA-001 — Derivatives of the digamma function
+
+`psi^(m)(x) = (-1)^(m+1) m! sum_(k>=0) (x + k)^(-m-1)`, `psi^(m)(x) = psi^(m)(x + 1) - (-1)^m m! x^(-m-1)`, and for large `x`: `(-1)^(m+1) [ (m-1)! / x^m + m! / (2 x^(m+1)) + sum_k B_2k (2k+m-1)! / ((2k)! x^(2k+m)) ]`.
+
+- Domain: `x > 0`, orders `m >= 1`; the order zero is the digamma function.
+- Meaning: all derivatives of `log Gamma`. With them gamma, beta, Dirichlet and negative binomial models can be differentiated as often as needed.
+- Code: `numerics.polygamma`, `numerics.admath.polygamma` with rules for dual numbers, reverse mode, recorded programs, truncated series and Taylor recurrences.
+- Source: [REF-NIST-DLMF-GAMMA, Section 5.15].
+
+### EQ-INFO-FAMILY-001 — Exponential families from their potential
+
+`p(x) = exp(t . s(x) - F(t)) h(x)`. The means are `dF`, the covariance of the statistics and the information of Fisher are `d^2 F`, the third central moments are `d^3 F`. `D(p || q) = F(t_q) - F(t_p) - (t_q - t_p) . dF(t_p)`.
+
+- Domain: natural parameters `t` inside of the domain of `F`, independent statistics.
+- Meaning: one convex function describes the family. The means are other coordinates, and the way back minimizes `F(t) - t . means`.
+- Code: `stats.information.ExponentialFamily`.
+- Source: [REF-AMARI-NAGAOKA-2000]; section 17 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-FAMILY-002 — Nearest laws in a family
+
+The minimum of `F(o + c B) - c . b` over `c`. With `b = B means(p)` it is the member of the subfamily `o + c B` with the smallest `D(p || member)`. With `o = t_p` and the values `b` of the conditions `B means = b` it is the law with these means and the smallest `D(law || p)`.
+
+- Domain: the convex function has a minimum; otherwise no law of the family fulfils the conditions.
+- Meaning: maximum likelihood in a subfamily and the smallest change are the same convex problem. For the nearest member `m`: `D(p || q) = D(p || m) + D(m || q)` for every other member `q`.
+- Code: `stats.information.ExponentialFamily.closest_member`, `stats.information.ExponentialFamily.adjusted`, `stats.information.NearestLaw`.
+- Source: [REF-AMARI-NAGAOKA-2000]; section 17 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-FAMILY-003 — Statistical curvature
+
+`g = |t'' - share t'| / |t'|^2` in the metric `d^2 F` for natural parameters `t(u)`, where `share t'` is the part of `t''` along `t'`.
+
+- Domain: models with one parameter inside of an exponential family.
+- Meaning: zero for an exponential family with one parameter. It does not change with the parameter that is used. The number `n` of observations divides its square, and the maximum likelihood estimate loses in the limit the information of `g^2` observations.
+- Code: `stats.information.ExponentialFamily.bend`.
+- Source: [REF-EFRON-1975].
+
+### EQ-INFO-NORMAL-001 — Straight ways between normal laws
+
+`G = M D M'` with `D = diag(S^-1, 1, S)` and the rows `(I, 0, 0)`, `(m', 1, 0)`, `(-m m' / 2 + K, -m, I)` of `M`, for the mean `m`, the covariance `S` and a skew matrix `K`. In units of the first law it has `G = I`. If the block of `X = log G` in the last rows and first columns is zero, the straight way is `S(s)^-1 = [exp(s X)]_11`, `m(s) = S(s) [exp(s X)]_12`.
+
+- Domain: positive definite covariances. The metric is `dm' S^-1 dm + trace((S^-1 dS)^2) / 2`.
+- Meaning: the length is `|X|_F / 2`. The eigenvalues of `G` are one and pairs `v`, `1 / v`.
+- Code: `stats.information.normal_geodesic`, `stats.information.NormalGeodesic.at`.
+- Source: [REF-KOBAYASHI-2023]; section 18 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-NORMAL-002 — The skew matrix of the straight way
+
+`K` minimizes `|log G(m, S, K)|_F`. The derivative with respect to `K_ab` is proportional to the entry of `log G` in the last rows and first columns, so the minimum has the property of [EQ-INFO-NORMAL-001]. A lower bound of the distance is `(sum_i log^2 v_i / 2)^(1/2)` with the eigenvalues `v_i` of the matrix with the blocks `S + m m'`, `m` and `1`.
+
+- Domain: `n (n - 1) / 2` unknowns for `n` variables, none for one variable.
+- Meaning: with `K = 0` the length is too large for two and more variables. That the minimum is the only one is not proved.
+- Code: `stats.information.normal_geodesic`.
+- Source: [REF-CALVO-OLLER-1990] for the lower bound; section 18 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-NONLIN-001 — Curvatures of a nonlinear model
+
+`V` and `W` are first and second derivatives of the predictions in standard deviations, `V = Q R`. In the direction `d`: `c(d) = |W(d, d)_part| / |V d|^2`, where the part is the one across the columns of `Q` for the intrinsic curvature and the one along them for that of the parameters. Both are multiplied by `(p F)^(1/2)`, the radius of the confidence region.
+
+- Domain: `p` identified parameters; `F` is the quantile with `p` and `v` degrees of freedom, or `chi^2 / p` for a known variance.
+- Meaning: at the border of the region the surface is away from its tangent plane by half of this number, relative to the radius. The mean over all directions is `(2 sum |A_ij|^2 + |sum A_ii|^2) / (p (p + 2))` with `A = R^-T W R^-1`. The largest value is at most the root of the largest eigenvalue of the products of the `A_ij`.
+- Code: `stats.inference.nonlinearity`, `stats.inference.Nonlinearity`.
+- Source: [REF-BATES-WATTS-1980]; section 19 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-NONLIN-002 — Bias of the estimates
+
+`mean(estimate - truth) = -(1/2) R^-1 sum_i Q' A_ii` to second order in the standard deviations.
+
+- Domain: as in [EQ-LM-NONLIN-001].
+- Meaning: only the curvature of the parameters contributes. Compare it with the standard errors, the lengths of the rows of `R^-1`.
+- Code: `stats.inference.Nonlinearity`.
+- Source: section 19 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-LIMIT-001 — Edges of a model
+
+The geodesic of the metric `V' V` in the logarithms of the parameters starts at the estimates in the direction of the smallest eigenvalue. Its speed `u` in the logarithms grows without bound at an edge. The length that is left is `1 / (k u)`, `k = d(log u) / d(path)`; at a fold it is half of this.
+
+- Domain: identified, positive parameters, or any parameters without logarithms.
+- Meaning: the length is measured in standard deviations of the readings. If it is small, the readings cannot tell the model from its limit, which has one parameter less.
+- Code: `stats.inference.model_limits`, `stats.inference.ModelLimit`, `numerics.geometry.GeodesicFlow.followed`.
+- Source: [REF-TRANSTRUM-QIU-2014]; section 20 of `docs/research/information-and-geometry/derivations.md`.

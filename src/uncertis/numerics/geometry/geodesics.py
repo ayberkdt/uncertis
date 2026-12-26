@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -442,6 +442,33 @@ class GeodesicFlow:
         x, v = self._vector(velocity)
         flow = self._flow("geodesic", self._definite(x))
         return self._made(flow.integrate([*x, *v], duration), duration)
+
+    @_equation("EQ-GEO-GEODESIC-001")
+    def followed(
+        self, velocity: Tensor, duration: float
+    ) -> Iterator[tuple[float, Point, tuple[float, ...]]]:
+        """Yield time, point and velocity at the ends of all steps along a geodesic.
+
+        The caller may stop at any time. If the curve reaches a singularity, for example
+        an edge of the space, the steps become short and the last ones lie close to it;
+        then the sequence ends without an error.
+
+        References:
+            [EQ-GEO-GEODESIC-001].
+
+        """
+        x, v = self._vector(velocity)
+        n = self._recorded.n
+        steps = self._flow("geodesic", self._definite(x)).steps([*x, *v], duration)
+        while True:
+            try:
+                step = next(steps)
+                values = step.at(step.length)
+            except (StopIteration, ArithmeticError, ValueError):
+                return
+            if not all(map(math.isfinite, values)):
+                return
+            yield step.time + step.length, tuple(values[:n]), tuple(values[n:])
 
     @_equation("EQ-GEO-GEODESIC-001")
     def _made(self, solution: TaylorSolution, duration: float) -> Geodesic:

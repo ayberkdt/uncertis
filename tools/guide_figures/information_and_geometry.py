@@ -10,6 +10,8 @@
 - ``curves-and-surfaces``: straight ways on a flattened ball near the opposite point,
   with the points where neighbours meet; and two bands around a fitted curve.
 - ``round-trips``: the turn per area for two booms, with the loop of a plan.
+- ``spaces-of-laws``: ellipses along the straight way between two normal laws.
+- ``model-geometry``: the way from a fit to a simpler model along a flat valley.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -35,22 +37,35 @@ from uncertis.dynamics.control import (
 from uncertis.dynamics.geometric import BodyPart, JointedBody
 from uncertis.numerics import admath
 from uncertis.numerics.geometry import (
+    CoordinateMap,
     GeodesicFlow,
     GeodesicSpread,
     Metric,
     Submanifold,
+    cartesian,
     tensor,
 )
-from uncertis.numerics.linalg import Matrix, matmul, transpose
+from uncertis.numerics.linalg import (
+    Matrix,
+    cholesky,
+    matmul,
+    symmetric_eigen,
+    transpose,
+)
 from uncertis.numerics.optimize import (
     OptimalDesign,
     minimize_posynomial,
     positive_variables,
 )
-from uncertis.stats.inference import fit_linear_model, regression_band
+from uncertis.stats.inference import (
+    fit_linear_model,
+    model_limits,
+    regression_band,
+)
 from uncertis.stats.information import (
     bhattacharyya_coefficient,
     chernoff_information,
+    normal_geodesic,
     observations_needed,
     shortest_histogram,
     test_error_limits,
@@ -636,6 +651,178 @@ def _swing() -> tuple[Any, dict[str, str]]:
     }
 
 
+@_equation("EQ-INFO-NORMAL-001")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _between() -> tuple[Any, dict[str, str]]:
+    """Draw ellipses of the laws on the straight way between two normal laws.
+
+    References:
+        [EQ-INFO-NORMAL-001], [REF-UNCERTIS-REPORTING].
+
+    """
+    before = ([0.0, 0.0], [[4.0, 0.0], [0.0, 0.04]])
+    after = ([3.0, 1.0], [[0.04, 0.0], [0.0, 4.0]])
+    way = normal_geodesic(*before, *after)
+    axes = theme.new_axes(figsize=SIZE)
+    blue, dark, grey = (
+        theme.role_colour(r) for r in ("observed", "model", "reference")
+    )
+
+    @_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+    def ellipse(mean: Any, spread: Any, colour: str, **options: Any) -> None:
+        """Draw the ellipse of one standard deviation.
+
+        References:
+            [REF-UNCERTIS-REPORTING]. No registered equation is evaluated.
+
+        """
+        lower = cholesky(tuple(tuple(row) for row in spread))
+        turns = [math.tau * k / 180 for k in range(181)]
+        axes.plot(
+            [mean[0] + lower[0][0] * math.cos(t) for t in turns],
+            [
+                mean[1] + lower[1][0] * math.cos(t) + lower[1][1] * math.sin(t)
+                for t in turns
+            ],
+            color=colour,
+            **options,
+        )
+
+    ellipse([1.5, 0.5], [[2.02, 0.0], [0.0, 2.02]], grey, linewidth=1.4, linestyle="--")
+    for k in range(1, 8):
+        mean, spread = way.at(k / 8)
+        ellipse(mean, spread, blue, linewidth=1.0, alpha=0.7)
+    for mean, spread in (before, after):
+        ellipse(mean, spread, dark, linewidth=2.2)
+    path = [way.at(k / 60)[0] for k in range(61)]
+    axes.plot([x for x, _ in path], [y for _, y in path], color=blue, linewidth=1.8)
+    axes.set_aspect("equal")
+    axes.set_xlim(-2.4, 5.2)
+    axes.set_ylim(-1.5, 3.4)
+    theme.direct_labels(
+        axes,
+        [
+            (-2.2, 0.35, "before", dark),
+            (3.35, 2.4, "after", dark),
+            (3.5, -0.45, "straight way", blue),
+            (-0.6, 1.75, "mean of both", grey),
+        ],
+    )
+    theme.axis_labels(axes, "First coordinate", "Second coordinate")
+    theme.title_block(
+        axes,
+        "In the middle of the straight way the law is small and round",
+        "Ellipses of one standard deviation at every eighth of the way",
+    )
+    _, ((a, _), (_, d)) = way.at(0.5)
+    return axes.figure, {
+        "distance": f"{way.distance:.2f}",
+        "one": f"{math.sqrt(a):.2f}",
+        "two": f"{math.sqrt(d):.2f}",
+        "mixed": f"{math.sqrt(2.02):.2f}",
+    }
+
+
+@_equation("EQ-LM-LIMIT-001")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _valley() -> tuple[Any, dict[str, str]]:
+    """Draw the way from a fit to the simpler model.
+
+    References:
+        [EQ-LM-LIMIT-001], [REF-UNCERTIS-REPORTING].
+
+    """
+    places, noise = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30], 0.8
+    start = [math.log(120.0), math.log(1.5)]
+
+    @_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+    def model(z: Any) -> list[Any]:
+        """Return the predictions in standard deviations.
+
+        References:
+            [REF-UNCERTIS-REPORTING]. No registered equation is evaluated.
+
+        """
+        speed, half = admath.exp(z[0]), admath.exp(z[1])
+        return [speed * x / (half + x) / noise for x in places]
+
+    given = model(start)
+    flow = GeodesicFlow(
+        Metric.induced(CoordinateMap(cartesian(2), cartesian(len(places)), model))
+    )
+    rows = flow.metric.tensor.at(start).nested()
+    values, vectors = symmetric_eigen(tuple(tuple(map(float, r)) for r in rows))
+    weakest = [row[0] / math.sqrt(values[0]) for row in vectors]
+    if weakest[0] < 0.0:
+        weakest = [-v for v in weakest]
+    way = flow.geodesic(tensor(flow.metric.chart, start, "u", weakest), 1.48)
+    axes = theme.new_axes(figsize=SIZE)
+    blue, dark, grey = (
+        theme.role_colour(r) for r in ("observed", "model", "reference")
+    )
+    first = [math.log(30.0) + 0.06 * i for i in range(101)]
+    second = [45.0 + 0.5 * i for i in range(121)]
+    misses = [
+        [math.dist(model([a, a - math.log(r)]), given) for a in first] for r in second
+    ]
+    lines = axes.contour(
+        [math.exp(a) for a in first],
+        second,
+        misses,
+        levels=[1.0, 2.0, 4.0, 8.0, 16.0],
+        colors=grey,
+        linewidths=1.0,
+    )
+    axes.clabel(lines, fmt="%g", fontsize=8)
+
+    @_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+    def seen(point: Any) -> tuple[float, float]:
+        """Return the highest speed and its ratio to the half concentration.
+
+        References:
+            [REF-UNCERTIS-REPORTING]. No registered equation is evaluated.
+
+        """
+        speed, half = (math.exp(float(v)) for v in point)
+        return speed, speed / half
+
+    points = [seen(way.at(1.48 * k / 200)) for k in range(201)]
+    axes.plot([x for x, _ in points], [y for _, y in points], color=blue, linewidth=2.2)
+    for length in (0.0, 0.5, 1.0, 1.4):
+        x, y = seen(way.at(max(length, 1e-9)))
+        axes.scatter([x], [y], s=34, color=dark if length == 0.0 else blue, zorder=5)
+        if length > 0.0:
+            axes.annotate(
+                f"{length:g}",
+                (x, y),
+                xytext=(0, 9),
+                textcoords="offset points",
+                color=blue,
+                fontsize=10,
+            )
+    axes.set_xscale("log")
+    axes.set_xlim(30.0, 12000.0)
+    axes.set_ylim(45.0, 105.0)
+    axes.xaxis.set_major_formatter(ticker.FormatStrFormatter("%g"))
+    axes.xaxis.set_minor_formatter(ticker.NullFormatter())
+    theme.direct_labels(
+        axes, [(95.0, 78.6, "fit", dark), (1700.0, 77.6, "way to the edge", blue)]
+    )
+    theme.axis_labels(axes, "Highest speed", "Highest speed over half concentration")
+    theme.title_block(
+        axes,
+        "The valley leads to a model with one parameter",
+        "Lines: distance of the predictions from the fit in standard deviations",
+    )
+    near = model_limits(
+        lambda t: [t[0] * x / (t[1] + x) for x in places], [120.0, 1.5], noise
+    )[0]
+    return axes.figure, {
+        "width": f"{near.width:.2f}",
+        "ratio": f"{near.parameters[0] / near.parameters[1]:.1f}",
+    }
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -700,5 +887,23 @@ FIGURES = [
             "ellipse that starts at rest and lies where the values are largest"
         ),
         draw=_swing,
+    ),
+    GuideFigure(
+        name="way-between-laws",
+        guide="spaces-of-laws",
+        alt=(
+            "Two long ellipses that lie across each other, with smaller ones between "
+            "them along a bent line; the ellipse of the mean covariance is much larger"
+        ),
+        draw=_between,
+    ),
+    GuideFigure(
+        name="valley-to-a-limit",
+        guide="model-geometry",
+        alt=(
+            "Lines of equal misfit form a long valley that is open to the right; a way "
+            "runs from the fit along the valley to large values of the highest speed"
+        ),
+        draw=_valley,
     ),
 ]

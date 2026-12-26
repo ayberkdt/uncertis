@@ -17,6 +17,8 @@ Main entry points:
     ``adjust_p_values``: Bonferroni, Holm, BH, and BY adjustment.
     ``fit_linear_model``: OLS and WLS through Householder QR.
     ``regression_band``: a band that contains a whole regression curve.
+    ``nonlinearity``, ``model_limits``: how far a fitted model is from a linear one, and
+        from a simpler one.
     ``linear_model_anova`` / ``factorial_design``: type I, II, and III ANOVA
         tables; ``nested_f_test``, ``breusch_pagan_test``, ``durbin_watson``.
     ``marginal_means``: estimated marginal means with Tukey-Kramer contrasts.
@@ -490,6 +492,8 @@ from uncertis.stats.inference.regression.model_comparison import (
     linear_model_anova,
     nested_f_test,
 )
+from uncertis.stats.inference.regression.model_limits import ModelLimit, model_limits
+from uncertis.stats.inference.regression.nonlinearity import Nonlinearity, nonlinearity
 from uncertis.stats.inference.regression.quantile import (
     QuantileRegressionResult,
     check_loss,
@@ -1162,4 +1166,8 @@ __all__ = [
     "triangular_from_three_points",
     "CurveBand",
     "regression_band",
+    "ModelLimit",
+    "model_limits",
+    "Nonlinearity",
+    "nonlinearity",
 ]

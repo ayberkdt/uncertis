@@ -225,10 +225,14 @@ class ElementaryRuleTests(unittest.TestCase):
         third = reverse_hessian(lambda v: M.lgamma(v[0]) * 1.0, (2.5,))[0][0]
         close(self, third, TRIGAMMA_2_5, 1e-12)
         self.assertLess(TETRAGAMMA_2_5, 0.0)
-        with self.assertRaises(AutodiffUnsupportedError):
-            reverse_hessian(lambda v: M.digamma(v[0]), (2.5,))
-        with self.assertRaises(AutodiffUnsupportedError):
-            reverse_gradient(lambda v: M.trigamma(v[0]), (2.5,))
+        second = reverse_hessian(lambda v: M.digamma(v[0]), (2.5,))[0][0]
+        close(self, second, TETRAGAMMA_2_5, 1e-12)
+        close(
+            self,
+            reverse_gradient(lambda v: M.trigamma(v[0]), (2.5,))[0],
+            TETRAGAMMA_2_5,
+            1e-12,
+        )
 
     def test_binary_and_variadic_rules(self) -> None:
         """atan2, hypot, fsum, pow with two variables, division, log base."""

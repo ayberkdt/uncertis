@@ -50,6 +50,11 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 | Turning without a torque | `turning` | 50 bodies with 1 to 4 arms, followed as points with a mass | angular momentum `7.8e-16`, attitude `4.3e-13` | met |
 | Planned turns | `plans` | 12 bodies with 3 arms, turns up to 11 degrees in six loops | all planned, attitude `6.0e-11` | none was fixed |
 | Band for a whole curve | `bands` | 6 designs, variance known and estimated, 100,000 samples each | coverage 0.950 to 0.955 at 95 %, 0.883 to 0.999 times the width of Scheffé | met |
+| Statistical manifolds | `families` | 100 laws of each of 5 families, against 40 digits in the usual parameters | curvature within `2.2e-10` | met |
+| Distance of normal laws | `normal laws` | 100 pairs with 2 to 5 variables, against the integrated equation of geodesics | end within `7.0e-11`, length within `7.7e-12` | met |
+| Nonlinearity of a regression | `curved models`, `biases` | 100 models with other parameters, 100,000 directions each; bias of 5 models with 20,000 fits each | change `2.1e-11`; no direction bends more; bias within 1.0 standard errors | met |
+| Limits of a model | `edges` | 25 fits of 5 models with known limits | every limit named correctly; width within `4.6e-7` | met |
+| Derivatives of the digamma function | `families` | 100 orders and arguments, against 40 digits | relative error `4.0e-16` | none was fixed |
 
 - No conjugate point does not mean that a geodesic is the shortest way. In 24 of the 200 cases there was none, and still another way was shorter. The
   library makes no statement there.
@@ -58,3 +63,5 @@ Run it again with `PYTHONPATH=src:. python -m tools.information_campaign --seed 
 - The coverage of a band for a straight line is exact; for the other designs it is a little too large, at most by half a percent here.
 - The planner was replaced during the campaign. Its first version refused 5 of 5 random bodies for which loops with small motions exist
   ([ADR-0679](../../adr/ADR-0679-round-trips.md)).
+- The length of the simple embedding of normal laws, without the skew matrix, was up to 7 % larger than the distance. The lower bound was between 81 % and 100 % of it.
+- The largest curvature of a model was at least 77 % of its upper limit. The limit is not always reached, because not every symmetric matrix belongs to a direction.

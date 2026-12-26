@@ -18232,6 +18232,107 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The change of a round trip counts one joint only.",
     ),
     Mutant(
+        name="polygamma_without_its_sign",
+        path="uncertis/numerics/special/polygamma.py",
+        old="    return total if m % 2 else -total\n",
+        new="    return total\n",
+        tests=("test_polygamma.PolygammaTests.test_known_values",),
+        origin="negative control of ADR-0681",
+        meaning="Even derivatives of the digamma function are positive.",
+    ),
+    Mutant(
+        name="series_without_higher_powers",
+        path="uncertis/numerics/autodiff/recurrences.py",
+        old=(
+            "            sum(s * power[k] for s, power in zip(slopes, powers, "
+            "strict=True))\n"
+        ),
+        new=(
+            "            sum(s * power[k] for s, power in zip(slopes[:1], powers[:1], "
+            "strict=True))\n"
+        ),
+        tests=("test_polygamma.PolygammaTests.test_differential_equation",),
+        origin="negative control of ADR-0681",
+        meaning="A gamma function of the solution is replaced by its tangent.",
+    ),
+    Mutant(
+        name="divergence_the_other_way",
+        path="uncertis/stats/information/families.py",
+        old="        along = math.fsum(map(mul, step, self.means(p)))\n",
+        new="        along = math.fsum(map(mul, step, self.means(q)))\n",
+        tests=("test_spaces_of_laws.FamilyTests.test_divergence",),
+        origin="negative control of ADR-0682",
+        meaning="The divergence belongs to the wrong law.",
+    ),
+    Mutant(
+        name="model_bends_with_its_parameter",
+        path="uncertis/stats/information/families.py",
+        old=(
+            "        rest = [b - share * a for a, b in zip(slope, bend, strict=True)]\n"
+        ),
+        new="        rest = list(bend)\n",
+        tests=("test_spaces_of_laws.CurvatureTests.test_bend_of_a_model",),
+        origin="negative control of ADR-0682",
+        meaning="Another parameter changes the statistical curvature.",
+    ),
+    Mutant(
+        name="normal_laws_without_the_skew_matrix",
+        path="uncertis/stats/information/normal_laws.py",
+        old="    for _ in range(100 if pairs else 0):\n",
+        new="    for _ in range(0):\n",
+        tests=("test_spaces_of_laws.NormalWayTests.test_equation_of_geodesics",),
+        origin="negative control of ADR-0682",
+        meaning="The way between two normal laws is not straight.",
+    ),
+    Mutant(
+        name="bias_from_the_wrong_part",
+        path="uncertis/stats/inference/regression/nonlinearity.py",
+        old=(
+            "    pull = [-0.5 * math.fsum(along[a, a][k] for a in range(p)) for k in "
+            "range(p)]\n"
+        ),
+        new=(
+            "    pull = [0.5 * math.fsum(along[a, a][k] for a in range(p)) for k in "
+            "range(p)]\n"
+        ),
+        tests=("test_model_geometry.NonlinearityTests.test_circle",),
+        origin="negative control of ADR-0683",
+        meaning="The bias of the estimates has the wrong sign.",
+    ),
+    Mutant(
+        name="curvature_with_all_parts",
+        path="uncertis/stats/inference/regression/nonlinearity.py",
+        old=(
+            "            rest = [r - share * v for r, v in zip(rest, q, "
+            "strict=True)]\n        across[pair] = rest\n"
+        ),
+        new="            rest = list(rest)\n        across[pair] = rest\n",
+        tests=("test_model_geometry.NonlinearityTests.test_other_parameters",),
+        origin="negative control of ADR-0683",
+        meaning="The intrinsic curvature depends on the parameters.",
+    ),
+    Mutant(
+        name="every_edge_is_a_fold",
+        path="uncertis/stats/inference/regression/model_limits.py",
+        old="    return far > 4.0 * near and far > 1e-12\n",
+        new="    return True\n",
+        tests=(
+            "test_model_geometry.LimitTests.test_two_rates",
+            "test_model_geometry.LimitTests.test_one_parameter",
+        ),
+        origin="negative control of ADR-0683",
+        meaning="Parameters that run away are taken for a fold.",
+    ),
+    Mutant(
+        name="limit_without_a_new_fit",
+        path="uncertis/stats/inference/regression/model_limits.py",
+        old="            place = _best_on_edge(program, slopes, place, along, here)\n",
+        new="            place = list(place)\n",
+        tests=("test_model_geometry.LimitTests.test_enzyme_with_low_concentrations",),
+        origin="negative control of ADR-0683",
+        meaning="The simpler model keeps the old parameters.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

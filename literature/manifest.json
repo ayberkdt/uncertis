@@ -1967,6 +1967,21 @@
       "title": "Testing for Outliers with Conformal p-values",
       "year": 2023
     },
+    "REF-BATES-WATTS-1980": {
+      "authors": "Douglas M. Bates and Donald G. Watts",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12432,
+      "identifiers": {
+        "doi": "10.1111/j.2517-6161.1980.tb01094.x"
+      },
+      "kind": "article",
+      "title": "Relative Curvature Measures of Nonlinearity",
+      "year": 1980
+    },
     "REF-BATHER-CHERNOFF-1967": {
       "authors": "John Bather and Herman Chernoff",
       "bibliographic_check": {
@@ -4085,6 +4100,21 @@
       "kind": "article",
       "title": "Difference-in-Differences with Multiple Time Periods",
       "year": 2021
+    },
+    "REF-CALVO-OLLER-1990": {
+      "authors": "Miquel Calvo and Josep M. Oller",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12439,
+      "identifiers": {
+        "doi": "10.1016/0047-259X(90)90026-E"
+      },
+      "kind": "article",
+      "title": "A distance between multivariate normal distributions based in an embedding into the siegel group",
+      "year": 1990
     },
     "REF-CAMERON-TRIVEDI-1990": {
       "authors": "A. Colin Cameron and Pravin K. Trivedi",
@@ -7755,6 +7785,21 @@
       "kind": "article",
       "title": "Topological Persistence and Simplification",
       "year": 2002
+    },
+    "REF-EFRON-1975": {
+      "authors": "Bradley Efron",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12446,
+      "identifiers": {
+        "doi": "10.1214/aos/1176343282"
+      },
+      "kind": "article",
+      "title": "Defining the Curvature of a Statistical Problem (with Applications to Second Order Efficiency)",
+      "year": 1975
     },
     "REF-EFRON-1977": {
       "authors": "Bradley Efron",
@@ -14804,6 +14849,21 @@
       "sha256": "07e3a844287246bde78ff8419cf54957500841dfed012765aaf96e892e6e03c2",
       "title": "Continuous-Time Dynamic Decision Making with Costly Information",
       "year": 2024
+    },
+    "REF-KOBAYASHI-2023": {
+      "authors": "Shimpei Kobayashi",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "export.arxiv.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12452,
+      "identifiers": {
+        "arxiv": "2304.12575"
+      },
+      "kind": "article",
+      "title": "Geodesics of multivariate normal distributions and a Toda lattice type Lax pair",
+      "year": 2023
     },
     "REF-KOENKER-1981": {
       "authors": "Roger Koenker",
@@ -26284,6 +26344,21 @@
       "kind": "article",
       "title": "Level-spacing distributions and the Airy kernel",
       "year": 1994
+    },
+    "REF-TRANSTRUM-QIU-2014": {
+      "authors": "Mark K. Transtrum and Peng Qiu",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12458,
+      "identifiers": {
+        "doi": "10.1103/PhysRevLett.113.098701"
+      },
+      "kind": "article",
+      "title": "Model Reduction by Manifold Boundaries",
+      "year": 2014
     },
     "REF-TREFETHEN-2000": {
       "authors": "Lloyd N. Trefethen",

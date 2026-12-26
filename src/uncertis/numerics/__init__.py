@@ -416,6 +416,7 @@ from uncertis.numerics.special.polygamma import (
     EULER_GAMMA,
     digamma,
     log_minus_digamma,
+    polygamma,
     trigamma,
 )
 
@@ -481,6 +482,7 @@ __all__ = [
     "jacobian",
     "jacobian_vector_product",
     "log_minus_digamma",
+    "polygamma",
     "reverse_gradient",
     "reverse_hessian",
     "reverse_jacobian",
