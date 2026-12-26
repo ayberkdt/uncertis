@@ -48643,3 +48643,57 @@ The flows without sources and whirls form a space with `2 g` dimensions, plus `b
 - Meaning: only one solution with the sparse matrix per reading is needed, not the whole covariance.
 - Code: `stats.processes.SurfaceField.predict`, `stats.processes.SurfacePrediction`.
 - Source: [REF-LINDGREN-RUE-LINDSTROM-2011], [REF-RASMUSSEN-WILLIAMS-2006].
+
+### EQ-ODE-RADAU-001 — Method of Radau with three stages
+
+`M Z_i = h sum_j a_ij f(t + c_j h, y + Z_j)`, `y_next = y + Z_3`, with the nodes `c = ((4 - 6^(1/2)) / 10, (4 + 6^(1/2)) / 10, 1)`.
+
+- Domain: `M y' = f(t, y)` with a constant matrix. The inverse of `(a_ij)` has the eigenvalues `3 - 3^(1/3) + 3^(2/3)` and `3 + (3^(1/3) - 3^(2/3)) / 2 +- i (3^(5/6) + 3^(7/6)) / 2`, so the equations for all stages need one real and one complex matrix `g / h M - J`.
+- Meaning: order five; fast processes are damped at once, whatever the step. Between the ends of a step the solution is the polynomial through the begin and the stages, with a smaller order.
+- Code: `numerics.integrate_stiff`, `numerics.StiffSolution`.
+- Source: [REF-HAIRER-WANNER-1996], [REF-HAIRER-WANNER-1999]; section 25 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-RADAU-002 — Error of a step
+
+`e = (g / h M - J)^-1 (f(t, y) + M (w_1 Z_1 + w_2 Z_2 + w_3 Z_3) / h)`, `w = ((-13 - 7 6^(1/2)) / 3, (-13 + 7 6^(1/2)) / 3, -1 / 3)`, `g` the real eigenvalue. A step is accepted if the mean of `(e_i / (a_i + r |y_i|))^2` is below one.
+
+- Domain: `r = 0.01 R^(2/3)` and `a = A r / R` for the wanted tolerances `R` and `A`, because `e` has the order three and the solution the order five.
+- Meaning: an estimate and no bound. The next length follows from the last two estimates.
+- Code: `numerics.integrate_stiff`.
+- Source: [REF-HAIRER-WANNER-1996]; the factor 0.01 comes from the campaign, see [ADR-0686](adr/ADR-0686-stiff-equations.md).
+
+### EQ-ODE-RADAU-003 — Events at the end of a step
+
+A zero of `g(t, y(t))` is first found on the polynomial of a step. Then the step is repeated with the length `s` until `g(t + s, y_s) = 0` for its end `y_s`.
+
+- Domain: the sign of `g` at nine places of a step; a pair of zeros between two of them is not seen.
+- Meaning: the time has the accuracy of the ends of steps and not that of the polynomial.
+- Code: `numerics.StiffEvent`, `numerics.FoundEvent`.
+- Source: section 26 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-RADAU-004 — Derivatives by parameters
+
+`M dZ_i = h sum_j a_ij (J_j (S + dZ_j) + P_j)`, `S_next = S + dZ_3`, with `J_j = df/dy` and `P_j = df/dp` at the stages. At an event `dt = -(g_y S + g_p) / (g_t + g_y y')`, after a jump `y+ = R(t, y, p)`: `S+ = R_y (S + y' dt) + R_t dt + R_p - y+' dt`.
+
+- Domain: smooth `f`, `g` and `R`; the solution crosses the event.
+- Meaning: the equations of the stages are differentiated as they are. The error of `S` takes part in the choice of the steps.
+- Code: `numerics.integrate_stiff`, `numerics.StiffSolution.derivatives_at`, `numerics.FoundEvent`.
+- Source: section 26 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-DAE-001 — Constraints of index one
+
+Let the columns of `U` and `V` be bases of `U' M = 0` and `M V = 0`. The constraints are `U' f(t, y) = 0`. The index is one if `U' J V` has an inverse.
+
+- Domain: constant `M`; its rank is found in rational arithmetic.
+- Meaning: the unknowns without a derivative are determined by the others. Otherwise the equation is refused.
+- Code: `numerics.integrate_stiff`.
+- Source: [REF-HAIRER-WANNER-1996]; section 27 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-DAE-002 — Values that satisfy the constraints
+
+`y <- y - V (U' J V)^-1 U' f(t, y)`, and for derivatives by parameters `S <- S - V (U' J V)^-1 U' (J S + P)`. The slope solves `M y' = f` together with `U' (f_t + J y') = 0`.
+
+- Domain: constraints of index one ([EQ-ODE-DAE-001]).
+- Meaning: only the unknowns without a derivative change.
+- Code: `numerics.consistent_start`, `numerics.integrate_stiff`.
+- Source: [REF-HAIRER-WANNER-1996]; section 27 of `docs/research/information-and-geometry/derivations.md`.

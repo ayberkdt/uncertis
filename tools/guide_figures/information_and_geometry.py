@@ -13,6 +13,7 @@
 - ``spaces-of-laws``: ellipses along the straight way between two normal laws.
 - ``model-geometry``: the way from a fit to a simpler model along a flat valley.
 - ``triangle-surfaces``: the wall of a pipe elbow, unrolled, as a map from readings.
+- ``stiff-equations``: the lengths of the steps for a battery with a thermostat.
 
 References:
     [REF-UNCERTIS-REPORTING], [REF-MATPLOTLIB].
@@ -36,7 +37,7 @@ from uncertis.dynamics.control import (
     solve_discrete_riccati,
 )
 from uncertis.dynamics.geometric import BodyPart, JointedBody
-from uncertis.numerics import admath
+from uncertis.numerics import StiffEvent, admath, integrate_stiff
 from uncertis.numerics.geometry import (
     CoordinateMap,
     GeodesicFlow,
@@ -966,6 +967,98 @@ def _elbow() -> tuple[Any, dict[str, str]]:
     }
 
 
+# -- stiff equations ------------------------------------------------------------
+
+
+@_equation("EQ-ODE-RADAU-002")
+@_equation("EQ-ODE-RADAU-003")
+@_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+def _thermostat() -> tuple[Any, dict[str, str]]:
+    """Draw the lengths of the steps for a battery that a thermostat keeps warm.
+
+    References:
+        [EQ-ODE-RADAU-002], [EQ-ODE-RADAU-003], [REF-UNCERTIS-REPORTING].
+
+    """
+
+    @_source("REF-UNCERTIS-REPORTING", where=None, relation="background")
+    def battery(t: Any, y: Any) -> list[Any]:
+        """Return the slopes of the temperatures of foil and battery.
+
+        References:
+            [REF-UNCERTIS-REPORTING]. No registered equation is evaluated.
+
+        """
+        foil, cell, on = y
+        flow = 5.0 * (foil - cell)
+        lost = 0.05 * 5.67e-8 * 0.8 * cell**4
+        return [(40.0 * on - flow) / 0.5, (flow + 2.0 - lost) / 2000.0, 0.0]
+
+    events = [
+        StiffEvent(
+            lambda t, y, level=level: y[1] - level,
+            direction,
+            change=lambda t, y, on=on: (y[0], y[1], on),
+        )
+        for level, direction, on in ((278.0, -1, 1.0), (283.0, 1, 0.0))
+    ]
+    hour = integrate_stiff(
+        battery,
+        (283.0, 283.0, 0.0),
+        (0.0, 3600.0),
+        events=events,
+        relative=1e-6,
+        absolute=1e-4,
+    )
+    pairs = [(a, b) for a, b in itertools.pairwise(hour.times) if b > a]
+    axes = theme.new_axes(figsize=SIZE)
+    blue, dark, grey = (
+        theme.role_colour(r) for r in ("observed", "model", "reference")
+    )
+    for event in hour.events:
+        axes.axvline(event.time / 60.0, color=dark, linewidth=0.9, alpha=0.5)
+    lengths = [b - a for a, b in pairs]
+    axes.step(
+        [a / 60.0 for a, _ in pairs] + [60.0],
+        [*lengths, lengths[-1]],
+        where="post",
+        color=blue,
+        linewidth=0.8,
+        alpha=0.6,
+    )
+    axes.hlines(
+        lengths,
+        [a / 60.0 for a, _ in pairs],
+        [b / 60.0 for _, b in pairs],
+        color=blue,
+        linewidth=3.0,
+    )
+    axes.axhline(0.28, color=grey, linewidth=1.4, linestyle="--")
+    axes.set_yscale("log")
+    axes.set_xlim(0.0, 60.0)
+    axes.set_ylim(1e-2, 3e3)
+    axes.yaxis.set_major_formatter(ticker.FormatStrFormatter("%g"))
+    theme.direct_labels(
+        axes,
+        [
+            (21.0, 0.36, "explicit limit: 0.28 s", grey),
+            (1.0, 1150.0, "steps of the implicit method", blue),
+        ],
+    )
+    theme.axis_labels(axes, "Time in minutes", "Length of the step in s")
+    theme.title_block(
+        axes,
+        "Steps follow the slow part soon after each switching",
+        "Battery with a heater foil; vertical lines: the thermostat switches",
+    )
+    return axes.figure, {
+        "steps": f"{len(pairs)}",
+        "switchings": f"{len(hour.events)}",
+        "longest": f"{max(b - a for a, b in pairs):.0f}",
+        "explicit": f"{3600 / 0.28:.0f}",
+    }
+
+
 FIGURES = [
     GuideFigure(
         name="bins-from-the-data",
@@ -1057,5 +1150,15 @@ FIGURES = [
             "middle of the outside, sixteen readings are spread over the surface"
         ),
         draw=_elbow,
+    ),
+    GuideFigure(
+        name="steps-of-a-thermostat",
+        guide="stiff-equations",
+        alt=(
+            "Lengths of the steps over an hour on a logarithmic scale: after every "
+            "switching they fall below a tenth of a second and grow back to minutes, "
+            "far above the limit of an explicit method"
+        ),
+        draw=_thermostat,
     ),
 ]

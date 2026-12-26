@@ -12486,3 +12486,9 @@ Geodesic Problem." *SIAM Journal on Computing* 16(4), 647-668, 1987. DOI:
 Shi-Qing Xin and Guo-Jin Wang. "Improving Chen and Han's algorithm on the discrete
 geodesic problem." *ACM Transactions on Graphics* 28(4), 1-8, 2009. DOI:
 [10.1145/1559755.1559761](https://doi.org/10.1145/1559755.1559761).
+
+## REF-HAIRER-WANNER-1999
+
+Ernst Hairer and Gerhard Wanner. "Stiff differential equations solved by Radau methods."
+*Journal of Computational and Applied Mathematics* 111(1-2), 93-111, 1999. DOI:
+[10.1016/S0377-0427(99)00134-X](https://doi.org/10.1016/S0377-0427(99)00134-X).

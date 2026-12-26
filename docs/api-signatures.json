@@ -4742,6 +4742,7 @@
    "FixedStepTrajectory": {"kind": "class", "signature": "(times, states, method, step, evaluations)", "stability": "stable"},
    "FixedTimeSensitivity": {"kind": "class", "signature": "(times, states, sensitivities, step, rhs_evaluations, jacobian_evaluations, method='rk4')", "stability": "experimental"},
    "FlowExpansion": {"kind": "class", "signature": "(map, times, method, state_dimension, parameter_dimension, rhs_evaluations)", "stability": "experimental"},
+   "FoundEvent": {"kind": "class", "signature": "(number, time, state, after, time_derivatives=())", "stability": "stable"},
    "GRADIENT_METHODS": {"kind": "constant", "stability": "experimental", "type": "tuple"},
    "GRADIENT_OPTIONS": {"kind": "constant", "stability": "stable", "type": "tuple"},
    "GradientComparison": {"kind": "class", "signature": "(routes, methods, points, per_point, per_coordinate, max_relative, worst_point, worst_coordinate, skipped_points, floor, value_differences)", "stability": "experimental"},
@@ -4824,6 +4825,8 @@
    "SolutionTangent": {"kind": "class", "signature": "(status, reason, dz, dx, dlambda, dnu, certificate)", "stability": "experimental"},
    "SparsityPattern": {"kind": "class", "signature": "(shape, rows)", "stability": "experimental"},
    "StaleEvaluationError": {"kind": "class", "signature": "unavailable", "stability": "experimental"},
+   "StiffEvent": {"kind": "class", "signature": "(function, direction=0, stop=False, change=None)", "stability": "stable"},
+   "StiffSolution": {"kind": "class", "signature": "(times, states, derivatives, events, stopped, rejected, evaluations, jacobians, factorizations, exact_jacobian, _pieces)", "stability": "stable"},
    "TaylorFlow": {"kind": "class", "signature": "(rhs, dimension, *, parameters=0, order=20, tolerance=1e-16)", "stability": "experimental"},
    "TaylorMap": {"kind": "class", "signature": "(center, components)", "stability": "experimental"},
    "TaylorSolution": {"kind": "class", "signature": "(times, coefficients, final, derivative=None, parameter_derivative=None)", "stability": "experimental"},
@@ -4843,6 +4846,7 @@
    "complex_expansion": {"kind": "function", "signature": "(function, center, order)", "stability": "experimental"},
    "composite_simpson": {"kind": "function", "signature": "(function, lower, upper, *, intervals)", "stability": "stable"},
    "composite_trapezoid": {"kind": "function", "signature": "(function, lower, upper, *, intervals)", "stability": "stable"},
+   "consistent_start": {"kind": "function", "signature": "(rhs, guess, mass, *, time=0.0, parameters=None)", "stability": "stable"},
    "data_profile": {"kind": "function", "signature": "(evaluations, dimensions=None)", "stability": "stable"},
    "derivative": {"kind": "function", "signature": "(function, x)", "stability": "stable"},
    "digamma": {"kind": "function", "signature": "(x)", "stability": "stable"},
@@ -4862,6 +4866,7 @@
    "integrate": {"kind": "function", "signature": "(function, lower, upper, *, method='auto', abs_tol=0.0, rel_tol=1e-10, limit=200, max_level=9)", "stability": "stable"},
    "integrate_ensemble": {"kind": "function", "signature": "(flow, initial, duration, *, start=0.0, parameters=None, derivative=False, tangents=None, max_steps=100000)", "stability": "experimental"},
    "integrate_fixed_step": {"kind": "function", "signature": "(rhs, t0, y0, *, step, steps, method='rk4')", "stability": "stable"},
+   "integrate_stiff": {"kind": "function", "signature": "(rhs, initial, span, *, mass=None, parameters=None, initial_derivatives=None, events=(), stops=(), relative=1e-08, absolute=1e-10, jacobian=None, first_step=None, longest_step=inf, max_steps=100000)", "stability": "stable"},
    "integrate_to_event": {"kind": "function", "signature": "(rhs, initial_state, event, *, step, method='rk4', location='hermite', start=0.0, max_steps=10000000, record=False, event_samples=3)", "stability": "stable"},
    "jacobian": {"kind": "function", "signature": "(function, x)", "stability": "stable"},
    "jacobian_sparsity": {"kind": "function", "signature": "(function, x, *, mode='forward')", "stability": "experimental"},
@@ -7965,6 +7970,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7834,
+ "public_names": 7839,
  "schema": 1
 }

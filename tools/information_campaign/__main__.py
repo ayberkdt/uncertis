@@ -20,6 +20,7 @@ from tools.information_campaign import (
     laws,
     links,
     meshes,
+    stiff,
     variables,
 )
 
@@ -58,6 +59,10 @@ PARTS: dict[str, tuple[Callable[[random.Random, int], Tally], int]] = {
     "distances": (meshes.distances, 100),
     "flows": (meshes.flows, 100),
     "fields": (meshes.fields, 100),
+    "stiff": (stiff.stiff, 8),
+    "constraints": (stiff.constraints, 4),
+    "events": (stiff.happenings, 50),
+    "sensitivities": (stiff.sensitivities, 4),
 }
 
 if __name__ == "__main__":

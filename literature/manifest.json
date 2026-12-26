@@ -10743,6 +10743,21 @@
       "title": "Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems",
       "year": 1996
     },
+    "REF-HAIRER-WANNER-1999": {
+      "authors": "Ernst Hairer and Gerhard Wanner",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12490,
+      "identifiers": {
+        "doi": "10.1016/S0377-0427(99)00134-X"
+      },
+      "kind": "article",
+      "title": "Stiff differential equations solved by Radau methods",
+      "year": 1999
+    },
     "REF-HALEKOH-HOJSGAARD-2014": {
       "authors": "Ulrich Halekoh and Søren Højsgaard",
       "bibliographic_check": {

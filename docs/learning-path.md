@@ -1471,6 +1471,17 @@ file, curvature, exact distances, equations on a surface, and maps from a few re
 - Decision records: [ADR-0684](adr/ADR-0684-surfaces-made-of-triangles.md),
   [ADR-0685](adr/ADR-0685-fields-on-surfaces.md)
 
+### A35 — Stiff equations and constraints
+
+[What If One Part Is a Thousand Times Faster?](foundations/stiff-equations.md): an implicit method,
+events and jumps, balances without a derivative, and derivatives by parameters.
+
+- Requires: A2
+- Lab: none; numbers asserted in
+  [`tests/test_stiff_equations.py`](../tests/test_stiff_equations.py)
+- Decision records: [ADR-0686](adr/ADR-0686-stiff-equations.md),
+  [ADR-0687](adr/ADR-0687-events-and-derivatives-of-stiff-solutions.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

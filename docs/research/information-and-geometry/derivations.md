@@ -361,3 +361,32 @@ factor `(c^2 + k^2)^-(n+1) / a`. The matrix `K^-1 N K^-1 ... N K^-1` with `n` ma
 to the fourth order. This is the spread `q = (n + 1) / (2 n)`: the exact products for `n = 1`, and nearly the mean for large `n`.
 
 On a mesh whose points have different numbers of neighbours the cancellation is not complete there. The campaign shows both cases.
+
+## 25. Coefficients of the method of Radau (EQ-ODE-RADAU-001, EQ-ODE-RADAU-002)
+
+Let `u` be the polynomial of the degree three with `u(0) = 0` and the values `z_i` at the nodes `c_i`. Its derivative at the node `c_i` is `sum_j d_ij z_j` with the derivatives `d_ij` of the polynomials of Lagrange for the nodes `0, c_1, c_2, c_3`.
+The equations of the stages say that this derivative is `h f`. So `(d_ij)` is the inverse of `(a_ij)`, and no table is needed. The code computes it this way.
+
+Multiply the equations for the stages with this inverse and divide by `h`. Let `T` contain the vectors of the eigenvalues, `D = T L T^-1`. In `W = T^-1 Z` the linear part `L / h W M - J W` falls into one real equation and one pair. With
+`L = [[a, b], [-b, a]]` for the pair, `(L W)_2 + i (L W)_3 = (a - i b) (W_2 + i W_3)`, one complex equation.
+
+The estimate compares `y + Z_3` with a formula that also uses the slope at the begin. For `J = 0` it is `h / g (f_0 + sum w_i Z_i / h)`. For the solutions `t`, `t^2` and `t^3` the sums `sum w_i c_i^k` are `-1, 0, 0`, so the estimate
+vanishes up to the degree three.
+
+## 26. Events and derivatives (EQ-ODE-RADAU-003, EQ-ODE-RADAU-004)
+
+The end `y_s` of a step with the length `s` depends smoothly on `s` and agrees with the solution up to `O(s^6)`, the polynomial within the step only up to `O(h^4)`. So the zero of `s -> g(t + s, y_s)` is the better time. The polynomial gives the start
+for a secant iteration.
+
+Differentiate the equations of the stages by a parameter at a fixed length of the step: `M dZ_i = h sum_j a_ij (J_j (S + dZ_j) + P_j)`. This is a linear system for `dZ` with three times as many unknowns. It is solved directly, so no error of an iteration
+enters. The change of the step length with the parameter is not included; it belongs to the error of the method and not to the solution.
+
+At an event `g(t(p), y(t(p), p), p) = 0`. The derivative is `(g_t + g_y y') dt + g_y S + g_p = 0`. After a jump `y+(t(p), p) = R(t(p), y(t(p), p), p)`. The solution after the event is taken at the fixed time `t(p_0)`, that is `y+ - y+' dt`
+in first order. This gives the formula of the entry.
+
+## 27. Constraints (EQ-ODE-DAE-001, EQ-ODE-DAE-002)
+
+`U' M = 0` gives `0 = U' f(t, y)`. Write `y = W a + V b` with a complement `W` of the null space. `M y' = M W a'` does not contain `b'`. If `U' J V` has an inverse, the constraints determine `b` as a function of `t` and `a`, by the theorem on implicit
+functions, and an ordinary differential equation for `a` is left. If it has none, a solution may still exist, but the constraint has to be differentiated first; the error of the method grows then with `1 / h`.
+
+The derivative of the constraint by the time is `U' (f_t + J y') = 0`. Together with `M y' = f` this determines `y'`, because `M y' = 0` and `U' J y' = 0` leave only `y' = V b'` with `U' J V b' = 0`.

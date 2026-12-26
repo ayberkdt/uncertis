@@ -35,6 +35,10 @@ Main entry points:
     ``integrate_fixed_step``: the same fixed-step methods over a fixed
         horizon, returning the grid trajectory; written as plain
         arithmetic so automatic differentiation passes through it.
+    ``integrate_stiff``: an implicit method of the order five with its own step
+        control for stiff equations and for ``M y' = f`` with a singular ``M``,
+        with events, jumps and derivatives by parameters; ``consistent_start``
+        gives initial values that satisfy the constraints.
     ``linear_implicit_adjoint``, ``residual_implicit_adjoint``: gradient of
         a scalar goal through ``A u = b`` or ``F(u, theta) = 0`` by one
         transpose solve (experimental); ``linear_implicit_tangent`` and
@@ -390,6 +394,13 @@ from uncertis.numerics.ode.fixed_step import (
     integrate_fixed_step,
     integrate_to_event,
 )
+from uncertis.numerics.ode.stiff import (
+    FoundEvent,
+    StiffEvent,
+    StiffSolution,
+    consistent_start,
+    integrate_stiff,
+)
 from uncertis.numerics.ode.taylor_series import (
     SectionCrossing,
     TaylorFlow,
@@ -654,4 +665,9 @@ __all__ = [
     "solve_linear_checked",
     "normal_gauss_rule",
     "uniform_gauss_rule",
+    "FoundEvent",
+    "StiffEvent",
+    "StiffSolution",
+    "consistent_start",
+    "integrate_stiff",
 ]

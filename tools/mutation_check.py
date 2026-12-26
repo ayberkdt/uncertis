@@ -18505,6 +18505,129 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="estimate_with_a_wrong_sign",
+        path="uncertis/numerics/ode/_radau.py",
+        old="        -1.0 / 3.0,\n",
+        new="        1.0 / 3.0,\n",
+        tests=("test_stiff_equations.MethodTests.test_coefficients",),
+        origin="negative control of ADR-0686",
+        meaning="The error of a step is estimated with a formula of the order zero.",
+    ),
+    Mutant(
+        name="allowed_estimate_as_given",
+        path="uncertis/numerics/ode/stiff.py",
+        old="        self.relative = 0.01 * relative ** (2.0 / 3.0)\n",
+        new="        self.relative = relative\n",
+        tests=("test_stiff_equations.MethodTests.test_reaction",),
+        origin="negative control of ADR-0686",
+        meaning="Three times as many evaluations as needed at small tolerances.",
+    ),
+    Mutant(
+        name="iteration_below_rounding",
+        path="uncertis/numerics/ode/_radau.py",
+        old="            calm = norm <= 0.03\n",
+        new="            calm = False\n",
+        tests=("test_stiff_equations.MethodTests.test_accuracy_near_rounding",),
+        origin="negative control of ADR-0686",
+        meaning=(
+            "Steps shrink to nothing when an unknown is near zero beside a large one."
+        ),
+    ),
+    Mutant(
+        name="complex_equation_with_the_conjugate",
+        path="uncertis/numerics/ode/_radau.py",
+        old="        pair.conjugate(),\n",
+        new="        pair,\n",
+        tests=("test_stiff_equations.MethodTests.test_a_fast_part_costs_nothing",),
+        origin="negative control of ADR-0686",
+        meaning="The iteration for the stages does not converge.",
+    ),
+    Mutant(
+        name="higher_index_accepted",
+        path="uncertis/numerics/ode/_implicit_system.py",
+        old=(
+            "        if factor.weakest < 1e-13:\n            raise "
+            "ValueError(message)\n"
+        ),
+        new="",
+        tests=("test_stiff_equations.ConstraintTests.test_nearly_higher_index",),
+        origin="negative control of ADR-0686",
+        meaning="A constraint that hardly determines its unknown is integrated.",
+    ),
+    Mutant(
+        name="wrong_start_accepted",
+        path="uncertis/numerics/ode/stiff.py",
+        old="            if not search and size > 1.0:\n",
+        new="            if False:\n",
+        tests=("test_stiff_equations.ConstraintTests.test_refusals",),
+        origin="negative control of ADR-0686",
+        meaning="Initial values are changed without a word.",
+    ),
+    Mutant(
+        name="slope_without_the_time",
+        path="uncertis/numerics/ode/stiff.py",
+        old="            right[place] = -line[0]\n",
+        new="            right[place] = 0.0\n",
+        tests=("test_stiff_equations.EventTests.test_event_of_a_constraint",),
+        origin="negative control of ADR-0687",
+        meaning="The slope with a constraint ignores that the constraint moves.",
+    ),
+    Mutant(
+        name="events_on_the_polynomial",
+        path="uncertis/numerics/ode/stiff.py",
+        old="            step, stages = self.refined(number, piece, part, here.rows)\n",
+        new=(
+            "            step = part * piece.step\n            stages = tuple(\n       "
+            "         tuple(v - y for v, y in zip(piece.at(c * part), piece.state, "
+            "strict=True))\n                for c in NODES\n            )\n"
+        ),
+        tests=("test_stiff_equations.EventTests.test_zeros_of_a_wave",),
+        origin="negative control of ADR-0687",
+        meaning="Times of events have the accuracy of the polynomial within a step.",
+    ),
+    Mutant(
+        name="jump_without_the_new_slope",
+        path="uncertis/numerics/ode/stiff.py",
+        old=(
+            "                line.append(moved + (row[0] - end) * shift + row[size + 1 "
+            "+ q])\n"
+        ),
+        new="                line.append(moved + row[0] * shift + row[size + 1 + q])\n",
+        tests=("test_stiff_equations.EventTests.test_ball",),
+        origin="negative control of ADR-0687",
+        meaning="Derivatives after a jump forget that the jump comes earlier or later.",
+    ),
+    Mutant(
+        name="derivatives_with_the_turned_matrix",
+        path="uncertis/numerics/ode/_radau.py",
+        old=(
+            "                    line[3 * place[s] + j] = _INVERSE[i][j] / step * "
+            "value\n"
+        ),
+        new=(
+            "                    line[3 * place[s] + j] = _INVERSE[j][i] / step * "
+            "value\n"
+        ),
+        tests=("test_stiff_equations.DerivativeTests.test_closed_form",),
+        origin="negative control of ADR-0687",
+        meaning="The derivatives belong to another method.",
+    ),
+    Mutant(
+        name="derivatives_off_the_constraint",
+        path="uncertis/numerics/ode/stiff.py",
+        old=(
+            "            columns.append([a + b for a, b in zip(column, change, "
+            "strict=True)])\n"
+        ),
+        new=(
+            "            columns.append([a + 0.0 * b for a, b in zip(column, change, "
+            "strict=True)])\n"
+        ),
+        tests=("test_stiff_equations.DerivativeTests.test_constraint",),
+        origin="negative control of ADR-0687",
+        meaning="Derivatives at the begin violate the constraints.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",
