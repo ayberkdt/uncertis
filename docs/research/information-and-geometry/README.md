@@ -130,4 +130,15 @@ enumeration, 30 or more digits with another library, or a different algorithm.
 | Constraints of index one | The same solution as the equivalent differential equation within 100 times the tolerance in four problems. A constraint of higher index is refused, not integrated |
 | Events and sensitivities | Event times within `1e-9`; derivatives with respect to parameters within `1e-5`, relative, of differences of the reference |
 
-The targets of the parts in step 7 are added here before their code is written.
+The targets of the parts in step 7 were added after step 6 and before their code:
+
+| Class of problem | Target |
+|---|---|
+| Counting of load cycles | The same cycles as a definition by nested loops, in rational numbers, for 1,000 random signals. The damage of a narrow-band load within four standard errors of its closed form |
+| Life curves from tests | Estimates with tests that were stopped early agree with a direct maximization within `1e-6`, relative, for 50 random data sets. In 2,000 simulations the design curve holds as often as it promises, within the 99 % interval |
+| Growth of cracks | The closed form of Paris within `1e-10`; four growth laws against 30 digits within `1e-8`; loads in blocks against a sum over single cycles within 0.1 % |
+| Inspections | The probability of failure between inspections within four standard errors of a simulation of 1,000,000 parts, in five cases |
+| Integer programs | The optimum of an enumeration in 300 random problems, with a proof by bounds. Problems without a solution are recognized in all of 50 cases |
+| Several goals | The dominated volume equals that of an inclusion and exclusion in rational numbers for 200 random sets. On four usual problems the volume is at least 99 % of that of the exact front |
+| Rough functions | The value `1e-9` in at least 19 of 20 runs for six usual functions of ten variables with one valley, with at most 1.3 times the evaluations of the program of the author of the method, in the median |
+| Hidden Markov chains | Probabilities, most probable paths and expected counts equal an enumeration of all paths within `1e-12` for 200 random models. The likelihood never falls during a fit. The bounds of the entropy rate contain a value from simulation and are closer than `1e-6` |
