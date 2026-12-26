@@ -1378,6 +1378,36 @@ limits can still be kept, a guard for any controller, and bounds of the least ti
 - Lab: none; numbers asserted in [`tests/test_regions_of_safety.py`](../tests/test_regions_of_safety.py)
 - Decision record: [ADR-0670](adr/ADR-0670-regions-that-a-controller-can-keep.md)
 
+### A26 — Limits of links and descriptions
+
+[How Much Can a Link Carry, and How Little Describes a Value?](foundations/information-limits.md):
+the capacity of a link and the least information for a given error with a proof, bins from the
+data, and the memory of a sequence.
+
+- Requires: P10
+- Lab: none; numbers asserted in
+  [`tests/test_information_channels.py`](../tests/test_information_channels.py) and
+  [`tests/test_information_descriptions.py`](../tests/test_information_descriptions.py)
+- Decision record: [ADR-0674](adr/ADR-0674-limits-of-links-and-descriptions.md)
+
+### A27 — What several readings say together
+
+[What Do Several Readings Say Together?](foundations/shared-information.md): shared, unique and
+joint information, estimates under a condition, limits of every test, and nearest laws.
+
+- Requires: P10, S3
+- Lab: none; numbers asserted in [`tests/test_information_dependence.py`](../tests/test_information_dependence.py)
+- Decision record: [ADR-0675](adr/ADR-0675-information-of-several-variables.md)
+
+### A28 — Designs with products of powers
+
+[The Best Design When Costs Are Products of Powers](foundations/geometric-programs.md): designs that
+are the best everywhere, the cost of every limit, and requirements that contradict each other.
+
+- Requires: M4
+- Lab: none; numbers asserted in [`tests/test_geometric_programs.py`](../tests/test_geometric_programs.py)
+- Decision record: [ADR-0676](adr/ADR-0676-geometric-programs.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

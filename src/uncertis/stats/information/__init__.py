@@ -20,6 +20,19 @@
   the Monte Carlo sliced Wasserstein distance between point clouds.
 * :mod:`.unbalanced` — unbalanced entropic transport with KL-relaxed
   marginals.
+* :mod:`.channels` — capacity of finite channels with proved bounds, codes of
+  finite length, the best levels for two hypotheses.
+* :mod:`.rate_distortion` — the least information for a given error, with proved
+  bounds, and descriptions that keep what matters.
+* :mod:`.description_length` — normalized maximum likelihood for counts and the
+  histogram with the shortest description.
+* :mod:`.context_trees` — how far back a sequence of symbols remembers.
+* :mod:`.dependence` — information of many variables; shared, unique and joint
+  information about a target.
+* :mod:`.conditional` — conditional information and transfer entropy from samples,
+  entropy from counts.
+* :mod:`.limits` — errors that no test and no estimator can avoid.
+* :mod:`.projection` — the nearest law with given means or sums.
 
 Entropies, KL and Renyi divergences take ``unit="nats"`` (natural
 logarithm) or ``unit="bits"``; transport costs are in the units of the cost
@@ -42,6 +55,13 @@ Main entry points:
         different mass with KL-relaxed marginals.
     ``fisher_information``: closed-form Fisher information of a supported
         law.
+    ``channel_capacity``, ``rate_distortion``: how much a channel can carry, and
+        how much a description needs.
+    ``shortest_histogram``, ``fit_context_trees``: bins and memory from the data.
+    ``finite_information``, ``information_parts``: several variables.
+    ``conditional_information``, ``transfer_entropy``: estimates from samples.
+    ``observations_needed``, ``two_point_bound``: what no method can do better.
+    ``information_projection``, ``fit_margins``: the nearest law with conditions.
 
 Assumptions:
     PMFs are finite and sum to one within ``1e-9``; joint tables index
@@ -67,7 +87,8 @@ Common pitfalls:
       ``b``; its entropy is taken relative to ``a b'``, so objective values
       are not comparable with a counting-measure convention.
 
-Guide: docs/foundations/information-theory.md
+Guide: docs/foundations/information-theory.md,
+docs/foundations/information-limits.md, docs/foundations/shared-information.md
 
 References:
     [REF-COVER-THOMAS-2006], [REF-KOZACHENKO-LEONENKO-1987],
@@ -77,6 +98,43 @@ References:
 """
 
 from uncertis.stats.information._units import UNITS, InformationUnit
+from uncertis.stats.information.channels import (
+    ChannelCapacity,
+    CodeSize,
+    PowerAllocation,
+    Quantizer,
+    best_quantizer,
+    channel_capacity,
+    code_error_bound,
+    vector_channel_capacity,
+    water_filling,
+)
+from uncertis.stats.information.conditional import (
+    CountEntropy,
+    IndependenceTest,
+    conditional_independence_test,
+    conditional_information,
+    count_entropy,
+    transfer_entropy,
+)
+from uncertis.stats.information.context_trees import (
+    ContextTrees,
+    fit_context_trees,
+)
+from uncertis.stats.information.dependence import (
+    InformationParts,
+    JointInformation,
+    finite_information,
+    information_parts,
+    normal_information,
+)
+from uncertis.stats.information.description_length import (
+    ShortestHistogram,
+    description_length,
+    multinomial_regret,
+    parametric_complexity,
+    shortest_histogram,
+)
 from uncertis.stats.information.differential import (
     beta_entropy,
     differential_entropy,
@@ -138,6 +196,31 @@ from uncertis.stats.information.geometry import (
     numerical_fisher_information,
     poisson_fisher_information,
 )
+from uncertis.stats.information.limits import (
+    ErrorLimits,
+    EstimateBound,
+    chernoff_information,
+    fano_bound,
+    interval_risk_bound,
+    observations_needed,
+    test_error_limits,
+    two_point_bound,
+)
+from uncertis.stats.information.projection import (
+    FittedTable,
+    Projection,
+    fit_margins,
+    information_projection,
+)
+from uncertis.stats.information.rate_distortion import (
+    Bottleneck,
+    RateDistortion,
+    ReverseWaterFilling,
+    information_bottleneck,
+    rate_distortion,
+    reverse_water_filling,
+    squared_error_rate,
+)
 from uncertis.stats.information.sliced import (
     SlicedWassersteinResult,
     empirical_wasserstein_1d,
@@ -171,10 +254,27 @@ from uncertis.stats.information.wasserstein import (
 )
 
 __all__ = [
+    "Bottleneck",
+    "ChannelCapacity",
+    "CodeSize",
+    "ContextTrees",
+    "CountEntropy",
+    "ErrorLimits",
+    "EstimateBound",
+    "FittedTable",
     "GaussianBarycenter",
+    "IndependenceTest",
+    "InformationParts",
     "InformationUnit",
+    "JointInformation",
     "OptimalityCertificate",
+    "PowerAllocation",
+    "Projection",
     "QuantileBarycenter",
+    "Quantizer",
+    "RateDistortion",
+    "ReverseWaterFilling",
+    "ShortestHistogram",
     "SinkhornResult",
     "SlicedWassersteinResult",
     "TransportPlan",
@@ -183,6 +283,7 @@ __all__ = [
     "alpha_divergence",
     "alpha_divergence_gaussian",
     "bernoulli_fisher_information",
+    "best_quantizer",
     "beta_entropy",
     "beta_fisher_information",
     "bhattacharyya_coefficient",
@@ -191,8 +292,15 @@ __all__ = [
     "binomial_fisher_information",
     "bures_distance",
     "categorical_fisher_information",
+    "channel_capacity",
+    "chernoff_information",
+    "code_error_bound",
     "conditional_entropy",
+    "conditional_independence_test",
+    "conditional_information",
+    "count_entropy",
     "cross_entropy",
+    "description_length",
     "differential_entropy",
     "discrete_wasserstein",
     "empirical_wasserstein_1d",
@@ -200,6 +308,8 @@ __all__ = [
     "exact_transport",
     "exponential_entropy",
     "exponential_fisher_information",
+    "fano_bound",
+    "finite_information",
     "fisher_information",
     "fisher_rao_bernoulli",
     "fisher_rao_binomial",
@@ -208,6 +318,8 @@ __all__ = [
     "fisher_rao_normal",
     "fisher_rao_normal_mean",
     "fisher_rao_poisson",
+    "fit_context_trees",
+    "fit_margins",
     "gamma_entropy",
     "gamma_fisher_information",
     "gaussian_barycenter",
@@ -215,6 +327,10 @@ __all__ = [
     "gev_entropy",
     "hellinger_distance",
     "hellinger_distance_gaussian",
+    "information_bottleneck",
+    "information_parts",
+    "information_projection",
+    "interval_risk_bound",
     "jensen_shannon_divergence",
     "joint_entropy",
     "kl_divergence",
@@ -224,27 +340,40 @@ __all__ = [
     "ksg_mutual_information",
     "lognormal_entropy",
     "marginals",
+    "multinomial_regret",
     "multivariate_normal_entropy",
     "multivariate_normal_mean_fisher_information",
     "mutual_information",
     "normal_entropy",
     "normal_fisher_information",
+    "normal_information",
     "normal_wasserstein",
     "numerical_fisher_information",
+    "observations_needed",
+    "parametric_complexity",
     "poisson_fisher_information",
     "power_cost_matrix",
     "quantile_barycenter",
     "quantile_wasserstein",
+    "rate_distortion",
     "renyi_divergence",
     "renyi_divergence_gaussian",
+    "reverse_water_filling",
+    "shortest_histogram",
     "sinkhorn",
     "sinkhorn_divergence",
     "sliced_wasserstein",
+    "squared_error_rate",
     "squared_euclidean_cost_matrix",
+    "test_error_limits",
     "total_variation_distance",
     "total_variation_gaussian_shared_covariance",
     "total_variation_normal",
+    "transfer_entropy",
     "transport_certificate",
+    "two_point_bound",
     "unbalanced_sinkhorn",
     "uniform_entropy",
+    "vector_channel_capacity",
+    "water_filling",
 ]

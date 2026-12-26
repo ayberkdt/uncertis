@@ -28,6 +28,9 @@ Main entry points:
         (experimental): linear, second-order cone and semidefinite programs
         with certificates of infeasibility. Global polynomial optimization
         with exact proofs is in ``uncertis.numerics.optimize.polynomial``.
+    ``minimize_posynomial``, ``positive_variables`` (experimental): designs whose
+        costs and limits are sums of products of powers, with a bound that shows
+        that no better design exists.
 
 Assumptions:
     The minimizers find a local minimum near the start; nothing certifies a
@@ -160,6 +163,15 @@ from uncertis.numerics.optimize.convex.equality_qp import (
     KKTResidual,
     kkt_residual,
     solve_equality_qp,
+)
+from uncertis.numerics.optimize.convex.geometric import (
+    GeometricSolution,
+    OptimalDesign,
+    Posynomial,
+    PosynomialLimit,
+    minimize_posynomial,
+    positive_variables,
+    solve_geometric,
 )
 from uncertis.numerics.optimize.convex.inequality_qp import (
     ConvexQPResult,
@@ -495,4 +507,11 @@ __all__ = [
     "solve_conic",
     "solve_linear_program",
     "solve_semidefinite_program",
+    "GeometricSolution",
+    "OptimalDesign",
+    "Posynomial",
+    "PosynomialLimit",
+    "minimize_posynomial",
+    "positive_variables",
+    "solve_geometric",
 ]

@@ -1148,6 +1148,21 @@
       "title": "Sensitivity Measures, ANOVA-like Techniques and the Use of Bootstrap",
       "year": 1997
     },
+    "REF-ARIMOTO-1972": {
+      "authors": "Suguru Arimoto",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12208,
+      "identifiers": {
+        "doi": "10.1109/TIT.1972.1054753"
+      },
+      "kind": "article",
+      "title": "An algorithm for computing the capacity of arbitrary discrete memoryless channels",
+      "year": 1972
+    },
     "REF-ARISTOFF-BANGERTH-2023": {
       "authors": "David Aristoff and Wolfgang Bangerth",
       "bibliographic_check": {
@@ -2335,6 +2350,21 @@
       "title": "Fundamentals of Heat and Mass Transfer",
       "year": 2011
     },
+    "REF-BERTSCHINGER-ETAL-2014": {
+      "authors": "Nils Bertschinger, Johannes Rauh, Eckehard Olbrich, Jürgen Jost, and Nihat Ay",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12214,
+      "identifiers": {
+        "doi": "10.3390/e16042161"
+      },
+      "kind": "article",
+      "title": "Quantifying Unique Information",
+      "year": 2014
+    },
     "REF-BERTSEKAS-1982": {
       "authors": "Dimitri P. Bertsekas",
       "bibliographic_check": {
@@ -2762,6 +2792,21 @@
       "kind": "article",
       "title": "Chance-Constrained Optimal Path Planning With Obstacles",
       "year": 2011
+    },
+    "REF-BLAHUT-1972": {
+      "authors": "Richard E. Blahut",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12220,
+      "identifiers": {
+        "doi": "10.1109/TIT.1972.1054855"
+      },
+      "kind": "article",
+      "title": "Computation of channel capacity and rate-distortion functions",
+      "year": 1972
     },
     "REF-BLAKELY-1995": {
       "authors": "Richard J. Blakely",
@@ -3262,6 +3307,21 @@
       "kind": "article",
       "title": "A bisection method for computing the H-infinity norm of a transfer matrix and related problems",
       "year": 1989
+    },
+    "REF-BOYD-ETAL-2007": {
+      "authors": "Stephen Boyd, Seung-Jean Kim, Lieven Vandenberghe, and Arash Hassibi",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12226,
+      "identifiers": {
+        "doi": "10.1007/s11081-007-9001-7"
+      },
+      "kind": "article",
+      "title": "A tutorial on geometric programming",
+      "year": 2007
     },
     "REF-BOYD-ETAL-2011": {
       "authors": "Stephen Boyd, Neal Parikh, Eric Chu, Borja Peleato, and Jonathan Eckstein",
@@ -4778,6 +4838,21 @@
       "title": "General formula for lower bound of the first eigenvalue on Riemannian manifolds",
       "year": 1997
     },
+    "REF-CHERNOFF-1952": {
+      "authors": "Herman Chernoff",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12232,
+      "identifiers": {
+        "doi": "10.1214/aoms/1177729330"
+      },
+      "kind": "article",
+      "title": "A Measure of Asymptotic Efficiency for Tests of a Hypothesis Based on the sum of Observations",
+      "year": 1952
+    },
     "REF-CHERNOZHUKOV-ET-AL-2018": {
       "authors": "Victor Chernozhukov, Denis Chetverikov, Mert Demirer, Esther Duflo, Christian Hansen, Whitney Newey, and James Robins",
       "bibliographic_check": {
@@ -4832,6 +4907,21 @@
       "kind": "book",
       "title": "The Inverse Gaussian Distribution: Theory, Methodology, and Applications",
       "year": 1989
+    },
+    "REF-CHIANG-BOYD-2004": {
+      "authors": "Mung Chiang and Stephen Boyd",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12238,
+      "identifiers": {
+        "doi": "10.1109/TIT.2003.822581"
+      },
+      "kind": "article",
+      "title": "Geometric Programming Duals of Channel Capacity and Rate Distortion",
+      "year": 2004
     },
     "REF-CHIB-1996": {
       "authors": "Siddhartha Chib",
@@ -5931,6 +6021,36 @@
       "kind": "article",
       "title": "Reliability Analysis for Complex, Repairable Systems",
       "year": 1974
+    },
+    "REF-CSISZAR-1974": {
+      "authors": "Imre Csiszár",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12244,
+      "identifiers": {
+        "doi": "10.1109/TIT.1974.1055146"
+      },
+      "kind": "article",
+      "title": "On the computation of rate-distortion functions (Corresp.)",
+      "year": 1974
+    },
+    "REF-CSISZAR-1975": {
+      "authors": "Imre Csiszár",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12250,
+      "identifiers": {
+        "doi": "10.1214/aop/1176996454"
+      },
+      "kind": "article",
+      "title": "I-Divergence Geometry of Probability Distributions and Minimization Problems",
+      "year": 1975
     },
     "REF-CSORGO-FARAWAY-1996": {
       "authors": "Sandor Csorgo and Julian J. Faraway",
@@ -7174,6 +7294,21 @@
       "kind": "article",
       "title": "One-Sided Inference about Functionals of a Density",
       "year": 1988
+    },
+    "REF-DONOHO-LIU-1991": {
+      "authors": "David L. Donoho and Richard C. Liu",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12256,
+      "identifiers": {
+        "doi": "10.1214/aos/1176348114"
+      },
+      "kind": "article",
+      "title": "Geometrizing Rates of Convergence, II",
+      "year": 1991
     },
     "REF-DORFLER-1996": {
       "authors": "Willy Dörfler",
@@ -8735,6 +8870,21 @@
       "title": "On the optimal value of the spectral abscissa for a system of linear oscillators",
       "year": 1999
     },
+    "REF-FRENZEL-POMPE-2007": {
+      "authors": "Stefan Frenzel and Bernd Pompe",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12262,
+      "identifiers": {
+        "doi": "10.1103/PhysRevLett.99.204101"
+      },
+      "kind": "article",
+      "title": "Partial Mutual Information for Coupling Analysis of Multivariate Time Series",
+      "year": 2007
+    },
     "REF-FRIEDMAN-1937": {
       "authors": "Milton Friedman",
       "bibliographic_check": {
@@ -8907,6 +9057,21 @@
       "kind": "article",
       "title": "An Elementary Approach to Rigorous Approximation of Invariant Measures",
       "year": 2014
+    },
+    "REF-GALLAGER-1965": {
+      "authors": "Robert G. Gallager",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12268,
+      "identifiers": {
+        "doi": "10.1109/TIT.1965.1053730"
+      },
+      "kind": "article",
+      "title": "A simple derivation of the coding theorem and some applications",
+      "year": 1965
     },
     "REF-GAMBOA-ETAL-2022": {
       "authors": "Fabrice Gamboa, Pierre Gremaud, Thierry Klein and Agnès Lagnoux",
@@ -9501,6 +9666,21 @@
       "sha256": "72b7f87261f0f18b92563b76000710ea890bbdb516b1296d2bf636dc0e4ba136",
       "title": "Multilevel Monte Carlo Methods",
       "year": 2015
+    },
+    "REF-GILL-LEVIT-1995": {
+      "authors": "Richard D. Gill and Boris Y. Levit",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12274,
+      "identifiers": {
+        "doi": "10.2307/3318681"
+      },
+      "kind": "article",
+      "title": "Applications of the van Trees Inequality: A Bayesian Cramér-Rao Bound",
+      "year": 1995
     },
     "REF-GILLESPIE-1996": {
       "authors": "Daniel T. Gillespie",
@@ -14683,6 +14863,51 @@
       "title": "Foundations of the Theory of Probability",
       "year": 1956
     },
+    "REF-KONTKANEN-MYLLYMAKI-2007": {
+      "authors": "Petri Kontkanen and Petri Myllymäki",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12280,
+      "identifiers": {
+        "doi": "10.1016/j.ipl.2007.04.003"
+      },
+      "kind": "article",
+      "title": "A linear-time algorithm for computing the multinomial stochastic complexity",
+      "year": 2007
+    },
+    "REF-KONTKANEN-MYLLYMAKI-2007B": {
+      "authors": "Petri Kontkanen and Petri Myllymäki",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "proceedings.mlr.press",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12286,
+      "identifiers": {
+        "url": "https://proceedings.mlr.press/v2/kontkanen07a.html"
+      },
+      "kind": "article",
+      "title": "MDL Histogram Density Estimation",
+      "year": 2007
+    },
+    "REF-KONTOYIANNIS-ETAL-2022": {
+      "authors": "Ioannis Kontoyiannis, Lambros Mertzanis, Athina Panotopoulou, Ioannis Papageorgiou, and Maria Skoularidou",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12293,
+      "identifiers": {
+        "doi": "10.1111/rssb.12511"
+      },
+      "kind": "article",
+      "title": "Bayesian Context Trees: Modelling and Exact Inference for Discrete Time Series",
+      "year": 2022
+    },
     "REF-KOON-ETAL-2000": {
       "authors": "Wang Sang Koon, Martin W. Lo, Jerrold E. Marsden, and Shane D. Ross",
       "bibliographic_check": {
@@ -14951,6 +15176,21 @@
       "title": "Low-Rank Tensor Krylov Subspace Methods for Parametrized Linear Systems",
       "year": 2011
     },
+    "REF-KRICHEVSKY-TROFIMOV-1981": {
+      "authors": "R. Krichevsky and V. Trofimov",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12300,
+      "identifiers": {
+        "doi": "10.1109/TIT.1981.1056331"
+      },
+      "kind": "article",
+      "title": "The performance of universal encoding",
+      "year": 1981
+    },
     "REF-KRIPPENDORFF-2018": {
       "authors": "K. Krippendorff",
       "bibliographic_check": {
@@ -15098,6 +15338,21 @@
       "sha256": "f6b2437e57bf561f5c27b80fcba12dc7be5620c62c2698afcb91329e72bda118",
       "title": "Numerical Cubature Using Error-Correcting Codes",
       "year": 2006
+    },
+    "REF-KURKOSKI-YAGI-2014": {
+      "authors": "Brian M. Kurkoski and Hideki Yagi",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12306,
+      "identifiers": {
+        "doi": "10.1109/TIT.2014.2327016"
+      },
+      "kind": "article",
+      "title": "Quantization of Binary-Input Discrete Memoryless Channels",
+      "year": 2014
     },
     "REF-KUROWICKA-COOKE-2006": {
       "authors": "Dorota Kurowicka and Roger Cooke",
@@ -20188,6 +20443,21 @@
       "title": "Statistical Aspects of Wasserstein Distances",
       "year": 2019
     },
+    "REF-PANINSKI-2003": {
+      "authors": "Liam Paninski",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12312,
+      "identifiers": {
+        "doi": "10.1162/089976603321780272"
+      },
+      "kind": "article",
+      "title": "Estimation of Entropy and Mutual Information",
+      "year": 2003
+    },
     "REF-PAPACHRISTODOULOU-PRAJNA-2002": {
       "authors": "A. Papachristodoulou and S. Prajna",
       "bibliographic_check": {
@@ -21106,6 +21376,21 @@
       "open_access": "closed",
       "title": "Acceleration of Stochastic Approximation by Averaging",
       "year": 1992
+    },
+    "REF-POLYANSKIY-POOR-VERDU-2010": {
+      "authors": "Yury Polyanskiy, H. Vincent Poor, and Sergio Verdú",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12318,
+      "identifiers": {
+        "doi": "10.1109/TIT.2010.2043769"
+      },
+      "kind": "article",
+      "title": "Channel Coding Rate in the Finite Blocklength Regime",
+      "year": 2010
     },
     "REF-POSSOLO-2015": {
       "authors": "A. Possolo",
@@ -22321,6 +22606,21 @@
       "title": "The Fokker-Planck Equation: Methods of Solution and Applications",
       "year": 1996
     },
+    "REF-RISSANEN-1996": {
+      "authors": "Jorma J. Rissanen",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12324,
+      "identifiers": {
+        "doi": "10.1109/18.481776"
+      },
+      "kind": "article",
+      "title": "Fisher information and stochastic complexity",
+      "year": 1996
+    },
     "REF-ROACHE-1998": {
       "authors": "Patrick J. Roache",
       "bibliographic_check": {
@@ -22556,6 +22856,21 @@
       "retrieved_at": "2026-12-20",
       "sha256": "e9483113d0563a6b274810c2ab70face7e876e06d4e7687b58d74ff07bdc9ee1",
       "title": "Conformalized Quantile Regression",
+      "year": 2019
+    },
+    "REF-ROSAS-ETAL-2019": {
+      "authors": "Fernando E. Rosas, Pedro A. M. Mediano, Michael Gastpar, and Henrik J. Jensen",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12330,
+      "identifiers": {
+        "doi": "10.1103/PhysRevE.100.032305"
+      },
+      "kind": "article",
+      "title": "Quantifying high-order interdependencies via multivariate extensions of the mutual information",
       "year": 2019
     },
     "REF-ROSEN-ETAL-2019": {
@@ -22971,6 +23286,21 @@
       "kind": "article",
       "title": "Verification methods: Rigorous results using floating-point arithmetic",
       "year": 2010
+    },
+    "REF-RUNGE-2017": {
+      "authors": "Jakob Runge",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "export.arxiv.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12337,
+      "identifiers": {
+        "arxiv": "1709.01447"
+      },
+      "kind": "article",
+      "title": "Conditional independence testing based on a nearest-neighbor estimator of conditional mutual information",
+      "year": 2017
     },
     "REF-RUNKLE-1987": {
       "authors": "David E. Runkle",
@@ -23658,6 +23988,21 @@
       "title": "Polynomial-Chaos-Based Kriging",
       "year": 2015
     },
+    "REF-SCHREIBER-2000": {
+      "authors": "Thomas Schreiber",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12343,
+      "identifiers": {
+        "doi": "10.1103/PhysRevLett.85.461"
+      },
+      "kind": "article",
+      "title": "Measuring Information Transfer",
+      "year": 2000
+    },
     "REF-SCHUIRMANN-1987": {
       "authors": "Donald J. Schuirmann",
       "bibliographic_check": {
@@ -23685,6 +24030,21 @@
       "open_access": "green",
       "title": "A Comparison of the Two One-Sided Tests Procedure and the Power Approach for Assessing the Equivalence of Average Bioavailability",
       "year": 1987
+    },
+    "REF-SCHURMANN-2015": {
+      "authors": "Thomas Schürmann",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12349,
+      "identifiers": {
+        "doi": "10.1162/NECO_a_00775"
+      },
+      "kind": "article",
+      "title": "A Note on Entropy Estimation",
+      "year": 2015
     },
     "REF-SCHWARZ-1978": {
       "authors": "Gideon Schwarz",
@@ -25720,6 +26080,21 @@
       "title": "On the Solution of Ill-Posed Problems and the Method of Regularization",
       "year": 1963
     },
+    "REF-TISHBY-PEREIRA-BIALEK-2000": {
+      "authors": "Naftali Tishby, Fernando C. Pereira, and William Bialek",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "export.arxiv.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12354,
+      "identifiers": {
+        "arxiv": "physics/0004057"
+      },
+      "kind": "article",
+      "title": "The information bottleneck method",
+      "year": 2000
+    },
     "REF-TISSOT-PRIEUR-2012": {
       "authors": "Jean-Yves Tissot and Clementine Prieur",
       "bibliographic_check": {
@@ -27034,6 +27409,21 @@
       "title": "Universal inference",
       "year": 2020
     },
+    "REF-WATANABE-1960": {
+      "authors": "Satosi Watanabe",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12360,
+      "identifiers": {
+        "doi": "10.1147/rd.41.0066"
+      },
+      "kind": "article",
+      "title": "Information Theoretical Analysis of Multivariate Correlation",
+      "year": 1960
+    },
     "REF-WAUDBY-SMITH-RAMDAS-2024": {
       "authors": "Ian Waudby-Smith and Aaditya Ramdas",
       "bibliographic_check": {
@@ -27483,6 +27873,21 @@
       "open_access": "hybrid",
       "title": "Statistical Prediction with Special Reference to the Problem of Tolerance Limits",
       "year": 1942
+    },
+    "REF-WILLEMS-SHTARKOV-TJALKENS-1995": {
+      "authors": "Frans M. J. Willems, Yuri M. Shtarkov, and Tjalling J. Tjalkens",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12366,
+      "identifiers": {
+        "doi": "10.1109/18.382012"
+      },
+      "kind": "article",
+      "title": "The context-tree weighting method: basic properties",
+      "year": 1995
     },
     "REF-WILLIAMS-1992": {
       "authors": "Terry M. Williams",
@@ -28041,6 +28446,21 @@
       "sha256": "130735ea53195286729b771ec11caf8a9a63e8e53a6b3005fae25657b1613676",
       "title": "Nearly Unbiased Variable Selection under Minimax Concave Penalty",
       "year": 2010
+    },
+    "REF-ZHANG-2012": {
+      "authors": "Zhiyi Zhang",
+      "bibliographic_check": {
+        "checked_at": "2026-12-26",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12372,
+      "identifiers": {
+        "doi": "10.1162/NECO_a_00266"
+      },
+      "kind": "article",
+      "title": "Entropy Estimation in Turing's Perspective",
+      "year": 2012
     },
     "REF-ZHANG-DERKIUREGHIAN-1995": {
       "authors": "Yan Zhang and Armen Der Kiureghian",

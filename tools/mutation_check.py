@@ -17884,6 +17884,164 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="An infinite smallest singular value gives an error bound of zero.",
     ),
     Mutant(
+        name="capacity_ignores_the_budget",
+        path="uncertis/stats/information/channels.py",
+        old=(
+            "                distance = distance + (Interval(self.budget) - "
+            "self.costs[x]) * price\n"
+        ),
+        new=(
+            "                distance = distance + (Interval(self.budget) - "
+            "self.costs[x]) * 0.0\n"
+        ),
+        tests=("test_information_channels.CapacityTests.test_costs",),
+        origin="negative control of ADR-0674",
+        meaning="The upper bound of the capacity forgets the price of the budget.",
+    ),
+    Mutant(
+        name="code_limit_without_doubt",
+        path="uncertis/stats/information/channels.py",
+        old=(
+            "        limit = (n * self.upper / factor * (1.0 + 1e-15) + doubt) / (1.0 "
+            "- error)\n"
+        ),
+        new="        limit = n * self.upper / factor * (1.0 - error)\n",
+        tests=(
+            "test_information_channels.CodeTests.test_more_messages_than_the_channel_can_tell_apart",
+        ),
+        origin="negative control of ADR-0674",
+        meaning="The largest size of a code is smaller than a size that is reached.",
+    ),
+    Mutant(
+        name="histogram_without_price_of_edges",
+        path="uncertis/stats/information/description_length.py",
+        old=(
+            "            + math.lgamma(size)\n            - math.lgamma(k + 1.0)\n     "
+            "       - math.lgamma(size - k)\n"
+        ),
+        new="",
+        tests=(
+            "test_information_descriptions.DescriptionLengthTests.test_histogram_by_exhaustive_search",
+        ),
+        origin="negative control of ADR-0674",
+        meaning="The choice of the edges of a histogram costs nothing.",
+    ),
+    Mutant(
+        name="context_tree_counts_forward",
+        path="uncertis/stats/information/context_trees.py",
+        old="        past = tuple(data[t - 1 - i] for i in range(longest))\n",
+        new="        past = tuple(data[t - longest + i] for i in range(longest))\n",
+        tests=(
+            "test_information_descriptions.ContextTreeTests.test_sum_over_all_trees",
+        ),
+        origin="negative control of ADR-0674",
+        meaning="The oldest symbol of a context stands first.",
+    ),
+    Mutant(
+        name="evidence_against_the_wrong_law",
+        path="uncertis/stats/information/context_trees.py",
+        old="    alone = math.fsum(c * math.log(c / total) for c in root if c)\n",
+        new="    alone = math.fsum(c * math.log(1.0 / size) for c in root if c)\n",
+        tests=(
+            "test_information_descriptions.ContextTreeTests.test_evidence_without_memory",
+        ),
+        origin="negative control of ADR-0674",
+        meaning="Independent symbols with unequal shares give evidence for a memory.",
+    ),
+    Mutant(
+        name="rare_pairs_have_no_price",
+        path="uncertis/stats/information/dependence.py",
+        old="                    prices[kind, s, x] = math.log(_RARE) - max(other)\n",
+        new="                    prices[kind, s, x] = 0.0\n",
+        tests=(
+            "test_information_dependence.InformationPartsTests.test_very_rare_states",
+        ),
+        origin="negative control of ADR-0675",
+        meaning="A pair that the optimization leaves out spoils the lower bound.",
+    ),
+    Mutant(
+        name="repaired_law_is_not_repaired",
+        path="uncertis/stats/information/dependence.py",
+        old=(
+            "        repaired = _repaired(\n            list(rows.values()), "
+            "list(columns.values()), table_of_target\n        )\n"
+        ),
+        new="        repaired = table_of_target\n",
+        tests=("test_information_dependence.InformationPartsTests.test_random_tables",),
+        origin="negative control of ADR-0675",
+        meaning="The upper bound is computed for a law with other pairs.",
+    ),
+    Mutant(
+        name="neighbour_count_includes_the_edge",
+        path="uncertis/stats/information/conditional.py",
+        old="            within = radius.__gt__\n",
+        new="            within = radius.__ge__\n",
+        tests=(
+            "test_information_dependence.SampleTests.test_same_as_the_estimate_for_two",
+        ),
+        origin="negative control of ADR-0675",
+        meaning="The point at the radius counts as a neighbour in one part.",
+    ),
+    Mutant(
+        name="exchange_ignores_the_condition",
+        path="uncertis/stats/information/conditional.py",
+        old="        if near is not None:\n",
+        new="        if near is None:\n",
+        tests=("test_information_dependence.SampleTests.test_common_cause",),
+        origin="negative control of ADR-0675",
+        meaning="Values are exchanged between points with different conditions.",
+    ),
+    Mutant(
+        name="count_entropy_without_bias",
+        path="uncertis/stats/information/conditional.py",
+        old=(
+            "        min(simple + swing + math.log1p((possible - 1) / size), top) * "
+            "factor,\n"
+        ),
+        new="        min(simple, top) * factor,\n",
+        tests=("test_information_dependence.SampleTests.test_limits_from_counts",),
+        origin="negative control of ADR-0675",
+        meaning="The upper limit of an entropy is the entropy of the shares.",
+    ),
+    Mutant(
+        name="test_error_without_observations",
+        path="uncertis/stats/information/limits.py",
+        old="    both = first * second * min(overlap, 1.0) ** (2 * size)\n",
+        new="    both = first * second * min(overlap, 1.0) ** size\n",
+        tests=("test_information_dependence.LimitTests.test_exact_errors",),
+        origin="negative control of ADR-0675",
+        meaning="The lower limit of the error falls half as fast as it should.",
+    ),
+    Mutant(
+        name="contradiction_is_not_checked",
+        path="uncertis/stats/information/projection.py",
+        old="            if edge < -1e-12 * size * len(columns):\n",
+        new="            if edge < math.inf:\n",
+        tests=("test_information_dependence.ProjectionTests.test_random_conditions",),
+        origin="negative control of ADR-0675",
+        meaning="Any condition that is not met at once counts as impossible.",
+    ),
+    Mutant(
+        name="contradiction_without_a_proof",
+        path="uncertis/numerics/optimize/convex/geometric.py",
+        old="                proved = found.value - found.gap > doubt\n",
+        new="                proved = True\n",
+        tests=(
+            "test_geometric_programs.SolverTests.test_an_interrupted_search_proves_nothing",
+        ),
+        origin="negative control of ADR-0676",
+        meaning="A search that did not finish reports a contradiction.",
+    ),
+    Mutant(
+        name="sensitivity_of_the_wrong_limit",
+        path="uncertis/numerics/optimize/convex/geometric.py",
+        old="            kinds.append((\"limit\", len(sums)))\n",
+        new="            kinds.append((\"limit\", len(sums) - 1))\n",
+        tests=("test_geometric_programs.DesignTests.test_box",),
+        origin="negative control of ADR-0676",
+        meaning="The sensitivity of a limit belongs to its neighbour.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

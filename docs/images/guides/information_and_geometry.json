@@ -1,0 +1,35 @@
+{
+  "bins-from-the-data": {
+    "guide": "information-limits",
+    "alt": "Density of delays: a histogram with bins of different widths follows a narrow peak and a long tail, while bins of equal width flatten the peak",
+    "facts": {
+      "bins": "11",
+      "narrow": "0.05",
+      "height": "3.0",
+      "true": "3.3",
+      "flat": "0.3"
+    },
+    "audit": "skipped"
+  },
+  "error-of-the-best-test": {
+    "guide": "shared-information",
+    "alt": "Error of the best test against the number of tested parts: the exact curve falls between a lower and an upper bound",
+    "facts": {
+      "need": "954",
+      "first": "1,546",
+      "enough": "2,636"
+    },
+    "audit": "skipped"
+  },
+  "mass-of-a-bracket": {
+    "guide": "geometric-programs",
+    "alt": "Mass of the lightest bracket against the allowed bending: a falling line that becomes flat where the strength decides",
+    "facts": {
+      "one": "3.10",
+      "two": "2.20",
+      "point": "1.99",
+      "flat": "2.20"
+    },
+    "audit": "skipped"
+  }
+}

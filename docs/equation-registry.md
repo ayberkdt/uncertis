@@ -48013,3 +48013,273 @@ The interval has pieces of one length `L`. On the first one `x` is a polynomial 
 - Meaning: an ordinary linear system, so its smaller models, its noise and its feedback need no new theory. The relative error `e` of the memory changes a closed loop with the gain `L` by at most `e |L|/(|1 + L| - e |L|)`.
 - Code: `dynamics.reduction.with_memory`.
 - Source: section 43 of `docs/research/groups-and-operators/derivations.md`.
+
+### EQ-INFO-CAP-001 — Bounds of the capacity of a channel
+
+`C = max_p I(p, W)` with `I(p, W) = sum_x p(x) D(W_x || pW)`. For every law `p` and every law `q` of the outputs `I(p, W) <= C <= max_x D(W_x || q)`. With costs `c(x)` and a budget `B`, `C(B) = max {I(p, W): sum_x p(x) c(x) <= B} <= max_x [D(W_x || q) + s (B - c(x))]` for every price `s >= 0`.
+
+- Domain: finitely many inputs and outputs; uses that do not influence each other; `B` at least the smallest cost.
+- Meaning: the largest information that one use of the channel can carry. Both sides are evaluated with outward rounding, so they hold however well the solver has worked. The best price is the slope of `C(B)`.
+- Code: `stats.information.channel_capacity`, `stats.information.ChannelCapacity`.
+- Source: [REF-BLAHUT-1972], [REF-ARIMOTO-1972]; section 1 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-CAP-002 — Codes of finite length
+
+For `M` equally likely messages in `n` uses some code has a mean error of at most `(M - 1)^rho exp(-n E_0(rho, p))` for every `0 <= rho <= 1`, with `E_0 = -log sum_y [sum_x p(x) W(y|x)^(1/(1+rho))]^(1+rho)`. No code with the mean error `e` has more messages than `log M <= (n C + h(e)) / (1 - e)`. The usual estimate is `log M = n C - sqrt(n V) Q^-1(e) + log(n) / 2` with the dispersion `V = sum_x p(x) Var_(W_x) log(W(y|x) / q(y))`.
+
+- Domain: the bounds hold for every `n`; `h` is the binary entropy. The estimate holds for long codes only.
+- Meaning: the first statement is the mean error of random codes with maximum likelihood decoding. The second one is the inequality of Fano together with `I <= n C`.
+- Code: `stats.information.ChannelCapacity.code_size`, `stats.information.code_error_bound`.
+- Source: [REF-GALLAGER-1965], [REF-POLYANSKIY-POOR-VERDU-2010], [REF-COVER-THOMAS-2006]; section 2 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-CAP-003 — Best levels for two hypotheses
+
+For a table `P(x, y)` with two rows, the best map of `y` to `K` levels groups neighbours in the order of `P(1|y)`. With the information `g(a, b)` of the group `a ... b-1` the largest sum is `F_k(b) = max_a F_(k-1)(a) + g(a, b)`.
+
+- Domain: two inputs, any finite number of outputs.
+- Meaning: readings can be stored with a few levels and lose as little information about the two hypotheses as possible.
+- Code: `stats.information.best_quantizer`.
+- Source: [REF-KURKOSKI-YAGI-2014]; section 3 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-CAP-004 — Power for parallel normal channels
+
+`max sum_i 1/2 log(1 + P_i / N_i)` with `sum_i P_i <= P` has the solution `P_i = max(mu - N_i, 0)`. For `y = H x + z` with `z ~ N(0, N)` the channels are the eigenvectors of `H' N^-1 H`, whose noise is one over the eigenvalue.
+
+- Domain: positive noise, positive power.
+- Meaning: good channels get more power, bad ones none.
+- Code: `stats.information.water_filling`, `stats.information.vector_channel_capacity`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-RD-001 — Bounds of the information for a given error
+
+`R(D) = min {I(X; Y): E d(X, Y) <= D}`. Every `u` with `sum_x p(x) exp(u_x - s d(x, y)) <= 1` for all `y` and `s >= 0` gives `R(D) >= sum_x p(x) u_x - s D`. Every conditional law `K(y|x)` with a mean error of at most `D` gives `R(D) <= I(p, K)`.
+
+- Domain: finite laws; `d` may be infinite for forbidden pairs; `D` at least the smallest possible mean error.
+- Meaning: the least information that a description with the mean error `D` must carry. `-s` is the slope of `R` at `D`.
+- Code: `stats.information.rate_distortion`, `stats.information.RateDistortion`.
+- Source: [REF-BLAHUT-1972], [REF-CSISZAR-1974]; section 4 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-RD-002 — Error of normal vectors
+
+For independent normal components with variances `v_i` and the squared error `D`: `R = sum_i 1/2 log(v_i / D_i)` with `D_i = min(t, v_i)` and `sum_i D_i = D`.
+
+- Domain: `0 < D`; for `D >= sum v_i` the rate is zero.
+- Meaning: components with a variance below the level `t` are not described at all.
+- Code: `stats.information.reverse_water_filling`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-RD-003 — Two bounds for a law with a density
+
+`h(X) - 1/2 log(2 pi e D) <= R(D) <= 1/2 log(Var X / D)`, both at least zero.
+
+- Domain: a density with the differential entropy `h` and a finite variance; squared error.
+- Meaning: the left side is the bound of Shannon, the right one the rate of the normal law with the same variance. They agree for the normal law.
+- Code: `stats.information.squared_error_rate`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-RD-004 — A short description that keeps what matters
+
+Minimize `I(X; T) - b I(T; Y)` over `q(t|x)`. Stationary points satisfy `q(t|x) = q(t) exp(-b D(p(y|x) || p(y|t))) / Z(x)`.
+
+- Domain: finite laws, `b >= 0`. The problem is not convex.
+- Meaning: `T` is a summary of `X` that says as much as possible about `Y`. The result is the best of several starts and no proved optimum.
+- Code: `stats.information.information_bottleneck`.
+- Source: [REF-TISHBY-PEREIRA-BIALEK-2000].
+
+### EQ-INFO-NML-001 — Price of an unknown law of classes
+
+`C(n, K) = sum over n_1 + ... + n_K = n of n! / prod n_k! prod (n_k / n)^n_k`. It satisfies `C(n, K + 2) = C(n, K + 1) + n / K C(n, K)`. The description length of counts is `-sum_k n_k log(n_k / n) + log C(n, K)`.
+
+- Domain: `n >= 0`, `K >= 1`; `C(n, 1) = 1`.
+- Meaning: the shortest code whose excess over the best law in hindsight is the same for all data.
+- Code: `stats.information.multinomial_regret`, `stats.information.description_length`.
+- Source: [REF-KONTKANEN-MYLLYMAKI-2007], [REF-RISSANEN-1996].
+
+### EQ-INFO-NML-002 — Histogram with the shortest description
+
+With `E` equal cells, bins of `e_k` cells and counts `n_k`: `L = -sum_k n_k log(n_k / (n e_k)) + log C(n, K) + log binom(E - 1, K - 1)`. The smallest `L` follows from `B_k(b) = min_a B_(k-1)(a) + cost(a, b)`.
+
+- Domain: data inside the limits, given to the accuracy of one cell. Lengths for different grids or data cannot be compared.
+- Meaning: the number, the places and the widths of the bins follow from the data.
+- Code: `stats.information.shortest_histogram`, `stats.information.ShortestHistogram`.
+- Source: [REF-KONTKANEN-MYLLYMAKI-2007B]; section 5 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-NML-003 — Price of a smooth family
+
+`log C(n) = k/2 log(n / (2 pi)) + log integral sqrt(det I(theta)) dtheta + o(1)`.
+
+- Domain: `k` parameters, a finite volume, many observations. It is an approximation.
+- Meaning: the volume of the family in the metric of Fisher says how many laws can be told apart.
+- Code: `stats.information.parametric_complexity`.
+- Source: [REF-RISSANEN-1996].
+
+### EQ-INFO-CTW-001 — Mean prediction of all context trees
+
+With the counts `a` after the context `s` and `m` symbols: `P_e(a) = Gamma(m/2) / Gamma(|a| + m/2) prod_j Gamma(a_j + 1/2) / Gamma(1/2)`. `P_w(s) = P_e(a_s)` at the depth `D` and `P_w(s) = b P_e(a_s) + (1 - b) prod_j P_w(sj)` above it. At the root `P_w = sum over all trees T of pi(T) prod_(s in T) P_e(a_s)`.
+
+- Domain: `1/2 <= b < 1`; the first `D` symbols are given.
+- Meaning: the likelihood of the mean over all trees, each with weights of Dirichlet for its laws, in one sweep. The next symbol has the probability `P_w(x, j) / P_w(x)`.
+- Code: `stats.information.fit_context_trees`, `stats.information.ContextTrees.next_symbol`.
+- Source: [REF-WILLEMS-SHTARKOV-TJALKENS-1995], [REF-KRICHEVSKY-TROFIMOV-1981], [REF-KONTOYIANNIS-ETAL-2022].
+
+### EQ-INFO-CTW-002 — Most likely tree
+
+`P_m(s) = P_e(a_s)` at the depth `D` and `P_m(s) = max(b P_e(a_s), (1 - b) prod_j P_m(sj))` above it. The tree that is found by keeping the larger term has the posterior probability `P_m / P_w` at the root.
+
+- Domain: as in [EQ-INFO-CTW-001]. A context without data has `P_m = b`, or `1` at the depth `D`.
+- Meaning: the memory of the sequence, with the probability that the found one is right under the prior.
+- Code: `stats.information.fit_context_trees`, `stats.information.ContextTrees`.
+- Source: [REF-KONTOYIANNIS-ETAL-2022].
+
+### EQ-INFO-CTW-003 — Evidence against independence
+
+`E_n = P_w(x_1 ... x_n) / max_p prod_t p(x_t)`. For independent symbols with any law `P(exists n: E_n >= 1 / a) <= a`.
+
+- Domain: symbols from a finite set.
+- Meaning: one may look at the evidence after every symbol and stop at any time. The mean is a law, so its ratio to the true law is a martingale, and the largest likelihood only makes the ratio smaller.
+- Code: `stats.information.ContextTrees`.
+- Source: [REF-WASSERMAN-RAMDAS-BALAKRISHNAN-2020]; section 6 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-MULTI-001 — Dependence of many variables
+
+`TC = sum_i H(X_i) - H(X)`, `DTC = H(X) - sum_i H(X_i | X_rest)`, balance `O = TC - DTC`. For normal laws `H = 1/2 log det(2 pi e Sigma)`.
+
+- Domain: finite tables; normal laws with a positive definite covariance.
+- Meaning: `TC` and `DTC` are zero only for independent variables. `O > 0` means that the variables repeat each other, `O < 0` that the dependence shows only in groups.
+- Code: `stats.information.JointInformation`, `stats.information.finite_information`, `stats.information.normal_information`.
+- Source: [REF-WATANABE-1960], [REF-ROSAS-ETAL-2019], [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-MULTI-002 — Shared, unique and joint information
+
+Let `U = min_Q I_Q(S; Y, Z)` over all laws `Q` with `Q(s, y) = P(s, y)` and `Q(s, z) = P(s, z)`. Then joint `= I(S; Y, Z) - U`, only in `Y` `= U - I(S; Z)`, only in `Z` `= U - I(S; Y)`, shared `= I(S; Y) + I(S; Z) - U`.
+
+- Domain: finite laws of a target `S` and two sources.
+- Meaning: what only one source tells depends on the pairs with the target alone. Among all laws with these pairs the one with the least information has no joint part.
+- Code: `stats.information.information_parts`, `stats.information.InformationParts`.
+- Source: [REF-BERTSCHINGER-ETAL-2014].
+
+### EQ-INFO-MULTI-003 — Bounds of the least information
+
+For numbers `l(s, y)`, `m(s, z)` with `sum_s exp(l(s, y) + m(s, z)) <= 1` for all `y, z`: `U >= H(S) + sum P(s, y) l(s, y) + sum P(s, z) m(s, z)`. Every law `Q` with the given pairs satisfies `U <= I_Q(S; Y, Z)`.
+
+- Domain: as in [EQ-INFO-MULTI-002].
+- Meaning: the largest lower bound is a geometric program. The law from its multipliers is changed so that the pairs fit exactly, which makes the upper bound valid.
+- Code: `stats.information.information_parts`.
+- Source: section 7 of `docs/research/information-and-geometry/derivations.md`; [REF-CHIANG-BOYD-2004].
+
+### EQ-INFO-SAMPLE-001 — Conditional information from neighbours
+
+`I(X; Y | Z) ~ psi(k) + mean_i [psi(n_z(i)) - psi(n_xz(i)) - psi(n_yz(i))]`. The radius of the point `i` is the distance to its `k`-th neighbour in the largest of the distances in `x`, `y` and `z`. The counts are those of points strictly within this radius in the parts, the point itself included. Without a condition `n_z = n`.
+
+- Domain: independent points from a law with a density. Every coordinate is divided by its standard deviation first, which does not change the information.
+- Meaning: an estimate that needs no model. It is small when `X` and `Y` are independent given `Z`, and too small when the points are far apart.
+- Code: `stats.information.conditional_information`.
+- Source: [REF-FRENZEL-POMPE-2007], [REF-KRASKOV-STOGBAUER-GRASSBERGER-2004].
+
+### EQ-INFO-SAMPLE-002 — Transfer entropy
+
+`T(X -> Y) = I(Y_t; X_(t-l), ..., X_(t-l-p+1) | Y_(t-1), ..., Y_(t-q))`.
+
+- Domain: series whose law does not change with time.
+- Meaning: what the past of `X` adds to the prediction of `Y` from its own past.
+- Code: `stats.information.transfer_entropy`.
+- Source: [REF-SCHREIBER-2000].
+
+### EQ-INFO-SAMPLE-003 — Test by exchange among similar conditions
+
+`p = (1 + #{b: T_b >= T}) / (B + 1)`, where `T_b` is the estimate after the values of `X` were exchanged among points whose conditions are neighbours.
+
+- Domain: exact for independent points without a condition. With a condition it is an approximation, because the conditions of neighbours differ a little.
+- Meaning: the estimate has an error whose law is not known; the exchange shows what chance alone gives.
+- Code: `stats.information.conditional_independence_test`.
+- Source: [REF-RUNGE-2017].
+
+### EQ-INFO-SAMPLE-004 — Entropy from counts
+
+`H_1 = sum_k n_k / n (psi(n) - psi(n_k))` has the mean `H - sum_(v >= n) 1/v sum_k p_k (1 - p_k)^v`. For the entropy `H_0` of the shares: `0 <= H - E H_0 <= log(1 + (K - 1) / n)` and `P(|H_0 - E H_0| >= t) <= 2 exp(-2 t^2 / (n c^2))` with `c = [n log n - (n - 1) log(n - 1)] / n`.
+
+- Domain: independent observations of at most `K` classes.
+- Meaning: the error of `H_1` falls exponentially for classes that are not rare. The limits hold for every law and are wide for small samples.
+- Code: `stats.information.count_entropy`.
+- Source: [REF-ZHANG-2012], [REF-SCHURMANN-2015], [REF-PANINSKI-2003]; section 8 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-LIMIT-001 — Limits of the error between two laws
+
+With the prior probabilities `a`, `b = 1 - a`, the affinity `r = integral sqrt(p q)` and `n` observations: `(1 - sqrt(1 - 4 a b r^(2n))) / 2 <= P_e <= sqrt(a b) r^n`. Also `P_e <= a^s b^(1-s) (integral p^s q^(1-s))^n` for `0 <= s <= 1`. The smallest value over `s` gives the exact rate of `P_e` for large `n`.
+
+- Domain: independent observations; `P_e` is the error of the best test.
+- Meaning: from the lower bound follows a number of observations that every test needs, from the upper one a number that is enough.
+- Code: `stats.information.test_error_limits`, `stats.information.observations_needed`, `stats.information.chernoff_information`.
+- Source: [REF-CHERNOFF-1952], [REF-TSYBAKOV-2009]; section 9 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-LIMIT-002 — Error with many hypotheses
+
+`h(P_e) + P_e log(M - 1) >= log M - I` for `M` equally likely hypotheses.
+
+- Domain: `I` is the information of the data about the hypothesis, or an upper bound of it, in nats.
+- Meaning: the smallest `P_e` that satisfies the inequality is a lower bound for every rule of decision.
+- Code: `stats.information.fano_bound`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-LIMIT-003 — Error of estimates from two laws
+
+`max_(i = 0, 1) E_i (T - g_i)^2 >= (g_1 - g_0)^2 / 4 r^(2n)` for every estimator `T`, with the affinity `r` of the two laws.
+
+- Domain: independent observations. No derivative of the density is needed.
+- Meaning: laws that look alike and have different values of the quantity `g` make every estimator fail at one of them.
+- Code: `stats.information.two_point_bound`.
+- Source: [REF-DONOHO-LIU-1991], [REF-TSYBAKOV-2009]; section 9 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-LIMIT-004 — Error of estimates over an interval
+
+`sup_(a <= t <= b) E_t (T - t)^2 >= 1 / (n J + 4 pi^2 / (b - a)^2)` with `J = integral I(t) 2/(b - a) sin^2(pi (t - a) / (b - a)) dt`.
+
+- Domain: laws with the Fisher information `I(t)`; any estimator, also a biased one.
+- Meaning: the inequality of van Trees for the weights with the least information among those that vanish at both ends.
+- Code: `stats.information.interval_risk_bound`.
+- Source: [REF-GILL-LEVIT-1995], [REF-TSYBAKOV-2009].
+
+### EQ-INFO-PROJECT-001 — Nearest law with given means
+
+`min {D(q || p): sum_x q(x) f_i(x) = t_i}` has the solution `q(x) = p(x) exp(sum_i l_i f_i(x)) / Z`. For all `l`: `D(q || p) >= sum_i l_i t_i - log Z(l)`.
+
+- Domain: finite laws; `t` must be the mean of some law on the states of `p`.
+- Meaning: the smallest change of a law that fulfils new conditions. With equal `p(x)` it is the law with the largest entropy.
+- Code: `stats.information.information_projection`.
+- Source: [REF-CSISZAR-1975], [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-PROJECT-002 — Tables with given sums
+
+`q <- q t_g(x_g) / q_g(x_g)` for every margin `g` in turn converges to the nearest table with the sums `t_g`.
+
+- Domain: sums that some table with the same impossible entries has.
+- Meaning: the scaling of rows and columns that is used to adjust a survey to a census.
+- Code: `stats.information.fit_margins`.
+- Source: [REF-CSISZAR-1975].
+
+### EQ-INFO-PROJECT-003 — Proof that no law fulfils the conditions
+
+If `sum_i l_i (f_i(x) - t_i) < 0` for all states `x` of `p`, no law on these states has the means `t`.
+
+- Domain: finite laws.
+- Meaning: the mean of a negative quantity cannot be zero. If the largest value is zero, only its states can have a positive probability; they are found with a linear program.
+- Code: `stats.information.information_projection`, `stats.information.fit_margins`.
+- Source: section 10 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-GP-001 — Geometric programs
+
+`min c'u` subject to `g_j(u) = log sum_k exp(b_jk + a_jk'u) <= 0` and `E u = e`. With `u = log x` this is `min` of a product of powers while sums of such products stay below one. The path solves `c + sum_j y_j grad g_j + E'v = 0`, `-y_j g_j = t`, `E u = e` for `t -> 0`.
+
+- Domain: positive quantities, positive factors. All quantities stay within a factor of `1e108` of the start.
+- Meaning: the problem is convex in the logarithms, so the solution is the best one everywhere.
+- Code: `numerics.optimize.solve_geometric`, `numerics.optimize.minimize_posynomial`.
+- Source: [REF-BOYD-ETAL-2007], [REF-BOYD-VANDENBERGHE-2004].
+
+### EQ-OPT-GP-002 — Bound and sensitivities of a geometric program
+
+For `y >= 0` and `w_jk >= 0` with `sum_k w_jk = 1` and `c + sum_jk y_j w_jk a_jk + E'v = 0`: `min c'u >= -e'v - sum_jk y_j w_jk (log w_jk - b_jk)`. At the solution `y_j` is the change of the best value when `g_j <= 0` is replaced by `g_j <= d`: `-d y_j`.
+
+- Domain: as in [EQ-OPT-GP-001].
+- Meaning: a limit that is loosened by one percent lowers the best value by about `y_j` percent. For contradictory limits the same bound shows that some limit is always broken.
+- Code: `numerics.optimize.GeometricSolution`, `numerics.optimize.OptimalDesign`.
+- Source: [REF-BOYD-ETAL-2007], [REF-CHIANG-BOYD-2004].

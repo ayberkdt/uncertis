@@ -12204,3 +12204,172 @@ Takashi Tanaka, Peyman Mohajerin Esfahani, and Sanjoy K. Mitter. "LQG Control Wi
 Directed Information: Semidefinite Programming Approach." *IEEE Transactions on Automatic
 Control* 63(1), 37-52, 2018. DOI:
 [10.1109/TAC.2017.2709618](https://doi.org/10.1109/TAC.2017.2709618).
+
+## REF-ARIMOTO-1972
+
+Suguru Arimoto. "An algorithm for computing the capacity of arbitrary discrete
+memoryless channels." *IEEE Transactions on Information Theory* 18(1), 14-20, 1972. DOI:
+[10.1109/TIT.1972.1054753](https://doi.org/10.1109/TIT.1972.1054753).
+
+## REF-BERTSCHINGER-ETAL-2014
+
+Nils Bertschinger, Johannes Rauh, Eckehard Olbrich, Jürgen Jost, and Nihat Ay.
+"Quantifying Unique Information." *Entropy* 16(4), 2161-2183, 2014. DOI:
+[10.3390/e16042161](https://doi.org/10.3390/e16042161).
+
+## REF-BLAHUT-1972
+
+Richard E. Blahut. "Computation of channel capacity and rate-distortion functions."
+*IEEE Transactions on Information Theory* 18(4), 460-473, 1972. DOI:
+[10.1109/TIT.1972.1054855](https://doi.org/10.1109/TIT.1972.1054855).
+
+## REF-BOYD-ETAL-2007
+
+Stephen Boyd, Seung-Jean Kim, Lieven Vandenberghe, and Arash Hassibi. "A tutorial on
+geometric programming." *Optimization and Engineering* 8(1), 67-127, 2007. DOI:
+[10.1007/s11081-007-9001-7](https://doi.org/10.1007/s11081-007-9001-7).
+
+## REF-CHERNOFF-1952
+
+Herman Chernoff. "A Measure of Asymptotic Efficiency for Tests of a Hypothesis Based on
+the sum of Observations." *The Annals of Mathematical Statistics* 23(4), 493-507, 1952.
+DOI: [10.1214/aoms/1177729330](https://doi.org/10.1214/aoms/1177729330).
+
+## REF-CHIANG-BOYD-2004
+
+Mung Chiang and Stephen Boyd. "Geometric Programming Duals of Channel Capacity and Rate
+Distortion." *IEEE Transactions on Information Theory* 50(2), 245-258, 2004. DOI:
+[10.1109/TIT.2003.822581](https://doi.org/10.1109/TIT.2003.822581).
+
+## REF-CSISZAR-1974
+
+Imre Csiszár. "On the computation of rate-distortion functions (Corresp.)." *IEEE
+Transactions on Information Theory* 20(1), 122-124, 1974. DOI:
+[10.1109/TIT.1974.1055146](https://doi.org/10.1109/TIT.1974.1055146).
+
+## REF-CSISZAR-1975
+
+Imre Csiszár. "I-Divergence Geometry of Probability Distributions and Minimization
+Problems." *The Annals of Probability* 3(1), 146-158, 1975. DOI:
+[10.1214/aop/1176996454](https://doi.org/10.1214/aop/1176996454).
+
+## REF-DONOHO-LIU-1991
+
+David L. Donoho and Richard C. Liu. "Geometrizing Rates of Convergence, II." *The Annals
+of Statistics* 19(2), 633-667, 1991. DOI:
+[10.1214/aos/1176348114](https://doi.org/10.1214/aos/1176348114).
+
+## REF-FRENZEL-POMPE-2007
+
+Stefan Frenzel and Bernd Pompe. "Partial Mutual Information for Coupling Analysis of
+Multivariate Time Series." *Physical Review Letters* 99(20), 204101, 2007. DOI:
+[10.1103/PhysRevLett.99.204101](https://doi.org/10.1103/PhysRevLett.99.204101).
+
+## REF-GALLAGER-1965
+
+Robert G. Gallager. "A simple derivation of the coding theorem and some applications."
+*IEEE Transactions on Information Theory* 11(1), 3-18, 1965. DOI:
+[10.1109/TIT.1965.1053730](https://doi.org/10.1109/TIT.1965.1053730).
+
+## REF-GILL-LEVIT-1995
+
+Richard D. Gill and Boris Y. Levit. "Applications of the van Trees Inequality: A
+Bayesian Cramér-Rao Bound." *Bernoulli* 1(1/2), 59-79, 1995. DOI:
+[10.2307/3318681](https://doi.org/10.2307/3318681).
+
+## REF-KONTKANEN-MYLLYMAKI-2007
+
+Petri Kontkanen and Petri Myllymäki. "A linear-time algorithm for computing the
+multinomial stochastic complexity." *Information Processing Letters* 103(6), 227-233,
+2007. DOI: [10.1016/j.ipl.2007.04.003](https://doi.org/10.1016/j.ipl.2007.04.003).
+
+## REF-KONTKANEN-MYLLYMAKI-2007B
+
+Petri Kontkanen and Petri Myllymäki. "MDL Histogram Density Estimation." *Proceedings of
+the Eleventh International Conference on Artificial Intelligence and Statistics*,
+Proceedings of Machine Learning Research 2, 219-226, 2007.
+<https://proceedings.mlr.press/v2/kontkanen07a.html>.
+
+## REF-KONTOYIANNIS-ETAL-2022
+
+Ioannis Kontoyiannis, Lambros Mertzanis, Athina Panotopoulou, Ioannis Papageorgiou, and
+Maria Skoularidou. "Bayesian Context Trees: Modelling and Exact Inference for Discrete
+Time Series." *Journal of the Royal Statistical Society: Series B* 84(4), 1287-1323,
+2022. DOI: [10.1111/rssb.12511](https://doi.org/10.1111/rssb.12511).
+
+## REF-KRICHEVSKY-TROFIMOV-1981
+
+R. Krichevsky and V. Trofimov. "The performance of universal encoding." *IEEE
+Transactions on Information Theory* 27(2), 199-207, 1981. DOI:
+[10.1109/TIT.1981.1056331](https://doi.org/10.1109/TIT.1981.1056331).
+
+## REF-KURKOSKI-YAGI-2014
+
+Brian M. Kurkoski and Hideki Yagi. "Quantization of Binary-Input Discrete Memoryless
+Channels." *IEEE Transactions on Information Theory* 60(8), 4544-4552, 2014. DOI:
+[10.1109/TIT.2014.2327016](https://doi.org/10.1109/TIT.2014.2327016).
+
+## REF-PANINSKI-2003
+
+Liam Paninski. "Estimation of Entropy and Mutual Information." *Neural Computation*
+15(6), 1191-1253, 2003. DOI:
+[10.1162/089976603321780272](https://doi.org/10.1162/089976603321780272).
+
+## REF-POLYANSKIY-POOR-VERDU-2010
+
+Yury Polyanskiy, H. Vincent Poor, and Sergio Verdú. "Channel Coding Rate in the Finite
+Blocklength Regime." *IEEE Transactions on Information Theory* 56(5), 2307-2359, 2010.
+DOI: [10.1109/TIT.2010.2043769](https://doi.org/10.1109/TIT.2010.2043769).
+
+## REF-RISSANEN-1996
+
+Jorma J. Rissanen. "Fisher information and stochastic complexity." *IEEE Transactions on
+Information Theory* 42(1), 40-47, 1996. DOI:
+[10.1109/18.481776](https://doi.org/10.1109/18.481776).
+
+## REF-ROSAS-ETAL-2019
+
+Fernando E. Rosas, Pedro A. M. Mediano, Michael Gastpar, and Henrik J. Jensen.
+"Quantifying high-order interdependencies via multivariate extensions of the mutual
+information." *Physical Review E* 100(3), 032305, 2019. DOI:
+[10.1103/PhysRevE.100.032305](https://doi.org/10.1103/PhysRevE.100.032305).
+
+## REF-RUNGE-2017
+
+Jakob Runge. "Conditional independence testing based on a nearest-neighbor estimator of
+conditional mutual information." arXiv preprint, 2017.
+[arXiv:1709.01447](https://arxiv.org/abs/1709.01447).
+
+## REF-SCHREIBER-2000
+
+Thomas Schreiber. "Measuring Information Transfer." *Physical Review Letters* 85(2),
+461-464, 2000. DOI:
+[10.1103/PhysRevLett.85.461](https://doi.org/10.1103/PhysRevLett.85.461).
+
+## REF-SCHURMANN-2015
+
+Thomas Schürmann. "A Note on Entropy Estimation." *Neural Computation* 27(10),
+2097-2106, 2015. DOI: [10.1162/NECO_a_00775](https://doi.org/10.1162/NECO_a_00775).
+
+## REF-TISHBY-PEREIRA-BIALEK-2000
+
+Naftali Tishby, Fernando C. Pereira, and William Bialek. "The information bottleneck
+method." arXiv preprint, 2000.
+[arXiv:physics/0004057](https://arxiv.org/abs/physics/0004057).
+
+## REF-WATANABE-1960
+
+Satosi Watanabe. "Information Theoretical Analysis of Multivariate Correlation." *IBM
+Journal of Research and Development* 4(1), 66-82, 1960. DOI:
+[10.1147/rd.41.0066](https://doi.org/10.1147/rd.41.0066).
+
+## REF-WILLEMS-SHTARKOV-TJALKENS-1995
+
+Frans M. J. Willems, Yuri M. Shtarkov, and Tjalling J. Tjalkens. "The context-tree
+weighting method: basic properties." *IEEE Transactions on Information Theory* 41(3),
+653-664, 1995. DOI: [10.1109/18.382012](https://doi.org/10.1109/18.382012).
+
+## REF-ZHANG-2012
+
+Zhiyi Zhang. "Entropy Estimation in Turing's Perspective." *Neural Computation* 24(5),
+1368-1389, 2012. DOI: [10.1162/NECO_a_00266](https://doi.org/10.1162/NECO_a_00266).
