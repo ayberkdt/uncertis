@@ -52,6 +52,7 @@ from typing import Any, Final, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.numerics.autodiff._straight import StraightRun
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     Dual,
@@ -61,6 +62,7 @@ from uncertis.numerics.autodiff.forward import (
 
 __all__ = ["Expression", "ExpressionGraph", "Program", "trace_program"]
 
+_FLOAT: Final = frozenset({float})
 #: Functions of one argument that are recorded under their ``admath`` name.
 UNARY_FUNCTIONS: Final = (
     "sqrt",
@@ -955,6 +957,9 @@ class Program:
     _tape: tuple[tuple[tuple[str, int, Any], ...], tuple[int, ...]] | None = field(
         default=None, init=False, repr=False, compare=False
     )
+    _straight: StraightRun = field(
+        default_factory=StraightRun, init=False, repr=False, compare=False
+    )
 
     @property
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
@@ -997,6 +1002,11 @@ class Program:
         if len(point) != self.dimension:
             raise ValueError(f"point must have length {self.dimension}")
         tape, places = self._tape if self._tape is not None else self._compiled()
+        if constant is _midpoint and _FLOAT.issuperset(map(type, point)):
+            straight = self._straight
+            run = straight.run or straight.next(tape, places, constant)
+            if run is not None:
+                return run(point)
         values: list[Any] = []
         put = values.append
         for name, a, b in tape:

@@ -14255,6 +14255,21 @@
       "title": "Mars Science Laboratory Entry Atmospheric Data System Trajectory and Atmosphere Reconstruction",
       "year": 2014
     },
+    "REF-KARLIN-ETAL-1988": {
+      "authors": "Anna R. Karlin, Mark S. Manasse, Larry Rudolph, and Daniel D. Sleator",
+      "bibliographic_check": {
+        "checked_at": "2026-12-27",
+        "source": "link.springer.com",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12601,
+      "identifiers": {
+        "doi": "10.1007/BF01762111"
+      },
+      "kind": "article",
+      "title": "Competitive snoopy caching",
+      "year": 1988
+    },
     "REF-KARNIN-KOREN-SOMEKH-2013": {
       "authors": "Zohar Karnin, Tomer Koren, and Oren Somekh",
       "bibliographic_check": {

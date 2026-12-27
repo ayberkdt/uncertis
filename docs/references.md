@@ -12597,3 +12597,9 @@ DOI: [10.1080/01621459.1988.10478560](https://doi.org/10.1080/01621459.1988.1047
 Jorge J. Moré and Stefan M. Wild. "Estimating Computational Noise." *SIAM Journal on
 Scientific Computing* 33(3), 2011. DOI:
 [10.1137/100786125](https://doi.org/10.1137/100786125).
+
+## REF-KARLIN-ETAL-1988
+
+Anna R. Karlin, Mark S. Manasse, Larry Rudolph, and Daniel D. Sleator. "Competitive
+snoopy caching." *Algorithmica* 3, 79-119, 1988. DOI:
+[10.1007/BF01762111](https://doi.org/10.1007/BF01762111).

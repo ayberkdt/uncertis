@@ -44821,6 +44821,15 @@ A run of `f` on recorded variables gives nodes `v_1, ..., v_N` with `v_k = phi_k
 - Code: `numerics.autodiff.graph.trace_program`, `numerics.autodiff.graph.Program`, `numerics.autodiff.graph.ExpressionGraph`.
 - Source: derived here (ADR-0619) from the chain rule; the general theory is [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked against derivatives written by hand, against the dual numbers of [EQ-AD-DUAL-001] and in rational arithmetic.
 
+### EQ-AD-GRAPH-002 — When a recorded program is translated
+
+One evaluation costs `a` by the list of operations and `b < a` by a translated function, and the translation costs `T`. The program is translated after `m` evaluations by the list. For `n <= m` evaluations the cost is `n a`. For `n > m` it is `m a + T + (n - m) b`. The better of the two ways, known only to somebody who knows `n` in advance, costs `min(n a, T + n b)`. With `m = T / (a - b)` the cost is never more than twice that.
+
+- Domain: the costs do not depend on the point. Here `T` is about 30 `(a - b)` for programs of every length, so `m = 30`.
+- Meaning: a program that is evaluated a few times pays nothing for the translation, and one that is evaluated often pays at most as much as it saves. The operations and their order are the same, so are the bits, the types and the errors of the results.
+- Code: `numerics.autodiff._straight.StraightRun`, `numerics.autodiff._straight.straight_code`.
+- Source: derived here (ADR-0700): with `m (a - b) = T` the cost for `n > m` is `2 T + n b`, and the better way costs `T + n b`. The rule "rent until the rent has paid the price" and its factor of two are analysed in [REF-KARLIN-ETAL-1988] (not consulted for this record). Checked by counting and by random programs.
+
 ### EQ-AD-TAYLOR-001 — Taylor coefficients of a program along a curve
 
 With `u(t) = sum_k u_k t^k`: `(u v)_k = sum_(i=0..k) u_i v_(k-i)`, `(u / v)_k = (u_k - sum_(i=1..k) v_i w_(k-i)) / v_0` for `w = u/v`, and for `w = g(u)` with the slope `s = g'(u)`: `k w_k = sum_(i=1..k) i u_i s_(k-i)`. Special cases are `exp` (`s = w`), `log`, `sqrt` and a real power, whose recurrence contains `w` itself. For `y' = f(t, y)`: `(k + 1) y_(k+1) = f(t, y)_k`.
