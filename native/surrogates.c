@@ -206,7 +206,11 @@ static int assemble(const Model *model, double *matrix, double *squares, double 
                     double *slopes)
 {
     const Py_ssize_t n = model->points.rows, d = model->points.columns;
+    double done = 0.0;
     for (Py_ssize_t i = 0; i < n; i++) {
+        /* An exponential function takes the time of some twenty products. */
+        if (!go_on(&done, (double)i * (double)(d + 20)))
+            return 0;
         for (Py_ssize_t j = 0; j < i; j++) {
             double total, slope;
             if (!squared_distance(model->points.at + i * d, model->points.at + j * d,
@@ -230,8 +234,11 @@ static int assemble(const Model *model, double *matrix, double *squares, double 
 /* The inverse of a lower triangular factor. ``room`` as for column_sums */
 static int invert_factor(const double *lower, Py_ssize_t n, double *room, double *inverse)
 {
+    double done = 0.0;
     memset(inverse, 0, sizeof(double) * (size_t)n * (size_t)n);
     for (Py_ssize_t i = 0; i < n; i++) {
+        if (!go_on(&done, (double)i * (double)i))
+            return 0;
         double *row = inverse + i * n;
         const double inverted = 1.0 / lower[i * n + i];
         if (!column_sums(inverse, n, 0, i, i, lower + i * n, 1, room, row))
@@ -281,7 +288,7 @@ static int likelihood(const Model *model, const double *y, double *work, double 
     double *values = work + 3 * cells, *slopes = work + 4 * cells;
     double *room = work + 5 * cells, *alpha = room + 5 * n, *half = alpha + n;
     double *line = half + n, *spare = line + n, *squares = spare + n;
-    double total;
+    double total, done = 0.0;
     if (!assemble(model, matrix, squares, values, slopes) || !factor(matrix, n, lower) ||
         !solve_factored(lower, n, y, half, alpha))
         return 0;
@@ -308,7 +315,8 @@ static int likelihood(const Model *model, const double *y, double *work, double 
     for (Py_ssize_t axis = 0; axis < d; axis++)
         axis_sums[axis] = 0.0;
     for (Py_ssize_t b = 1; b < n; b++) {
-        if (!column_sums(inverse, n, b, n, b, inverse + b, n, room, line))
+        if (!go_on(&done, (double)(n - b + d) * (double)b) ||
+            !column_sums(inverse, n, b, n, b, inverse + b, n, room, line))
             return 0;
         for (Py_ssize_t a = 0; a < b; a++) {
             const double weight = alpha[a] * alpha[b] - line[a];
@@ -500,13 +508,14 @@ static int condition_number(const double *matrix, const double *lower, Py_ssize_
                             double *work, double *value)
 {
     double *inverse = work, *precision = work + n * n, *room = precision + n * n;
-    double *ones = room + 5 * n, *line = ones + n, first, second;
+    double *ones = room + 5 * n, *line = ones + n, first, second, done = 0.0;
     for (Py_ssize_t k = 0; k < n; k++)
         ones[k] = 1.0;
     if (!row_norm(matrix, n, ones, line, &first) || !invert_factor(lower, n, room, inverse))
         return 0;
     for (Py_ssize_t b = 0; b < n; b++) {
-        if (!column_sums(inverse, n, b, n, b + 1, inverse + b, n, room, precision + b * n))
+        if (!go_on(&done, (double)(n - b) * (double)(b + 1)) ||
+            !column_sums(inverse, n, b, n, b + 1, inverse + b, n, room, precision + b * n))
             return 0;
         for (Py_ssize_t a = 0; a <= b; a++)
             if (!moderate(precision[b * n + a]))

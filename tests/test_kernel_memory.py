@@ -38,6 +38,24 @@ def counts(calls: list[tuple[Any, ...]]) -> list[int]:
     return [sys.getrefcount(v) for a in calls for v in a if type(v) in own]
 
 
+def loses_memory(work: Call, times: int) -> bool:
+    """Return whether every repetition of some work leaves a block of memory behind.
+
+    Python keeps some memory itself, but not every time: one period without a loss is
+    enough. A collection gives back the freed tuples of 20 elements that Python 3.11 and
+    3.12 collect and do not use again.
+    """
+    for _ in range(6):
+        gc.collect()
+        before = sys.getallocatedblocks()
+        for _ in range(times):
+            work()
+        gc.collect()
+        if sys.getallocatedblocks() - before < times:
+            return False
+    return True
+
+
 def names() -> list[str]:
     """Return the names of the kernels that have a maker of arguments."""
     return sorted(set(MODULE.kernel_names()) & set(ARGUMENTS))
@@ -162,14 +180,13 @@ class MemoryRunsOut(unittest.TestCase):
 
     def nothing_is_lost(self, call: Call, places: list[tuple[int, int]]) -> None:
         """Fail at all places many times; the number of blocks in use may not grow."""
-        for _ in range(4):
+
+        def everywhere() -> None:
+            """Fail at every place once."""
             for start, stop in places:
                 failing(call, start, stop)
-        before = sys.getallocatedblocks()
-        for _ in range(20):
-            for start, stop in places:
-                failing(call, start, stop)
-        self.assertLess(sys.getallocatedblocks() - before, 20)
+
+        self.assertFalse(loses_memory(everywhere, 20))
 
     def test_every_kernel(self) -> None:
         """The result is right, or the error says that memory is missing."""
@@ -211,29 +228,26 @@ class NothingIsKept(unittest.TestCase):
         for name in names():
             for maker in (made, wrong):
                 calls = [maker(ARGUMENTS[name], seed) for seed in range(12)]
-                for _ in range(20):
+
+                def work(
+                    name: str = name, calls: list[tuple[Any, ...]] = calls
+                ) -> None:
+                    """Call the kernel with all arguments."""
                     for arguments in calls:
                         MODULE.attempt(name, *arguments)
-                blocks = sys.getallocatedblocks()
+
+                work()
                 references = counts(calls)
-                for _ in range(60):
-                    for arguments in calls:
-                        MODULE.attempt(name, *arguments)
                 with self.subTest(kernel=name, arguments=maker.__name__):
-                    self.assertLess(sys.getallocatedblocks() - blocks, 60)
+                    self.assertFalse(loses_memory(work, 60))
                     self.assertEqual(counts(calls), references)
 
     def test_loops(self) -> None:
         """The same for the loops and their constructors."""
         for name, make, call in loops():
             for what in (make, call):
-                for _ in range(20):
-                    what()
-                blocks = sys.getallocatedblocks()
-                for _ in range(200):
-                    what()
                 with self.subTest(loop=name, constructor=what is make):
-                    self.assertLess(sys.getallocatedblocks() - blocks, 100)
+                    self.assertFalse(loses_memory(what, 100))
 
 
 if __name__ == "__main__":

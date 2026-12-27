@@ -18,7 +18,8 @@
 #define FEW 4
 #endif
 
-/* out = a b for a (rows x inner) and b (inner x columns); 0 if there is no memory.
+/* out = a b for a (rows x inner) and b (inner x columns); 0 if there is no memory or if the
+ * user wants to stop.
  *
  * The sizes of the errors are not added up here. Every partial sum of row i and column j
  * is at most R C with R = sum of |a_ik| over k and C = max of |b_kj| over k, up to
@@ -30,7 +31,7 @@ static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
     double *packed = malloc(sizeof(double) * (WIDE * (size_t)inner + (size_t)rows));
     if (packed == NULL)
         return 0;
-    double *weight = packed + WIDE * inner;
+    double *weight = packed + WIDE * inner, work = 0.0;
     int fine = 1;
     for (Py_ssize_t i = 0; i < rows; i++) {
         double total = 0.0;
@@ -41,6 +42,7 @@ static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
     for (Py_ssize_t first = 0; fine && first < columns; first += WIDE) {
         const Py_ssize_t width = columns - first < WIDE ? columns - first : WIDE;
         double largest[WIDE] = {0.0};
+        fine = go_on(&work, WIDE * (double)rows * (double)inner);
         /* The columns first, first + 1, ... side by side; missing ones are zero. */
         for (Py_ssize_t k = 0; k < inner; k++) {
             double *line = packed + k * WIDE;
@@ -182,10 +184,13 @@ static int backward_wide(const double *upper, Py_ssize_t size, double *x)
 FOR_THIS_PROCESSOR
 int factor(const double *a, Py_ssize_t size, double *lower)
 {
+    double work = 0.0;
     memset(lower, 0, sizeof(double) * (size_t)size * (size_t)size);
     for (Py_ssize_t i = 0; i < size; i++) {
         double *row = lower + i * size;
         double total;
+        if (!go_on(&work, 0.5 * (double)i * (double)i))
+            return 0;
         for (Py_ssize_t j = 0; j < i; j++) {
             const double *other = lower + j * size;
             if (!dot_rounded_once(row, other, j, &total))
@@ -210,6 +215,7 @@ FOR_THIS_PROCESSOR
 static int invert(const double *lower, Py_ssize_t size, double *work, double *inverse)
 {
     double *upper = work, *columns = work + size * size, *x = columns + size * size;
+    double done = 0.0;
     for (Py_ssize_t i = 0; i < size; i++)
         if (!(lower[i * size + i] > 0.0))
             return 0;
@@ -220,7 +226,8 @@ static int invert(const double *lower, Py_ssize_t size, double *work, double *in
         memset(x, 0, sizeof(double) * WIDE * (size_t)size);
         for (Py_ssize_t j = 0; j < width; j++)
             x[(first + j) * WIDE + j] = 1.0;
-        if (!forward_wide(lower, size, first, x) || !backward_wide(upper, size, x))
+        if (!go_on(&done, WIDE * (double)size * (double)size) ||
+            !forward_wide(lower, size, first, x) || !backward_wide(upper, size, x))
             return 0;
         for (Py_ssize_t j = 0; j < width; j++)
             for (Py_ssize_t i = 0; i < size; i++)
@@ -245,15 +252,18 @@ static int invert(const double *lower, Py_ssize_t size, double *work, double *in
 
 /* Eliminate below the diagonal with the largest pivot of every column. ``threshold``
  * is the size at which a pivot counts as zero. Return the number of exchanged rows, or
- * -1 for a pivot that counts as zero. */
+ * -1 for a pivot that counts as zero and if the user wants to stop. */
 FOR_THIS_PROCESSOR
 static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
                             double threshold, double **line)
 {
     Py_ssize_t swaps = 0;
+    double done = 0.0;
     for (Py_ssize_t i = 0; i < rows; i++)
         line[i] = work + i * columns;
     for (Py_ssize_t k = 0; k < rows; k++) {
+        if (!go_on(&done, (double)(rows - k) * (double)(columns - k)))
+            return -1;
         Py_ssize_t best = k;
         double largest = fabs(line[k][k]);
         for (Py_ssize_t i = k + 1; i < rows; i++)
@@ -361,7 +371,7 @@ static int rotate_symmetric(double *a, double *v, Py_ssize_t size, double tolera
                             Py_ssize_t sweeps, double *list, double *ones)
 {
     const Py_ssize_t cells = size * size;
-    double total;
+    double total, done = 0.0;
     memset(v, 0, sizeof(double) * (size_t)cells);
     for (Py_ssize_t i = 0; i < size; i++)
         v[i * size + i] = 1.0;
@@ -382,7 +392,9 @@ static int rotate_symmetric(double *a, double *v, Py_ssize_t size, double tolera
             return 0;
         if (sqrt(total) <= tolerance * scale)
             return 1;
-        for (Py_ssize_t p = 0; p < size - 1; p++)
+        for (Py_ssize_t p = 0; p < size - 1; p++) {
+            if (!go_on(&done, 3.0 * (double)size * (double)(size - p)))
+                return 0;
             for (Py_ssize_t q = p + 1; q < size; q++) {
                 double *restrict ap = a + p * size, *restrict aq = a + q * size;
                 if (ap[q] == 0.0)
@@ -409,6 +421,7 @@ static int rotate_symmetric(double *a, double *v, Py_ssize_t size, double tolera
                     vq[k] = s * x + c * y;
                 }
             }
+        }
     }
     return 0;
 }
@@ -422,7 +435,7 @@ static Py_ssize_t rotate_columns(double *a, Py_ssize_t rows, Py_ssize_t columns,
                                  double tolerance, Py_ssize_t sweeps, Py_ssize_t late,
                                  double *norms)
 {
-    double *doubts = norms + columns;
+    double *doubts = norms + columns, done = 0.0;
     int doubtful = 0;
     memset(v, 0, sizeof(double) * (size_t)columns * (size_t)columns);
     for (Py_ssize_t j = 0; j < columns; j++) {
@@ -437,7 +450,9 @@ static Py_ssize_t rotate_columns(double *a, Py_ssize_t rows, Py_ssize_t columns,
             for (Py_ssize_t j = 0; j < columns; j++)
                 doubts[j] = DBL_EPSILON * sqrt(norms[j]);
         }
-        for (Py_ssize_t p = 0; p < columns - 1; p++)
+        for (Py_ssize_t p = 0; p < columns - 1; p++) {
+            if (!go_on(&done, (double)(3 * rows + columns) * (double)(columns - p)))
+                return 0;
             for (Py_ssize_t q = p + 1; q < columns; q++) {
                 const double alpha = norms[p], beta = norms[q];
                 if (alpha == 0.0 || beta == 0.0)
@@ -485,6 +500,7 @@ static Py_ssize_t rotate_columns(double *a, Py_ssize_t rows, Py_ssize_t columns,
                     }
                 }
             }
+        }
         if (!rotated)
             return sweep;
     }
@@ -512,6 +528,7 @@ FOR_THIS_PROCESSOR
 static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double *vectors,
                           double *basis, double *norms)
 {
+    double done = 0.0;
     memset(vectors, 0, sizeof(double) * (size_t)rows * (size_t)columns);
     memset(basis, 0, sizeof(double) * (size_t)rows * (size_t)columns);
     for (Py_ssize_t j = 0; j < columns; j++) {
@@ -523,7 +540,7 @@ static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double
         const Py_ssize_t size = rows - k;
         double *vector = vectors + k * rows + k;
         const double length = norm(a + k * rows + k, 1, size);
-        if (length < 0.0)
+        if (length < 0.0 || !go_on(&done, 2.0 * (double)size * (double)(columns - k)))
             return 0;
         if (length == 0.0)
             continue;
@@ -539,6 +556,8 @@ static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double
                 return 0;
     }
     for (Py_ssize_t j = 0; j < columns; j++) {
+        if (!go_on(&done, 2.0 * (double)rows * (double)j))
+            return 0;
         basis[j * rows + j] = 1.0;
         for (Py_ssize_t k = j; k >= 0; k--)
             if (!reflect(vectors + k * rows + k, basis + j * rows + k, rows - k))
@@ -756,11 +775,13 @@ enum system { FORWARD, BACKWARD, BOTH };
 static int solve_rows(double *a, Py_ssize_t size, enum system system, double *x,
                       Py_ssize_t many, double *block)
 {
-    double *upper = system == BOTH ? a + size * size : a;
+    double *upper = system == BOTH ? a + size * size : a, done = 0.0;
     if (system == BOTH)
         transpose_into(a, size, size, upper);
     for (; many > FEW; x += WIDE * size, many -= WIDE) {
         const Py_ssize_t width = many < WIDE ? many : WIDE;
+        if (!go_on(&done, WIDE * (double)size * (double)size))
+            return 0;
         for (Py_ssize_t i = 0; i < size; i++)
             for (Py_ssize_t j = 0; j < WIDE; j++)
                 block[i * WIDE + j] = j < width ? x[j * size + i] : 0.0;

@@ -604,7 +604,8 @@ typedef struct {
     long long operations;
 } Factor;
 
-/* One row of the factor after the other. 0 if the places do not fit together. */
+/* One row of the factor after the other. 0 if the places do not fit together or if the user
+ * wants to stop. */
 static int factorize(Factor *f)
 {
     const Tree *tree = &f->tree;
@@ -612,7 +613,12 @@ static int factorize(Factor *f)
     f->pivot = 0.0;
     f->ratio = INFINITY;
     f->operations = 0;
+    long long counted = 0;
+    double done = 0.0;
     for (int k = 0; k < tree->size; k++) {
+        if (!go_on(&done, (double)(f->operations - counted)))
+            return 0;
+        counted = f->operations;
         double entry = 0.0;
         for (int p = tree->pointer[k]; p < tree->pointer[k + 1]; p++)
             if (tree->index[p] == k)

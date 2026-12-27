@@ -459,6 +459,29 @@ static PyObject *keep_small_numbers(PyObject *module, PyObject *unused)
 #endif
 }
 
+double between_looks = 2e8;
+
+/* The thread may have given the lock of the interpreter away. Only the main thread sees
+ * signals; for the others this does nothing. */
+int look(double *work)
+{
+    *work = 0.0;
+    const PyGILState_STATE state = PyGILState_Ensure();
+    const int stopped = PyErr_CheckSignals() < 0;
+    PyGILState_Release(state);
+    return !stopped;
+}
+
+static PyObject *look_after(PyObject *module, PyObject *number)
+{
+    const double given = PyFloat_AsDouble(number), before = between_looks;
+    (void)module;
+    if (given == -1.0 && PyErr_Occurred())
+        return NULL;
+    between_looks = given;
+    return PyFloat_FromDouble(before);
+}
+
 /* The names of all kernels */
 static PyObject *kernel_names(PyObject *module, PyObject *unused)
 {
@@ -490,6 +513,9 @@ static PyMethodDef functions_of_module[] = {
      "set_mode(mode)\n--\n\nSet 0 (off), 1 (on) or 2 (check) and return the mode before."},
     {"set_error", set_error, METH_O,
      "set_error(cls)\n--\n\nSet the exception for a result that differs."},
+    {"look_after", look_after, METH_O,
+     "look_after(operations)\n--\n\nSet how often long loops look for signals; return the "
+     "number before."},
     {"sum_products", sum_products, METH_VARARGS,
      "sum_products(x, y, way)\n--\n\nReturn the sum and whether the rounding test decided."},
     {"python_sum", python_sum, METH_VARARGS,

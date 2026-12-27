@@ -84,7 +84,8 @@ They build in a temporary folder and write nothing into the repository.
 2. The kernel gets the arguments as they were passed. It may look at tuples and lists, never
    at an iterator, because it could not give the elements back.
 3. It returns the result of the Python function in every bit and type, or `NULL` without an
-   exception. The only exception that it may raise is `MemoryError`.
+   exception. The only exception that it may raise is `MemoryError`, or what a handler of a signal
+   raises.
 4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`, one
    that it forms with `math.sumprod` through `product_sum`. If the Python code only compares the
    size of the sum with a limit, `dot_unless_small` needs fewer digits. All other operations
@@ -93,6 +94,9 @@ They build in a temporary folder and write nothing into the repository.
    kernel with ordinary and with spoiled arguments and compare with the Python function;
    `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind.
 6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.
-7. Plant an error into the new code: an entry in `ERRORS` of `tools/kernel_checks.py`. The
+7. A loop whose time grows faster than its input calls `go_on` with the number of its operations.
+   It looks for signals now and then. If it returns 0, the user has pressed Ctrl-C, and the kernel
+   ends without a result. Add the kernel to `LONG` in `tests/test_kernel_interrupts.py`.
+8. Plant an error into the new code: an entry in `ERRORS` of `tools/kernel_checks.py`. The
    program changes one text in one C file and runs the tests with the module that comes out.
    One of them has to fail.

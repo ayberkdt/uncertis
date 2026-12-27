@@ -125,9 +125,11 @@ SPOILED = ("test_kernels.SameResults.test_every_kernel_on_spoiled_arguments",)
 PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
+INTERRUPTS = ("test_kernel_interrupts",)
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
+    *INTERRUPTS,
 )
 SHORT_TESTS = (*SUMS, *ORDINARY, *PROGRAMS, *TRANSFORMS, *SPARSE)
 #: Warnings about the way in which every extension module of Python is written
@@ -372,12 +374,36 @@ ERRORS: tuple[PlantedError, ...] = (
         "the smallest numbers get a digit that they do not have",
     ),
     PlantedError(
+        "sums_that_are_never_freed",
+        "moments.c",
+        "    Py_XDECREF(total);\n",
+        "",
+        ("test_kernel_memory.NothingIsKept",),
+        "every call keeps a large integer",
+    ),
+    PlantedError(
         "covariances_with_another_length",
         "surrogates.c",
         "#define ROOT3 0x1.bb67ae8584caap+0",
         "#define ROOT3 0x1.bb67ae8584cabp+0",
         ORDINARY,
         "a constant of a covariance is wrong in its last digit",
+    ),
+    PlantedError(
+        "long_loops_that_never_look",
+        "kernels.h",
+        "return *work < between_looks || look(work);",
+        "return *work < between_looks || work != NULL;",
+        INTERRUPTS,
+        "Ctrl-C waits until a large problem is solved",
+    ),
+    PlantedError(
+        "one_long_loop_that_never_looks",
+        "sparse.c",
+        "if (!go_on(&done, (double)(f->operations - counted)))",
+        "if (!go_on(&done, 0.0 * (double)(f->operations - counted)))",
+        INTERRUPTS,
+        "Ctrl-C waits until a large sparse matrix is factored",
     ),
     PlantedError(
         "checked_mode_that_does_not_check",

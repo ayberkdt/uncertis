@@ -1,0 +1,157 @@
+"""Long loops of the compiled kernels look for Ctrl-C (ADR-0701).
+
+A signal is made pending without Python code between it and the kernel: ``list(map(call,
+[...]))`` runs in C, and Python looks at signals only between its own instructions. So a
+handler that runs before the call after the kernel was started by the kernel itself.
+"""
+
+from __future__ import annotations
+
+import _thread
+import random
+import signal
+import threading
+import time
+import unittest
+from collections.abc import Callable
+from functools import partial
+from operator import call
+from types import FrameType
+from typing import Any
+
+from test_kernel_memory import loses_memory
+from test_kernels import ARGUMENTS, MODULE, bits, made, needs_kernels
+
+from uncertis.core.kernels import use_kernels
+from uncertis.numerics.linalg.dense import symmetric_eigen
+
+#: Kernels whose time grows with the third power of the size, or with the entries of a
+#: sparse factor. The others end within a fraction of a second.
+LONG = frozenset(
+    {
+        *("cholesky", "cholesky_solve_many", "gp_condition", "gp_factor"),
+        *("gp_inverse_columns", "gp_likelihood", "gp_matrix", "inverse_from_cholesky"),
+        *("inverse_spd", "lu_diagonal", "lu_solve", "lu_solve_many", "matmul"),
+        *("reflected_columns", "rotated_columns", "sandwich", "solve_lower_many"),
+        *("solve_upper_many", "sparse_cholesky", "sparse_ldl", "symmetric_eigen"),
+    }
+)
+
+
+class StopError(BaseException):
+    """What the handler raises, as ``KeyboardInterrupt`` by default."""
+
+
+def stop(number: int, frame: FrameType | None) -> None:
+    """Handle a signal."""
+    raise StopError
+
+
+def symmetric(size: int) -> tuple[tuple[float, ...], ...]:
+    """Return a symmetric matrix of random numbers."""
+    stream = random.Random(size)
+    root = [[stream.gauss(0.0, 1.0) for _ in range(size)] for _ in range(size)]
+    return tuple(
+        tuple(root[i][j] + root[j][i] for j in range(size)) for i in range(size)
+    )
+
+
+def answered(name: str) -> list[tuple[Any, ...]]:
+    """Return arguments that the kernel answers."""
+    calls = (made(ARGUMENTS[name], seed) for seed in range(60))
+    return [a for a in calls if MODULE.attempt(name, *a) is not NotImplemented]
+
+
+@needs_kernels
+@unittest.skipUnless(
+    threading.current_thread() is threading.main_thread(),
+    "signals need the main thread",
+)
+class Interrupts(unittest.TestCase):
+    """A kernel ends when the user wants to stop, and it leaves nothing behind."""
+
+    def setUp(self) -> None:
+        """Look for signals after every step, and handle them with ``stop``."""
+        self.addCleanup(MODULE.look_after, MODULE.look_after(1.0))
+        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+        signal.signal(signal.SIGINT, stop)
+
+    def stopped_inside(self, work: Callable[[], Any]) -> bool:
+        """Return whether a pending signal ends the work before it returns."""
+        ended: list[int] = []
+        steps = [partial(_thread.interrupt_main), work, partial(ended.append, 1)]
+        in_turn: Any = call
+        with self.assertRaises(StopError):
+            list(map(in_turn, steps))
+            time.sleep(0.0)
+        return not ended
+
+    def test_the_looks_change_no_result(self) -> None:
+        """The same bits with a look after every step."""
+        for name in sorted(LONG):
+            with self.subTest(kernel=name):
+                calls = answered(name)
+                self.assertGreater(len(calls), 20)
+                often = [bits(MODULE.attempt(name, *a)) for a in calls]
+                MODULE.look_after(1e9)
+                seldom = [bits(MODULE.attempt(name, *a)) for a in calls]
+                MODULE.look_after(1.0)
+                self.assertEqual(often, seldom)
+
+    def test_every_long_loop_can_be_stopped(self) -> None:
+        """The error of the handler comes out of the kernel."""
+        names = set(MODULE.kernel_names()) & set(ARGUMENTS)
+        self.assertLessEqual(LONG, names)
+        found = {
+            name
+            for name in names
+            if any(
+                self.stopped_inside(partial(MODULE.attempt, name, *a))
+                for a in answered(name)[:12]
+            )
+        }
+        self.assertEqual(found, LONG)
+
+    def test_nothing_is_left_behind(self) -> None:
+        """The number of blocks in use does not grow with the number of interrupts."""
+        for name in sorted(LONG):
+            for arguments in answered(name)[:2]:
+                kernel = partial(MODULE.attempt, name, *arguments)
+                work = partial(self.stopped_inside, kernel)
+                with self.subTest(kernel=name):
+                    self.assertFalse(loses_memory(work, 50))
+
+    def test_the_wrapped_function_passes_the_error_on(self) -> None:
+        """The Python function does not start again from the beginning."""
+        matrix = symmetric(12)
+        for mode in ("on", "check"):
+            with use_kernels(mode):
+                self.assertTrue(self.stopped_inside(partial(symmetric_eigen, matrix)))
+
+    @unittest.skipUnless(hasattr(signal, "setitimer"), "there is no timer")
+    def test_a_large_problem_ends_early(self) -> None:
+        """With the usual number of steps between two looks.
+
+        The clock and the timer count the time of the processor, so other programs do
+        not matter.
+        """
+        MODULE.look_after(2e8)
+        matrix = symmetric(360)
+        previous = signal.signal(signal.SIGPROF, stop)
+        try:
+            with use_kernels("on"):
+                started = time.process_time()
+                symmetric_eigen(matrix)
+                whole = time.process_time() - started
+                started = time.process_time()
+                with self.assertRaises(StopError):
+                    signal.setitimer(signal.ITIMER_PROF, 0.1 * whole)
+                    symmetric_eigen(matrix)
+                self.assertLess(time.process_time() - started, 0.75 * whole)
+        finally:
+            signal.setitimer(signal.ITIMER_PROF, 0.0)
+            signal.signal(signal.SIGPROF, previous)
+
+
+if __name__ == "__main__":
+    unittest.main()

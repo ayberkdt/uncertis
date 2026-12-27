@@ -8,7 +8,8 @@
 /* A kernel gets the arguments of a Python function as they were passed. It returns a new
  * reference to the result, or NULL. NULL without an exception means that the kernel steps
  * aside; the Python function then runs with the same arguments. So a kernel never raises
- * an error of its own, except when memory runs out. */
+ * an error of its own, except when memory runs out. A long loop passes on what the handler
+ * of a signal raises. */
 typedef PyObject *(*Kernel)(PyObject *const *args, Py_ssize_t positional, PyObject *names);
 
 typedef struct {
@@ -72,7 +73,7 @@ extern unsigned long long answered[LOOPS], passed_on[LOOPS];
 int same_intervals(PyObject *a, PyObject *b);
 
 /* The factor of Cholesky of a (lower triangle), rounded as in Python; 0 if there is none,
- * if a number leaves the range or if there is no memory. */
+ * if a number leaves the range, if there is no memory or if the user wants to stop. */
 int factor(const double *a, Py_ssize_t size, double *lower);
 
 /* The sum of x[k] * y[k] as math.sumprod forms it, before Python 3.12 as math.fsum does;
@@ -93,6 +94,17 @@ double square(double x);
         } else                                                                         \
             statement;                                                                 \
     } while (0)
+
+/* A long loop tells how much it has done. After ``between_looks`` operations it looks for
+ * signals, so that Ctrl-C does not wait for its end. 0 with an exception: the user wants to
+ * stop, and the kernel has to end without a result. */
+extern double between_looks;
+int look(double *work);
+static inline int go_on(double *work, double more)
+{
+    *work += more;
+    return *work < between_looks || look(work);
+}
 
 /* 2^500: products of smaller numbers and sums of a million of them stay finite. */
 #define LARGEST 0x1p500
