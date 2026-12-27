@@ -77,3 +77,6 @@ cc -O2 -ffp-contract=off -I native native/tests/verify.c native/exact.c -lm -o v
    kernel with ordinary and with spoiled arguments and compare with the Python function;
    `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind.
 6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.
+7. Plant an error into the new code: an entry in `tools/kernel_mutation_check.py`. The program
+   changes one text in one C file, builds the module in a temporary folder and runs the tests
+   with it. One of them has to fail.

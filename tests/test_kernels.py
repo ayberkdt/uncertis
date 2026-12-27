@@ -39,6 +39,10 @@ from uncertis.core.kernels import (
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff.graph import trace_program
 from uncertis.numerics.linalg import dense
+from uncertis.numerics.linalg.svd import (
+    _rotated_columns,
+    singular_value_decomposition,
+)
 from uncertis.numerics.verified import Interval, compiled_enclosure
 from uncertis.uq.surrogates import gaussian_process
 
@@ -68,9 +72,11 @@ def outcome(call: Callable[[], Any]) -> Any:
     """Return the bits of a result, or the error with its text."""
     try:
         return bits(call())
-    except KernelMismatchError:
+    except (KernelMismatchError, NameError):
         raise
     except Exception as error:
+        if isinstance(error, AttributeError) and str(error).startswith("module "):
+            raise  # A misspelled function would fail in the same way in all modes.
         return "raised", type(error).__name__, str(error)
 
 
@@ -494,6 +500,56 @@ class SameResults(unittest.TestCase):
             for thread in threads:
                 thread.join()
         self.assertEqual(found, expected)
+
+
+@needs_kernels
+class Edges(unittest.TestCase):
+    """Arguments that random numbers do not hit."""
+
+    def same(self, call: Callable[[], Any]) -> None:
+        """Compare all modes; there has to be a result."""
+        with use_kernels("off"):
+            expected = outcome(call)
+        self.assertNotEqual(expected[0], "raised", expected)
+        for mode in ("on", "check"):
+            with self.subTest(mode=mode), use_kernels(mode):
+                self.assertEqual(outcome(call), expected)
+
+    def test_pivots_of_the_same_size(self) -> None:
+        """The first one is taken; the signs decide what follows."""
+        for a in (
+            ((1.0, 2.0, 0.1), (-1.0, 3.0, 0.7), (1.0, -5.0, 0.3)),
+            ((0.5, 1.0, 0.3), (0.3, 0.1, 0.9), (-0.5, 0.7, 0.2)),
+        ):
+            with self.subTest(matrix=a):
+                self.same(lambda a=a: dense._lu_diagonal(a))
+                self.same(lambda a=a: dense.lu_solve(a, (0.1, 0.2, 0.3)))
+
+    def test_matrices_without_anything_to_do(self) -> None:
+        """Zeros, one entry, and columns that are orthogonal already."""
+        zero = ((0.0, 0.0), (0.0, 0.0))
+        diagonal = ((2.0, 0.0), (0.0, 2.0))
+        for a in (zero, diagonal, ((3.0,),), ((-0.0, 0.0), (0.0, 1.0))):
+            with self.subTest(matrix=a):
+                self.same(lambda a=a: dense.symmetric_eigen(a))
+                self.same(lambda a=a: singular_value_decomposition(a))
+                self.same(lambda a=a: dense.determinant(a))
+                self.same(lambda a=a: dense.matmul(a, a))
+
+    def test_columns_that_are_rounding_errors(self) -> None:
+        """Their rotations would go on for ever; from a certain sweep they are zero."""
+        stream = random.Random(3)
+        for size in (6, 12):
+            u = [stream.gauss(0.0, 1.0) for _ in range(size)]
+            v = [stream.gauss(0.0, 1.0) for _ in range(size)]
+            a = tuple(tuple(x * y / 3.0 for y in v) for x in u)
+            columns = [list(row) for row in zip(*a, strict=True)]
+            with self.subTest(size=size):
+                self.same(lambda a=a: singular_value_decomposition(a))
+                for late in (1, 2, 3):
+                    self.same(
+                        lambda c=columns, n=late: _rotated_columns(c, 1e-15, 60, n)
+                    )
 
 
 @needs_kernels
