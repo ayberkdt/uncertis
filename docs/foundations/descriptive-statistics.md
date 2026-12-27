@@ -127,6 +127,7 @@ time, or that are too long to store, in constant memory.
 | Accumulator | Keeps | Mergeable | Equation |
 | --- | --- | --- | --- |
 | `RunningMoments` | count, mean, `M2`, `M3`, `M4` | yes | [EQ-STAT-STREAM-001], [EQ-STAT-STREAM-003] |
+| `ExactMoments` | count, exact sums of `x` and `x^2` | yes, without rounding | [EQ-STAT-EXACT-001] |
 | `WeightedRunningMoments` | `W`, `sum w^2`, mean, `S` | yes | [EQ-STAT-STREAM-004] |
 | `RunningCovariance(d)` | count, mean vector, co-moment matrix | yes | [EQ-STAT-STREAM-002] |
 | `ExceedanceCounter` | trials, events | yes | [EQ-INF-CI-WILSON-001] |
@@ -219,6 +220,43 @@ built-in `sum` of floats compensated): -128 on 3.12 and later, -3840 on
 therefore removes the mean of the deviations once more before it forms the
 moments (ADR-0501). Its last digits depend on the power function of the
 platform, so the block prints a bound for it, not the error.
+
+### The same digits for every order
+
+`merge` of `RunningMoments` rounds. So the last digits depend on how the data were cut and on the
+order of the parts, and a run with 16 workers does not repeat the digits of one with 8.
+`ExactMoments` keeps the sums of `x` and `x^2` as integers and rounds each result once
+[EQ-STAT-EXACT-001]:
+
+```python
+import random
+
+from uncertis.stats.descriptive import ExactMoments, RunningMoments
+
+generator = random.Random(4)
+values = [generator.gauss(5.0, 2.0) for _ in range(500)]
+
+
+def variances(kind):
+    """Cut the data at random places, 50 times, each time in another order."""
+    order, found = random.Random(5), set()
+    for _ in range(50):
+        order.shuffle(values)
+        total, start = kind(), 0
+        while start < len(values):
+            stop = start + order.randint(1, 100)
+            total = total.merge(kind(values[start:stop]))
+            start = stop
+        found.add(total.variance())
+    return found
+
+
+len(variances(RunningMoments)) > 1  # True
+len(variances(ExactMoments))  # 1
+```
+
+It has no skewness and no kurtosis. For lists it is faster than `RunningMoments`; one value at a
+time it is slower.
 
 ### Streaming quantiles
 
@@ -422,7 +460,7 @@ References: [REF-LUGOSI-MENDELSON-2019], [REF-CATONI-2012],
   value is positive for independent data; read the permutation p-value.
 - **`ledoit_wolf_covariance` divides by `n`** and centres by default,
   unlike `covariance(..., ddof=1)`.
-- **`P2Quantile` cannot be merged.** Only `RunningMoments`,
+- **`P2Quantile` cannot be merged.** Only `RunningMoments`, `ExactMoments`,
   `WeightedRunningMoments`, `RunningCovariance`, and `ExceedanceCounter`
   have `merge`; keep a `ReservoirSampler` when chunks must be combined.
 

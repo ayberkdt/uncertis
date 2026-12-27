@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, ADR-0699 to ADR-0703)
+### Changed (computing core, ADR-0699 to ADR-0704)
 
 The same results in less time. No result changed in any bit; 95 benchmark cases with digests
 show it on Python 3.11, 3.12 and 3.13. Targets were fixed before the code, and the ones that
@@ -32,6 +32,8 @@ were missed are named in `docs/research/computing-core/`.
 - `core.run_blocks`: from 32 blocks on, a finished block is one line in a journal, and the
   manifest is rewritten when the number of blocks has doubled. 4,000 blocks need 1.5 instead of
   49 s of bookkeeping. `CheckpointStatus.journaled` is new (ADR-0703).
+- `stats.descriptive.ExactMoments` (experimental): sum, mean and variance with the same digits for
+  every order and every division of the data (ADR-0704).
 
 ### Added (information, geometry and gaps of the core, ADR-0674 to ADR-0693, experimental)
 

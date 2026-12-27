@@ -20,6 +20,8 @@ Main entry points:
         (least-squares) or biased cross-validation.
     ``gaussian_kde_multivariate``: multivariate Gaussian KDE with kernel
         covariance ``h^2 R``, Silverman, Scott, or likelihood factor.
+    ``ExactMoments``: sum, mean and variance that do not depend on the order or on
+        the blocks of the data (experimental, unreleased; ADR-0704).
     ``RunningMoments``: mergeable one-pass mean, variance, skewness, and
         kurtosis.
     ``P2Quantile``: fixed-memory streaming estimate of one quantile.
@@ -133,6 +135,7 @@ from uncertis.stats.descriptive.descriptive import (
     variance,
     z_scores,
 )
+from uncertis.stats.descriptive.exact_moments import ExactMoments
 from uncertis.stats.descriptive.log_weights import LogWeightAccumulator
 from uncertis.stats.descriptive.modality import ModeCount, count_modes
 from uncertis.stats.descriptive.model_calls import ModelCallCounter
@@ -195,6 +198,7 @@ __all__ = [
     "covariance",
     "empirical_cdf",
     "AccumulatorStateError",
+    "ExactMoments",
     "ExceedanceCounter",
     "LogWeightAccumulator",
     "ModelCallCounter",

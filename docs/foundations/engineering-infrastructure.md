@@ -558,6 +558,10 @@ serial.results[0]  # 503.647
 merge_tree(list(serial.results), lambda a, b: a + b)  # 1481.53
 ```
 
+The fixed tree makes the total independent of the workers. It still depends on how
+the data were cut. `stats.descriptive.ExactMoments` does not: its sums are integers,
+so the same data give the same digits in any blocks and any order (ADR-0704).
+
 The process mode needs a task defined at module level of an importable
 module. A speed-up from processes is not guaranteed. On one machine with 12
 logical CPUs, 48 pure-Python blocks ran 0.96, 1.43 and 2.62 times as fast as

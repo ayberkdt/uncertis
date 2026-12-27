@@ -12621,3 +12621,14 @@ Takeshi Ogita, Siegfried M. Rump, and Shin'ichi Oishi. "Accurate Sum and Dot Pro
 Jonathan Richard Shewchuk. "Adaptive Precision Floating-Point Arithmetic and Fast Robust
 Geometric Predicates." *Discrete & Computational Geometry* 18(3), 305-363, 1997. DOI:
 [10.1007/PL00009321](https://doi.org/10.1007/PL00009321).
+
+## REF-DEMMEL-NGUYEN-2015
+
+James Demmel and Hong Diep Nguyen. "Parallel Reproducible Summation." *IEEE Transactions
+on Computers* 64(7), 2060-2070, 2015. DOI:
+[10.1109/TC.2014.2345391](https://doi.org/10.1109/TC.2014.2345391).
+
+## REF-NEAL-2015
+
+Radford M. Neal. "Fast Exact Summation Using Small and Large Superaccumulators."
+Preprint, 2015. [arXiv:1505.05571](https://arxiv.org/abs/1505.05571).

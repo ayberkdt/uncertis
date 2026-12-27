@@ -11018,6 +11018,15 @@ counter the identity of [EQ-STAT-STREAM-011].
   bound `M_2 <= n (max - min)^2 / 4` is Popoviciu's inequality on a variance
   (classical, not read); the Cauchy-Schwarz bound is classical, not read.
 
+### EQ-STAT-EXACT-001 — Moments that do not depend on order or blocks
+
+Every finite double is `x_i = m_i 2^-1074` with an integer `m_i`. The state is `n`, `S = sum_i m_i` and `Q = sum_i m_i^2`, all integers. The state of two sets of data together is the sum of their states. The results are formed at the end and rounded once: the sum `S 2^-1074`, the mean `S 2^-1074 / n`, the variance `(n Q - S^2) 2^-2148 / (n (n - d))` with `d` degrees of freedom removed, its root, and the standard error `sqrt((n Q - S^2) / (n^2 (n - 1))) 2^-1074`.
+
+- Domain: finite doubles; more than `d` values for the variance, at least two for the standard error. The squares may lie outside the range of doubles.
+- Meaning: addition of integers is associative and commutative, so the state is the same for every order and every division of the data. A run with another number of workers returns the same digits.
+- Code: `stats.descriptive.exact_moments.ExactMoments`.
+- Source: derived here (ADR-0704). Python divides two integers with a single rounding. For the root, `floor(sqrt(N 2^k / D))` with at least 65 binary digits and one more digit that says whether anything is left have the same nearest double as the exact root, because no root lies on a tie that these digits do not show. A sum in one long integer is the idea of a superaccumulator, see [REF-NEAL-2015]; [REF-DEMMEL-NGUYEN-2015] reach independence of the order without exactness (neither consulted beyond the abstract for this record). Checked against rational arithmetic, also at both ends of the range.
+
 ## Continuous-time Markov chains and Markov reliability models
 
 ### EQ-PROC-CTMC-001 — Generator and Kolmogorov forward equation

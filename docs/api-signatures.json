@@ -5900,6 +5900,7 @@
    "DataColumn": {"kind": "class", "signature": "(name, unit, values)", "stability": "stable"},
    "DataSet": {"kind": "class", "signature": "(key, title, description, columns, primary_source, secondary_source, licence, references)", "stability": "stable"},
    "DistanceCorrelationResult": {"kind": "class", "signature": "(distance_correlation, distance_covariance, distance_variance_x, distance_variance_y, observations, permutations, p_value)", "stability": "stable"},
+   "ExactMoments": {"kind": "class", "signature": "(values=())", "stability": "stable"},
    "ExceedanceCounter": {"kind": "class", "signature": "(threshold=None)", "stability": "stable"},
    "KernelDensity": {"kind": "class", "signature": "(sample, bandwidth)", "stability": "stable"},
    "LIEBLEIN_ZELEN_BALL_BEARINGS": {"kind": "constant", "stability": "stable", "type": "DataSet"},
@@ -8014,6 +8015,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7881,
+ "public_names": 7882,
  "schema": 1
 }
