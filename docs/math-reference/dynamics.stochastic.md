@@ -146,8 +146,6 @@ Euler: `X + h a + sum_j b^j dW_j`. Milstein: in addition `1/2 sum_(j,k) L^j b^k 
 - Code: `dynamics.stochastic.simulate_paths` with `"euler"`, `"milstein"`, `"heun"`.
 - Source: [REF-KLOEDEN-PLATEN-1992]. Orders checked with one Wiener path and a process with a known solution.
   - [REF-KLOEDEN-PLATEN-1992](../references.md#ref-kloeden-platen-1992): Peter E. Kloeden and Eckhard Platen. *Numerical Solution of Stochastic Differential Equations*. Applications of Mathematics 23. Springer-Verlag, 1992. DOI: [10.1007/978-3-662-12616-5](https://doi.org/10.1007/978-3-662-12616-5).
-- Builds on:
-  - [EQ-AD-GRAPH-001](numerics.md#eq-ad-graph-001--a-function-as-a-recorded-sequence-of-operations) A function as a recorded sequence of operations (code `dynamics.stochastic.process._expanded` via `numerics.autodiff.graph.trace_program`)
 - Registry: [EQ-SDE-VEC-002](../equation-registry.md#eq-sde-vec-002--schemes-for-single-paths)
 
 ### EQ-SDE-VEC-003 — A scheme of weak order two
@@ -160,8 +158,6 @@ Euler: `X + h a + sum_j b^j dW_j`. Milstein: in addition `1/2 sum_(j,k) L^j b^k 
 - Source: [REF-KLOEDEN-PLATEN-1992], [REF-MILSTEIN-TRETYAKOV-2004]. The order is checked without sampling: for a linear process the 18 outcomes of a step are enumerated and the second moment is compared with a matrix exponential.
   - [REF-KLOEDEN-PLATEN-1992](../references.md#ref-kloeden-platen-1992): Peter E. Kloeden and Eckhard Platen. *Numerical Solution of Stochastic Differential Equations*. Applications of Mathematics 23. Springer-Verlag, 1992. DOI: [10.1007/978-3-662-12616-5](https://doi.org/10.1007/978-3-662-12616-5).
   - [REF-MILSTEIN-TRETYAKOV-2004](../references.md#ref-milstein-tretyakov-2004): Grigori N. Milstein and Michael V. Tretyakov. *Stochastic Numerics for Mathematical Physics*. Springer, 2004. DOI: [10.1007/978-3-662-10063-9](https://doi.org/10.1007/978-3-662-10063-9).
-- Builds on:
-  - [EQ-AD-GRAPH-001](numerics.md#eq-ad-graph-001--a-function-as-a-recorded-sequence-of-operations) A function as a recorded sequence of operations (code `dynamics.stochastic.process._expanded` via `numerics.autodiff.graph.trace_program`)
 - Registry: [EQ-SDE-VEC-003](../equation-registry.md#eq-sde-vec-003--a-scheme-of-weak-order-two)
 
 ## `uncertis.dynamics.stochastic.stability`

@@ -29183,34 +29183,6 @@
         "relation": "registry_reference"
       }
     ],
-    "EQ-SDE-VEC-002": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "dynamics.stochastic.process._expanded",
-            "via": "numerics.autodiff.graph.trace_program"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-GRAPH-001",
-        "relation": "uses_result"
-      }
-    ],
-    "EQ-SDE-VEC-003": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "dynamics.stochastic.process._expanded",
-            "via": "numerics.autodiff.graph.trace_program"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-GRAPH-001",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-SENS-ACTIVE-002": [
       {
         "certain": true,

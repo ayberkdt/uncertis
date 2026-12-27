@@ -150,9 +150,6 @@ A run of `f` on recorded variables gives nodes `v_1, ..., v_N` with `v_k = phi_k
   - [REF-GRIEWANK-WALTHER-2008](../references.md#ref-griewank-walther-2008): Andreas Griewank and Andrea Walther. *Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation*. 2nd edition. Society for Industrial and Applied Mathematics (SIAM), Philadelphia, 2008. DOI: [10.1137/1.9780898717761](https://doi.org/10.1137/1.9780898717761).
 - Builds on:
   - [EQ-AD-DUAL-001](numerics.md#eq-ad-dual-001--forward-mode-dual-number-chain-rule) Forward-mode dual-number chain rule (register Source)
-- Used by:
-  - [EQ-SDE-VEC-002](dynamics.stochastic.md#eq-sde-vec-002--schemes-for-single-paths) Schemes for single paths (code `dynamics.stochastic.process._expanded` via `numerics.autodiff.graph.trace_program`)
-  - [EQ-SDE-VEC-003](dynamics.stochastic.md#eq-sde-vec-003--a-scheme-of-weak-order-two) A scheme of weak order two (code `dynamics.stochastic.process._expanded` via `numerics.autodiff.graph.trace_program`)
 - Registry: [EQ-AD-GRAPH-001](../equation-registry.md#eq-ad-graph-001--a-function-as-a-recorded-sequence-of-operations)
 
 ## `uncertis.numerics.autodiff.networks`
