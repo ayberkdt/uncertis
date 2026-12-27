@@ -29,7 +29,15 @@ print(report.state, report.reason or report.compiler)
 | `check` | They are used, and every result is compared with the Python function. |
 | `off` | They are there but switched off. |
 | `absent` | The module was not built. |
-| `refused` | The arithmetic of this machine is not what the kernels need; `reason` says why. |
+| `refused` | The arithmetic of this machine is not what the kernels need, or the module was built from other C files than those of this checkout; `reason` says which. |
+
+After an update of a checkout the kernels have to be built again if a C file has changed. Until
+then the Python functions run. They may have changed as well, and an old module would return the
+old results.
+
+Options in `CFLAGS` are kept, except those that allow the compiler to change results. If
+`-ffast-math` or `-Ofast` is among them, `setup.py` takes that part back. Without `setup.py` such a
+build ends with an error.
 
 `UNCERTIS_KERNELS=off` or `UNCERTIS_KERNELS=check` in the environment sets the mode at the start,
 `use_kernels("off")` for the length of a `with` block.
@@ -63,7 +71,8 @@ with an exit code other than 0.
 ```bash
 python tools/kernel_checks.py sums        # the search for a counterexample
 python tools/kernel_checks.py memory      # addresses and undefined behaviour (GCC)
-python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors
+python tools/kernel_checks.py unwritten   # memory that is read before it is written (Valgrind)
+python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors, -ffast-math
 python tools/kernel_checks.py planted     # do the tests find errors in the C files?
 ```
 

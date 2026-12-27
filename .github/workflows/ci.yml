@@ -65,7 +65,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { python-version: "3.11", compiler: gcc }
+          # These options are not safe for the kernels. The build has to take them back.
+          - { python-version: "3.11", compiler: gcc, options: "-Ofast -march=native" }
           - { python-version: "3.12", compiler: clang }
           - { python-version: "3.13", compiler: gcc }
     env:
@@ -79,7 +80,9 @@ jobs:
         id: install
         env:
           UNCERTIS_COMPILED: "1"
+          OPTIONS: ${{ matrix.options }}
         run: |
+          if [ -n "$OPTIONS" ]; then export CFLAGS="$OPTIONS"; fi
           python -m pip install -e ".[dev]"
           python -c "from uncertis.core import kernel_report as r; print(r()); assert r().state == 'on'"
       - name: Every kernel against its Python function
@@ -97,6 +100,7 @@ jobs:
           tests/test_verified_*.py tests/test_surrogates.py tests/test_gp_advanced.py
           tests/test_kalman_score.py tests/test_interior_point_sparse.py
           tests/test_measurement_spectral.py tests/test_hot_path_equivalence.py
+          tests/test_many_right_hand_sides.py tests/test_same_bits.py
       - name: Search for a sum with a wrong last digit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/kernel_checks.py sums --millions 20 --digits 6

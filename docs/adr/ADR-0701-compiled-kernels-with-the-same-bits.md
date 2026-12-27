@@ -45,8 +45,8 @@ judgement of any result.
    inverses, eigenvalues and singular values of dense matrices; recorded programs on floats and
    on intervals; Taylor coefficients of recorded programs; the operations and the matrix
    products of `Interval`. Gaussian processes (ADR-0702), Fourier transforms (ADR-0706), sparse
-   matrices (ADR-0707) and the exact sums of ADR-0704 followed. Kernels with much work release
-   the lock of the interpreter.
+   matrices (ADR-0707), the exact sums of ADR-0704 and solves with many right-hand sides
+   (ADR-0710) followed. Kernels with much work release the lock of the interpreter.
 6. **The machine is tested when the module is loaded**: rounding to nearest, no fused
    operations, no loss of small numbers, `fsum`, `hypot`, `sum`, and 18 functions of `math` at
    39 points each. What differs is not used, and `kernel_report()` names it. This takes half a
@@ -59,14 +59,24 @@ judgement of any result.
    `py3-none-any` without compiled code. `UNCERTIS_COMPILED=1` in the environment of `pip`
    builds the kernels from the C files in `native/`. They need a C11 compiler and nothing else.
 9. **The compiler may not change results.** The files are compiled with
-   `-ffp-contract=off` and without options such as `-ffast-math`. Vector instructions are
-   used only where the order has no influence. On x86-64 with the C library of GNU the long
-   loops exist twice, with and without AVX2; the system chooses, and the bits are the same.
+   `-ffp-contract=off` and without options such as `-ffast-math`. If one of these is in
+   `CFLAGS`, `setup.py` takes it back, and the C files refuse to be compiled with it. Vector
+   instructions are used only where the order has no influence. On x86-64 with the C library
+   of GNU the long loops exist twice, with and without AVX2; the system chooses, and the bits
+   are the same.
+10. **Loading may not change the process.** A linker that sees `-Ofast` can add code that lets the
+    processor replace small numbers by zero, in the whole thread and as soon as a module is
+    loaded. Pure Python code would return other results from then on. The layer looks at the
+    arithmetic before and after, and takes the change back.
+11. **A module belongs to its files.** `setup.py` compiles a digest of the C files into the module.
+    In a checkout the layer compares it with the files that are there. After an update it does
+    not use the old module until somebody builds it again, because the Python functions may have
+    changed too. An installed package has no C files beside it, and nothing is compared.
 
 ## Alternatives
 
 - **Cython, Numba, pybind11, Rust.** All of them need a package or a tool chain that this
-  library does not have otherwise. The kernels are about 5,800 lines of C.
+  library does not have otherwise. The kernels are about 6,000 lines of C.
 - **BLAS and LAPACK.** Faster for large matrices, but the results depend on the library, its
   version and the processor. The backend `numpy` offers that for users who want it.
 - **The kernels as the definition and Python as the fallback.** Then the two would have to be

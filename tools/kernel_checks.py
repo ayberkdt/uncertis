@@ -5,6 +5,7 @@ two. This program checks the C code itself, and the tests::
 
     python tools/kernel_checks.py planted    # do the tests find errors in the C files?
     python tools/kernel_checks.py memory     # addresses and undefined behaviour
+    python tools/kernel_checks.py unwritten  # memory that is read before it is written
     python tools/kernel_checks.py compilers  # GCC and Clang, all levels of optimization
     python tools/kernel_checks.py sums       # native/tests/verify.c
 
@@ -20,7 +21,8 @@ repository.
 
 Assumptions:
     A C compiler with the options of GCC, named by ``CC`` or ``cc``, and the headers of
-    Python. ``memory`` needs GCC with its libraries for the checks.
+    Python. ``memory`` needs GCC with its libraries for the checks, ``unwritten`` needs
+    Valgrind.
 
 Common pitfalls:
     - An error that survives need not be a gap in the tests: a change can leave every
@@ -45,22 +47,53 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE = ROOT / "native"
-#: Loads the module from a file, then runs the tests with it.
-DRIVER = """
-import importlib.util, sys, unittest
-spec = importlib.util.spec_from_file_location("uncertis.core._compiled", sys.argv[1])
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-sys.modules["uncertis.core._compiled"] = module
+#: Lets the library load a module from a file in the place of the installed one. The C
+#: files may have been changed on purpose, so nobody compares them with the checkout.
+LOAD = """
+import importlib.machinery, importlib.util, sys, unittest
+class Loader(importlib.machinery.ExtensionFileLoader):
+    def exec_module(self, module):
+        super().exec_module(module)
+        module.SOURCES = None
+class Finder:
+    def find_spec(self, name, path, target=None):
+        if name == "uncertis.core._compiled":
+            loader = Loader(name, sys.argv[1])
+            return importlib.util.spec_from_file_location(name, loader=loader)
+sys.meta_path.insert(0, Finder())
 from uncertis.core.kernels import kernel_report
 if kernel_report().state == "refused":
     print("REFUSED when it was loaded:", kernel_report().reason)
     sys.exit(3)
+"""
+#: Runs the named tests with it.
+TESTS = """
 suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[2:])
 result = unittest.TextTestRunner(verbosity=0, failfast=True).run(suite)
 if result.testsRun == len(result.skipped):
     sys.exit("no test was run")
 sys.exit(0 if result.wasSuccessful() else 1)
+"""
+#: Calls the kernels whose names begin with a text, for a number of samples. Every
+#: kernel gets ordinary arguments and spoiled ones.
+CALLS = """
+import test_kernels as cases
+from uncertis.core.kernels import use_kernels
+calls = answers = 0
+for wrapper in cases.MODULE.wrappers:
+    make = cases.ARGUMENTS.get(wrapper.kernel)
+    if make is None or not wrapper.kernel.startswith(sys.argv[2]):
+        continue
+    before = wrapper.taken
+    for seed in range(int(sys.argv[3])):
+        for arguments in (cases.made(make, seed), cases.wrong(make, seed)):
+            with use_kernels("on"):
+                cases.outcome(lambda: wrapper(*arguments))
+            calls += 1
+    if wrapper.taken == before:
+        sys.exit(f"the kernel {wrapper.kernel} did not answer")
+    answers += wrapper.taken - before
+print(calls, "calls,", answers, "answers of a kernel")
 """
 
 
@@ -105,6 +138,21 @@ QUIET = (
     "-Wno-psabi",
 )
 
+#: Tells whether the module changed the arithmetic of the process.
+STATE = """
+from uncertis.core.arithmetic import check_arithmetic
+print("; ".join(check_arithmetic().violations) or "small numbers are kept")
+sys.exit(not check_arithmetic().sound)
+"""
+#: Results stay the same, because nobody looks at the columns that are not filled.
+UNWRITTEN = PlantedError(
+    "solves_with_columns_that_nobody_fills",
+    "dense.c",
+    "block[i * WIDE + j] = j < width ? x[j * size + i] : 0.0;",
+    "if (j < width) block[i * WIDE + j] = x[j * size + i];",
+    ("cholesky_solve_many", "12"),
+    "numbers are read that were never written",
+)
 ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "sums_without_a_bound",
@@ -393,10 +441,10 @@ class Workshop:
         self._run(self._compiler, *self._flags, "-c", source, "-o", str(target))
         return target
 
-    def module(self, name: str) -> Path:
-        """Link the present objects."""
+    def module(self, name: str, *more: str) -> Path:
+        """Link the present objects, and more of them."""
         target = self.folder / f"{name}{sysconfig.get_config_var('EXT_SUFFIX')}"
-        objects = map(str, self._objects.values())
+        objects = [*map(str, self._objects.values()), *more]
         self._run(
             self._compiler, *self._own, "-shared", *objects, "-o", str(target), "-lm"
         )
@@ -424,7 +472,12 @@ class Workshop:
 
 
 def run_tests(
-    module: Path, tests: Sequence[str], timeout: float, **more: str
+    module: Path,
+    tests: Sequence[str],
+    timeout: float,
+    driver: str = TESTS,
+    launcher: Sequence[str] = (),
+    **more: str,
 ) -> tuple[int, str]:
     """Run tests with a compiled module; return the exit status and the main line."""
     paths = (str(ROOT / "src"), str(ROOT / "tests"))
@@ -433,7 +486,7 @@ def run_tests(
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
         done = subprocess.run(
-            [sys.executable, "-c", DRIVER, str(module), *tests],
+            [*launcher, sys.executable, "-c", LOAD + driver, str(module), *tests],
             capture_output=True,
             text=True,
             check=False,
@@ -511,13 +564,61 @@ def memory(timeout: float) -> int:
     return int(failed > 0)
 
 
+def unwritten(samples: int, timeout: float) -> int:
+    """Return 1 if Valgrind sees a kernel use memory that nobody has written.
+
+    The checks of the compiler do not see that, and a test sees it only by chance. An
+    error of this kind is planted and has to be found, or the run would prove nothing.
+    """
+    if shutil.which("valgrind") is None:
+        print("there is no valgrind")
+        return 1
+    launcher = ("valgrind", "-q", "--error-exitcode=9", "--num-callers=6")
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        workshop = Workshop(Path(folder), ("-O2", "-g"))
+        runs = [
+            run_tests(module, given, timeout, CALLS, launcher, PYTHONMALLOC="malloc")
+            for module, given in (
+                (workshop.module("unchanged"), ("", str(samples))),
+                (workshop.changed(UNWRITTEN), UNWRITTEN.tests),
+            )
+        ]
+    (status, line), (planted_status, planted_line) = runs
+    print(f"{'REPORT  ' if status else 'clean   '} {line}")
+    verdict = "found   " if planted_status else "SURVIVED"
+    print(f"{verdict} {UNWRITTEN.name}  {planted_line}")
+    return int(status != 0 or planted_status == 0)
+
+
+def careless(compiler: str, timeout: float) -> bool:
+    """Return whether a build with unsafe options does harm.
+
+    ``-ffast-math`` has to stop the compiler. It also makes the linker add a file that
+    lets the processor replace small numbers by zero, for the whole process. The library
+    has to take that back when it loads such a module.
+    """
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        try:
+            Workshop(Path(folder) / "unsafe", ("-O2", "-ffast-math"), compiler)
+            stopped = False
+        except RuntimeError as error:
+            stopped = "IEEE 754" in str(error)
+        workshop = Workshop(Path(folder) / "safe", ("-O2",), compiler)
+        module = workshop.module("flushing", workshop.library("crtfastmath.o"))
+        status, line = run_tests(module, (), timeout, STATE)
+    print(f"{compiler} -ffast-math: {'refused' if stopped else 'ACCEPTED'}")
+    print(f"{compiler} with the start code of -ffast-math: {line}", flush=True)
+    return status != 0 or not stopped
+
+
 def compilers(timeout: float) -> int:
     """Return 1 if a compiler or a level of optimization changes a result."""
-    failed = built = 0
+    failed = built = harm = 0
     for compiler in ("gcc", "clang"):
         if shutil.which(compiler) is None:
             print(f"there is no {compiler}")
             continue
+        harm += careless(compiler, timeout)
         for level in ("-O0", "-O1", "-O2", "-O3"):
             for own in ((), ("-march=native",), ("-DUNCERTIS_ONE_VERSION",)):
                 with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
@@ -530,7 +631,7 @@ def compilers(timeout: float) -> int:
                 verdict = f"DIFFERENT ({line[:80]})" if status else "the same"
                 print(f"{compiler} {level} {' '.join(own)}: {verdict}", flush=True)
     print(f"{built - failed} of {built} modules return the bits of Python")
-    return int(failed > 0 or not built)
+    return int(failed > 0 or harm > 0 or not built)
 
 
 def sums(millions: float, digits: int) -> int:
@@ -554,6 +655,8 @@ def main(arguments: list[str] | None = None) -> int:
     of_planted.add_argument("--only", default="", help="names that contain this")
     of_planted.add_argument("--list", action="store_true", help="print the names only")
     checks.add_parser("memory", help="addresses and undefined behaviour")
+    of_unwritten = checks.add_parser("unwritten", help="read before written (Valgrind)")
+    of_unwritten.add_argument("--samples", type=int, default=25, help="per kernel")
     checks.add_parser("compilers", help="GCC and Clang at all levels")
     of_sums = checks.add_parser("sums", help="search for a wrong rounding")
     of_sums.add_argument("--millions", type=float, default=1.0, help="random sums")
@@ -563,6 +666,8 @@ def main(arguments: list[str] | None = None) -> int:
         return planted(options.only, options.list, options.timeout)
     if options.check == "memory":
         return memory(options.timeout)
+    if options.check == "unwritten":
+        return unwritten(options.samples, options.timeout)
     if options.check == "compilers":
         return compilers(options.timeout)
     return sums(options.millions, options.digits)

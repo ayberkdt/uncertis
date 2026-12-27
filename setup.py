@@ -8,12 +8,23 @@ C files in ``native/``. This needs a C11 compiler. All other settings are in
 
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 
 from setuptools import Extension, setup
 
 NATIVE = Path("native")
+
+
+def digest() -> int:
+    """Return a number for the contents of the C files.
+
+    ``uncertis.core.kernels`` forms the same number from the files of a checkout. It
+    does not use a module that was built from other ones.
+    """
+    contents = b"".join(path.read_bytes() for path in sorted(NATIVE.glob("*.[ch]")))
+    return int(hashlib.sha256(contents).hexdigest()[:15], 16)
 
 
 def kernels() -> list[Extension]:
@@ -24,10 +35,13 @@ def kernels() -> list[Extension]:
     if wanted != "1":
         return []
     # Fused operations would change the last bits; the kernels refuse to run with them.
+    # These options stand behind those of the variable CFLAGS. If -ffast-math is among
+    # them, it is taken back here, for the compiler and for the linker.
+    unix = os.name != "nt"
     flags = (
-        ["/std:c11", "/O2", "/fp:precise"]
-        if os.name == "nt"
-        else ["-std=c11", "-O3", "-ffp-contract=off"]
+        ["-std=c11", "-O3", "-fno-fast-math", "-ffp-contract=off"]
+        if unix
+        else ["/std:c11", "/O2", "/fp:precise"]
     )
     return [
         Extension(
@@ -35,7 +49,13 @@ def kernels() -> list[Extension]:
             sources=sorted(path.as_posix() for path in NATIVE.glob("*.c")),
             depends=sorted(path.as_posix() for path in NATIVE.glob("*.h")),
             include_dirs=[NATIVE.as_posix()],
+            # CFLAGS replaces the options of Python, among them NDEBUG.
+            define_macros=[
+                ("NDEBUG", None),
+                ("UNCERTIS_SOURCES", f"{digest():#x}ULL"),
+            ],
             extra_compile_args=flags,
+            extra_link_args=["-fno-fast-math"] if unix else [],
         )
     ]
 

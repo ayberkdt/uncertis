@@ -21035,6 +21035,33 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="kernels_of_an_older_checkout",
+        path="uncertis/core/kernels.py",
+        old=(
+            "        self.reason = _OUTDATED if _is_outdated(module) else "
+            "_unfit(module)\n"
+        ),
+        new="        self.reason = _unfit(module)\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning=(
+            "A module that was built from older C files returns the results of older "
+            "functions."
+        ),
+    ),
+    Mutant(
+        name="modules_that_switch_small_numbers_off",
+        path="uncertis/core/kernels.py",
+        old="        if sound and not check_arithmetic().sound:\n",
+        new="        if not sound:\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning=(
+            "A module built with -Ofast leaves the process without numbers below the "
+            "normal range."
+        ),
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

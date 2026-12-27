@@ -19,6 +19,8 @@ How that is made sure:
   [EQ-LINALG-EXACT-001].
 - When the module is loaded it tests the arithmetic of the machine and compares its
   mathematical functions with those of :mod:`math`. What differs is not used.
+- In a checkout a module that was built from other C files than those of the checkout is
+  not used, because the Python functions may have changed as well.
 - In the mode ``"check"`` every result of a kernel is compared with the Python
   function. A difference raises :class:`KernelMismatchError`.
 
@@ -45,6 +47,7 @@ References:
 from __future__ import annotations
 
 import functools
+import hashlib
 import importlib
 import math
 import os
@@ -52,10 +55,12 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from operator import mul
+from pathlib import Path
 from typing import Any, Final, TypeVar, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.arithmetic import check_arithmetic
 
 __all__ = [
     "KernelMismatchError",
@@ -70,6 +75,9 @@ T = TypeVar("T")
 #: Environment variable with the mode at the start.
 VARIABLE: Final = "UNCERTIS_KERNELS"
 _MODES: Final = {"off": 0, "on": 1, "check": 2}
+#: The C files, if this is a checkout.
+_NATIVE: Final = Path(__file__).parent / "../../../native"
+_OUTDATED: Final = "it was built from other files than those in native/; build it again"
 #: Kernels that form lengths as ``math.hypot`` does.
 _WITH_LENGTHS: Final = frozenset({"norm", "rotated_columns", "reflected_columns"})
 #: Kernels that form squares as ``x ** 2`` does.
@@ -134,12 +142,16 @@ class _Layer:
             raise ValueError(
                 f"{VARIABLE} must be one of {', '.join(_MODES)}, got {self.mode!r}"
             )
+        sound = check_arithmetic().sound
         try:
             module = importlib.import_module("uncertis.core._compiled")
         except ImportError as error:
             self.reason = str(error)
             return
-        self.reason = _unfit(module)
+        if sound and not check_arithmetic().sound:
+            # The options of its compiler did this, to the whole thread.
+            module.keep_small_numbers()
+        self.reason = _OUTDATED if _is_outdated(module) else _unfit(module)
         if self.reason:
             return
         module.set_mode(_MODES[self.mode])
@@ -159,6 +171,25 @@ class _Layer:
         if any(module.square(0.173 * k) != (0.173 * k) ** 2 for k in range(40)):
             self.excluded |= _WITH_SQUARES
         self.module = module
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def _is_outdated(module: Any) -> bool:
+    """Return whether the module was built from other C files than those of a checkout.
+
+    An installed package has no C files beside it, and its module was built together
+    with it. ``SOURCES`` is None for modules whose files were changed on purpose.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    built_from = getattr(module, "SOURCES", 0)
+    if built_from is None or not (_NATIVE / "kernels.h").is_file():
+        return False
+    files = sorted(_NATIVE.glob("*.[ch]"))
+    contents = b"".join(path.read_bytes() for path in files)
+    return bool(built_from != int(hashlib.sha256(contents).hexdigest()[:15], 16))
 
 
 @_equation("EQ-LINALG-EXACT-001")
@@ -405,8 +436,8 @@ class KernelReport:
     """Whether compiled kernels are used, and how often.
 
     Attributes:
-        state: ``"absent"`` (not installed), ``"refused"`` (the machine does not fit),
-            ``"on"``, ``"off"`` or ``"check"``.
+        state: ``"absent"`` (not installed), ``"refused"`` (the machine does not fit, or
+            the module is older than its C files), ``"on"``, ``"off"`` or ``"check"``.
         reason: Why the kernels are absent or refused; otherwise empty.
         compiler: Compiler of the module, or an empty text.
         lanes: Numbers that are added at the same time.

@@ -8,6 +8,15 @@
 #include "exact.h"
 #include "structmember.h"
 
+#if defined(__SSE2__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
+/* A number that setup.py forms from all C files. The Python side compares it with the files
+ * of its checkout, so a module that is older than they are is not used. */
+#ifndef UNCERTIS_SOURCES
+#define UNCERTIS_SOURCES 0
+#endif
+
 int add_programs(PyObject *module);
 int add_intervals(PyObject *module);
 int add_transforms(PyObject *module);
@@ -435,6 +444,21 @@ static PyObject *arithmetic(PyObject *module, PyObject *unused)
     Py_RETURN_NONE;
 }
 
+/* Options such as -Ofast can add code to a module that lets the processor replace small
+ * numbers by zero, in the whole thread and as soon as the module is loaded. This takes it
+ * back. Return whether that is possible here. */
+static PyObject *keep_small_numbers(PyObject *module, PyObject *unused)
+{
+    (void)module;
+    (void)unused;
+#if defined(__SSE2__) || defined(_M_X64)
+    _mm_setcsr(_mm_getcsr() & ~0x8040u);
+    Py_RETURN_TRUE;
+#else
+    Py_RETURN_FALSE;
+#endif
+}
+
 /* The names of all kernels */
 static PyObject *kernel_names(PyObject *module, PyObject *unused)
 {
@@ -473,6 +497,8 @@ static PyMethodDef functions_of_module[] = {
     {"square", square_of, METH_O, "square(x)\n--\n\nReturn x ** 2 as the kernels form it."},
     {"arithmetic", arithmetic, METH_NOARGS,
      "arithmetic()\n--\n\nReturn the first violated assumption about arithmetic, or None."},
+    {"keep_small_numbers", keep_small_numbers, METH_NOARGS,
+     "keep_small_numbers()\n--\n\nLet the processor keep numbers below the normal range."},
     {NULL},
 };
 
@@ -496,6 +522,14 @@ static struct PyModuleDef definition = {
 #define COMPILER "unknown"
 #endif
 
+static int add_sources(PyObject *module)
+{
+    PyObject *number = PyLong_FromUnsignedLongLong(UNCERTIS_SOURCES);
+    const int status = number == NULL ? -1 : PyModule_AddObjectRef(module, "SOURCES", number);
+    Py_XDECREF(number);
+    return status;
+}
+
 PyMODINIT_FUNC PyInit__compiled(void)
 {
     PyObject *module = PyModule_Create(&definition);
@@ -508,7 +542,7 @@ PyMODINIT_FUNC PyInit__compiled(void)
         PyModule_AddObjectRef(module, "wrappers", wrappers) < 0 ||
         PyModule_AddStringConstant(module, "COMPILER", COMPILER) < 0 ||
         PyModule_AddIntConstant(module, "LANES", LANES) < 0 || add_programs(module) < 0 ||
-        add_intervals(module) < 0 || add_transforms(module) < 0) {
+        add_intervals(module) < 0 || add_transforms(module) < 0 || add_sources(module) < 0) {
         Py_DECREF(module);
         return NULL;
     }

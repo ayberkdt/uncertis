@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import gc
+import hashlib
 import inspect
 import math
 import os
@@ -15,6 +16,7 @@ import pickle
 import random
 import subprocess
 import sys
+import tempfile
 import threading
 import types
 import unittest
@@ -24,6 +26,7 @@ from decimal import Decimal
 from fractions import Fraction
 from functools import partial
 from operator import mul
+from pathlib import Path
 from typing import Any
 from unittest import mock
 
@@ -46,6 +49,7 @@ from uncertis.numerics.linalg.svd import (
 from uncertis.numerics.verified import Interval, compiled_enclosure
 from uncertis.uq.surrogates import gaussian_process
 
+ROOT = Path(__file__).resolve().parents[1]
 MODULE: Any = kernels.compiled_module("wrap")
 needs_kernels = unittest.skipIf(MODULE is None, "the compiled kernels are not built")
 
@@ -976,7 +980,8 @@ class Layer(unittest.TestCase):
     def test_a_machine_that_does_not_fit_is_refused(self) -> None:
         """Every violated assumption is a reason to do without kernels."""
         good = types.SimpleNamespace(
-            arithmetic=lambda: "sums are not rounded to the nearest double"
+            SOURCES=None,
+            arithmetic=lambda: "sums are not rounded to the nearest double",
         )
         with mock.patch.object(kernels, "_layer", self.layer(good)):
             report = kernel_report()
@@ -984,10 +989,60 @@ class Layer(unittest.TestCase):
             self.assertIn("nearest", report.reason)
             self.assertIsNone(kernels.compiled_module("program"))
         wrong_sum = types.SimpleNamespace(
-            arithmetic=lambda: None, sum_products=lambda x, y, way: (0.0, True)
+            SOURCES=None,
+            arithmetic=lambda: None,
+            sum_products=lambda x, y, way: (0.0, True),
         )
         with mock.patch.object(kernels, "_layer", self.layer(wrong_sum)):
             self.assertIn("math.fsum", kernel_report().reason)
+
+    def test_a_module_of_other_files_is_not_used(self) -> None:
+        """An old module in a checkout that has moved on would return old results."""
+
+        def reason(folder: Path, **attributes: Any) -> str:
+            """Return why a module is refused by a library beside a folder."""
+            fake = types.SimpleNamespace(arithmetic=lambda: "does not fit")
+            vars(fake).update(attributes)
+            with mock.patch.object(kernels, "_NATIVE", folder):
+                found: str = self.layer(fake).reason
+            return found
+
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            # An installed package has no C files to compare with.
+            self.assertEqual(reason(folder), "does not fit")
+            (folder / "kernels.h").write_bytes(b"first ")
+            (folder / "dense.c").write_bytes(b"second ")
+            (folder / "README.md").write_bytes(b"not C")
+            digest = hashlib.sha256(b"second first ").hexdigest()
+            present = int(digest[:15], 16)
+            self.assertEqual(reason(folder, SOURCES=present), "does not fit")
+            # Changed on purpose, by a program that plants errors.
+            self.assertEqual(reason(folder, SOURCES=None), "does not fit")
+            for other in ({}, {"SOURCES": 0}, {"SOURCES": present + 1}):
+                self.assertIn("other files than those", reason(folder, **other))
+            (folder / "dense.c").write_bytes(b"changed ")
+            self.assertIn("build it again", reason(folder, SOURCES=present))
+        if Path(kernels.__file__).is_relative_to(ROOT / "src"):
+            self.assertEqual(kernels._NATIVE.resolve(), ROOT / "native")
+
+    def test_loading_does_not_change_the_arithmetic(self) -> None:
+        """A module built with -Ofast can switch small numbers off for the process."""
+        for states, expected in (
+            ((True, True), 0),  # Nothing happened.
+            ((True, False), 1),  # The module did it.
+            ((False, False), 0),  # It was so before, and stays the user's business.
+        ):
+            calls: list[int] = []
+            fake = types.SimpleNamespace(
+                SOURCES=None,
+                arithmetic=lambda: "enough",
+                keep_small_numbers=partial(calls.append, 1),
+            )
+            reports = [types.SimpleNamespace(sound=state) for state in states]
+            with mock.patch.object(kernels, "check_arithmetic", side_effect=reports):
+                self.assertEqual(self.layer(fake).reason, "enough")
+            self.assertEqual(len(calls), expected)
 
     @needs_kernels
     def test_functions_that_differ_are_not_used(self) -> None:

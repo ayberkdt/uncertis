@@ -47,6 +47,11 @@
 #if DBL_MANT_DIG != 53 || DBL_MAX_EXP != 1024
 #error "the kernels need IEEE binary64"
 #endif
+#if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__) ||                           \
+    defined(__NO_SIGNED_ZEROS__) ||                                                      \
+    (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0)
+#error "the kernels need the rules of IEEE 754; build them without -ffast-math and the like"
+#endif
 
 #define MOST_TERMS ((ptrdiff_t)1 << 20)
 
