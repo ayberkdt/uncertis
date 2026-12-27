@@ -20976,6 +20976,27 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="All points of a batch have the output of the last one.",
     ),
     Mutant(
+        name="proofs_with_constants_of_another_state",
+        path="uncertis/numerics/verified/interval.py",
+        old="_ONE = 1.0 if constants_are_right() else math.nan\n",
+        new="_ONE = 1.0 if constants_are_right() else 1.0\n",
+        tests=("test_arithmetic_check.Proofs",),
+        origin="negative control of ADR-0705",
+        meaning=(
+            "Intervals are accepted although the constants of the package were formed "
+            "while rounding down."
+        ),
+    ),
+    Mutant(
+        name="translations_are_not_looked_at",
+        path="uncertis/core/arithmetic.py",
+        old="if tuple(value.as_integer_ratio() for value in _READ) != _MEANT:\n",
+        new="if not _READ:\n",
+        tests=("test_arithmetic_check.Proofs",),
+        origin="negative control of ADR-0705",
+        meaning="A stored translation with wrong constants is used for proofs.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

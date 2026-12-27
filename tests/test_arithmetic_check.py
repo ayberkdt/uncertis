@@ -10,6 +10,7 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 import textwrap
 import unittest
 from pathlib import Path
@@ -158,6 +159,45 @@ class Proofs(unittest.TestCase):
         self.assertEqual(
             run("", code).split(), ["interval", "solve", "inverse", "integral", "zero"]
         )
+
+    @can_switch
+    def test_the_library_is_translated_on_wrong_ground(self) -> None:
+        """Python reads constants in the state that the processor has at that time."""
+        code = """
+            from uncertis.core import UnsoundArithmeticError
+            from uncertis.numerics.verified import Interval
+            direction(0)
+            try:
+                Interval(1.0, 2.0)
+            except UnsoundArithmeticError as error:
+                print(error)
+        """
+        for name in ("down", "up", "to zero", "small results are zero"):
+            with self.subTest(switch=name), tempfile.TemporaryDirectory() as folder:
+                # No translation of the library is there yet.
+                fresh = {"PYTHONPYCACHEPREFIX": folder, "PYTHONDONTWRITEBYTECODE": ""}
+                self.assertRegex(run(SWITCHES[name], code, **fresh), "constants were")
+                # The next process has a sound processor and the same translation.
+                self.assertRegex(run("", code, **fresh), "constants were.*__pycache__")
+
+    @can_switch
+    def test_the_library_is_loaded_on_wrong_ground(self) -> None:
+        """Constants are formed when a module is loaded. A later repair is too late."""
+        code = """
+            from uncertis.core import UnsoundArithmeticError, check_arithmetic
+            from uncertis.numerics.verified import Interval
+            direction(0)
+            try:
+                Interval(1.0, 2.0)
+            except UnsoundArithmeticError as error:
+                print(error)
+            print(len(check_arithmetic().violations))
+        """
+        for name in ("down", "up", "to zero"):
+            with self.subTest(switch=name):
+                found = run(SWITCHES[name], code)
+                self.assertRegex(found, "loaded by a thread whose arithmetic")
+                self.assertTrue(found.endswith("\n1"))
 
     @can_switch
     def test_wrong_ground_would_give_a_wrong_proof(self) -> None:

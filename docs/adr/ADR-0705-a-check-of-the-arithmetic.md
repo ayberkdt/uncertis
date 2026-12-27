@@ -32,7 +32,14 @@ something false.
    the two.
 3. The compiled kernels make the same test when they are loaded, plus one for fused operations, and
    are not used if it fails (ADR-0701).
-4. Ordinary functions do not check. Their results change in the last digits only, except for very
+4. **Constants count as well.** Python translates a module when it is loaded for the first time, and
+   reads `0.1` and forms `2.0**-52` in the state that the processor has at that moment. Rounding
+   down gives `0.09999999999999999` and a number below `2^-52`, and the translation is stored for all
+   later processes. So three constants of the module are compared with exact fractions, and the
+   package looks at the thread that loads it. If one of the two is wrong, no proof is started in
+   this process any more, even if the processor is repaired later. The numbers of the check itself
+   come from `ldexp`, which is exact in every state.
+5. Ordinary functions do not check. Their results change in the last digits only, except for very
    small numbers, and the check would cost more than many of them.
 
 ## Consequences
@@ -41,5 +48,8 @@ something false.
   directions of rounding and both kinds of lost small numbers. Every one is found, and no function
   returns a proof.
 - Creating an interval takes 0.1 microseconds more. Operations on intervals do not check.
+- The first version formed the numbers of its short test as `2.0**-52`. In a process that rounded
+  down while it translated the library, `Interval(1.0, 2.0)` was accepted. The tests passed as long
+  as a translation of the library was stored, and failed without one. Point 4 is the answer.
 - A switch that is turned in the middle of a proof is not found.
 - The check looks at one thread. It says nothing about others.

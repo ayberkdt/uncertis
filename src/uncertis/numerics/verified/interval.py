@@ -50,7 +50,7 @@ from typing import Any, Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
-from uncertis.core.arithmetic import require_arithmetic
+from uncertis.core.arithmetic import constants_are_right, require_arithmetic
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.kernels import compiled_module
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError, _TapeOperand
@@ -67,9 +67,12 @@ __all__ = [
 _INF: Final = math.inf
 _LARGEST: Final = elementary._LARGEST
 #: Numbers for a short test of the arithmetic: one, half of the distance to the next
-#: float, three quarters of it, the next float, and a number with a tiny square.
-_ONE, _HALF, _ABOVE = 1.0, 2.0**-53, 1.5 * 2.0**-53
-_NEXT, _SMALL = 1.0 + 2.0**-52, 2.0**-530
+#: float, three quarters of it, the next float, and a number with a tiny square. They
+#: are exact in every state of the processor. If the constants of this package cannot
+#: be trusted, the first one is no number and the test always fails.
+_ONE = 1.0 if constants_are_right() else math.nan
+_HALF, _ABOVE = math.ldexp(1.0, -53), math.ldexp(3.0, -54)
+_NEXT, _SMALL = 1.0 + math.ldexp(1.0, -52), math.ldexp(1.0, -530)
 
 
 class UndecidedComparisonError(ValueError):

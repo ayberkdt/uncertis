@@ -52,12 +52,35 @@ _TWICE: Final = "sums are rounded twice, first to a longer format"
 _RESULTS: Final = "results below 2**-1022 become zero"
 _OPERANDS: Final = "operands below 2**-1022 count as zero"
 _QUOTIENTS: Final = "quotients or square roots are not rounded to the nearest float"
+_LOADED: Final = "the library was loaded by a thread whose arithmetic was another one"
+_TRANSLATED: Final = (
+    "constants were translated with other arithmetic; delete the folders __pycache__ "
+    "of the library and start again"
+)
 #: Is the format right? It cannot change while the process runs.
 _KNOWN_FORMAT: Final = (
     sys.float_info.mant_dig,
     sys.float_info.max_exp,
     sys.float_info.min_exp,
 ) == (53, 1024, -1021)
+#: ``2**-53``, ``2**-530`` and ``2**-1060``. ``ldexp`` is exact in every state of the
+#: processor. The compiler of Python would form ``2.0**-53`` itself, in the state that
+#: the processor has while a module is translated.
+_HALF: Final = math.ldexp(1.0, -53)
+_SMALL: Final = math.ldexp(1.0, -530)
+_LEAST: Final = math.ldexp(1.0, -1060)
+#: Three constants as the compiler of Python read them, and what they have to be.
+#: The nearest floats lie above the first and below the second decimal number.
+_READ: Final = (0.1, 0.3, 5e-324)
+_MEANT: Final = (
+    (3602879701896397, 2**55),
+    (5404319552844595, 2**54),
+    (1, 2**1074),
+)
+#: Reasons to trust no constant of the library in this process.
+_DOUBTS: Final[list[str]] = []
+if tuple(value.as_integer_ratio() for value in _READ) != _MEANT:
+    _DOUBTS.append(_TRANSLATED)
 
 
 class UnsoundArithmeticError(RuntimeError):
@@ -109,7 +132,7 @@ def check_arithmetic() -> ArithmeticReport:
     """
     # The numbers are arguments, because the compiler of Python would do the
     # operations on constants itself.
-    return ArithmeticReport(_violations(1.0, 2.0**-53, 2.0**-530, 2.0**-1060, 3.0))
+    return ArithmeticReport(_violations(1.0, _HALF, _SMALL, _LEAST, 3.0))
 
 
 @_equation("EQ-NUM-ARITH-001")
@@ -123,12 +146,30 @@ def require_arithmetic() -> None:
         [EQ-NUM-ARITH-001].
 
     """
-    violations = _violations(1.0, 2.0**-53, 2.0**-530, 2.0**-1060, 3.0)
+    violations = _violations(1.0, _HALF, _SMALL, _LEAST, 3.0)
     if violations:
         raise UnsoundArithmeticError(
             f"{'; '.join(violations)}. A compiled library may have changed the state "
             "of the processor in this thread"
         )
+
+
+@_equation("EQ-NUM-ARITH-001")
+def constants_are_right() -> bool:
+    """Return whether a module that is being loaded gets the right constants.
+
+    A module with proofs calls this when it is loaded. If the arithmetic of the thread
+    is not as assumed at that moment, the constants that the module forms are not
+    trusted, and no proof is started in this process any more, even if the arithmetic
+    is repaired later.
+
+    References:
+        [EQ-NUM-ARITH-001].
+
+    """
+    if _violations(1.0, _HALF, _SMALL, _LEAST, 3.0) and not _DOUBTS:
+        _DOUBTS.append(_LOADED)
+    return not _DOUBTS
 
 
 @_equation("EQ-NUM-ARITH-001")
@@ -153,7 +194,7 @@ def _violations(
 
     """
     step = half + half
-    found = [] if _KNOWN_FORMAT else [_FORMAT]
+    found = [*_DOUBTS] if _KNOWN_FORMAT else [_FORMAT, *_DOUBTS]
     # A tie goes to the even neighbour, and what is above it goes up, on both sides.
     if (
         one + half != one
