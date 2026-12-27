@@ -63,6 +63,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._elementwise import Elementwise
 from uncertis.numerics.ode._shared import is_real as _is_real
 
 ODE_METHODS = ("euler", "heun", "rk4")
@@ -73,6 +74,29 @@ EVENT_LOCATIONS = ("step", "linear", "hermite")
 
 METHOD_ORDERS = {"euler": 1, "heun": 2, "rk4": 4}
 """Classical order of accuracy of each method in :data:`ODE_METHODS`."""
+
+
+# The formulas of a step, of the slopes inside a step and of the interpolant.
+_LINE = Elementwise("y + h * k", vectors=("y", "k"), scalars=("h",))
+_HEUN = Elementwise(
+    "y + half * (k1 + k2)", vectors=("y", "k1", "k2"), scalars=("half",)
+)
+_RK4 = Elementwise(
+    "y + sixth * (k1 + 2.0 * k2 + 2.0 * k3 + k4)",
+    vectors=("y", "k1", "k2", "k3", "k4"),
+    scalars=("sixth",),
+)
+_CUBIC = Elementwise(
+    "h00 * a + h10 * da + h01 * b + h11 * db",
+    vectors=("a", "da", "b", "db"),
+    scalars=("h00", "h10", "h01", "h11"),
+)
+#: No dip is possible if the lowest value is above this share of the spread of the
+#: values: a parabola through three of them whose vertex lies between them goes at most
+#: an eighth of the spread below the lowest [EQ-NUM-ODE-011].
+_FAR_FROM_ZERO = 0.13
+#: ``(theta h, h00, h10 h, h01, h11 h)``: the interpolant at one place of a step.
+Weights = tuple[float, float, float, float, float]
 
 
 class UnresolvedEventError(ValueError):
@@ -213,25 +237,45 @@ def _advance(
 
     """
     size = len(y)
+    line = _LINE.of(size)
     if method == "euler":
-        return [a + h * k for a, k in zip(y, slope, strict=True)], 0
-    if method == "heun":
-        k2 = _slope(
-            rhs, t + h, [a + h * k for a, k in zip(y, slope, strict=True)], size
-        )
-        half = 0.5 * h
-        return [a + half * (k1 + k) for a, k1, k in zip(y, slope, k2, strict=True)], 1
+        return line(h, y, slope), 0
     half = 0.5 * h
-    k2 = _slope(
-        rhs, t + half, [a + half * k for a, k in zip(y, slope, strict=True)], size
+    if method == "heun":
+        k2 = _slope(rhs, t + h, line(h, y, slope), size)
+        return _HEUN.of(size)(half, y, slope, k2), 1
+    middle = t + half
+    k2 = _slope(rhs, middle, line(half, y, slope), size)
+    k3 = _slope(rhs, middle, line(half, y, k2), size)
+    k4 = _slope(rhs, t + h, line(h, y, k3), size)
+    return _RK4.of(size)(h / 6.0, y, slope, k2, k3, k4), 3
+
+
+@_equation("EQ-NUM-ODE-002")
+@_source("REF-HAIRER-NORSETT-WANNER-1993", where="Section II.6", relation="background")
+def _weights(theta: float, h: float) -> Weights:
+    """Return the weights of the cubic Hermite interpolant at one place of a step.
+
+    Args:
+        theta: Fraction of the step, in ``[0, 1]``.
+        h: Step size.
+
+    Returns:
+        ``theta h`` and the factors of ``y_n``, ``f_n``, ``y_{n+1}``, ``f_{n+1}``.
+
+    References:
+        [EQ-NUM-ODE-002], [REF-HAIRER-NORSETT-WANNER-1993, Section II.6].
+
+    """
+    t2 = theta * theta
+    t3 = t2 * theta
+    return (
+        theta * h,
+        2.0 * t3 - 3.0 * t2 + 1.0,
+        (t3 - 2.0 * t2 + theta) * h,
+        -2.0 * t3 + 3.0 * t2,
+        (t3 - t2) * h,
     )
-    k3 = _slope(rhs, t + half, [a + half * k for a, k in zip(y, k2, strict=True)], size)
-    k4 = _slope(rhs, t + h, [a + h * k for a, k in zip(y, k3, strict=True)], size)
-    sixth = h / 6.0
-    return [
-        a + sixth * (p + 2.0 * q + 2.0 * r + s)
-        for a, p, q, r, s in zip(y, slope, k2, k3, k4, strict=True)
-    ], 3
 
 
 @_equation("EQ-NUM-ODE-002")
@@ -261,16 +305,8 @@ def _hermite(
         [EQ-NUM-ODE-002], [REF-HAIRER-NORSETT-WANNER-1993, Section II.6].
 
     """
-    t2 = theta * theta
-    t3 = t2 * theta
-    h00 = 2.0 * t3 - 3.0 * t2 + 1.0
-    h10 = t3 - 2.0 * t2 + theta
-    h01 = -2.0 * t3 + 3.0 * t2
-    h11 = t3 - t2
-    return [
-        h00 * a + h10 * h * da + h01 * b + h11 * h * db
-        for a, da, b, db in zip(start, start_slope, end, end_slope, strict=True)
-    ]
+    factors = _weights(theta, h)[1:]
+    return _CUBIC.of(len(start))(*factors, start, start_slope, end, end_slope)
 
 
 @_source("REF-DOWELL-JARRATT-1971", where=None, relation="background")
@@ -387,6 +423,7 @@ def _check_advance(t: float, t_new: float, h: float, index: int) -> None:
 
 @_equation("EQ-NUM-ODE-002")
 @_equation("EQ-NUM-ODE-006")
+@_equation("EQ-NUM-ODE-011")
 @_source("REF-HAIRER-NORSETT-WANNER-1993", where="Section II.6", relation="background")
 def _screen_step(
     event: Event,
@@ -395,11 +432,11 @@ def _screen_step(
     start: tuple[Sequence[float], Sequence[float]],
     end: tuple[Sequence[float], Sequence[float]],
     values: tuple[float, float],
-    samples: int,
+    places: Sequence[Weights],
 ) -> None:
     """Refuse a step on which ``g`` dips to zero or below and returns.
 
-    ``g`` is sampled at ``samples`` equally spaced interior points of the step
+    ``g`` is sampled at ``m`` equally spaced interior points of the step
     on the cubic Hermite interpolant of the state; with the two end values
     this gives ``g_0, ..., g_{m+1}`` at spacing ``1 / (m + 1)`` of the step.
     When ``g_{m+1} > 0`` the step is refused if an interior value is not
@@ -417,32 +454,34 @@ def _screen_step(
         start: ``(y_n, f(t_n, y_n))``.
         end: ``(y_{n+1}, f(t_{n+1}, y_{n+1}))``.
         values: ``(g_n, g_{n+1})`` with ``g_n > 0``.
-        samples: Number ``m >= 1`` of interior points.
+        places: The weights of the interpolant at the ``m >= 1`` interior points.
 
     Raises:
         UnresolvedEventError: If the samples show a dip as described above.
         ValueError: If ``g`` is not finite at an interior point.
 
     References:
-        [EQ-NUM-ODE-002], [EQ-NUM-ODE-006],
+        [EQ-NUM-ODE-002], [EQ-NUM-ODE-006], [EQ-NUM-ODE-011],
         [REF-HAIRER-NORSETT-WANNER-1993, Section II.6].
 
     """
     (y, slope), (new, new_slope) = start, end
     g, g_new = values
-    count = samples + 1
+    cubic = _CUBIC.of(len(y))
     seen = [g]
-    for index in range(1, count):
-        theta = index / count
-        time = t + theta * h
-        value = float(event(time, _hermite(theta, h, y, slope, new, new_slope)))
+    for shift, h00, h10, h01, h11 in places:
+        time = t + shift
+        value = float(event(time, cubic(h00, h10, h01, h11, y, slope, new, new_slope)))
         if not math.isfinite(value):
             raise ValueError(f"event function is not finite at t={time!r}")
         seen.append(value)
     seen.append(g_new)
+    lowest = min(seen)
+    if lowest > _FAR_FROM_ZERO * (max(seen) - lowest):
+        return
     # Values before the first non-positive one (all of them when g_new > 0).
     first = next((k for k, v in enumerate(seen) if v <= 0.0), len(seen))
-    low = min(seen)
+    low = lowest
     reason = ""
     if g_new > 0.0 and first < len(seen):
         reason = f"the interpolated g is {seen[first]!r} <= 0 inside the step"
@@ -595,10 +634,13 @@ def integrate_to_event(
         raise ValueError(f"event function must be positive at the start, got {g!r}")
     slope = _slope(rhs, t, y, size)
     evaluations = 1
+    parts = event_samples + 1
+    places = [_weights(index / parts, h) for index in range(1, parts)]
     path: list[tuple[float, tuple[float, ...]]] = [(t, tuple(y))] if record else []
     for steps in range(1, max_steps + 1):
         t_new = start + steps * h
-        _check_advance(t, t_new, h, steps)
+        if t == t_new:
+            _check_advance(t, t_new, h, steps)
         new, extra = _advance(rhs, method, t, y, slope, h)
         evaluations += extra
         if not all(map(math.isfinite, new)):
@@ -618,7 +660,7 @@ def integrate_to_event(
             else:
                 new_slope = _slope(rhs, t_new, new, size)
                 evaluations += 1
-                if event_samples:
+                if places:
                     _screen_step(
                         event,
                         t,
@@ -626,7 +668,7 @@ def integrate_to_event(
                         (y, slope),
                         (new, new_slope),
                         (g, g_new),
-                        event_samples,
+                        places,
                     )
                 time, state = _locate_on_cubic(
                     event, t, h, (y, slope), (new, new_slope), (g, g_new)
@@ -645,7 +687,7 @@ def integrate_to_event(
             )
         new_slope = _slope(rhs, t_new, new, size)
         evaluations += 1
-        if event_samples:
+        if places:
             _screen_step(
                 event,
                 t,
@@ -653,7 +695,7 @@ def integrate_to_event(
                 (y, slope),
                 (new, new_slope),
                 (g, g_new),
-                event_samples,
+                places,
             )
         t, y, g, slope = t_new, new, g_new, new_slope
     raise RuntimeError(f"no event within {max_steps} steps of size {h!r}")

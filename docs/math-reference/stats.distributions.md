@@ -1633,7 +1633,6 @@ Mean `n K / N`, variance `n K (N-K)(N-n) / (N^2 (N-1))`.
 - Used by:
   - [EQ-DIST-BASE-006](stats.distributions.md#eq-dist-base-006--log-tails-below-the-switch-probability) Log tails below the switch probability (code `stats.distributions.extreme.gev.GeneralizedExtremeValue._log_cdf_deep` via `stats.distributions.extreme.gev.GeneralizedExtremeValue._reduced`; code `stats.distributions.extreme.gev.GeneralizedExtremeValue._log_sf_deep` via `stats.distributions.extreme.gev.GeneralizedExtremeValue._reduced`)
   - [EQ-EVA-BM-001](engineering.risk.md#eq-eva-bm-001--block-maxima-and-the-gev-likelihood) Block maxima and the GEV likelihood (register formula)
-  - [EQ-EVA-PROF-001](engineering.risk.md#eq-eva-prof-001--profile-likelihood-interval-for-a-return-level) Profile-likelihood interval for a return level (code `engineering.risk.hazard.extremes._profile_maximum.<locals>.objective` via `engineering.risk.hazard.extremes._gev_negative_log_likelihood`)
 - Registry: [EQ-DIST-GEV-001](../equation-registry.md#eq-dist-gev-001--generalized-extreme-value-distribution)
 
 ### EQ-DIST-GEV-002 — GEV quantile (return level)

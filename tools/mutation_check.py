@@ -4155,13 +4155,23 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0497_triangular_row_not_reevaluated",
         path="uncertis/numerics/linalg/dense.py",
-        old=(
-            "    if math.isfinite(total):\n"
-            "        return total\n"
-            "    return _product_sum_at_the_range_edge(coefficients, "
-            "values)\n"
+        old="            total = _product_sum_at_the_range_edge(lower_row, solution)\n",
+        new="            pass\n",
+        tests=(
+            "test_assurance_guard_range_edge.TriangularSolveAtTheRangeEdge",
+            "test_assurance_guard_linalg.SubnormalSystems",
         ),
-        new="    return total\n",
+        origin="defect 2 of ADR-0497",
+        meaning=(
+            "a row of a triangular solve that meets an overflowed "
+            "component or an overflowing sum returns nan"
+        ),
+    ),
+    Mutant(
+        name="adr0497_backward_row_not_reevaluated",
+        path="uncertis/numerics/linalg/dense.py",
+        old="            total = _product_sum_at_the_range_edge(tail, found)\n",
+        new="            pass\n",
         tests=(
             "test_assurance_guard_range_edge.TriangularSolveAtTheRangeEdge",
             "test_assurance_guard_linalg.SubnormalSystems",

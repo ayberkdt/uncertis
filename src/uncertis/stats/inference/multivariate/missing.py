@@ -55,9 +55,11 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_semidefinite,
     cholesky_solve,
+    matmul,
     matvec,
     sandwich,
     solve_lower,
+    transpose,
 )
 from uncertis.numerics.optimize import estimate_hessian
 from uncertis.stats.distributions import Normal
@@ -577,9 +579,9 @@ def _observed_log_likelihood(
         constant = len(observed) * _LOG_TWO_PI + log_det
         location = tuple(mean[j] for j in observed)
         for value in group.values:
-            residual = tuple(v - m for v, m in zip(value, location, strict=True))
+            residual = tuple([v - m for v, m in zip(value, location, strict=True)])
             z = solve_lower(factor, residual)
-            terms.append(-0.5 * (constant + math.fsum(c * c for c in z)))
+            terms.append(-0.5 * (constant + math.fsum(map(operator.mul, z, z))))
     return math.fsum(terms)
 
 
@@ -787,11 +789,9 @@ def _m_step(statistics: _Statistics) -> tuple[Vector, Matrix]:
     n, width = len(rows), len(rows[0])
     mean = tuple(math.fsum(row[j] for row in rows) / n for j in range(width))
     centered = tuple(tuple(row[j] - mean[j] for j in range(width)) for row in rows)
+    products = matmul(transpose(centered), centered)
     covariance = tuple(
-        tuple(
-            (math.fsum(row[i] * row[j] for row in centered) + correction[i][j]) / n
-            for j in range(width)
-        )
+        tuple((products[i][j] + correction[i][j]) / n for j in range(width))
         for i in range(width)
     )
     try:

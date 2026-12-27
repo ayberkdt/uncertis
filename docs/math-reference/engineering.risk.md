@@ -722,8 +722,6 @@ is `{z : 2 (l_max - l_p(z)) <= chi2_1(1 - alpha)}`,
 - Source: [REF-COLES-2001, Sections 2.6 and 3.3], [REF-BRENT-1973].
   - [REF-COLES-2001](../references.md#ref-coles-2001): Stuart Coles. *An Introduction to Statistical Modeling of Extreme Values*. Springer, 2001. DOI: [10.1007/978-1-4471-3675-0](https://doi.org/10.1007/978-1-4471-3675-0).
   - [REF-BRENT-1973](../references.md#ref-brent-1973): Richard P. Brent. *Algorithms for Minimization without Derivatives*. Prentice-Hall, 1973.
-- Builds on:
-  - [EQ-DIST-GEV-001](stats.distributions.md#eq-dist-gev-001--generalized-extreme-value-distribution) Generalized extreme value distribution (code `engineering.risk.hazard.extremes._profile_maximum.<locals>.objective` via `engineering.risk.hazard.extremes._gev_negative_log_likelihood`)
 - See also:
   - [EQ-EVA-RL-002](engineering.risk.md#eq-eva-rl-002--delta-method-return-level-interval) Delta-method return-level interval (register Meaning)
 - Registry: [EQ-EVA-PROF-001](../equation-registry.md#eq-eva-prof-001--profile-likelihood-interval-for-a-return-level)

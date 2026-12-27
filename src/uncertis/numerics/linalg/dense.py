@@ -11,6 +11,7 @@ import math
 from collections.abc import Iterable, Sequence, Sized
 from dataclasses import dataclass
 from operator import mul
+from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -20,6 +21,8 @@ from uncertis.core.validation import require_finite_real
 
 Vector = tuple[float, ...]
 Matrix = tuple[tuple[float, ...], ...]
+
+_FLOAT = frozenset({float})
 
 
 @_source(
@@ -47,9 +50,11 @@ def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
 
     """
     try:
-        materialized = tuple(values)
+        materialized: tuple[Any, ...] = tuple(values)
     except TypeError as error:
         raise TypeError(f"{name} must be iterable") from error
+    if _FLOAT.issuperset(map(type, materialized)) and math.isfinite(sum(materialized)):
+        return materialized
     return tuple(
         require_finite_real(value, name=f"{name}[{index}]")
         for index, value in enumerate(materialized)
@@ -353,6 +358,17 @@ def matvec(matrix: Matrix, vector: Vector) -> Vector:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
+    size, product = len(vector), []
+    try:
+        for row in matrix:
+            if len(row) != size:
+                break
+            product.append(math.fsum(map(mul, row, vector)))
+        else:
+            if math.isfinite(sum(product)):
+                return tuple(product)
+    except (OverflowError, ValueError):
+        pass  # A term or a sum left the double range; ``dot`` scales it.
     return tuple(dot(row, vector) for row in matrix)
 
 
@@ -386,7 +402,20 @@ def matmul(left: Matrix, right: Matrix) -> Matrix:
     """
     if len(left[0]) != len(right):
         raise ValueError("inner matrix dimensions must agree")
-    columns = transpose(right)
+    size, columns = len(right), transpose(right)
+    product = []
+    try:
+        for row in left:
+            if len(row) != size:
+                break
+            line = [math.fsum(map(mul, row, column)) for column in columns]
+            if not math.isfinite(sum(line)):
+                break
+            product.append(tuple(line))
+        else:
+            return tuple(product)
+    except (OverflowError, ValueError):
+        pass  # A term or a sum left the double range; ``dot`` scales it.
     return tuple(tuple(dot(row, column) for column in columns) for row in left)
 
 
@@ -515,10 +544,11 @@ def sandwich(design: Matrix, covariance: Matrix) -> Matrix:
 
     """
     product = matmul(matmul(design, covariance), transpose(design))
-    size = len(product)
     return tuple(
-        tuple(0.5 * (product[i][j] + product[j][i]) for j in range(size))
-        for i in range(size)
+        [
+            tuple([0.5 * (a + b) for a, b in zip(row, column, strict=True)])
+            for row, column in zip(product, zip(*product, strict=True), strict=True)
+        ]
     )
 
 
@@ -969,36 +999,6 @@ def cholesky_semidefinite(matrix: Matrix, *, tolerance: float = 1e-12) -> Matrix
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
-def _product_sum(coefficients: Sequence[float], values: Sequence[float]) -> float:
-    """Return the exactly rounded sum of ``c_j v_j`` for a triangular solve.
-
-    A finite sum of the products is returned as ``math.fsum`` gives it. When
-    that sum is not finite or cannot be formed, the row is evaluated term by
-    term (see ``_product_sum_at_the_range_edge``), so that a row of finite
-    coefficients never raises.
-
-    Args:
-        coefficients: Matrix entries of one row; entries beyond the length of
-            ``values`` are ignored.
-        values: Components of the solution already found.
-
-    Returns:
-        The sum of the products, an infinity, or ``nan``.
-
-    References:
-        [REF-GOLUB-VANLOAN-2013, Section 3.1]. No equation is evaluated.
-
-    """
-    try:
-        total = math.fsum(map(mul, coefficients, values))
-    except (OverflowError, ValueError):
-        total = math.nan
-    if math.isfinite(total):
-        return total
-    return _product_sum_at_the_range_edge(coefficients, values)
-
-
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
 def _product_sum_at_the_range_edge(
     coefficients: Sequence[float], values: Sequence[float]
 ) -> float:
@@ -1090,8 +1090,13 @@ def solve_lower(lower: Matrix, right_hand_side: Vector) -> Vector:
             raise ValueError("triangular matrix is singular")
         # ``solution`` holds exactly ``row`` entries and ``lower_row`` at least
         # ``row + 1``, so ``map`` pairs ``lower[row][:row]`` with ``solution``.
-        residual = target - _product_sum(lower_row, solution)
-        solution.append(residual / pivot)
+        try:
+            total = math.fsum(map(mul, lower_row, solution))
+        except (OverflowError, ValueError):
+            total = math.nan
+        if not math.isfinite(total):
+            total = _product_sum_at_the_range_edge(lower_row, solution)
+        solution.append((target - total) / pivot)
     return tuple(solution)
 
 
@@ -1133,22 +1138,25 @@ def solve_upper(upper: Matrix, right_hand_side: Vector) -> Vector:
     """
     size = len(upper)
     _require_vector_length(right_hand_side, size, "right_hand_side")
-    solution = [0.0] * size
+    # The components are found from the last one on. The sums are rounded once,
+    # so the order of their terms does not matter.
+    found: list[float] = []
     for row in range(size - 1, -1, -1):
         upper_row = upper[row]
         pivot = upper_row[row]
         if pivot == 0.0:
             raise ValueError("triangular matrix is singular")
-        tail = upper_row[row + 1 : size]
-        if len(tail) != size - row - 1:
-            # A short row: reproduce the reference IndexError exactly.
-            residual = right_hand_side[row] - math.fsum(
-                upper[row][column] * solution[column] for column in range(row + 1, size)
-            )
-        else:
-            residual = right_hand_side[row] - _product_sum(tail, solution[row + 1 :])
-        solution[row] = residual / pivot
-    return tuple(solution)
+        if len(upper_row) < size:
+            raise IndexError(f"row {row} has fewer than {size} entries")
+        tail = upper_row[size - 1 : row : -1]
+        try:
+            total = math.fsum(map(mul, tail, found))
+        except (OverflowError, ValueError):
+            total = math.nan
+        if not math.isfinite(total):
+            total = _product_sum_at_the_range_edge(tail, found)
+        found.append((right_hand_side[row] - total) / pivot)
+    return tuple(reversed(found))
 
 
 @_equation("EQ-LINALG-002")
@@ -1309,8 +1317,10 @@ def _inverse_from_cholesky(lower: Matrix) -> Matrix:
             forward.append(residual / lower_row[i])
         columns.append(solve_upper(upper, (0.0,) * j + tuple(forward)))
     return tuple(
-        tuple(0.5 * (columns[j][i] + columns[i][j]) for j in range(size))
-        for i in range(size)
+        [
+            tuple([0.5 * (a + b) for a, b in zip(row, column, strict=True)])
+            for row, column in zip(zip(*columns, strict=True), columns, strict=True)
+        ]
     )
 
 
@@ -1372,8 +1382,10 @@ def _inverse_from_cholesky_reference(lower: Matrix) -> Matrix:
         for j in range(size)
     )
     return tuple(
-        tuple(0.5 * (columns[j][i] + columns[i][j]) for j in range(size))
-        for i in range(size)
+        [
+            tuple([0.5 * (a + b) for a, b in zip(row, column, strict=True)])
+            for row, column in zip(zip(*columns, strict=True), columns, strict=True)
+        ]
     )
 
 

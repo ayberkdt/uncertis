@@ -1045,6 +1045,8 @@ def _exp(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-GRIEWANK-WALTHER-2008, Section 3.1].
 
     """
+    if type(x) is float:
+        return math.exp(x)
     if isinstance(x, Dual):
         value = _exp(x.value)
         return _new(value, _scaled(x.tangent, value), x.order)
@@ -1068,6 +1070,8 @@ def _expm1(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.expm1(x)
     if isinstance(x, Dual):
         return _unary(x, _expm1, _exp)
     if isinstance(x, _TapeOperand):
@@ -1092,6 +1096,8 @@ def _log(x: float | Dual, base: float | Dual | None = None) -> float | Dual:
     """
     if base is not None:
         return _log(x) / _log(base)
+    if type(x) is float:
+        return math.log(x)
     if isinstance(x, Dual):
         return _unary(x, _log, lambda v: 1.0 / v)
     if isinstance(x, _TapeOperand):
@@ -1114,6 +1120,8 @@ def _log1p(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.log1p(x)
     if isinstance(x, Dual):
         return _unary(x, _log1p, lambda v: 1.0 / (1.0 + v))
     if isinstance(x, _TapeOperand):
@@ -1136,6 +1144,8 @@ def _log2(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.log2(x)
     if isinstance(x, Dual):
         return _unary(x, _log2, lambda v: 1.0 / (v * _LOG_TWO))
     if isinstance(x, _TapeOperand):
@@ -1158,6 +1168,8 @@ def _log10(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.log10(x)
     if isinstance(x, Dual):
         return _unary(x, _log10, lambda v: 1.0 / (v * _LOG_TEN))
     if isinstance(x, _TapeOperand):
@@ -1180,6 +1192,8 @@ def _sqrt(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.sqrt(x)
     if isinstance(x, Dual):
         root = _sqrt(x.value)
         return _new(root, _scaled(x.tangent, 0.5 / root), x.order)
@@ -1202,6 +1216,8 @@ def _sin(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.sin(x)
     if isinstance(x, Dual):
         return _unary(x, _sin, _cos)
     if isinstance(x, _TapeOperand):
@@ -1223,6 +1239,8 @@ def _cos(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.cos(x)
     if isinstance(x, Dual):
         return _unary(x, _cos, lambda v: -_sin(v))
     if isinstance(x, _TapeOperand):
@@ -1244,6 +1262,8 @@ def _tan(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.tan(x)
     if isinstance(x, Dual):
         value = _tan(x.value)
         return _new(value, _scaled(x.tangent, 1.0 + value * value), x.order)
@@ -1266,6 +1286,8 @@ def _asin(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.asin(x)
     if isinstance(x, Dual):
         return _unary(x, _asin, lambda v: 1.0 / _sqrt(1.0 - v * v))
     if isinstance(x, _TapeOperand):
@@ -1287,6 +1309,8 @@ def _acos(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.acos(x)
     if isinstance(x, Dual):
         return _unary(x, _acos, lambda v: -1.0 / _sqrt(1.0 - v * v))
     if isinstance(x, _TapeOperand):
@@ -1308,6 +1332,8 @@ def _atan(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.atan(x)
     if isinstance(x, Dual):
         return _unary(x, _atan, lambda v: 1.0 / (1.0 + v * v))
     if isinstance(x, _TapeOperand):
@@ -1420,6 +1446,8 @@ def _sinh(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.sinh(x)
     if isinstance(x, Dual):
         return _unary(x, _sinh, _cosh)
     if isinstance(x, _TapeOperand):
@@ -1441,6 +1469,8 @@ def _cosh(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.cosh(x)
     if isinstance(x, Dual):
         return _unary(x, _cosh, _sinh)
     if isinstance(x, _TapeOperand):
@@ -1485,6 +1515,8 @@ def _tanh(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-PYTHON-MATH].
 
     """
+    if type(x) is float:
+        return math.tanh(x)
     if isinstance(x, Dual):
         value = _tanh(x.value)
         return _new(value, _scaled(x.tangent, _sech_squared(x.value)), x.order)
@@ -1502,6 +1534,8 @@ def _erf(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-NIST-DLMF, Section 7.10].
 
     """
+    if type(x) is float:
+        return math.erf(x)
     if isinstance(x, Dual):
         return _unary(x, _erf, lambda v: _TWO_OVER_SQRT_PI * _exp(-v * v))
     if isinstance(x, _TapeOperand):
@@ -1518,6 +1552,8 @@ def _erfc(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [REF-NIST-DLMF, Section 7.10].
 
     """
+    if type(x) is float:
+        return math.erfc(x)
     if isinstance(x, Dual):
         return _unary(x, _erfc, lambda v: -_TWO_OVER_SQRT_PI * _exp(-v * v))
     if isinstance(x, _TapeOperand):
@@ -1541,6 +1577,8 @@ def _lgamma(x: float | Dual) -> float | Dual:
         [EQ-AD-DUAL-001], [EQ-NUM-DIGAMMA-001], [REF-NIST-DLMF-GAMMA, DLMF 5.2.2].
 
     """
+    if type(x) is float:
+        return math.lgamma(x)
     if isinstance(x, Dual):
         return _unary(x, _lgamma, _digamma)
     if isinstance(x, _TapeOperand):
@@ -1737,7 +1775,7 @@ def _isfinite(x: float | Dual) -> bool:
         [REF-PYTHON-MATH]. No equation is evaluated.
 
     """
-    return math.isfinite(cast(float, _primal(x)))
+    return math.isfinite(x if type(x) is float else cast(float, _primal(x)))
 
 
 @_source(
@@ -1754,7 +1792,7 @@ def _isnan(x: float | Dual) -> bool:
         [REF-PYTHON-MATH]. No equation is evaluated.
 
     """
-    return math.isnan(cast(float, _primal(x)))
+    return math.isnan(x if type(x) is float else cast(float, _primal(x)))
 
 
 @_source(
@@ -1771,7 +1809,7 @@ def _isinf(x: float | Dual) -> bool:
         [REF-PYTHON-MATH]. No equation is evaluated.
 
     """
-    return math.isinf(cast(float, _primal(x)))
+    return math.isinf(x if type(x) is float else cast(float, _primal(x)))
 
 
 class admath:

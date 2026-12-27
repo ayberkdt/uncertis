@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from operator import mul
 from typing import Protocol
 
 from uncertis._scimeta import equation as _equation
@@ -32,7 +33,9 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_semidefinite,
     cholesky_solve,
+    matmul,
     symmetrize,
+    transpose,
 )
 
 
@@ -314,10 +317,7 @@ def _mean(members: Sequence[Vector]) -> Vector:
 
     """
     count = len(members)
-    return tuple(
-        math.fsum(member[j] for member in members) / count
-        for j in range(len(members[0]))
-    )
+    return tuple([math.fsum(column) / count for column in zip(*members, strict=True)])
 
 
 @_equation("EQ-DA-ENKF-002")
@@ -349,17 +349,8 @@ def _cross_covariance(left: Sequence[Vector], right: Sequence[Vector]) -> Matrix
         tuple(b - m for b, m in zip(member, right_mean, strict=True))
         for member in right
     ]
-    return tuple(
-        tuple(
-            math.fsum(
-                a[i] * b[j]
-                for a, b in zip(left_anomalies, right_anomalies, strict=True)
-            )
-            / (count - 1)
-            for j in range(len(right_mean))
-        )
-        for i in range(len(left_mean))
-    )
+    products = matmul(transpose(tuple(left_anomalies)), tuple(right_anomalies))
+    return tuple([tuple([value / (count - 1) for value in row]) for row in products])
 
 
 @_source("REF-DEVROYE-1986", where="Chapter XI", relation="background")
@@ -374,7 +365,7 @@ def _gaussian_noise(gauss: Callable[[], float], lower: Matrix) -> Vector:
 
     """
     z = tuple(gauss() for _ in range(len(lower)))
-    return tuple(sum(a * b for a, b in zip(row, z, strict=True)) for row in lower)
+    return tuple([sum(map(mul, row, z)) for row in lower])
 
 
 @_equation("EQ-DA-ENKF-002")
@@ -645,7 +636,7 @@ def _stochastic_update(
         residuals.append(residual)
         members.append(
             tuple(
-                x + sum(k * r for k, r in zip(row, residual, strict=True))
+                x + sum(map(mul, row, residual))
                 for x, row in zip(member, gain, strict=True)
             )
         )

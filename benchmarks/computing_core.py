@@ -378,6 +378,110 @@ def _program() -> Callable[[], Any]:
     return lambda: ppl.sample(model, draws=20, warmup=30, chains=1, seed=4).draws
 
 
+# -- Filters and processes ---------------------------------------------------------
+
+
+@case("filters/ensemble_update")
+def _ensemble() -> Callable[[], Any]:
+    """Prepare an update of 30 members with eight states and four readings."""
+    from uncertis.inverse.assimilation.enkf import Ensemble, ensemble_analysis
+
+    members, noise = Ensemble(matrix(30, 8)), positive(4)
+
+    def run() -> Any:
+        found = ensemble_analysis(
+            members, vector(4), lambda x: tuple(x[:4]), noise, seed=1
+        )
+        return found.ensemble.members
+
+    return run
+
+
+@case("filters/ensemble_transform")
+def _transform_update() -> Callable[[], Any]:
+    """Prepare a square-root update of the same ensemble."""
+    from uncertis.inverse.assimilation.enkf import Ensemble
+    from uncertis.inverse.assimilation.square_root import etkf_analysis
+
+    members, noise = Ensemble(matrix(30, 8)), positive(4)
+
+    def run() -> Any:
+        found = etkf_analysis(
+            members, vector(4), lambda x: tuple(x[:4]), noise, transforms=True
+        )
+        return found.ensemble.members, found.transforms
+
+    return run
+
+
+@case("filters/particles")
+def _particles() -> Callable[[], Any]:
+    """Prepare a particle filter with 100 particles and 10 steps."""
+    from uncertis.inverse.filtering.particle import bootstrap_particle_filter
+    from uncertis.inverse.filtering.state_space import (
+        LinearGaussianStateSpace,
+        simulate,
+    )
+
+    model = LinearGaussianStateSpace(
+        ((1.0, 0.1), (0.0, 1.0)),
+        ((0.01, 0.0), (0.0, 0.01)),
+        ((1.0, 0.0),),
+        ((0.1,),),
+        (0.0, 0.0),
+        ((0.1, 0.0), (0.0, 0.1)),
+    )
+    data = simulate(model, 10, seed=1).observations
+    return lambda: bootstrap_particle_filter(model, data, particles=100, seed=2)
+
+
+@case("processes/random_field")
+def _field() -> Callable[[], Any]:
+    """Prepare 20 draws of a random field at 30 points."""
+    from uncertis.stats.processes.random_fields import CovarianceKernel, karhunen_loeve
+
+    points = [k / 29 for k in range(30)]
+    field = karhunen_loeve(CovarianceKernel("matern32", 1.0, 0.3), points)
+    return lambda: field.sample(20, seed=3)
+
+
+@case("processes/markov_chain")
+def _chain() -> Callable[[], Any]:
+    """Prepare the state of a chain with fast and slow rates."""
+    from uncertis.stats.processes.ctmc import ContinuousTimeMarkovChain
+
+    rates = [[abs(v) for v in row] for row in matrix(8, 8)]
+    for i, row in enumerate(rates):
+        row[i] = 0.0
+        row[i] = -math.fsum(row)
+    chain = ContinuousTimeMarkovChain(tuple(range(8)), rates)
+    start = (1.0,) + (0.0,) * 7
+    return lambda: [chain.transient(start, t) for t in (1.0, 1e5)]
+
+
+@case("stats/kolmogorov")
+def _kolmogorov() -> Callable[[], Any]:
+    """Prepare exact probabilities of the Kolmogorov statistic."""
+    from uncertis.stats.inference.testing.edf import kolmogorov_exact_sf
+
+    return lambda: [kolmogorov_exact_sf(60, d) for d in (0.1, 0.15, 0.2)]
+
+
+@case("stats/gev_fit")
+def _gev_fit() -> Callable[[], Any]:
+    """Prepare a fit of the extreme-value law to 60 maxima."""
+    from uncertis.engineering.risk.hazard.extremes import fit_gev
+    from uncertis.stats.distributions import GeneralizedExtremeValue
+
+    data = GeneralizedExtremeValue(10.0, 2.0, 0.1).sample(60, seed=3)
+
+    def run() -> Any:
+        fit = fit_gev(data)
+        return fit.mu, fit.sigma, fit.xi
+
+    return run
+
+
 # -- Models of data and systems ----------------------------------------------------
 
 

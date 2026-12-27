@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -92,7 +93,7 @@ def _transform(ensemble: Ensemble, transforms: tuple[Matrix, ...]) -> Ensemble:
         weights = transforms[0] if shared else transforms[j]
         values = [member[j] for member in members]
         columns.append(
-            [sum(values[a] * weights[a][i] for a in range(count)) for i in range(count)]
+            [sum(map(mul, values, column)) for column in zip(*weights, strict=True)]
         )
     return Ensemble._trusted(
         tuple(tuple(column[i] for column in columns) for i in range(count))

@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -159,7 +160,9 @@ def _affine(matrix: Matrix, vector: Vector, shift: Vector | None = None) -> Vect
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
-    image = [sum(a * b for a, b in zip(row, vector, strict=True)) for row in matrix]
+    if len(matrix[0]) != len(vector):
+        raise ValueError("matrix and vector do not fit")
+    image = [sum(map(mul, row, vector)) for row in matrix]
     if shift is not None:
         image = [a + b for a, b in zip(image, shift, strict=True)]
     return tuple(image)

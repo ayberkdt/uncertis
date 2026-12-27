@@ -99,7 +99,14 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
-from uncertis.numerics.linalg import Matrix, Vector, as_vector, cholesky, solve_lower
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    as_vector,
+    cholesky,
+    dot,
+    solve_lower,
+)
 from uncertis.stats.inference import (
     MCMCResult,
     bulk_effective_sample_size,
@@ -965,17 +972,13 @@ class KOHEmulatorCalibration:
             cross = tuple(self._eta(point, run) for run in self._joint_points)
             white = solve_lower(self._lower_a, cross)
             columns.append(white)
-            means.append(
-                self._m
-                + math.fsum(a * b for a, b in zip(white, self._whitened_z, strict=True))
-            )
+            means.append(self._m + dot(white, self._whitened_z))
         rows: list[list[float]] = [[0.0] * self._count for _ in range(self._count)]
         for i in range(self._count):
             point_i = self._theta_point(i, theta)
             for j in range(i + 1):
-                value = self._eta(point_i, self._theta_point(j, theta)) - math.fsum(
-                    a * b for a, b in zip(columns[i], columns[j], strict=True)
-                )
+                covariance = self._eta(point_i, self._theta_point(j, theta))
+                value = covariance - dot(columns[i], columns[j])
                 rows[i][j] = value
                 rows[j][i] = value
         mean = tuple(means)

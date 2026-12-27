@@ -42,6 +42,7 @@ from operator import add, mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._elementwise import Elementwise
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
@@ -63,6 +64,8 @@ from uncertis.uq.surrogates.adapter import ProbabilisticSurrogate
 KERNELS = ("squared_exponential", "matern52", "matern32")
 _SQRT5 = math.sqrt(5.0)
 _SQRT3 = math.sqrt(3.0)
+# The squared distance along each input, in units of its length scale.
+_SQUARES = Elementwise("((a - b) / ell) ** 2", vectors=("a", "b", "ell"))
 _LOG_TWO_PI = math.log(2.0 * math.pi)
 _LOG_PARAMETER_BOUND = 25.0
 _BOUND_TOLERANCE = 0.01
@@ -354,11 +357,8 @@ def kernel_value(
         [REF-RASMUSSEN-WILLIAMS-2006, Section 4.2].
 
     """
-    squared = math.fsum(
-        ((a - b) / ell) ** 2
-        for a, b, ell in zip(left, right, length_scales, strict=True)
-    )
-    return signal_variance * _correlation(kernel, squared)
+    squares = _SQUARES.of(len(left))(left, right, length_scales)
+    return signal_variance * _correlation(kernel, math.fsum(squares))
 
 
 @_equation("EQ-SUR-GP-001")

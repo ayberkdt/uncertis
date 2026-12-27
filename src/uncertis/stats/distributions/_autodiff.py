@@ -118,6 +118,8 @@ def real_argument(value: object, *, name: str) -> float:
         [REF-GRIEWANK-WALTHER-2008, Chapter 3]. No equation is evaluated.
 
     """
+    if type(value) is float and math.isfinite(value):
+        return value
     if isinstance(value, VARIABLE_TYPES):
         require_finite_real(primal(value), name=name)
         return cast(float, value)

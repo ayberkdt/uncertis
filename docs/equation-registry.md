@@ -10179,41 +10179,30 @@ cannot resolve) if `m < -b`, and as a touch if `-b <= m <= max(b, B)`.
 - Source: derived here (ADR-0345); the cubic Hermite basis is that of
   [EQ-NUM-ODE-002].
 
-### EQ-NUM-ODE-007 — Reverse sweep through the fixed-step RK4 flow
+### EQ-NUM-ODE-011 — Values between which no parabola dips below zero
 
-For the discrete flow `x_(k+1) = Phi_k(x_k, theta)` of [EQ-NUM-ODE-001]
-(`k = 0..N-1`, `x_0 = x_0(theta)`) and the objective
-`Q = psi(x_N, theta) + sum_(k=0..N) l_k(x_k, theta)`, put
-`lambda_N = psi_x(x_N, theta) + l_(N,x)(x_N, theta)` and, backward,
-`lambda_k = Phi_(k,x)' lambda_(k+1) + l_(k,x)(x_k, theta)`. Then
-`dQ/dtheta = psi_theta + sum_(k=0..N) l_(k,theta) + sum_(k=0..N-1)
-Phi_(k,theta)' lambda_(k+1) + S_0' lambda_0`, with `S_0 = dx_0/dtheta`, and
-`lambda_0 = dQ/dx_0`. The products with the step Jacobians are the reverse
-sweep through the four stages of [EQ-NUM-ODE-001]: with `w = lambda_(k+1)`,
-`xbar = w`, `thetabar = 0`, `fbar_1 = fbar_4 = (h/6) w`,
-`fbar_2 = fbar_3 = (h/3) w`, and for the stages `i = 4, 3, 2, 1` (stage
-points `y_4 = x + h f_3`, `y_3 = x + (h/2) f_2`, `y_2 = x + (h/2) f_1`,
-`y_1 = x`) with `(gy, gth) = (fbar_i' f_x, fbar_i' f_theta)` evaluated at
-`(t_i, y_i, theta)`: `thetabar += gth`, `xbar += gy`, and
-`fbar_(i-1) += c_i gy` with `c_4 = h`, `c_3 = c_2 = h/2` (nothing for
-`i = 1`). The result is `Phi_x' w = xbar`, `Phi_theta' w = thetabar`.
+Let `a, b, c` be three equally spaced values between `m > 0` and `M`, and let
+the parabola through them have its minimum strictly between the outer two:
+`k = c - 2 b + a > 0` and `|c - a| < 2 k`. The minimum is
+`b - (c - a)^2 / (8 k)`, and it is at most `(M - m) / 8` below the lowest of
+the three. So it is positive if `m > (M - m) / 8`.
 
-- Domain: `f` continuously differentiable in `x` and `theta` at the stage
-  points; `theta` constant in time; fixed step `h > 0`; `N >= 1`; `psi`,
-  `l_k` continuously differentiable.
-- Meaning: `dQ/dtheta` is the exact derivative of the discrete objective of
-  the actual RK4 map (not of the continuous adjoint equation), equal to the
-  forward tangent of [EQ-NUM-ODE-004] contracted with the cost gradients,
-  `psi_x S_N + sum_k l_(k,x) S_k + psi_theta + sum_k l_(k,theta)`, and to
-  a finite difference of the same discrete objective up to the
-  difference-quotient error. Its cost is a constant number of right-hand-side
-  vector-Jacobian products per step, independent of the number of parameters.
-  For `x' = -theta x` it reproduces `x_k = x_0 R^k`, `R(z) = 1 + z + z^2/2 +
-  z^3/6 + z^4/24`, `z = -theta h`.
-- Code: `numerics.rk4_adjoint_gradient`, `numerics.AdjointGradient`.
-- Source: derived here (ADR-0353); the recursion is the chain rule through
-  the stages of [EQ-NUM-ODE-001] ([REF-GRIEWANK-WALTHER-2008, Chapter 3],
-  classical, not read in this work).
+- Domain: finite values. The test in the code is `m > 0.13 (M - m)`.
+- Meaning: the values of an event function at the ends and at three places
+  inside a step show in two comparisons that no dip is hidden between them, as
+  long as the lowest is not small against their spread. Otherwise the three
+  parabolas are looked at one by one, as before.
+- Code: `numerics.ode.fixed_step._screen_step`.
+- Source: derived here (ADR-0699). Let `c` be the largest and `S = c - min`.
+  If `b` is the lowest, `a = b + s`, the depth `(S - s)^2 / (8 (S + s))` is
+  largest for `s = 0`. If `a` is the lowest, `b = a + s`, the depth below `a`
+  is `S^2 / (8 (S - 2 s)) - s`; it falls from `S / 8` at `s = 0` to zero at
+  `s = S / 4`, where the vertex reaches `a`. Rounding: with the computed `k`
+  the two conditions give a depth below `b` under `|c - a| / 4`. That settles
+  `m > 0.26 S`. For smaller `m` a dip needs `|c - a| > 0.5 S`, so
+  `k > 0.25 S`, and its rounding error is some units in the last place of `S`,
+  far less than the margin `0.005 S`. Checked against the full test on 100,000
+  random sets of values.
 
 ### EQ-NUM-ODE-008 — Storage and work of uniform checkpointing for the RK4 reverse sweep
 
@@ -18938,6 +18927,25 @@ method; `t* = t_n + theta* h`, `y* = u(theta*)`.
 - Code: `numerics.ode.fixed_step.integrate_to_event`.
 - Source: [REF-HAIRER-NORSETT-WANNER-1993, Section II.6] (dense output and
   event location); [REF-DOWELL-JARRATT-1971] (Illinois method).
+
+### EQ-NUM-ODE-007 — Values between which no parabola dips below zero
+
+Let `a, b, c` be three equally spaced values between `m > 0` and `M`, and let
+the parabola through them have a minimum strictly between the outer two:
+`k = c - 2 b + a > 0` and `|c - a| < 2 k`. Its value there is
+`b - (c - a)^2 / (8 k)`, and `(c - a)^2 / (8 k) < |c - a| / 4 <= (M - m) / 4`.
+So the minimum is positive if `m >= (M - m) / 4`.
+
+- Domain: finite values. The test in the code is `m > 0.27 (M - m)`; the
+  difference of 0.27 and 1/4 is far above the rounding errors of the five
+  operations.
+- Meaning: the values of an event function at the ends and at three places
+  inside a step show in two comparisons that no dip is hidden between them, as
+  long as the lowest is not small against their spread. Otherwise the three
+  parabolas are looked at one by one, as before.
+- Code: `numerics.ode.fixed_step._screen_step`.
+- Source: derived here (ADR-0699). Checked against the full test on random
+  values.
 
 ### EQ-NUM-ODE-003 — Fixed-step trajectory over a fixed horizon
 

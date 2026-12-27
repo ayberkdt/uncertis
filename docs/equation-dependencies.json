@@ -4534,20 +4534,6 @@
         "relation": "uses_result"
       }
     ],
-    "EQ-EVA-PROF-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.hazard.extremes._profile_maximum.<locals>.objective",
-            "via": "engineering.risk.hazard.extremes._gev_negative_log_likelihood"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-DIST-GEV-001",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-EVA-RL-002": [
       {
         "certain": false,
@@ -24937,19 +24923,7 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-NUM-ODE-001",
-        "register": [
-          "Source",
-          "formula"
-        ],
         "relation": "uses_result"
-      },
-      {
-        "certain": false,
-        "equation": "EQ-NUM-ODE-004",
-        "register": [
-          "Meaning"
-        ],
-        "relation": "registry_mention"
       }
     ],
     "EQ-NUM-ODE-008": [

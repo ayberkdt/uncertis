@@ -435,6 +435,24 @@
    "calls": 91,
    "digest": "df1bc6e9e619b284"
   },
+  "filters/ensemble_transform": {
+   "best": 0.0017162102000042978,
+   "median": 0.0017221346000042103,
+   "calls": 10,
+   "digest": "847921a75f5daa79"
+  },
+  "filters/ensemble_update": {
+   "best": 0.0008752185454558127,
+   "median": 0.0008786739090903046,
+   "calls": 22,
+   "digest": "e94ddf498ea22fd0"
+  },
+  "filters/particles": {
+   "best": 0.009948135000058755,
+   "median": 0.010050226000089424,
+   "calls": 1,
+   "digest": "449eebee1c9fff3e"
+  },
   "models/gaussian_process_fit": {
    "best": 0.13636477499994726,
    "median": 0.13667043600003126,
@@ -489,11 +507,35 @@
    "calls": 2,
    "digest": "090a9342f69d74cf"
   },
+  "processes/markov_chain": {
+   "best": 0.0023875718750048236,
+   "median": 0.0024102619999979424,
+   "calls": 8,
+   "digest": "42bf79424bd5bd4f"
+  },
+  "processes/random_field": {
+   "best": 0.000571625676470563,
+   "median": 0.0005806459117653664,
+   "calls": 34,
+   "digest": "77405c524cf1b529"
+  },
+  "stats/gev_fit": {
+   "best": 0.03215225600001759,
+   "median": 0.03221336399997199,
+   "calls": 1,
+   "digest": "db7dc78e37dad715"
+  },
   "stats/gev_log_pdf": {
    "best": 0.00031141685937541297,
    "median": 0.0003126218749969212,
    "calls": 64,
    "digest": "50737dde6bedeeae"
+  },
+  "stats/kolmogorov": {
+   "best": 0.007491382500006694,
+   "median": 0.0075543359999983295,
+   "calls": 2,
+   "digest": "06d412bbc54d7803"
   },
   "stats/logistic_regression": {
    "best": 0.01422318599998107,

@@ -5,10 +5,15 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from numbers import Complex, Real
+from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+
+_FLOAT = frozenset({float})
+#: From this length on a sample is checked as a whole before its values are.
+_MANY = 8
 
 
 @_source(
@@ -214,9 +219,16 @@ def coerce_finite_sample(
         does not itself evaluate a statistical equation.
 
     """
+    given: tuple[Any, ...] = tuple(values)
+    if (
+        len(given) >= _MANY
+        and _FLOAT.issuperset(map(type, given))
+        and math.isfinite(sum(given))
+    ):
+        return given
     result: list[float] = []
     isfinite = math.isfinite
-    for index, value in enumerate(values):
+    for index, value in enumerate(given):
         if type(value) is float and isfinite(value):
             result.append(value)  # fast path: exact finite float
             continue
