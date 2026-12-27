@@ -93403,12 +93403,12 @@
         "C.method_known": "if method not in ODE_METHODS:",
         "C.slope_length": "slope = _slope(rhs, t, y, size)",
         "C.state_nonempty": "if size == 0:",
-        "C.state_real_entries_finite": "if not all(math.isfinite(value) for value in y if _is_real(value)):",
+        "C.state_real_entries_finite": "raise ValueError(f\"state is not finite after step {index}: {y}\")",
         "C.step_finite_positive": "if not (math.isfinite(h) and h > 0.0):",
         "C.steps_nonnegative_integer": "if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0:",
         "C.t0_finite": "if not math.isfinite(start):",
         "C.time_grid_advances": "_check_advance(t, t_new, h, index)",
-        "C.y0_real_entries_finite": "if not all(math.isfinite(value) for value in y if _is_real(value)):"
+        "C.y0_real_entries_finite": "raise ValueError(f\"y0 is not finite: {y}\")"
       },
       "x_review": "model_reviewed"
     }
@@ -326145,9 +326145,9 @@
         "C.initial_state_valid": "y = _check_state(initial_state, len(initial_state), \"initial_state\")",
         "C.initial_state_not_empty": "if size == 0:",
         "C.event_positive_at_start": "if not (math.isfinite(g) and g > 0.0):",
-        "C.step_advances_time": "_check_advance(t, t_new, h, steps)",
-        "C.state_finite_after_step": "if not all(map(math.isfinite, new)):",
-        "C.event_finite_at_grid_points": "raise ValueError(f\"event function is not finite at t={t_new!r}\")",
+        "C.step_advances_time": "if t_new == t:",
+        "C.state_finite_after_step": "raise ValueError(f\"state is not finite after step {count}: {state}\")",
+        "C.event_finite_at_grid_points": "raise ValueError(f\"event function is not finite at t={time!r}\")",
         "C.event_found_within_steps": "raise RuntimeError(f\"no event within {max_steps} steps of size {h!r}\")"
       },
       "x_review": "model_reviewed"

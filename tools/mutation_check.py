@@ -1590,8 +1590,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0481_fixed_step_time_may_stall",
         path="uncertis/numerics/ode/fixed_step.py",
-        old="    if t_new == t:\n",
-        new="    if t_new < t:\n",
+        old="    if t_new == t:\n        raise ValueError(\n",
+        new="    if t_new < t:\n        raise ValueError(\n",
         tests=("test_assurance_ode_events",),
         origin="defect 10 of ADR-0481",
         meaning=(

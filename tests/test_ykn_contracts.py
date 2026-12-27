@@ -101,17 +101,24 @@ def test_contracts_name_declared_symbols() -> None:
 
 @cache
 def _private_parts(module: str) -> dict[str, tuple[str, frozenset[str]]]:
-    """Source of each private function of a module, with the names it uses."""
+    """Source of each private function of a module, with the names it uses.
+
+    All functions of a private module are private. Those of the private modules in the
+    same package from which the module imports are included.
+    """
     text = inspect.getsource(import_module(module))
-    return {
-        node.name: (
-            ast.get_source_segment(text, node) or "",
-            frozenset(n.id for n in ast.walk(node) if isinstance(n, ast.Name)),
-        )
-        for node in ast.parse(text).body
-        if isinstance(node, (ast.FunctionDef, ast.ClassDef))
-        and node.name.startswith("_")
-    }
+    package, _, own = module.rpartition(".")
+    parts: dict[str, tuple[str, frozenset[str]]] = {}
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.ImportFrom):
+            if node.module and node.module.startswith(f"{package}._"):
+                parts = {**_private_parts(node.module), **parts}
+        elif isinstance(node, (ast.FunctionDef, ast.ClassDef)) and (
+            node.name.startswith("_") or own.startswith("_")
+        ):
+            used = frozenset(n.id for n in ast.walk(node) if isinstance(n, ast.Name))
+            parts[node.name] = ast.get_source_segment(text, node) or "", used
+    return parts
 
 
 def _source_with_helpers(symbol: str) -> str:
