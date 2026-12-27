@@ -361,10 +361,12 @@ static Py_ssize_t rotate_columns(double *a, Py_ssize_t rows, Py_ssize_t columns,
                 if (alpha == 0.0 || beta == 0.0)
                     continue;
                 double *restrict ap = a + p * rows, *restrict aq = a + q * rows;
+                const double limit = tolerance * sqrt(alpha) * sqrt(beta);
                 double gamma;
-                if (!dot_rounded_once(ap, aq, rows, &gamma))
+                const int found = dot_unless_small(ap, aq, rows, limit, &gamma);
+                if (found == 0)
                     return 0;
-                if (fabs(gamma) <= tolerance * sqrt(alpha) * sqrt(beta))
+                if (found == 2 || fabs(gamma) <= limit)
                     continue;
                 rotated = 1;
                 double pair[2] = {1.0, (beta - alpha) / (2.0 * gamma)};

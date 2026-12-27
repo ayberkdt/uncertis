@@ -594,6 +594,40 @@ class RoundedOnce(unittest.TestCase):
         self.assertGreater(decided, 5_000)
         self.assertLess(decided, 19_000)
 
+    def test_comparison_with_a_limit(self) -> None:
+        """A sum is called small only if it is; otherwise it has every digit."""
+        stream, called = random.Random(13), 0
+        for _ in range(20_000):
+            x, y = self.hard(stream)
+            expected = math.fsum(map(mul, x, y))
+            size = abs(expected)
+            limit = stream.choice(
+                (0.0, math.nextafter(size, 0.0), size, 1.99 * size, 2.01 * size, -1.0)
+            )
+            value, small = MODULE.sum_products(x, y, 3, limit)
+            if small:
+                called += 1
+                self.assertLessEqual(size, limit)
+            else:
+                self.assertEqual(value, expected)
+            # Terms that cancel are no reason to look at more digits than needed.
+            noise = 2.0**-48 * sum(abs(v * w) for v, w in zip(x, y, strict=True))
+            self.assertTrue(MODULE.sum_products(x, y, 3, 2.01 * size + noise)[1])
+        self.assertGreater(called, 2_000)
+
+    def test_one_and_two_products(self) -> None:
+        """A single addition needs no test, whatever its last digit is."""
+        stream = random.Random(14)
+        for _ in range(5_000):
+            y = [stream.randint(-9, 9) * 2.0 ** -stream.randint(49, 55), 1.0]
+            y = y[: stream.randint(1, 2)]
+            expected = math.fsum(y)
+            self.assertEqual(MODULE.sum_products([1.0] * len(y), y, 0)[0], expected)
+        for y in ([-0.0], [-0.0, -0.0], [1.0, -1.0]):
+            value = MODULE.sum_products([1.0] * len(y), y, 0)[0]
+            self.assertEqual(math.copysign(1.0, value), 1.0)
+            self.assertEqual(math.copysign(1.0, math.fsum(y)), 1.0)
+
     def test_the_order_does_not_matter(self) -> None:
         """The same products in another order."""
         stream = random.Random(12)

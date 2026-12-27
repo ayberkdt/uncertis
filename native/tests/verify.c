@@ -7,6 +7,8 @@
  * sums of three numbers can be tried. Their exponents spread over more than twice as many
  * binary places as a number has digits, so that sums of errors have to be rounded. The same
  * loop without a bound has to find wrong results; otherwise the search would mean nothing.
+ * The rule for sums that are smaller than a limit is tried with the smallest limit for which
+ * it holds, and without its bound and its factor 2.
  *
  * Part 2 compares random sums of products with a sum in one long integer. A third of them
  * cancel, lie on a tie or just beside one, or consist of the smallest numbers. */
@@ -38,7 +40,7 @@ static int64_t round_to(int64_t value, int digits)
 }
 
 typedef struct {
-    long long sums, accepted, wrong;
+    long long sums, accepted, wrong, above, above_loose;
 } Tally;
 
 /* All ordered sums of three numbers with ``digits`` digits below 2^top smallest numbers. The
@@ -48,7 +50,7 @@ static Tally all_sums(int digits, int top, int64_t more)
 {
     static int64_t number[4096];
     int count = 0;
-    Tally tally = {0, 0, 0};
+    Tally tally = {0, 0, 0, 0, 0};
     for (int64_t k = -((int64_t)1 << top) + 1; k < (int64_t)1 << top; k++)
         if (round_to(k << GUARD, digits) == k << GUARD && count < 4096)
             number[count++] = k << GUARD;
@@ -67,7 +69,11 @@ static Tally all_sums(int digits, int top, int64_t more)
                 }
                 const int64_t r = round_to(s + c, digits), d = s + c - r;
                 const int64_t b = round_to((4 * more * a) >> digits, digits);
+                const int64_t most = round_to(llabs(r) + b, digits);
+                const int64_t size = llabs(round_to(exact, digits));
                 tally.sums++;
+                tally.above += size > 2 * most;
+                tally.above_loose += size > most;
                 if (round_to(r + round_to(d + b, digits), digits) == r &&
                     round_to(r + round_to(d - b, digits), digits) == r) {
                     tally.accepted++;
@@ -88,7 +94,11 @@ static int small_formats(int most)
                "proof %lld and %lld; without a bound %lld wrong\n",
                digits, used.sums, used.accepted, used.wrong, least.accepted, least.wrong,
                none.wrong);
+        printf("    called smaller than a limit: %lld wrong, with the least bound %lld; without "
+               "the bound and the factor %lld\n",
+               used.above, least.above, none.above_loose);
         failed |= used.wrong != 0 || none.wrong == 0 || (digits >= 5 && least.wrong != 0);
+        failed |= used.above != 0 || none.above_loose == 0 || (digits >= 5 && least.above != 0);
     }
     return failed;
 }
@@ -229,7 +239,8 @@ static int make_sum(double *x, double *y)
 static int random_sums(long long count)
 {
     static double x[1024], y[1024];
-    long long wrong = 0, wrong_slow = 0, slow = 0;
+    static const double times[6] = {0.0, 1.0 - 0x1p-53, 1.0, 1.99, 2.0, 5.0};
+    long long wrong = 0, wrong_slow = 0, slow = 0, small = 0, wrong_small = 0;
     for (long long k = 0; k < count; k++) {
         uint64_t sum[DIGITS] = {0};
         const int n = make_sum(x, y);
@@ -243,11 +254,18 @@ static int random_sums(long long count)
         slow += !settled(parts.s, parts.c, parts.a, n + 2.0 * LANES, &ignored);
         wrong += memcmp(&quick, &expected, sizeof quick) != 0;
         wrong_slow += memcmp(&exact, &expected, sizeof exact) != 0;
+        const double limit = fabs(expected) * times[below(6)];
+        const int found = dot_unless_small(x, y, n, limit, &quick);
+        small += found == 2;
+        wrong_small += found == 2 ? !(fabs(expected) <= limit)
+                                  : memcmp(&quick, &expected, sizeof quick) != 0;
     }
     printf("%lld random sums: %lld wrong, %lld wrong without the quick test; "
            "%.1f %% needed the exact sum\n",
            count, wrong, wrong_slow, 100.0 * (double)slow / (double)count);
-    return wrong != 0 || wrong_slow != 0;
+    printf("compared with a limit: %.1f %% called small, %lld wrong\n",
+           100.0 * (double)small / (double)count, wrong_small);
+    return wrong != 0 || wrong_slow != 0 || wrong_small != 0;
 }
 
 int main(int count, char **arguments)

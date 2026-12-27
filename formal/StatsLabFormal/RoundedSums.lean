@@ -25,6 +25,9 @@ added in rounded arithmetic, in any order, to `c`, and their sizes to `a` (`Sum`
 * `accepted_is_right`: if the kernel accepts `r`, then `r = rd S` (EQ-LINALG-EXACT-001).
 * `accepted_without_error`: the same if the errors were added exactly, for any bound `b`. This is
   the case when all numbers are so small that the bound underflows.
+* `called_small_is_small`: a sum that is only of interest if it is larger than a limit needs fewer
+  digits. If twice the rounded `|r| + b` is at most `limit`, the size of `rd S` is at most `limit`.
+* `called_small_without_error`: the same if the errors were added exactly.
 -/
 
 namespace StatsLab.RoundedSums
@@ -301,5 +304,81 @@ theorem accepted_without_error (E : Rounding R) (t : Sum R) (exactly : computed 
   rw [E.fixed hδ] at p1 p2
   rw [← exactly, ← split]
   exact same_rounding E down up p2 p1
+
+/-! ### Sums that only have to be compared with a limit -/
+
+/-- A number `S` at a distance of at most `b` from a sum of two floats. If twice the rounded sum of
+`b` and the size of the rounded sum is at most a float `limit`, then so is the size of `rd S`. -/
+theorem small_if_near (E : Rounding R) (small : 8 * E.u ≤ 1) {s c S r b size limit : R}
+    (hs : E.isFloat s) (hc : E.isFloat c) (hr : r = E.rd (s + c)) (b0 : 0 ≤ b)
+    (near : -b ≤ S - (s + c) ∧ S - (s + c) ≤ b) (hb : E.isFloat b) (hsize : E.isFloat size)
+    (above : r ≤ size) (below : -r ≤ size) (hl : E.isFloat limit)
+    (test : 2 * E.rd (size + b) ≤ limit) : -limit ≤ E.rd S ∧ E.rd S ≤ limit := by
+  have hu := E.u_nonneg
+  have m := (E.sum (x := size) (y := b) (c := size + b) hsize hb (by grind) (by grind)).1
+  have q1 := OrderedRing.mul_nonneg (a := 1 - 2 * E.u) (by grind) b0
+  have square := OrderedRing.mul_nonneg hu hu
+  have bounds : -limit ≤ S ∧ S ≤ limit := by
+    by_cases sign : 0 ≤ s + c
+    · have p := (E.sum (x := s) (y := c) (c := s + c) hs hc (by grind) (by grind)).1
+      rw [← hr] at p
+      have q2 := OrderedRing.mul_nonneg (a := 1 - 4 * E.u + 2 * (E.u * E.u)) (by grind) sign
+      have q3 := OrderedRing.mul_nonneg (a := 1 - E.u) (by grind)
+        (b := size - (s + c) + E.u * (s + c)) (by grind)
+      constructor <;> grind
+    · have p := (E.sum (x := s) (y := c) (c := -(s + c)) hs hc (by grind) (by grind)).2
+      rw [← hr] at p
+      have q2 := OrderedRing.mul_nonneg (a := 1 - 4 * E.u + 2 * (E.u * E.u)) (by grind)
+        (b := -(s + c)) (by grind)
+      have q3 := OrderedRing.mul_nonneg (a := 1 - E.u) (by grind)
+        (b := size + (s + c) - E.u * (s + c)) (by grind)
+      constructor <;> grind
+  have low := E.mono bounds.1
+  have high := E.mono bounds.2
+  rw [E.fixed (E.neg hl)] at low
+  rw [E.fixed hl] at high
+  exact ⟨low, high⟩
+
+/-- **A sum that is called small is small.** `s`, `t` and `b` are those of `accepted_is_right`, `size`
+is the size of `r`. If twice the rounded `size + b` is at most `limit`, then the exact sum, rounded
+once, lies between `-limit` and `limit`. -/
+theorem called_small_is_small (E : Rounding R) (t : Sum R) (h : Fits E t) (d : Nat)
+    (hd : depth t ≤ d) (small : 8 * steps E.u (d + 1) ≤ 1) {s r b size limit : R}
+    (hs : E.isFloat s) (hr : r = E.rd (s + computed E t)) (hb : E.isFloat b)
+    (bound : 4 * steps E.u (d + 1) * computedSizes E t ≤ b) (hsize : E.isFloat size)
+    (above : r ≤ size) (below : -r ≤ size) (hl : E.isFloat limit)
+    (test : 2 * E.rd (size + b) ≤ limit) :
+    -limit ≤ E.rd (s + exact t) ∧ E.rd (s + exact t) ≤ limit := by
+  have hu := E.u_nonneg
+  have W := sizes_nonneg E t h
+  have g0 := growth_nonneg hu d
+  have g1 := growth_nonneg hu (d + 1)
+  have st := steps_nonneg hu (d + 1)
+  have gs := growth_le hu (d + 1) (by grind)
+  have gm := growth_mono hu (Nat.le_succ d)
+  have err := error_of_sum E t h d hd
+  have big := computedSizes_ge E t h d hd
+  have quarter : 0 ≤ (1 - 4 * growth E.u d) * sizes t :=
+    OrderedRing.mul_nonneg (by grind) W
+  have cover : 3 * (steps E.u (d + 1) * sizes t) ≤ b := by
+    have p := OrderedRing.mul_nonneg st (b := 4 * computedSizes E t - 3 * sizes t) (by grind)
+    grind
+  have sw := OrderedRing.mul_nonneg st W
+  have usmall : E.u ≤ steps E.u (d + 1) := by
+    have := steps_nonneg hu d
+    simp only [steps]; grind
+  have more := OrderedRing.mul_nonneg (a := 2 * steps E.u (d + 1) - growth E.u d) (by grind) W
+  exact small_if_near E (by grind) hs (computed_isFloat E t h) hr (by grind)
+    ⟨by grind, by grind⟩ hb hsize above below hl test
+
+/-- **The same without errors.** -/
+theorem called_small_without_error (E : Rounding R) (t : Sum R) (h : Fits E t)
+    (exactly : computed E t = exact t) (small : 8 * E.u ≤ 1) {s r b size limit : R}
+    (hs : E.isFloat s) (hr : r = E.rd (s + computed E t)) (hb : E.isFloat b) (b0 : 0 ≤ b)
+    (hsize : E.isFloat size) (above : r ≤ size) (below : -r ≤ size) (hl : E.isFloat limit)
+    (test : 2 * E.rd (size + b) ≤ limit) :
+    -limit ≤ E.rd (s + exact t) ∧ E.rd (s + exact t) ≤ limit :=
+  small_if_near E small hs (computed_isFloat E t h) hr b0 ⟨by grind, by grind⟩ hb hsize above
+    below hl test
 
 end StatsLab.RoundedSums

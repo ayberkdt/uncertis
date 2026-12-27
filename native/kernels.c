@@ -337,13 +337,16 @@ static PyObject *set_error(PyObject *module, PyObject *type)
 }
 
 /* sum_products(x, y, way): (sum, whether the rounding test decided). way 0: as the
- * kernels do it; 1: the exact sum alone; 2: the test alone, one lane. */
+ * kernels do it; 1: the exact sum alone; 2: the test alone, one lane.
+ * sum_products(x, y, 3, limit): (sum, False), or (0.0, True) if the sum is certain to be
+ * at most ``limit`` in size. */
 static PyObject *sum_products(PyObject *module, PyObject *args)
 {
     PyObject *x, *y;
     int way;
+    double limit = -1.0;
     (void)module;
-    if (!PyArg_ParseTuple(args, "OOi", &x, &y, &way))
+    if (!PyArg_ParseTuple(args, "OOi|d", &x, &y, &way, &limit))
         return NULL;
     const Py_ssize_t size = length_of(x);
     double *room = size < 0 ? NULL : doubles(2 * size);
@@ -369,6 +372,12 @@ static PyObject *sum_products(PyObject *module, PyObject *args)
         fine = dot_rounded_once(room, room + size, size, &value);
     else if (way == 1)
         fine = exact_sum(room, 1, room + size, size, &value);
+    else if (way == 3) {
+        fine = dot_unless_small(room, room + size, size, limit, &value);
+        decided = fine == 2;
+        if (decided)
+            value = 0.0;
+    }
     PyMem_Free(room);
     if (!fine)
         return PyErr_NoMemory();

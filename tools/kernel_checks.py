@@ -109,8 +109,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "sums_without_a_bound",
         "exact.h",
-        "const double b = (errors + 8.0) * (2.0 * DBL_EPSILON) * a;",
-        "const double b = 0.0 * errors * a;",
+        "return (errors + 8.0) * (2.0 * DBL_EPSILON) * a;",
+        "return 0.0 * errors * a;",
         SUMS,
         "the last digit of a sum counts as certain when it is not",
     ),
@@ -121,6 +121,14 @@ ERRORS: tuple[PlantedError, ...] = (
         "return b >= 0.0 || d == 0.0;",
         SUMS,
         "ties are decided by the approximate sum",
+    ),
+    PlantedError(
+        "sums_that_are_called_small",
+        "exact.h",
+        "if (2.0 * (fabs(sum.s + sum.c) + error_bound(sum.a, errors)) <= limit)",
+        "if (fabs(sum.s) <= limit && errors > 0.0)",
+        SUMS,
+        "a sum counts as smaller than a limit although its last digits say otherwise",
     ),
     PlantedError(
         "sums_without_half_of_the_error",

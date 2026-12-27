@@ -3466,9 +3466,12 @@ RECORDS: list[dict[str, Any]] = [
             "StatsLab.RoundedSums.error_of_sum",
             "StatsLab.RoundedSums.growth_le",
             "StatsLab.RoundedSums.accepted_without_error",
+            "StatsLab.RoundedSums.called_small_is_small",
+            "StatsLab.RoundedSums.called_small_without_error",
         ],
-        note="The operations of the theorem are those of settled() and long_sum() in "
-        "native/exact.h and native/exact.c. The properties of rounding are tested on a "
-        "few numbers when the kernels are loaded.",
+        note="The operations of the theorems are those of settled(), "
+        "dot_unless_small() and long_sum() in native/exact.h and native/exact.c. The "
+        "properties of rounding are tested on a few numbers when the kernels are "
+        "loaded.",
     ),
 ]

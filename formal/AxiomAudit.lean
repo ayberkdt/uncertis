@@ -432,3 +432,5 @@ import StatsLabFormal.RoundedSums
 #print axioms StatsLab.RoundedSums.error_of_sum
 #print axioms StatsLab.RoundedSums.accepted_is_right
 #print axioms StatsLab.RoundedSums.accepted_without_error
+#print axioms StatsLab.RoundedSums.called_small_is_small
+#print axioms StatsLab.RoundedSums.called_small_without_error

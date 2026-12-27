@@ -51,8 +51,8 @@ print(report.state, report.reason or report.compiler)
 | `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
 | `tests/verify.c` | A program of its own that tries to refute `exact.h` |
 
-`exact.h` decides with a bound whether the last digit of a sum is certain. That this is right
-is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
+`exact.h` decides with a bound whether the last digit of a sum is certain, and whether a sum that
+only has to be compared with a limit is certain to be smaller. That both are right is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
 The proof covers the operations, not the C text, so there is also a program that looks for a
 counterexample: in number formats with 4 to 6 digits it tries every sum of three numbers, and
 with doubles it compares random sums with a sum in one long integer. A wrong result ends it
@@ -77,8 +77,9 @@ They build in a temporary folder and write nothing into the repository.
 3. It returns the result of the Python function in every bit and type, or `NULL` without an
    exception. The only exception that it may raise is `MemoryError`.
 4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`, one
-   that it forms with `math.sumprod` through `product_sum`. All other operations happen in the
-   order of the Python code.
+   that it forms with `math.sumprod` through `product_sum`. If the Python code only compares the
+   size of the sum with a limit, `dot_unless_small` needs fewer digits. All other operations
+   happen in the order of the Python code.
 5. Add a maker of arguments to `ARGUMENTS` in `tests/test_kernels.py`. The tests call every
    kernel with ordinary and with spoiled arguments and compare with the Python function;
    `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind.

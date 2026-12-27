@@ -22,6 +22,10 @@
  * whose terms cancel to the last digits. exact_sum() then forms the sum without any
  * error, by the algorithm of Shewchuk (1997) that math.fsum itself uses.
  *
+ * Some sums only have to be compared with a limit, such as the inner product of two
+ * columns that shall become orthogonal. If 2 (|r| + b) is at most the limit, then so is the
+ * size of the rounded sum, however few of its digits are known: dot_unless_small().
+ *
  * Assumptions: IEEE binary64, rounding to nearest, no contraction of a * b + c into one
  * operation, no excess precision. The build refuses the last one, the module tests the
  * others when it is loaded. All |x|, |y| are below 2^500 and there are fewer than 2^20
@@ -80,13 +84,19 @@
 #define WITH_FMA
 #endif
 
+/* The bound b above, for the errors whose sizes add up to a. */
+static inline double error_bound(double a, double errors)
+{
+    return (errors + 8.0) * (2.0 * DBL_EPSILON) * a;
+}
+
 /* Decide whether s + c is certain to round to the same double as the exact sum. */
 static inline int settled(double s, double c, double a, double errors, double *value)
 {
     const double r = s + c;
     const double z = r - s;
     const double d = (s - (r - z)) + (c - z);
-    const double b = (errors + 8.0) * (2.0 * DBL_EPSILON) * a;
+    const double b = error_bound(a, errors);
     *value = r;
     return (r + (d + b) == r) & (r + (d - b) == r);
 }
@@ -102,22 +112,46 @@ typedef struct {
 
 Parts long_sum(const double *x, const double *y, ptrdiff_t n);
 
+static inline Parts parts_of_sum(const double *x, const double *y, ptrdiff_t n)
+{
+    Parts sum = {0.0, 0.0, 0.0};
+    if (n >= 2 * LANES)
+        return long_sum(x, y, n);
+    for (ptrdiff_t k = 0; k < n; k++) {
+        const double p = x[k] * y[k];
+        double error;
+        TWO_SUM(sum.s, p, error);
+        sum.c += error;
+        sum.a += fabs(error);
+    }
+    return sum;
+}
+
 /* The sum of x[i] * y[i], rounded once; 0 if there is no memory. */
 static inline int dot_rounded_once(const double *x, const double *y, ptrdiff_t n,
                                    double *value)
 {
-    Parts sum = {0.0, 0.0, 0.0};
-    if (n >= 2 * LANES)
-        sum = long_sum(x, y, n);
-    else
-        for (ptrdiff_t k = 0; k < n; k++) {
-            const double p = x[k] * y[k];
-            double error;
-            TWO_SUM(sum.s, p, error);
-            sum.c += error;
-            sum.a += fabs(error);
-        }
+    const Parts sum = parts_of_sum(x, y, n);
+    if (n <= 2) { /* a single addition, so s is the exact sum, rounded once */
+        *value = sum.s;
+        return 1;
+    }
     if (settled(sum.s, sum.c, sum.a, (double)n + 2 * LANES, value))
+        return 1;
+    return exact_sum(x, 1, y, n, value);
+}
+
+/* The same for a sum that is only of interest if it is larger than ``limit``: 2 and no
+ * value if the size of the rounded sum is certain to be at most ``limit``. The factor 2
+ * covers the roundings of the sum and of the test. */
+static inline int dot_unless_small(const double *x, const double *y, ptrdiff_t n,
+                                   double limit, double *value)
+{
+    const Parts sum = parts_of_sum(x, y, n);
+    const double errors = (double)n + 2 * LANES;
+    if (2.0 * (fabs(sum.s + sum.c) + error_bound(sum.a, errors)) <= limit)
+        return 2;
+    if (settled(sum.s, sum.c, sum.a, errors, value))
         return 1;
     return exact_sum(x, 1, y, n, value);
 }

@@ -33,15 +33,20 @@ judgement of any result.
    bits are possible at all. `math.fsum` returns the exact sum of the rounded products, rounded
    to the nearest double. The order of the terms has no influence, so a kernel adds eight
    terms at a time. A test decides whether the last digit is certain. If it is not, the sum is
-   formed exactly. The test is proved in Lean (`formal/StatsLabFormal/RoundedSums.lean`), and
-   `native/tests/verify.c` tries it with every sum of three numbers in small formats.
+   formed exactly. Some sums are only compared with a limit, such as the inner products of
+   columns that shall become orthogonal. Their last digits are never certain, because the terms
+   cancel, and they are not needed: a second test decides whether the sum is smaller than the
+   limit. Both tests are proved in Lean (`formal/StatsLabFormal/RoundedSums.lean`), and
+   `native/tests/verify.c` tries them with every sum of three numbers in small formats.
 4. **Everything else is done in the order of the Python code**, one operation after the other:
    rotations, reflections, recurrences of Taylor coefficients, interval operations. The
    built-in `sum` and `math.hypot` are repeated with their own algorithms.
 5. **What has a kernel.** Checks of numbers and vectors; products, factorizations, solves,
    inverses, eigenvalues and singular values of dense matrices; recorded programs on floats and
    on intervals; Taylor coefficients of recorded programs; the operations and the matrix
-   products of `Interval`. Kernels with much work release the lock of the interpreter.
+   products of `Interval`. Gaussian processes (ADR-0702), Fourier transforms (ADR-0706), sparse
+   matrices (ADR-0707) and the exact sums of ADR-0704 followed. Kernels with much work release
+   the lock of the interpreter.
 6. **The machine is tested when the module is loaded**: rounding to nearest, no fused
    operations, no loss of small numbers, `fsum`, `hypot`, `sum`, and 18 functions of `math` at
    39 points each. What differs is not used, and `kernel_report()` names it. This takes half a
@@ -61,7 +66,7 @@ judgement of any result.
 ## Alternatives
 
 - **Cython, Numba, pybind11, Rust.** All of them need a package or a tool chain that this
-  library does not have otherwise. The kernels are about 3,400 lines of C.
+  library does not have otherwise. The kernels are about 5,800 lines of C.
 - **BLAS and LAPACK.** Faster for large matrices, but the results depend on the library, its
   version and the processor. The backend `numpy` offers that for users who want it.
 - **The kernels as the definition and Python as the fallback.** Then the two would have to be
@@ -88,14 +93,16 @@ is the library before ADR-0699.
 | Enclosure of a linear system | 3,886 | 536 | 7.3 |
 | Kalman filter, 100 steps | 28,390 | 5,715 | 5.0 |
 
-- Every digest of the 95 benchmark cases is the same with and without kernels, on Python
+- Every digest of the 101 benchmark cases is the same with and without kernels, on Python
   3.11, 3.12 and 3.13.
 - Small problems gain less than large ones: every call still costs about 80 ns, and every
   number has to be taken out of its Python object and put into a new one.
 - Work that is spread over many small Python functions does not gain. Reverse-mode
   derivatives that are not recorded take as long as before.
 - The planted errors of `tools/mutation_check.py` are in Python functions. The tool switches the
-  kernels off, or a kernel would hide them.
+  kernels off, or a kernel would hide them. Errors in the C files are planted by
+  `tools/kernel_checks.py`, which also runs the checks of addresses, undefined behaviour and
+  compilers ([verification](../research/computing-core/verification.md)).
 - The mathematical functions agree with those of Python because both call the same library of
   the system. This is tested with samples and not proven. A Python that was built with its own
   mathematical library loses these kernels, not its results.
