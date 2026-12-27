@@ -1,23 +1,26 @@
-"""Plant errors into the C files of the kernels and see whether the tests find them.
+"""Checks of the C files of the kernels that need a compiler (ADR-0701).
 
-The compiled kernels promise the bits of the Python functions (ADR-0701). This program
-checks the tests of that promise: each entry of ``ERRORS`` changes one text in one file
-of ``native/``. The changed file is compiled, the extension module is linked from it and
-the unchanged rest, and the named tests run with this module in the place of the
-installed one. A test has to fail, the process has to break off, or the module has to
-be refused by the test that the library makes when it loads it.
+The compiled kernels promise the bits of the Python functions. The tests compare the
+two. This program checks the C code itself, and the tests::
 
-Usage::
+    python tools/kernel_checks.py planted    # do the tests find errors in the C files?
+    python tools/kernel_checks.py memory     # addresses and undefined behaviour
+    python tools/kernel_checks.py compilers  # GCC and Clang, all levels of optimization
+    python tools/kernel_checks.py sums       # native/tests/verify.c
 
-    python tools/kernel_mutation_check.py               # all of them, several minutes
-    python tools/kernel_mutation_check.py --only sparse # names that contain this
-    python tools/kernel_mutation_check.py --list
+``planted``: each entry of ``ERRORS`` changes one text in one file of ``native/``. The
+changed file is compiled, the extension module is linked from it and the unchanged rest,
+and the named tests run with this module in the place of the installed one. A test has
+to fail, the process has to break off, or the module has to be refused by the test that
+the library makes when it loads it. ``--only TEXT`` chooses names, ``--list`` prints
+them.
 
-The exit status is 0 if every error is found. Nothing is written into the repository.
+The exit status is 0 if everything is as it should be. Nothing is written into the
+repository.
 
 Assumptions:
     A C compiler with the options of GCC, named by ``CC`` or ``cc``, and the headers of
-    Python.
+    Python. ``memory`` needs GCC with its libraries for the checks.
 
 Common pitfalls:
     - An error that survives need not be a gap in the tests: a change can leave every
@@ -29,12 +32,14 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 import sysconfig
 import tempfile
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -87,6 +92,18 @@ SPOILED = ("test_kernels.SameResults.test_every_kernel_on_spoiled_arguments",)
 PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
+ALL_TESTS = (
+    *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
+    *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
+)
+SHORT_TESTS = (*SUMS, *ORDINARY, *PROGRAMS, *TRANSFORMS, *SPARSE)
+#: Warnings about the way in which every extension module of Python is written
+QUIET = (
+    "-Wno-unused-parameter",
+    "-Wno-cast-function-type",
+    "-Wno-missing-field-initializers",
+    "-Wno-psabi",
+)
 
 ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
@@ -180,8 +197,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "recorded_quotients_by_zero",
         "programs.c",
-        "case DIVIDE: *value = a / b; return b != 0.0;",
-        "case DIVIDE: *value = a / b; return 1;",
+        "case DIVIDE:\n        if (b == 0.0)\n            return 0;\n",
+        "case DIVIDE:\n",
         PROGRAMS,
         "a division by zero gives a number instead of an error",
     ),
@@ -309,14 +326,17 @@ class Workshop:
 
     """
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(
+        self, folder: Path, flags: Sequence[str] = ("-O1",), compiler: str = ""
+    ) -> None:
         """Copy the sources and compile all of them."""
         self.folder = folder
         self.sources = folder / "native"
         shutil.copytree(NATIVE, self.sources)
         include = sysconfig.get_path("include")
-        self._compiler = os.environ.get("CC", "cc")
-        self._flags = ["-std=c11", "-O1", "-ffp-contract=off", "-fPIC", f"-I{include}"]
+        self._compiler = compiler or os.environ.get("CC", "cc")
+        self._own = list(flags)
+        self._flags = ["-std=c11", "-ffp-contract=off", "-fPIC", f"-I{include}", *flags]
         self._objects = {
             path.name: self._compile(path.name, folder / f"{path.stem}.o")
             for path in sorted(self.sources.glob("*.c"))
@@ -328,6 +348,13 @@ class Workshop:
         if done.returncode:
             raise RuntimeError(f"{' '.join(command)}\n{done.stderr[-2000:]}")
 
+    def library(self, name: str) -> str:
+        """Return the path of a library of the compiler."""
+        command = [self._compiler, f"-print-file-name={name}"]
+        return subprocess.run(
+            command, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
     def _compile(self, name: str, target: Path) -> Path:
         """Compile one file of the folder."""
         source = str(self.sources / name)
@@ -338,7 +365,9 @@ class Workshop:
         """Link the present objects."""
         target = self.folder / f"{name}{sysconfig.get_config_var('EXT_SUFFIX')}"
         objects = map(str, self._objects.values())
-        self._run(self._compiler, "-shared", *objects, "-o", str(target), "-lm")
+        self._run(
+            self._compiler, *self._own, "-shared", *objects, "-o", str(target), "-lm"
+        )
         return target
 
     def changed(self, error: PlantedError) -> Path:
@@ -362,10 +391,12 @@ class Workshop:
             self._objects = before
 
 
-def run_tests(module: Path, tests: tuple[str, ...], timeout: float) -> tuple[int, str]:
-    """Run tests with a compiled module; return the exit status and the last line."""
+def run_tests(
+    module: Path, tests: Sequence[str], timeout: float, **more: str
+) -> tuple[int, str]:
+    """Run tests with a compiled module; return the exit status and the main line."""
     paths = (str(ROOT / "src"), str(ROOT / "tests"))
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(paths)}
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(paths), **more}
     env.pop("UNCERTIS_KERNELS", None)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     try:
@@ -383,34 +414,33 @@ def run_tests(module: Path, tests: tuple[str, ...], timeout: float) -> tuple[int
     lines = (done.stderr + done.stdout).strip().splitlines()
     if done.returncode < 0:
         return done.returncode, f"broken off by signal {-done.returncode}"
+    # A report about addresses or undefined behaviour need not end the process.
+    reports = [x for x in lines if re.match(r"==\d+==|.*runtime error", x)]
+    if reports:
+        return done.returncode or 4, reports[0]
     found = [x for x in lines if x.startswith(("FAIL:", "ERROR:", "REFUSED"))]
     return done.returncode, (found or lines or [""])[0]
 
 
-def main(arguments: list[str] | None = None) -> int:
-    """Run the planted errors; return 1 if one of them is not found."""
-    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--only", default="", help="names that contain this")
-    parser.add_argument("--list", action="store_true", help="print the names only")
-    parser.add_argument("--timeout", type=float, default=300.0)
-    options = parser.parse_args(arguments)
-    chosen = [error for error in ERRORS if options.only in error.name]
-    if options.list:
+def planted(only: str, listed: bool, timeout: float) -> int:
+    """Return 1 if a planted error is not found."""
+    chosen = [error for error in ERRORS if only in error.name]
+    if listed:
         for error in chosen:
             print(f"{error.name:44s} {error.file:14s} {error.meaning}")
         return 0
     survived = 0
     with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
         workshop = Workshop(Path(folder))
-        tests = tuple(dict.fromkeys(t for error in chosen for t in error.tests))
-        status, line = run_tests(workshop.module("unchanged"), tests, options.timeout)
+        tests = list(dict.fromkeys(t for error in chosen for t in error.tests))
+        status, line = run_tests(workshop.module("unchanged"), tests, timeout)
         if status:
             print(f"the tests fail without a planted error: {line}")
             return 1
         for error in chosen:
             started = time.perf_counter()
             module = workshop.changed(error)
-            status, line = run_tests(module, error.tests, options.timeout)
+            status, line = run_tests(module, error.tests, timeout)
             seconds = time.perf_counter() - started
             survived += status == 0
             verdict = "found   " if status else "SURVIVED"
@@ -418,6 +448,92 @@ def main(arguments: list[str] | None = None) -> int:
             print(text, flush=True)
     print(f"{len(chosen) - survived} of {len(chosen)} planted errors were found")
     return int(survived > 0)
+
+
+def memory(timeout: float) -> int:
+    """Return 1 if the checks of the compiler report anything while the tests run.
+
+    Python takes its memory from the C library here, so that every object has borders of
+    its own.
+    """
+    checks = "address,undefined,float-cast-overflow,float-divide-by-zero"
+    flags = ["-O1", "-g", "-fno-omit-frame-pointer", f"-fsanitize={checks}"]
+    failed = 0
+    for own in ("-DUNCERTIS_ONE_VERSION", "-march=native"):
+        with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+            workshop = Workshop(
+                Path(folder), [*flags, "-fno-sanitize-recover=undefined", own], "gcc"
+            )
+            libraries = map(workshop.library, ("libasan.so", "libubsan.so"))
+            status, line = run_tests(
+                workshop.module("checked"),
+                ALL_TESTS,
+                timeout,
+                LD_PRELOAD=" ".join(libraries),
+                PYTHONMALLOC="malloc",
+                # Python itself keeps some memory until the end.
+                ASAN_OPTIONS="detect_leaks=0",
+            )
+        failed += status != 0
+        print(f"REPORT   {own}: {line}" if status else f"clean    {own}", flush=True)
+    return int(failed > 0)
+
+
+def compilers(timeout: float) -> int:
+    """Return 1 if a compiler or a level of optimization changes a result."""
+    failed = built = 0
+    for compiler in ("gcc", "clang"):
+        if shutil.which(compiler) is None:
+            print(f"there is no {compiler}")
+            continue
+        for level in ("-O0", "-O1", "-O2", "-O3"):
+            for own in ((), ("-march=native",), ("-DUNCERTIS_ONE_VERSION",)):
+                with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+                    flags = [level, *own, "-Wall", "-Wextra", "-Werror", *QUIET]
+                    workshop = Workshop(Path(folder), flags, compiler)
+                    module = workshop.module("built")
+                    status, line = run_tests(module, SHORT_TESTS, timeout)
+                built += 1
+                failed += status != 0
+                verdict = f"DIFFERENT ({line[:80]})" if status else "the same"
+                print(f"{compiler} {level} {' '.join(own)}: {verdict}", flush=True)
+    print(f"{built - failed} of {built} modules return the bits of Python")
+    return int(failed > 0 or not built)
+
+
+def sums(millions: float, digits: int) -> int:
+    """Return the exit status of the program that tries to refute the rounding test."""
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        program = str(Path(folder) / "verify")
+        command = [os.environ.get("CC", "cc"), "-O2", "-ffp-contract=off"]
+        command += [f"-I{NATIVE}", str(NATIVE / "tests" / "verify.c")]
+        subprocess.run(
+            [*command, str(NATIVE / "exact.c"), "-lm", "-o", program], check=True
+        )
+        return subprocess.run([program, str(millions), str(digits)]).returncode
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """Run one of the checks and return its exit status."""
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("--timeout", type=float, default=900.0, help="seconds per run")
+    checks = parser.add_subparsers(dest="check", required=True)
+    of_planted = checks.add_parser("planted", help="errors in the C files")
+    of_planted.add_argument("--only", default="", help="names that contain this")
+    of_planted.add_argument("--list", action="store_true", help="print the names only")
+    checks.add_parser("memory", help="addresses and undefined behaviour")
+    checks.add_parser("compilers", help="GCC and Clang at all levels")
+    of_sums = checks.add_parser("sums", help="search for a wrong rounding")
+    of_sums.add_argument("--millions", type=float, default=1.0, help="random sums")
+    of_sums.add_argument("--digits", type=int, default=5, help="largest small format")
+    options = parser.parse_args(arguments)
+    if options.check == "planted":
+        return planted(options.only, options.list, options.timeout)
+    if options.check == "memory":
+        return memory(options.timeout)
+    if options.check == "compilers":
+        return compilers(options.timeout)
+    return sums(options.millions, options.digits)
 
 
 if __name__ == "__main__":

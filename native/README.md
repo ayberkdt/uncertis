@@ -58,10 +58,16 @@ counterexample: in number formats with 4 to 6 digits it tries every sum of three
 with doubles it compares random sums with a sum in one long integer. A wrong result ends it
 with an exit code other than 0.
 
+## Checks
+
 ```bash
-cc -O2 -ffp-contract=off -I native native/tests/verify.c native/exact.c -lm -o verify
-./verify 1 5     # millions of random sums, largest number of digits
+python tools/kernel_checks.py sums        # the search for a counterexample
+python tools/kernel_checks.py memory      # addresses and undefined behaviour (GCC)
+python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors
+python tools/kernel_checks.py planted     # do the tests find errors in the C files?
 ```
+
+They build in a temporary folder and write nothing into the repository.
 
 ## Rules for a new kernel
 
@@ -77,6 +83,6 @@ cc -O2 -ffp-contract=off -I native native/tests/verify.c native/exact.c -lm -o v
    kernel with ordinary and with spoiled arguments and compare with the Python function;
    `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind.
 6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.
-7. Plant an error into the new code: an entry in `tools/kernel_mutation_check.py`. The program
-   changes one text in one C file, builds the module in a temporary folder and runs the tests
-   with it. One of them has to fail.
+7. Plant an error into the new code: an entry in `ERRORS` of `tools/kernel_checks.py`. The
+   program changes one text in one C file and runs the tests with the module that comes out.
+   One of them has to fail.

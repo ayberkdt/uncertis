@@ -104,7 +104,11 @@ static int perform(const Step *step, double a, double b, PyObject *called, doubl
     case ADD: *value = a + b; return 1;
     case SUBTRACT: *value = a - b; return 1;
     case MULTIPLY: *value = a * b; return 1;
-    case DIVIDE: *value = a / b; return b != 0.0;
+    case DIVIDE:
+        if (b == 0.0)
+            return 0;
+        *value = a / b;
+        return 1;
     case NEGATE: *value = -a; return 1;
     case SQUARE: *value = a * a; return 1;
     case SIZE: *value = fabs(a); return 1;
