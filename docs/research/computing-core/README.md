@@ -148,3 +148,30 @@ Part A comes first because everybody gets it.
   same mathematical library. This is tested when the kernels are loaded; it is not proven.
 - The digests hold for one machine type. They are not promised for other processors.
 - Times on a machine with two cores say nothing about parallel efficiency on many cores.
+
+## 6. Second part, written on the same day after parts A to D and before its own code
+
+The kernels of part B do nothing for three kinds of work that many modules share. The times are
+those of the Python functions after part A, on CPython 3.13
+(`benchmarks/results/computing_core_second_before_py313.json`).
+
+| Work | Time | Where it goes |
+|---|---:|---|
+| Fourier transform of 1,000 numbers | 1.66 ms | list comprehensions over complex numbers |
+| the same for the prime length 1,009 | 3.61 ms | two transforms of a longer length |
+| real transform of 1,024 numbers and its inverse | 1.30 ms | the same, with half the length |
+| sparse matrix and its transpose times a vector, 3,600 unknowns | 3.28 ms | one index and one product at a time |
+| sparse Cholesky factor and solution, 1,600 unknowns | 73.5 ms | numeric part, then the pattern |
+| sparse `L D L'` factor and solution, 300 unknowns | 9.97 ms | the same, and two factors of the blocks |
+| exact mean and variance of 10,000 numbers | 2.63 ms | fractions and long integers |
+
+| Case of `benchmarks/computing_core.py` | At least, against Python |
+|---|---:|
+| `transforms/fft_1000`, `transforms/fft_prime_1009`, `transforms/rfft_1024` | 15 times faster |
+| `sparse/matvec_3600` | 6 |
+| `sparse/cholesky_1600` | 10 |
+| `sparse/ldl_300` | 6 |
+| `stats/exact_moments_10000` | 8 |
+
+The rules of section 2 and the limits for every change in section 4 hold here as well: the same
+bits, stepping aside, the checked mode, failing memory, the checks of the compilers.

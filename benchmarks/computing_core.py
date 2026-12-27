@@ -587,6 +587,78 @@ def _transform() -> Callable[[], Any]:
     return lambda: fft(signal)
 
 
+# -- Second part: transforms, sparse matrices, exact sums ---------------------------
+
+
+@case("transforms/fft_prime_1009")
+def _prime_transform() -> Callable[[], Any]:
+    """Prepare a Fourier transform whose length is a prime number."""
+    from uncertis.numerics.transforms import fft
+
+    signal = [complex(a, b) for a, b in zip(vector(1009), vector(1009, 3), strict=True)]
+    return lambda: fft(signal)
+
+
+@case("transforms/rfft_1024")
+def _real_transform() -> Callable[[], Any]:
+    """Prepare the transform of a real signal and its inverse."""
+    from uncertis.numerics.transforms import irfft, rfft
+
+    signal = vector(1024)
+    return lambda: irfft(rfft(signal), 1024)
+
+
+@case("sparse/matvec_3600")
+def _sparse_product() -> Callable[[], Any]:
+    """Prepare products of a sparse matrix and of its transpose with a vector."""
+    from uncertis.numerics.linalg.sparse import sparse_poisson_2d
+
+    grid, load = sparse_poisson_2d(60), vector(3600)
+    return lambda: (grid.matvec(load), grid.rmatvec(load))
+
+
+@case("sparse/cholesky_1600")
+def _larger_factorization() -> Callable[[], Any]:
+    """Prepare the factorization of a grid with 1,600 points."""
+    from uncertis.numerics.linalg.sparse import sparse_poisson_2d
+    from uncertis.numerics.linalg.sparse_factorization import sparse_cholesky
+
+    grid, load = sparse_poisson_2d(40), vector(1600)
+    return lambda: sparse_cholesky(grid).solve(load)
+
+
+@case("sparse/ldl_300")
+def _saddle_point() -> Callable[[], Any]:
+    """Prepare the factorization of a matrix with pivots of both signs."""
+    from uncertis.numerics.linalg.sparse import from_triplets
+    from uncertis.numerics.linalg.sparse_factorization import sparse_ldl_quasidefinite
+
+    stream = random.Random(4)
+    entries = [(i, i, 2.0 + stream.random()) for i in range(200)]
+    entries += [(200 + i, 200 + i, -1.0 - stream.random()) for i in range(100)]
+    for row in range(200, 300):
+        for column in stream.sample(range(200), 4):
+            value = stream.gauss(0.0, 1.0)
+            entries += [(row, column, value), (column, row, value)]
+    system, load = from_triplets((300, 300), entries), vector(300)
+    return lambda: sparse_ldl_quasidefinite(system, 200).solve(load)
+
+
+@case("stats/exact_moments_10000")
+def _exact_moments() -> Callable[[], Any]:
+    """Prepare moments that do not depend on the order of the data."""
+    from uncertis.stats.descriptive import ExactMoments
+
+    sample = vector(10_000)
+
+    def moments() -> Any:
+        total = ExactMoments()
+        total.extend(sample)
+        return total.mean, total.variance()
+
+    return moments
+
+
 # -- Measurement -------------------------------------------------------------------
 
 
@@ -663,7 +735,9 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--out", type=Path, help="write the results to this file")
     parser.add_argument("--against", type=Path, help="compare with this file")
-    parser.add_argument("--only", default="", help="cases whose name contains this")
+    parser.add_argument(
+        "--only", nargs="*", default=[""], help="cases whose name contains one of these"
+    )
     parser.add_argument("--repeats", type=int, default=7)
     parser.add_argument("--budget", type=float, default=0.02, help="seconds per round")
     options = parser.parse_args(arguments)
@@ -675,7 +749,7 @@ def main(arguments: list[str] | None = None) -> int:
         "cases": {},
     }
     for name in sorted(CASES):
-        if options.only not in name:
+        if not any(part in name for part in options.only):
             continue
         found = measure(CASES[name], options.repeats, options.budget)
         report["cases"][name] = {

@@ -1,0 +1,49 @@
+{
+ "schema": "computing_core/1",
+ "environment": {
+  "python": "3.11.18",
+  "implementation": "CPython",
+  "machine": "x86_64",
+  "system": "Linux",
+  "kernels": "off"
+ },
+ "repeats": 9,
+ "cases": {
+  "sparse/cholesky_1600": {
+   "best": 0.07112731000052008,
+   "median": 0.0731451379997452,
+   "calls": 1,
+   "digest": "473090feb3e0d56c"
+  },
+  "sparse/ldl_300": {
+   "best": 0.012042386000757688,
+   "median": 0.012128266000217991,
+   "calls": 1,
+   "digest": "f70b793adaed746d"
+  },
+  "sparse/matvec_3600": {
+   "best": 0.0030952138331485912,
+   "median": 0.003107604666486926,
+   "calls": 6,
+   "digest": "6af13e57cd003b03"
+  },
+  "stats/exact_moments_10000": {
+   "best": 0.002511135000012083,
+   "median": 0.0025247218569087898,
+   "calls": 7,
+   "digest": "bc5eede67fb0e067"
+  },
+  "transforms/fft_prime_1009": {
+   "best": 0.003898883200236014,
+   "median": 0.003930667799795629,
+   "calls": 5,
+   "digest": "c35138d933ad2676"
+  },
+  "transforms/rfft_1024": {
+   "best": 0.001370223214248004,
+   "median": 0.0013826689286621072,
+   "calls": 14,
+   "digest": "07dbd449e02bab16"
+  }
+ }
+}
