@@ -157,6 +157,16 @@ def pair(stream: random.Random) -> tuple[Any, ...]:
     return vector(stream, n), vector(stream, n)
 
 
+def extreme(stream: random.Random) -> float:
+    """Return a number of any size; a third of them lie at one of the two ends."""
+    kind = stream.randrange(6)
+    if kind == 0:
+        return stream.randrange(-9, 10) * 5e-324
+    if kind == 1:
+        return stream.uniform(-1.0, 1.0) * sys.float_info.max
+    return number(stream)
+
+
 def one_vector(stream: random.Random) -> tuple[Any, ...]:
     """Return a vector."""
     return (vector(stream, length(stream)),)
@@ -278,6 +288,7 @@ ARGUMENTS: dict[str, Make] = {
     "finite_sample": one_vector,
     "as_vector": one_vector,
     "vector_of_size": lambda s: (v := vector(s, length(s)), len(v), "x"),
+    "exact_sums": lambda s: ([extreme(s) for _ in range(length(s))],),
     "as_matrix": rectangle,
     "symmetrize": of_size(positive),
     "dot": pair,

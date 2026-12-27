@@ -122,9 +122,10 @@ python -m pip install "uncertis[visualization] @ git+https://github.com/ayberkdt
 | `compare` | NumPy, SciPy | the tests that compare the sparse solvers and other results with SciPy; the library itself imports SciPy only in its optional conversion and comparison functions for sparse matrices |
 | `dev` | pytest, ruff, mypy, mpmath | the checks CI runs; mpmath is used only by tests that compare against arbitrary-precision references, which are skipped when it is absent |
 
-With a C compiler the inner loops of the linear algebra, of recorded programs, of Taylor
-series and of interval arithmetic can be built as compiled kernels. They return the same
-numbers in every bit and are 4 to 100 times as fast
+With a C compiler the inner loops of the linear algebra with dense and sparse matrices, of
+recorded programs, Taylor series, interval arithmetic, Gaussian processes and Fourier
+transforms can be built as compiled kernels. They return the same numbers in every bit and
+are 4 to 100 times as fast
 ([how it works](https://github.com/ayberkdt/uncertis/blob/main/native/README.md)):
 
 ```bash

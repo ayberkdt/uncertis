@@ -35,8 +35,11 @@ value at a time faster.
 
 - 1,000 random divisions and orders of the same 2,000 values give one state. `RunningMoments` gives
   21 different variances for them.
-- Time per value for a list of 200,000: 330 ns (Python 3.13) and 250 ns (3.11). `RunningMoments`
-  needs 610 and 700 ns.
+- Time per value for a list of 200,000: 276 ns (Python 3.13) and 267 ns (3.11). `RunningMoments`
+  needs 609 and 596 ns.
+- With the compiled kernels (ADR-0701) 25 ns, on both versions. The kernel keeps the sums in
+  pieces of 32 binary places, as the small superaccumulator of [REF-NEAL-2015] does, and returns
+  the same integers.
 - The state has a few hundred bytes for ordinary data and at most about 1 kB.
 - The mean is the exact one, rounded once. `math.fsum(x) / len(x)` rounds twice and can differ in
   the last digit.

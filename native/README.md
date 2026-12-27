@@ -47,6 +47,7 @@ print(report.state, report.reason or report.compiler)
 | `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
 | `transforms.c` | Discrete Fourier transforms of complex and real numbers |
 | `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
+| `moments.c` | The exact sums of numbers and of their squares, as integers |
 | `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
 | `tests/verify.c` | A program of its own that tries to refute `exact.h` |
 

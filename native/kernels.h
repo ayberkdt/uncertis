@@ -21,6 +21,7 @@ extern const KernelEntry check_kernels[];
 extern const KernelEntry interval_kernels[];
 extern const KernelEntry surrogate_kernels[];
 extern const KernelEntry sparse_kernels[];
+extern const KernelEntry moment_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {

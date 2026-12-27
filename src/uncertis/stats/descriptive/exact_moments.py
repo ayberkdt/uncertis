@@ -37,6 +37,7 @@ from operator import mul
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis.core.kernels import compiled
 from uncertis.core.validation import require_finite_real
 from uncertis.stats.descriptive.accumulator_state import (
     ACCUMULATOR_STATE_VERSION,
@@ -66,11 +67,16 @@ def _units(value: float) -> int:
 
 
 @_equation("EQ-STAT-EXACT-001")
+@compiled("exact_sums")
 def _exact_sums(values: Sequence[float]) -> tuple[int, int]:
     """Return the sum in units of ``2**-1074`` and the squares in those of ``2**-2148``.
 
     The last digit of the smallest value decides by which power of two all values
     become integers. Multiplying by a power of two is exact.
+
+    Raises:
+        TypeError: If a value is not a real number.
+        ValueError: If a value is not finite.
 
     Equation:
         [EQ-STAT-EXACT-001].
@@ -79,6 +85,8 @@ def _exact_sums(values: Sequence[float]) -> tuple[int, int]:
         [EQ-STAT-EXACT-001].
 
     """
+    if not ({float}.issuperset(map(type, values)) and all(map(math.isfinite, values))):
+        values = [require_finite_real(v, name="value") for v in values]
     sizes = [abs(x) for x in values if x]
     if not sizes:
         return 0, 0
@@ -178,11 +186,6 @@ class ExactMoments:
         count = total = squares = 0
         stream = iter(values)
         while portion := list(islice(stream, _PORTION)):
-            if not (
-                {float}.issuperset(map(type, portion))
-                and all(map(math.isfinite, portion))
-            ):
-                portion = [require_finite_real(v, name="value") for v in portion]
             more, more_squares = _exact_sums(portion)
             count += len(portion)
             total += more

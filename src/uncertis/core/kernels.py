@@ -2,9 +2,10 @@
 
 Uncertis is written in Python and needs nothing else. An installation can add one
 compiled module (``uncertis.core._compiled``, sources in ``native/``) that performs
-the inner loops of the linear algebra, of recorded programs, of Taylor series, of
-interval arithmetic, of Gaussian processes and of Fourier transforms. Nothing has to be
-called differently: a function with a kernel asks the kernel first.
+the inner loops of the linear algebra with dense and sparse matrices, of recorded
+programs, of Taylor series, of interval arithmetic, of Gaussian processes, of Fourier
+transforms and of exact sums. Nothing has to be called differently: a function with a
+kernel asks the kernel first.
 
 The Python function stays the definition. A kernel returns exactly what the function
 would return, bit for bit, or it steps aside and the function runs with the same
