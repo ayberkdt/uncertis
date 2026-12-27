@@ -20,6 +20,8 @@ from uncertis.core.validation import coerce_finite_sample, require_finite_real
 from uncertis.engineering.reliability.population_posterior import (
     GaussianProcessPopulationPosterior,
 )
+from uncertis.inverse.assimilation.enkf import Ensemble
+from uncertis.inverse.assimilation.square_root import etkf_analysis
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.linalg import dense
@@ -363,6 +365,23 @@ class Covariances(unittest.TestCase):
                 self.assertEqual(row[:6], expected[:6])
                 for a, b in zip(row, expected, strict=True):
                     self.assertAlmostEqual(a, b, delta=1e-13)
+
+
+class Ensembles(unittest.TestCase):
+    """Updates of ensembles by products of matrices."""
+
+    def test_states_beyond_the_range(self) -> None:
+        """An infinite member is an error, and a large finite one is not."""
+        noise = ((0.5,),)
+
+        def update(size: float) -> Any:
+            members = Ensemble(((size, 0.1), (-size, 0.2), (0.5 * size, 0.9)))
+            return etkf_analysis(members, (0.3,), lambda x: (x[1],), noise)
+
+        for member in update(1e150).ensemble.members:
+            self.assertTrue(all(map(math.isfinite, member)))
+        with self.assertRaisesRegex(OverflowError, "beyond the range of floats"):
+            update(1.7e308)
 
 
 class DipInsideAStep(unittest.TestCase):

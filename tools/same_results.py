@@ -368,8 +368,7 @@ def _recorded(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
     from uncertis.numerics.autodiff.graph import trace_program
 
     size = stream.randint(1, 4)
-    program = trace_program(_formula(stream, size), size)
-    slope = program.jacobian()
+    formula = _formula(stream, size)
 
     def answer(one: Any, point: Any) -> Any:
         try:
@@ -377,8 +376,12 @@ def _recorded(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
         except (ArithmeticError, ValueError, TypeError) as error:
             return f"{type(error).__name__}: {error}"
 
-    points = [vector(stream, size) for _ in range(40)]
-    return (lambda p: [(answer(program, x), answer(slope, x)) for x in p]), [points]
+    def run(points: Any) -> Any:
+        program = trace_program(formula, size)
+        slope = program.jacobian()
+        return [(answer(program, x), answer(slope, x)) for x in points]
+
+    return run, [[vector(stream, size) for _ in range(40)]]
 
 
 @kind("autodiff/forward", 0.5)
@@ -434,10 +437,10 @@ def _boxes(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
     from uncertis.numerics.verified.interval import Interval
 
     size = stream.randint(1, 3)
-    program = trace_program(_formula(stream, size), size)
+    formula = _formula(stream, size)
 
     def call(ends: Any) -> Any:
-        found = []
+        program, found = trace_program(formula, size), []
         for lo, width in ends:
             box = [Interval(lo, lo + abs(width))] * size
             try:
@@ -507,10 +510,15 @@ def _ensemble(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
         def look(x: Any) -> tuple[float, ...]:
             return tuple(x[:seen])
 
-        return (
+        found = (
             ensemble_analysis(ensemble, readings, look, noise, seed=1),
             etkf_analysis(ensemble, readings, look, noise, transforms=True),
         )
+        for update in found:  # refused by the library itself since ADR-0699
+            for member in update.ensemble.members:
+                if not all(map(math.isfinite, member)):
+                    raise OverflowError("an infinite member")
+        return found
 
     return run, [
         normal(stream, stream.randint(3, 9), states),

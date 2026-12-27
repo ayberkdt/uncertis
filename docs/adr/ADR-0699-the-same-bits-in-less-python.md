@@ -74,5 +74,11 @@ The digest of every case is unchanged on Python 3.11, 3.12 and 3.13. A digest is
 `tools/same_results.py` compares two versions of the library on random arguments as well. A third
 of them is spoiled, and an error has to be the same error with the same message.
 
-A step of the integrator whose event function has values beyond `1e154` raised an
-`OverflowError` in the search for a dip. If no dip is possible, it does not any more.
+Results at the end of the range of floats:
+
+- A step of the integrator whose event function has values beyond `1e154` raised an
+  `OverflowError` in the search for a dip. If no dip is possible, it does not any more.
+- `matmul` scales sums whose parts overflow, the sums written by hand did not. An ensemble update
+  whose sum fits in the end returns it now. Members beyond the range came back as infinite
+  numbers in some cases and as an intermediate overflow in others; now they are always an
+  `OverflowError`.

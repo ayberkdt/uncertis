@@ -236,10 +236,18 @@ class Ensemble:
         Returns:
             Ensemble sharing ``members``.
 
+        Raises:
+            OverflowError: If a member is beyond the range of floats.
+
         References:
             [REF-EVENSEN-2003]. No equation is evaluated.
 
         """
+        # One sum shows infinite and missing numbers; it may also overflow itself.
+        if not math.isfinite(sum(map(sum, members))) and not all(
+            math.isfinite(value) for member in members for value in member
+        ):
+            raise OverflowError("an ensemble member lies beyond the range of floats")
         ensemble = object.__new__(cls)
         object.__setattr__(ensemble, "members", members)
         return ensemble
