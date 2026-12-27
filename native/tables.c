@@ -31,6 +31,12 @@ int load_vector(PyObject *object, Py_ssize_t size, double *into, int limited)
     return length_of(object) == size && load_items(items_of(object), size, into, limited);
 }
 
+/* One moderate float */
+int load_number(PyObject *object, double *into)
+{
+    return load_items(&object, 1, into, 1);
+}
+
 /* Copy a rectangular matrix. Return 0 if it is something else or if memory runs out;
  * in the second case an exception is set. */
 int load_table(PyObject *object, Table *table, int limited)

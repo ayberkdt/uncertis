@@ -30511,7 +30511,7 @@
         "code": [
           {
             "symbol": "uq.surrogates.gaussian_process.gaussian_process_log_marginal_likelihood",
-            "via": "uq.surrogates.gaussian_process._inverse_factor_columns"
+            "via": "uq.surrogates.gaussian_process._likelihood_parts"
           }
         ],
         "code_witnesses": 1,

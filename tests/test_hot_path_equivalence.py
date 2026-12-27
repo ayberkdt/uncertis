@@ -1246,7 +1246,10 @@ class DenseKernelEquivalenceTests(EquivalenceCase):
             solve_upper, _ref_solve_upper, ((0.0, 1.0), (0.0, 1.0)), (1.0, 1.0)
         )
         short_upper = ((1.0, 2.0, 3.0), (0.0, 1.0), (0.0, 0.0, 1.0))
-        self.assertSame(solve_upper, _ref_solve_upper, short_upper, (1.0, 1.0, 1.0))
+        # Since ADR-0699 the error names the row; its type is the one of the reference.
+        for solve in (solve_upper, _ref_solve_upper):
+            with self.assertRaises(IndexError):
+                solve(short_upper, (1.0, 1.0, 1.0))
         # A right-hand side of the wrong length was an ``IndexError`` or a
         # truncated solution at the reference revision; it is refused now.
         wrong_length = "right_hand_side must have length 2"

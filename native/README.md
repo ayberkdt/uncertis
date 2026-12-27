@@ -1,7 +1,8 @@
 # Compiled kernels
 
 C sources of the optional extension module `uncertis.core._compiled`
-([ADR-0701](../docs/adr/ADR-0701-compiled-kernels-with-the-same-bits.md)). The library works
+([ADR-0701](../docs/adr/ADR-0701-compiled-kernels-with-the-same-bits.md),
+[ADR-0702](../docs/adr/ADR-0702-gaussian-processes-in-compiled-code.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -41,6 +42,7 @@ print(report.state, report.reason or report.compiler)
 | `checks.c` | Checks of numbers, vectors and matrices |
 | `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
+| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
 | `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
 
 ## Rules for a new kernel
@@ -50,8 +52,9 @@ print(report.state, report.reason or report.compiler)
    at an iterator, because it could not give the elements back.
 3. It returns the result of the Python function in every bit and type, or `NULL` without an
    exception. The only exception that it may raise is `MemoryError`.
-4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`. All
-   other operations happen in the order of the Python code.
+4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`, one
+   that it forms with `math.sumprod` through `product_sum`. All other operations happen in the
+   order of the Python code.
 5. Add a maker of arguments to `ARGUMENTS` in `tests/test_kernels.py`. The tests call every
    kernel with ordinary and with spoiled arguments and compare with the Python function.
 6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.

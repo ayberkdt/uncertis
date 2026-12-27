@@ -38,6 +38,7 @@ from uncertis.numerics import admath
 from uncertis.numerics.autodiff.graph import trace_program
 from uncertis.numerics.linalg import dense
 from uncertis.numerics.verified import Interval, compiled_enclosure
+from uncertis.uq.surrogates import gaussian_process
 
 MODULE: Any = kernels.compiled_module("wrap")
 needs_kernels = unittest.skipIf(MODULE is None, "the compiled kernels are not built")
@@ -218,6 +219,45 @@ def interval_matrices(stream: random.Random) -> tuple[Any, ...]:
     return left, [[interval(stream) for _ in range(k)] for _ in range(n)]
 
 
+def training(stream: random.Random) -> tuple[Any, Any, float, float, str]:
+    """Return points, length scales, two variances and the name of a kernel function."""
+    n, d = size(stream), stream.randint(1, 4)
+    points = tuple(tuple(stream.uniform(-2.0, 2.0) for _ in range(d)) for _ in range(n))
+    scales = tuple(stream.uniform(0.2, 3.0) for _ in range(d))
+    noise = stream.choice((1e-10, 1e-6, 0.1))
+    return (
+        points,
+        scales,
+        stream.uniform(0.1, 5.0),
+        noise,
+        stream.choice(gaussian_process.KERNELS),
+    )
+
+
+def likelihood(stream: random.Random) -> tuple[Any, ...]:
+    """Return the arguments of the likelihood of a Gaussian process."""
+    points, *rest = training(stream)
+    return points, tuple(stream.gauss(0.0, 1.0) for _ in points), *rest
+
+
+def covariances(stream: random.Random) -> tuple[Any, ...]:
+    """Return a point and the training points."""
+    points, scales, signal, _, family = training(stream)
+    point = tuple(stream.uniform(-3.0, 3.0) for _ in scales)
+    return family, point, points, scales, signal
+
+
+def growing(rows: Any) -> list[list[float]]:
+    """Return the lower triangle as rows of growing length."""
+    return [list(row[: i + 1]) for i, row in enumerate(rows)]
+
+
+def conditioned(stream: random.Random) -> tuple[Any, ...]:
+    """Return the rows of a positive matrix and a factor."""
+    n = size(stream)
+    return growing(positive(stream, n)), triangle(stream, n)
+
+
 ONE_INTERVAL: Make = lambda stream: (interval(stream),)  # noqa: E731
 WITH_FACTOR: Make = lambda stream: (interval(stream), factor(stream))  # noqa: E731
 
@@ -246,6 +286,12 @@ ARGUMENTS: dict[str, Make] = {
     "symmetric_eigen": of_size(positive),
     "reflected_columns": tall,
     "rotated_columns": columns,
+    "gp_likelihood": likelihood,
+    "gp_covariances": covariances,
+    "gp_matrix": training,
+    "gp_factor": lambda s: (growing(positive(s, size(s))),),
+    "gp_inverse_columns": lambda s: (growing(triangle(s, size(s))),),
+    "gp_condition": conditioned,
     "interval_neg": ONE_INTERVAL,
     "interval_square": ONE_INTERVAL,
     "interval_abs": ONE_INTERVAL,
@@ -309,11 +355,16 @@ class SameResults(unittest.TestCase):
                 self.assertEqual(outcome(lambda: wrapper(*make())), expected)
         return expected
 
+    def test_every_kernel_has_a_user_and_arguments(self) -> None:
+        """No kernel is there without a function and without a test."""
+        names = set(MODULE.kernel_names())
+        self.assertEqual({w.kernel for w in MODULE.wrappers}, names - {"norm"})
+        self.assertEqual(set(ARGUMENTS), names - {"norm", "finite_real"})
+
     def test_every_kernel_on_ordinary_arguments(self) -> None:
         """The kernel answers and returns the same bits."""
         for wrapper in MODULE.wrappers:
             if wrapper.kernel not in ARGUMENTS:
-                self.assertIn(wrapper.kernel, ("finite_real",))
                 continue
             make = ARGUMENTS[wrapper.kernel]
             taken = wrapper.taken

@@ -8,18 +8,6 @@
 #include "exact.h"
 #include "kernels.h"
 
-/* Work of this size is done without the lock of the interpreter. */
-#define LONG_WORK 200000.0
-
-#define UNLOCKED_IF(large, statement)                                                  \
-    do {                                                                               \
-        if (large) {                                                                   \
-            Py_BEGIN_ALLOW_THREADS statement;                                          \
-            Py_END_ALLOW_THREADS                                                       \
-        } else                                                                         \
-            statement;                                                                 \
-    } while (0)
-
 /* -- Products ------------------------------------------------------------------- */
 
 /* Columns that are multiplied together. */
@@ -125,7 +113,7 @@ static int backward(const double *upper, Py_ssize_t size, const double *b, doubl
 
 /* The factor of Cholesky of a, of which only the lower triangle is read. */
 FOR_THIS_PROCESSOR
-static int factor(const double *a, Py_ssize_t size, double *lower)
+int factor(const double *a, Py_ssize_t size, double *lower)
 {
     memset(lower, 0, sizeof(double) * (size_t)size * (size_t)size);
     for (Py_ssize_t i = 0; i < size; i++) {
@@ -214,8 +202,7 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
 
 /* -- Norms and powers as Python forms them ------------------------------------------ */
 
-/* x ** 2 calls the power function, which need not return the rounded product. */
-static double square(double x)
+double square(double x)
 {
     static volatile const double two = 2.0;
     return pow(x, two);

@@ -70,6 +70,16 @@
 #define FOR_THIS_PROCESSOR
 #endif
 
+/* The same for functions that use fma: once with the instruction and once with the function
+ * of the C library. Both round the exact result once. */
+#if defined(__x86_64__) && defined(__linux__) && defined(__GLIBC__) &&                      \
+    !defined(__FMA__) && !defined(UNCERTIS_ONE_VERSION) && defined(__GNUC__) &&            \
+    (!defined(__clang__) || __clang_major__ >= 14)
+#define WITH_FMA __attribute__((target_clones("fma", "default")))
+#else
+#define WITH_FMA
+#endif
+
 /* Decide whether s + c is certain to round to the same double as the exact sum. */
 static inline int settled(double s, double c, double a, double errors, double *value)
 {

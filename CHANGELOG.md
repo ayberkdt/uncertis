@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, ADR-0699 to ADR-0701)
+### Changed (computing core, ADR-0699 to ADR-0702)
 
 The same results in less time. No result changed in any bit; 95 benchmark cases with digests
 show it on Python 3.11, 3.12 and 3.13. Targets were fixed before the code, and the ones that
@@ -27,7 +27,8 @@ were missed are named in `docs/research/computing-core/`.
 - Optional compiled kernels (experimental): `core.kernels.kernel_report`,
   `core.kernels.use_kernels`. A kernel returns the bits of the Python function or steps aside.
   The default installation stays free of compiled code; `UNCERTIS_COMPILED=1` builds the kernels
-  (ADR-0701).
+  (ADR-0701). The likelihood of a Gaussian process is one kernel, 16 to 32 times as fast
+  (ADR-0702).
 
 ### Added (information, geometry and gaps of the core, ADR-0674 to ADR-0693, experimental)
 

@@ -19,6 +19,7 @@ typedef struct {
 extern const KernelEntry dense_kernels[];
 extern const KernelEntry check_kernels[];
 extern const KernelEntry interval_kernels[];
+extern const KernelEntry surrogate_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {
@@ -30,6 +31,7 @@ typedef struct {
 enum part { WHOLE, LOWER, UPPER };
 
 int load_vector(PyObject *object, Py_ssize_t size, double *into, int limited);
+int load_number(PyObject *object, double *into);
 int load_table(PyObject *object, Table *table, int limited);
 int load_triangle(PyObject *object, Py_ssize_t size, enum part part, int exact_rows,
                   double *into);
@@ -66,6 +68,29 @@ extern unsigned long long answered[3], passed_on[3];
 
 /* 1 or 0 for two intervals with the same bits or not; -1 if they are something else */
 int same_intervals(PyObject *a, PyObject *b);
+
+/* The factor of Cholesky of a (lower triangle), rounded as in Python; 0 if there is none,
+ * if a number leaves the range or if there is no memory. */
+int factor(const double *a, Py_ssize_t size, double *lower);
+
+/* The sum of x[k] * y[k] as math.sumprod forms it, before Python 3.12 as math.fsum does;
+ * 0 if there is no memory */
+int product_sum(const double *x, const double *y, Py_ssize_t n, double *value);
+
+/* x ** 2 calls the power function, which need not return the rounded product. */
+double square(double x);
+
+/* Work of this size is done without the lock of the interpreter. */
+#define LONG_WORK 200000.0
+
+#define UNLOCKED_IF(large, statement)                                                  \
+    do {                                                                               \
+        if (large) {                                                                   \
+            Py_BEGIN_ALLOW_THREADS statement;                                          \
+            Py_END_ALLOW_THREADS                                                       \
+        } else                                                                         \
+            statement;                                                                 \
+    } while (0)
 
 /* 2^500: products of smaller numbers and sums of a million of them stay finite. */
 #define LARGEST 0x1p500

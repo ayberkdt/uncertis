@@ -24,10 +24,12 @@ typedef struct {
     unsigned long long taken, declined;
 } Wrapper;
 
+static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interval_kernels,
+                                            surrogate_kernels, NULL};
+
 static Kernel find_kernel(const char *name, const char **own)
 {
-    const KernelEntry *const tables[] = {dense_kernels, check_kernels, interval_kernels};
-    for (int t = 0; t < 3; t++)
+    for (int t = 0; tables[t] != NULL; t++)
         for (const KernelEntry *entry = tables[t]; entry->name != NULL; entry++)
             if (strcmp(entry->name, name) == 0) {
                 *own = entry->name;
@@ -307,6 +309,31 @@ static PyObject *sum_products(PyObject *module, PyObject *args)
     return Py_BuildValue("(dO)", value, decided ? Py_True : Py_False);
 }
 
+/* python_sum(x, y): the sum of products as math.sumprod or math.fsum forms it */
+static PyObject *python_sum(PyObject *module, PyObject *args)
+{
+    PyObject *x, *y;
+    (void)module;
+    if (!PyArg_ParseTuple(args, "OO", &x, &y))
+        return NULL;
+    const Py_ssize_t size = length_of(x);
+    double value, *room = size < 0 ? NULL : doubles(2 * size);
+    const int fine = room != NULL && load_vector(x, size, room, 1) &&
+                     load_vector(y, size, room + size, 1) &&
+                     product_sum(room, room + size, size, &value);
+    PyMem_Free(room);
+    if (!fine && !PyErr_Occurred())
+        PyErr_SetString(PyExc_ValueError, "two vectors of moderate floats are needed");
+    return fine ? PyFloat_FromDouble(value) : NULL;
+}
+
+static PyObject *square_of(PyObject *module, PyObject *number)
+{
+    const double x = PyFloat_AsDouble(number);
+    (void)module;
+    return x == -1.0 && PyErr_Occurred() ? NULL : PyFloat_FromDouble(square(x));
+}
+
 /* What the kernels take for granted about the arithmetic; the first violated statement,
  * or None. The numbers are read through volatile, so that the compiler cannot do the
  * operations itself. */
@@ -333,18 +360,39 @@ static PyObject *arithmetic(PyObject *module, PyObject *unused)
     Py_RETURN_NONE;
 }
 
+/* The names of all kernels */
+static PyObject *kernel_names(PyObject *module, PyObject *unused)
+{
+    PyObject *found = PyList_New(0);
+    (void)module;
+    (void)unused;
+    for (int t = 0; found != NULL && tables[t] != NULL; t++)
+        for (const KernelEntry *entry = tables[t]; found != NULL && entry->name != NULL; entry++) {
+            PyObject *name = PyUnicode_FromString(entry->name);
+            if (name == NULL || PyList_Append(found, name) < 0)
+                Py_CLEAR(found);
+            Py_XDECREF(name);
+        }
+    return found;
+}
+
 static PyMethodDef functions_of_module[] = {
     {"wrap", wrap, METH_VARARGS,
      "wrap(name, function)\n--\n\nReturn a callable that asks a kernel before the function."},
     {"attempt", (PyCFunction)(void (*)(void))attempt, METH_FASTCALL | METH_KEYWORDS,
      "attempt(name, *args, **kwargs)\n--\n\nReturn the result of a kernel, or "
      "NotImplemented."},
+    {"kernel_names", kernel_names, METH_NOARGS,
+     "kernel_names()\n--\n\nReturn the names of all kernels."},
     {"set_mode", set_mode, METH_O,
      "set_mode(mode)\n--\n\nSet 0 (off), 1 (on) or 2 (check) and return the mode before."},
     {"set_error", set_error, METH_O,
      "set_error(cls)\n--\n\nSet the exception for a result that differs."},
     {"sum_products", sum_products, METH_VARARGS,
      "sum_products(x, y, way)\n--\n\nReturn the sum and whether the rounding test decided."},
+    {"python_sum", python_sum, METH_VARARGS,
+     "python_sum(x, y)\n--\n\nReturn a sum of products as the interpreter forms it."},
+    {"square", square_of, METH_O, "square(x)\n--\n\nReturn x ** 2 as the kernels form it."},
     {"arithmetic", arithmetic, METH_NOARGS,
      "arithmetic()\n--\n\nReturn the first violated assumption about arithmetic, or None."},
     {NULL},

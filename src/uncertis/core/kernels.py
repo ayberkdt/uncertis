@@ -2,9 +2,9 @@
 
 Uncertis is written in Python and needs nothing else. An installation can add one
 compiled module (``uncertis.core._compiled``, sources in ``native/``) that performs
-the inner loops of the linear algebra, of recorded programs, of Taylor series and of
-interval arithmetic. Nothing has to be called differently: a function with a kernel
-asks the kernel first.
+the inner loops of the linear algebra, of recorded programs, of Taylor series, of
+interval arithmetic and of Gaussian processes. Nothing has to be called differently:
+a function with a kernel asks the kernel first.
 
 The Python function stays the definition. A kernel returns exactly what the function
 would return, bit for bit, or it steps aside and the function runs with the same
@@ -70,6 +70,26 @@ VARIABLE: Final = "UNCERTIS_KERNELS"
 _MODES: Final = {"off": 0, "on": 1, "check": 2}
 #: Kernels that form lengths as ``math.hypot`` does.
 _WITH_LENGTHS: Final = frozenset({"norm", "rotated_columns", "reflected_columns"})
+#: Kernels that form squares as ``x ** 2`` does.
+_WITH_SQUARES: Final = frozenset(
+    {
+        "gp_covariances",
+        "gp_likelihood",
+        "gp_matrix",
+        "rotated_columns",
+        "symmetric_eigen",
+    }
+)
+#: Kernels that form sums of products as ``math.sumprod`` does.
+_WITH_PRODUCTS: Final = frozenset(
+    {"gp_condition", "gp_inverse_columns", "gp_likelihood"}
+)
+#: Kernels that call a function of the mathematical library themselves.
+_WITH_FUNCTIONS: Final = {
+    "gp_covariances": {"exp"},
+    "gp_likelihood": {"exp", "log"},
+    "gp_matrix": {"exp"},
+}
 
 
 class KernelMismatchError(RuntimeError):
@@ -123,10 +143,17 @@ class _Layer:
         module.set_mode(_MODES[self.mode])
         module.set_error(KernelMismatchError)
         self.different = _other_functions(module)
+        self.excluded = frozenset(
+            name for name, used in _WITH_FUNCTIONS.items() if used & self.different
+        )
         if not _same_lengths(module):
             self.excluded |= _WITH_LENGTHS
         if not _same_sums(module):
             self.excluded |= {"series"}
+        if not _same_products(module):
+            self.excluded |= _WITH_PRODUCTS
+        if any(module.square(0.173 * k) != (0.173 * k) ** 2 for k in range(40)):
+            self.excluded |= _WITH_SQUARES
         self.module = module
 
 
@@ -209,6 +236,33 @@ def _same_sums(module: Any) -> bool:
         x = [math.sin(1.0 + k + 5 * j) for j in range(1 + k % 23)]
         y = [math.cos(2.0 + k * j) * 10.0 ** (j % 9) for j in range(1 + k % 23)]
         if module.sum_reversed(x, y) != sum(map(mul, x, reversed(y))):
+            return False
+    return True
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _same_products(module: Any) -> bool:
+    """Return whether sums of products agree with ``math.sumprod``.
+
+    In the first sums the largest terms cancel and leave digits that three doubles
+    cannot hold, so that another algorithm would show. Before Python 3.12 there is no
+    such function, and ``math.fsum`` takes its place.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    reference = getattr(math, "sumprod", lambda x, y: math.fsum(map(mul, x, y)))
+    wide = [2.0 ** (200 - 45 * j) * (1.0 + j / 7) for j in range(9)]
+    for k in range(8):
+        x = [*wide[k:], *wide[:k], *(-v for v in wide[:6])]
+        y = [1.0 / 3.0] * len(x)
+        if module.python_sum(x, y) != reference(x, y):
+            return False
+    for k in range(20):
+        x = [math.sin(3.0 + k * j) * 10.0 ** (3 * j % 23) for j in range(1 + k % 17)]
+        y = [math.cos(1.0 + k + 2 * j) for j in range(1 + k % 17)]
+        if module.python_sum(x, y) != reference(x, y):
             return False
     return True
 
