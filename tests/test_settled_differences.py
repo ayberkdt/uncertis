@@ -10,6 +10,7 @@ import unittest
 from collections.abc import Callable, Sequence
 
 from uncertis.numerics.optimize import (
+    HessianEstimate,
     central_hessian,
     central_jacobian,
     estimate_hessian,
@@ -826,6 +827,151 @@ class SettledDifferencesTests(unittest.TestCase):
         self.assertEqual(flat.error, 1.0)
         with self.assertRaisesRegex(ValueError, "positive definite"):
             flat.inverse()
+
+    def test_one_entry_with_a_large_error_among_many(self) -> None:
+        """The errors of the other entries count with their own size."""
+        share = 0.985
+
+        def loss(v: Sequence[float]) -> float:
+            """Return a loss with one mixed derivative that changes quickly."""
+            half = 0.5 * math.fsum(x * x for x in v)
+            return half + share * math.sin(40.0 * v[0]) / 40.0 * v[1]
+
+        found = estimate_hessian(loss, (0.0,) * 8, relative_step=1e-3)
+        self.assertGreater(found.error, 2e-4)
+        assert found.spread is not None
+        self.assertLess(found.spread, 2.0 * found.error)
+        exact = 1.0 / (1.0 - share**2)
+        self.close(found.inverse()[0][0], exact, 1e-4)
+        first = HessianEstimate(found.matrix, found.error, 0, found.spread)
+        self.close(first.inverse()[0][0], exact, 0.03)
+        # One number for all eight unknowns says that nothing is known.
+        for unknown in (
+            HessianEstimate(found.matrix, found.error, 0),
+            HessianEstimate(found.matrix, found.error, 0, 8.0 * found.error),
+            HessianEstimate(found.matrix, math.nan, 0, math.nan),
+        ):
+            with self.assertRaisesRegex(ValueError, "beyond the errors"):
+                unknown.inverse()
+
+    def test_two_numbers_that_can_almost_replace_each_other(self) -> None:
+        """The inverse is measured along the axes of the matrix, down to ``1e-16``.
+
+        With ``c = 1 + e``, ``a = x + y`` and ``b = x + c y`` the loss
+        ``cosh a + 3 b^2 / 2`` has the matrix ``cosh a [[1, 1], [1, 1]] + 3 [[1, c],
+        [c, c^2]]`` with the determinant ``3 e^2 cosh a``.
+        """
+        x, y = 0.3, 0.4
+        curvature = math.cosh(x + y)
+        for small in (1e-1, 1e-3, 1e-5, 1e-6, 1e-8):
+            for unit in (1.0, 1e-9, 1e7):
+                with self.subTest(small=small, unit=unit):
+                    c = 1.0 + small
+
+                    def loss(
+                        v: Sequence[float], c: float = c, u: float = unit
+                    ) -> float:
+                        """Return the loss for a second number in another unit."""
+                        a, b = v[0] - x, v[1] / u - y
+                        far = a + c * b
+                        return math.cosh(x + y + a + b) + 1.5 * far * far
+
+                    found = estimate_hessian(loss, (x, y * unit))
+                    determinant = 3.0 * (c - 1.0) ** 2 * curvature
+                    exact = (
+                        ((curvature + 3.0 * c * c) / determinant, 1.0),
+                        ((curvature + 3.0) / determinant, unit * unit),
+                    )
+                    inverse = found.inverse()
+                    for k, (value, scale) in enumerate(exact):
+                        self.close(inverse[k][k] / scale / value, 1.0, 1e-3)
+                    self.assertAlmostEqual(
+                        found.log_determinant(),
+                        math.log(determinant) - 2.0 * math.log(unit),
+                        delta=1e-3,
+                    )
+                    self.assertEqual(found.frame is not None, small <= 1e-3)
+
+    def test_what_a_function_does_not_depend_on_stays_unknown(self) -> None:
+        """Better coordinates do not make a singular matrix regular."""
+        law = random.Random(7)
+        for case in range(60):
+            size = law.randint(2, 5)
+            rows = [
+                [law.gauss(0.0, 1.0) for _ in range(size)]
+                for _ in range(law.randint(1, size - 1))
+            ]
+
+            def loss(v: Sequence[float], rows: list[list[float]] = rows) -> float:
+                """Return a loss that depends on fewer combinations than numbers."""
+                return math.fsum(
+                    math.cosh(math.fsum(a * b for a, b in zip(row, v, strict=True)))
+                    for row in rows
+                )
+
+            with self.subTest(case=case):
+                point = [law.uniform(-0.5, 0.5) for _ in range(size)]
+                with self.assertRaisesRegex(ValueError, "positive definite"):
+                    estimate_hessian(loss, point).inverse()
+
+    def test_rounding_errors_of_the_coordinates_are_no_curvature(self) -> None:
+        """Far along a valley without an end the coordinates cancel to noise.
+
+        A run without a limit for the distance inverted 14 of 6,000 such matrices.
+        """
+        for a, b, c in (
+            (-0.021, -0.108, -0.083),
+            (0.895, 0.974, -0.029),
+            (-0.063, -0.069, -0.84),
+            (0.328, -0.885, 0.983),
+            (-0.084, -0.747, 0.063),
+            (0.244, -0.177, 0.663),
+            (-0.716, -0.949, -0.127),
+            (0.875, 0.682, 0.668),
+        ):
+            with self.subTest(a=a, b=b, c=c):
+
+                def loss(v: Sequence[float], n: tuple[float, ...] = (a, b, c)) -> float:
+                    """Return a loss that depends on one combination."""
+                    return math.cosh(n[0] * v[0] + n[1] * v[1] + n[2])
+
+                with self.assertRaisesRegex(ValueError, "positive definite"):
+                    estimate_hessian(loss, (0.0, 0.0)).inverse()
+
+    def test_a_function_that_ends_while_it_is_measured_again(self) -> None:
+        """The inverse belongs to the coordinates in which it was measured.
+
+        The first version kept the coordinates of a round that had failed, with the
+        matrix of the round before. A variance was then 150 times too large.
+        """
+
+        def answer(limit: int, digits: int) -> float | None:
+            """Return a variance if a rounded loss ends after some calls."""
+            calls = 0
+
+            def loss(v: Sequence[float]) -> float:
+                """Return a loss with the matrix ``[[4, 4.3], [4.3, 4.63]]`` at zero."""
+                nonlocal calls
+                calls += 1
+                if calls > limit:
+                    raise ValueError("no value")
+                a, b = v[0] + v[1], v[0] + 1.1 * v[1]
+                return round(math.cosh(a) + 1.5 * b * b, digits)
+
+            try:
+                return estimate_hessian(loss, (0.0, 0.0)).inverse()[0][0]
+            except ValueError:
+                return None
+
+        exact = 4.63 / (4.0 * 4.63 - 4.3**2)
+        for digits in (9, 10, 11):
+            with self.subTest(digits=digits):
+                found = [answer(limit, digits) for limit in range(10, 260, 5)]
+                self.assertIn(None, found)
+                self.assertIsNotNone(found[-1])
+                for value in found:
+                    if value is not None:
+                        self.close(value / exact, 1.0, 0.1)
 
     def test_wrong_input(self) -> None:
         """Outputs that change their number and steps that are not positive."""

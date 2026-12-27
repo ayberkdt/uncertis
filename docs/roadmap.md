@@ -469,8 +469,8 @@ covariance has to pass.
 - [x] Information theory with proved limits, curves, surfaces and connections, laws and models as
   curved spaces, and gaps of the core: a solver for stiff equations, fatigue and cracks, whole
   numbers and several goals, hidden states, triggered events, Gaussian processes with thousands
-  of points (ADR-0674 to ADR-0693), and repairs where an answer depended on units (ADR-0694 to
-  ADR-0697); reports in
+  of points (ADR-0674 to ADR-0693), and repairs where an answer depended on units or on
+  the origin of a covariate (ADR-0694 to ADR-0698); reports in
   [research/information-and-geometry](research/information-and-geometry/README.md).
 - [ ] An independent review of the new areas, and promotion of the names that proved
   useful from experimental to provisional.

@@ -5362,7 +5362,7 @@
    "GoalFront": {"kind": "class", "signature": "(designs, goals, evaluations)", "stability": "stable"},
    "GradientCheck": {"kind": "class", "signature": "(directional_derivative, differences, errors, best_error, relative_error)", "stability": "experimental"},
    "Grassmann": {"kind": "class", "signature": "(rows, columns, *, tolerance=1e-09)", "stability": "stable"},
-   "HessianEstimate": {"kind": "class", "signature": "(matrix, error, evaluations)", "stability": "stable"},
+   "HessianEstimate": {"kind": "class", "signature": "(matrix, error, evaluations, spread=None, frame=None)", "stability": "stable"},
    "HessianManifold": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "experimental"},
    "InequalityKKTResidual": {"kind": "class", "signature": "(stationarity, equality_violation, inequality_violation, dual_sign_violation, complementarity, stationarity_scale, equality_scale, inequality_scale, dual_scale, complementarity_scale, scaled_stationarity, scaled_equality, scaled_inequality, scaled_dual_sign, scaled_complementarity, objective, lagrangian)", "stability": "experimental"},
    "InfeasibilityCertificate": {"kind": "class", "signature": "(equality, inequality, gap, stationarity, verification, exact_equality=(), exact_inequality=(), box_radius=inf)", "stability": "experimental"},

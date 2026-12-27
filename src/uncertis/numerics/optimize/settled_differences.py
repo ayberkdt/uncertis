@@ -40,7 +40,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -50,6 +51,9 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     inverse_spd,
+    log_det_spd,
+    matmul,
+    sandwich,
     symmetric_eigen,
     transpose,
 )
@@ -69,6 +73,16 @@ __all__ = [
     "settled_jacobian",
     "settled_matrix_derivatives",
 ]
+
+# So often are second derivatives measured again in better coordinates.
+_FRAMES: Final = 3
+# The first step there, in standard deviations.
+_FRAME_STEP: Final = 1e-3
+# With larger errors the axes of a matrix say nothing.
+_TOO_ROUGH: Final = 0.1
+# So many times farther than across a valley can one go along it. Six digits of the
+# coordinates are left there, and a function that is flat along it shows only errors.
+_FARTHEST: Final = 1e9
 
 
 @_equation("EQ-OPT-FD-004")
@@ -382,17 +396,44 @@ class HessianEstimate:
         error: Largest estimated error of an entry, relative to the geometric mean of
             the two curvatures. It is one if a curvature is not seen at all.
         evaluations: Number of evaluations of the function.
+        spread: Square root of the sum of the squares of the errors of all entries. If
+            it is missing, every entry is taken to have the largest error.
+        frame: Second derivatives in other coordinates, if the inverse has less than two
+            digits in the given ones.
 
     References:
-        [EQ-OPT-FD-006], [EQ-OPT-FD-007], [EQ-OPT-FD-009].
+        [EQ-OPT-FD-006], [EQ-OPT-FD-007], [EQ-OPT-FD-009], [EQ-OPT-FD-010].
 
     """
 
     matrix: Matrix
     error: float
     evaluations: int
+    spread: float | None = None
+    frame: _Frame | None = None
 
     @_equation("EQ-OPT-FD-009")
+    def _axes(self) -> _Axes | None:
+        """Return the principal axes in units of the curvatures, none without a unit.
+
+        References:
+            [EQ-OPT-FD-009].
+
+        """
+        size = len(self.matrix)
+        curvatures = [self.matrix[i][i] for i in range(size)]
+        if not min(curvatures, default=0.0) > 0.0:
+            return None
+        roots = tuple(math.sqrt(v) for v in curvatures)
+        scaled = tuple(
+            tuple(v / a / b for v, b in zip(row, roots, strict=True))
+            for row, a in zip(self.matrix, roots, strict=True)
+        )
+        spread = size * self.error if self.spread is None else self.spread
+        return _Axes(roots, *symmetric_eigen(scaled), spread)
+
+    @_equation("EQ-OPT-FD-009")
+    @_equation("EQ-OPT-FD-010")
     def inverse(self) -> Matrix:
         """Return the inverse, such as a covariance from an observed information.
 
@@ -408,26 +449,120 @@ class HessianEstimate:
                 within the errors of its entries.
 
         Equation:
-            [EQ-OPT-FD-009].
+            [EQ-OPT-FD-009], [EQ-OPT-FD-010].
+
+        References:
+            [EQ-OPT-FD-009], [EQ-OPT-FD-010].
+
+        """
+        best = self if self.frame is None else self.frame.estimate
+        axes = best._axes()
+        if axes is None and best is self:
+            raise ValueError("matrix must be positive definite")
+        if axes is None or not axes.inverse_is_known(1):
+            raise ValueError(
+                "matrix is not positive definite beyond the errors of its differences"
+            )
+        inverse = inverse_spd(best.matrix)
+        if self.frame is None:
+            return inverse
+        inverse = sandwich(self.frame.basis, inverse)
+        if any(
+            inverse[i][i] * row[i] > _FARTHEST**2 for i, row in enumerate(self.matrix)
+        ):
+            raise ValueError(
+                "matrix is not positive definite beyond the rounding errors of the "
+                "coordinates"
+            )
+        return inverse
+
+    @_equation("EQ-OPT-FD-010")
+    def log_determinant(self) -> float:
+        """Return the logarithm of the determinant of the matrix.
+
+        Raises:
+            ValueError: If the matrix is not positive definite.
+
+        References:
+            [EQ-OPT-FD-010].
+
+        """
+        if self.frame is None:
+            return log_det_spd(self.matrix)
+        return log_det_spd(self.frame.estimate.matrix) - 2.0 * self.frame.log_volume
+
+
+@dataclass(frozen=True, slots=True)
+class _Frame:
+    """Second derivatives by coordinates ``z`` with ``x = x_0 + B z``.
+
+    Attributes:
+        basis: ``B``.
+        log_volume: ``log |det B|``.
+        estimate: The second derivatives by ``z``.
+
+    References:
+        [EQ-OPT-FD-010].
+
+    """
+
+    basis: Matrix
+    log_volume: float
+    estimate: HessianEstimate
+
+
+@dataclass(frozen=True, slots=True)
+class _Axes:
+    """Principal axes of ``D (S + E) D``, where ``S + E`` has ones on its diagonal.
+
+    Attributes:
+        roots: The diagonal of ``D``.
+        values: Eigenvalues of ``S + E`` in rising order.
+        vectors: Its eigenvectors as columns.
+        spread: Limit of the norm of ``E``.
+
+    References:
+        [EQ-OPT-FD-009].
+
+    """
+
+    roots: Vector
+    values: Vector
+    vectors: Matrix
+    spread: float
+
+    @_equation("EQ-OPT-FD-009")
+    def inverse_is_known(self, digits: int) -> bool:
+        """Return whether the inverse has at least so many digits.
 
         References:
             [EQ-OPT-FD-009].
 
         """
-        size = len(self.matrix)
-        curvatures = [self.matrix[i][i] for i in range(size)]
-        if min(curvatures) <= 0.0:
-            raise ValueError("matrix must be positive definite")
-        roots = [math.sqrt(v) for v in curvatures]
-        scaled = tuple(
-            tuple(v / a / b for v, b in zip(row, roots, strict=True))
-            for row, a in zip(self.matrix, roots, strict=True)
+        return self.values[0] > 10.0**digits * self.spread
+
+    @_equation("EQ-OPT-FD-010")
+    def basis(self) -> tuple[Matrix, float]:
+        """Return coordinates in which the matrix is about the unit matrix.
+
+        An eigenvalue below the errors is not known, and the errors take its place.
+
+        Returns:
+            The coordinates as columns, and the logarithm of their volume.
+
+        References:
+            [EQ-OPT-FD-010].
+
+        """
+        lengths = [1.0 / math.sqrt(max(v, self.spread)) for v in self.values]
+        columns = tuple(
+            tuple(v * length / root for v, length in zip(row, lengths, strict=True))
+            for row, root in zip(self.vectors, self.roots, strict=True)
         )
-        if min(symmetric_eigen(scaled)[0]) <= 10.0 * size * self.error:
-            raise ValueError(
-                "matrix is not positive definite beyond the errors of its differences"
-            )
-        return inverse_spd(self.matrix)
+        volume = math.fsum(map(math.log, lengths)) - math.fsum(
+            map(math.log, self.roots)
+        )
+        return columns, volume
 
 
 @_equation("EQ-OPT-FD-007")
@@ -464,7 +599,9 @@ def settled_hessian(
         [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
     """
-    found = estimate_hessian(function, x, relative_step=relative_step)
+    point = as_vector(x, name="x")
+    factor = positive_real(relative_step, "relative_step")
+    found = _second_derivatives(_listed(function), point, factor)
     return found.matrix, found.evaluations
 
 
@@ -508,6 +645,80 @@ def estimate_hessian(
     point = as_vector(x, name="x")
     factor = positive_real(relative_step, "relative_step")
     outputs = _listed(function)
+    found = now = _second_derivatives(outputs, point, factor)
+    evaluations = found.evaluations
+    frame: _Frame | None = None
+    for _ in range(_FRAMES):
+        axes = now._axes()
+        if axes is None or axes.inverse_is_known(2) or not axes.spread < _TOO_ROUGH:
+            break
+        basis, volume = axes.basis()
+        if frame is not None:
+            basis, volume = matmul(frame.basis, basis), frame.log_volume + volume
+        try:
+            now = _second_derivatives(
+                _along(outputs, point, basis), (1.0,) * len(point), _FRAME_STEP
+            )
+        except ValueError:
+            break
+        frame = _Frame(basis, volume, now)
+        evaluations += now.evaluations
+    if frame is None:
+        return found
+    return replace(found, evaluations=evaluations, frame=frame)
+
+
+@_equation("EQ-OPT-FD-010")
+def _along(function: VectorFunction, point: Vector, basis: Matrix) -> VectorFunction:
+    """Return a function of the coordinates ``w`` with ``x = x_0 + B (w - 1)``.
+
+    Around one a coordinate has a size, so that its unit need not be searched.
+
+    References:
+        [EQ-OPT-FD-010]. No equation is evaluated.
+
+    """
+
+    def moved(w: Vector) -> Sequence[float]:
+        """Return the outputs at the place of these coordinates.
+
+        References:
+            [EQ-OPT-FD-010].
+
+        """
+        moves = [v - 1.0 for v in w]
+        return function(
+            tuple(
+                x + math.fsum(b * m for b, m in zip(row, moves, strict=True))
+                for x, row in zip(point, basis, strict=True)
+            )
+        )
+
+    return moved
+
+
+@_equation("EQ-OPT-FD-002")
+@_equation("EQ-OPT-FD-006")
+@_equation("EQ-OPT-FD-007")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+def _second_derivatives(
+    outputs: VectorFunction, point: Vector, factor: float
+) -> HessianEstimate:
+    """Return the second derivatives in the given coordinates.
+
+    Args:
+        outputs: Function with one output.
+        point: Evaluation point.
+        factor: Factor of the first step.
+
+    Raises:
+        ValueError: As for :func:`estimate_hessian`.
+
+    References:
+        [EQ-OPT-FD-002], [EQ-OPT-FD-006], [EQ-OPT-FD-007],
+        [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+    """
     centre, evaluations = _at_the_point(outputs, point), 1
     axes: list[Axis] = []
     for i in range(len(point)):
@@ -524,14 +735,17 @@ def estimate_hessian(
         evaluations += search.evaluations
     mixed = MixedDifferences(outputs, point, axes, factor)
     rows = [[0.0] * len(axes) for _ in axes]
-    worst = max((axis.error for axis in axes), default=0.0)
+    errors = [axis.error for axis in axes]
     for i, axis in enumerate(axes):
         rows[i][i] = axis.curvature
         for j in range(i):
             value, error = mixed.derivative(j, i)
             rows[i][j] = rows[j][i] = value
             size = math.sqrt(abs(axis.curvature)) * math.sqrt(abs(axes[j].curvature))
-            worst = max(worst, min(error / size, 1.0) if size > 0.0 else 1.0)
+            errors += [min(error / size, 1.0) if size > 0.0 else 1.0] * 2
     return HessianEstimate(
-        tuple(map(tuple, rows)), worst, evaluations + mixed.evaluations
+        tuple(map(tuple, rows)),
+        max(errors, default=0.0),
+        evaluations + mixed.evaluations,
+        math.hypot(*errors),
     )

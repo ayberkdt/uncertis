@@ -29,6 +29,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._scalar import logistic
 from uncertis.numerics.linalg import Matrix, Vector, as_matrix
+from uncertis.stats.inference._design_basis import DesignBasis
 from uncertis.stats.inference.estimation.fitting import information_criteria
 from uncertis.stats.inference.regression._ml_tools import (
     inverse_information,
@@ -502,10 +503,15 @@ def fit_zero_inflated(
         / n
     )
     excess = (observed_zero - predicted_zero) / max(1e-12, 1.0 - predicted_zero)
-    start = (
-        *base.coefficients,
-        *_zero_start(zeros, _intercept_index(zeros), excess),
-        *((math.log(theta0),) if negative_binomial else ()),
+    parts = DesignBasis.of(counts), DesignBasis.of(zeros)
+    basis = DesignBasis.joined(parts, int(negative_binomial))
+    inner_counts, inner_zeros = (part.rows for part in parts)
+    start = basis.inner(
+        (
+            *base.coefficients,
+            *_zero_start(zeros, _intercept_index(zeros), excess),
+            *((math.log(theta0),) if negative_binomial else ()),
+        )
     )
 
     def objective(parameters: Vector) -> float:
@@ -515,7 +521,9 @@ def fit_zero_inflated(
             [EQ-CNT-ZI-001].
 
         """
-        terms, _ = _zi_terms(counts, zeros, y, offsets, parameters, negative_binomial)
+        terms, _ = _zi_terms(
+            inner_counts, inner_zeros, y, offsets, parameters, negative_binomial
+        )
         return math.fsum(terms)
 
     def gradient(parameters: Vector) -> Vector:
@@ -525,11 +533,15 @@ def fit_zero_inflated(
             [EQ-CNT-ZI-001].
 
         """
-        return _zi_terms(counts, zeros, y, offsets, parameters, negative_binomial)[1]
+        return _zi_terms(
+            inner_counts, inner_zeros, y, offsets, parameters, negative_binomial
+        )[1]
 
     outcome = newton_maximize(objective, gradient, start, max_iterations=max_iterations)
     covariance = inverse_information(outcome.hessian, outcome.hessian_error)
-    pointwise, _ = _zi_terms(counts, zeros, y, offsets, outcome.x, negative_binomial)
+    pointwise, _ = _zi_terms(
+        inner_counts, inner_zeros, y, offsets, outcome.x, negative_binomial
+    )
     return _assemble(
         "zero-inflated",
         family,
@@ -538,8 +550,8 @@ def fit_zero_inflated(
         names,
         zero_names,
         offsets,
-        outcome.x,
-        covariance,
+        basis.outer(outcome.x),
+        basis.covariance(covariance),
         pointwise,
         outcome.iterations,
         outcome.converged,
@@ -727,9 +739,10 @@ def fit_hurdle(
     y_pos = tuple(y[i] for i in positive)
     off_pos = tuple(offsets[i] for i in positive)
     start_fit = fit_poisson_regression(rows_pos, y_pos, offset=off_pos)
-    start = (
-        *start_fit.coefficients,
-        *((0.0,) if negative_binomial else ()),
+    part = DesignBasis.of(rows_pos)
+    basis = DesignBasis.joined([part], int(negative_binomial))
+    start = basis.inner(
+        (*start_fit.coefficients, *((0.0,) if negative_binomial else ()))
     )
 
     def objective(parameters: Vector) -> float:
@@ -740,7 +753,7 @@ def fit_hurdle(
 
         """
         terms, _ = _truncated_terms(
-            rows_pos, y_pos, off_pos, parameters, negative_binomial
+            part.rows, y_pos, off_pos, parameters, negative_binomial
         )
         return math.fsum(terms)
 
@@ -752,11 +765,14 @@ def fit_hurdle(
 
         """
         return _truncated_terms(
-            rows_pos, y_pos, off_pos, parameters, negative_binomial
+            part.rows, y_pos, off_pos, parameters, negative_binomial
         )[1]
 
     outcome = newton_maximize(objective, gradient, start, max_iterations=max_iterations)
-    count_cov = inverse_information(outcome.hessian, outcome.hessian_error)
+    count_cov = basis.covariance(
+        inverse_information(outcome.hessian, outcome.hessian_error)
+    )
+    fitted = basis.outer(outcome.x)
     q = len(zeros[0])
     count_size = len(outcome.x)
     size = count_size + q
@@ -769,12 +785,12 @@ def fit_hurdle(
         for b in range(q):
             covariance[p + a][p + b] = binary.covariance[a][b]
     parameters = (
-        *outcome.x[:p],
+        *fitted[:p],
         *binary.coefficients,
-        *outcome.x[p:],
+        *fitted[p:],
     )
     truncated, _ = _truncated_terms(
-        rows_pos, y_pos, off_pos, outcome.x, negative_binomial
+        part.rows, y_pos, off_pos, outcome.x, negative_binomial
     )
     pointwise = [0.0] * len(y)
     lookup = dict(zip(positive, truncated, strict=True))

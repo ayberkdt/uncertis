@@ -532,7 +532,7 @@ not in the table. None of this is a certification claim.
 | Mutants listed at the campaign | 523 | | `python tools/mutation_check.py --timeout 1500 --json <file>` in an untouched tree of commit `b25e1e4e` |
 | Killed, survived, invalid | 521, 1, 1 | all killed, not met | the same run; the source and test trees were byte-identical before and after |
 | Mutation score | 99.81 % | 90 % | killed / (killed + survived); no mutant timed out or failed to import. The invalid mutant named a line that a repair had changed on that commit; its text was corrected afterwards, and on `8a5250c2` it is killed |
-| Mutants listed now (ADR-0697) | 1,577 | | `python tools/mutation_check.py --list` |
+| Mutants listed now (ADR-0698) | 1,593 | | `python tools/mutation_check.py --list` |
 | Mutants added since the campaign | 302 (ADR-0501), 35 (ADR-0510), 44 (ADR-0511 to ADR-0513), 32 (ADR-0560) and 38 (ADR-0561 to ADR-0563): each killed by the tests named for it | all killed | the same tool with `--only` or the same mutation applied to a copy of the tree, on the commit that registered each; not one run over the whole list |
 | Whole suite, Linux (Python 3.12) | 19,895 passed, 155 skipped, 68,182 subtests passed, no failure | all pass | `python -m pytest` on a copy of commit `8a5250c2` unpacked in a `python:3.12-slim` container, six shards |
 | Whole suite, Windows (Python 3.12) | 19,937 tests, 118 skipped, no failure | all pass | `python -m unittest` over the modules that `python tools/ci_test_report.py` discovers, in four processes, on commit `8a5250c2` |

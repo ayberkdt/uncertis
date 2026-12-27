@@ -312064,7 +312064,7 @@
         "C.family_supported": "negative_binomial = _check_family(family)",
         "C.zero_count_present": "raise ValueError(\"a hurdle model needs at least one zero count\")",
         "C.positive_counts_exceed_coefficients": "raise ValueError(\"too few positive counts for the count part\")",
-        "C.information_matrix_invertible": "count_cov = inverse_information(outcome.hessian)"
+        "C.information_matrix_invertible": "inverse_information(outcome.hessian, outcome.hessian_error)"
       },
       "x_review": "model_reviewed"
     }

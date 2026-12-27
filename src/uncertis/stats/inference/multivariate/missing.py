@@ -55,6 +55,8 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_semidefinite,
     cholesky_solve,
+    matvec,
+    sandwich,
     solve_lower,
 )
 from uncertis.numerics.optimize import estimate_hessian
@@ -879,10 +881,10 @@ def _mean_information_covariance(
 ) -> Matrix | None:
     """Invert the numerical observed information and return its ``mu`` block.
 
-    Parameters are standardized, ``mu_j = m_j + s_j t_j`` and
-    ``Sigma_jk = S_jk + s_j s_k u_jk`` (``j >= k``) with ``s_j = sqrt(S_jj)``,
-    so one finite-difference step suits every scale. The Hessian of the
-    observed-data log-likelihood is taken at ``t = u = 0`` and mapped back.
+    With ``Sigma_hat = L L'`` the parameters are ``mu = mu_hat + L t`` and
+    ``Sigma = L (I + U) L'`` with a symmetric ``U``. For complete data the information
+    in these coordinates is ``n`` times a matrix that does not depend on the data, so
+    that strong correlations do no harm and one step suits every scale.
 
     References:
         [REF-LITTLE-RUBIN-2019], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
@@ -890,38 +892,40 @@ def _mean_information_covariance(
 
     """
     width = len(mean)
-    scales = tuple(math.sqrt(covariance[j][j]) for j in range(width))
     pairs = tuple((j, k) for j in range(width) for k in range(j + 1))
+    try:
+        lower = cholesky(covariance)
+    except ValueError:
+        return None
 
-    def objective(theta: Sequence[float]) -> float:
-        """Return the log-likelihood at standardized perturbations.
+    def objective(theta: Vector) -> float:
+        """Return the negative log-likelihood at coordinates around one.
+
+        A coordinate of one says how large it is, and one of zero does not.
 
         References:
             [REF-LITTLE-RUBIN-2019]. Equation [EQ-MISS-001].
 
         """
-        mu = tuple(mean[j] + scales[j] * theta[j] for j in range(width))
-        sigma = [list(row) for row in covariance]
-        for offset, (j, k) in enumerate(pairs):
-            delta = scales[j] * scales[k] * theta[width + offset]
-            sigma[j][k] += delta
+        moves = [v - 1.0 for v in theta]
+        middle = [[float(j == k) for k in range(width)] for j in range(width)]
+        for value, (j, k) in zip(moves[width:], pairs, strict=True):
+            middle[j][k] += value
             if j != k:
-                sigma[k][j] += delta
-        frozen = tuple(tuple(row) for row in sigma)
-        return _observed_log_likelihood(groups, mu, frozen)
+                middle[k][j] += value
+        shift = matvec(lower, tuple(moves[:width]))
+        mu = tuple(a + b for a, b in zip(mean, shift, strict=True))
+        sigma = sandwich(lower, tuple(map(tuple, middle)))
+        return -_observed_log_likelihood(groups, mu, sigma)
 
-    start = (0.0,) * (width + len(pairs))
-    found = estimate_hessian(
-        lambda theta: -objective(theta), start, relative_step=relative_step
-    )
+    start = (1.0,) * (width + len(pairs))
     try:
-        inverse = found.inverse()
+        inverse = estimate_hessian(
+            objective, start, relative_step=relative_step
+        ).inverse()
     except ValueError:
         return None
-    return tuple(
-        tuple(scales[i] * scales[j] * inverse[i][j] for j in range(width))
-        for i in range(width)
-    )
+    return sandwich(lower, tuple(row[:width] for row in inverse[:width]))
 
 
 @_equation("EQ-EM-001")

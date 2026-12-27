@@ -208,6 +208,19 @@ class StatedObjectiveNoiseTests(unittest.TestCase):
                 self.assertEqual(result.iterations, 0)
                 self.assertIn("line search could not decrease", result.message)
 
+    def test_a_large_error_on_the_first_search_is_not_accepted(self) -> None:
+        """The model without a curvature promises less than the error here as well."""
+        start = (_CENTRE[0] + 0.3, _CENTRE[1])
+        result = minimize_bfgs(
+            _rounded(1.0),
+            start,
+            gradient=_gradient,
+            gradient_tolerance=1e-10,
+            objective_noise=1.0,
+        )
+        self.assertFalse(result.converged, result.message)
+        self.assertEqual(result.iterations, 0)
+
     def test_invalid_statements(self) -> None:
         """A negative or non-finite error is an error of the caller."""
         for bad in (-1.0, math.inf, math.nan):

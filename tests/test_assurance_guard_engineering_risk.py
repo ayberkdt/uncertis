@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from dataclasses import replace
 from statistics import NormalDist
 
 from uncertis.engineering.risk.conformity._shared import after_sd
@@ -69,6 +70,13 @@ class ProfileReturnLevelOfUnconvergedFit(unittest.TestCase):
         self.assertFalse(fit.fit.converged)
         with self.assertRaisesRegex(ArithmeticError, "has not converged"):
             fit.profile_return_level(50)
+
+    def test_a_point_that_only_claims_to_be_a_maximum(self) -> None:
+        """The profile itself finds a much larger likelihood and is not used."""
+        fit = fit_gev([8.93, 21.38, 12.16, 10.04])
+        claimed = replace(fit, fit=replace(fit.fit, converged=True))
+        with self.assertRaisesRegex(ArithmeticError, "not a likelihood maximum"):
+            claimed.profile_return_level(200)
 
     def test_the_likelihood_grows_without_limit_for_a_large_shape(self) -> None:
         """At ``sigma = xi = -log e`` its smallest term is that of the smallest maximum.

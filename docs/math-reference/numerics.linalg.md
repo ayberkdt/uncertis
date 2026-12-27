@@ -650,6 +650,7 @@ tolerance `tol >= 0` (`tol = 0` demands exact symmetry).
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
   - [REF-BISHOP-2006](../references.md#ref-bishop-2006): Christopher M. Bishop. *Pattern Recognition and Machine Learning*. Springer, 2006. ISBN 978-0-387-31073-2.
 - Used by:
+  - [EQ-MISS-003](stats.inference.md#eq-miss-003--observed-information-standard-errors-of-the-mean) Observed-information standard errors of the mean (code `stats.inference.multivariate.missing._mean_information_covariance` via `numerics.linalg.dense.sandwich`)
   - [EQ-MVN-DELTA-001](stats.multivariate.md#eq-mvn-delta-001--first-order-delta-method-moment-propagation) First-order (delta-method) moment propagation (register Meaning; code `stats.multivariate.transforms.delta_method` via `numerics.linalg.dense.sandwich`)
 - Registry: [EQ-LINALG-007](../equation-registry.md#eq-linalg-007--linear-covariance-propagation)
 
@@ -1473,6 +1474,7 @@ the leverages are `h_i = sum_j Q_ij^2`.
   - [EQ-MC-STEIN-002](uq.monte_carlo.md#eq-mc-stein-002--least-squares-zero-variance-estimator-and-variance-reduction-factor) Least-squares zero-variance estimator and variance-reduction factor (code `uq.monte_carlo.stein._fit_control_coefficients` via `numerics.linalg.qr.HouseholderQR.solve`)
   - [EQ-OPT-RIEM-002](numerics.optimize.md#eq-opt-riem-002--stiefel-manifold-projection-and-qr-retraction) Stiefel manifold: projection and QR retraction (register Source)
   - [EQ-PEN-RIDGE-001](stats.inference.md#eq-pen-ridge-001--ridge-regression-and-effective-degrees-of-freedom) Ridge regression and effective degrees of freedom (code `stats.inference.regression.regularization.fit_ridge` via `numerics.linalg.qr.HouseholderQR.solve`)
+  - [EQ-REG-BASIS-001](stats.inference.md#eq-reg-basis-001--a-regression-in-orthogonal-columns) A regression in orthogonal columns (register Domain)
 - Registry: [EQ-LINALG-009](../equation-registry.md#eq-linalg-009--householder-qr-factorization-and-least-squares)
 
 ## `uncertis.numerics.linalg.semiseparable`

@@ -2522,7 +2522,7 @@ def laplace_approximation(
 
         """
         try:
-            return _average_transpose(hessian.inverse()), log_det_spd(hessian.matrix)
+            return _average_transpose(hessian.inverse()), hessian.log_determinant()
         except ValueError as error:
             raise ValueError(
                 "Hessian of -log p is not positive definite at the located point"

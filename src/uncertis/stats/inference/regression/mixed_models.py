@@ -53,7 +53,7 @@ import functools
 import math
 import warnings
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import NormalDist
 from typing import Literal
 
@@ -85,6 +85,7 @@ from uncertis.numerics.optimize import (
     minimize_nelder_mead,
     settled_jacobian,
 )
+from uncertis.stats.inference._design_basis import DesignBasis
 from uncertis.stats.inference.bayesian.conjugate import student_t_quantile
 from uncertis.stats.inference.estimation.fitting import information_criteria
 from uncertis.stats.inference.regression.glm import (
@@ -1800,6 +1801,8 @@ def _satterthwaite_inputs(
 
     """
     m = len(psi)
+    basis = DesignBasis.of(data.x)
+    data = _lmm_data(data.structure, basis.rows, data.y)
 
     def deviance(values: Sequence[float]) -> float:
         """Deviance in ``(theta, sigma)``.
@@ -1825,7 +1828,9 @@ def _satterthwaite_inputs(
     curvature = estimate_hessian(deviance, psi)
     jacobian, _ = settled_jacobian(flattened, psi)
     gradients = tuple(
-        tuple(tuple(jacobian[j * p + k][index] for k in range(p)) for j in range(p))
+        basis.covariance(
+            tuple(tuple(jacobian[j * p + k][index] for k in range(p)) for j in range(p))
+        )
         for index in range(m)
     )
     try:
@@ -3125,8 +3130,10 @@ def fit_generalized_linear_mixed_model(
         )
     structure = data.structure
     m = structure.theta_size
+    basis = DesignBasis.of(rows)
+    data = replace(data, x=basis.rows)
     start_glm = fit_glm(
-        rows,
+        basis.rows,
         data.y,
         family=family,
         weights=data.weights,
@@ -3177,16 +3184,19 @@ def fit_generalized_linear_mixed_model(
             stacklevel=2,
         )
     theta = _normalize_theta(structure, optimum.x[:m])
-    beta = tuple(optimum.x[m:])
-    x_hat = (*theta, *beta)
+    inner = tuple(optimum.x[m:])
+    beta = basis.outer(inner)
+    x_hat = (*theta, *inner)
     cache.pop("u", None)
     value = deviance(x_hat)
     curvature = estimate_hessian(deviance, x_hat)
     p = len(beta)
     try:
         inverse = curvature.inverse()
-        covariance = tuple(
-            tuple(2.0 * inverse[m + i][m + j] for j in range(p)) for i in range(p)
+        covariance = basis.covariance(
+            tuple(
+                tuple(2.0 * inverse[m + i][m + j] for j in range(p)) for i in range(p)
+            )
         )
     except ValueError:
         covariance = tuple(tuple(math.nan for _ in range(p)) for _ in range(p))
@@ -3201,7 +3211,7 @@ def fit_generalized_linear_mixed_model(
         2.0 * standard_normal_sf(abs(t)) if math.isfinite(t) else math.nan
         for t in statistics
     )
-    state = _laplace_state(data, theta, beta)
+    state = _laplace_state(data, theta, inner)
     eta = tuple(state.eta)
     if family == "binomial":
         fitted = tuple(

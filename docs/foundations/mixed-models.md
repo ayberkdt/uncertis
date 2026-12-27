@@ -270,7 +270,23 @@ and binary, which is where adaptive quadrature matters.
   round(growth_c.variance_components[0].correlations[0][1], 4)  # 0.8043
   ```
 
-  Centring also improves the conditioning of `R_X` and of the optimization.
+  Fixed effects need no centring. Inside of the fit the columns are orthogonal
+  [EQ-REG-BASIS-001], so a calendar year gives the slope and the standard error of the
+  centred year. Only the intercept changes: it belongs to the year zero.
+
+  ```python
+  opened = [2016.0 + c % 4 for c in clinic]
+  for year in (opened, [y - 2017.5 for y in opened]):
+      fit = fit_generalized_linear_mixed_model(
+          [[1.0, t, y] for t, y in zip(treated, year)], proportion, term, weights=trials
+      )
+      print([f"{b:.4g} +- {e:.3g}" for b, e in zip(fit.coefficients, fit.standard_errors)])
+  ```
+
+  ```text
+  ['135.9 +- 329', '0.8995 +- 0.237', '-0.06748 +- 0.163']
+  ['-0.2787 +- 0.216', '0.8995 +- 0.237', '-0.06748 +- 0.163']
+  ```
 - **Conditional variances ignore estimation error.** The covariances in
   `RandomEffectEstimates.conditional_covariances` treat `beta`, `theta`, and
   `sigma` as known (the lme4 convention) and understate the uncertainty of a

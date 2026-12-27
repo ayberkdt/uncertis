@@ -55,7 +55,7 @@ library only. The reports are in `docs/research/information-and-geometry/`.
 - Fifteen guides with 16 figures. `python -m tools.information_campaign` repeats the
   measurements with random problems and independent references.
 
-### Fixed (answers that depended on units, ADR-0694 to ADR-0697)
+### Fixed (answers that depended on units and origins, ADR-0694 to ADR-0698)
 
 About 21,000 calls from the tests, a few for each function, were repeated with numbers up
 to `1e12` times larger or smaller. Many functions had returned another answer without a word.
@@ -91,6 +91,18 @@ to `1e12` times larger or smaller. Many functions had returned another answer wi
 - `trust_region_newton_cg`, `operator_least_squares`, `sparse_least_squares` and the nonlinear
   solvers for inverse problems reject a step to a point where the model raises `ValueError` or an
   arithmetic error. `math.exp` of a large number ended them with an error before (ADR-0697).
+- Standard errors no longer depend on the origin of a covariate (ADR-0698). With the calendar
+  year as a covariate the slope of a mixed logistic model had a standard error of 0.0117 in place
+  of 0.0612, and nothing said so. Models with too many zeros, hurdle, robust and survival models
+  returned slightly wrong errors, none, or the false message that an estimate is not identified.
+  These fits, and the degrees of freedom of linear mixed models, work with orthogonal
+  combinations of the columns now.
+- `estimate_hessian` measures the second derivatives again along the axes of the matrix if its
+  inverse has less than two digits. Laplace approximations, time series, distributions and
+  posteriors with strongly correlated parameters get their covariance that way (ADR-0698).
+- `fit_incomplete_multivariate_normal` gives standard errors for strongly correlated variables.
+  Above a correlation of 0.9 it mostly had none, or ended with an error. It needs an eighth of the
+  evaluations for three variables (ADR-0698).
 - `tools/nist_solver_check.py` gives the nonlinear reference problems of NIST to ten solvers. Of
   540 runs, 52 were wrong and called converged before, and none is now.
 - `GEVFit.profile_return_level` refuses a fit that has not converged. For four maxima whose

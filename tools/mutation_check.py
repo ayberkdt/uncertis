@@ -3534,7 +3534,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0492_bfgs_noise_not_read_at_the_line_search_exit",
         path="uncertis/numerics/optimize/unconstrained/bfgs.py",
-        old="                if modelled and predicted <= stated:\n",
+        old="                if predicted <= stated:\n",
         new="                if False:\n",
         tests=("test_assurance_objective_noise",),
         origin="defect 2 of ADR-0492",
@@ -3553,18 +3553,6 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning=(
             "a stated rounding error is accepted before the model has received a "
             "curvature update, so an objective that is unbounded below is certified"
-        ),
-    ),
-    Mutant(
-        name="adr0492_bfgs_line_search_noise_accepted_before_any_curvature_update",
-        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
-        old="                if modelled and predicted <= stated:\n",
-        new="                if predicted <= stated:\n",
-        tests=("test_assurance_objective_noise",),
-        origin="defect 2 of ADR-0492",
-        meaning=(
-            "a failed line search is accepted on a stated rounding error before the "
-            "model has received a curvature update"
         ),
     ),
     Mutant(
@@ -7868,7 +7856,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="    return gradient_norm * math.sqrt(trace) <= math.sqrt(_MODE_DECREMENT)",
         new="    return True",
         tests=(
-            "test_assurance_guard_mcmc_diagnostics.LaplaceModeIsFoundAtAnyScale.test_gaussian_mode_is_found_for_every_derivative_method",
+            "test_assurance_guard_mcmc_diagnostics.ModeOfANarrowValleyTests."
+            "test_the_optimizer_stops_before_the_mode",
         ),
         origin="ADR-0501",
         meaning=(
@@ -7882,7 +7871,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="                converged = True\n                break",
         new="                converged = False\n                break",
         tests=(
-            "test_assurance_guard_mcmc_diagnostics.LaplaceModeIsFoundAtAnyScale.test_gaussian_mode_is_found_for_every_derivative_method",
+            "test_assurance_guard_mcmc_diagnostics.ModeOfANarrowValleyTests."
+            "test_the_optimizer_stops_before_the_mode",
         ),
         origin="ADR-0501",
         meaning=(
@@ -7911,7 +7901,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="    if converged and not _stationary_by_gradient_norm(",
         new="    if False and not _stationary_by_gradient_norm(",
         tests=(
-            "test_assurance_guard_mcmc_diagnostics.LaplaceModeIsFoundAtAnyScale.test_gaussian_mode_is_found_for_every_derivative_method",
+            "test_assurance_guard_mcmc_diagnostics.ModeOfANarrowValleyTests."
+            "test_the_optimizer_stops_before_the_mode",
         ),
         origin="ADR-0501",
         meaning=(
@@ -7980,7 +7971,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
             "            mode, objective = trial, trial_value\n"
         ),
         new="            mode, objective = trial, trial_value\n",
-        tests=("test_assurance_guard_mcmc_diagnostics.NewtonPointOutsideTheSupport",),
+        tests=(
+            "test_assurance_guard_mcmc_diagnostics.ModeOfANarrowValleyTests."
+            "test_a_mode_behind_the_end_of_the_support",
+        ),
         origin="ADR-0501",
         meaning=(
             "when no Newton step can be taken inside the support the "
@@ -19422,8 +19416,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="singular_matrix_by_rounding",
         path="uncertis/numerics/optimize/settled_differences.py",
-        old="        if min(symmetric_eigen(scaled)[0]) <= 10.0 * size * self.error:\n",
-        new="        if min(symmetric_eigen(scaled)[0]) <= 0.0 * size * self.error:\n",
+        old="        return self.values[0] > 10.0**digits * self.spread\n",
+        new="        return self.values[0] > 0.0**digits * self.spread\n",
         tests=(
             "test_settled_differences.SettledDifferencesTests.test_the_inverse_of_a_matrix_of_differences",
         ),
@@ -20372,6 +20366,251 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_units_of_least_squares.MatrixFreeFitTests.test_a_start_far_away",),
         origin="negative control of ADR-0697",
         meaning="The size of the model output is taken from a start that is far away.",
+    ),
+    Mutant(
+        name="every_entry_has_the_largest_error",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "        spread = size * self.error if self.spread is None else "
+            "self.spread\n"
+        ),
+        new="        spread = size * self.error\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_one_entry_with_a_large_error_among_many",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="One coarse entry among many refuses standard errors that are right.",
+    ),
+    Mutant(
+        name="mixed_errors_do_not_count",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "            errors += [min(error / size, 1.0) if size > 0.0 else 1.0] * "
+            "2\n"
+        ),
+        new="            errors += [0.0 * error] * 2\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_one_entry_with_a_large_error_among_many",
+            "test_settled_differences.SettledDifferencesTests.test_the_inverse_of_a_matrix_of_differences",
+        ),
+        origin="negative control of ADR-0695",
+        meaning="The errors of mixed derivatives are left out before an inversion.",
+    ),
+    Mutant(
+        name="a_matrix_is_not_measured_again",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old="    for _ in range(_FRAMES):\n",
+        new="    for _ in range(0):\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_two_numbers_that_can_almost_replace_each_other",
+        ),
+        origin="ADR-0698",
+        meaning=(
+            "Two numbers that can almost replace each other have no standard errors, "
+            "although the data tell them."
+        ),
+    ),
+    Mutant(
+        name="coordinates_of_the_last_round_only",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "            basis, volume = matmul(frame.basis, basis), frame.log_volume "
+            "+ volume\n"
+        ),
+        new="            volume = frame.log_volume + volume\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_two_numbers_that_can_almost_replace_each_other",
+        ),
+        origin="ADR-0698",
+        meaning="A second round of better coordinates forgets the first one.",
+    ),
+    Mutant(
+        name="volume_of_the_last_round_only",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "            basis, volume = matmul(frame.basis, basis), frame.log_volume "
+            "+ volume\n"
+        ),
+        new="            basis = matmul(frame.basis, basis)\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_two_numbers_that_can_almost_replace_each_other",
+        ),
+        origin="ADR-0698",
+        meaning="The determinant forgets the first round of better coordinates.",
+    ),
+    Mutant(
+        name="coordinates_without_their_matrix",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "        except ValueError:\n            break\n        frame = "
+            "_Frame(basis, volume, now)\n"
+        ),
+        new=(
+            "        except ValueError:\n            frame = _Frame(basis, volume, "
+            "now)\n            break\n        frame = _Frame(basis, volume, now)\n"
+        ),
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_a_function_that_ends_while_it_is_measured_again",
+        ),
+        origin="ADR-0698",
+        meaning=(
+            "If the second measurement fails, the matrix of the first coordinates is "
+            "taken for that of the new ones. The first version did this."
+        ),
+    ),
+    Mutant(
+        name="volume_of_the_coordinates_is_left_out",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "        return log_det_spd(self.frame.estimate.matrix) - 2.0 * "
+            "self.frame.log_volume\n"
+        ),
+        new="        return log_det_spd(self.frame.estimate.matrix)\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_two_numbers_that_can_almost_replace_each_other",
+            "test_assurance_guard_mcmc_diagnostics.ModeOfANarrowValleyTests.test_the_volume_of_a_valley_without_formulas_for_derivatives",
+        ),
+        origin="ADR-0698",
+        meaning="The normalizing constant of a long valley is that of a ball.",
+    ),
+    Mutant(
+        name="covariance_is_not_carried_back",
+        path="uncertis/stats/inference/_design_basis.py",
+        old="        return sandwich(self.back, inner)\n",
+        new="        return sandwich(self.triangle, inner)\n",
+        tests=(
+            "test_origin_of_covariates.OriginOfACovariateTests.test_slopes_and_their_errors",
+        ),
+        origin="ADR-0698",
+        meaning=(
+            "The covariance goes into the orthogonal columns once more and not back."
+        ),
+    ),
+    Mutant(
+        name="other_parameters_move_with_the_design",
+        path="uncertis/stats/inference/_design_basis.py",
+        old="    whole = [*blocks, *[((1.0,),)] * others]\n",
+        new="    whole = [*blocks, *[((2.0,),)] * others]\n",
+        tests=(
+            "test_origin_of_covariates.DesignBasisTests.test_several_designs_and_other_parameters",
+        ),
+        origin="ADR-0698",
+        meaning="Parameters behind those of the design change their unit.",
+    ),
+    Mutant(
+        name="columns_have_the_length_one",
+        path="uncertis/stats/inference/_design_basis.py",
+        old="        size = math.sqrt(len(design))\n",
+        new="        size = 1.0\n",
+        tests=(
+            "test_origin_of_covariates.DesignBasisTests.test_the_columns_and_the_way_back",
+        ),
+        origin="ADR-0698",
+        meaning="The columns of the basis get smaller with the number of readings.",
+    ),
+    Mutant(
+        name="dependent_columns_get_a_basis",
+        path="uncertis/stats/inference/_design_basis.py",
+        old="        if not factor.full_rank:\n",
+        new="        if False:\n",
+        tests=(
+            "test_origin_of_covariates.DesignBasisTests.test_dependent_columns_stay_as_they_are",
+        ),
+        origin="ADR-0698",
+        meaning="Columns that depend on each other are divided by a rounding error.",
+    ),
+    Mutant(
+        name="mixed_model_in_the_columns_of_the_caller",
+        path="uncertis/stats/inference/regression/mixed_models.py",
+        old="    data = replace(data, x=basis.rows)\n",
+        new=(
+            "    basis = DesignBasis.of(((1.0,) * len(rows[0]),)); data = "
+            "replace(data, x=rows)\n"
+        ),
+        tests=(
+            "test_origin_of_covariates.OriginOfACovariateTests.test_slopes_and_their_errors",
+        ),
+        origin="ADR-0698",
+        meaning=(
+            "With the calendar year as a covariate the optimizer of a mixed model goes "
+            "along a narrow valley."
+        ),
+    ),
+    Mutant(
+        name="freedom_from_the_columns_of_the_caller",
+        path="uncertis/stats/inference/regression/mixed_models.py",
+        old="    data = _lmm_data(data.structure, basis.rows, data.y)\n",
+        new="    basis = DesignBasis.of(((1.0,) * p,))\n",
+        tests=(
+            "test_origin_of_covariates.OriginOfACovariateTests.test_degrees_of_freedom_of_a_mixed_model",
+        ),
+        origin="ADR-0698",
+        meaning="Degrees of freedom come from differences of numbers that cancel.",
+    ),
+    Mutant(
+        name="sandwich_in_the_columns_of_the_caller",
+        path="uncertis/stats/inference/regression/robust.py",
+        old="    basis = DesignBasis.of(rows)\n",
+        new=(
+            "    basis = DesignBasis.of(((1.0,) * p,)); basis = DesignBasis(rows, "
+            "basis.triangle, basis.back)\n"
+        ),
+        tests=(
+            "test_origin_of_covariates.OriginOfACovariateTests.test_slopes_and_their_errors",
+        ),
+        origin="ADR-0698",
+        meaning="The robust covariance is refused for an origin far away.",
+    ),
+    Mutant(
+        name="information_with_one_step_for_all_scales",
+        path="uncertis/stats/inference/multivariate/missing.py",
+        old="        lower = cholesky(covariance)\n",
+        new=(
+            "        lower = tuple(tuple(math.sqrt(covariance[i][i]) if i == j else "
+            "0.0 for j in range(width)) for i in range(width))\n"
+        ),
+        tests=(
+            "test_missing_data.StronglyCorrelatedDataTests.test_complete_data_give_the_usual_errors",
+        ),
+        origin="ADR-0698",
+        meaning="Strongly correlated variables have no standard errors.",
+    ),
+    Mutant(
+        name="a_valley_may_have_any_length",
+        path="uncertis/numerics/optimize/settled_differences.py",
+        old=(
+            "            inverse[i][i] * row[i] > _FARTHEST**2 for i, row in "
+            "enumerate(self.matrix)\n"
+        ),
+        new="            False for i, row in enumerate(self.matrix)\n",
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_rounding_errors_of_the_coordinates_are_no_curvature",
+        ),
+        origin="ADR-0698",
+        meaning=(
+            "Rounding errors of the coordinates look like a curvature if one goes far "
+            "enough. The first version did this."
+        ),
+    ),
+    Mutant(
+        name="small_mixed_derivative_against_itself",
+        path="uncertis/numerics/optimize/_mixed_differences.py",
+        old=(
+            "                    error = found.error * abs(found.value)\n              "
+            "      apart = max(abs(found.value - before.value), error) / size\n"
+        ),
+        new=(
+            "                    apart = max(abs(found.value - before.value) / size, "
+            "found.error)\n"
+        ),
+        tests=(
+            "test_settled_differences.SettledDifferencesTests.test_one_entry_with_a_large_error_among_many",
+        ),
+        origin="ADR-0698",
+        meaning=(
+            "A mixed derivative that is zero is refused, because it has no digits of "
+            "its own."
+        ),
     ),
     Mutant(
         name="tensor_total_index_is_closed",

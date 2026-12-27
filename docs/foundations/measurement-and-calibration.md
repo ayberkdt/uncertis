@@ -4534,7 +4534,7 @@ kr.scaling  # 1
 kr.statistic  # 348.668
 kr.p_value  # 8.24299e-10
 adjusted[1][1] / fit.covariance[1][1]  # 1.01418
-fit.test_contrast([0.0, 1.0]).p_value  # 9.29618e-10
+fit.test_contrast([0.0, 1.0]).p_value  # 9.29617e-10
 ```
 
 The adjusted covariance and the scaled F test are recorded as

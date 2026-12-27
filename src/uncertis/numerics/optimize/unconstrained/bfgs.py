@@ -211,10 +211,8 @@ def _bfgs_core(
                 "too noisy at this scale)",
             )
         alpha, candidate, candidate_value, new_g = search
-        # The decrease the quadratic model promised for this step, and
-        # whether that model had seen curvature yet (read by the step test).
+        # The decrease that the quadratic model promised for this step.
         predicted = -0.5 * slope
-        modelled = not first_update
         s = tuple(a - b for a, b in zip(candidate, x, strict=True))
         y = tuple(a - b for a, b in zip(new_g, g, strict=True))
         sy = dot(s, y)
@@ -247,7 +245,7 @@ def _bfgs_core(
             relative = relative_gradient(g, x, value, scales)
             if relative > _RELATIVE_GRADIENT_TOLERANCE:
                 stated = _stated_noise(value_noise, x, value)
-                if modelled and predicted <= stated:
+                if predicted <= stated:
                     return (
                         x,
                         value,
@@ -703,11 +701,11 @@ def minimize_bfgs(
     tolerance with a relative gradient above ``eps^(1/3)``, and a line
     search that finds no decrease): the run is then ``converged=True`` when
     the decrease ``-g'p/2`` predicted by the quasi-Newton model is at most
-    the stated error, and the message gives both numbers. The model must
-    have received at least one curvature update, so an objective that is
-    unbounded below is not accepted. A stated error that is too large
-    accepts points that are not stationary: it is the caller's statement,
-    and it is not checked.
+    the stated error, and the message gives both numbers. At a line search
+    the model must have received at least one curvature update. A run is not
+    accepted if the objective falls visibly farther down its slope
+    [EQ-OPT-UNIT-002]. A stated error that is too large accepts points that
+    are not stationary: it is the caller's statement, and it is not checked.
 
     The first iteration scales the identity inverse Hessian by
     ``s'y / y'y`` before the first update (Nocedal and Wright, eq. 6.20).

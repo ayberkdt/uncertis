@@ -9923,9 +9923,9 @@ observed coordinates). M-step: `mu = (1/n) sum_i xhat_i`,
 
 `I(theta) = -d^2 l / d theta d theta'` at the EM estimate, with
 `theta = (mu, vech Sigma)`; `Cov(mu_hat) ~ [I^-1]_(mu, mu)`. The library
-evaluates the Hessian by central differences in standardized parameters
-`mu_j = mu_hat_j + s_j t_j`, `Sigma_jk = Sigma_hat_jk + s_j s_k u_jk`,
-`s_j = sqrt(Sigma_hat_jj)`.
+evaluates the Hessian by differences in `t` and `U`, `mu = mu_hat + L t`,
+`Sigma = L (I + U) L'` with `Sigma_hat = L L'`, and returns
+`Cov(mu_hat) = L [I^-1]_(t, t) L'`.
 
 - Domain: an interior maximum where `I` is positive definite; otherwise no
   standard errors are reported.
@@ -9933,7 +9933,8 @@ evaluates the Hessian by central differences in standardized parameters
   `mu`-`Sigma` cross information, which is non-zero under MAR (the expected
   information is block diagonal and can give inconsistent standard errors
   when data are MAR but not MCAR). With complete data it reduces to
-  `Sigma_hat / n`.
+  `Sigma_hat / n`: in `t` and `U` it is then diagonal with the entries `n`,
+  `n / 2` and `n`, whatever the correlations are.
 - Code: `stats.inference.fit_incomplete_multivariate_normal`.
 - Source: [REF-LITTLE-RUBIN-2019], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
@@ -12852,19 +12853,42 @@ for every `k` for which the `k`th derivative of the smooth part does not count.
 
 ### EQ-OPT-FD-009 — Inverse of a matrix that is known up to errors
 
-`A = D (S + E) D` with `D = diag(sqrt(A_ii))`, `|E_ij| <= e`. `A` is inverted only if
-the smallest eigenvalue of `S + E` is above `10 n e`.
+`A = D (S + E) D` with `D = diag(sqrt(A_ii))`, `|E_ij| <= e_ij`. `A` is inverted only if
+the smallest eigenvalue of `S + E` is above `10 s`, `s = sqrt(sum_ij e_ij^2)`.
 
-- Domain: symmetric `A` with positive diagonal, `n x n`; `e` the largest estimated
-  relative error of the differences.
-- Meaning: `||E||_2 <= n e`, so that by Weyl's inequality every eigenvalue moves by at
-  most `n e`. Above ten times this the matrix is positive definite, and the inverse is
+- Domain: symmetric `A` with positive diagonal, `n x n`; `e_ij` the estimated errors of
+  the differences, relative to the geometric mean of two curvatures. If only the largest
+  one `e` is known, `s = n e`.
+- Meaning: `||E||_2 <= ||E||_F <= s`, so that by Weyl's inequality every eigenvalue moves
+  by at most `s`. Above ten times this the matrix is positive definite, and the inverse is
   right to about ten per cent. Below it a singular matrix cannot be told from a regular
   one: two parameters of which the data know only the sum then had a standard error of
   about `3e7`, by rounding alone.
-- Limit: `e` is an estimate and not a bound.
+- Limit: the errors are estimates and not bounds.
 - Code: `numerics.optimize.HessianEstimate`.
 - Source: derived here; Weyl's inequality in [REF-GOLUB-VANLOAN-2013, Section 8.1].
+
+### EQ-OPT-FD-010 — Second derivatives along the axes of a matrix
+
+`x = x_0 + B z` with `B = D^-1 V diag(max(l_k, s))^(-1/2)`, where `S + E = V diag(l) V'`,
+`D` and `s` are those of [EQ-OPT-FD-009]. The second derivatives `M = B' A B` by `z` are
+measured again, and `A^-1 = B M^-1 B'`, `log det A = log det M - 2 log |det B|`.
+
+- Domain: `s < 0.1`, and an inverse that has less than two digits in the given
+  coordinates, `min l <= 100 s`. This is repeated up to three times. The first step is a
+  thousandth of a standard deviation.
+- Meaning: two numbers that can almost replace each other, such as the intercept and the
+  slope of a line over calendar years, have a matrix whose smallest eigenvalue is lost
+  behind the errors of the entries. Along its axis the function has a curvature of its
+  own, which can be measured. If `||E|| <= d min l`, then `-d M <= E <= d M`, so that
+  every variance `b' M^-1 b` is known within a factor `1 / (1 - d)`, that of a small
+  combination as well as that of a large one.
+- Limit: a direction in which the function does not change stays unknown, and the matrix
+  is refused. The same happens where the terms of the function cancel over a standard
+  deviation so far that no digits are left, in double precision for combinations that are
+  more than about `1e8` times less certain than others.
+- Code: `numerics.optimize.estimate_hessian`, `numerics.optimize.HessianEstimate`.
+- Source: derived here from a congruence of `A`.
 
 ### EQ-OPT-WOLFE-001 — Strong Wolfe conditions
 
@@ -17734,6 +17758,27 @@ freedom.
   `stats.inference.MultinomialLogitResult.predict_proba`,
   `stats.inference.MultinomialLogitResult.relative_risk_ratios`.
 - Source: [REF-AGRESTI-2013].
+
+### EQ-REG-BASIS-001 — A regression in orthogonal columns
+
+`X = Z R` with `Z' Z = n I`, `gamma = R beta`, `X beta = Z gamma`; `beta = R^-1 gamma` and
+`Cov(beta) = R^-1 Cov(gamma) R^-T`.
+
+- Domain: a design of full column rank, by Householder's factorization
+  [EQ-LINALG-009]. Without full rank the columns stay as they are, and the fit refuses.
+- Meaning: the linear predictor and with it the likelihood are the same, but the
+  condition of `Z' W Z` is at most `max w / min w`, that of `X' W X` can have any size.
+  For a covariate with the mean `c` and the deviation `s` the estimates of intercept and
+  slope have the correlation `-1 / sqrt(1 + (s / c)^2)`, which is `-0.9999985` for the
+  years from 2010 to 2021. The standard error of a slope in a mixed model was wrong by
+  77 per cent for this reason, and nothing said so.
+- Code: `stats.inference.fit_generalized_linear_mixed_model`,
+  `stats.inference.fit_linear_mixed_model` for its degrees of freedom,
+  `stats.inference.fit_zero_inflated`, `stats.inference.fit_hurdle`,
+  `stats.inference.fit_robust_linear_model`,
+  `stats.inference.survival.fit_parametric_survival`, `stats.inference._design_basis`.
+- Source: [REF-GOLUB-VANLOAN-2013, Section 5.2] for the factorization; the rest is the
+  change of a basis.
 
 ### EQ-REG-AME-001 — Average marginal effects and their delta-method covariance
 

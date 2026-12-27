@@ -385,7 +385,8 @@ class MixedDifferences:
                     break
                 if before is not None:
                     size = max(abs(found.value), abs(before.value), self._floor(i, j))
-                    apart = max(abs(found.value - before.value) / size, found.error)
+                    error = found.error * abs(found.value)
+                    apart = max(abs(found.value - before.value), error) / size
                     if apart < nearest:
                         nearest, best = apart, (found.value, apart * size)
                     if apart <= _CLOSE:

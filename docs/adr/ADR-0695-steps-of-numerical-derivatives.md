@@ -19,7 +19,7 @@ Most of these had one cause. A central difference needs a step that suits the di
 3. If it is not right, the step goes down or up by factors of about 100. Errors of the function itself, for example from an iteration, are told apart from a step that is too long: a shorter step makes them larger.
 4. Two quotients can agree by chance. A digit counts only if a further step repeats it. The factors between the steps are irrational, since a step that is a multiple of a period stays one if it is changed by a factor of ten.
 5. Every output of a vector function gets the step that suits it.
-6. `settled_hessian` tests the steps of mixed derivatives on their own [EQ-OPT-FD-007]. `estimate_hessian` also returns the estimated error, and the inverse of its matrix is refused where these errors could make the matrix singular [EQ-OPT-FD-009].
+6. `settled_hessian` tests the steps of mixed derivatives on their own [EQ-OPT-FD-007]. `estimate_hessian` also returns the estimated error, and the inverse of its matrix is refused where these errors could make the matrix singular [EQ-OPT-FD-009]. ADR-0698 measures such a matrix again in better coordinates before it is refused.
 7. `settled_directional_derivative` moves along a direction. Unknowns whose units differ by many orders are allowed, and an output that stands still while another one changes is measured again.
 8. All one-time derivatives of the package now use these functions: information matrices, standard errors, delta method, sensitivities, linearized filters, four-dimensional assimilation, optimal designs, variational inference. The loops written by hand are gone.
 9. A step that a caller states is the first step. It is kept if it is right.
@@ -90,4 +90,4 @@ Random functions with known derivatives, with the same limits for both rules:
 
 The limits are `1e-5` of the size for Jacobians and `1e-3` for Hessians, `0.1` in the sixth row, and 30 times the error that a function of this precision allows in the last two. Of 452 second derivatives at or near the end of a function one was wrong, and 224 with the usual rule. Of 18,000 second derivatives of functions with errors of `1e-9` to `0.1`, none was wrong by more than 30 % and by more than 30 times its stated error.
 
-Changed code: 21 planted errors in `tools/mutation_check.py`.
+Changed code: 23 planted errors in `tools/mutation_check.py`.

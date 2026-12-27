@@ -202,7 +202,23 @@ After ADR-0694 about 21,000 calls from all tests were repeated in other units as
 - The numbers of the new code come from seeds that were not used while it was written, where the tables say so. Limits of the methods: a feature that is narrower than all steps is not seen, and an optimizer can end without convergence in units that differ by many orders. It then says so.
 - The reference problems of NIST are the strictest of these checks, since nobody made them for it. `tools/nist_solver_check.py` runs them. In 540 runs the certified values or the same fit were found 322 times before and 444 times now. The site of NIST could not be reached from here. The data files came from the source archive of lmfit 1.3.4 on the Python package index, which holds copies of them.
 - Fresh random problems found faults that the tests had not shown, in the older code and in the first versions of the new one. The rule for optimizers was written anew after one wrong answer in 5,000 runs. The records list these faults.
-- Planted errors: 88 for these three records. In the first runs more than twenty of them were not found by any test. One of these showed that a rule of the search did harm for functions with errors of their own, and another one that the optimizers still accepted wrong places if the unknowns of a problem have different units. For the others tests were added, or the rule was dropped, because nothing needed it.
+- Planted errors: 105 for these records and ADR-0698. In the first runs more than twenty of them were not found by any test. One of these showed that a rule of the search did harm for functions with errors of their own, and another one that the optimizers still accepted wrong places if the unknowns of a problem have different units. For the others tests were added, or the rule was dropped, because nothing needed it.
+
+## Origins far away
+
+A regression on the calendar year has the same slope as one on the years since 2000. Eight regressions, a linear mixed model and incomplete data were asked with other origins, and matrices of second derivatives with strongly correlated unknowns. The tables are in
+[ADR-0698](../../adr/ADR-0698-origin-of-a-covariate.md).
+
+| Questions | Before | Now |
+|---|---|---|
+| Slope of a mixed logistic model, years around 2020 | standard error 0.0117 for 0.0612, without a word | within `4e-9` |
+| Seven more regressions, 2020 and 737,000 added | 5 of 14 cases right within `1e-4`, 4 off by up to 0.7 %, 5 without an answer | within `1e-10` |
+| Means of 100 complete data sets with correlations up to 0.99999 | 89 without an answer | errors below `1e-8` |
+| 2,332 random matrices, eigenvalues down to about `1e-10` | 1,752 refused | none refused, variances within 0.5 % |
+| 1,668 singular matrices | none inverted | none inverted |
+
+- This began with a fault of my own rule from ADR-0695, which one example of the package showed after all tests had passed. The tests had no information matrix between the regular and the singular ones.
+- For functions with errors of `1e-13` to `1e-7` of their size the errors of differences are only estimates. Then 5 of 2,386 singular matrices were inverted, and 7 of 3,187 inverses were wrong by more than a tenth.
 
 ## Missing and infinite numbers
 

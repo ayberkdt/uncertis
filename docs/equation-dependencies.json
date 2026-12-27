@@ -23696,6 +23696,20 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-MISS-003": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.inference.multivariate.missing._mean_information_covariance",
+            "via": "numerics.linalg.dense.sandwich"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-007",
+        "relation": "uses_result"
+      }
+    ],
     "EQ-MISS-006": [
       {
         "certain": true,
@@ -25758,7 +25772,7 @@
         "certain": true,
         "code": [
           {
-            "symbol": "numerics.optimize.settled_differences.estimate_hessian",
+            "symbol": "numerics.optimize.settled_differences._second_derivatives",
             "via": "numerics.optimize._step_search.Pair.error"
           }
         ],
@@ -25780,6 +25794,16 @@
           "Meaning"
         ],
         "relation": "registry_mention"
+      }
+    ],
+    "EQ-OPT-FD-010": [
+      {
+        "certain": true,
+        "equation": "EQ-OPT-FD-009",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-OPT-FILTER-001": [
@@ -27229,6 +27253,16 @@
           "Meaning"
         ],
         "relation": "registry_mention"
+      }
+    ],
+    "EQ-REG-BASIS-001": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-009",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-REG-DIAG-001": [
