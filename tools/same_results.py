@@ -11,8 +11,9 @@ Both versions get the same random arguments, each in a process of its own. Every
 call has a spoiled argument: a zero, a number near the ends of the range, an infinite
 or missing number, a number of another type, a row that is too short or something that
 is no number. The results are compared with all digits and types, errors with their
-type and their message. The first difference of every kind of call is printed, and the
-exit code is 1 then.
+type and their message. The first difference of every kind of call is printed. The exit
+code is 1 if a result differs, or if only one of the versions returns a result. Another
+error for the same wrong argument is counted but does not change the exit code.
 
 ``benchmarks/computing_core.py`` compares digests as well. Its cases are larger, but
 every one of them is a single point.
@@ -22,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import math
 import os
 import random
@@ -30,6 +30,7 @@ import subprocess
 import sys
 import warnings
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, fields, is_dataclass
 from decimal import Decimal
 from fractions import Fraction
@@ -37,7 +38,10 @@ from operator import mul
 from pathlib import Path
 from typing import Any
 
+#: Calls per printed line
 BLOCK = 50
+#: The start of the text of an error
+FAILED = "failed with "
 Stream = random.Random
 #: From a stream of random numbers to a function and its arguments
 Maker = Callable[[Stream], tuple[Callable[..., Any], list[Any]]]
@@ -116,7 +120,7 @@ def outcome(name: str, call: int, seed: int) -> str:
         text = str(error)
         if any(part in text for part in _LENGTHS):
             text = "other lengths"
-        return f"{type(error).__name__}: {text}"
+        return f"{FAILED}{type(error).__name__}: {text}"
 
 
 #: Errors of Python about vectors of another length. Newer versions of the library may
@@ -672,88 +676,92 @@ def _population(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
 # -- The two processes -----------------------------------------------------------
 
 
-def blocks(only: str, calls: int) -> Iterator[tuple[str, int, int]]:
-    """Return the kinds of calls with the first and the last call of every block."""
+def counts(only: str, calls: int) -> Iterator[tuple[str, int]]:
+    """Return the kinds of calls with the number of calls of each."""
     for name, made in KINDS.items():
         if only in name:
-            many = max(1, round(calls * made.share))
-            for first in range(0, many, BLOCK):
-                yield name, first, min(first + BLOCK, many)
+            yield name, max(1, round(calls * made.share))
 
 
 def work(only: str, calls: int, seed: int) -> None:
-    """Make all calls and print one digest per block."""
+    """Make all calls and print a mark for each: a sign for errors and a digest."""
     warnings.simplefilter("ignore")
-    for name, first, last in blocks(only, calls):
-        found = [outcome(name, call, seed) for call in range(first, last)]
-        errors = sum(1 for text in found if "Error: " in text.partition("\n")[0])
-        text = hashlib.sha256("\0".join(found).encode()).hexdigest()
-        print(json.dumps([name, first, last, errors, text]), flush=True)
+    for name, many in counts(only, calls):
+        for first in range(0, many, BLOCK):
+            marks = []
+            for call in range(first, min(first + BLOCK, many)):
+                text = outcome(name, call, seed)
+                sign = "!" if text.startswith(FAILED) else "="
+                marks.append(sign + hashlib.sha256(text.encode()).hexdigest()[:16])
+            print(name, *marks, flush=True)
 
 
-def start(source: Path, mode: str, arguments: list[str]) -> subprocess.Popen[str]:
-    """Start this program for one version of the library."""
+def start(source: Path, mode: str, arguments: list[str]) -> list[str]:
+    """Run this program for one version of the library and return what it prints."""
     environment = {
         **os.environ,
         "PYTHONPATH": str(source.resolve()),
         "PYTHONHASHSEED": "0",
         "UNCERTIS_KERNELS": mode,
     }
-    return subprocess.Popen(
+    done = subprocess.run(
         [sys.executable, str(Path(__file__).resolve()), *arguments],
         env=environment,
         stdout=subprocess.PIPE,
         text=True,
+        check=False,
     )
+    return done.stdout.splitlines() if done.returncode == 0 else []
 
 
-def first_difference(
-    versions: tuple[tuple[Path, str], ...], name: str, first: int, last: int, seed: int
-) -> str:
-    """Make the calls of one block one by one and describe the first difference."""
-    for call in range(first, last):
-        shown = [
-            start(*version, ["--show", name, str(call), "--seed", str(seed)])
-            for version in versions
-        ]
-        texts = [process.communicate()[0].splitlines() for process in shown]
-        if texts[0] != texts[1]:
-            size = min(map(len, texts))
-            place = next((k for k in range(size) if texts[0][k] != texts[1][k]), size)
-            old, new = (" ".join(text[place : place + 2])[:300] for text in texts)
-            return f"{name}, call {call}, line {place}:\n  old {old}\n  new {new}"
-    return f"{name}, calls {first} to {last}: not the same twice"
+def both(options: argparse.Namespace, *arguments: str) -> list[list[str]]:
+    """Run both versions side by side."""
+    versions = ((options.old, "off"), (options.new, options.kernels))
+    given = [*arguments, "--seed", str(options.seed)]
+    with ThreadPoolExecutor(2) as pool:
+        return list(pool.map(lambda version: start(*version, given), versions))
+
+
+def difference(options: argparse.Namespace, name: str, call: int) -> str:
+    """Make one call again and describe the first place at which the results differ."""
+    old, new = both(options, "--show", name, str(call))
+    size = min(len(old), len(new))
+    place = next((k for k in range(size) if old[k] != new[k]), size)
+    texts = (" ".join(lines[place : place + 2])[:300] for lines in (old, new))
+    return "{}, call {}, line {}:\n  old {}\n  new {}".format(name, call, place, *texts)
 
 
 def compare(options: argparse.Namespace) -> int:
-    """Run both versions side by side and print what differs."""
-    versions = ((options.old, "off"), (options.new, options.kernels))
-    arguments = ["--work", "--only", options.only, "--calls", str(options.calls)]
-    arguments += ["--seed", str(options.seed)]
-    running = [start(*version, arguments) for version in versions]
-    texts = [process.communicate()[0].splitlines() for process in running]
-    if any(process.returncode for process in running) or len(texts[0]) != len(texts[1]):
+    """Make all calls with both versions and print what differs."""
+    printed = both(
+        options, "--work", "--only", options.only, "--calls", str(options.calls)
+    )
+    marks: list[dict[str, list[str]]] = [{}, {}]
+    for lines, found in zip(printed, marks, strict=True):
+        for line in lines:
+            name, *more = line.split()
+            found.setdefault(name, []).extend(more)
+    expected = dict(counts(options.only, options.calls))
+    if any({k: len(v) for k, v in found.items()} != expected for found in marks):
         print("one of the versions did not finish")
         return 2
-    calls: dict[str, list[int]] = {}
-    different: dict[str, tuple[int, int]] = {}
-    for one, other in zip(*texts, strict=True):
-        name, first, last, errors, _ = json.loads(one)
-        total = calls.setdefault(name, [0, 0])
-        total[0] += last - first
-        total[1] += errors
-        if one != other:
-            different.setdefault(name, (first, last))
-    for name, (first, last) in different.items():
-        print(first_difference(versions, name, first, last, options.seed))
-    for name, (many, errors) in calls.items():
-        print(f"{name:42s} {many:8d} calls {errors:7d} errors")
-    many, errors = (sum(total[k] for total in calls.values()) for k in (0, 1))
-    print(
-        f"{len(calls)} kinds of calls, {many} calls, {errors} of them with an error; "
-        f"{len(different)} kinds differ"
-    )
-    return int(bool(different))
+    total = [0, 0, 0, 0]
+    line = "{:34}{:>9}{:>9}{:>14}{:>15}"
+    print(line.format("", "calls", "errors", "other errors", "other results"))
+    examples = []
+    for name, old in marks[0].items():
+        pairs = list(zip(old, marks[1][name], strict=True))
+        errors = [k for k, (a, b) in enumerate(pairs) if a[0] == b[0] == "!"]
+        other_errors = [k for k in errors if pairs[k][0] != pairs[k][1]]
+        others = [k for k, (a, b) in enumerate(pairs) if a != b and "=" in a[0] + b[0]]
+        row = [len(pairs), len(errors), len(other_errors), len(others)]
+        total = [a + b for a, b in zip(total, row, strict=True)]
+        print(line.format(name, *row))
+        examples += [(name, calls[0]) for calls in (other_errors, others) if calls]
+    print(line.format("all", *total))
+    for name, call in examples:
+        print(difference(options, name, call))
+    return int(total[3] > 0)
 
 
 def main(arguments: list[str] | None = None) -> int:

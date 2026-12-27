@@ -55,8 +55,8 @@ class Comparison(unittest.TestCase):
         """Every kind of call works, and nothing depends on the process."""
         code, text = run("--old", str(ROOT / "src"), "--calls", "4")
         self.assertEqual(code, 0, text)
-        self.assertIn(f"{len(same_results.KINDS)} kinds of calls", text)
-        self.assertIn("0 kinds differ", text)
+        for name in same_results.KINDS:
+            self.assertRegex(text, rf"{name} +\d+ +\d+ +0 +0\n")
 
     def test_one_other_digit_is_found(self) -> None:
         """The report names the function and shows both numbers."""
@@ -65,10 +65,28 @@ class Comparison(unittest.TestCase):
             (Path(folder) / "sitecustomize.py").write_text(source, encoding="utf-8")
             code, text = run("--old", folder, "--only", "linalg/ma", "--calls", "40")
         self.assertEqual(code, 1, text)
-        self.assertIn("linalg/matvec, call", text)
-        self.assertNotIn("linalg/matmul, call", text)
-        self.assertIn("2 kinds of calls, 80 calls", text)
-        self.assertIn("1 kinds differ", text)
+        self.assertRegex(text, r"linalg/matvec, call \d+, line \d:\n  old .*\n  new ")
+        self.assertRegex(text, r"linalg/matvec +40 +\d+ +0 +[1-9]\d*\n")
+        self.assertRegex(text, r"linalg/matmul +40 +\d+ +0 +0\n")
+
+    def test_another_error_is_counted(self) -> None:
+        """A better message is no failure, but it is shown."""
+        with tempfile.TemporaryDirectory() as folder:
+            source = (
+                CHANGED.format(source=str(ROOT / "src"))
+                .replace(
+                    "    found = plain(matrix, vector)\n",
+                    "    try:\n        found = plain(matrix, vector)\n"
+                    "    except Exception as error:\n"
+                    "        raise ValueError('another message') from error\n",
+                )
+                .replace("len(found) == 5", "False")
+            )
+            (Path(folder) / "sitecustomize.py").write_text(source, encoding="utf-8")
+            code, text = run("--old", folder, "--only", "linalg/matv", "--calls", "60")
+        self.assertEqual(code, 0, text)
+        self.assertIn("old failed with ValueError: another message", text)
+        self.assertRegex(text, r"linalg/matvec +60 +\d+ +[1-9]\d* +0\n")
 
     def test_a_version_that_does_not_run(self) -> None:
         """A wrong path is not mistaken for a difference."""
