@@ -12603,3 +12603,21 @@ Scientific Computing* 33(3), 2011. DOI:
 Anna R. Karlin, Mark S. Manasse, Larry Rudolph, and Daniel D. Sleator. "Competitive
 snoopy caching." *Algorithmica* 3, 79-119, 1988. DOI:
 [10.1007/BF01762111](https://doi.org/10.1007/BF01762111).
+
+## REF-DINECHIN-ETAL-2013
+
+Florent de Dinechin, Christoph Lauter, Jean-Michel Muller, and Serge Torres. "On Ziv's
+Rounding Test." *ACM Transactions on Mathematical Software* 39(4), 1-19, 2013. DOI:
+[10.1145/2491491.2491495](https://doi.org/10.1145/2491491.2491495).
+
+## REF-OGITA-RUMP-OISHI-2005
+
+Takeshi Ogita, Siegfried M. Rump, and Shin'ichi Oishi. "Accurate Sum and Dot Product."
+*SIAM Journal on Scientific Computing* 26(6), 1955-1988, 2005. DOI:
+[10.1137/030601818](https://doi.org/10.1137/030601818).
+
+## REF-SHEWCHUK-1997
+
+Jonathan Richard Shewchuk. "Adaptive Precision Floating-Point Arithmetic and Fast Robust
+Geometric Predicates." *Discrete & Computational Geometry* 18(3), 305-363, 1997. DOI:
+[10.1007/PL00009321](https://doi.org/10.1007/PL00009321).

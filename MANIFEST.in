@@ -4,3 +4,5 @@ include CHANGELOG.md CITATION.cff
 # The test suite reads docs/, examples/, and benchmarks/, which are not part
 # of the distribution; the complete tree is the tagged repository.
 prune tests
+# The C files of the optional kernels (ADR-0701); setup.py builds them on request.
+graft native

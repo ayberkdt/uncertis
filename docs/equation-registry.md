@@ -15846,6 +15846,15 @@ With unit roundoff `u = 2^-53` and `gamma_k = k u / (1 - k u)`:
 - Source: [REF-HIGHAM-2002, Chapters 3, 7, 8, and 10] and
   [REF-GOLUB-VANLOAN-2013, Section 8.1].
 
+### EQ-LINALG-EXACT-001 — An inner product rounded once, and the test of its last digit
+
+Let `rd` be rounding to the nearest double, `u = 2^-53` and `S = sum_i rd(x_i y_i)`, a sum of doubles. The library returns `rd(S)`. A compiled kernel adds the products in several sums at the same time. Every addition `p + q` is split into `rd(p + q)` and its exact error `e`, so that `S = s + sum_j e_j` with the last rounded sum `s` and all `m` errors. Let `c` be the computed sum of the `e_j`, `a` the computed sum of the `|e_j|`, `r + d = s + c` exactly with `r = rd(s + c)`, and `b = 4 (m + 8) u a`. If `rd(r + rd(d + b)) = r` and `rd(r + rd(d - b)) = r`, then `rd(S) = r`. Otherwise `S` is formed without any error and rounded.
+
+- Domain: IEEE binary64, rounding to nearest, no fused operations, `|x_i|, |y_i| < 2^500`, fewer than `2^20` terms. The first three are tested when the kernels are loaded; the kernels look at the last two in every call.
+- Meaning: `rd(S)` does not depend on the order of the terms or on how they are grouped, so a kernel with eight lanes returns the bits of `math.fsum`. The test fails for sums that almost lie halfway between two doubles and for sums whose terms cancel.
+- Code: `core.kernels.kernel_report`, `core.kernels.use_kernels`; the C code is in `native/exact.h` and `native/exact.c`.
+- Source: derived here (ADR-0701). With `g = m u / (1 - m u)` and `E = sum |e_j|`: `|c - sum e_j| <= g E`, `|c| <= (1 + g) E` and `a >= (1 - g) E`. The sum `s` is a double, so `|d| <= |c|`. The rest `S - r - d` is therefore at most `g E`, and `b - u |d ± b|` is larger because `b >= 4 (m + 8) u (1 - g)(1 - 2 u) E`. So `S - r` lies between `rd(d - b)` and `rd(d + b)`, and rounding is monotone. If `b` underflows, every `e_j` is so small that all their sums are exact. The splitting is Algorithm 3.1 of [REF-OGITA-RUMP-OISHI-2005], the test has the form studied in [REF-DINECHIN-ETAL-2013], and the exact sum is the one of [REF-SHEWCHUK-1997] (none of them consulted for this record).
+
 ### EQ-INF-COUNT-001 — Poisson maximum likelihood from counts
 
 `l(lambda) = sum_i (x_i log lambda - lambda - log x_i!)`,

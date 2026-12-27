@@ -21,12 +21,14 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from itertools import repeat
 from operator import mul, truediv
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import dot_unchecked as _dot
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg.dense import (
     Matrix,
@@ -307,7 +309,7 @@ def _complete_orthonormal(
 def _one_sided_jacobi(
     columns: list[list[float]], tolerance: float, max_sweeps: int
 ) -> tuple[list[list[float]], int]:
-    """Orthogonalize the columns of a square-or-tall matrix by Jacobi rotations.
+    """Orthogonalize the columns of a square-or-tall matrix in place.
 
     Args:
         columns: The ``n`` columns (length ``m >= n``), modified in place.
@@ -328,8 +330,42 @@ def _one_sided_jacobi(
         [REF-HESTENES-1958], [REF-GOLUB-VANLOAN-2013, Sections 8.5-8.6].
 
     """
+    columns[:], v, sweeps = _rotated_columns(columns, tolerance, max_sweeps, _LATE)
+    return v, sweeps
+
+
+@_compiled("rotated_columns")
+@_equation("EQ-LINALG-SVD-001")
+@_source("REF-GOLUB-VANLOAN-2013", where="Sections 8.5-8.6", relation="background")
+@_source("REF-HESTENES-1958", where=None, relation="background")
+def _rotated_columns(
+    columns: list[list[float]], tolerance: float, max_sweeps: int, late: int
+) -> tuple[list[list[float]], list[list[float]], int]:
+    """Orthogonalize the columns of a square-or-tall matrix by Jacobi rotations.
+
+    Args:
+        columns: The ``n`` columns (length ``m >= n``); they are not changed.
+        tolerance: Relative orthogonality tolerance.
+        max_sweeps: Maximum number of cyclic sweeps.
+        late: Sweep from which on the error of every column is followed.
+
+    Returns:
+        The rotated columns, the accumulated rotation matrix ``V`` as a list of its
+        columns, and the number of sweeps performed.
+
+    Raises:
+        ValueError: If the sweeps do not converge.
+
+    Equation:
+        [EQ-LINALG-SVD-001].
+
+    References:
+        [REF-HESTENES-1958], [REF-GOLUB-VANLOAN-2013, Sections 8.5-8.6].
+
+    """
     # Every column has the same length (built so by ``_tall_svd``), so the
     # rotations below zip without the ``strict`` length check.
+    columns = list(columns)
     size = len(columns)
     v = [[1.0 if i == j else 0.0 for i in range(size)] for j in range(size)]
     fsum = math.fsum
@@ -340,7 +376,7 @@ def _one_sided_jacobi(
     doubts: list[float] = []
     for sweep in range(1, max_sweeps + 1):
         rotated = False
-        if sweep == _LATE:
+        if sweep == late:
             doubts = [_MACHINE_EPSILON * math.sqrt(norm) for norm in norms]
         for p in range(size - 1):
             for q in range(p + 1, size):
@@ -373,7 +409,7 @@ def _one_sided_jacobi(
                         if norms[k] <= doubts[k] ** 2:
                             columns[k], norms[k] = [0.0] * len(columns[k]), 0.0
         if not rotated:
-            return v, sweep
+            return columns, v, sweep
     raise ValueError("one-sided Jacobi SVD did not converge")
 
 
@@ -405,9 +441,9 @@ def _tall_svd(
     if rows > size:
         factorization = householder_qr(matrix)
         q = factorization.q
-        work = [[factorization.r[i][j] for i in range(size)] for j in range(size)]
+        work = [list(column) for column in zip(*factorization.r, strict=True)]
     else:
-        work = [[matrix[i][j] for i in range(rows)] for j in range(size)]
+        work = [list(column) for column in zip(*matrix, strict=True)]
     v_columns, sweeps = _one_sided_jacobi(work, tolerance, max_sweeps)
     values = [math.sqrt(_dot(column, column)) for column in work]
     order = sorted(range(size), key=lambda j: -values[j])
@@ -424,8 +460,8 @@ def _tall_svd(
         u_columns = [[_dot(q[i], column) for i in range(rows)] for column in work]
     else:
         u_columns = work
-    u = tuple(tuple(u_columns[j][i] for j in range(size)) for i in range(rows))
-    v = tuple(tuple(v_columns[j][i] for j in range(size)) for i in range(size))
+    u = tuple(zip(*u_columns, strict=True))
+    v = tuple(zip(*v_columns, strict=True))
     return SingularValueDecomposition(
         u=u, singular_values=tuple(values), v=v, sweeps=sweeps
     )
@@ -504,7 +540,7 @@ def singular_value_decomposition(
     exponent = _scale_exponent(checked)
     if exponent:
         checked = tuple(
-            tuple(math.ldexp(value, -exponent) for value in row) for row in checked
+            tuple(map(math.ldexp, row, repeat(-exponent))) for row in checked
         )
     rows, columns = len(checked), len(checked[0])
     if rows >= columns:

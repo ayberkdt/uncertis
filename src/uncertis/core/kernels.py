@@ -1,0 +1,376 @@
+"""Compiled kernels behind some functions of the library, with the same bits (ADR-0701).
+
+Uncertis is written in Python and needs nothing else. An installation can add one
+compiled module (``uncertis.core._compiled``, sources in ``native/``) that performs
+the inner loops of the linear algebra, of recorded programs, of Taylor series and of
+interval arithmetic. Nothing has to be called differently: a function with a kernel
+asks the kernel first.
+
+The Python function stays the definition. A kernel returns exactly what the function
+would return, bit for bit, or it steps aside and the function runs with the same
+arguments. It steps aside for infinite and missing numbers, numbers near the end of the
+range, wrong shapes and everything that raises an error.
+
+How that is made sure:
+
+- Inner products are rounded once, like :func:`math.fsum`. Such a sum does not depend
+  on the order of its terms, so a kernel may add them in several lanes
+  [EQ-LINALG-EXACT-001].
+- When the module is loaded it tests the arithmetic of the machine and compares its
+  mathematical functions with those of :mod:`math`. What differs is not used.
+- In the mode ``"check"`` every result of a kernel is compared with the Python
+  function. A difference raises :class:`KernelMismatchError`.
+
+Main entry points:
+    ``kernel_report``: whether kernels are used, why not, and how often each one was.
+    ``use_kernels``: a context in which kernels are on, off or checked.
+
+The environment variable ``UNCERTIS_KERNELS`` sets the mode at the start: ``on`` (the
+default), ``off`` or ``check``.
+
+Assumptions:
+    One mode holds for the whole process, not for a thread.
+
+Common pitfalls:
+    - ``check`` runs every function twice. It is meant for tests.
+
+Experimental (unreleased; ADR-0701).
+
+References:
+    [EQ-LINALG-EXACT-001], [REF-OGITA-RUMP-OISHI-2005], [REF-SHEWCHUK-1997].
+
+"""
+
+from __future__ import annotations
+
+import functools
+import importlib
+import math
+import os
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from operator import mul
+from typing import Any, Final, TypeVar, cast
+
+from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import source as _source
+
+__all__ = [
+    "KernelMismatchError",
+    "KernelReport",
+    "kernel_report",
+    "use_kernels",
+]
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+#: Environment variable with the mode at the start.
+VARIABLE: Final = "UNCERTIS_KERNELS"
+_MODES: Final = {"off": 0, "on": 1, "check": 2}
+#: Kernels that form lengths as ``math.hypot`` does.
+_WITH_LENGTHS: Final = frozenset({"norm", "rotated_columns", "reflected_columns"})
+
+
+class KernelMismatchError(RuntimeError):
+    """A kernel returned other bits than the Python function it stands in for.
+
+    References:
+        [EQ-LINALG-EXACT-001].
+
+    """
+
+
+class _Layer:
+    """The compiled module, if there is one, and what is known about it.
+
+    References:
+        [EQ-LINALG-EXACT-001].
+
+    """
+
+    __slots__ = ("different", "excluded", "mode", "module", "reason")
+
+    @_equation("EQ-LINALG-EXACT-001")
+    def __init__(self) -> None:
+        """Load and test the module.
+
+        Raises:
+            ValueError: If the environment variable names no mode.
+
+        References:
+            [EQ-LINALG-EXACT-001]. Its assumptions are tested.
+
+        """
+        self.module: Any = None
+        self.reason = ""
+        #: Kernels that are not used, and functions that the programs do not use.
+        self.excluded: frozenset[str] = frozenset()
+        self.different: frozenset[str] = frozenset()
+        self.mode = os.environ.get(VARIABLE, "on")
+        if self.mode not in _MODES:
+            raise ValueError(
+                f"{VARIABLE} must be one of {', '.join(_MODES)}, got {self.mode!r}"
+            )
+        try:
+            module = importlib.import_module("uncertis.core._compiled")
+        except ImportError as error:
+            self.reason = str(error)
+            return
+        self.reason = _unfit(module)
+        if self.reason:
+            return
+        module.set_mode(_MODES[self.mode])
+        module.set_error(KernelMismatchError)
+        self.different = _other_functions(module)
+        if not _same_lengths(module):
+            self.excluded |= _WITH_LENGTHS
+        if not _same_sums(module):
+            self.excluded |= {"series"}
+        self.module = module
+
+
+@_equation("EQ-LINALG-EXACT-001")
+def _unfit(module: Any) -> str:
+    """Return why the kernels cannot be used on this machine, or an empty text.
+
+    The sums below contain a tie, a cancellation to the last digit and numbers below the
+    normal range.
+
+    References:
+        [EQ-LINALG-EXACT-001]. Its assumptions are tested.
+
+    """
+    broken = module.arithmetic()
+    if broken is not None:
+        return str(broken)
+    vectors = (
+        ([1.0, 2.0**-53, 2.0**-106], [1.0, 1.0, 1.0]),
+        ([1.0, 2.0**-53, -(2.0**-106)], [1.0, 1.0, 1.0]),
+        ([1e16, 1.0, -1e16, 0.1], [1.0, 1.0, 1.0, 3.0]),
+        ([2.0**-600, 3.0, -3.0], [2.0**-460, 1.0, 1.0]),
+        ([0.1 * k for k in range(40)], [1.0 / (k + 3) for k in range(40)]),
+    )
+    for x, y in vectors:
+        for way in (0, 1):
+            if module.sum_products(x, y, way)[0] != math.fsum(map(mul, x, y)):
+                return "an inner product differs from math.fsum"
+    return ""
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _other_functions(module: Any) -> frozenset[str]:
+    """Return the functions whose values differ from those of ``math``.
+
+    Both come from the mathematical library of the system, unless Python was built with
+    another one. A sample of values cannot prove that they agree, but two libraries
+    differ in the last bit at many places.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    found = set()
+    for index, name in enumerate(module.FUNCTIONS):
+        function = getattr(math, name)
+        for k in range(1, 40):
+            x = 0.0247 * k if name in ("asin", "acos") else 0.173 * k
+            if module.function_value(index, x) != function(x):
+                found.add(name)
+                break
+    return frozenset(found)
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _same_lengths(module: Any) -> bool:
+    """Return whether lengths of vectors agree with ``math.hypot``.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    for k in range(60):
+        size = 10.0 ** (k % 5)
+        x = tuple(math.sin(1.0 + 7 * k + 3 * j) * size for j in range(2 + k % 7))
+        if module.attempt("norm", x) != math.hypot(*x):
+            return False
+    return True
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _same_sums(module: Any) -> bool:
+    """Return whether sums of floats agree with the built-in ``sum``.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    for k in range(40):
+        x = [math.sin(1.0 + k + 5 * j) for j in range(1 + k % 23)]
+        y = [math.cos(2.0 + k * j) * 10.0 ** (j % 9) for j in range(1 + k % 23)]
+        if module.sum_reversed(x, y) != sum(map(mul, x, reversed(y))):
+            return False
+    return True
+
+
+_layer: Final = _Layer()
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def compiled(name: str) -> Callable[[F], F]:
+    """Return a decorator that puts a kernel in front of a function.
+
+    Without the compiled module, or if the kernel is not used on this machine, the
+    function itself is returned.
+
+    Args:
+        name: Name of the kernel.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def put_in_front(function: F) -> F:
+        """Return the callable that asks the kernel first.
+
+        References:
+            [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+        """
+        if _layer.module is None or name in _layer.excluded:
+            return function
+        wrapped = _layer.module.wrap(name, function)
+        return cast(F, functools.update_wrapper(wrapped, function))
+
+    return put_in_front
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def compiled_module(part: str) -> Any | None:
+    """Return the compiled module if one of its parts is used on this machine.
+
+    Args:
+        part: ``"program"``, ``"series"``, ``"intervals"`` or ``"boxes"``.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    return None if part in _layer.excluded else _layer.module
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def compiled_function(name: str) -> int | None:
+    """Return the number of a mathematical function whose values are those of ``math``.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    if _layer.module is None or name in _layer.different:
+        return None
+    names: tuple[str, ...] = _layer.module.FUNCTIONS
+    return names.index(name) if name in names else None
+
+
+@dataclass(frozen=True, slots=True)
+class KernelReport:
+    """Whether compiled kernels are used, and how often.
+
+    Attributes:
+        state: ``"absent"`` (not installed), ``"refused"`` (the machine does not fit),
+            ``"on"``, ``"off"`` or ``"check"``.
+        reason: Why the kernels are absent or refused; otherwise empty.
+        compiler: Compiler of the module, or an empty text.
+        lanes: Numbers that are added at the same time.
+        excluded: Kernels and mathematical functions that differ on this machine from
+            Python and are therefore not used.
+        calls: For every function with a kernel, for recorded programs (``"program"``,
+            on intervals ``"boxes"``) and for Taylor series (``"series"``): how many
+            calls the kernel answered and how many it passed on.
+
+    References:
+        [EQ-LINALG-EXACT-001].
+
+    """
+
+    state: str
+    reason: str
+    compiler: str
+    lanes: int
+    excluded: tuple[str, ...]
+    calls: Mapping[str, tuple[int, int]]
+
+
+@_equation("EQ-LINALG-EXACT-001")
+def kernel_report() -> KernelReport:
+    """Return whether compiled kernels are used, why not, and how often.
+
+    References:
+        [EQ-LINALG-EXACT-001]. No equation is evaluated.
+
+    """
+    module = _layer.module
+    if module is None:
+        absent = "No module named" in _layer.reason or "cannot import" in _layer.reason
+        return KernelReport(
+            "absent" if absent else "refused", _layer.reason, "", 1, (), {}
+        )
+    calls = {
+        f"{w.__module__}.{w.__qualname__}": (w.taken, w.declined)
+        for w in module.wrappers
+        if hasattr(w, "__qualname__")
+    }
+    calls.update(module.program_calls())
+    return KernelReport(
+        state=_layer.mode,
+        reason="",
+        compiler=module.COMPILER,
+        lanes=module.LANES,
+        excluded=tuple(sorted(_layer.excluded | _layer.different)),
+        calls=calls,
+    )
+
+
+@contextmanager
+@_equation("EQ-LINALG-EXACT-001")
+def use_kernels(mode: str) -> Iterator[None]:
+    """Use kernels, do without them, or check them, inside a ``with`` block.
+
+    The mode holds for all threads. Without the compiled module the block has no effect.
+
+    Args:
+        mode: ``"on"``, ``"off"`` or ``"check"``.
+
+    Raises:
+        ValueError: If the mode is none of these.
+        KernelMismatchError: Inside the block, if a kernel in the mode ``"check"``
+            returns other bits than the Python function.
+
+    References:
+        [EQ-LINALG-EXACT-001]. No equation is evaluated.
+
+    """
+    if mode not in _MODES:
+        raise ValueError(f"mode must be one of {', '.join(_MODES)}, got {mode!r}")
+    before = _layer.mode
+    _set(mode)
+    try:
+        yield
+    finally:
+        _set(before)
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def _set(mode: str) -> None:
+    """Set the mode of the process.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    _layer.mode = mode
+    if _layer.module is not None:
+        _layer.module.set_mode(_MODES[mode])

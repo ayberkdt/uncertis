@@ -122,6 +122,15 @@ python -m pip install "uncertis[visualization] @ git+https://github.com/ayberkdt
 | `compare` | NumPy, SciPy | the tests that compare the sparse solvers and other results with SciPy; the library itself imports SciPy only in its optional conversion and comparison functions for sparse matrices |
 | `dev` | pytest, ruff, mypy, mpmath | the checks CI runs; mpmath is used only by tests that compare against arbitrary-precision references, which are skipped when it is absent |
 
+With a C compiler the inner loops of the linear algebra, of recorded programs, of Taylor
+series and of interval arithmetic can be built as compiled kernels. They return the same
+numbers in every bit and are 4 to 100 times as fast
+([how it works](https://github.com/ayberkdt/uncertis/blob/main/native/README.md)):
+
+```bash
+UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayberkdt/uncertis.git"
+```
+
 To work on the library itself:
 
 ```bash
@@ -141,7 +150,7 @@ a new public function needs a docstring, an equation record, and a citation.
 | Check | Scale | Enforced by |
 |---|---|---|
 | Tests | 22,600+ test cases, run in CI on Python 3.11 to 3.13 with lint and strict type checks | [`tests/`](https://github.com/ayberkdt/uncertis/tree/main/tests), [CI workflow](https://github.com/ayberkdt/uncertis/blob/main/.github/workflows/ci.yml) |
-| Equations | 4,006 entries in the [equation registry](https://github.com/ayberkdt/uncertis/blob/main/docs/equation-registry.md), each with symbols, assumptions, and a code location | every docstring cites an `EQ-` or `REF-` key that must exist |
+| Equations | 4,007 entries in the [equation registry](https://github.com/ayberkdt/uncertis/blob/main/docs/equation-registry.md), each with symbols, assumptions, and a code location | every docstring cites an `EQ-` or `REF-` key that must exist |
 | Sources | 1,500+ primary sources in the [bibliography](https://github.com/ayberkdt/uncertis/blob/main/docs/references.md), each cited at least once | no unused or unknown reference key |
 | Method contracts | 3,955 [YKN contracts](https://github.com/ayberkdt/uncertis/blob/main/science/ykn/README.md#method-contracts) stating what a method computes, the input checks it makes and the test assertions that support each claim; 7 reviewed by hand, 3,948 drafted and reviewed by models | [`tests/test_ykn_contracts.py`](https://github.com/ayberkdt/uncertis/blob/main/tests/test_ykn_contracts.py) keeps every quoted source and test line in step with the code |
 | Decisions | 540+ decision records in [`docs/adr/`](https://github.com/ayberkdt/uncertis/tree/main/docs/adr), each with its verification evidence | [contribution contract](https://github.com/ayberkdt/uncertis/blob/main/CONTRIBUTING.md) |

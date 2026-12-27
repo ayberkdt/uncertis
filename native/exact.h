@@ -1,0 +1,115 @@
+/* The sum of the rounded products x[i] * y[i], rounded once.
+ *
+ * This is the number that math.fsum(map(operator.mul, x, y)) returns: every product is
+ * rounded to a double, the sum of these doubles is formed exactly and rounded to the
+ * nearest double, ties to even. The order of the terms has no influence on it, so the
+ * terms may be added in several lanes at once.
+ *
+ * Method. A lane adds its terms with TwoSum, which returns the rounded sum s and the
+ * exact error e of every addition (Knuth; Ogita, Rump and Oishi 2005, Algorithm 3.1).
+ * The errors are added in plain arithmetic to c and their sizes to a. Then
+ *
+ *     exact sum = s + (sum of all e),    |c - sum of all e| <= (m - 1) u a / (1 - m u)
+ *
+ * for m errors, with u = 2^-53. Let r + d = s + c be the exact split of s + c into a
+ * double and a rest. The exact sum lies between r + d - b and r + d + b, where b is
+ * the bound above with a factor that covers the rounding of all these steps. Rounding
+ * is monotone. So if both ends round to r, the exact sum rounds to r, which is the test
+ * in settled(). It is the test of Ziv in the form of de Dinechin et al. (2013).
+ * EQ-LINALG-EXACT-001 has the proof with all constants; formal/ checks its core in Lean.
+ *
+ * The test fails for sums that lie almost exactly between two doubles, and for sums
+ * whose terms cancel to the last digits. exact_sum() then forms the sum without any
+ * error, by the algorithm of Shewchuk (1997) that math.fsum itself uses.
+ *
+ * Assumptions: IEEE binary64, rounding to nearest, no contraction of a * b + c into one
+ * operation, no excess precision. The build refuses the last one, the module tests the
+ * others when it is loaded. All |x|, |y| are below 2^500 and there are fewer than 2^20
+ * terms, so nothing overflows; products that underflow round as they do in Python, and
+ * additions are exact there.
+ */
+#ifndef UNCERTIS_EXACT_H
+#define UNCERTIS_EXACT_H
+
+#include <float.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0
+#error "the kernels need expressions of doubles to be evaluated as doubles"
+#endif
+#if DBL_MANT_DIG != 53 || DBL_MAX_EXP != 1024
+#error "the kernels need IEEE binary64"
+#endif
+
+#define MOST_TERMS ((ptrdiff_t)1 << 20)
+
+/* s, e = the rounded sum of s and p, and its error */
+#define TWO_SUM(s, p, e)                                                         \
+    do {                                                                               \
+        const double t_ = (s) + (p);                                                     \
+        const double z_ = t_ - (s);                                                      \
+        (e) = ((s) - (t_ - z_)) + ((p) - z_);                                          \
+        (s) = t_;                                                                      \
+    } while (0)
+
+/* Sums that run side by side. The loops over them are written so that a compiler can use
+ * the vector instructions of the processor; nothing else depends on that. */
+#define LANES 8
+
+/* Functions with long loops exist twice on x86-64 with the C library of GNU: once for
+ * every processor and once for those with AVX2. The system chooses at the first call. The
+ * bits do not depend on the choice. */
+#if defined(__x86_64__) && defined(__linux__) && defined(__GLIBC__) &&                      \
+    !defined(__AVX2__) && !defined(UNCERTIS_ONE_VERSION) && defined(__GNUC__) &&           \
+    (!defined(__clang__) || __clang_major__ >= 14)
+#define FOR_THIS_PROCESSOR __attribute__((target_clones("avx2", "default")))
+#else
+#define FOR_THIS_PROCESSOR
+#endif
+
+/* Decide whether s + c is certain to round to the same double as the exact sum. */
+static inline int settled(double s, double c, double a, double errors, double *value)
+{
+    const double r = s + c;
+    const double z = r - s;
+    const double d = (s - (r - z)) + (c - z);
+    const double b = (errors + 8.0) * (2.0 * DBL_EPSILON) * a;
+    *value = r;
+    return (r + (d + b) == r) & (r + (d - b) == r);
+}
+
+/* The exact sum of x[i * step] * y[i], rounded once; 0 if there is no memory. */
+int exact_sum(const double *x, ptrdiff_t step, const double *y, ptrdiff_t n, double *value);
+
+/* The sum s of n products, the sum c of the errors of the additions and the sum a of
+ * their sizes. */
+typedef struct {
+    double s, c, a;
+} Parts;
+
+Parts long_sum(const double *x, const double *y, ptrdiff_t n);
+
+/* The sum of x[i] * y[i], rounded once; 0 if there is no memory. */
+static inline int dot_rounded_once(const double *x, const double *y, ptrdiff_t n,
+                                   double *value)
+{
+    Parts sum = {0.0, 0.0, 0.0};
+    if (n >= 2 * LANES)
+        sum = long_sum(x, y, n);
+    else
+        for (ptrdiff_t k = 0; k < n; k++) {
+            const double p = x[k] * y[k];
+            double error;
+            TWO_SUM(sum.s, p, error);
+            sum.c += error;
+            sum.a += fabs(error);
+        }
+    if (settled(sum.s, sum.c, sum.a, (double)n + 2 * LANES, value))
+        return 1;
+    return exact_sum(x, 1, y, n, value);
+}
+
+#endif

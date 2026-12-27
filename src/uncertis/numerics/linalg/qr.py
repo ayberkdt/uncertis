@@ -18,6 +18,7 @@ from operator import mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.linalg.dense import (
     Matrix,
     Vector,
@@ -199,6 +200,73 @@ class HouseholderQR:
         return tuple(math.fsum(map(mul, row, row)) for row in self.q)
 
 
+@_compiled("reflected_columns")
+@_equation("EQ-LINALG-009")
+@_source("REF-GOLUB-VANLOAN-2013", where="Sections 5.1-5.2", relation="background")
+def _reflected_columns(matrix: Matrix) -> tuple[Matrix, Matrix, Vector]:
+    """Return ``Q``, ``R`` and the lengths of the columns of a finite matrix.
+
+    Args:
+        matrix: Rectangular matrix with at least as many rows as columns.
+
+    Equation:
+        [EQ-LINALG-009].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Sections 5.1-5.2].
+
+    """
+    rows, columns = len(matrix), len(matrix[0])
+    work = [list(column) for column in zip(*matrix, strict=True)]
+    column_norms = tuple(math.hypot(*column) for column in work)
+    reflectors: list[list[float]] = []
+    for k in range(columns):
+        segment = work[k][k:]
+        length = math.hypot(*segment)
+        if length == 0.0:
+            reflectors.append([0.0] * (rows - k))
+            continue
+        alpha = -length if segment[0] >= 0.0 else length
+        vector = list(segment)
+        vector[0] -= alpha
+        vector_norm = math.hypot(*vector)
+        if vector_norm == 0.0:
+            reflectors.append([0.0] * (rows - k))
+            continue
+        vector = [value / vector_norm for value in vector]
+        reflectors.append(vector)
+        for j in range(k, columns):
+            column = work[j]
+            tail = column[k:]
+            projection = 2.0 * math.fsum(map(mul, vector, tail))
+            if projection != 0.0:
+                column[k:] = [
+                    c - projection * v for c, v in zip(tail, vector, strict=True)
+                ]
+    upper = tuple(
+        tuple(work[j][i] if j >= i else 0.0 for j in range(columns))
+        for i in range(columns)
+    )
+    finite_reflectors = all(all(map(math.isfinite, v)) for v in reflectors)
+    q_columns: list[list[float]] = []
+    for j in range(columns):
+        column = [1.0 if i == j else 0.0 for i in range(rows)]
+        # Reflectors ``k > j`` act on the all-zero tail ``column[k:]`` and
+        # leave it unchanged (their projection is exactly zero), so they are
+        # skipped; this is the structure of ``H_0 ... H_(p-1) e_j``.
+        for k in range(j if finite_reflectors else columns - 1, -1, -1):
+            vector = reflectors[k]
+            tail = column[k:]
+            projection = 2.0 * math.fsum(map(mul, vector, tail))
+            if projection != 0.0:
+                column[k:] = [
+                    c - projection * v for c, v in zip(tail, vector, strict=True)
+                ]
+        q_columns.append(column)
+    q = tuple(tuple(q_columns[j][i] for j in range(columns)) for i in range(rows))
+    return q, upper, column_norms
+
+
 @_equation("EQ-LINALG-009")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -247,53 +315,7 @@ def householder_qr(
         raise ValueError("householder_qr needs at least as many rows as columns")
     if not 0.0 < rank_tolerance < 1.0:
         raise ValueError("rank_tolerance must lie strictly between zero and one")
-    work = [list(column) for column in zip(*checked, strict=True)]
-    column_norms = tuple(math.hypot(*column) for column in work)
-    reflectors: list[list[float]] = []
-    for k in range(columns):
-        segment = work[k][k:]
-        length = math.hypot(*segment)
-        if length == 0.0:
-            reflectors.append([0.0] * (rows - k))
-            continue
-        alpha = -length if segment[0] >= 0.0 else length
-        vector = list(segment)
-        vector[0] -= alpha
-        vector_norm = math.hypot(*vector)
-        if vector_norm == 0.0:
-            reflectors.append([0.0] * (rows - k))
-            continue
-        vector = [value / vector_norm for value in vector]
-        reflectors.append(vector)
-        for j in range(k, columns):
-            column = work[j]
-            tail = column[k:]
-            projection = 2.0 * math.fsum(map(mul, vector, tail))
-            if projection != 0.0:
-                column[k:] = [
-                    c - projection * v for c, v in zip(tail, vector, strict=True)
-                ]
-    upper = tuple(
-        tuple(work[j][i] if j >= i else 0.0 for j in range(columns))
-        for i in range(columns)
-    )
-    finite_reflectors = all(all(map(math.isfinite, v)) for v in reflectors)
-    q_columns: list[list[float]] = []
-    for j in range(columns):
-        column = [1.0 if i == j else 0.0 for i in range(rows)]
-        # Reflectors ``k > j`` act on the all-zero tail ``column[k:]`` and
-        # leave it unchanged (their projection is exactly zero), so they are
-        # skipped; this is the structure of ``H_0 ... H_(p-1) e_j``.
-        for k in range(j if finite_reflectors else columns - 1, -1, -1):
-            vector = reflectors[k]
-            tail = column[k:]
-            projection = 2.0 * math.fsum(map(mul, vector, tail))
-            if projection != 0.0:
-                column[k:] = [
-                    c - projection * v for c, v in zip(tail, vector, strict=True)
-                ]
-        q_columns.append(column)
-    q = tuple(tuple(q_columns[j][i] for j in range(columns)) for i in range(rows))
+    q, upper, column_norms = _reflected_columns(checked)
     deficient = tuple(
         j
         for j in range(columns)

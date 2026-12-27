@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence, Sized
 from dataclasses import dataclass
+from itertools import chain, repeat
 from operator import mul
 from typing import Any
 
@@ -17,6 +18,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number, non_negative_real
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import require_finite_real
 
 Vector = tuple[float, ...]
@@ -25,6 +27,7 @@ Matrix = tuple[tuple[float, ...], ...]
 _FLOAT = frozenset({float})
 
 
+@_compiled("as_vector")
 @_source(
     "REF-UNCERTIS-VALIDATION",
     where="docs/references.md#ref-uncertis-validation",
@@ -61,6 +64,7 @@ def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
     )
 
 
+@_compiled("as_matrix")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Chapter 1",
@@ -113,6 +117,7 @@ def as_matrix(
     return rows
 
 
+@_compiled("symmetrize")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 4.2, p. 159",
@@ -225,6 +230,7 @@ def transpose(matrix: Matrix) -> Matrix:
     return tuple(zip(*matrix, strict=True))
 
 
+@_compiled("dot")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 1.1.1, Algorithm 1.1.1",
@@ -333,6 +339,7 @@ def norm(vector: Vector) -> float:
     return math.hypot(*vector)
 
 
+@_compiled("matvec")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 1.1, Algorithms 1.1.3-1.1.4",
@@ -372,6 +379,7 @@ def matvec(matrix: Matrix, vector: Vector) -> Vector:
     return tuple(dot(row, vector) for row in matrix)
 
 
+@_compiled("matmul")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 1.1, pp. 2-13",
@@ -511,6 +519,7 @@ def scale_matrix(matrix: Matrix, factor: float) -> Matrix:
     return tuple(tuple(factor * value for value in row) for row in matrix)
 
 
+@_compiled("sandwich")
 @_equation("EQ-LINALG-007")
 @_source("REF-BISHOP-2006", where="Section 3.3", relation="background")
 @_source(
@@ -811,6 +820,7 @@ def _require_vector_length(vector: Sized, size: int, name: str) -> None:
         raise ValueError(f"{name} must have length {size}")
 
 
+@_compiled("cholesky")
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-FACT-002")
 @_source(
@@ -1044,6 +1054,7 @@ def _product_sum_at_the_range_edge(
     return dot(tuple(finite_coefficients), tuple(finite_values))
 
 
+@_compiled("solve_lower")
 @_equation("EQ-LINALG-002")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -1100,6 +1111,7 @@ def solve_lower(lower: Matrix, right_hand_side: Vector) -> Vector:
     return tuple(solution)
 
 
+@_compiled("solve_upper")
 @_equation("EQ-LINALG-003")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -1159,6 +1171,7 @@ def solve_upper(upper: Matrix, right_hand_side: Vector) -> Vector:
     return tuple(reversed(found))
 
 
+@_compiled("cholesky_solve")
 @_equation("EQ-LINALG-002")
 @_equation("EQ-LINALG-003")
 @_source(
@@ -1240,6 +1253,7 @@ def solve_spd(
     )
 
 
+@_compiled("inverse_spd")
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-002")
 @_equation("EQ-LINALG-003")
@@ -1277,6 +1291,7 @@ def inverse_spd(matrix: Matrix) -> Matrix:
     return _inverse_from_cholesky(cholesky(matrix))
 
 
+@_compiled("inverse_from_cholesky")
 @_equation("EQ-LINALG-002")
 @_equation("EQ-LINALG-003")
 @_equation("EQ-LINALG-011")
@@ -1511,6 +1526,7 @@ def lu_solve_probability_scale(matrix: Matrix, right_hand_side: Vector) -> Vecto
     return _lu_solve_with_floor(matrix, right_hand_side, 1.0)
 
 
+@_compiled("lu_solve")
 @_equation("EQ-LINALG-004")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.4", relation="background")
 def _lu_solve_with_floor(
@@ -1564,6 +1580,7 @@ def _lu_solve_with_floor(
     return solve_upper(upper, tuple(row[size] for row in work))
 
 
+@_compiled("lu_diagonal")
 @_equation("EQ-LINALG-004")
 @_equation("EQ-LINALG-008")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.4", relation="background")
@@ -1718,10 +1735,11 @@ def _scale_exponent(matrix: Matrix) -> int:
         [REF-GOLUB-VANLOAN-2013, Section 8.6]. No equation is evaluated.
 
     """
-    largest = max(abs(value) for row in matrix for value in row)
+    largest = max(map(abs, chain.from_iterable(matrix)))
     return math.frexp(largest)[1] if largest > 0.0 else 0
 
 
+@_compiled("symmetric_eigen")
 @_equation("EQ-LINALG-005")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -1776,7 +1794,7 @@ def symmetric_eigen(
     if not all(math.isfinite(value) for row in matrix for value in row):
         raise ValueError("matrix must be finite")
     exponent = _scale_exponent(matrix) if size else 0
-    a = [[math.ldexp(value, -exponent) for value in row] for row in matrix]
+    a = [list(map(math.ldexp, row, repeat(-exponent))) for row in matrix]
     v = [[1.0 if i == j else 0.0 for j in range(size)] for i in range(size)]
     scale = math.sqrt(math.fsum(value * value for row in a for value in row))
     for _ in range(max_sweeps):
@@ -1821,6 +1839,7 @@ def symmetric_eigen(
     return values, vectors
 
 
+@_compiled("quadratic_form")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 4.2, p. 159; Section 1.1, Algorithms 1.1.1 and 1.1.3",

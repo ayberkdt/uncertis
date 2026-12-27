@@ -1,0 +1,1045 @@
+/* Dense linear algebra with the bits of uncertis.numerics.linalg.
+ *
+ * Every routine follows its Python counterpart operation by operation. Two things differ:
+ * inner products are added in another order, which cannot be seen because they are rounded
+ * once (exact.h), and triangular systems with a unit vector skip the terms that are zero.
+ * Wherever Python would raise an error, or a number leaves the range in which exact.h is
+ * valid, the routine returns 0 and the Python function decides what happens. */
+#include "exact.h"
+#include "kernels.h"
+
+/* Work of this size is done without the lock of the interpreter. */
+#define LONG_WORK 200000.0
+
+#define UNLOCKED_IF(large, statement)                                                  \
+    do {                                                                               \
+        if (large) {                                                                   \
+            Py_BEGIN_ALLOW_THREADS statement;                                          \
+            Py_END_ALLOW_THREADS                                                       \
+        } else                                                                         \
+            statement;                                                                 \
+    } while (0)
+
+/* -- Products ------------------------------------------------------------------- */
+
+/* Columns that are multiplied together. */
+#define WIDE 8
+
+/* out = a b for a (rows x inner) and b (inner x columns); 0 if there is no memory.
+ *
+ * The sizes of the errors are not added up here. Every partial sum of row i and column j
+ * is at most R C with R = sum of |a_ik| over k and C = max of |b_kj| over k, up to
+ * rounding, so the errors together are at most n u R C. ``settled`` gets twice that. */
+FOR_THIS_PROCESSOR
+static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
+                    const double *restrict b, Py_ssize_t columns, double *restrict out)
+{
+    double *packed = malloc(sizeof(double) * (WIDE * (size_t)inner + (size_t)rows));
+    if (packed == NULL)
+        return 0;
+    double *weight = packed + WIDE * inner;
+    int fine = 1;
+    for (Py_ssize_t i = 0; i < rows; i++) {
+        double total = 0.0;
+        for (Py_ssize_t k = 0; k < inner; k++)
+            total += fabs(a[i * inner + k]);
+        weight[i] = total * (double)inner * DBL_EPSILON;
+    }
+    for (Py_ssize_t first = 0; fine && first < columns; first += WIDE) {
+        const Py_ssize_t width = columns - first < WIDE ? columns - first : WIDE;
+        double largest[WIDE] = {0.0};
+        /* The columns first, first + 1, ... side by side; missing ones are zero. */
+        for (Py_ssize_t k = 0; k < inner; k++) {
+            double *line = packed + k * WIDE;
+            for (Py_ssize_t j = 0; j < WIDE; j++) {
+                line[j] = j < width ? b[k * columns + first + j] : 0.0;
+                if (fabs(line[j]) > largest[j])
+                    largest[j] = fabs(line[j]);
+            }
+        }
+        for (Py_ssize_t i = 0; fine && i < rows; i++) {
+            const double *row = a + i * inner;
+            double s[WIDE], c[WIDE];
+            for (int j = 0; j < WIDE; j++)
+                s[j] = c[j] = 0.0;
+            for (Py_ssize_t k = 0; k < inner; k++)
+                for (int j = 0; j < WIDE; j++) {
+                    const double p = row[k] * packed[k * WIDE + j];
+                    double error;
+                    TWO_SUM(s[j], p, error);
+                    c[j] += error;
+                }
+            double *target = out + i * columns + first;
+            for (Py_ssize_t j = 0; j < width; j++)
+                if (!settled(s[j], c[j], weight[i] * largest[j], (double)inner, target + j) &&
+                    !exact_sum(packed + j, WIDE, row, inner, target + j))
+                    fine = 0;
+        }
+    }
+    free(packed);
+    return fine;
+}
+
+static void transpose_into(const double *restrict a, Py_ssize_t rows, Py_ssize_t columns,
+                           double *restrict out)
+{
+    for (Py_ssize_t i = 0; i < rows; i++)
+        for (Py_ssize_t j = 0; j < columns; j++)
+            out[j * rows + i] = a[i * columns + j];
+}
+
+/* -- Triangular systems ----------------------------------------------------------- */
+
+/* L x = b, with L and x from the row ``first`` on, where b has its first entry. */
+FOR_THIS_PROCESSOR
+static int forward(const double *lower, Py_ssize_t size, Py_ssize_t first, const double *b,
+                   double *x)
+{
+    for (Py_ssize_t i = first; i < size; i++) {
+        const double *row = lower + i * size;
+        double total;
+        if (row[i] == 0.0 || !dot_rounded_once(row + first, x + first, i - first, &total))
+            return 0;
+        x[i] = (b[i] - total) / row[i];
+        if (!moderate(x[i]))
+            return 0;
+    }
+    return 1;
+}
+
+FOR_THIS_PROCESSOR
+static int backward(const double *upper, Py_ssize_t size, const double *b, double *x)
+{
+    for (Py_ssize_t i = size - 1; i >= 0; i--) {
+        const double *row = upper + i * size;
+        double total;
+        if (row[i] == 0.0 ||
+            !dot_rounded_once(row + i + 1, x + i + 1, size - i - 1, &total))
+            return 0;
+        x[i] = (b[i] - total) / row[i];
+        if (!moderate(x[i]))
+            return 0;
+    }
+    return 1;
+}
+
+/* The factor of Cholesky of a, of which only the lower triangle is read. */
+FOR_THIS_PROCESSOR
+static int factor(const double *a, Py_ssize_t size, double *lower)
+{
+    memset(lower, 0, sizeof(double) * (size_t)size * (size_t)size);
+    for (Py_ssize_t i = 0; i < size; i++) {
+        double *row = lower + i * size;
+        double total;
+        for (Py_ssize_t j = 0; j < i; j++) {
+            const double *other = lower + j * size;
+            if (!dot_rounded_once(row, other, j, &total))
+                return 0;
+            row[j] = (a[i * size + j] - total) / other[j];
+            if (!moderate(row[j]))
+                return 0;
+        }
+        if (!dot_rounded_once(row, row, i, &total))
+            return 0;
+        const double rest = a[i * size + i] - total;
+        if (!(rest > 0.0))
+            return 0;
+        row[i] = sqrt(rest);
+    }
+    return 1;
+}
+
+/* The mean of X and X', where L L' X = I. ``work`` has room for 2 size^2 numbers. */
+FOR_THIS_PROCESSOR
+static int invert(const double *lower, Py_ssize_t size, double *work, double *inverse)
+{
+    double *upper = work, *columns = work + size * size;
+    for (Py_ssize_t i = 0; i < size; i++)
+        if (!(lower[i * size + i] > 0.0))
+            return 0;
+    transpose_into(lower, size, size, upper);
+    for (Py_ssize_t j = 0; j < size; j++) {
+        double *x = columns + j * size;
+        memset(x, 0, sizeof(double) * (size_t)size);
+        x[j] = 1.0;
+        /* ``forward`` reads x[i] as right-hand side before it writes it. */
+        if (!forward(lower, size, j, x, x) || !backward(upper, size, x, x))
+            return 0;
+    }
+    for (Py_ssize_t i = 0; i < size; i++)
+        for (Py_ssize_t j = 0; j < size; j++)
+            inverse[i * size + j] = 0.5 * (columns[j * size + i] + columns[i * size + j]);
+    return 1;
+}
+
+/* -- Elimination ------------------------------------------------------------------- */
+
+/* Eliminate below the diagonal with the largest pivot of every column. ``threshold``
+ * is the size at which a pivot counts as zero. Return the number of exchanged rows, or
+ * -1 for a pivot that counts as zero. */
+FOR_THIS_PROCESSOR
+static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
+                            double threshold, double **line)
+{
+    Py_ssize_t swaps = 0;
+    for (Py_ssize_t i = 0; i < rows; i++)
+        line[i] = work + i * columns;
+    for (Py_ssize_t k = 0; k < rows; k++) {
+        Py_ssize_t best = k;
+        double largest = fabs(line[k][k]);
+        for (Py_ssize_t i = k + 1; i < rows; i++)
+            if (fabs(line[i][k]) > largest) {
+                largest = fabs(line[i][k]);
+                best = i;
+            }
+        if (!(largest > threshold))
+            return -1;
+        if (best != k) {
+            double *swap = line[k];
+            line[k] = line[best];
+            line[best] = swap;
+            swaps++;
+        }
+        const double *restrict pivot = line[k];
+        for (Py_ssize_t i = k + 1; i < rows; i++) {
+            double *restrict target = line[i];
+            const double ratio = target[k] / pivot[k];
+            if (ratio != 0.0)
+                for (Py_ssize_t j = k; j < columns; j++)
+                    target[j] = target[j] - ratio * pivot[j];
+        }
+    }
+    return swaps;
+}
+
+/* -- Norms and powers as Python forms them ------------------------------------------ */
+
+/* x ** 2 calls the power function, which need not return the rounded product. */
+static double square(double x)
+{
+    static volatile const double two = 2.0;
+    return pow(x, two);
+}
+
+/* math.hypot(x[0], x[step], ...). The algorithm of the interpreter this file is compiled
+ * for (vector_norm in mathmodule.c); the module compares it with math.hypot when it is
+ * loaded. -1 if the largest component is so small that Python takes another path. */
+static double norm(const double *x, Py_ssize_t step, Py_ssize_t size)
+{
+    double largest = 0.0, total = 1.0, first = 0.0, second = 0.0, scale;
+    unsigned long long bits;
+    for (Py_ssize_t k = 0; k < size; k++)
+        if (fabs(x[k * step]) > largest)
+            largest = fabs(x[k * step]);
+    if (largest == 0.0 || size <= 1 || largest > DBL_MAX)
+        return largest;
+    if (largest < 0x1p-1000)
+        return -1.0;
+    /* The power of two that brings the largest component into [0.5, 1). */
+    memcpy(&bits, &largest, sizeof bits);
+    bits = (2045ULL - (bits >> 52)) << 52;
+    memcpy(&scale, &bits, sizeof scale);
+#if PY_VERSION_HEX < 0x030C0000
+    const double splitter = 134217729.0;
+    double third = 0.0;
+#define ADD_TERM(term, rest)                                                           \
+    do {                                                                               \
+        const double p_ = (term), old_ = total;                                        \
+        total += p_;                                                                   \
+        (rest) += (old_ - total) + p_;                                                 \
+    } while (0)
+    for (Py_ssize_t k = 0; k < size; k++) {
+        const double v = fabs(x[k * step]) * scale, t = v * splitter;
+        const double high = t - (t - v), low = v - high;
+        ADD_TERM(high * high, first);
+        ADD_TERM(2.0 * high * low, second);
+        third += low * low;
+    }
+    const double h = sqrt(total - 1.0 + (first + second + third));
+    const double t = h * splitter, high = t - (t - h), low = h - high;
+    ADD_TERM(-high * high, first);
+    ADD_TERM(-2.0 * high * low, second);
+    ADD_TERM(-low * low, third);
+    const double rest = total - 1.0 + (first + second + third);
+    return (h + rest / (2.0 * h)) / scale;
+#undef ADD_TERM
+#else
+#define ADD_SQUARE(u, v)                                                               \
+    do {                                                                               \
+        const double p_ = (u) * (v), old_ = total;                                     \
+        total = old_ + p_;                                                             \
+        first += fma((u), (v), -p_);                                                   \
+        second += (old_ - total) + p_;                                                 \
+    } while (0)
+    for (Py_ssize_t k = 0; k < size; k++) {
+        const double v = fabs(x[k * step]) * scale;
+        ADD_SQUARE(v, v);
+    }
+    const double h = sqrt(total - 1.0 + (first + second));
+    ADD_SQUARE(-h, h);
+    const double rest = total - 1.0 + (first + second);
+    return (h + rest / (2.0 * h)) / scale;
+#undef ADD_SQUARE
+#endif
+}
+
+/* -- Eigenvalues -------------------------------------------------------------------- */
+
+/* Cyclic Jacobi rotations of the scaled matrix a; v gets the vectors as rows.
+ * ``list`` and ``ones`` have room for size^2 numbers. 1: converged, 0: not. */
+FOR_THIS_PROCESSOR
+static int rotate_symmetric(double *a, double *v, Py_ssize_t size, double tolerance,
+                            Py_ssize_t sweeps, double *list, double *ones)
+{
+    const Py_ssize_t cells = size * size;
+    double total;
+    memset(v, 0, sizeof(double) * (size_t)cells);
+    for (Py_ssize_t i = 0; i < size; i++)
+        v[i * size + i] = 1.0;
+    for (Py_ssize_t k = 0; k < cells; k++)
+        ones[k] = 1.0;
+    if (!dot_rounded_once(a, a, cells, &total))
+        return 0;
+    double scale = sqrt(total);
+    if (!(scale > 1e-300))
+        scale = 1e-300;
+    for (Py_ssize_t sweep = 0; sweep < sweeps; sweep++) {
+        Py_ssize_t count = 0;
+        for (Py_ssize_t i = 0; i < size; i++)
+            for (Py_ssize_t j = 0; j < size; j++)
+                if (i != j)
+                    list[count++] = square(a[i * size + j]);
+        if (!dot_rounded_once(list, ones, count, &total))
+            return 0;
+        if (sqrt(total) <= tolerance * scale)
+            return 1;
+        for (Py_ssize_t p = 0; p < size - 1; p++)
+            for (Py_ssize_t q = p + 1; q < size; q++) {
+                double *restrict ap = a + p * size, *restrict aq = a + q * size;
+                if (ap[q] == 0.0)
+                    continue;
+                const double theta = (aq[q] - ap[p]) / (2.0 * ap[q]);
+                const double t =
+                    copysign(1.0, theta) / (fabs(theta) + sqrt(theta * theta + 1.0));
+                const double c = 1.0 / sqrt(t * t + 1.0), s = t * c;
+                for (Py_ssize_t k = 0; k < size; k++) {
+                    double *row = a + k * size;
+                    const double x = row[p], y = row[q];
+                    row[p] = c * x - s * y;
+                    row[q] = s * x + c * y;
+                }
+                for (Py_ssize_t k = 0; k < size; k++) {
+                    const double x = ap[k], y = aq[k];
+                    ap[k] = c * x - s * y;
+                    aq[k] = s * x + c * y;
+                }
+                double *restrict vp = v + p * size, *restrict vq = v + q * size;
+                for (Py_ssize_t k = 0; k < size; k++) {
+                    const double x = vp[k], y = vq[k];
+                    vp[k] = c * x - s * y;
+                    vq[k] = s * x + c * y;
+                }
+            }
+    }
+    return 0;
+}
+
+/* -- Singular values ---------------------------------------------------------------- */
+
+/* One-sided Jacobi rotations of columns stored as rows of length ``rows``. Return the
+ * number of sweeps, or 0. ``norms`` has room for 2 columns numbers. */
+FOR_THIS_PROCESSOR
+static Py_ssize_t rotate_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double *v,
+                                 double tolerance, Py_ssize_t sweeps, Py_ssize_t late,
+                                 double *norms)
+{
+    double *doubts = norms + columns;
+    int doubtful = 0;
+    memset(v, 0, sizeof(double) * (size_t)columns * (size_t)columns);
+    for (Py_ssize_t j = 0; j < columns; j++) {
+        v[j * columns + j] = 1.0;
+        if (!dot_rounded_once(a + j * rows, a + j * rows, rows, norms + j))
+            return 0;
+    }
+    for (Py_ssize_t sweep = 1; sweep <= sweeps; sweep++) {
+        int rotated = 0;
+        if (sweep == late) {
+            doubtful = columns > 0;
+            for (Py_ssize_t j = 0; j < columns; j++)
+                doubts[j] = DBL_EPSILON * sqrt(norms[j]);
+        }
+        for (Py_ssize_t p = 0; p < columns - 1; p++)
+            for (Py_ssize_t q = p + 1; q < columns; q++) {
+                const double alpha = norms[p], beta = norms[q];
+                if (alpha == 0.0 || beta == 0.0)
+                    continue;
+                double *restrict ap = a + p * rows, *restrict aq = a + q * rows;
+                double gamma;
+                if (!dot_rounded_once(ap, aq, rows, &gamma))
+                    return 0;
+                if (fabs(gamma) <= tolerance * sqrt(alpha) * sqrt(beta))
+                    continue;
+                rotated = 1;
+                double pair[2] = {1.0, (beta - alpha) / (2.0 * gamma)};
+                const double zeta = pair[1];
+                const double t = copysign(1.0, zeta) / (fabs(zeta) + norm(pair, 1, 2));
+                pair[1] = t;
+                const double c = 1.0 / norm(pair, 1, 2), s = c * t;
+                for (Py_ssize_t k = 0; k < rows; k++) {
+                    const double x = ap[k], y = aq[k];
+                    ap[k] = c * x - s * y;
+                    aq[k] = s * x + c * y;
+                }
+                double *restrict vp = v + p * columns, *restrict vq = v + q * columns;
+                for (Py_ssize_t k = 0; k < columns; k++) {
+                    const double x = vp[k], y = vq[k];
+                    vp[k] = c * x - s * y;
+                    vq[k] = s * x + c * y;
+                }
+                if (!dot_rounded_once(ap, ap, rows, norms + p) ||
+                    !dot_rounded_once(aq, aq, rows, norms + q))
+                    return 0;
+                if (doubtful) {
+                    const double first = doubts[p] + DBL_EPSILON * sqrt(alpha);
+                    const double second = doubts[q] + DBL_EPSILON * sqrt(beta);
+                    doubts[p] = c * first + fabs(s) * second;
+                    doubts[q] = fabs(s) * first + c * second;
+                    if (norms[p] <= square(doubts[p])) {
+                        memset(ap, 0, sizeof(double) * (size_t)rows);
+                        norms[p] = 0.0;
+                    }
+                    if (norms[q] <= square(doubts[q])) {
+                        memset(aq, 0, sizeof(double) * (size_t)rows);
+                        norms[q] = 0.0;
+                    }
+                }
+            }
+        if (!rotated)
+            return sweep;
+    }
+    return 0;
+}
+
+/* -- Reflections -------------------------------------------------------------------- */
+
+/* column -= 2 (vector' column) vector */
+static int reflect(const double *restrict vector, double *restrict column, Py_ssize_t size)
+{
+    double total;
+    if (!dot_rounded_once(vector, column, size, &total))
+        return 0;
+    const double projection = 2.0 * total;
+    if (projection != 0.0)
+        for (Py_ssize_t k = 0; k < size; k++)
+            column[k] = column[k] - projection * vector[k];
+    return 1;
+}
+
+/* Householder QR of the columns of a, stored as rows. ``basis`` gets the first columns of
+ * Q, also as rows, ``vectors`` the reflections and ``norms`` the lengths of the columns. */
+FOR_THIS_PROCESSOR
+static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double *vectors,
+                          double *basis, double *norms)
+{
+    memset(vectors, 0, sizeof(double) * (size_t)rows * (size_t)columns);
+    memset(basis, 0, sizeof(double) * (size_t)rows * (size_t)columns);
+    for (Py_ssize_t j = 0; j < columns; j++) {
+        norms[j] = norm(a + j * rows, 1, rows);
+        if (norms[j] < 0.0)
+            return 0;
+    }
+    for (Py_ssize_t k = 0; k < columns; k++) {
+        const Py_ssize_t size = rows - k;
+        double *vector = vectors + k * rows + k;
+        const double length = norm(a + k * rows + k, 1, size);
+        if (length < 0.0)
+            return 0;
+        if (length == 0.0)
+            continue;
+        memcpy(vector, a + k * rows + k, sizeof(double) * (size_t)size);
+        vector[0] -= vector[0] >= 0.0 ? -length : length;
+        const double own = norm(vector, 1, size);
+        if (!(own > 0.0))
+            return 0;
+        for (Py_ssize_t i = 0; i < size; i++)
+            vector[i] = vector[i] / own;
+        for (Py_ssize_t j = k; j < columns; j++)
+            if (!reflect(vector, a + j * rows + k, size))
+                return 0;
+    }
+    for (Py_ssize_t j = 0; j < columns; j++) {
+        basis[j * rows + j] = 1.0;
+        for (Py_ssize_t k = j; k >= 0; k--)
+            if (!reflect(vectors + k * rows + k, basis + j * rows + k, rows - k))
+                return 0;
+    }
+    return 1;
+}
+
+/* -- Kernels: arguments, one call, result --------------------------------------------- */
+
+/* inner products; both vectors have the same length, or the shorter one counts */
+static PyObject *inner_product(PyObject *x, PyObject *y, int same_length)
+{
+    double few[64], value;
+    Py_ssize_t size = length_of(x);
+    const Py_ssize_t other = length_of(y);
+    if (size < 0 || other < 0 || (same_length && size != other))
+        return NULL;
+    if (other < size)
+        size = other;
+    if (size > MOST_TERMS)
+        return NULL;
+    double *room = size <= 32 ? few : doubles(2 * size);
+    if (room == NULL)
+        return NULL;
+    int fine = 1;
+    PyObject *const *a = items_of(x), *const *b = items_of(y);
+    for (Py_ssize_t k = 0; k < size; k++) {
+        if (!PyFloat_CheckExact(a[k]) || !PyFloat_CheckExact(b[k])) {
+            fine = 0;
+            break;
+        }
+        room[k] = PyFloat_AS_DOUBLE(a[k]);
+        room[size + k] = PyFloat_AS_DOUBLE(b[k]);
+        fine &= moderate(room[k]) & moderate(room[size + k]);
+    }
+    fine = fine && dot_rounded_once(room, room + size, size, &value);
+    if (room != few)
+        PyMem_Free(room);
+    return fine ? PyFloat_FromDouble(value) : NULL;
+}
+
+static PyObject *run_dot(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return count == 2 && names == NULL ? inner_product(args[0], args[1], 1) : NULL;
+}
+
+static PyObject *run_dot_unchecked(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return count == 2 && names == NULL ? inner_product(args[0], args[1], 0) : NULL;
+}
+
+static PyObject *run_matvec(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a;
+    if (count != 2 || names != NULL || !load_table(args[0], &a, 1))
+        return NULL;
+    PyObject *result = NULL;
+    double *x = doubles(a.columns + a.rows);
+    if (x != NULL && a.columns <= MOST_TERMS && load_vector(args[1], a.columns, x, 1)) {
+        double *y = x + a.columns;
+        int fine = 1;
+        for (Py_ssize_t i = 0; fine && i < a.rows; i++)
+            fine = dot_rounded_once(a.at + i * a.columns, x, a.columns, y + i);
+        if (fine)
+            result = vector_to_tuple(y, a.rows);
+    }
+    PyMem_Free(x);
+    PyMem_Free(a.at);
+    return result;
+}
+
+static PyObject *run_matmul(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a, b;
+    if (count != 2 || names != NULL || !load_table(args[0], &a, 1))
+        return NULL;
+    PyObject *result = NULL;
+    if (length_of(args[1]) == a.columns && a.columns <= MOST_TERMS &&
+        load_table(args[1], &b, 1)) {
+        double *out = doubles(a.rows * b.columns);
+        int fine = out != NULL;
+        if (fine)
+            UNLOCKED_IF((double)a.rows * (double)a.columns * (double)b.columns > LONG_WORK,
+                        fine = multiply(a.at, a.rows, a.columns, b.at, b.columns, out));
+        if (fine)
+            result = table_to_tuple(out, a.rows, b.columns);
+        PyMem_Free(out);
+        PyMem_Free(b.at);
+    }
+    PyMem_Free(a.at);
+    return result;
+}
+
+/* H S H' and the mean of the result and its transpose */
+static PyObject *run_sandwich(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table h, s;
+    if (count != 2 || names != NULL || !load_table(args[0], &h, 1))
+        return NULL;
+    PyObject *result = NULL;
+    const Py_ssize_t m = h.rows, n = h.columns;
+    if (length_of(args[1]) == n && n <= MOST_TERMS && load_table(args[1], &s, 1)) {
+        double *half = s.columns == n ? doubles(2 * m * n + 2 * m * m) : NULL;
+        if (half != NULL) {
+            double *turned = half + m * n, *whole = turned + m * n, *out = whole + m * m;
+            transpose_into(h.at, m, n, turned);
+            int fine;
+            UNLOCKED_IF((double)m * (double)n * (double)(m + n) > LONG_WORK,
+                        fine = multiply(h.at, m, n, s.at, n, half));
+            for (Py_ssize_t k = 0; fine && k < m * n; k++)
+                fine = moderate(half[k]);
+            fine = fine && multiply(half, m, n, turned, m, whole);
+            if (fine) {
+                for (Py_ssize_t i = 0; i < m; i++)
+                    for (Py_ssize_t j = 0; j < m; j++)
+                        out[i * m + j] = 0.5 * (whole[i * m + j] + whole[j * m + i]);
+                result = table_to_tuple(out, m, m);
+            }
+        }
+        PyMem_Free(half);
+        PyMem_Free(s.at);
+    }
+    PyMem_Free(h.at);
+    return result;
+}
+
+/* x' A x */
+static PyObject *run_quadratic_form(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a;
+    if (count != 2 || names != NULL || !load_table(args[0], &a, 1))
+        return NULL;
+    PyObject *result = NULL;
+    double *x = a.rows == a.columns && a.rows <= MOST_TERMS ? doubles(2 * a.rows) : NULL;
+    if (x != NULL && load_vector(args[1], a.rows, x, 1)) {
+        double *y = x + a.rows, value;
+        int fine = 1;
+        for (Py_ssize_t i = 0; fine && i < a.rows; i++)
+            fine = dot_rounded_once(a.at + i * a.rows, x, a.rows, y + i) && moderate(y[i]);
+        if (fine && dot_rounded_once(x, y, a.rows, &value))
+            result = PyFloat_FromDouble(value);
+    }
+    PyMem_Free(x);
+    PyMem_Free(a.at);
+    return result;
+}
+
+/* Whether the only argument by name is ``name`` with the value None. */
+static int absent_or_none(PyObject *const *args, Py_ssize_t count, PyObject *names,
+                          const char *name)
+{
+    if (names == NULL || PyTuple_GET_SIZE(names) == 0)
+        return 1;
+    return PyTuple_GET_SIZE(names) == 1 &&
+           PyUnicode_CompareWithASCIIString(PyTuple_GET_ITEM(names, 0), name) == 0 &&
+           args[count] == Py_None;
+}
+
+static Py_ssize_t square_size(PyObject *matrix)
+{
+    const Py_ssize_t size = length_of(matrix);
+    return size < 1 || size > 30000 ? -1 : size;
+}
+
+static PyObject *run_cholesky(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    if (count != 1 || !absent_or_none(args, count, names, "symmetry_tolerance"))
+        return NULL;
+    const Py_ssize_t size = square_size(args[0]);
+    double *a = size < 0 ? NULL : doubles(2 * size * size);
+    if (a == NULL)
+        return NULL;
+    PyObject *result = NULL;
+    if (load_triangle(args[0], size, LOWER, 1, a)) {
+        int fine;
+        UNLOCKED_IF((double)size * (double)size * (double)size > 6 * LONG_WORK,
+                    fine = factor(a, size, a + size * size));
+        if (fine)
+            result = table_to_tuple(a + size * size, size, size);
+    }
+    PyMem_Free(a);
+    return result;
+}
+
+static PyObject *solve_triangle(PyObject *matrix, PyObject *right, enum part part)
+{
+    const Py_ssize_t size = square_size(matrix);
+    double *a = size < 0 ? NULL : doubles(size * (size + 2));
+    if (a == NULL)
+        return NULL;
+    PyObject *result = NULL;
+    double *b = a + size * size, *x = b + size;
+    if (load_triangle(matrix, size, part, 0, a) && load_vector(right, size, b, 1) &&
+        (part == LOWER ? forward(a, size, 0, b, x) : backward(a, size, b, x)))
+        result = vector_to_tuple(x, size);
+    PyMem_Free(a);
+    return result;
+}
+
+static PyObject *run_solve_lower(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return count == 2 && names == NULL ? solve_triangle(args[0], args[1], LOWER) : NULL;
+}
+
+static PyObject *run_solve_upper(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return count == 2 && names == NULL ? solve_triangle(args[0], args[1], UPPER) : NULL;
+}
+
+static PyObject *run_cholesky_solve(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    if (count != 2 || names != NULL)
+        return NULL;
+    const Py_ssize_t size = square_size(args[0]);
+    double *a = size < 0 ? NULL : doubles(2 * size * (size + 1));
+    if (a == NULL)
+        return NULL;
+    PyObject *result = NULL;
+    double *upper = a + size * size, *b = upper + size * size, *x = b + size;
+    if (load_triangle(args[0], size, LOWER, 1, a) && load_vector(args[1], size, b, 1) &&
+        forward(a, size, 0, b, x)) {
+        transpose_into(a, size, size, upper);
+        if (backward(upper, size, x, x))
+            result = vector_to_tuple(x, size);
+    }
+    PyMem_Free(a);
+    return result;
+}
+
+/* Whether the entries above the diagonal, whose values do not matter, are floats at all */
+static int floats_above(PyObject *matrix, Py_ssize_t size)
+{
+    for (Py_ssize_t i = 0; i < size; i++)
+        for (Py_ssize_t j = i + 1; j < size; j++)
+            if (!PyFloat_CheckExact(items_of(items_of(matrix)[i])[j]))
+                return 0;
+    return 1;
+}
+
+static PyObject *inverse(PyObject *matrix, int factored)
+{
+    const Py_ssize_t size = square_size(matrix), cells = size * size;
+    double *a = size < 0 ? NULL : doubles(5 * cells);
+    if (a == NULL)
+        return NULL;
+    PyObject *result = NULL;
+    double *lower = a + cells;
+    int fine = load_triangle(matrix, size, LOWER, 1, factored ? lower : a) &&
+               (!factored || floats_above(matrix, size));
+    if (fine) {
+        const int large = (double)size * (double)size * (double)size > LONG_WORK;
+        if (!factored)
+            UNLOCKED_IF(large, fine = factor(a, size, lower));
+        if (fine)
+            UNLOCKED_IF(large, fine = invert(lower, size, lower + cells, lower + 3 * cells));
+        if (fine)
+            result = table_to_tuple(lower + 3 * cells, size, size);
+    }
+    PyMem_Free(a);
+    return result;
+}
+
+static PyObject *run_inverse_spd(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return count == 1 && names == NULL ? inverse(args[0], 0) : NULL;
+}
+
+static PyObject *run_inverse_from_cholesky(PyObject *const *args, Py_ssize_t count,
+                                           PyObject *names)
+{
+    return count == 1 && names == NULL ? inverse(args[0], 1) : NULL;
+}
+
+/* (matrix, right-hand side, floor): Gaussian elimination, then the upper triangle */
+static PyObject *run_lu_solve(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    if (count != 3 || names != NULL || !PyFloat_CheckExact(args[2]))
+        return NULL;
+    const Py_ssize_t size = square_size(args[0]);
+    double *work = size < 0 ? NULL : doubles(size * (size + 1) + size * size + 2 * size);
+    double **line = work == NULL ? NULL : PyMem_Malloc(sizeof(double *) * (size_t)size);
+    if (line == NULL) {
+        if (work != NULL)
+            PyErr_NoMemory();
+        PyMem_Free(work);
+        return NULL;
+    }
+    PyObject *result = NULL;
+    const Py_ssize_t wide = size + 1;
+    double *upper = work + size * wide, *b = upper + size * size, *x = b + size;
+    int fine = load_vector(args[1], size, b, 1);
+    double largest = PyFloat_AS_DOUBLE(args[2]);
+    for (Py_ssize_t i = 0; fine && i < size; i++) {
+        double *row = work + i * wide;
+        fine = load_vector(items_of(args[0])[i], size, row, 1);
+        row[size] = b[i];
+        for (Py_ssize_t j = 0; fine && j < size; j++)
+            if (fabs(row[j]) > largest)
+                largest = fabs(row[j]);
+    }
+    fine = fine && largest < LARGEST;
+    if (fine) {
+        Py_ssize_t swaps;
+        UNLOCKED_IF((double)size * (double)size * (double)size > 3 * LONG_WORK,
+                    swaps = eliminate(work, size, wide, 1e-14 * largest, line));
+        fine = swaps >= 0;
+    }
+    for (Py_ssize_t i = 0; fine && i < size; i++) {
+        memcpy(upper + i * size, line[i], sizeof(double) * (size_t)size);
+        b[i] = line[i][size];
+        fine = moderate(b[i]);
+        for (Py_ssize_t j = i; fine && j < size; j++)
+            fine = moderate(line[i][j]);
+    }
+    if (fine && backward(upper, size, b, x))
+        result = vector_to_tuple(x, size);
+    PyMem_Free(line);
+    PyMem_Free(work);
+    return result;
+}
+
+/* (matrix): the pivots of the elimination and the number of exchanged rows */
+static PyObject *run_lu_diagonal(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a;
+    if (count != 1 || names != NULL || !load_table(args[0], &a, 1))
+        return NULL;
+    PyObject *result = NULL;
+    double **line = PyMem_Malloc(sizeof(double *) * (size_t)a.rows);
+    double *pivots = doubles(a.rows);
+    if (line == NULL)
+        PyErr_NoMemory();
+    if (line != NULL && pivots != NULL && a.rows == a.columns) {
+        Py_ssize_t swaps;
+        UNLOCKED_IF((double)a.rows * (double)a.rows * (double)a.rows > 3 * LONG_WORK,
+                    swaps = eliminate(a.at, a.rows, a.rows, 0.0, line));
+        int fine = swaps >= 0;
+        for (Py_ssize_t i = 0; fine && i < a.rows; i++) {
+            pivots[i] = line[i][i];
+            fine = moderate(pivots[i]);
+        }
+        PyObject *diagonal = fine ? vector_to_tuple(pivots, a.rows) : NULL;
+        if (diagonal != NULL)
+            result = Py_BuildValue("(Nn)", diagonal, swaps);
+    }
+    PyMem_Free(pivots);
+    PyMem_Free(line);
+    PyMem_Free(a.at);
+    return result;
+}
+
+/* A float or an integer given by name, or the default. 0 if it is something else. */
+static int number_by_name(PyObject *const *args, Py_ssize_t count, PyObject *names,
+                          const char *name, double *value, Py_ssize_t *whole, int *seen)
+{
+    const Py_ssize_t given = names == NULL ? 0 : PyTuple_GET_SIZE(names);
+    for (Py_ssize_t k = 0; k < given; k++)
+        if (PyUnicode_CompareWithASCIIString(PyTuple_GET_ITEM(names, k), name) == 0) {
+            PyObject *found = args[count + k];
+            *seen += 1;
+            if (value != NULL && PyFloat_CheckExact(found)) {
+                *value = PyFloat_AS_DOUBLE(found);
+                return 1;
+            }
+            if (whole != NULL && PyLong_CheckExact(found)) {
+                *whole = PyLong_AsSsize_t(found);
+                if (*whole == -1 && PyErr_Occurred())
+                    PyErr_Clear();
+                return *whole > 0;
+            }
+            return 0;
+        }
+    return 1;
+}
+
+/* (matrix, *, tolerance, max_sweeps): eigenvalues in rising order and the vectors */
+static PyObject *run_symmetric_eigen(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a;
+    double tolerance = 1e-14;
+    Py_ssize_t sweeps = 100;
+    int seen = 0;
+    if (count != 1 ||
+        !number_by_name(args, count, names, "tolerance", &tolerance, NULL, &seen) ||
+        !number_by_name(args, count, names, "max_sweeps", NULL, &sweeps, &seen) ||
+        seen != (names == NULL ? 0 : PyTuple_GET_SIZE(names)) ||
+        !(tolerance >= 0.0 && tolerance <= DBL_MAX) ||
+        !load_table(args[0], &a, 0))
+        return NULL;
+    const Py_ssize_t n = a.rows, cells = n * n;
+    PyObject *result = NULL;
+    double *v = n == a.columns && cells <= MOST_TERMS ? doubles(3 * cells + n) : NULL;
+    if (v != NULL) {
+        double *list = v + cells, *ones = list + cells, *values = ones + cells;
+        double largest = 0.0;
+        int exponent = 0, fine;
+        for (Py_ssize_t k = 0; k < cells; k++)
+            if (fabs(a.at[k]) > largest)
+                largest = fabs(a.at[k]);
+        if (largest > 0.0)
+            frexp(largest, &exponent);
+        for (Py_ssize_t k = 0; k < cells; k++)
+            a.at[k] = ldexp(a.at[k], -exponent);
+        UNLOCKED_IF((double)cells * (double)n > LONG_WORK / 20,
+                    fine = rotate_symmetric(a.at, v, n, tolerance, sweeps, list, ones));
+        /* Sorting by insertion keeps equal values in their order. */
+        Py_ssize_t *order = fine ? PyMem_Malloc(sizeof(Py_ssize_t) * (size_t)n) : NULL;
+        if (fine && order == NULL)
+            PyErr_NoMemory();
+        if (order != NULL) {
+            for (Py_ssize_t i = 0; i < n; i++) {
+                Py_ssize_t k = i;
+                const double own = a.at[i * n + i];
+                while (k > 0 && own < a.at[order[k - 1] * n + order[k - 1]]) {
+                    order[k] = order[k - 1];
+                    k--;
+                }
+                order[k] = i;
+            }
+            for (Py_ssize_t k = 0; fine && k < n; k++) {
+                values[k] = ldexp(a.at[order[k] * n + order[k]], exponent);
+                fine = fabs(values[k]) <= DBL_MAX;
+                for (Py_ssize_t i = 0; i < n; i++)
+                    list[i * n + k] = v[order[k] * n + i];
+            }
+            PyObject *first = fine ? vector_to_tuple(values, n) : NULL;
+            PyObject *second = first != NULL ? table_to_tuple(list, n, n) : NULL;
+            if (second != NULL)
+                result = Py_BuildValue("(NN)", first, second);
+            else
+                Py_XDECREF(first);
+        }
+        PyMem_Free(order);
+    }
+    PyMem_Free(v);
+    PyMem_Free(a.at);
+    return result;
+}
+
+static PyObject *table_to_lists(const double *from, Py_ssize_t rows, Py_ssize_t columns)
+{
+    PyObject *made = PyList_New(rows);
+    for (Py_ssize_t i = 0; made != NULL && i < rows; i++) {
+        PyObject *line = PyList_New(columns);
+        if (line != NULL)
+            PyList_SET_ITEM(made, i, line);
+        for (Py_ssize_t j = 0; line != NULL && j < columns; j++) {
+            PyObject *value = PyFloat_FromDouble(from[i * columns + j]);
+            if (value == NULL)
+                line = NULL;
+            else
+                PyList_SET_ITEM(line, j, value);
+        }
+        if (line == NULL)
+            Py_CLEAR(made);
+    }
+    return made;
+}
+
+/* (columns, tolerance, max_sweeps, late): rotated columns, rotations, sweeps */
+static PyObject *run_rotated_columns(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a;
+    if (count != 4 || names != NULL || !PyFloat_CheckExact(args[1]) ||
+        !PyLong_CheckExact(args[2]) || !PyLong_CheckExact(args[3]) ||
+        !PyList_CheckExact(args[0]))
+        return NULL;
+    /* The function returns columns that need no rotation as they are. */
+    for (Py_ssize_t k = 0; k < PyList_GET_SIZE(args[0]); k++)
+        if (!PyList_CheckExact(PyList_GET_ITEM(args[0], k)))
+            return NULL;
+    const Py_ssize_t sweeps = PyLong_AsSsize_t(args[2]), late = PyLong_AsSsize_t(args[3]);
+    if (PyErr_Occurred()) {
+        PyErr_Clear();
+        return NULL;
+    }
+    if (!load_table(args[0], &a, 1))
+        return NULL;
+    const Py_ssize_t n = a.rows;
+    PyObject *result = NULL;
+    double *v = a.columns <= MOST_TERMS ? doubles(n * n + 2 * n) : NULL;
+    if (v != NULL) {
+        Py_ssize_t found;
+        UNLOCKED_IF((double)n * (double)n * (double)(n + a.columns) > LONG_WORK / 20,
+                    found = rotate_columns(a.at, a.columns, n, v, PyFloat_AS_DOUBLE(args[1]),
+                                           sweeps, late, v + n * n));
+        PyObject *first = found > 0 ? table_to_lists(a.at, n, a.columns) : NULL;
+        PyObject *second = first != NULL ? table_to_lists(v, n, n) : NULL;
+        if (second != NULL)
+            result = Py_BuildValue("(NNn)", first, second, found);
+        else
+            Py_XDECREF(first);
+    }
+    PyMem_Free(v);
+    PyMem_Free(a.at);
+    return result;
+}
+
+/* (matrix): Q, R and the lengths of the columns */
+static PyObject *run_reflected_columns(PyObject *const *args, Py_ssize_t count,
+                                       PyObject *names)
+{
+    Table a;
+    if (count != 1 || names != NULL || !load_table(args[0], &a, 1))
+        return NULL;
+    const Py_ssize_t m = a.rows, n = a.columns, cells = m * n;
+    PyObject *result = NULL;
+    double *work = m >= n && m <= MOST_TERMS ? doubles(3 * cells + n * n + n) : NULL;
+    if (work != NULL) {
+        double *vectors = work + cells, *basis = vectors + cells, *upper = basis + cells;
+        double *norms = upper + n * n;
+        int fine;
+        transpose_into(a.at, m, n, work);
+        UNLOCKED_IF((double)cells * (double)n > LONG_WORK,
+                    fine = factor_columns(work, m, n, vectors, basis, norms));
+        for (Py_ssize_t k = 0; fine && k < cells; k++)
+            fine = moderate(work[k]) & moderate(basis[k]);
+        if (fine) {
+            for (Py_ssize_t i = 0; i < n; i++)
+                for (Py_ssize_t j = 0; j < n; j++)
+                    upper[i * n + j] = j >= i ? work[j * m + i] : 0.0;
+            transpose_into(basis, n, m, vectors);
+            PyObject *q = table_to_tuple(vectors, m, n);
+            PyObject *r = q != NULL ? table_to_tuple(upper, n, n) : NULL;
+            PyObject *lengths = r != NULL ? vector_to_tuple(norms, n) : NULL;
+            if (lengths != NULL)
+                result = Py_BuildValue("(NNN)", q, r, lengths);
+            else {
+                Py_XDECREF(q);
+                Py_XDECREF(r);
+            }
+        }
+    }
+    PyMem_Free(work);
+    PyMem_Free(a.at);
+    return result;
+}
+
+/* (values): math.hypot(*values), only to compare this file with the interpreter */
+static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    const Py_ssize_t size = count == 1 && names == NULL ? length_of(args[0]) : -1;
+    double *x = size < 0 ? NULL : doubles(size);
+    PyObject *result = NULL;
+    if (x != NULL && load_vector(args[0], size, x, 0)) {
+        const double value = norm(x, 1, size);
+        if (value >= 0.0)
+            result = PyFloat_FromDouble(value);
+    }
+    PyMem_Free(x);
+    return result;
+}
+
+const KernelEntry dense_kernels[] = {
+    {"dot", run_dot},
+    {"dot_unchecked", run_dot_unchecked},
+    {"matvec", run_matvec},
+    {"matmul", run_matmul},
+    {"sandwich", run_sandwich},
+    {"quadratic_form", run_quadratic_form},
+    {"cholesky", run_cholesky},
+    {"solve_lower", run_solve_lower},
+    {"solve_upper", run_solve_upper},
+    {"cholesky_solve", run_cholesky_solve},
+    {"inverse_spd", run_inverse_spd},
+    {"inverse_from_cholesky", run_inverse_from_cholesky},
+    {"lu_solve", run_lu_solve},
+    {"lu_diagonal", run_lu_diagonal},
+    {"symmetric_eigen", run_symmetric_eigen},
+    {"rotated_columns", run_rotated_columns},
+    {"reflected_columns", run_reflected_columns},
+    {"norm", run_norm},
+    {NULL, NULL},
+};

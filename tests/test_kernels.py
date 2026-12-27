@@ -1,0 +1,798 @@
+"""Compiled kernels return the bits of the functions they stand in for (ADR-0701).
+
+Most tests need the compiled module and are skipped without it. To build it in place:
+``UNCERTIS_COMPILED=1 python -m pip install -e .``.
+"""
+
+from __future__ import annotations
+
+import copy
+import gc
+import inspect
+import math
+import os
+import pickle
+import random
+import subprocess
+import sys
+import threading
+import types
+import unittest
+import weakref
+from collections.abc import Callable, Sequence
+from decimal import Decimal
+from fractions import Fraction
+from functools import partial
+from operator import mul
+from typing import Any
+from unittest import mock
+
+from uncertis.core import kernels
+from uncertis.core.kernels import (
+    KernelMismatchError,
+    compiled,
+    kernel_report,
+    use_kernels,
+)
+from uncertis.numerics import admath
+from uncertis.numerics.autodiff.graph import trace_program
+from uncertis.numerics.linalg import dense
+from uncertis.numerics.verified import Interval, compiled_enclosure
+
+MODULE: Any = kernels.compiled_module("wrap")
+needs_kernels = unittest.skipIf(MODULE is None, "the compiled kernels are not built")
+
+Make = Callable[[random.Random], tuple[Any, ...]]
+
+
+class Heavy(float):
+    """A float of another type; its operations could be redefined."""
+
+
+def bits(value: Any) -> Any:
+    """Return a nested result with types and with floats in hexadecimal notation."""
+    if isinstance(value, float):
+        return type(value).__name__, "nan" if value != value else value.hex()
+    if isinstance(value, Interval):
+        return "interval", value.lo.hex(), value.hi.hex()
+    if isinstance(value, list | tuple):
+        return type(value).__name__, *map(bits, value)
+    # An iterator that is passed through has an address, not a value.
+    return type(value).__name__, "" if hasattr(value, "__next__") else repr(value)
+
+
+def outcome(call: Callable[[], Any]) -> Any:
+    """Return the bits of a result, or the error with its text."""
+    try:
+        return bits(call())
+    except KernelMismatchError:
+        raise
+    except Exception as error:
+        return "raised", type(error).__name__, str(error)
+
+
+def number(stream: random.Random) -> float:
+    """Return a number; one in five is far from one, one in twenty is zero."""
+    if stream.random() < 0.05:
+        return stream.choice((0.0, -0.0))
+    spread = 40 if stream.random() < 0.2 else 0
+    return stream.gauss(0.0, 1.0) * 10.0 ** stream.randint(-spread, spread)
+
+
+def vector(stream: random.Random, size: int) -> tuple[float, ...]:
+    """Return a random vector."""
+    return tuple(number(stream) for _ in range(size))
+
+
+def matrix(stream: random.Random, rows: int, columns: int) -> Any:
+    """Return a random matrix; its rows are tuples or lists."""
+    found = [vector(stream, columns) for _ in range(rows)]
+    return tuple(found) if stream.random() < 0.7 else [list(row) for row in found]
+
+
+def positive(stream: random.Random, size: int) -> Any:
+    """Return a symmetric matrix; one in five is not positive definite."""
+    root = [[stream.gauss(0.0, 1.0) for _ in range(size)] for _ in range(size)]
+    shift = stream.choice((0.1, 1.0, 1e-6, 1e3, -0.5))
+    return tuple(
+        tuple(
+            math.fsum(map(mul, a, b)) + (shift if i == j else 0.0)
+            for j, b in enumerate(root)
+        )
+        for i, a in enumerate(root)
+    )
+
+
+def triangle(stream: random.Random, size: int, *, upper: bool = False) -> Any:
+    """Return a triangular matrix with a diagonal that is not zero."""
+    return tuple(
+        tuple(
+            stream.uniform(0.5, 2.0)
+            if i == j
+            else stream.gauss(0.0, 1.0)
+            if (j > i) == upper
+            else 0.0
+            for j in range(size)
+        )
+        for i in range(size)
+    )
+
+
+def interval(stream: random.Random) -> Interval:
+    """Return an interval, sometimes a point, a half line or one that touches zero."""
+    a, b = sorted((number(stream), number(stream)))
+    kind = stream.randrange(12)
+    if kind == 0:
+        return Interval(a, math.inf)
+    if kind == 1:
+        return Interval(-math.inf, b)
+    if kind == 2:
+        return Interval(a, a)
+    if kind == 3:
+        return Interval(0.0, abs(b))
+    return Interval(a, b)
+
+
+def factor(stream: random.Random) -> Any:
+    """Return an interval, a float or an integer."""
+    return stream.choice((interval, number, lambda s: s.randint(-9, 9)))(stream)
+
+
+def size(stream: random.Random) -> int:
+    """Return a size that needs the scalar path, the lanes, or both."""
+    return stream.choice((1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 23))
+
+
+def pair(stream: random.Random) -> tuple[Any, ...]:
+    """Return two vectors of the same length."""
+    n = size(stream)
+    return vector(stream, n), vector(stream, n)
+
+
+def square_and_vector(make: Callable[..., Any], **known: Any) -> Make:
+    """Return a maker of a square matrix and a vector."""
+
+    def made(stream: random.Random) -> tuple[Any, ...]:
+        n = size(stream)
+        return make(stream, n, **known), vector(stream, n)
+
+    return made
+
+
+def of_size(make: Callable[..., Any], *rest: Any) -> Make:
+    """Return a maker of one argument with a random size, and constant ones."""
+    return lambda stream: (make(stream, size(stream)), *rest)
+
+
+def rectangle(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix."""
+    return (matrix(stream, size(stream), size(stream)),)
+
+
+def tall(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix with at least as many rows as columns."""
+    n = size(stream)
+    return (matrix(stream, n + stream.randrange(4), n),)
+
+
+def chain(stream: random.Random) -> tuple[Any, ...]:
+    """Return two matrices that can be multiplied."""
+    m, n = size(stream), size(stream)
+    return matrix(stream, m, n), matrix(stream, n, size(stream))
+
+
+def framed(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix and a square matrix between it and its transpose."""
+    n = size(stream)
+    return matrix(stream, size(stream), n), matrix(stream, n, n)
+
+
+def columns(stream: random.Random) -> tuple[Any, ...]:
+    """Return columns for the rotations of the singular value decomposition."""
+    n = size(stream) % 9 + 1
+    found = [list(vector(stream, n + stream.randrange(3))) for _ in range(n)]
+    length = len(found[0])
+    found = [(row * 4)[:length] for row in found]
+    return found, 1e-14, stream.choice((60, 1)), stream.choice((0, 3, 40))
+
+
+def solve(stream: random.Random) -> tuple[Any, ...]:
+    """Return a linear system, sometimes singular, and a floor for the pivots."""
+    n = size(stream)
+    left = [list(vector(stream, n)) for _ in range(n)]
+    if n > 1 and stream.random() < 0.1:
+        left[-1] = [2.0 * v for v in left[0]]
+    return tuple(map(tuple, left)), vector(stream, n), stream.choice((0.0, 1e-300))
+
+
+def interval_rows(stream: random.Random) -> tuple[Any, ...]:
+    """Return the factors of an inner product of intervals."""
+    n = size(stream)
+    return [factor(stream) for _ in range(n)], [interval(stream) for _ in range(n)]
+
+
+def interval_matrices(stream: random.Random) -> tuple[Any, ...]:
+    """Return two matrices whose product is made of intervals."""
+    m, n, k = (stream.randint(1, 4) for _ in range(3))
+    left = [[factor(stream) for _ in range(n)] for _ in range(m)]
+    return left, [[interval(stream) for _ in range(k)] for _ in range(n)]
+
+
+ONE_INTERVAL: Make = lambda stream: (interval(stream),)  # noqa: E731
+WITH_FACTOR: Make = lambda stream: (interval(stream), factor(stream))  # noqa: E731
+
+#: A maker of arguments for every kernel.
+ARGUMENTS: dict[str, Make] = {
+    "finite_sample": of_size(vector),
+    "as_vector": of_size(vector),
+    "as_matrix": rectangle,
+    "symmetrize": of_size(positive),
+    "dot": pair,
+    "dot_unchecked": pair,
+    "plain_dot": pair,
+    "euclidean_norm": of_size(vector),
+    "matvec": lambda s: (matrix(s, size(s), n := size(s)), vector(s, n)),
+    "matmul": chain,
+    "sandwich": framed,
+    "quadratic_form": square_and_vector(positive),
+    "cholesky": of_size(positive),
+    "solve_lower": square_and_vector(triangle),
+    "solve_upper": square_and_vector(triangle, upper=True),
+    "cholesky_solve": square_and_vector(triangle),
+    "inverse_spd": of_size(positive),
+    "inverse_from_cholesky": of_size(triangle),
+    "lu_solve": solve,
+    "lu_diagonal": lambda s: solve(s)[:1],
+    "symmetric_eigen": of_size(positive),
+    "reflected_columns": tall,
+    "rotated_columns": columns,
+    "interval_neg": ONE_INTERVAL,
+    "interval_square": ONE_INTERVAL,
+    "interval_abs": ONE_INTERVAL,
+    "interval_dot": interval_rows,
+    "interval_product": interval_matrices,
+    **{f"interval_{k}": WITH_FACTOR for k in "add sub rsub mul div rdiv".split()},
+}
+#: Values that a kernel leaves to the Python function, or that end near its limits.
+SPECIAL: tuple[Any, ...] = (
+    *(0.0, -0.0, math.inf, -math.inf, math.nan, 5e-324, 1e-310, 2.0**-537, 1e200),
+    *(-1e308, 1.7976931348623157e308, 2.0**500, 2.0**499),
+    *(1, -7, 2**60, 10**400, True, Heavy(1.5), Fraction(1, 3), Decimal("0.1")),
+    *(None, "1.0", 1j),
+)
+
+
+def spoiled(stream: random.Random, value: Any) -> Any:
+    """Return a nested argument with one change of a value, a length or a type."""
+    if not isinstance(value, list | tuple) or (not value and stream.random() < 0.5):
+        return stream.choice(SPECIAL)
+    kind = stream.randrange(8)
+    if kind == 0:
+        return value[:-1]
+    if kind == 1:
+        return iter(value)
+    if kind == 2:
+        return tuple(value) if isinstance(value, list) else list(value)
+    if not value:
+        return value
+    at = stream.randrange(len(value))
+    changed = [spoiled(stream, v) if k == at else v for k, v in enumerate(value)]
+    return type(value)(changed)
+
+
+def made(make: Make, seed: int) -> tuple[Any, ...]:
+    """Return the arguments that belong to a seed, new ones at every call."""
+    return make(random.Random(seed))
+
+
+def wrong(make: Make, seed: int) -> tuple[Any, ...]:
+    """Return arguments of which one is spoiled."""
+    stream = random.Random(seed)
+    found = list(make(stream))
+    at = stream.randrange(len(found))
+    # The first operand of a method is an interval by definition.
+    if at or not isinstance(found[0], Interval):
+        found[at] = spoiled(stream, found[at])
+    return tuple(found)
+
+
+@needs_kernels
+class SameResults(unittest.TestCase):
+    """Every wrapped function with its kernel, without it, and checked."""
+
+    def compare(self, wrapper: Any, make: Callable[[], tuple[Any, ...]]) -> Any:
+        """Call a function in all three modes with arguments of their own."""
+        with use_kernels("off"):
+            expected = outcome(lambda: wrapper(*make()))
+        for mode in ("on", "check"):
+            with use_kernels(mode):
+                self.assertEqual(outcome(lambda: wrapper(*make())), expected)
+        return expected
+
+    def test_every_kernel_on_ordinary_arguments(self) -> None:
+        """The kernel answers and returns the same bits."""
+        for wrapper in MODULE.wrappers:
+            if wrapper.kernel not in ARGUMENTS:
+                self.assertIn(wrapper.kernel, ("finite_real",))
+                continue
+            make = ARGUMENTS[wrapper.kernel]
+            taken = wrapper.taken
+            with self.subTest(kernel=wrapper.kernel, module=wrapper.__module__):
+                for seed in range(150):
+                    self.compare(wrapper, partial(made, make, seed))
+                # Some arguments are errors, which the function has to report.
+                self.assertGreater(wrapper.taken - taken, 60)
+
+    def test_every_kernel_on_spoiled_arguments(self) -> None:
+        """Wrong types, lengths and values give the same result or the same error."""
+        for wrapper in MODULE.wrappers:
+            if wrapper.kernel not in ARGUMENTS:
+                continue
+            make = ARGUMENTS[wrapper.kernel]
+            with self.subTest(kernel=wrapper.kernel, module=wrapper.__module__):
+                for seed in range(300):
+                    self.compare(wrapper, partial(wrong, make, seed))
+
+    def test_the_check_of_one_number(self) -> None:
+        """A float comes back as it is; everything else is decided in Python."""
+        for value in (0.5, -0.0, 5e-324, *SPECIAL):
+            with self.subTest(value=repr(value)[:20]):
+                self.compare(
+                    lambda v: dense.require_finite_real(v, name="x"),
+                    lambda v=value: (v,),
+                )
+
+    def test_keyword_arguments(self) -> None:
+        """Kernels know some keywords; the others go to the function."""
+        stream = random.Random(5)
+        a = positive(stream, 6)
+        skew = tuple(
+            tuple(v * (1.0 + 1e-13 * (i > j)) for j, v in enumerate(row))
+            for i, row in enumerate(a)
+        )
+        calls: list[Callable[[], Any]] = [
+            lambda: dense.cholesky(matrix=a),
+            lambda: dense.cholesky(a, symmetry_tolerance=None),
+            lambda: dense.cholesky(skew, symmetry_tolerance=1e-9),
+            lambda: dense.cholesky(skew, symmetry_tolerance=1e-15),
+            lambda: dense.symmetric_eigen(a, tolerance=1e-6),
+            lambda: dense.symmetric_eigen(a, tolerance=math.inf),
+            lambda: dense.symmetric_eigen(a, tolerance=-1.0),
+            lambda: dense.symmetric_eigen(a, max_sweeps=1),
+            lambda: dense.symmetric_eigen(a, max_sweeps=0, tolerance=1e-14),
+            lambda: dense.symmetrize(skew, relative_tolerance=1e-9),
+            lambda: dense.symmetrize(skew, relative_tolerance=1e-15),
+            lambda: dense.symmetrize(a, name="covariance"),
+            lambda: dense.as_matrix(a, square=True),
+            lambda: dense.as_matrix(a[:3], square=True, name="design"),
+            lambda: dense.as_vector((1.0, math.nan), name="weights"),
+            lambda: dense.dot((1.0,), right=(2.0,)),
+            lambda: dense.dot((1.0,), (2.0,), (3.0,)),  # type: ignore[call-arg]
+            lambda: dense.dot(),  # type: ignore[call-arg]
+        ]
+        for k, call in enumerate(calls):
+            with self.subTest(call=k):
+                with use_kernels("off"):
+                    expected = outcome(call)
+                for mode in ("on", "check"):
+                    with use_kernels(mode):
+                        self.assertEqual(outcome(call), expected)
+
+    def test_an_iterator_is_not_used_up(self) -> None:
+        """A kernel that steps aside has not touched the argument."""
+        with use_kernels("on"):
+            self.assertEqual(dense.as_vector(iter([1.0, 2.0])), (1.0, 2.0))
+            self.assertEqual(
+                dense.as_matrix(iter([iter([1.0]), iter([2.0])])), ((1.0,), (2.0,))
+            )
+
+    def test_large_products_in_several_threads(self) -> None:
+        """Large work runs without the lock of the interpreter."""
+        stream = random.Random(7)
+        jobs = [
+            (matrix(stream, 70, 60), matrix(stream, 60, 50), positive(stream, 40))
+            for _ in range(4)
+        ]
+        with use_kernels("off"):
+            expected = [
+                outcome(lambda j=j: (dense.matmul(j[0], j[1]), dense.cholesky(j[2])))
+                for j in jobs
+            ]
+        found: list[Any] = [None] * len(jobs)
+
+        def work(k: int) -> None:
+            a, b, c = jobs[k]
+            for _ in range(5):
+                found[k] = outcome(lambda: (dense.matmul(a, b), dense.cholesky(c)))
+
+        with use_kernels("on"):
+            threads = [
+                threading.Thread(target=work, args=(k,)) for k in range(len(jobs))
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(found, expected)
+
+
+@needs_kernels
+class RoundedOnce(unittest.TestCase):
+    """The sum of products and the test that decides its last bit."""
+
+    def hard(self, stream: random.Random) -> tuple[list[float], list[float]]:
+        """Return products whose sum cancels, or lies on or beside a tie."""
+        n = stream.randint(1, 60)
+        x = [stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-60, 60) for _ in range(n)]
+        y = [stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-60, 60) for _ in range(n)]
+        kind = stream.randrange(5)
+        if kind == 0:  # everything cancels except one small product
+            x, y = [*x, *x, 1.0], [*y, *(-v for v in y), 2.0 ** -stream.randint(1, 900)]
+        elif kind == 1:  # a tie, broken by a number far below
+            e = stream.randint(-200, 200)
+            x = [1.0, 1.0, stream.choice((0.0, 1.0, -1.0))]
+            y = [2.0**e, 2.0 ** (e - 53), 2.0 ** (e - stream.randint(100, 160))]
+        elif kind == 2:  # near the smallest numbers
+            x = [v * 2.0**-480 for v in x]
+            y = [v * 2.0**-480 for v in y]
+        elif kind == 3:  # ties in the last addition
+            x = [float(stream.randint(-3, 3)) for _ in range(n)]
+            y = [2.0 ** -stream.randint(50, 56) for _ in range(n)]
+            x, y = [*x, 1.0], [*y, 1.0]
+        order = list(range(len(x)))
+        stream.shuffle(order)
+        return [x[k] for k in order], [y[k] for k in order]
+
+    def test_against_fsum(self) -> None:
+        """All ways return the sum of the rounded products, rounded once."""
+        stream, decided = random.Random(11), 0
+        for _ in range(20_000):
+            x, y = self.hard(stream)
+            expected = math.fsum(map(mul, x, y))
+            for way in (0, 1):
+                self.assertEqual(MODULE.sum_products(x, y, way)[0], expected)
+            value, sure = MODULE.sum_products(x, y, 2)
+            if sure:
+                decided += 1
+                self.assertEqual(value, expected)
+        self.assertGreater(decided, 5_000)
+        self.assertLess(decided, 19_000)
+
+    def test_the_order_does_not_matter(self) -> None:
+        """The same products in another order."""
+        stream = random.Random(12)
+        for _ in range(500):
+            x, y = self.hard(stream)
+            first = MODULE.sum_products(x, y, 0)[0]
+            self.assertEqual(MODULE.sum_products(x[::-1], y[::-1], 0)[0], first)
+
+    def test_a_tie_is_not_decided_by_the_quick_test(self) -> None:
+        """Half a unit in the last place needs the exact sum."""
+        half = 2.0**-53
+        self.assertEqual(MODULE.sum_products([1.0, half], [1.0, 1.0], 2)[1], False)
+        self.assertEqual(MODULE.sum_products([1.0, half], [1.0, 1.0], 0)[0], 1.0)
+        above = [1.0, half, 2.0**-120]
+        self.assertEqual(MODULE.sum_products(above, [1.0] * 3, 0)[0], 1.0 + 2.0**-52)
+
+    def test_moderate_numbers_only(self) -> None:
+        """The error analysis needs products that stay finite."""
+        with self.assertRaisesRegex(ValueError, "moderate"):
+            MODULE.sum_products([2.0**500], [1.0], 0)
+        with self.assertRaisesRegex(ValueError, "moderate"):
+            MODULE.sum_products([1.0], [1.0, 1.0], 0)
+
+
+@needs_kernels
+class Wrapper(unittest.TestCase):
+    """A function with a kernel is still a function to everybody else."""
+
+    def test_name_signature_and_documentation(self) -> None:
+        """Tools that read the function find it."""
+        self.assertEqual(dense.matmul.__name__, "matmul")
+        self.assertEqual(dense.matmul.__module__, "uncertis.numerics.linalg.dense")
+        self.assertIn("Multiply two compatible", dense.matmul.__doc__ or "")
+        self.assertEqual(
+            list(inspect.signature(dense.matmul).parameters), ["left", "right"]
+        )
+        self.assertIn("matmul", repr(dense.matmul))
+        inner = inspect.unwrap(dense.matmul)
+        self.assertIsInstance(inner, types.FunctionType)
+        self.assertIn("def matmul", inspect.getsource(dense.matmul))
+
+    def test_pickle_copy_and_weak_reference(self) -> None:
+        """Process pools send a function by its name."""
+        self.assertIs(pickle.loads(pickle.dumps(dense.cholesky)), dense.cholesky)
+        self.assertIs(copy.deepcopy(dense.cholesky), dense.cholesky)
+        self.assertIs(weakref.ref(dense.cholesky)(), dense.cholesky)
+        method = Interval(1.0, 2.0).square
+        self.assertEqual(
+            pickle.loads(pickle.dumps(method))(), Interval(1.0, 2.0).square()
+        )
+
+    def test_a_method_belongs_to_its_object(self) -> None:
+        """The class stays the owner, in every way of calling."""
+        x = Interval(-1.0, 2.0)
+        self.assertIsInstance(x.square, types.MethodType)
+        self.assertEqual(x.square(), Interval.square(x))
+        self.assertEqual(list(map(Interval.square, [x])), [x.square()])
+
+        class Own(Interval):
+            """An interval with an addition of its own."""
+
+            __slots__ = ()
+
+            def __add__(self, other: object) -> Interval:
+                return Interval(0.0, 0.0)
+
+        self.assertEqual(Own(1.0, 1.0) + 1.0, Interval(0.0, 0.0))
+        self.assertEqual((Own(1.0, 1.0) * 2.0).hi, (Interval(1.0, 1.0) * 2.0).hi)
+
+    def test_a_wrong_kernel_is_found(self) -> None:
+        """The checked mode compares with the function that it stands in for."""
+
+        def other(left: Sequence[float], right: Sequence[float]) -> float:
+            """Return an inner product with an error in the last bit."""
+            return math.nextafter(math.fsum(map(mul, left, right)), math.inf)
+
+        wrapped = MODULE.wrap("dot", other)
+        MODULE.wrappers.remove(wrapped)
+        x = (0.1, 0.2, 0.3)
+        with use_kernels("on"):
+            right = wrapped(x, x)
+        with use_kernels("off"):
+            self.assertEqual(wrapped(x, x), other(x, x))
+        self.assertNotEqual(right, other(x, x))
+        with use_kernels("check"), self.assertRaisesRegex(KernelMismatchError, "dot"):
+            wrapped(x, x)
+
+    def test_a_kernel_that_answers_where_the_function_fails_is_found(self) -> None:
+        """An error of the function is also a difference."""
+
+        def refuses(left: Sequence[float], right: Sequence[float]) -> float:
+            """Refuse everything."""
+            raise ValueError("never")
+
+        wrapped = MODULE.wrap("dot", refuses)
+        MODULE.wrappers.remove(wrapped)
+        with use_kernels("check"), self.assertRaises(KernelMismatchError):
+            wrapped((1.0,), (1.0,))
+
+    def test_signs_of_zero_and_types_count(self) -> None:
+        """Equal is not enough for the checked mode."""
+        for value in (-0.0, 0, Heavy(0.0)):
+            wrapped = MODULE.wrap("dot", lambda left, right, v=value: v)
+            MODULE.wrappers.remove(wrapped)
+            with use_kernels("check"), self.assertRaises(KernelMismatchError):
+                wrapped((0.0,), (0.0,))
+
+    def test_unknown_kernels_and_modes(self) -> None:
+        """Misspelled names are errors."""
+        with self.assertRaisesRegex(ValueError, "no kernel named"):
+            compiled("matmull")(lambda: None)
+        with self.assertRaisesRegex(ValueError, "no kernel named"):
+            MODULE.attempt("matmull")
+        with self.assertRaises(ValueError):
+            MODULE.set_mode(3)
+        with self.assertRaises(TypeError):
+            MODULE.set_error(int)
+
+
+@needs_kernels
+class Loops(unittest.TestCase):
+    """Objects that run recorded programs."""
+
+    def test_objects_are_freed(self) -> None:
+        """A program and its reference to Python functions go away together."""
+        with use_kernels("on"):
+            for _ in range(3):
+                gc.collect()
+            before = len(gc.get_objects())
+            for _ in range(50):
+                program = trace_program(lambda x: x[0] * admath.erf(x[1]) + 0.1, 2)
+                enclosure = compiled_enclosure(program)
+                for _ in range(12):
+                    program.evaluate([0.5, 1.25])
+                    enclosure([Interval(0.5, 0.6), Interval(1.0, 1.25)])
+            del program, enclosure
+            for _ in range(3):
+                gc.collect()
+            self.assertLess(len(gc.get_objects()) - before, 100)
+
+    def test_arguments_of_the_constructors_are_checked(self) -> None:
+        """A place that is not there would read foreign memory."""
+        code = MODULE.OPERATIONS["add"]
+
+        def program(**changed: Any) -> Any:
+            known: dict[str, Any] = {
+                "numbers": [0.0, 0.0, 0.0],
+                "steps": [(code, 2, 0, 1, 0, 0, 0, 0.0)],
+                "inputs": [0, 1],
+                "outputs": [2],
+                "constants": (None,),
+                "called": (),
+                "reference": lambda p: (p[0] + p[1],),
+            }
+            return MODULE.Program(**{**known, **changed})
+
+        self.assertEqual(program()((1.0, 2.0)), (3.0,))
+        wrong: list[dict[str, Any]] = [
+            {"steps": [(code, 3, 0, 1, 0, 0, 0, 0.0)]},
+            {"steps": [(code, 2, -1, 1, 0, 0, 0, 0.0)]},
+            {"steps": [(code, 2, 0, 9, 0, 0, 0, 0.0)]},
+            {"steps": [(999, 2, 0, 1, 0, 0, 0, 0.0)]},
+            {"steps": [(code, 2, 0, 1)]},
+            {"steps": [(MODULE.OPERATIONS["called"], 2, 0, 0, 0, 0, 0, 0.0)]},
+            {"steps": [(MODULE.OPERATIONS["function"], 2, 0, 0, 99, 0, 0, 0.0)]},
+            {"inputs": [0, 3]},
+            {"outputs": [3]},
+            {"numbers": ["a", 0.0, 0.0]},
+        ]
+        for changed in wrong:
+            with (
+                self.subTest(changed=changed),
+                self.assertRaises((TypeError, ValueError)),
+            ):
+                program(**changed)
+
+        def boxes(**changed: Any) -> Any:
+            known: dict[str, Any] = {
+                "constants": ((0.0, 0.0),) * 3,
+                "steps": ((MODULE.BOX_OPERATIONS["add"], 2, 0, 1, 0),),
+                "inputs": (0, 1),
+                "outputs": (2,),
+                "called": (),
+                "reference": lambda b: None,
+            }
+            return MODULE.Boxes(**{**known, **changed})
+
+        with use_kernels("on"):
+            self.assertEqual(boxes()([(1.0, 2.0), (3.0, 4.0)]), [(4.0, 6.0)])
+        wrong = [
+            {"steps": ((0, 3, 0, 1, 0),)},
+            {"steps": ((0, 2, 0, -1, 0),)},
+            {"steps": ((99, 2, 0, 1, 0),)},
+            {"steps": ((MODULE.BOX_OPERATIONS["called"], 2, 0, 2, 0),)},
+            {"steps": ((0, 2, 0),)},
+            {"inputs": (0, 5)},
+            {"outputs": (-1,)},
+            {"constants": ((0.0,),) * 3},
+        ]
+        for changed in wrong:
+            with (
+                self.subTest(changed=changed),
+                self.assertRaises((TypeError, ValueError)),
+            ):
+                boxes(**changed)
+
+
+class Layer(unittest.TestCase):
+    """The layer that loads the module, also when there is none."""
+
+    def layer(self, module: Any) -> Any:
+        """Return a layer that finds the given module, or none."""
+
+        def find(name: str) -> Any:
+            if module is None:
+                raise ImportError(f"No module named {name!r}")
+            return module
+
+        with mock.patch.object(kernels.importlib, "import_module", find):
+            return kernels._Layer()
+
+    def test_without_the_module_nothing_changes(self) -> None:
+        """The decorator returns the function itself."""
+        with mock.patch.object(kernels, "_layer", self.layer(None)):
+
+            def function() -> int:
+                """Return one."""
+                return 1
+
+            self.assertIs(compiled("dot")(function), function)
+            self.assertIsNone(kernels.compiled_module("program"))
+            self.assertIsNone(kernels.compiled_function("exp"))
+            report = kernel_report()
+            self.assertEqual((report.state, report.calls), ("absent", {}))
+            self.assertIn("No module named", report.reason)
+            with use_kernels("check"):
+                self.assertEqual(dense.dot((1.0,), (2.0,)), 2.0)
+
+    def test_a_machine_that_does_not_fit_is_refused(self) -> None:
+        """Every violated assumption is a reason to do without kernels."""
+        good = types.SimpleNamespace(
+            arithmetic=lambda: "sums are not rounded to the nearest double"
+        )
+        with mock.patch.object(kernels, "_layer", self.layer(good)):
+            report = kernel_report()
+            self.assertEqual(report.state, "refused")
+            self.assertIn("nearest", report.reason)
+            self.assertIsNone(kernels.compiled_module("program"))
+        wrong_sum = types.SimpleNamespace(
+            arithmetic=lambda: None, sum_products=lambda x, y, way: (0.0, True)
+        )
+        with mock.patch.object(kernels, "_layer", self.layer(wrong_sum)):
+            self.assertIn("math.fsum", kernel_report().reason)
+
+    @needs_kernels
+    def test_functions_that_differ_are_not_used(self) -> None:
+        """Another mathematical library: the function is called through Python."""
+
+        class Other:
+            """The module with a cosine, lengths and sums that differ."""
+
+            def __getattr__(self, name: str) -> Any:
+                """Pass everything else on."""
+                return getattr(MODULE, name)
+
+            def function_value(self, index: int, x: float) -> float:
+                """Return a cosine that is off by one unit."""
+                value: float = MODULE.function_value(index, x)
+                if MODULE.FUNCTIONS[index] == "cos":
+                    return math.nextafter(value, 2.0)
+                return value
+
+            def attempt(self, name: str, *args: Any) -> Any:
+                """Return a length that is off by one unit."""
+                return math.nextafter(MODULE.attempt(name, *args), math.inf)
+
+            def sum_reversed(self, x: Sequence[float], y: Sequence[float]) -> float:
+                """Return another sum."""
+                return 0.0
+
+        mode = MODULE.set_mode(1)
+        try:
+            layer = self.layer(Other())
+        finally:
+            MODULE.set_mode(mode)
+        self.assertEqual(layer.different, {"cos"})
+        self.assertLessEqual({"norm", "rotated_columns", "series"}, layer.excluded)
+        with mock.patch.object(kernels, "_layer", layer):
+            self.assertIsNone(kernels.compiled_function("cos"))
+            self.assertIsNotNone(kernels.compiled_function("sin"))
+            self.assertIsNone(kernels.compiled_module("series"))
+            self.assertIn("cos", kernel_report().excluded)
+
+    def test_modes(self) -> None:
+        """The mode of the block ends with the block, also after an error."""
+        before = kernel_report().state
+        with self.assertRaises(KeyError), use_kernels("off"):
+            raise KeyError
+        self.assertEqual(kernel_report().state, before)
+        with self.assertRaisesRegex(ValueError, "on, off, check|off, on, check"):
+            with use_kernels("fast"):
+                pass
+
+    def test_the_environment_sets_the_mode(self) -> None:
+        """``UNCERTIS_KERNELS`` is read once, at the import."""
+        code = "from uncertis.core.kernels import kernel_report as r; print(r().state)"
+        for value in ("off", "check", "fast"):
+            done = subprocess.run(
+                [sys.executable, "-c", code],
+                env={**os.environ, "UNCERTIS_KERNELS": value},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if value == "fast":
+                self.assertIn("UNCERTIS_KERNELS must be one of", done.stderr)
+            else:
+                allowed = (value,) if MODULE is not None else ("absent", "refused")
+                self.assertIn(done.stdout.strip(), allowed)
+
+    @needs_kernels
+    def test_the_report_counts_calls(self) -> None:
+        """Answers and refusals are counted for every function."""
+        name = "uncertis.numerics.linalg.dense.matvec"
+        with use_kernels("on"):
+            taken, declined = kernel_report().calls[name]
+            dense.matvec(((1.0, 2.0),), (3.0, 4.0))
+            dense.matvec(((1, 2),), (3, 4))
+            self.assertEqual(kernel_report().calls[name], (taken + 1, declined + 1))
+            self.assertEqual(kernel_report().state, "on")
+        with use_kernels("off"):
+            dense.matvec(((1.0, 2.0),), (3.0, 4.0))
+            self.assertEqual(kernel_report().calls[name], (taken + 1, declined + 1))
+        self.assertLessEqual({"program", "series", "boxes"}, set(kernel_report().calls))
+
+
+if __name__ == "__main__":
+    unittest.main()

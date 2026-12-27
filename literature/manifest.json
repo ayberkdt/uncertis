@@ -7122,6 +7122,21 @@
       "title": "The Analysis of Fractional Differential Equations",
       "year": 2010
     },
+    "REF-DINECHIN-ETAL-2013": {
+      "authors": "Florent de Dinechin, Christoph Lauter, Jean-Michel Muller, and Serge Torres",
+      "bibliographic_check": {
+        "checked_at": "2026-12-27",
+        "source": "www.scilit.net",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12607,
+      "identifiers": {
+        "doi": "10.1145/2491491.2491495"
+      },
+      "kind": "article",
+      "title": "On Ziv's Rounding Test",
+      "year": 2013
+    },
     "REF-DINH-SOHL-DICKSTEIN-BENGIO-2017": {
       "authors": "Laurent Dinh, Jascha Sohl-Dickstein, and Samy Bengio",
       "bibliographic_check": {
@@ -20539,6 +20554,21 @@
       "title": "Statistical Models for Earthquake Occurrences and Residual Analysis for Point Processes",
       "year": 1988
     },
+    "REF-OGITA-RUMP-OISHI-2005": {
+      "authors": "Takeshi Ogita, Siegfried M. Rump, and Shin'ichi Oishi",
+      "bibliographic_check": {
+        "checked_at": "2026-12-27",
+        "source": "tore.tuhh.de",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12613,
+      "identifiers": {
+        "doi": "10.1137/030601818"
+      },
+      "kind": "article",
+      "title": "Accurate Sum and Dot Product",
+      "year": 2005
+    },
     "REF-OHAGAN-1991": {
       "authors": "Anthony O'Hagan",
       "bibliographic_check": {
@@ -24876,6 +24906,21 @@
       "sha256": "3530d84e4f44816e0a1d2172a3edb2caca66ec5fa13201df692b9ce6fc71d048",
       "title": "On the absolute constants in the Berry-Esseen type inequalities for identically distributed summands",
       "year": 2011
+    },
+    "REF-SHEWCHUK-1997": {
+      "authors": "Jonathan Richard Shewchuk",
+      "bibliographic_check": {
+        "checked_at": "2026-12-27",
+        "source": "api.crossref.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12619,
+      "identifiers": {
+        "doi": "10.1007/PL00009321"
+      },
+      "kind": "article",
+      "title": "Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates",
+      "year": 1997
     },
     "REF-SHEWHART-1931": {
       "authors": "W. A. Shewhart",

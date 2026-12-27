@@ -10,6 +10,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
 
 _FLOAT = frozenset({float})
 #: From this length on a sample is checked as a whole before its values are.
@@ -82,6 +83,7 @@ def require_probability(value: object, *, name: str = "p") -> float:
     return result
 
 
+@_compiled("finite_real")
 @_source(
     "REF-PYTHON-MATH",
     where="Python 3.12 math: math.isfinite",
@@ -187,6 +189,7 @@ def require_non_negative_finite_real(value: object, *, name: str) -> float:
     return result
 
 
+@_compiled("finite_sample")
 @_source(
     "REF-NIST-EDA",
     where=None,

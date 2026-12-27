@@ -14,6 +14,21 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Changed (computing core, ADR-0699 to ADR-0701)
+
+The same results in less time. No result changed in any bit; 95 benchmark cases with digests
+show it on Python 3.11, 3.12 and 3.13. Targets were fixed before the code, and the ones that
+were missed are named in `docs/research/computing-core/`.
+
+- Products of matrices, triangular solves, checks of vectors, integration up to an event,
+  ensemble and particle filters, random fields and several laws need less Python (ADR-0699).
+- A recorded program that is evaluated often becomes one Python function: 14 times as fast for
+  178 operations (ADR-0700).
+- Optional compiled kernels (experimental): `core.kernels.kernel_report`,
+  `core.kernels.use_kernels`. A kernel returns the bits of the Python function or steps aside.
+  The default installation stays free of compiled code; `UNCERTIS_COMPILED=1` builds the kernels
+  (ADR-0701).
+
 ### Added (information, geometry and gaps of the core, ADR-0674 to ADR-0693, experimental)
 
 Limits that no method can pass, what curvature changes, and tools that were missing in the

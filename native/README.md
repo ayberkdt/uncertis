@@ -1,0 +1,57 @@
+# Compiled kernels
+
+C sources of the optional extension module `uncertis.core._compiled`
+([ADR-0701](../docs/adr/ADR-0701-compiled-kernels-with-the-same-bits.md)). The library works
+without it. With it, the inner loops run in compiled code and every result keeps its bits.
+
+## Build
+
+```bash
+UNCERTIS_COMPILED=1 python -m pip install .
+```
+
+This needs a C11 compiler and the headers of Python. On Linux that is `gcc` or `clang` and the
+package `python3-dev`. To see whether the kernels are used:
+
+```python
+from uncertis.core.kernels import kernel_report
+
+report = kernel_report()
+print(report.state, report.reason or report.compiler)
+```
+
+| `state` | Meaning |
+|---|---|
+| `on` | The kernels are used. |
+| `check` | They are used, and every result is compared with the Python function. |
+| `off` | They are there but switched off. |
+| `absent` | The module was not built. |
+| `refused` | The arithmetic of this machine is not what the kernels need; `reason` says why. |
+
+`UNCERTIS_KERNELS=off` or `UNCERTIS_KERNELS=check` in the environment sets the mode at the start,
+`use_kernels("off")` for the length of a `with` block.
+
+## Files
+
+| File | Content |
+|---|---|
+| `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
+| `tables.c` | From Python sequences to arrays of doubles and back |
+| `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
+| `checks.c` | Checks of numbers, vectors and matrices |
+| `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
+| `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
+| `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
+
+## Rules for a new kernel
+
+1. Write the Python function first. It is the definition, and its tests are the tests.
+2. The kernel gets the arguments as they were passed. It may look at tuples and lists, never
+   at an iterator, because it could not give the elements back.
+3. It returns the result of the Python function in every bit and type, or `NULL` without an
+   exception. The only exception that it may raise is `MemoryError`.
+4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`. All
+   other operations happen in the order of the Python code.
+5. Add a maker of arguments to `ARGUMENTS` in `tests/test_kernels.py`. The tests call every
+   kernel with ordinary and with spoiled arguments and compare with the Python function.
+6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.

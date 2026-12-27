@@ -253,6 +253,8 @@ def _environment(src: Path, root: Path) -> dict[str, str]:
     """Return the environment of a test subprocess (copy first on the path)."""
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join((str(src), str(root / "tests")))
+    # The errors are planted in Python functions, so no compiled kernel may answer.
+    env["UNCERTIS_KERNELS"] = "off"
     env.pop("PYTHONDONTWRITEBYTECODE", None)
     # Bytecode of the copy and of the real tests goes to a folder beside the
     # copy, never into the source or test tree; importing without it costs
