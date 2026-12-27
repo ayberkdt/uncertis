@@ -915,7 +915,10 @@ class JacobiEquivalenceTests(unittest.TestCase):
     """The one-sided Jacobi sweep is bit-identical to the original."""
 
     def test_direct_calls(self) -> None:
-        """Compare ``V``, the sweep count and the in-place columns."""
+        """Compare ``V``, the sweep count and the in-place columns.
+
+        A call that does not converge leaves the columns as they were (ADR-0701).
+        """
         kinds = (
             "gauss", "scaled", "dependent", "duplicate", "zero", "negzero",
             "tiny", "huge", "ints",
@@ -925,6 +928,7 @@ class JacobiEquivalenceTests(unittest.TestCase):
                 for tolerance in (1e-15, 1e-8):
                     for sweeps in (60, 1):
                         new_cols = _jacobi_columns(rows, cols, rows * 131 + cols, kind)
+                        given = [list(c) for c in new_cols]
                         ref_cols = [list(c) for c in new_cols]
                         new = _outcome(
                             lambda: svd_module._one_sided_jacobi(
@@ -936,7 +940,8 @@ class JacobiEquivalenceTests(unittest.TestCase):
                         )
                         label = (rows, cols, kind, tolerance, sweeps)
                         self.assertEqual(new, ref, label)
-                        self.assertEqual(_hex(new_cols), _hex(ref_cols), label)
+                        after = ref_cols if ref[0] == "ok" else given
+                        self.assertEqual(_hex(new_cols), _hex(after), label)
 
     @recorded_platform_only
     def test_public_svd_digest(self) -> None:
