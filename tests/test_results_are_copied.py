@@ -207,6 +207,31 @@ class OneListForAllResults(unittest.TestCase):
                 self.assertEqual(repr(case(Shared)), repr(case(lambda f: f)))
 
 
+class ArgumentsBelongToTheUser(unittest.TestCase):
+    """A list that was handed over is not changed later."""
+
+    def test_states_and_points(self) -> None:
+        """Both places of the library that change a list in place."""
+        from uncertis.dynamics.geometric import integrate_gauss
+        from uncertis.uq.pbox.intervals import monotonicity_violations
+
+        seen: list[tuple[Any, tuple[float, ...]]] = []
+
+        def rates(t: float, y: Any) -> list[float]:
+            seen.append((y, tuple(y)))
+            return [y[1], -y[0]]
+
+        def height(x: Any) -> float:
+            seen.append((x, tuple(x)))
+            return x[0] - x[1]
+
+        integrate_gauss(rates, (1.0, 0.0), step=0.1, count=5)
+        monotonicity_violations(height, ((0.0, 1.0), (0.0, 2.0)), (1, -1))
+        self.assertGreater(len(seen), 20)
+        for given, then in seen:
+            self.assertEqual(tuple(given), then)
+
+
 class Kept(unittest.TestCase):
     """The copy that the library makes."""
 

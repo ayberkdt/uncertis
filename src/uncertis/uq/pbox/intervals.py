@@ -1363,7 +1363,7 @@ def monotonicity_violations(
             previous: float | None = None
             for i in range(points):
                 x[axis] = b[axis].lo + b[axis].width * i / (points - 1)
-                value = finite_real(f(x), "f")
+                value = finite_real(f(x.copy()), "f")  # ``x`` changes in place
                 if previous is not None:
                     tol = 1e-12 * max(1.0, abs(value), abs(previous))
                     if direction * (value - previous) < -tol:

@@ -50,7 +50,11 @@ This was found by accident (ADR-0708), so the whole library was searched, in two
    | `SimplexMesh.mapped`, `TriangleSurface.grid` and `refined` | all points were the same; the mesh was refused |
 
    Only the last row ended with an error. All others returned wrong numbers.
-3. **A permanent test.** `tests/test_results_are_copied.py` calls these places with both kinds of
+3. **The other direction.** A function may also keep the list that it was given. The same tests were
+   run with functions that remember their arguments, to see whether the library changes a list
+   after it has handed it over. Two places did, `integrate_gauss` and `monotonicity_violations`.
+   They hand over a copy now.
+4. **A permanent test.** `tests/test_results_are_copied.py` calls these places with both kinds of
    functions and compares every bit; `tests/test_ode_event_loop.py` does it for the integrators.
 
 ## Consequences
