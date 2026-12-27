@@ -1,0 +1,595 @@
+"""Times and bit-for-bit digests of the computing core (ADR-0699).
+
+Usage (from the repository root)::
+
+    python benchmarks/computing_core.py --out new.json
+    python benchmarks/computing_core.py --against old.json
+    python benchmarks/computing_core.py --only dense/ --repeats 9
+    PYTHONPATH=/path/to/older/src python benchmarks/computing_core.py --out old.json
+
+Every case prepares its data once and then repeats one call. The time is the
+smallest of ``--repeats`` rounds, divided by the calls of a round; the median is
+stored next to it. The smallest time is the least disturbed one, but it hides
+work that happens now and then only, such as garbage collection.
+
+The digest is the SHA-256 of all numbers of the result, written in hexadecimal
+notation. Two versions with the same digest returned the same bits. A digest
+belongs to one Python version and one mathematical library: ``sum`` of floats
+is compensated from Python 3.12 on, and ``exp`` or ``log`` may differ in the
+last place between libraries. ``--against`` therefore says which cases agree and
+compares only files of the same Python version.
+
+Nothing here is part of ``benchmarks/run.py``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import json
+import math
+import platform
+import random
+import statistics
+import sys
+import time
+import warnings
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, fields, is_dataclass
+from pathlib import Path
+from typing import Any
+
+SCHEMA = "computing_core/1"
+Case = Callable[[], Callable[[], Any]]
+CASES: dict[str, Case] = {}
+
+
+def case(name: str) -> Callable[[Case], Case]:
+    """Register a function that prepares data and returns the call to time."""
+
+    def register(prepare: Case) -> Case:
+        CASES[name] = prepare
+        return prepare
+
+    return register
+
+
+def numbers(value: Any) -> Iterator[str]:
+    """Return all numbers of a nested result in a fixed order."""
+    if isinstance(value, float):
+        yield value.hex()
+    elif isinstance(value, bool | int | str) or value is None:
+        yield repr(value)
+    elif isinstance(value, complex):
+        yield value.real.hex()
+        yield value.imag.hex()
+    elif isinstance(value, Mapping):
+        for key in value:
+            yield repr(key)
+            yield from numbers(value[key])
+    elif is_dataclass(value) and not isinstance(value, type):
+        for entry in fields(value):
+            if not callable(getattr(value, entry.name)):
+                yield from numbers(getattr(value, entry.name))
+    elif isinstance(value, Iterable):
+        for item in value:
+            yield from numbers(item)
+    else:
+        yield type(value).__name__
+
+
+def digest(value: Any) -> str:
+    """Return the first 16 digits of the SHA-256 of a result."""
+    text = "\n".join(numbers(value)).encode()
+    return hashlib.sha256(text).hexdigest()[:16]
+
+
+# -- Data -------------------------------------------------------------------------
+
+
+def vector(n: int, seed: int = 1) -> tuple[float, ...]:
+    """Return ``n`` standard normal numbers."""
+    stream = random.Random(seed)
+    return tuple(stream.gauss(0.0, 1.0) for _ in range(n))
+
+
+def matrix(rows: int, columns: int, seed: int = 2) -> tuple[tuple[float, ...], ...]:
+    """Return a matrix of standard normal numbers."""
+    stream = random.Random(seed)
+    return tuple(
+        tuple(stream.gauss(0.0, 1.0) for _ in range(columns)) for _ in range(rows)
+    )
+
+
+def positive(n: int, seed: int = 3) -> tuple[tuple[float, ...], ...]:
+    """Return a symmetric positive definite matrix."""
+    b = matrix(n, n, seed)
+    return tuple(
+        tuple(
+            math.fsum(p * q for p, q in zip(b[i], b[j], strict=True))
+            + (1.0 if i == j else 0.0)
+            for j in range(n)
+        )
+        for i in range(n)
+    )
+
+
+# -- Dense linear algebra ----------------------------------------------------------
+
+
+def _dense_case(size: int, function: str, *data: Callable[[int], Any]) -> Case:
+    """Return the preparation of one kernel on data of one size."""
+    from uncertis.numerics.linalg import dense, qr, svd
+
+    def prepare() -> Callable[[], Any]:
+        for module in (dense, qr, svd):
+            if hasattr(module, function):
+                kernel = getattr(module, function)
+                break
+        arguments = [make(size) for make in data]
+        return lambda: kernel(*arguments)
+
+    return prepare
+
+
+def _dense_cases() -> None:
+    """Register the dense kernels at the sizes at which the library uses them."""
+    from uncertis.numerics.linalg import dense
+
+    def rows(size: int) -> Any:
+        return matrix(size, size)
+
+    def other(size: int) -> Any:
+        return vector(size, 9)
+
+    def factor(size: int) -> Any:
+        return dense.cholesky(positive(size))
+
+    def flipped(size: int) -> Any:
+        return dense.transpose(factor(size))
+
+    kernels: dict[str, tuple[int, tuple[Callable[[int], Any], ...]]] = {
+        "dot": (60, (vector, other)),
+        "matvec": (60, (rows, vector)),
+        "matmul": (60, (rows, rows)),
+        "cholesky": (60, (positive,)),
+        "solve_lower": (60, (factor, vector)),
+        "solve_upper": (60, (flipped, vector)),
+        "cholesky_solve": (60, (factor, vector)),
+        "inverse_spd": (60, (positive,)),
+        "lu_solve": (60, (rows, vector)),
+        "determinant": (60, (rows,)),
+        "sandwich": (60, (rows, positive)),
+        "symmetric_eigen": (30, (positive,)),
+        "householder_qr": (30, (rows,)),
+        "singular_value_decomposition": (30, (rows,)),
+    }
+    for name, (largest, data) in kernels.items():
+        for size in (3, 6, 12, 30, 60):
+            if size <= largest:
+                short = "svd" if name.startswith("singular") else name
+                CASES[f"dense/{short}/{size}"] = _dense_case(size, name, *data)
+
+
+# -- Differential equations --------------------------------------------------------
+
+
+@case("ode/event")
+def _event() -> Callable[[], Any]:
+    """Prepare a fall with quadratic drag until the ground."""
+    from uncertis.numerics.ode.fixed_step import integrate_to_event
+
+    def rhs(t: float, y: Any) -> tuple[float, ...]:
+        speed = math.hypot(y[2], y[3])
+        return (y[2], y[3], -0.01 * speed * y[2], -9.81 - 0.01 * speed * y[3])
+
+    start = (0.0, 100.0, 30.0, 20.0)
+    return lambda: integrate_to_event(rhs, start, lambda t, y: y[1], step=0.01)
+
+
+def _three_bodies(t: Any, y: Any) -> tuple[Any, ...]:
+    """Return the rates of the circular restricted three-body problem."""
+    from uncertis.numerics import admath
+
+    mu = 0.01215
+    x, z, vx, vz = y
+    first = 1 / admath.sqrt((x + mu) ** 2 + z**2) ** 3
+    second = 1 / admath.sqrt((x - 1 + mu) ** 2 + z**2) ** 3
+    return (
+        vx,
+        vz,
+        2 * vz + x - (1 - mu) * (x + mu) * first - mu * (x - 1 + mu) * second,
+        -2 * vx + z - (1 - mu) * z * first - mu * z * second,
+    )
+
+
+@case("ode/taylor")
+def _taylor() -> Callable[[], Any]:
+    """Prepare a transfer orbit near the Moon by the Taylor method."""
+    from uncertis.numerics.ode.taylor_series import TaylorFlow
+
+    flow = TaylorFlow(_three_bodies, 4)
+    start = (0.8369, 0.0, 0.0, -0.0559)
+    return lambda: flow.integrate(start, 2.7)
+
+
+@case("ode/stiff")
+def _stiff() -> Callable[[], Any]:
+    """Prepare the chemical reaction of Robertson."""
+    from uncertis.numerics.ode.stiff import integrate_stiff
+
+    def rhs(t: Any, y: Any) -> tuple[Any, ...]:
+        slow, fast, square = 0.04 * y[0], 1e4 * y[1] * y[2], 3e7 * y[1] ** 2
+        return (fast - slow, slow - fast - square, square)
+
+    return lambda: integrate_stiff(rhs, (1.0, 0.0, 0.0), (0.0, 1e4)).states
+
+
+# -- Derivatives -------------------------------------------------------------------
+
+
+def _valley(x: Any) -> Any:
+    """Return a coupled function of several variables."""
+    from uncertis.numerics import admath
+
+    total = 0.0
+    for a, b in zip(x[:-1], x[1:], strict=True):
+        total = total + 100 * (b - a * a) ** 2 + (1 - a) ** 2
+        total = total + admath.log(1 + admath.exp(a * b)) * admath.sin(a)
+    return total
+
+
+@case("autodiff/reverse_gradient")
+def _reverse() -> Callable[[], Any]:
+    """Prepare a gradient on the tape."""
+    from uncertis.numerics.autodiff.reverse import reverse_gradient
+
+    point = vector(12)
+    return lambda: reverse_gradient(_valley, point)
+
+
+@case("autodiff/forward_hessian")
+def _forward() -> Callable[[], Any]:
+    """Prepare a Hessian by dual numbers."""
+    from uncertis.numerics.autodiff.forward import hessian
+
+    point = vector(5)
+    return lambda: hessian(_valley, point)
+
+
+@case("autodiff/recorded_value")
+def _recorded() -> Callable[[], Any]:
+    """Prepare the evaluation of a recorded program."""
+    from uncertis.numerics.autodiff.graph import trace_program
+
+    program, point = trace_program(_valley, 12), vector(12)
+    return lambda: [program.evaluate(point) for _ in range(20)]
+
+
+@case("autodiff/recorded_hessian")
+def _recorded_hessian() -> Callable[[], Any]:
+    """Prepare the evaluation of a recorded Hessian."""
+    from uncertis.numerics.autodiff.graph import trace_program
+
+    program, point = trace_program(_valley, 8).hessian(), vector(8)
+    return lambda: [program.evaluate(point) for _ in range(20)]
+
+
+# -- Verified results --------------------------------------------------------------
+
+
+@case("verified/solve")
+def _verified_solve() -> Callable[[], Any]:
+    """Prepare an enclosure of the solution of a linear system."""
+    from uncertis.numerics.verified.matrix import verified_solve
+
+    a, b = matrix(12, 12), vector(12)
+    return lambda: [(v.lo, v.hi) for v in verified_solve(a, b)]
+
+
+@case("verified/flow")
+def _verified_flow() -> Callable[[], Any]:
+    """Prepare an enclosure of a pendulum."""
+    from uncertis.numerics import admath
+    from uncertis.numerics.verified.ode import verified_flow
+
+    def rhs(t: Any, y: Any) -> tuple[Any, ...]:
+        return (y[1], -admath.sin(y[0]))
+
+    def run() -> Any:
+        final = verified_flow(rhs, (1.0, 0.0), 1.0).final
+        return [(v.lo, v.hi) for v in final.errors]
+
+    return run
+
+
+# -- Statistics --------------------------------------------------------------------
+
+
+@case("stats/gev_log_pdf")
+def _gev() -> Callable[[], Any]:
+    """Prepare log densities of an extreme-value law."""
+    from uncertis.stats.distributions import GeneralizedExtremeValue
+
+    law = GeneralizedExtremeValue(1.0, 2.0, 0.1)
+    points = [0.1 * k for k in range(200)]
+    return lambda: [law.log_pdf(x) for x in points]
+
+
+@case("stats/normal_log_pdf")
+def _normal() -> Callable[[], Any]:
+    """Prepare log densities of a normal law."""
+    from uncertis.stats.distributions import Normal
+
+    law, points = Normal(1.0, 2.0), [0.1 * k for k in range(200)]
+    return lambda: [law.log_pdf(x) for x in points]
+
+
+@case("stats/logistic_regression")
+def _glm() -> Callable[[], Any]:
+    """Prepare a logistic regression with 200 records."""
+    from uncertis.stats.inference.regression.glm import fit_glm
+
+    rows = [(1.0, *row) for row in matrix(200, 3)]
+    stream = random.Random(5)
+    response = [
+        float(stream.random() < 1 / (1 + math.exp(-0.3 - row[1] + 0.5 * row[2])))
+        for row in rows
+    ]
+    return lambda: fit_glm(rows, response, family="binomial").coefficients
+
+
+@case("stats/missing_values")
+def _missing() -> Callable[[], Any]:
+    """Prepare a normal model for a table with gaps."""
+    from uncertis.stats.inference.multivariate.missing import (
+        fit_incomplete_multivariate_normal,
+    )
+
+    stream = random.Random(6)
+    rows = [
+        [v if stream.random() > 0.15 else math.nan for v in row]
+        for row in matrix(80, 3)
+    ]
+    rows = [row for row in rows if any(v == v for v in row)]
+
+    def run() -> Any:
+        fit = fit_incomplete_multivariate_normal(rows, tolerance=1e-8)
+        return fit.mean, fit.covariance
+
+    return run
+
+
+@case("stats/program_sampling")
+def _program() -> Callable[[], Any]:
+    """Prepare draws from a hierarchical model."""
+    from uncertis.stats.distributions import Exponential, Normal
+    from uncertis.stats.inference import ppl
+
+    data = (2.8, 0.8, -0.3, 0.7, -0.1, 0.1, 1.8, 1.2)
+
+    def model(m: Any) -> None:
+        mu = m.sample("mu", Normal(0.0, 5.0))
+        tau = m.sample("tau", Exponential(0.5))
+        theta = m.sample("theta", Normal(mu, tau), shape=8, reparam="noncentered")
+        m.observe("y", ppl.elementwise(Normal, theta, (1.0,) * 8), data)
+
+    return lambda: ppl.sample(model, draws=20, warmup=30, chains=1, seed=4).draws
+
+
+# -- Models of data and systems ----------------------------------------------------
+
+
+@case("models/gaussian_process_fit")
+def _process() -> Callable[[], Any]:
+    """Prepare a Gaussian process on 30 points."""
+    from uncertis.uq.surrogates.gaussian_process import fit_gaussian_process
+
+    points = matrix(30, 2, 7)
+    values = [math.sin(a) + 0.5 * b * b for a, b in points]
+    return lambda: (
+        fit_gaussian_process(points, values, restarts=1, seed=1).log_parameters
+    )
+
+
+@case("models/gaussian_process_predict")
+def _prediction() -> Callable[[], Any]:
+    """Prepare predictions of a Gaussian process at 50 places."""
+    from uncertis.uq.surrogates.gaussian_process import fit_gaussian_process
+
+    points = matrix(40, 2, 7)
+    values = [math.sin(a) + 0.5 * b * b for a, b in points]
+    surrogate = fit_gaussian_process(
+        points, values, optimize=False, initial_log_parameters=(0.0, 0.0, 0.0)
+    )
+    places = matrix(50, 2, 8)
+    return lambda: [surrogate.predict(p) for p in places]
+
+
+@case("models/kalman_filter")
+def _kalman() -> Callable[[], Any]:
+    """Prepare 100 steps of a Kalman filter with six states."""
+    from uncertis.inverse.filtering import kalman
+    from uncertis.inverse.filtering.state_space import (
+        LinearGaussianStateSpace,
+        simulate,
+    )
+
+    n, h = 6, 0.1
+    transition = tuple(
+        tuple(1.0 if i == j else h if j == i + 3 else 0.0 for j in range(n))
+        for i in range(n)
+    )
+    noise = tuple(tuple(0.01 if i == j else 0.0 for j in range(n)) for i in range(n))
+    model = LinearGaussianStateSpace(
+        transition,
+        noise,
+        tuple(tuple(1.0 if i == j else 0.0 for j in range(n)) for i in range(3)),
+        tuple(tuple(0.1 if i == j else 0.0 for j in range(3)) for i in range(3)),
+        (0.0,) * n,
+        noise,
+    )
+    observations = simulate(model, 100, seed=3).observations
+    return lambda: kalman.kalman_filter(model, observations).filtered
+
+
+@case("models/position_fix")
+def _position() -> Callable[[], Any]:
+    """Prepare a nonlinear least-squares problem with four unknowns."""
+    from uncertis.numerics.optimize.least_squares.nonlinear_least_squares import (
+        least_squares,
+    )
+
+    senders = [(math.cos(k), math.sin(k), 1.0 + 0.3 * k) for k in range(6)]
+    ranges = [math.dist(s, (0.1, 0.2, 0.05)) + 0.03 for s in senders]
+
+    def residual(x: Any) -> list[float]:
+        return [
+            math.dist(s, x[:3]) + x[3] - r for s, r in zip(senders, ranges, strict=True)
+        ]
+
+    return lambda: least_squares(residual, (0.0, 0.0, 0.0, 0.0)).x
+
+
+@case("models/sparse_cholesky")
+def _sparse() -> Callable[[], Any]:
+    """Prepare the factorization of a grid with 400 points."""
+    from uncertis.numerics.linalg.sparse import sparse_poisson_2d
+    from uncertis.numerics.linalg.sparse_factorization import sparse_cholesky
+
+    grid, load = sparse_poisson_2d(20), vector(400)
+    return lambda: sparse_cholesky(grid).solve(load)
+
+
+@case("models/tensor_rounding")
+def _tensor() -> Callable[[], Any]:
+    """Prepare the rounding of a sum of tensor trains."""
+    from uncertis.numerics.tensor.train import TensorTrain
+
+    parts = [TensorTrain.from_vectors(matrix(5, 6, s)) for s in range(6)]
+    total = parts[0]
+    for part in parts[1:]:
+        total = total + part
+    return lambda: total.round(1e-10).cores
+
+
+@case("transforms/fft_1000")
+def _transform() -> Callable[[], Any]:
+    """Prepare a Fourier transform whose length is not a power of two."""
+    from uncertis.numerics.transforms import fft
+
+    signal = [complex(v) for v in vector(1000)]
+    return lambda: fft(signal)
+
+
+# -- Measurement -------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Timing:
+    """Seconds per call and the digest of the result of one case."""
+
+    best: float
+    median: float
+    calls: int
+    digest: str
+
+
+def measure(prepare: Case, repeats: int, budget: float) -> Timing:
+    """Time one case; a round lasts about ``budget`` seconds or one call."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        call = prepare()
+        result = digest(call())
+        started = time.perf_counter()
+        call()
+        once = time.perf_counter() - started
+        calls = max(1, int(budget / max(once, 1e-9)))
+        rounds = []
+        for _ in range(repeats):
+            started = time.perf_counter()
+            for _ in range(calls):
+                call()
+            rounds.append((time.perf_counter() - started) / calls)
+    return Timing(min(rounds), statistics.median(rounds), calls, result)
+
+
+def environment() -> dict[str, str]:
+    """Return what the times and digests depend on."""
+    kernels = "absent"
+    with contextlib.suppress(ImportError):
+        from uncertis.core import kernels as layer
+
+        kernels = layer.kernel_report().state
+    return {
+        "python": platform.python_version(),
+        "implementation": platform.python_implementation(),
+        "machine": platform.machine(),
+        "system": platform.system(),
+        "kernels": kernels,
+    }
+
+
+def comparison(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """Return one line per case that both files hold."""
+    lines = []
+    same_python = (
+        old["environment"]["python"].rsplit(".", 1)[0]
+        == new["environment"]["python"].rsplit(".", 1)[0]
+    )
+    for name, after in new["cases"].items():
+        before = old["cases"].get(name)
+        if before is None:
+            continue
+        verdict = "not compared"
+        if same_python:
+            verdict = (
+                "same bits" if before["digest"] == after["digest"] else "DIFFERENT"
+            )
+        lines.append(
+            f"{name:34s} {1e6 * before['best']:12.2f} {1e6 * after['best']:12.2f} us"
+            f" {before['best'] / after['best']:8.2f}x  {verdict}"
+        )
+    return lines
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """Run the cases; return 1 if a digest differs from the older file."""
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("--out", type=Path, help="write the results to this file")
+    parser.add_argument("--against", type=Path, help="compare with this file")
+    parser.add_argument("--only", default="", help="cases whose name contains this")
+    parser.add_argument("--repeats", type=int, default=7)
+    parser.add_argument("--budget", type=float, default=0.02, help="seconds per round")
+    options = parser.parse_args(arguments)
+    _dense_cases()
+    report: dict[str, Any] = {
+        "schema": SCHEMA,
+        "environment": environment(),
+        "repeats": options.repeats,
+        "cases": {},
+    }
+    for name in sorted(CASES):
+        if options.only not in name:
+            continue
+        found = measure(CASES[name], options.repeats, options.budget)
+        report["cases"][name] = {
+            "best": found.best,
+            "median": found.median,
+            "calls": found.calls,
+            "digest": found.digest,
+        }
+        if options.against is None:
+            print(f"{name:34s} {1e6 * found.best:12.2f} us  {found.digest}")
+    if options.out:
+        options.out.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    if options.against is None:
+        return 0
+    lines = comparison(json.loads(options.against.read_text("utf-8")), report)
+    print("\n".join(lines))
+    return int(any("DIFFERENT" in line for line in lines))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
