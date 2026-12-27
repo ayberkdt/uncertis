@@ -59,11 +59,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._elementwise import Elementwise
+from uncertis.numerics.ode._event_loop import written_loop
 from uncertis.numerics.ode._shared import is_real as _is_real
 
 ODE_METHODS = ("euler", "heun", "rk4")
@@ -75,6 +77,8 @@ EVENT_LOCATIONS = ("step", "linear", "hermite")
 METHOD_ORDERS = {"euler": 1, "heun": 2, "rk4": 4}
 """Classical order of accuracy of each method in :data:`ODE_METHODS`."""
 
+#: Slopes per step; the one at the end of a step is the first one of the next step.
+_SLOPES = {"euler": 1, "heun": 2, "rk4": 4}
 
 # The formulas of a step, of the slopes inside a step and of the interpolant.
 _LINE = Elementwise("y + h * k", vectors=("y", "k"), scalars=("h",))
@@ -181,10 +185,11 @@ def _check_state(values: Sequence[float], size: int, what: str) -> list[float]:
 
 @_source("REF-HAIRER-NORSETT-WANNER-1993", where="Section II.1", relation="background")
 def _slope(rhs: Rhs, t: float, y: Sequence[float], size: int) -> Sequence[float]:
-    """Evaluate ``f(t, y)`` and check its length.
+    """Evaluate ``f(t, y)``, check its length and copy it.
 
     A non-finite slope is caught one step later, when it makes the state
-    non-finite, so only the length is checked here.
+    non-finite, so only the length is checked here. The copy is needed because
+    ``rhs`` may write its result into the same list every time.
 
     Args:
         rhs: Right-hand side.
@@ -193,7 +198,7 @@ def _slope(rhs: Rhs, t: float, y: Sequence[float], size: int) -> Sequence[float]
         size: Length of the state.
 
     Returns:
-        The slope as returned by ``rhs``.
+        The components of the slope as returned by ``rhs``.
 
     Raises:
         ValueError: If the slope does not have the length of the state.
@@ -206,7 +211,29 @@ def _slope(rhs: Rhs, t: float, y: Sequence[float], size: int) -> Sequence[float]
     slope = rhs(t, y)
     if len(slope) != size:
         raise ValueError(f"f(t, y) has length {len(slope)}, expected {size}")
-    return slope
+    return tuple(slope)
+
+
+@_source("REF-HAIRER-NORSETT-WANNER-1993", where="Section II.1", relation="background")
+def _is_finite(state: Sequence[object]) -> bool:
+    """Return whether no plain number of a state is infinite or missing.
+
+    Variables that carry derivatives are not looked at.
+
+    Args:
+        state: Components of the state.
+
+    Returns:
+        Whether every real number among them is finite.
+
+    References:
+        [REF-HAIRER-NORSETT-WANNER-1993, Section II.1]. No equation is
+        evaluated.
+
+    """
+    if {*map(type, state)} == {float}:  # the usual case, without a loop in Python
+        return all(map(math.isfinite, cast(Sequence[float], state)))
+    return all(math.isfinite(cast(float, v)) for v in state if _is_real(v))
 
 
 @_equation("EQ-NUM-ODE-001")
@@ -477,8 +504,29 @@ def _screen_step(
         seen.append(value)
     seen.append(g_new)
     lowest = min(seen)
-    if lowest > _FAR_FROM_ZERO * (max(seen) - lowest):
-        return
+    if not lowest > _FAR_FROM_ZERO * (max(seen) - lowest):
+        _judge_samples(t, h, seen)
+
+
+@_equation("EQ-NUM-ODE-006")
+@_source("REF-HAIRER-NORSETT-WANNER-1993", where="Section II.6", relation="background")
+def _judge_samples(t: float, h: float, seen: Sequence[float]) -> None:
+    """Refuse a step whose samples of ``g`` reach zero and return.
+
+    Args:
+        t: Start of the step.
+        h: Step size.
+        seen: Values of ``g`` at both ends of the step and between them, in order;
+            see :func:`_screen_step`.
+
+    Raises:
+        UnresolvedEventError: If the samples show a dip.
+
+    References:
+        [EQ-NUM-ODE-006], [REF-HAIRER-NORSETT-WANNER-1993, Section II.6].
+
+    """
+    g_new, lowest = seen[-1], min(seen)
     # Values before the first non-positive one (all of them when g_new > 0).
     first = next((k for k, v in enumerate(seen) if v <= 0.0), len(seen))
     low = lowest
@@ -633,72 +681,39 @@ def integrate_to_event(
     if not (math.isfinite(g) and g > 0.0):
         raise ValueError(f"event function must be positive at the start, got {g!r}")
     slope = _slope(rhs, t, y, size)
-    evaluations = 1
     parts = event_samples + 1
     places = [_weights(index / parts, h) for index in range(1, parts)]
     path: list[tuple[float, tuple[float, ...]]] = [(t, tuple(y))] if record else []
-    for steps in range(1, max_steps + 1):
-        t_new = start + steps * h
-        if t == t_new:
-            _check_advance(t, t_new, h, steps)
-        new, extra = _advance(rhs, method, t, y, slope, h)
-        evaluations += extra
-        if not all(map(math.isfinite, new)):
-            raise ValueError(f"state is not finite after step {steps}: {new}")
-        g_new = float(event(t_new, new))
-        if not math.isfinite(g_new):
-            raise ValueError(f"event function is not finite at t={t_new!r}")
-        if record:
-            path.append((t_new, tuple(new)))
-        if g_new <= 0.0:
-            if location == "step":
-                time, state = t_new, new
-            elif location == "linear":
-                theta = g / (g - g_new)
-                time = t + theta * h
-                state = [a + theta * (b - a) for a, b in zip(y, new, strict=True)]
-            else:
-                new_slope = _slope(rhs, t_new, new, size)
-                evaluations += 1
-                if places:
-                    _screen_step(
-                        event,
-                        t,
-                        h,
-                        (y, slope),
-                        (new, new_slope),
-                        (g, g_new),
-                        places,
-                    )
-                time, state = _locate_on_cubic(
-                    event, t, h, (y, slope), (new, new_slope), (g, g_new)
-                )
-            if record:
-                path.append((time, tuple(state)))
-            return EventSolution(
-                time,
-                tuple(state),
-                steps,
-                evaluations,
-                method,
-                location,
-                h,
-                tuple(path),
-            )
+    run = written_loop(
+        method, size, event_samples, _FAR_FROM_ZERO, _check_advance, _judge_samples
+    )
+    kept = path if record else None
+    found = run(rhs, event, start, t, h, max_steps, y, slope, g, places, kept)
+    if found is None:
+        raise RuntimeError(f"no event within {max_steps} steps of size {h!r}")
+    steps, (t, y, slope, g), (t_new, new, g_new) = found
+    evaluations = steps * _SLOPES[method]
+    if location == "step":
+        time, state = t_new, new
+    elif location == "linear":
+        theta = g / (g - g_new)
+        time = t + theta * h
+        state = [a + theta * (b - a) for a, b in zip(y, new, strict=True)]
+    else:
         new_slope = _slope(rhs, t_new, new, size)
         evaluations += 1
         if places:
             _screen_step(
-                event,
-                t,
-                h,
-                (y, slope),
-                (new, new_slope),
-                (g, g_new),
-                places,
+                event, t, h, (y, slope), (new, new_slope), (g, g_new), places
             )
-        t, y, g, slope = t_new, new, g_new, new_slope
-    raise RuntimeError(f"no event within {max_steps} steps of size {h!r}")
+        time, state = _locate_on_cubic(
+            event, t, h, (y, slope), (new, new_slope), (g, g_new)
+        )
+    if record:
+        path.append((time, tuple(state)))
+    return EventSolution(
+        time, tuple(state), steps, evaluations, method, location, h, tuple(path)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -822,7 +837,7 @@ def integrate_fixed_step(
     size = len(y)
     if size == 0:
         raise ValueError("y0 must not be empty")
-    if not all(math.isfinite(value) for value in y if _is_real(value)):
+    if not _is_finite(y):
         raise ValueError(f"y0 is not finite: {y}")
     times = [start]
     states = [tuple(y)]
@@ -830,11 +845,12 @@ def integrate_fixed_step(
     t = start
     for index in range(1, steps + 1):
         t_new = start + index * h
-        _check_advance(t, t_new, h, index)
+        if t_new == t:
+            _check_advance(t, t_new, h, index)
         slope = _slope(rhs, t, y, size)
         y, extra = _advance(rhs, method, t, y, slope, h)
         evaluations += 1 + extra
-        if not all(math.isfinite(value) for value in y if _is_real(value)):
+        if not _is_finite(y):
             raise ValueError(f"state is not finite after step {index}: {y}")
         t = t_new
         times.append(t)
