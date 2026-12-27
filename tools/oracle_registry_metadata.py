@@ -53,6 +53,13 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
         "benchmark record (ADR-0433); the test checks its structure and internal "
         "consistency, not values as expected results"
     ),
+    **{
+        f"benchmarks/results/computing_core_before_py{version}.json": (
+            "performance record with digests (ADR-0699 to ADR-0704); no test uses it "
+            "as an expected value"
+        )
+        for version in (311, 312, 313)
+    },
     "benchmarks/results/dense_perf.json": (
         "performance record; no test uses it as an expected value"
     ),
