@@ -33,7 +33,8 @@ judgement of any result.
    bits are possible at all. `math.fsum` returns the exact sum of the rounded products, rounded
    to the nearest double. The order of the terms has no influence, so a kernel adds eight
    terms at a time. A test decides whether the last digit is certain. If it is not, the sum is
-   formed exactly.
+   formed exactly. The test is proved in Lean (`formal/StatsLabFormal/RoundedSums.lean`), and
+   `native/tests/verify.c` tries it with every sum of three numbers in small formats.
 4. **Everything else is done in the order of the Python code**, one operation after the other:
    rotations, reflections, recurrences of Taylor coefficients, interval operations. The
    built-in `sum` and `math.hypot` are repeated with their own algorithms.

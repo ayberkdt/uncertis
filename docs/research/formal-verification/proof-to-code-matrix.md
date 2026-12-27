@@ -32,12 +32,12 @@ matrix stale until it is regenerated.
 
 ## Summary
 
-148 rows over 49 Lean files. 37 rows list no independent test (9 of them have a consumer).
+149 rows over 50 Lean files. 37 rows list no independent test (9 of them have a consumer).
 
 | Relation | Rows |
 |---|---|
 | same formula evaluated in floating point | 35 |
-| algebraic identity behind the implementation | 74 |
+| algebraic identity behind the implementation | 75 |
 | property of the stored constants | 4 |
 | bound used in documentation only | 7 |
 | no consumer | 28 |
@@ -48,7 +48,7 @@ matrix stale until it is regenerated.
 | approximation or truncation not covered | 16 |
 | algorithm convergence not covered | 3 |
 | model validity not covered | 27 |
-| hypothesis not checked at run time | 9 |
+| hypothesis not checked at run time | 10 |
 | statement narrower than the documented claim | 39 |
 | none identified | 2 |
 
@@ -84,6 +84,7 @@ matrix stale until it is regenerated.
 | `RigidBodyEuler.lean` | 3 | no |
 | `RobustAffineSupport.lean` | 2 | no |
 | `RocketEquation.lean` | 4 | no |
+| `RoundedSums.lean` | 1 | no |
 | `SamplingTrig.lean` | 2 | no |
 | `SetsAndGroups.lean` | 9 | no |
 | `SmaGradient.lean` | 1 | no |
@@ -340,6 +341,12 @@ matrix stale until it is regenerated.
 | `Rocket.burnSpeed_unique`<br>`Rocket.burnSpeed_thrust`<br>`Rocket.burnAltitude_unique`<br>`Rocket.burnSpeed_burnout`<br>`Rocket.hasDerivAt_burnSpeed`<br>`Rocket.hasDerivAt_burnAltitude`<br>(in axiom audit: 4 of 6)<br>ADR-0475 | The closed-form vertical burn speed and altitude are the only solutions of v' = ve mdot/(m0 - mdot t) - g and h' = v from rest, and the speed at burnout is delta v minus g tb.<br><br>Note: Uniform gravity and no drag; the test compares with a Runge-Kutta run of the ascent simulator. | - m0 > 0 and 0 <= mdot with mdot T < m0<br>- uniform gravity g<br>- positive mdot for the altitude statement | `vertical_burn_closed_form`<br>`src/uncertis/engineering/aerospace/ascent.py`<br>EQ-AERO-ASC-006<br>Relation: same formula evaluated in floating point. | `test_aerospace_ascent.py::VacuumBurnTests.test_matches_closed_form_in_uniform_gravity` | - real arithmetic, not floating point<br>- model validity not covered |
 | `Rocket.equal_split_optimal`<br>`Rocket.stageDeltaV_le`<br>`Rocket.sum_stageDeltaV_le`<br>`Rocket.stageLog_convexOn`<br>`Rocket.equalStaging_mono`<br>`Rocket.tendsto_equalStaging`<br>`Rocket.deltaV_eq_stageDeltaV`<br>(in axiom audit: 6 of 7)<br>ADR-0475 | With structural fraction eps, a stage gives at most -(1 - eps) ve ln p, and for a fixed overall ratio the equal split maximises total delta v, which grows with the stage count to its limit.<br><br>Note: The ascent simulator takes stages as given; no function evaluates a staging optimum. | - 0 < eps <= 1<br>- ve >= 0<br>- stage mass ratios positive<br>- overall ratio P in (0, 1) for monotonicity and limit | none<br>Relation: no consumer. | none | - real arithmetic, not floating point<br>- model validity not covered |
 | `Rocket.oberth`<br>`Rocket.energy_gain`<br>(in axiom audit: 2 of 2)<br>ADR-0475 | An impulse along the velocity raises the specific orbital energy by v dv + dv^2/2, more at higher speed. | - dv > 0<br>- v1 < v2 | none<br>Relation: no consumer. | none | - real arithmetic, not floating point |
+
+## RoundedSums.lean
+
+| Theorem | Claim | Hypotheses | Consumer | Tests | Gaps |
+|---|---|---|---|---|---|
+| `RoundedSums.accepted_is_right`<br>`RoundedSums.same_rounding`<br>`RoundedSums.error_of_sum`<br>`RoundedSums.growth_le`<br>`RoundedSums.accepted_without_error`<br>(in axiom audit: 5 of 5)<br>ADR-0701 | If the test accepts the last digit of a sum whose terms were added in any order, the result is the exact sum, rounded once.<br><br>Note: The operations of the theorem are those of settled() and long_sum() in native/exact.h and native/exact.c. The properties of rounding are tested on a few numbers when the kernels are loaded. | - rounding is monotone, keeps floats and returns a nearest float<br>- the sum of two floats has a relative error of at most u<br>- 8 (d + 1) u is at most 1 for d additions in a row | `_unfit`<br>`src/uncertis/core/kernels.py`<br>EQ-LINALG-EXACT-001<br>Relation: algebraic identity behind the implementation. | `test_kernels.py::RoundedOnce.test_against_fsum`<br>`test_kernels.py::SameResults.test_large_products_in_several_threads` | - hypothesis not checked at run time |
 
 ## SamplingTrig.lean
 

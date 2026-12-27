@@ -44,6 +44,19 @@ print(report.state, report.reason or report.compiler)
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
 | `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
 | `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
+| `tests/verify.c` | A program of its own that tries to refute `exact.h` |
+
+`exact.h` decides with a bound whether the last digit of a sum is certain. That this is right
+is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
+The proof covers the operations, not the C text, so there is also a program that looks for a
+counterexample: in number formats with 4 to 6 digits it tries every sum of three numbers, and
+with doubles it compares random sums with a sum in one long integer. A wrong result ends it
+with an exit code other than 0.
+
+```bash
+cc -O2 -ffp-contract=off -I native native/tests/verify.c native/exact.c -lm -o verify
+./verify 1 5     # millions of random sums, largest number of digits
+```
 
 ## Rules for a new kernel
 
