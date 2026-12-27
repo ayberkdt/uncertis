@@ -663,6 +663,16 @@ tolerance `tol >= 0` (`tol = 0` demands exact symmetry).
 - Source: derived here (a definition of a test, not a theorem); no source
   was read.
 
+### EQ-LINALG-FACT-003 — Symmetry test in units of the variables
+
+`|a_ij - a_ji| <= tol * sqrt(a_ii a_jj)` for every `i > j`.
+
+- Domain: a covariance, or another positive definite matrix whose rows and columns have units of their own.
+- Meaning: in such a matrix `|a_ij| < sqrt(a_ii a_jj)`, so every entry is compared with the largest value that it can have. A test against
+  the largest entry of all ([EQ-LINALG-FACT-002]) would accept any error between two variables with small numbers if a third one has large ones.
+- Code: `numerics.linalg.cholesky_of_covariance`.
+- Source: a definition of a test; the bound of the entries is the inequality of Cauchy and Schwarz.
+
 ### EQ-LINALG-005 — Cyclic Jacobi eigenvalue iteration
 
 `A_(k+1)=J_k' A_k J_k`, where each plane rotation `J_k(p,q,theta)` zeroes
@@ -2456,6 +2466,10 @@ contraction `t=+-1/2`, followed by shrinkage toward the best vertex.
   simplex around the best point: convergence is reported only when the
   restart reproduces the value to the tolerance and the point to its square
   root, after at most three restarts.
+- Units: the spread of the values is compared with `tol max(e, |f|)`, `e` the largest
+  value on the first simplex and at most one. If an unknown starts below `2^-10`, but
+  not at zero, and ends there, simplices with edges relative to the unknowns confirm
+  the point once more.
 - Meaning: derivative-free minimization for noisy or non-smooth objectives.
 - Code: `numerics.optimize.minimize_nelder_mead`.
 - Source: [REF-NELDER-MEAD-1965].
@@ -2493,6 +2507,11 @@ to every column of `J`.
   step `p_h` from `J(h)`; with `D_R` the column norms of `J_R`, if
   `||D_R (p_R - p_h)|| > sqrt(tol) ||D_R x||`, the Jacobian error moves the
   solution and the stop is a failure (ADR-0478).
+- Second part: the usual step `h` suits a parameter of about one. After a failure
+  without derivatives and without stated sizes, the steps of [EQ-OPT-FD-006] are
+  tried at the last point. If a column of `J` changes by more than `sqrt(tol)` of its
+  norm, up to 50 iterations follow with these steps. Their end is returned if it
+  passes the same checks (ADR-0697).
 - Code: `numerics.optimize.least_squares`.
 - Source: [REF-MORE-1978] and [REF-NOCEDAL-WRIGHT-2006, Section 10.3].
 
@@ -2528,6 +2547,26 @@ variance.
 - Meaning: `pred` is the exact decrease of the linearized model `1/2 ||r + J p||^2` for the inexact `p` that the inner solver returned, computed from one `J p` product; the identity follows by expanding `||r + J p||^2 = ||r||^2 + 2 g'p + ||J p||^2` (derived here). The thresholds `1/4` and `3/4` are those of [EQ-OPT-TR-003]; the factors are defaults of this module.
 - Code: `numerics.optimize.operator_least_squares`.
 - Source: derived here; [REF-NOCEDAL-WRIGHT-2006] (gain ratio, classical, not read in this run).
+
+### EQ-OPT-OLM-003 — End of a matrix-free fit in every unit
+
+`max_i (g_i / ||J e_i||)^2 / 2 <= l^2 F + 1e-13 E` with `g = J'r`, `F = ||r||^2 / 2`,
+`l = max(eps^(1/3), 1024 tol)` and `E = ||J x||^2 / 2`, or `F(x_0)` for `J x = 0`. More
+than 64 unknowns are moved together: `(||g||^2 / ||J g||)^2 / 2` takes the place of the
+maximum.
+
+- Domain: a point at which `||g||` is small, or that was reached by a short step.
+- Meaning: the left side is the largest decrease of the linearized cost that one unknown
+  alone can give. For `E = 0` the condition says that the cosine between `r` and every
+  column of `J` is at most `l`. None of the numbers has a unit, while `||g||` is small at
+  every point for small data or large unknowns. `E` stands for the size of the model
+  output, and its share for the errors of the model itself.
+- Use: a run that fails goes on, with `D = diag(||J e_i||)` in [EQ-OPT-OLM-001] if the
+  caller has not given a scaling, until the condition holds.
+- Cost: one product `J v` for each of up to 64 unknowns, and one for `J x`.
+- Code: `numerics.optimize.operator_least_squares`.
+- Source: derived here; the MINPACK routines use a test on the same cosines (classical,
+  not read).
 
 ### EQ-OPT-BRENT-001 — Brent root finding
 
@@ -8209,7 +8248,11 @@ is `{z : 2 (l_max - l_p(z)) <= chi2_1(1 - alpha)}`,
 `chi2_1(c) = Phi^-1((1 + c)/2)^2`.
 
 - Domain: regular GEV likelihood; endpoints bracketed by doubling steps of
-  the delta-method standard error and refined by Brent's method.
+  the delta-method standard error and refined by Brent's method. The fit must have
+  converged, because the likelihood of few maxima can have no largest value. It grows
+  without limit for `xi < -1`, and also for a large shape: at `sigma = xi = -log e`,
+  with the smallest maximum at `t = e`, `l = -log e - n log(-log e) + O(1)` (own
+  derivation). Such a fit is refused.
 - Meaning: asymmetric interval that follows the likelihood; typically
   longer upward than the Wald interval for heavy tails.
 - Code: `engineering.risk.GEVFit.profile_log_likelihood`,
@@ -9880,9 +9923,9 @@ observed coordinates). M-step: `mu = (1/n) sum_i xhat_i`,
 
 `I(theta) = -d^2 l / d theta d theta'` at the EM estimate, with
 `theta = (mu, vech Sigma)`; `Cov(mu_hat) ~ [I^-1]_(mu, mu)`. The library
-evaluates the Hessian by central differences in standardized parameters
-`mu_j = mu_hat_j + s_j t_j`, `Sigma_jk = Sigma_hat_jk + s_j s_k u_jk`,
-`s_j = sqrt(Sigma_hat_jj)`.
+evaluates the Hessian by differences in `t` and `U`, `mu = mu_hat + L t`,
+`Sigma = L (I + U) L'` with `Sigma_hat = L L'`, and returns
+`Cov(mu_hat) = L [I^-1]_(t, t) L'`.
 
 - Domain: an interior maximum where `I` is positive definite; otherwise no
   standard errors are reported.
@@ -9890,7 +9933,8 @@ evaluates the Hessian by central differences in standardized parameters
   `mu`-`Sigma` cross information, which is non-zero under MAR (the expected
   information is block diagonal and can give inconsistent standard errors
   when data are MAR but not MCAR). With complete data it reduces to
-  `Sigma_hat / n`.
+  `Sigma_hat / n`: in `t` and `U` it is then diagonal with the entries `n`,
+  `n / 2` and `n`, whatever the correlations are.
 - Code: `stats.inference.fit_incomplete_multivariate_normal`.
 - Source: [REF-LITTLE-RUBIN-2019], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
@@ -12712,6 +12756,140 @@ value `D_k + (D_k - D_(k-1)) / 3`, estimate `|D_k - D_(k-1)| / 3 + r_k`,
 - Source: [REF-RIDDERS-1982], [REF-NOCEDAL-WRIGHT-2006, Section 8.1],
   [REF-DENNIS-SCHNABEL-1996, Section 5.4].
 
+### EQ-OPT-FD-006 — Steps of a central difference that are found from the function
+
+`D(h) = [f(x + h e_j) - f(x - h e_j)] / (2 h)` and
+`S(h) = [f(x + h e_j) - 2 f(x) + f(x - h e_j)] / h^2` at `h` and at `k = 0.37 h`;
+estimated error of the derivative `(|D(h) - D(k)| + r) / max(|D(h)|, |D(k)|)` with
+`r = eps (|f(x + k)| + 2 |f(x)| + |f(x - k)|) / k`, and the same with `S` for a second
+derivative (`r` is then divided by `k / 2`).
+
+- Domain: `f` smooth over some distance around `x`, with relative errors of a few units
+  in the last place. `D(h) - D(k) = 0.863 h^2 f'''(x) / 6 + O(h^4)`, 0.863 of the error
+  of `D(h)`; the error of `S(h)` behaves in the same way. With `k = h / 2` all places
+  could be in step with a periodic `f`, which then looks constant.
+- Usual step: `h = eps^(1/3) max(|x_j|, 1)` as in [EQ-OPT-FD-001], and
+  `1e-4 max(|x_j|, 1)` for second derivatives. It is kept, without `f(x - k)`, when
+  `|f(x + h) - 2 f(x) + f(x - h)|` and `|f(x + k) - f(x) - D(h) k|` are at most
+  `1e-5` of `|f(x + h) - f(x - h)|`: the first excludes a term of second order and
+  errors of `f` itself, and the second one a term of third order.
+- Rule: a level is settled at an estimate of `1e-5` (`1e-4` for `S`). For `|x_j| < 0.1`
+  steps relative to `|x_j|` alone are tried too, and the usual one is dropped if they
+  contradict it or have a hundred times less error. Then the step goes down by factors
+  of about 100, until shorter steps only show errors of `f`, and then up.
+- Agreement by chance: `D(h)` and `D(k)` can agree over a multiple of a period, or
+  because of the errors of `f`. The factors `sqrt(1.1) 100`, `sqrt(1.1) / 100`,
+  `sqrt(0.02)` and `sqrt(30)` between the steps are irrational, so that a multiple of a
+  period does not stay one. A level that is settled on the way down counts only if a
+  step of `0.14 h` repeats its first digit. A level is left out if two shorter ones
+  differ from it by more than 100 of their errors, or if one with two digits that a
+  further step repeats differs from it by half. If none is settled, steps of `0.14` and
+  `5.5` times the best one are tried, at most twice. The best one has the smallest error
+  if another step repeats its first digit. Otherwise it stands where the difference
+  `|D(h)| h` rises most from step to step: below that it is an error of `f`, and above it
+  has the size of `f`. A level that no other step repeats has the estimated error one.
+  Every output of a vector function has a level of its own.
+- Small coordinates: `|x_j| < h` says nothing about the unit. An output that does not
+  change over `h` is looked at `1e5 h` and `1e10 h` away. A settled one is compared with
+  its own parabola `D m + S m^2 / 2` at `m = 1e-3 h`, `1e-6 h` and `1e-9 h`. A deviation
+  that repeats at `0.37 m` and `0.37^2 m` belongs to a short feature, and steps from
+  `1e3 m` on are not used.
+- Borders: where `f` has no value on one side, `3 f(x) - 3 f(x + s) + f(x + 2 s)` stands
+  for `f(x - s)`, which gives the one-sided quotient [EQ-OPT-FD-004]. Second derivatives
+  need both sides. If `f` ends so near `x` that only rounding errors are left, the
+  derivative is refused.
+- Stationary points: where `D` does not stand out from `r`, it is accepted if
+  `r <= 1e-3 h |S|` and `|D(h) - D(k)| <= max(4 r, 1e-5 h |S|)`, a small share of the
+  change of the derivative over one step.
+- Directions: `d/dt f(x + t v)` is taken with `v` in the length of `x`, at a `t` of the
+  size of the coordinates that move. If no output changes, larger moves are tried. An
+  output that stands still, but not from `x` to `x + v`, is measured with `v` as it is.
+- Meaning: two steps that agree are an observation and no bound. A feature narrower than
+  all steps is not seen, and for a coordinate that is exactly zero units far from
+  `1e-14 ... 1e10` can be missed.
+- Code: `numerics.optimize.settled_jacobian`, `numerics.optimize.settled_gradient`,
+  `numerics.optimize.settled_directional_derivative`,
+  `numerics.optimize.settled_matrix_derivatives`, `numerics.optimize._step_search`.
+- Source: [REF-RIDDERS-1982] for differences at several steps,
+  [REF-NOCEDAL-WRIGHT-2006, Section 8.1] for the quotients; the rule is derived here.
+
+### EQ-OPT-FD-007 — Mixed second derivative with a step for each coordinate
+
+`H_ij = [f(+,+) - f(+,-) - f(-,+) + f(-,-)] / (4 h_i h_j)` with
+`f(+,-) = f(x + h_i e_i - h_j e_j)`. The value is kept if the quotient with `0.37 h_i`
+and `0.37 h_j` differs from it by at most `1e-3 max(|H_ij|, 0.1 sqrt(|H_ii H_jj|))`.
+
+- Domain: `f` smooth in the plane of both coordinates. The steps come from the second
+  derivatives by one coordinate [EQ-OPT-FD-006].
+- Meaning: `H_ij / sqrt(|H_ii H_jj|)` has no unit and is at most one for a positive
+  definite matrix, so that `0.1` of it is a size that counts. A function can be straight
+  along both axes and still have a mixed derivative, as `x + x^3 y` at `(1, 0)`. The
+  steps of the axes then say nothing.
+- Search: if the quotients differ, the two coordinates take turns, each with the steps
+  of [EQ-OPT-FD-006] for the first derivative of the other one's difference, until two
+  results agree. A result with an estimated error above `0.1` is refused with a
+  `ValueError`.
+- Limit: like [EQ-OPT-FD-006].
+- Code: `numerics.optimize.settled_hessian`, `numerics.optimize.estimate_hessian`,
+  `numerics.optimize._mixed_differences`.
+- Source: [REF-NOCEDAL-WRIGHT-2006, Section 8.1] for the quotient; the test and the
+  search are derived here.
+
+### EQ-OPT-FD-008 — Errors of a function from its differences
+
+`sigma_k^2 = gamma_k mean_i (Delta^k f_i)^2` with `gamma_k = (k!)^2 / (2 k)!` and
+`f_i = f(x + i h v)`; for independent errors of variance `sigma^2` its mean is `sigma^2`
+for every `k` for which the `k`th derivative of the smooth part does not count.
+
+- Domain: seven places a distance of `2^-40` of the coordinate apart, `k = 2, 3, 4`.
+- Meaning: `Delta^k` removes polynomials below degree `k` and adds the errors with the
+  binomial coefficients, `sum_j C(k, j)^2 = C(2 k, k) = 1 / gamma_k`. The largest of the
+  three values, doubled, is the error with which a mixed derivative of a rough function
+  is judged [EQ-OPT-FD-007].
+- Limit: seven values give the size of the errors within a factor of about two.
+- Code: `numerics.optimize._mixed_differences`.
+- Source: the idea is that of [REF-MORE-WILD-2011], found through its abstract; the
+  article was not read. The identity is the variance of a linear combination.
+
+### EQ-OPT-FD-009 — Inverse of a matrix that is known up to errors
+
+`A = D (S + E) D` with `D = diag(sqrt(A_ii))`, `|E_ij| <= e_ij`. `A` is inverted only if
+the smallest eigenvalue of `S + E` is above `10 s`, `s = sqrt(sum_ij e_ij^2)`.
+
+- Domain: symmetric `A` with positive diagonal, `n x n`; `e_ij` the estimated errors of
+  the differences, relative to the geometric mean of two curvatures. If only the largest
+  one `e` is known, `s = n e`.
+- Meaning: `||E||_2 <= ||E||_F <= s`, so that by Weyl's inequality every eigenvalue moves
+  by at most `s`. Above ten times this the matrix is positive definite, and the inverse is
+  right to about ten per cent. Below it a singular matrix cannot be told from a regular
+  one: two parameters of which the data know only the sum then had a standard error of
+  about `3e7`, by rounding alone.
+- Limit: the errors are estimates and not bounds.
+- Code: `numerics.optimize.HessianEstimate`.
+- Source: derived here; Weyl's inequality in [REF-GOLUB-VANLOAN-2013, Section 8.1].
+
+### EQ-OPT-FD-010 — Second derivatives along the axes of a matrix
+
+`x = x_0 + B z` with `B = D^-1 V diag(max(l_k, s))^(-1/2)`, where `S + E = V diag(l) V'`,
+`D` and `s` are those of [EQ-OPT-FD-009]. The second derivatives `M = B' A B` by `z` are
+measured again, and `A^-1 = B M^-1 B'`, `log det A = log det M - 2 log |det B|`.
+
+- Domain: `s < 0.1`, and an inverse that has less than two digits in the given
+  coordinates, `min l <= 100 s`. This is repeated up to three times. The first step is a
+  thousandth of a standard deviation.
+- Meaning: two numbers that can almost replace each other, such as the intercept and the
+  slope of a line over calendar years, have a matrix whose smallest eigenvalue is lost
+  behind the errors of the entries. Along its axis the function has a curvature of its
+  own, which can be measured. If `||E|| <= d min l`, then `-d M <= E <= d M`, so that
+  every variance `b' M^-1 b` is known within a factor `1 / (1 - d)`, that of a small
+  combination as well as that of a large one.
+- Limit: a direction in which the function does not change stays unknown, and the matrix
+  is refused. The same happens where the terms of the function cancel over a standard
+  deviation so far that no digits are left, in double precision for combinations that are
+  more than about `1e8` times less certain than others.
+- Code: `numerics.optimize.estimate_hessian`, `numerics.optimize.HessianEstimate`.
+- Source: derived here from a congruence of `A`.
+
 ### EQ-OPT-WOLFE-001 — Strong Wolfe conditions
 
 Accept `alpha` when `f(x + alpha p) <= f(x) + c1 alpha g'p` and
@@ -12739,16 +12917,126 @@ For `0 < S < 1` the solver minimises `2^k f` with the integer `k` that gives
 - Code: `numerics.optimize._objective_unit.ObjectiveUnit`.
 - Source: [REF-DENNIS-SCHNABEL-1996, Section 7.2].
 
+### EQ-OPT-UNIT-002 — Units of the unknowns of an optimizer
+
+`x_i = 2^{k_i} z_i` with `1 <= 2^{-k_i} max(|x_i|, t_i) < 2`, where `t_i` is the typical
+size of `x_i` (`|x0_i|`, or one for a start at zero). A run that meets its gradient test
+is accepted only if `max_i |g_i| max(|x_i|, t_i) / max(|f|, 1) <=
+max(eps^(1/3), 1024 tol)`.
+
+- Domain: finite, nonzero sizes; `f` in the unit of [EQ-OPT-UNIT-001].
+- Meaning: the left side is the relative gradient of Dennis and Schnabel, which has no
+  unit. With `|g_i| <= tol` and sizes up to 1024 it is at most `1024 tol`, so the runs
+  of such problems do not change. A run that is refused goes on from its last point in
+  `z`, where `d f / d z_i = 2^{k_i} g_i`, with the same tolerance. The same is tried
+  after a run in which no step lowered `f`, if some `|k_i|` is ten or more. After three
+  changes of units a run that is still refused ends without convergence.
+- Unknowns in doubt: a small slope proves nothing for an unknown whose slope has not
+  settled. It has settled if its terms cancel at the end, `|sum t_j| <= 1e-3 max |t_j|`,
+  as those of a Lagrangian do, or if `|g_i(x)| <= 1e-3 |g_i(x_0)|` and
+  `|g_i(x_0) (x_i - x_{0,i})| >= 1e-3 |f(x_0) - f(x)|`. The slope of an unknown of `1e9`
+  that starts at zero, or at one, is small from the start, and does not fall. It can
+  fall because another unknown has moved. The second condition then says that the
+  unknown itself had no share in the decrease.
+- Distant places: for such an unknown the objective is evaluated at
+  `x - 10^p 2^{k_i} sign(g_i) e_i`, `p = 1, 3, ..., 15`, for one such unknown after the
+  other (to both sides where the slope is zero), until it rises by more than
+  `v = max(1e3 eps |f|, min(eps^(1/3) max(|f|, min(1, E)), 1e-3 E))`. Here `E` is the
+  change of the objective in the run, or its size if it has not changed visibly. A
+  decrease above `v` says that the unit is larger, and the run goes on from the lowest
+  place. The second term counts next to a constant in the objective, and the first one
+  stands for rounding errors. If the first of these moves changes `f` by more than ten
+  times what the slope says, the function has a shape at this distance, and nothing is
+  changed. A unit `2^{k_i}` below that of the caller can itself be wrong, so that the
+  distances `10^p` with `p = -9, -7, ..., 3` in the caller's unit follow if `f` stays
+  flat. More than 64 unknowns are moved together along the scaled gradient.
+- A minimum before the place at which `f` rises: for a convex function it is lower by at
+  most `a = |g_i| d`, with the distance `d` of the rise. If `a` is above `v`, and above
+  the `10 tol min(1, |f|)` that the tolerance permits over ten units, up to eight values
+  between are taken. The parabola through `f(x)`, the slope and the value at `d`, higher
+  by `r`, is lowest at `d a / (2 (a + r))`; the interval gets smaller until a value is
+  visibly lower, or until `a` is not visible.
+- Slopes from differences: one of zero can come from steps that are too short. The
+  difference over ten units on both sides takes its place, if `f` rises on one side and
+  falls on the other, and has fallen by less than half of this after one unit.
+- Common unit: a trust region and a proximal step belong to a norm of `x`. There all
+  `k_i` are equal, unless the sizes of up to 64 unknowns of a trust region were measured
+  ([EQ-OPT-UNIT-004]). For `h(z) = g(u z)` the proximal map is
+  `prox_{t h}(z) = prox_{u^2 t g}(u z) / u`.
+- Constrained problems: the residual of the Karush-Kuhn-Tucker conditions is formed with
+  the sizes as the scales of the unknowns ([EQ-OPT-NLP-001]); a problem that states
+  scales of its own is not touched. The sparse interior-point method and the methods on
+  manifolds with the metric of the space around them end without convergence in place of
+  a change of units. On manifolds the entries in doubt that a retraction moves along a
+  line are looked at.
+- Cost: nothing for an unknown that has settled, and one value for most others.
+- Limit: a slope can fall by `1e-3` because of other unknowns although the unknown
+  itself has moved by a visible part. It then counts as settled.
+- Code: `numerics.optimize._variable_unit`, `numerics.optimize.constrained._sizes`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Sections 7.1 and 7.2] for the scaling and the
+  relative gradient; the acceptance bound, the change of units and the distant places
+  are derived here.
+
+### EQ-OPT-UNIT-003 — Size of a step next to the size of an unknown
+
+`max_i |p_i| / (min(1, s_i) + |x_i|)` with a typical size `s_i` of `x_i`.
+
+- Domain: `s_i > 0` in the unit of `x_i`; one if no size is known.
+- Meaning: the usual test `|p_i| <= tol (1 + |x_i|)` is met by every step of an unknown
+  that is much smaller than `tol`. With `s_i` in place of the one it has no unit. For
+  `s_i >= 1` nothing changes. In a fit `s_i` is the standard error of the parameter with
+  the others held, and in a design problem the value at the start or the width between
+  the bounds.
+- Code: `core._dense.relative_step`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Section 7.2] for the relative step; the smaller of
+  one and `s_i` is chosen here.
+
+### EQ-OPT-UNIT-004 — Size of an unknown from the objective
+
+`s_i = l / sqrt(c)` with `c = |f(x + l e_i) - f(x)| / F` and `0.01 <= c <= 100`;
+`F = min(E, max(|f(x)|, 1))` with `E = |f(x0) - f(x)|`, or `E = max(|f(x)|, |f(x0)|)`
+where this change is not visible.
+
+- Domain: up to 64 unknowns. The length `l` begins with the larger of `|x_i|` and
+  `|x_{0,i}|`, with one for a start at zero. It is divided by `sqrt(c)`, and by at most
+  `1e4`, until `c` lies between the limits; it grows by `1000` while no change is seen.
+  After twelve values on each side an unknown counts as one that changes nothing, and
+  keeps its size.
+- Meaning: for a parabola `s_i` is the length over which `f` changes by `F`, so that in
+  the units `s_i` all second derivatives are `2 F`. A constant in `f` does not count.
+  From a start far away `f` can fall by twenty orders. This change belongs to lengths as
+  large as the way, so that `F` is no larger than the last value, or one.
+- Constrained problems: the Lagrangian with the multipliers of the last point takes the
+  place of `f`, and `c` is the largest of its change and of the changes
+  `|Delta c_j| / C_j` with `C_j = max(|c_j(x)|, |c_j(x_0)|)`. The Lagrangian of a linear
+  program is flat, and its slope is a rounding error; there the constraints say how far
+  an unknown can go. Only the unknowns in doubt of [EQ-OPT-UNIT-002] and those that
+  start at zero are measured. If a run is refused with the sizes of the start, those
+  with `|x_i| < |x_{0,i}|` are measured too, and it is judged again. A run that
+  converged goes on if `|r_i| s_i / F` is not small for the slope `r_i` of the
+  Lagrangian by a measured unknown: a constant in the objective does not count.
+- Limit: the lengths depend on the point, and are only used as units. They change the
+  path of a run, and not what it accepts.
+- Code: `numerics.optimize._variable_unit.felt_sizes`,
+  `numerics.optimize.constrained._sizes.sizes_at_the_end`,
+  `numerics.optimize.constrained._sizes.hidden_by_unknown_sizes`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Section 7.1] for scaling by typical sizes; the
+  measurement is derived here.
+
 ### EQ-OPT-BFGS-002 — Initial inverse-Hessian scaling and stopping rules
 
 Before the first update `H_0 = (s'y / y'y) I`. Stop when `||g||_2 <= tol` in
 the unit of [EQ-OPT-UNIT-001], or when `max_i |s_i| / max(|x_i|, typ_i) <=
 eps^(2/3)`, or when a line search fails with predicted decrease
-`-g'p/2 <= 16 eps |f|`; a finite-difference gradient also stops at
+`-g'p/2 <= 16 eps |f|`. The last two ends count only if the relative gradient of
+[EQ-OPT-UNIT-002] is at most `eps^(1/3)`: the model behind `p` can be wrong by any
+factor after a few steps. A finite-difference gradient also stops at
 `||g|| <= ||(eps |f| / h_i)_i||` when that resolution exceeds `tol`, unless a
 displacement larger than `h_i` lowers `f` with a relative slope above
-`eps^(1/3)`; that point is refused. Any other line-search failure, and the
-iteration limit, are reported as not converged.
+`eps^(1/3)`. The run then goes on in other units of the unknowns
+([EQ-OPT-UNIT-002]), as after any other line-search failure for unknowns whose
+size is far from one. If this does not help, and at the iteration limit, the
+run is reported as not converged.
 
 - Domain: smooth objectives; an additive constant in `f` enters only through
   the unit and the two floating-point resolution limits.
@@ -12767,6 +13055,12 @@ in `z` with gradient `(dF/dx)(dx/dz)`.
   width (or of `max(1, |bound|)`) because `dx/dz = 0` there.
 - Meaning: unconstrained minimization whose every evaluation lies in the box;
   a minimum on a bound is a stationary point in `z`.
+- Bounds far apart: with two bounds `dx/dz` is about `(u - l) / 2`. If this is a million
+  times the size of `x`, no gradient by `z` is small, and `z` near `-pi/2` has no digits
+  left for `x`. If `minimize_bfgs` has not converged, it goes on without those of two
+  bounds that are more than 1024 sizes ([EQ-OPT-UNIT-004]) from the last point. The
+  other maps do not depend on the width. Outside of all bounds the objective still has
+  no value (derived here, ADR-0696).
 - Code: `numerics.optimize.BoxTransform`, `numerics.optimize.minimize_bfgs`,
   `numerics.optimize.minimize_nelder_mead`, `numerics.optimize.multi_start`.
 - Source: [REF-JAMES-ROOS-1975].
@@ -17464,6 +17758,27 @@ freedom.
   `stats.inference.MultinomialLogitResult.predict_proba`,
   `stats.inference.MultinomialLogitResult.relative_risk_ratios`.
 - Source: [REF-AGRESTI-2013].
+
+### EQ-REG-BASIS-001 — A regression in orthogonal columns
+
+`X = Z R` with `Z' Z = n I`, `gamma = R beta`, `X beta = Z gamma`; `beta = R^-1 gamma` and
+`Cov(beta) = R^-1 Cov(gamma) R^-T`.
+
+- Domain: a design of full column rank, by Householder's factorization
+  [EQ-LINALG-009]. Without full rank the columns stay as they are, and the fit refuses.
+- Meaning: the linear predictor and with it the likelihood are the same, but the
+  condition of `Z' W Z` is at most `max w / min w`, that of `X' W X` can have any size.
+  For a covariate with the mean `c` and the deviation `s` the estimates of intercept and
+  slope have the correlation `-1 / sqrt(1 + (s / c)^2)`, which is `-0.9999985` for the
+  years from 2010 to 2021. The standard error of a slope in a mixed model was wrong by
+  77 per cent for this reason, and nothing said so.
+- Code: `stats.inference.fit_generalized_linear_mixed_model`,
+  `stats.inference.fit_linear_mixed_model` for its degrees of freedom,
+  `stats.inference.fit_zero_inflated`, `stats.inference.fit_hurdle`,
+  `stats.inference.fit_robust_linear_model`,
+  `stats.inference.survival.fit_parametric_survival`, `stats.inference._design_basis`.
+- Source: [REF-GOLUB-VANLOAN-2013, Section 5.2] for the factorization; the rest is the
+  change of a basis.
 
 ### EQ-REG-AME-001 — Average marginal effects and their delta-method covariance
 
@@ -25787,6 +26102,7 @@ discrepancy rule uses the expected whitened noise norm `delta = sqrt(m)`.
 
 - Domain: iterates of EQ-OPT-PROX-008.
 - Meaning: `p` lies in `partial f(x+) + K'y+` and `d` in `partial g*(y+) - K x+`, so both vanish exactly at a saddle point. No primal-dual gap is reported.
+- Stop: `||p|| <= sqrt(n) abs min(1, P) + rel max(||(x - x+)/tau||, ||K'y+||)`, where `P` is the largest value so far of the maximum and of `L ||y||`, and the same for `d`. Without `P` the absolute part accepted every point of a problem whose objective is `1e-8`. If `eps |x| / tau` is above the tolerance, the steps round to nothing. The point has then to be a fixed point of `prox_{t f}(x - t K'y)` for `t = 1e4 tau` to `1e16 tau` as well, up to the rounding errors of `x` and `t K'y` (derived here).
 - Code: `numerics.optimize.convex.proximal.PDHGResult`.
 - Source: [REF-CHAMBOLLE-POCK-2011].
 
@@ -25801,10 +26117,11 @@ discrepancy rule uses the expected whitened noise norm `delta = sqrt(m)`.
 
 ### EQ-OPT-PROX-011 — ADMM residuals, stopping and penalty adaptation
 
-`r = L x+ - z+`, `s = rho L'(z+ - z)`; stop when `||r|| <= sqrt(m) abs + rel max(||L x||, ||z||)` and `||s|| <= sqrt(n) abs + rel ||rho L'u||`; residual balancing multiplies/divides `rho` by a factor and rescales `u` so that `rho u` is preserved.
+`r = L x+ - z+`, `s = rho L'(z+ - z)`; stop when `||r|| <= sqrt(m) abs min(1, R) + rel max(||L x||, ||z||)` and `||s|| <= sqrt(n) abs min(1, S) + rel ||rho L'u||`; residual balancing multiplies/divides `rho` by a factor and rescales `u` so that `rho u` is preserved.
 
 - Domain: iterates of EQ-OPT-PROX-010.
 - Meaning: primal feasibility and dual feasibility measures. Adaptation is capped (`max_rho_updates`) so that `rho` is eventually fixed.
+- Units: `R` is the largest value so far of `||L x||`, `||z||` and `||x|| ||L'u|| / ||u||`, and `S` that of `||rho L'u||` and `||s||`. In a problem whose numbers are far below one the absolute tolerance is one in these units (derived here). The last term of `R` stands for the terms of `L x`, which can cancel.
 - Code: `numerics.optimize.convex.proximal.ADMMResult`.
 - Source: [REF-BOYD-ETAL-2011].
 
@@ -25882,9 +26199,9 @@ Split `z = D x`; `x+ = argmin 1/2 ||W (A x - y)||^2 + rho/2 ||D x - z + u||^2` i
 
 ### EQ-INV-GN-002 — Central-difference JVP and dense finite-difference VJP
 
-`J(x) v ~ (G(x + e v) - G(x - e v)) / (2 e)` with `e = s (1 + ||x||_2) / ||v||_2`, `s = eps^(1/3)` by default; `J'w` by assembling the `n` columns `J(x) e_j` and forming `(J'w)_j = w' (J e_j)`.
+`J(x) v ~ (G(x + e v) - G(x - e v)) / (2 e)` with a step `e` that fits to `G` [EQ-OPT-FD-006], beginning with `s ||x||_2 / ||v||_2`, `s = eps^(1/3)` by default; `J'w` by assembling the `n` columns `J(x) e_j` and forming `(J'w)_j = w' (J e_j)`.
 
-- Domain: `v != 0`; the dense VJP costs `2 n` forward evaluations and requires `allow_dense_fd_vjp=True`.
+- Domain: `v != 0`; the dense VJP costs three to four forward evaluations for each of the `n` columns where the first step fits, and requires `allow_dense_fd_vjp=True`.
 - Meaning: error `O(e^2)` truncation plus `O(eps ||G|| / e)` roundoff; the mode is chosen by the user, never a silent fallback from analytic derivatives.
 - Code: `inverse.nonlinear.gauss_newton.CallbackForward`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
@@ -25943,6 +26260,49 @@ Stop when `||W (G(x_k) - y)|| <= tau delta`.
 - Code: `inverse.nonlinear.gauss_newton.gauss_newton_krylov`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
 
+### EQ-INV-UNIT-001 — Units of a nonlinear least-squares fit
+
+`Phi(x) = sum_i rho(e_i) + penalty`, `e = W (G(x) - y)`; typical value
+`E = sum_i rho((W y)_i)`, or `Phi(x_0)` for data of zero. The tests use `U g / u`,
+`U^-1 p` and `U^-1 x` with `U = diag(2^{k_i})` as in [EQ-OPT-UNIT-002], and `u = 1`, or
+for `E < 2^-10` the power of two with `1 <= E / u < 2`. A run is accepted if
+`max_i |g_i| max(|x_i|, s_i) / max(Phi, min(1, E))` is at most
+`max(eps^(1/3), 1024 tol)`.
+
+- Domain: finite data; `s_i` typical sizes of the unknowns [EQ-INV-UNIT-002].
+- Meaning: `Phi` for the data alone is what a model output of zero would cost, so that
+  the ratio has no unit. Data of `1e-6` without a noise model make every gradient about
+  `1e-12`; the start then met `||g|| <= 1e-8`. The inner solver works on `W J U`, whose
+  columns have similar lengths. The iterates stay in the units of the caller, and with
+  `U = 1` and `u = 1` they are the same to the last bit.
+- Projected gradient: `U^-1 (x - P(x - U^2 g / u))` for bounds, the projected gradient
+  of the same problem in the unknowns `U^-1 x`.
+- Steps: a last step is short if `max_i |p_i| / max(|x_i|, s_i) <= max(eps^(2/3),
+  1024 tol)`.
+- A run that ends because no step helps any more has converged if its gradient meets the
+  tolerance with `u` the power of two next to `E`, for every `E > 0`.
+- Code: `inverse.nonlinear._fitting_units`.
+- Source: [REF-DENNIS-SCHNABEL-1996, Section 7.2] for the relative gradient and step;
+  the typical value is derived here.
+
+### EQ-INV-UNIT-002 — Size of an unknown from the data
+
+`s_i = ||W y|| / ||[W J; lambda L] e_i||`. For more than 64 unknowns, which are taken as
+the values of one field, `s = max(max_i |x_i|, max_i |t g_i|)` with
+`t = ||g||^2 / ||[W J; lambda L] g||^2`.
+
+- Domain: unknowns that start below `2^-10`, whose slope has not settled
+  ([EQ-OPT-UNIT-002]), or that ended below `2^-10` of their start; `J` at the last
+  point, and at the first one for a start that is small but not zero.
+- Meaning: `s_i` is the change of one unknown that alone would explain the data in the
+  linear model. It scales with the unit of `x_i` and not with that of `y`. `t g` is the
+  step to the lowest point of the linear model along the gradient.
+- Cost: one product `J v` for each such unknown and run.
+- Limit: `J` is that of one point. Where it is zero the size is one.
+- Code: `inverse.nonlinear._fitting_units.measured_size`,
+  `inverse.nonlinear._fitting_units.measured_sizes`.
+- Source: derived here.
+
 ### EQ-INV-LG-001 — Linear-Gaussian posterior in data space
 
 `mean = mu + C0 A' S^-1 (y - A mu)`, `C_post = C0 - C0 A' S^-1 A C0`, `S = A C0 A' + Gamma`, with `C0 = P P'`.
@@ -25985,7 +26345,7 @@ Stop when `||W (G(x_k) - y)|| <= tau delta`.
 
 - Domain: as EQ-INV-LG-001.
 - Meaning: an exact draw from the posterior (not an approximation); in parameter space `z = z_mean + L^-T xi`, `L L' = I + K'K`.
-- Code: `inverse.gaussian.linear.GaussianLinearPosterior.sample`.
+- Code: `inverse.gaussian.linear.GaussianLinearPosterior.sample`, `stats.processes.SurfacePrediction.sample`.
 - Source: [REF-KAIPIO-SOMERSALO-2007].
 
 ### EQ-INV-LG-006 — Posterior predictive of a linear functional
@@ -26596,7 +26956,7 @@ tridiagonal solves (`HeatSolveCounts`).
 `rho_k = (f(x_k) - f(x_k + p_k)) / (m_k(0) - m_k(p_k))`; the step is taken iff `rho_k > eta` (`0 <= eta < 1/4`); `Delta_(k+1) = ||p_k|| / 4` if `rho_k < 1/4`; `Delta_(k+1) = min(2 Delta_k, Delta_max)` if `rho_k > 3/4` and `||p_k|| = Delta_k`; otherwise `Delta_(k+1) = Delta_k`.
 
 - Domain: smooth `f`; predicted reduction positive.
-- Meaning: Nocedal-Wright Algorithm 4.1. A trial with a non-finite objective is a rejected step and shrinks the radius like `rho < 1/4`; the value is never clipped. When the predicted reduction is below `16 eps |f|` the ratio is not resolvable in floating point: the step is then taken iff `f` did not increase by more than that floor and the radius is kept (`rho` recorded as `nan`). With a gradient tolerance below what the objective can resolve the run ends with `"radius_collapse"`, not `"gradient"`.
+- Meaning: Nocedal-Wright Algorithm 4.1. A trial with a non-finite objective is a rejected step and shrinks the radius like `rho < 1/4`; the value is never clipped. When the predicted reduction is below `16 eps |f|` the ratio is not resolvable in floating point: the step is then taken iff `f` did not increase by more than that floor and the radius is kept (`rho` recorded as `nan`). A step that rounds to nothing ends the run. With a gradient tolerance below what the objective can resolve the run ends with `"radius_collapse"`, not `"gradient"`.
 - Code: `numerics.optimize.unconstrained.trust_region.trust_region_newton_cg`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
 
@@ -26773,10 +27133,10 @@ Points: spaces of the columns of `X` with `X'X = 1`, `n x p`. Tangent vectors: `
 
 ### EQ-INV-NTR-004 — Central difference of the gradient as Hessian action
 
-`H v ~ (grad Phi(x + e v) - grad Phi(x - e v)) / (2 e)`, `e = h (1 + ||x||) / ||v||`, `h = eps^(1/3)` by default.
+`H v ~ (grad Phi(x + e v) - grad Phi(x - e v)) / (2 e)` with a step `e` that fits to the gradient [EQ-OPT-FD-006], beginning with `h ||x|| / ||v||`, `h = eps^(1/3)` by default.
 
 - Domain: explicit request `hvp="central_difference_of_gradient"`; smooth `G`.
-- Meaning: costs two gradient evaluations (two forward values and two `vjp` calls) per action and carries a truncation error `O(e^2)` and a rounding error `O(eps ||grad|| / e)`; it replaces the whole Hessian (including the Gauss-Newton and penalty parts) and never the first-derivative callbacks. A non-finite perturbed forward value ends the run with `"nonfinite"`.
+- Meaning: costs three or four gradient evaluations (a forward value and a `vjp` call each) per action where the first step fits, and carries a truncation error `O(e^2)` and a rounding error `O(eps ||grad|| / e)`; it replaces the whole Hessian (including the Gauss-Newton and penalty parts) and never the first-derivative callbacks. A non-finite perturbed forward value ends the run with `"nonfinite"`.
 - Code: `inverse.nonlinear.trust_region.newton_trust_region_inversion`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
 
@@ -28033,7 +28393,7 @@ Stop at the first of: `RMSE_val <= tau_val`; no candidate left; `max a <= tau_a`
 
 ### EQ-INV-NLX-002 — Epsilon-active set and reduced Gauss-Newton direction
 
-`A_k = {i : x_i - l_i <= e_k and g_i > 0} union {i : u_i - x_i <= e_k and g_i < 0}`, `e_k = min(m, ||pg(x_k)||)`, `F_k` the complement; `p_F = argmin_q ||W (r + J_F q)||` (LSQR), `p_A = -s g_A` with `s = ||g_A||^2 / ||W J g_A||^2`.
+`A_k = {i : x_i - l_i <= e_k and g_i > 0} union {i : u_i - x_i <= e_k and g_i < 0}`, `e_k = min(m, ||pg(x_k)||)` in the units of [EQ-INV-UNIT-001], `F_k` the complement; `p_F = argmin_q ||W (r + J_F q)||` (LSQR), `p_A = -s g_A` with `s = ||g_A||^2 / ||W J g_A||^2`.
 
 - Domain: `m > 0` the `active_margin`; `J_F` the columns of `J` indexed by `F_k`, applied only through `jvp` and `vjp`.
 - Meaning: variables pushed against a bound by the gradient are frozen to the reduced Gauss-Newton step of the free ones and move only by a scaled steepest descent step, so `g'p < 0` whenever `g != 0`. This is projected Gauss-Newton with an epsilon-active set, not a scaled reflective method. It is a local method (no global optimality for nonlinear `G`).
@@ -28249,9 +28609,9 @@ Store `x_k` for `k` a multiple of `c` (`ceil(N/c) + 1` states); in the reverse s
 
 ### EQ-INV-ODE-005 — External simulator adapter contract
 
-`G` is a user callable `x -> y`; `J v` is the user `jvp` or the central difference `(G(x + e v) - G(x - e v)) / (2 e)`, `e = step (1 + ||x||_2) / ||v||_2`; `J' w` is the user `vjp` or, only if allowed, `(w' J e_1, ..., w' J e_n)` from `n` central-difference columns.
+`G` is a user callable `x -> y`; `J v` is the user `jvp` or the central difference `(G(x + e v) - G(x - e v)) / (2 e)` with a step that fits to `G` [EQ-OPT-FD-006], beginning with `step ||x||_2 / ||v||_2`; `J' w` is the user `vjp` or, only if allowed, `(w' J e_1, ..., w' J e_n)` from `n` central-difference columns.
 
-- Domain: `step` is declared by the caller; the finite-difference `vjp` costs `2 n` calls and must be enabled explicitly.
+- Domain: `step` is declared by the caller; the finite-difference `vjp` costs three to four calls for each of the `n` columns and must be enabled explicitly.
 - Meaning: inputs are validated (finite reals, correct length); every call is guarded and an exception, a non-sequence, wrong-length or non-real output, or a non-finite output is recorded as a `SimulatorFailure` and raised (or, for `value` only, returned as `nan` with `on_failure="record"`). The optional cache is keyed by the exact input, off by default, and never stores failures. The finite-difference truncation error is `O(e^2)` plus rounding `eps/e`; a finite-difference pair is not an exact adjoint pair.
 - Code: `inverse.adjoint.ode.SimulatorAdapter`.
 - Source: [REF-NOCEDAL-WRIGHT-2006].
@@ -31433,7 +31793,7 @@ coordinate `i` passes iff
 
 ### EQ-WF-CHAININV-001 — Measurement chain as the forward model and likelihood of an inverse study
 
-`G(theta) = latent prediction of the chain built at theta`, `J_ij = (G_i(theta + h_j e_j) - G_i(theta - h_j e_j)) / (2 h_j)`, `h_j = step (1 + |theta_j|)`; `Gamma = sigma^2 I` for a white noise stage and `blockdiag(Sigma, ..., Sigma)` for a cross-channel stage; prior `theta ~ N(m0, diag(t^2))`.
+`G(theta) = latent prediction of the chain built at theta`, `J_ij = (G_i(theta + h_j e_j) - G_i(theta - h_j e_j)) / (2 h_j)` with steps that fit to `G` [EQ-OPT-FD-006], beginning with `step max(1, |theta_j|)`; `Gamma = sigma^2 I` for a white noise stage and `blockdiag(Sigma, ..., Sigma)` for a cross-channel stage; prior `theta ~ N(m0, diag(t^2))`.
 
 - Domain: a chain with deterministic smooth stages and a last white or cross-channel Gaussian noise stage; no clipping, quantizer or hysteresis; heteroscedastic noise (its covariance depends on `theta`) and an outlier mixture are refused.
 - Meaning: the posterior of `theta` for a response affine in `theta` is the linear-Gaussian one: precision `diag(1/t^2) + A' Gamma^-1 A` and mean `Lambda^-1 (A' Gamma^-1 (y - c) + diag(1/t^2) m0)`, where `c` collects the known temperature shift. The MAP and the Laplace marginal variances of the study equal these to `1e-6` (the finite-difference Jacobian is exact up to rounding for a linear response and approximate otherwise). The normalized log-likelihood of the chain equals the study's misfit plus its normalizing constant.
@@ -31453,7 +31813,7 @@ coordinate `i` passes iff
 
 `log p(y | theta) = -1/2 r' Gamma(theta)^-1 r - 1/2 log det Gamma(theta) - (m/2) log(2 pi)`, `r = y - G(theta)`; for white noise `Gamma = s^2 I`: `-m log s - RSS(theta)/(2 s^2) - (m/2) log(2 pi)`. With a flat prior and `G` affine the maximum is the least-squares fit with `s^2 = RSS/m`, the value there is `-m/2 (log(2 pi s^2) + 1)`, and the observed information of `s` is `2 m / s^2` (of `log s`, `2 m`). Log-posterior `= log p(y | theta) + log N(theta; m0, diag(t^2))`; Laplace covariance `(-Hessian of the log-posterior at the MAP)^-1`.
 
-- Domain: a chain with a white or cross-channel Gaussian noise stage whose covariance may depend on `theta` (a standard deviation or a covariance scale among the parameters); the log-determinant term is what makes the noise parameter identifiable. The builder must return a valid chain wherever the Newton line search evaluates it (use `exp` of a log standard deviation to keep it positive); an invalid point counts as `-inf`. Derivatives are central finite differences with step `1e-4 (1 + |theta_i|)`, so the Hessian is accurate to about `1e-6` relative.
+- Domain: a chain with a white or cross-channel Gaussian noise stage whose covariance may depend on `theta` (a standard deviation or a covariance scale among the parameters); the log-determinant term is what makes the noise parameter identifiable. The builder must return a valid chain wherever the Newton line search evaluates it (use `exp` of a log standard deviation to keep it positive); an invalid point counts as `-inf`. Derivatives are central differences whose steps fit to the function [EQ-OPT-FD-006]. The Hessian is inverted only if it is positive definite beyond their errors [EQ-OPT-FD-009].
 - Meaning: `InverseStudy` holds `Gamma` fixed, so a noise parameter needs its own posterior. This one is checked against the log-density of independent normal readings, against `k (2 log s^2 + log det C)` for `Gamma = s^2 C` with two channels, and against the least-squares closed form above (MAP to `1e-6`, Laplace standard deviations to `1e-5` relative).
 - Code: `workflow.likelihood_adapter.NoiseInferenceProblem`, `workflow.likelihood_adapter.NoiseMapEstimate`.
 - Source: [REF-KAIPIO-SOMERSALO-2007]; the log-determinant likelihood and the closed forms are textbook Gaussian algebra recomputed in the tests, and the adapter is derived here from [EQ-MEAS-NOISE-006] and [EQ-WF-CHAININV-001].
@@ -34670,7 +35030,7 @@ A statistic is meaningful on a scale when its conclusions are invariant under ev
 
 `y ~ N(mu(theta), R(theta))`, `I_ij = mu_i' R^-1 mu_j + 1/2 tr(R^-1 R_i R^-1 R_j)`, `s_i = mu_i' R^-1 r + 1/2 (r' R^-1 R_i R^-1 r - tr(R^-1 R_i))`, `r = y - mu`, `mu_i = d mu / d theta_i`, `R_i = d R / d theta_i`.
 
-- Domain: `R(theta)` symmetric positive definite and differentiable at the parameter; the mean and covariance derivatives are exact when given and central differences with step `h (1 + |theta_i|)` otherwise.
+- Domain: `R(theta)` symmetric positive definite and differentiable at the parameter; the mean and covariance derivatives are exact when given and central differences with steps that fit to the functions [EQ-OPT-FD-006] otherwise.
 - Meaning: the score has mean zero and covariance `I(theta)` at the true parameter, and `I(theta)` is the negative Hessian of the expected log-likelihood at that parameter. When `R` does not depend on `theta` every `R_i` is zero and `I = J' R^-1 J`, the information of [EQ-MEAS-SRC-012] (checked at relative 1e-12). For `n` independent readings `N(mu, s2)` with `theta = (mu, s2)` the matrix is `diag(n / s2, n / (2 s2^2))`.
 - Code: `measurement.design.information.covariance.ParameterGaussianModel`, `measurement.design.information.covariance.ParameterGaussianModel.information`, `measurement.design.information.covariance.ParameterGaussianModel.score`, `measurement.design.information.covariance.ParameterGaussianModel.log_likelihood`, `measurement.design.information.covariance.fixed_covariance_model`.
 - Source: the information is [EQ-MEAS-DES-002]; the score is derived here from the Gaussian log-density (derivative of `-1/2 ln det R - 1/2 r' R^-1 r`) and checked by central differences of a dense Gauss-Jordan log-density, the Hessian of the closed-form expected log-likelihood by Richardson-extrapolated differences, and seeded simulation within Monte Carlo standard errors. No external source was read for it.
@@ -34733,7 +35093,7 @@ A statistic is meaningful on a scale when its conclusions are invariant under ev
 
 `grad = H^T R^-1 (y - H theta) - S0^-1 (theta - m0)`; Newton `theta <- theta + Q^-1 grad`; gradient `theta <- theta + grad / L`, `L = max_i sum_j |Q_ij| >= lambda_max(Q)`.
 
-- Domain: stop when `||grad|| <= tol max(1, ||grad_0||)`; the result carries `converged`, the method and the gradient source (analytic, central differences with `h = 1e-5 max(1, |theta_j|)`, or reverse-mode differentiation of the theta-dependent log posterior with `R^-1 r` assembled from solves done before recording).
+- Domain: stop when `d = sqrt(grad' Q^-1 grad) <= tol max(1, d_0)`, the distance to the maximum in posterior standard deviations, which has no unit; the result carries `converged`, the method and the gradient source (analytic, central differences with `h = 1e-5 max(1, |theta_j|)`, or reverse-mode differentiation of the theta-dependent log posterior with `R^-1 r` assembled from solves done before recording).
 - Meaning: the log posterior is quadratic, so one Newton step from any point lands on the maximum, which is the posterior mean of [EQ-MEAS-SRC-025]; the fixed step `1/L` makes the gradient iteration a monotone descent on a quadratic.
 - Code: `uq.sources.linear_model.LinearSourceModel.map_estimate`, `uq.sources.linear_model.LinearSourceModel.gradient`, `uq.sources.linear_model.MapEstimate`.
 - Source: derived here (derivation in ADR-0347); the reverse-mode gradient is [EQ-AD-REVERSE-001]. The fixed-step descent on a quadratic is classical and was not read for this entry.
@@ -36858,7 +37218,7 @@ Distinct times `t_0 < t_1 < ...`; between them `m_k^- = F(t_k - t_(k-1)) m_(k-1)
 
 `nll_prof(t) = min_{theta_-i} nll(theta | theta_i = t)`, `LR(t) = 2 (nll_prof(t) - nll_min)`, interval `{t : LR(t) <= chi2_{1, p}}`; Wald `theta_i +- z_{(1+p)/2} sqrt((H^-1)_ii)` with `H = d^2 nll / d theta^2`
 
-- Domain: a true negative log-likelihood and a grid bracketing the estimate; the Hessian by central differences of step `1e-4 (1 + |theta_i|)`. Classification: `flat_profile` if `max LR <= tol * chi2_{1, p}` (default `tol = 1e-3`), `practically_nonidentifiable` if a side of the interval is not bounded inside the grid, otherwise `identified`. A grid cannot prove structural non-identifiability; a flat profile is a candidate to confirm by the Jacobian rank.
+- Domain: a true negative log-likelihood and a grid bracketing the estimate; the Hessian by central differences whose steps fit to the function [EQ-OPT-FD-006], inverted only beyond their errors [EQ-OPT-FD-009]. Classification: `flat_profile` if `max LR <= tol * chi2_{1, p}` (default `tol = 1e-3`), `practically_nonidentifiable` if a side of the interval is not bounded inside the grid, otherwise `identified`. A grid cannot prove structural non-identifiability; a flat profile is a candidate to confirm by the Jacobian rank.
 - Meaning: for a straight line with known noise the profile is exactly quadratic, `LR(t) = ((t - b) / se)^2` (observed to 1e-6), and the profile interval `[1.84052, 2.14281]` equals the Wald interval `[1.84045, 2.14288]` for slope 1.99167 and `se = 0.0771517` within the linear-interpolation bound `h^2 / (8 d)`. For the offset-plus-intercept design of FX-11-OFFSET-CONFOUNDING the profile of the offset is flat (largest ratio 2e-16, singular values 3.16228 and 0, Hessian singular, no Wald interval); with the anchor the singular values are 3.24422 and 0.689248, `Var(c) = 6/5` and the profile interval is `c +- 1.959964 sqrt(6/5)`.
 - Code: `measurement.inference.profile_likelihood_sbc.profile_adapter`, `measurement.inference.profile_likelihood_sbc.ProfileAdapterResult`, `measurement.inference.profile_likelihood_sbc.numerical_hessian`.
 - Source: [REF-RAUE-ETAL-2009] (profile likelihood and the flat versus non-crossing profile), through `inverse.profile_likelihood`; Wilks' threshold `chi2_{1, p}`.
@@ -37941,7 +38301,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 
 `EIG_lin = 1/2 ln det(I + S J_m' C^-1 J_m)`, `J_m = d g(theta; x) / d theta` at `theta = m`, for `y = g(theta; x) + e`, `e ~ N(0, C)`.
 
-- Domain: `g` differentiable in `theta` at `m`, `S` and `C` symmetric positive definite; the Jacobian is analytic when given and a central difference with step `h max(1, |theta_i|)` otherwise.
+- Domain: `g` differentiable in `theta` at `m`, `S` and `C` symmetric positive definite; the Jacobian is analytic when given and a central difference with steps that fit to `g` [EQ-OPT-FD-006] otherwise.
 - Meaning: the gain of the linear model `g(m) + J_m (theta - m)`, EQ-MEAS-DES-050 with `F = J_m`. It is exact when `g` is linear and is evaluated at one point, so it can be far from the gain of a nonlinear model: for `g = t x + 0.4 (t x)^2` at `x = 1, 2`, prior `N(0.5, 0.16)` and noise `0.3^2 [[1, 0.6], [0.6, 1]]` it is 1.62216 against the exact gain 1.56526 from quadrature.
 - Code: `measurement.design.metrology.nonlinear_gain.linearized_correlated_gain`, `measurement.design.metrology.nonlinear_gain.NonlinearGainEstimate`.
 - Source: derived here; checked against the hand formula `1/2 ln(1 + s |L^-1 J|^2)` for one parameter at 1e-8, against the dense closed form for a linear model at 1e-12 and against a quadrature of the exact gain. Experimental, no novelty is claimed.
@@ -37978,7 +38338,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 `dP-_t = dF P_{t-1} F' + F dP_{t-1} F' + F P_{t-1} dF' + dQ`, `dS_t = H dP-_t H' + dR`, `dK_t = (dP-_t H' - K_t dS_t) S_t^-1`, `dP_t = (I - K_t H) dP-_t - dK_t H P-_t`, with `dP_0 = 0` (known prior); a step without a reading has `dP_t = dP-_t`. Here `d` is the derivative with respect to one parameter `theta_i`, `P-_t = F P_{t-1} F' + Q`, `S_t = H P-_t H' + R` and `K_t = P-_t H' S_t^-1`.
 
 - Domain: `F(theta)`, `Q(theta)` (positive semidefinite) and `R(theta)` (positive definite) differentiable at `theta`; `H`, `m_0` and `P_0` known and free of `theta`.
-- Meaning: the sensitivities of the innovation covariance and of the gain that the information and the score of EQ-MEAS-DES-061 and EQ-MEAS-DES-063 need. They come from differentiating the recursion of EQ-FILT-KF-001 to EQ-FILT-KF-003 and use the filter run of `inverse.filtering.kalman_filter` for `P`, `P-`, `S` and `K`. `dF`, `dQ` and `dR` are exact when given and central differences with step `step (1 + |theta_i|)` otherwise; the two agree to 2.8e-11 relative on the two-state example.
+- Meaning: the sensitivities of the innovation covariance and of the gain that the information and the score of EQ-MEAS-DES-061 and EQ-MEAS-DES-063 need. They come from differentiating the recursion of EQ-FILT-KF-001 to EQ-FILT-KF-003 and use the filter run of `inverse.filtering.kalman_filter` for `P`, `P-`, `S` and `K`. `dF`, `dQ` and `dR` are exact when given and central differences otherwise, whose steps fit to the functions [EQ-OPT-FD-006]; the two agree to 2.1e-13 relative on the two-state example.
 - Code: `inverse.filtering.state_space_information.StateSpaceParameterModel`.
 - Source: derived here by the product rule and checked through the information of EQ-MEAS-DES-061 against the dense stacked route. [REF-SARKKA-2013] for the Kalman recursion. Experimental, no novelty is claimed.
 
@@ -38122,7 +38482,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 `dP-_i = dF_i P F' + F dP_i F' + F P dF_i' + dQ_i`, `dS_i = dH_i P- H' + H dP-_i H' + H P- dH_i' + dR_i`, `dK_i = (dP-_i H' + P- dH_i' - K dS_i) S^-1`, `dP_i = (I - K H) dP-_i - (dK_i H + K dH_i) P-`; for the mean `g_i = dF_i m + F dm_i`, `dnu_i = -(dH_i m- + H g_i)` and `dm_i = g_i + dK_i nu + K dnu_i`; the recursion starts from `dP_0,i = d P_0 / dtheta_i` and `dm_0,i = d m_0 / dtheta_i`.
 
 - Domain: as EQ-MEAS-DES-060, with `H`, `m_0` and `P_0` functions of `theta` or constants (derivative zero); `S_t` positive definite; a step without a reading keeps `dm = g` and `dP = dP-`.
-- Meaning: the sensitivities that the information of EQ-MEAS-DES-091 and the score of EQ-MEAS-DES-092 need when a parameter sits in the observation matrix, in the prior mean or in the prior covariance. With constant `H`, `m_0` and `P_0` every term with `dH`, `dm_0` or `dP_0` vanishes and the recursion is that of EQ-MEAS-DES-060. Derivatives of a function without an exact derivative are central differences with step `step (1 + |theta_i|)`; on the two-state example with eight parameters (two in `H`, one in `m_0`, one in `P_0`) exact and differenced information differ by 2.8e-11 relative.
+- Meaning: the sensitivities that the information of EQ-MEAS-DES-091 and the score of EQ-MEAS-DES-092 need when a parameter sits in the observation matrix, in the prior mean or in the prior covariance. With constant `H`, `m_0` and `P_0` every term with `dH`, `dm_0` or `dP_0` vanishes and the recursion is that of EQ-MEAS-DES-060. Derivatives of a function without an exact derivative are central differences whose steps fit to it [EQ-OPT-FD-006]; on the two-state example with eight parameters (two in `H`, one in `m_0`, one in `P_0`) exact and differenced information differ by 2.3e-13 relative.
 - Code: `inverse.filtering.state_space_observation_information.StateSpaceObservationModel`, `inverse.filtering.state_space_observation_information.ModelDerivatives`.
 - Source: derived here by the product rule from EQ-FILT-KF-001 to EQ-FILT-KF-003 and checked through EQ-MEAS-DES-091 against the dense stacked route, which uses no Kalman step. [REF-SARKKA-2013] for the filter, not re-read for this entry. Experimental, no novelty is claimed.
 
@@ -38229,10 +38589,10 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 
 `I = sum_j [ g_mu g_mu' / sigma^2 + 2 g_sigma g_sigma' / sigma^2 ]`, `g_mu = grad_theta mu(theta; d_j)`, `g_sigma = grad_theta sigma(theta; d_j)`; the first term is the mean part and the second the variance part.
 
-- Domain: independent readings `y_j ~ N(mu(theta; d_j), sigma(theta; d_j)^2)` with `sigma > 0`, `theta` of length `p`, gradients exact when given and four-point central differences `[8 (f(x + h) - f(x - h)) - (f(x + 2h) - f(x - 2h))] / (12 h)`, `h = 1e-3 max(1, |x_i|)`, otherwise; repeated design points are independent readings and the information adds.
-- Meaning: the derivation is the Gaussian score identity `I_ab = d_a mu' S^-1 d_b mu + tr(S^-1 d_a S S^-1 d_b S) / 2` with `S = diag(sigma^2)`, whose second term is `2 g_sigma g_sigma' / sigma^2` for each reading. It equals the dense joint-Gaussian information built from a dense covariance matrix, with the mean vector and the matrix differentiated by five-point differences and the algebra by Gauss-Jordan elimination, to 1.3e-11 (decay mean, `sigma = 0.2 mu`), 5.0e-10 (linear mean, `sigma^2 = phi_0^2 + (phi_1 mu)^2`, four parameters) and 2.7e-13 (three parameters, `sigma = exp(theta_2 + 0.3 theta_1 d)`), six readings, relative to the largest entry. For `n` readings of `N(theta, phi^2)` with the standard deviation as a parameter it is `diag(n / phi^2, 2 n / phi^2)` to 1e-12. When `sigma` does not depend on `theta` the variance part is exactly zero and the total equals `J' R^-1 J` (to 1e-12 with exact gradients, 1e-8 with differences). Central differences equal exact gradients to 1.2e-11 relative.
+- Domain: independent readings `y_j ~ N(mu(theta; d_j), sigma(theta; d_j)^2)` with `sigma > 0`, `theta` of length `p`, gradients exact when given and central differences with steps that fit to the functions [EQ-OPT-FD-006] otherwise; repeated design points are independent readings and the information adds.
+- Meaning: the derivation is the Gaussian score identity `I_ab = d_a mu' S^-1 d_b mu + tr(S^-1 d_a S S^-1 d_b S) / 2` with `S = diag(sigma^2)`, whose second term is `2 g_sigma g_sigma' / sigma^2` for each reading. It equals the dense joint-Gaussian information built from a dense covariance matrix, with the mean vector and the matrix differentiated by five-point differences and the algebra by Gauss-Jordan elimination, to 1.3e-11 (decay mean, `sigma = 0.2 mu`), 5.0e-10 (linear mean, `sigma^2 = phi_0^2 + (phi_1 mu)^2`, four parameters) and 2.7e-13 (three parameters, `sigma = exp(theta_2 + 0.3 theta_1 d)`), six readings, relative to the largest entry. For `n` readings of `N(theta, phi^2)` with the standard deviation as a parameter it is `diag(n / phi^2, 2 n / phi^2)` to 1e-12. When `sigma` does not depend on `theta` the variance part is exactly zero and the total equals `J' R^-1 J` (to 1e-12 with exact gradients, 1e-8 with differences). Central differences equal exact gradients to 1.5e-10 relative.
 - Code: `measurement.design.information.heteroscedastic.HeteroscedasticModel`, `measurement.design.information.heteroscedastic.heteroscedastic_information`, `measurement.design.information.heteroscedastic.point_information`, `measurement.design.information.heteroscedastic.HeteroscedasticInformation`.
-- Source: derived here; the Gaussian information identity and the five-point stencil are classical and were not read for this entry. Experimental, no novelty is claimed.
+- Source: derived here; the Gaussian information identity is classical and was not read for this entry. Experimental, no novelty is claimed.
 
 ### EQ-MEAS-DES-105 — Information when the noise is a function of the mean
 
@@ -38364,7 +38724,7 @@ Sensor `s_t = alpha s_{t-1} + (1 - alpha) h x_t`, `s_{-1} = 0`, reading `z_t = s
 
 `Phi_loc(d) = ln det(M_d(theta_0) + V^-1)`, `Phi_pb(d) = (1/K) sum_k ln det(M_d(theta_k) + V^-1)`, `theta_k ~ N(m, V)`, `M_d(theta) = sum_(i in d) J_i(theta) J_i(theta)' / s_i`, `J_i = d eta(x_i, theta) / d theta`.
 
-- Domain: readings `y_i = eta(x_i, theta) + e_i`, `e_i ~ N(0, s_i)`, a response differentiable in `theta`, a proper prior for the pseudo-Bayesian criterion (a flat prior drops `V^-1` in the local one); the draws are fixed by the seed and shared by all designs. The gradient is analytic when given and otherwise the five-point difference with step `max(1, |theta_k|) / 64`. The exchange search is the greedy start and best-improvement exchange of EQ-MEAS-DES-015 with a ridge tier for singular matrices.
+- Domain: readings `y_i = eta(x_i, theta) + e_i`, `e_i ~ N(0, s_i)`, a response differentiable in `theta`, a proper prior for the pseudo-Bayesian criterion (a flat prior drops `V^-1` in the local one); the draws are fixed by the seed and shared by all designs. The gradient is analytic when given and otherwise a central difference with a step that fits to the response [EQ-OPT-FD-006]. The exchange search is the greedy start and best-improvement exchange of EQ-MEAS-DES-015 with a ridge tier for singular matrices.
 - Meaning: the Gaussian-linearised expected gain about `theta` is `1/2 [ln det(M + V^-1) + ln det V]`, so `Phi` ranks designs by it; for a response linear in `theta` the gradient does not depend on `theta`, both criteria equal the log determinant of the posterior precision and the search returns the D-criterion design of `goal_oriented_exchange_design`. For a straight line with noise variance `0.5 + x^2`, prior ((1.5, 0.3), (0.3, 0.8)) and four runs the search equals that design with the analytic gradient (criterion difference from the dense determinant below 1e-12) and with differences (below 1e-8), at any guess. For one reading `y = x theta` (FX-12-EIG-SCALAR, prior variance 4, noise 1) `1/2 [Phi + ln 4]` is 0.8047189562 for both criteria. For the response `theta_0 exp(-theta_1 x)` with noise variance `0.05 + 0.02 x`, eight candidates 0.2 to 1.6 and three runs the enumeration of 120 multisets at the guess (1.2, 0.9) agrees with a scan of all 512 ordered designs (value 4.060252, a tie between (0.2, 0.2, 1.2) and (0.2, 1.2, 1.2)) and the exchange search with four restarts reaches it; the locally optimal design is (0.2, 0.2, 1.6) at the guess (1, 0.2) and a different one at (1, 3). The pseudo-Bayesian criterion with 12 draws (prior mean (1, 1), variances 0.04 and 0.09, four runs, 330 multisets) is 6.853131 for the enumeration and the exchange search, the design (0.2, 0.2, 0.2, 1.0).
 - Code: `measurement.design.metrology.tail_gain.NonlinearForwardProblem`, `measurement.design.metrology.tail_gain.local_design_criterion`, `measurement.design.metrology.tail_gain.pseudo_bayesian_design_criterion`, `measurement.design.metrology.tail_gain.nonlinear_exchange_design`, `measurement.design.metrology.tail_gain.enumerate_nonlinear_design`, `measurement.design.metrology.tail_gain.NonlinearExchangeResult`.
 - Source: derived here from EQ-MEAS-DES-015 and EQ-MEAS-DES-014; the information matrix of a nonlinear regression and the locally optimal criterion are classical ([REF-FEDOROV-1972]) and the pseudo-Bayesian average is the usual one ([REF-CHALONER-VERDINELLI-1995]); neither was re-read for this entry. Experimental, no novelty is claimed.
@@ -41792,8 +42152,8 @@ Over `R` simulated record sets, the paired differences `a_hat(estimator) - a_hat
 
 `y = G(theta, w) + e`, `e ~ N(0, R)`, `theta ~ N(m, P)`, `w_j ~ N(w0_j, u_j^2)` independent and shared by the whole record. With `J_theta = dG/dtheta` and `J_w = dG/dw` at the MAP `theta_hat` of the study at `w0`: `H = J_theta' R^-1 J_theta + P^-1`, `C0 = H^-1`, `A = dtheta_hat / dw = -C0 J_theta' R^-1 J_w`, `C_in = A diag(u^2) A'`, `C_prop = C0 + C_in`; the marginal view moves the inputs into the noise, `R_eff = R + J_w diag(u^2) J_w'` and `C_marg = (J_theta' R_eff^-1 J_theta + P^-1)^-1`.
 
-- Domain: a chain accepted by [EQ-WF-CHAININV-001] built by a function of `(theta, w)`, `u_j >= 0`, inputs that are one unknown value for the whole record (they correlate the readings); a given sensitivity is a vector of the record length or a function of `theta`, otherwise central differences of the chain with step `1e-4 (1 + |w_j|)`. The first order needs `u_j` small against the curvature of `G` in `w`.
-- Meaning: `C_prop` is the law of propagation applied through the inverse map, the data variance plus the input variance carried by the MAP; `C_marg` is the covariance of the study that treats the inputs as nuisance quantities with a normal law and is exact for a model linear in `theta` and `w`. `C_marg` is never larger in the trace; the two are equal when an input is confounded with a parameter (a shared offset with a flat prior). `A` is the Gauss-Newton derivative: it drops the residual times the second derivative of `G`, so it is exact at zero residual and differs by that term otherwise. With every `u_j = 0` the three covariances equal `C0` and the marginal study is the plain study. Test chain `y = g (1 + a (T - T0)) (1 + 0.01 (L - 5)) q + c p + b` with temperature `25 +- 2`, pressure `1 +- 0.1` and loading `5 +- 1`, 8 readings, noise 0.05: MAP `(1.99882, 0.50710)`, `C0` diagonal `(2.285e-4, 1.515e-3)`, `C_in` `(6.450e-4, 8.973e-4)`, `C_prop` `(8.735e-4, 2.4126e-3)`, `C_marg` `(8.731e-4, 2.4118e-3)`; all five matrices equal dense Gauss-Jordan algebra of the analytic Jacobians to 1e-10 (relative). The record covariance `J_w diag(u^2) J_w'` equals `InfluenceResponseStage.propagate` with shared temperature and cross input to 1.7e-16 (given sensitivities) and 1.9e-11 (central differences). `A` equals central differences of the MAP re-solved by the inverse study to 2.7e-10 (relative) at zero residual and differs by 1.0e-6 (absolute, the largest entry of `A` being 0.2995) with noisy data. For a response linear in `theta` and `w` the marginal study equals the closed-form Gaussian posterior to 2.1e-10 (covariance) and 1.2e-10 (mean), and the marginal trace is 0.0018 of the propagated one for a pattern `q^2` that the line cannot absorb.
+- Domain: a chain accepted by [EQ-WF-CHAININV-001] built by a function of `(theta, w)`, `u_j >= 0`, inputs that are one unknown value for the whole record (they correlate the readings); a given sensitivity is a vector of the record length or a function of `theta`, otherwise central differences of the chain with steps that fit to it [EQ-OPT-FD-006]. The first order needs `u_j` small against the curvature of `G` in `w`.
+- Meaning: `C_prop` is the law of propagation applied through the inverse map, the data variance plus the input variance carried by the MAP; `C_marg` is the covariance of the study that treats the inputs as nuisance quantities with a normal law and is exact for a model linear in `theta` and `w`. `C_marg` is never larger in the trace; the two are equal when an input is confounded with a parameter (a shared offset with a flat prior). `A` is the Gauss-Newton derivative: it drops the residual times the second derivative of `G`, so it is exact at zero residual and differs by that term otherwise. With every `u_j = 0` the three covariances equal `C0` and the marginal study is the plain study. Test chain `y = g (1 + a (T - T0)) (1 + 0.01 (L - 5)) q + c p + b` with temperature `25 +- 2`, pressure `1 +- 0.1` and loading `5 +- 1`, 8 readings, noise 0.05: MAP `(1.99882, 0.50710)`, `C0` diagonal `(2.285e-4, 1.515e-3)`, `C_in` `(6.450e-4, 8.973e-4)`, `C_prop` `(8.735e-4, 2.4126e-3)`, `C_marg` `(8.731e-4, 2.4118e-3)`; all five matrices equal dense Gauss-Jordan algebra of the analytic Jacobians to 1e-10 (relative). The record covariance `J_w diag(u^2) J_w'` equals `InfluenceResponseStage.propagate` with shared temperature and cross input to 1.7e-16 (given sensitivities) and 3.1e-12 (central differences). `A` equals central differences of the MAP re-solved by the inverse study to 2.7e-10 (relative) at zero residual and differs by 1.0e-6 (absolute, the largest entry of `A` being 0.2995) with noisy data. For a response linear in `theta` and `w` the marginal study equals the closed-form Gaussian posterior to 2.1e-10 (covariance) and 1.2e-10 (mean), and the marginal trace is 0.0018 of the propagated one for a pattern `q^2` that the line cannot absorb.
 - Code: `workflow.chain_inverse_inputs.UncertainInput`, `workflow.chain_inverse_inputs.input_sensitivities`, `workflow.chain_inverse_inputs.input_noise_covariance`, `workflow.chain_inverse_inputs.ChainInputInverse`, `workflow.chain_inverse_inputs.chain_input_inverse`, `workflow.chain_inverse_inputs.InputPropagation`.
 - Source: derived here; the law of propagation of uncertainty of [REF-JCGM-100-2008] and the Gaussian posterior of [REF-KAIPIO-SOMERSALO-2007] are the models, and neither was re-read for this work. The sum `C0 + A diag(u^2) A'` is not the sampling covariance of the MAP unless the prior is flat.
 
@@ -43963,7 +44323,7 @@ At `(x, lambda, nu)` the subproblem is `min_p grad f' p + 1/2 p'Bp` subject to `
 
 ### EQ-OPT-SQP-002 — Powell-damped BFGS approximation of the Hessian of the Lagrangian and convexification
 
-After an accepted step `s = x_+ - x` with new multipliers `(lambda_+, nu_+)` let `y = grad f(x_+) - grad f(x) + (Jc(x_+) - Jc(x))'lambda_+ + (Jg(x_+) - Jg(x))'nu_+` (the gradient of the Lagrangian at both points, the SAME multipliers). With `B` symmetric positive definite, `theta = 1` if `s'y >= 0.2 s'Bs` and `theta = 0.8 s'Bs / (s'Bs - s'y)` otherwise, `r = theta y + (1 - theta) B s`, the update is `B_+ = B - B s s'B / s'Bs + r r' / s'r`. In both cases `s'r >= 0.2 s'Bs > 0` (for `theta < 1`: `s'r = s'Bs + theta (s'y - s'Bs) = 0.2 s'Bs`), so in exact arithmetic `B_+` is positive definite and `B_+ s = r`; in floating point a guard tests positive definiteness after each update and resets a failing matrix to the identity (`bfgs_guard_resets`). The first update replaces `B = I` by `(r's / s's) I`. For the exact option the Hessian `W = grad^2 f + sum lambda_i grad^2 c_i + sum nu_i grad^2 g_i` is used; if its smallest eigenvalue is below `-1e-9 max(1, ||W||_max)` the subproblem uses `W + tau I` with `tau = -lambda_min + 1e-3 max(1, ||W||_max)`, and `tau` is recorded.
+After an accepted step `s = x_+ - x` with new multipliers `(lambda_+, nu_+)` let `y = grad f(x_+) - grad f(x) + (Jc(x_+) - Jc(x))'lambda_+ + (Jg(x_+) - Jg(x))'nu_+` (the gradient of the Lagrangian at both points, the SAME multipliers). With `B` symmetric positive definite, `theta = 1` if `s'y >= 0.2 s'Bs` and `theta = 0.8 s'Bs / (s'Bs - s'y)` otherwise, `r = theta y + (1 - theta) B s`, the update is `B_+ = B - B s s'B / s'Bs + r r' / s'r`. In both cases `s'r >= 0.2 s'Bs > 0` (for `theta < 1`: `s'r = s'Bs + theta (s'y - s'Bs) = 0.2 s'Bs`), so in exact arithmetic `B_+` is positive definite and `B_+ s = r`; in floating point a guard tests positive definiteness after each update and resets a failing matrix to the identity (`bfgs_guard_resets`). A failed line search resets `B` once to `max(1, max_i |grad_i f|) I`, whose step without constraints is no longer than one in every coordinate; from a start far away that of the identity can be too long by twenty orders. The first update replaces the multiple of `I` by `(r's / s's) I`. For the exact option the Hessian `W = grad^2 f + sum lambda_i grad^2 c_i + sum nu_i grad^2 g_i` is used; if its smallest eigenvalue is below `-1e-9 max(1, ||W||_max)` the subproblem uses `W + tau I` with `tau = -lambda_min + 1e-3 max(1, ||W||_max)`, and `tau` is recorded.
 
 - Domain: `s'Bs > 0` and `s'r > 0` (otherwise the update is skipped and counted). `W + tau I` is NOT the exact Hessian: the shift is part of the result (`hessian_shifts`, `max_hessian_shift`), and the status message of a converged run says that a convexified Hessian was used. The criterion is the positive semidefiniteness of the whole matrix `W` (the subproblem solver requires it), not of its reduced matrix on the null space of the active rows, so a shift can be applied where the reduced matrix is positive definite.
 - Meaning: for MI-25 `grad_x L = (2 (x - 2) + 2 nu x, 2 y + 2 nu y)`, so along any step `y = (2 + 2 nu_+) s` and `B` converges to `4` in the explored direction (`2 I + 2 nu I = 4 I` at `nu = 1`); with the multiplier sign reversed it would be `(2 - 2 nu_+) s`, near zero.
@@ -45043,7 +45403,7 @@ closed forms or against a second method.
 
 `P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
 
-- Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite.
+- Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite. States and controls get units, powers of two, in which the entries of `A`, `G` and `Q` that rise and fall with a unit are of the same size.
 - Meaning: after `k` steps `H` is the cost of `2^k` stages, so the convergence is quadratic.
 - Code: `dynamics.control.solve_discrete_riccati`.
 - Source: [REF-LAUB-1979], [REF-CHU-FAN-LIN-2005]. Checked with the scalar equation and with the residual, formed separately in the test.
@@ -48013,3 +48373,949 @@ The interval has pieces of one length `L`. On the first one `x` is a polynomial 
 - Meaning: an ordinary linear system, so its smaller models, its noise and its feedback need no new theory. The relative error `e` of the memory changes a closed loop with the gain `L` by at most `e |L|/(|1 + L| - e |L|)`.
 - Code: `dynamics.reduction.with_memory`.
 - Source: section 43 of `docs/research/groups-and-operators/derivations.md`.
+
+### EQ-INFO-CAP-001 — Bounds of the capacity of a channel
+
+`C = max_p I(p, W)` with `I(p, W) = sum_x p(x) D(W_x || pW)`. For every law `p` and every law `q` of the outputs `I(p, W) <= C <= max_x D(W_x || q)`. With costs `c(x)` and a budget `B`, `C(B) = max {I(p, W): sum_x p(x) c(x) <= B} <= max_x [D(W_x || q) + s (B - c(x))]` for every price `s >= 0`.
+
+- Domain: finitely many inputs and outputs; uses that do not influence each other; `B` at least the smallest cost.
+- Meaning: the largest information that one use of the channel can carry. Both sides are evaluated with outward rounding, so they hold however well the solver has worked. The best price is the slope of `C(B)`.
+- Code: `stats.information.channel_capacity`, `stats.information.ChannelCapacity`.
+- Source: [REF-BLAHUT-1972], [REF-ARIMOTO-1972]; section 1 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-CAP-002 — Codes of finite length
+
+For `M` equally likely messages in `n` uses some code has a mean error of at most `(M - 1)^rho exp(-n E_0(rho, p))` for every `0 <= rho <= 1`, with `E_0 = -log sum_y [sum_x p(x) W(y|x)^(1/(1+rho))]^(1+rho)`. No code with the mean error `e` has more messages than `log M <= (n C + h(e)) / (1 - e)`. The usual estimate is `log M = n C - sqrt(n V) Q^-1(e) + log(n) / 2` with the dispersion `V = sum_x p(x) Var_(W_x) log(W(y|x) / q(y))`.
+
+- Domain: the bounds hold for every `n`; `h` is the binary entropy. The estimate holds for long codes only.
+- Meaning: the first statement is the mean error of random codes with maximum likelihood decoding. The second one is the inequality of Fano together with `I <= n C`.
+- Code: `stats.information.ChannelCapacity.code_size`, `stats.information.code_error_bound`.
+- Source: [REF-GALLAGER-1965], [REF-POLYANSKIY-POOR-VERDU-2010], [REF-COVER-THOMAS-2006]; section 2 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-CAP-003 — Best levels for two hypotheses
+
+For a table `P(x, y)` with two rows, the best map of `y` to `K` levels groups neighbours in the order of `P(1|y)`. With the information `g(a, b)` of the group `a ... b-1` the largest sum is `F_k(b) = max_a F_(k-1)(a) + g(a, b)`.
+
+- Domain: two inputs, any finite number of outputs.
+- Meaning: readings can be stored with a few levels and lose as little information about the two hypotheses as possible.
+- Code: `stats.information.best_quantizer`.
+- Source: [REF-KURKOSKI-YAGI-2014]; section 3 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-CAP-004 — Power for parallel normal channels
+
+`max sum_i 1/2 log(1 + P_i / N_i)` with `sum_i P_i <= P` has the solution `P_i = max(mu - N_i, 0)`. For `y = H x + z` with `z ~ N(0, N)` the channels are the eigenvectors of `H' N^-1 H`, whose noise is one over the eigenvalue.
+
+- Domain: positive noise, positive power.
+- Meaning: good channels get more power, bad ones none.
+- Code: `stats.information.water_filling`, `stats.information.vector_channel_capacity`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-RD-001 — Bounds of the information for a given error
+
+`R(D) = min {I(X; Y): E d(X, Y) <= D}`. Every `u` with `sum_x p(x) exp(u_x - s d(x, y)) <= 1` for all `y` and `s >= 0` gives `R(D) >= sum_x p(x) u_x - s D`. Every conditional law `K(y|x)` with a mean error of at most `D` gives `R(D) <= I(p, K)`.
+
+- Domain: finite laws; `d` may be infinite for forbidden pairs; `D` at least the smallest possible mean error.
+- Meaning: the least information that a description with the mean error `D` must carry. `-s` is the slope of `R` at `D`.
+- Code: `stats.information.rate_distortion`, `stats.information.RateDistortion`.
+- Source: [REF-BLAHUT-1972], [REF-CSISZAR-1974]; section 4 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-RD-002 — Error of normal vectors
+
+For independent normal components with variances `v_i` and the squared error `D`: `R = sum_i 1/2 log(v_i / D_i)` with `D_i = min(t, v_i)` and `sum_i D_i = D`.
+
+- Domain: `0 < D`; for `D >= sum v_i` the rate is zero.
+- Meaning: components with a variance below the level `t` are not described at all.
+- Code: `stats.information.reverse_water_filling`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-RD-003 — Two bounds for a law with a density
+
+`h(X) - 1/2 log(2 pi e D) <= R(D) <= 1/2 log(Var X / D)`, both at least zero.
+
+- Domain: a density with the differential entropy `h` and a finite variance; squared error.
+- Meaning: the left side is the bound of Shannon, the right one the rate of the normal law with the same variance. They agree for the normal law.
+- Code: `stats.information.squared_error_rate`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-RD-004 — A short description that keeps what matters
+
+Minimize `I(X; T) - b I(T; Y)` over `q(t|x)`. Stationary points satisfy `q(t|x) = q(t) exp(-b D(p(y|x) || p(y|t))) / Z(x)`.
+
+- Domain: finite laws, `b >= 0`. The problem is not convex.
+- Meaning: `T` is a summary of `X` that says as much as possible about `Y`. The result is the best of several starts and no proved optimum.
+- Code: `stats.information.information_bottleneck`.
+- Source: [REF-TISHBY-PEREIRA-BIALEK-2000].
+
+### EQ-INFO-NML-001 — Price of an unknown law of classes
+
+`C(n, K) = sum over n_1 + ... + n_K = n of n! / prod n_k! prod (n_k / n)^n_k`. It satisfies `C(n, K + 2) = C(n, K + 1) + n / K C(n, K)`. The description length of counts is `-sum_k n_k log(n_k / n) + log C(n, K)`.
+
+- Domain: `n >= 0`, `K >= 1`; `C(n, 1) = 1`.
+- Meaning: the shortest code whose excess over the best law in hindsight is the same for all data.
+- Code: `stats.information.multinomial_regret`, `stats.information.description_length`.
+- Source: [REF-KONTKANEN-MYLLYMAKI-2007], [REF-RISSANEN-1996].
+
+### EQ-INFO-NML-002 — Histogram with the shortest description
+
+With `E` equal cells, bins of `e_k` cells and counts `n_k`: `L = -sum_k n_k log(n_k / (n e_k)) + log C(n, K) + log binom(E - 1, K - 1)`. The smallest `L` follows from `B_k(b) = min_a B_(k-1)(a) + cost(a, b)`.
+
+- Domain: data inside the limits, given to the accuracy of one cell. Lengths for different grids or data cannot be compared.
+- Meaning: the number, the places and the widths of the bins follow from the data.
+- Code: `stats.information.shortest_histogram`, `stats.information.ShortestHistogram`.
+- Source: [REF-KONTKANEN-MYLLYMAKI-2007B]; section 5 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-NML-003 — Price of a smooth family
+
+`log C(n) = k/2 log(n / (2 pi)) + log integral sqrt(det I(theta)) dtheta + o(1)`.
+
+- Domain: `k` parameters, a finite volume, many observations. It is an approximation.
+- Meaning: the volume of the family in the metric of Fisher says how many laws can be told apart.
+- Code: `stats.information.parametric_complexity`.
+- Source: [REF-RISSANEN-1996].
+
+### EQ-INFO-CTW-001 — Mean prediction of all context trees
+
+With the counts `a` after the context `s` and `m` symbols: `P_e(a) = Gamma(m/2) / Gamma(|a| + m/2) prod_j Gamma(a_j + 1/2) / Gamma(1/2)`. `P_w(s) = P_e(a_s)` at the depth `D` and `P_w(s) = b P_e(a_s) + (1 - b) prod_j P_w(sj)` above it. At the root `P_w = sum over all trees T of pi(T) prod_(s in T) P_e(a_s)`.
+
+- Domain: `1/2 <= b < 1`; the first `D` symbols are given.
+- Meaning: the likelihood of the mean over all trees, each with weights of Dirichlet for its laws, in one sweep. The next symbol has the probability `P_w(x, j) / P_w(x)`.
+- Code: `stats.information.fit_context_trees`, `stats.information.ContextTrees.next_symbol`.
+- Source: [REF-WILLEMS-SHTARKOV-TJALKENS-1995], [REF-KRICHEVSKY-TROFIMOV-1981], [REF-KONTOYIANNIS-ETAL-2022].
+
+### EQ-INFO-CTW-002 — Most likely tree
+
+`P_m(s) = P_e(a_s)` at the depth `D` and `P_m(s) = max(b P_e(a_s), (1 - b) prod_j P_m(sj))` above it. The tree that is found by keeping the larger term has the posterior probability `P_m / P_w` at the root.
+
+- Domain: as in [EQ-INFO-CTW-001]. A context without data has `P_m = b`, or `1` at the depth `D`.
+- Meaning: the memory of the sequence, with the probability that the found one is right under the prior.
+- Code: `stats.information.fit_context_trees`, `stats.information.ContextTrees`.
+- Source: [REF-KONTOYIANNIS-ETAL-2022].
+
+### EQ-INFO-CTW-003 — Evidence against independence
+
+`E_n = P_w(x_1 ... x_n) / max_p prod_t p(x_t)`. For independent symbols with any law `P(exists n: E_n >= 1 / a) <= a`.
+
+- Domain: symbols from a finite set.
+- Meaning: one may look at the evidence after every symbol and stop at any time. The mean is a law, so its ratio to the true law is a martingale, and the largest likelihood only makes the ratio smaller.
+- Code: `stats.information.ContextTrees`.
+- Source: [REF-WASSERMAN-RAMDAS-BALAKRISHNAN-2020]; section 6 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-MULTI-001 — Dependence of many variables
+
+`TC = sum_i H(X_i) - H(X)`, `DTC = H(X) - sum_i H(X_i | X_rest)`, balance `O = TC - DTC`. For normal laws `H = 1/2 log det(2 pi e Sigma)`.
+
+- Domain: finite tables; normal laws with a positive definite covariance.
+- Meaning: `TC` and `DTC` are zero only for independent variables. `O > 0` means that the variables repeat each other, `O < 0` that the dependence shows only in groups.
+- Code: `stats.information.JointInformation`, `stats.information.finite_information`, `stats.information.normal_information`.
+- Source: [REF-WATANABE-1960], [REF-ROSAS-ETAL-2019], [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-MULTI-002 — Shared, unique and joint information
+
+Let `U = min_Q I_Q(S; Y, Z)` over all laws `Q` with `Q(s, y) = P(s, y)` and `Q(s, z) = P(s, z)`. Then joint `= I(S; Y, Z) - U`, only in `Y` `= U - I(S; Z)`, only in `Z` `= U - I(S; Y)`, shared `= I(S; Y) + I(S; Z) - U`.
+
+- Domain: finite laws of a target `S` and two sources.
+- Meaning: what only one source tells depends on the pairs with the target alone. Among all laws with these pairs the one with the least information has no joint part.
+- Code: `stats.information.information_parts`, `stats.information.InformationParts`.
+- Source: [REF-BERTSCHINGER-ETAL-2014].
+
+### EQ-INFO-MULTI-003 — Bounds of the least information
+
+For numbers `l(s, y)`, `m(s, z)` with `sum_s exp(l(s, y) + m(s, z)) <= 1` for all `y, z`: `U >= H(S) + sum P(s, y) l(s, y) + sum P(s, z) m(s, z)`. Every law `Q` with the given pairs satisfies `U <= I_Q(S; Y, Z)`.
+
+- Domain: as in [EQ-INFO-MULTI-002].
+- Meaning: the largest lower bound is a geometric program. The law from its multipliers is changed so that the pairs fit exactly, which makes the upper bound valid.
+- Code: `stats.information.information_parts`.
+- Source: section 7 of `docs/research/information-and-geometry/derivations.md`; [REF-CHIANG-BOYD-2004].
+
+### EQ-INFO-SAMPLE-001 — Conditional information from neighbours
+
+`I(X; Y | Z) ~ psi(k) + mean_i [psi(n_z(i)) - psi(n_xz(i)) - psi(n_yz(i))]`. The radius of the point `i` is the distance to its `k`-th neighbour in the largest of the distances in `x`, `y` and `z`. The counts are those of points strictly within this radius in the parts, the point itself included. Without a condition `n_z = n`.
+
+- Domain: independent points from a law with a density. Every coordinate is divided by its standard deviation first, which does not change the information.
+- Meaning: an estimate that needs no model. It is small when `X` and `Y` are independent given `Z`, and too small when the points are far apart.
+- Code: `stats.information.conditional_information`.
+- Source: [REF-FRENZEL-POMPE-2007], [REF-KRASKOV-STOGBAUER-GRASSBERGER-2004].
+
+### EQ-INFO-SAMPLE-002 — Transfer entropy
+
+`T(X -> Y) = I(Y_t; X_(t-l), ..., X_(t-l-p+1) | Y_(t-1), ..., Y_(t-q))`.
+
+- Domain: series whose law does not change with time.
+- Meaning: what the past of `X` adds to the prediction of `Y` from its own past.
+- Code: `stats.information.transfer_entropy`.
+- Source: [REF-SCHREIBER-2000].
+
+### EQ-INFO-SAMPLE-003 — Test by exchange among similar conditions
+
+`p = (1 + #{b: T_b >= T}) / (B + 1)`, where `T_b` is the estimate after the values of `X` were exchanged among points whose conditions are neighbours.
+
+- Domain: exact for independent points without a condition. With a condition it is an approximation, because the conditions of neighbours differ a little.
+- Meaning: the estimate has an error whose law is not known; the exchange shows what chance alone gives.
+- Code: `stats.information.conditional_independence_test`.
+- Source: [REF-RUNGE-2017].
+
+### EQ-INFO-SAMPLE-004 — Entropy from counts
+
+`H_1 = sum_k n_k / n (psi(n) - psi(n_k))` has the mean `H - sum_(v >= n) 1/v sum_k p_k (1 - p_k)^v`. For the entropy `H_0` of the shares: `0 <= H - E H_0 <= log(1 + (K - 1) / n)` and `P(|H_0 - E H_0| >= t) <= 2 exp(-2 t^2 / (n c^2))` with `c = [n log n - (n - 1) log(n - 1)] / n`.
+
+- Domain: independent observations of at most `K` classes.
+- Meaning: the error of `H_1` falls exponentially for classes that are not rare. The limits hold for every law and are wide for small samples.
+- Code: `stats.information.count_entropy`.
+- Source: [REF-ZHANG-2012], [REF-SCHURMANN-2015], [REF-PANINSKI-2003]; section 8 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-LIMIT-001 — Limits of the error between two laws
+
+With the prior probabilities `a`, `b = 1 - a`, the affinity `r = integral sqrt(p q)` and `n` observations: `(1 - sqrt(1 - 4 a b r^(2n))) / 2 <= P_e <= sqrt(a b) r^n`. Also `P_e <= a^s b^(1-s) (integral p^s q^(1-s))^n` for `0 <= s <= 1`. The smallest value over `s` gives the exact rate of `P_e` for large `n`.
+
+- Domain: independent observations; `P_e` is the error of the best test.
+- Meaning: from the lower bound follows a number of observations that every test needs, from the upper one a number that is enough.
+- Code: `stats.information.test_error_limits`, `stats.information.observations_needed`, `stats.information.chernoff_information`.
+- Source: [REF-CHERNOFF-1952], [REF-TSYBAKOV-2009]; section 9 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-LIMIT-002 — Error with many hypotheses
+
+`h(P_e) + P_e log(M - 1) >= log M - I` for `M` equally likely hypotheses.
+
+- Domain: `I` is the information of the data about the hypothesis, or an upper bound of it, in nats.
+- Meaning: the smallest `P_e` that satisfies the inequality is a lower bound for every rule of decision.
+- Code: `stats.information.fano_bound`.
+- Source: [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-LIMIT-003 — Error of estimates from two laws
+
+`max_(i = 0, 1) E_i (T - g_i)^2 >= (g_1 - g_0)^2 / 4 r^(2n)` for every estimator `T`, with the affinity `r` of the two laws.
+
+- Domain: independent observations. No derivative of the density is needed.
+- Meaning: laws that look alike and have different values of the quantity `g` make every estimator fail at one of them.
+- Code: `stats.information.two_point_bound`.
+- Source: [REF-DONOHO-LIU-1991], [REF-TSYBAKOV-2009]; section 9 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-LIMIT-004 — Error of estimates over an interval
+
+`sup_(a <= t <= b) E_t (T - t)^2 >= 1 / (n J + 4 pi^2 / (b - a)^2)` with `J = integral I(t) 2/(b - a) sin^2(pi (t - a) / (b - a)) dt`.
+
+- Domain: laws with the Fisher information `I(t)`; any estimator, also a biased one.
+- Meaning: the inequality of van Trees for the weights with the least information among those that vanish at both ends.
+- Code: `stats.information.interval_risk_bound`.
+- Source: [REF-GILL-LEVIT-1995], [REF-TSYBAKOV-2009].
+
+### EQ-INFO-PROJECT-001 — Nearest law with given means
+
+`min {D(q || p): sum_x q(x) f_i(x) = t_i}` has the solution `q(x) = p(x) exp(sum_i l_i f_i(x)) / Z`. For all `l`: `D(q || p) >= sum_i l_i t_i - log Z(l)`.
+
+- Domain: finite laws; `t` must be the mean of some law on the states of `p`.
+- Meaning: the smallest change of a law that fulfils new conditions. With equal `p(x)` it is the law with the largest entropy.
+- Code: `stats.information.information_projection`.
+- Source: [REF-CSISZAR-1975], [REF-COVER-THOMAS-2006].
+
+### EQ-INFO-PROJECT-002 — Tables with given sums
+
+`q <- q t_g(x_g) / q_g(x_g)` for every margin `g` in turn converges to the nearest table with the sums `t_g`.
+
+- Domain: sums that some table with the same impossible entries has.
+- Meaning: the scaling of rows and columns that is used to adjust a survey to a census.
+- Code: `stats.information.fit_margins`.
+- Source: [REF-CSISZAR-1975].
+
+### EQ-INFO-PROJECT-003 — Proof that no law fulfils the conditions
+
+If `sum_i l_i (f_i(x) - t_i) < -e sum_i |l_i|` for all states `x` of `p`, no law on these states has means within `e` of `t`.
+
+- Domain: finite laws.
+- Meaning: the mean of a negative quantity cannot be zero. `e` is the tolerance, in units of the range of a quantity. If the largest value is zero, only its states can have a positive probability; they are found with a linear program, and what follows from them is checked for all states.
+- Code: `stats.information.information_projection`, `stats.information.fit_margins`.
+- Source: section 10 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-GP-001 — Geometric programs
+
+`min c'u` subject to `g_j(u) = log sum_k exp(b_jk + a_jk'u) <= 0` and `E u = e`. With `u = log x` this is `min` of a product of powers while sums of such products stay below one. The path solves `c + sum_j y_j grad g_j + E'v = 0`, `-y_j g_j = t`, `E u = e` for `t -> 0`.
+
+- Domain: positive quantities, positive factors. All quantities stay within a factor of `1e108` of the start.
+- Meaning: the problem is convex in the logarithms, so the solution is the best one everywhere.
+- Code: `numerics.optimize.solve_geometric`, `numerics.optimize.minimize_posynomial`.
+- Source: [REF-BOYD-ETAL-2007], [REF-BOYD-VANDENBERGHE-2004].
+
+### EQ-OPT-GP-002 — Bound and sensitivities of a geometric program
+
+For `y >= 0` and `w_jk >= 0` with `sum_k w_jk = 1` and `c + sum_jk y_j w_jk a_jk + E'v = 0`: `min c'u >= -e'v - sum_jk y_j w_jk (log w_jk - b_jk)`. At the solution `y_j` is the change of the best value when `g_j <= 0` is replaced by `g_j <= d`: `-d y_j`.
+
+- Domain: as in [EQ-OPT-GP-001].
+- Meaning: a limit that is loosened by one percent lowers the best value by about `y_j` percent. For contradictory limits the same bound shows that some limit is always broken.
+- Code: `numerics.optimize.GeometricSolution`, `numerics.optimize.OptimalDesign`.
+- Source: [REF-BOYD-ETAL-2007], [REF-CHIANG-BOYD-2004].
+
+### EQ-CTL-INFO-001 — Least rate that stability needs
+
+`R >= sum over |l_i| > 1 of log |l_i|` for each step, with the eigenvalues `l_i` of `A` in `x+ = A x + B u + w`.
+
+- Domain: any controller that sees the state only through a link with the rate `R`; the state shall stay bounded in the mean square.
+- Meaning: the uncertainty about the state grows by this amount in every step and has to be removed again. For `A = exp(F h)` the rate per time is the sum of the positive real parts of the eigenvalues of `F`.
+- Code: `dynamics.control.least_data_rate`.
+- Source: [REF-TATIKONDA-MITTER-2004], [REF-NAIR-EVANS-2004].
+
+### EQ-CTL-INFO-002 — Least information for a mean cost
+
+With the solution `S` of the Riccati equation, the gain `K = (R + B'SB)^-1 B'SA` and `T = K'(R + B'SB)K`: minimize `1/2 log det(A P A' + W) - 1/2 log det P` over covariances `P` with `P <= A P A' + W` and `trace(S W) + trace(T P) <= J`. A design that needs no more reads `y = C x + v` with `C'C = P^-1 - (A P A' + W)^-1` and unit noise, filters with the gain `P C'` and uses `u = -K z`.
+
+- Domain: `x+ = A x + B u + w` with independent normal noise of the positive definite covariance `W`, mean of `x'Q x + u'R u` for ever, `J > trace(S W)`.
+- Meaning: `P` is the uncertainty that is left after a reading. The information of a reading is what makes the covariance of the prediction fall to `P`. For one state `1/2 log(a^2 + W T / (J - S W))`.
+- Code: `dynamics.control.information_for_control`, `dynamics.control.ControlInformation`.
+- Source: [REF-TANAKA-MOHAJERIN-ESFAHANI-MITTER-2018]; section 11 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-CTL-INFO-003 — Lower bound of the information for control
+
+Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `grad f(P_0) - A'L A + L + s T >= 0`. Then every allowed `P` has `f(P) >= f(P_0) - <grad f(P_0), P_0> - trace(L W) - s (J - trace(S W))`.
+
+- Domain: as in [EQ-CTL-INFO-002].
+- Meaning: the tangent of a convex function with multipliers for both limits. It shows how far a design can be from the best one. Every place of the search gives such a bound, and the best one is returned. For all plants also `f >= n/2 log(|det A|^(2/n) + n (det W det T)^(1/n) / (J - trace(S W)))`.
+- Code: `dynamics.control.information_for_control`.
+- Source: section 11 of `docs/research/information-and-geometry/derivations.md`; the last formula [REF-KOSTINA-HASSIBI-2019].
+
+### EQ-GEO-CURVE-001 — Frame and curvatures of a curve
+
+From `c', c'', ..., c^(n)` the method of Gram and Schmidt gives orthogonal vectors `E_1, ..., E_n` and the frame `e_i = E_i / |E_i|`. The curvatures are `k_i = |E_(i+1)| / (|E_i| |c'|)`. The last vector is chosen so that the frame is right-handed, and the last curvature is `<c^(n), e_n> / (|E_(n-1)| |c'|)` with its sign.
+
+- Domain: smooth curves in `n >= 2` dimensions whose first `n - 1` derivatives are independent.
+- Meaning: `e_i' = |c'| (k_i e_(i+1) - k_(i-1) e_(i-1))`. The numbers do not change if the curve is moved, turned or traversed at another speed. In space they are curvature and torsion.
+- Code: `numerics.geometry.Curve`, `numerics.geometry.CurveFrame`.
+- Source: [REF-LEE-2018]; section 12 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-CURVE-002 — Curve from its curvatures
+
+`dx/ds = e_1`, `de_i/ds = k_i(s) e_(i+1) - k_(i-1)(s) e_(i-1)`.
+
+- Domain: smooth functions `k_i` of the length `s`.
+- Meaning: the curvatures determine a curve up to its position and attitude.
+- Code: `numerics.geometry.curve_from_curvatures`, `numerics.geometry.ShapedCurve`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-CURVE-003 — A frame without unnecessary turns
+
+`u' = -<u, T'> T` for the vectors `u` across the curve with the unit tangent `T`. One step from `x_0` to `x_1` is the reflection in the plane between both points, followed by the reflection that brings the mirrored tangent to the tangent at `x_1`.
+
+- Domain: any curve without a zero speed, also where it is straight. The step has an error of the fourth order, which is removed by comparing two step lengths.
+- Meaning: the frame turns as little as the direction of the curve requires. On a closed curve in space it returns turned by the angle `-integral of torsion`, up to full turns.
+- Code: `numerics.geometry.Curve.quiet_frame`.
+- Source: section 12 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-SHAPE-001 — Second fundamental form
+
+`h^a_ij = <d_i d_j x, n_a>` for the tangents `d_i x` and orthonormal normals `n_a`, expressed in an orthonormal basis of the tangents.
+
+- Domain: maps with independent derivatives from `m` parameters to `n > m` coordinates.
+- Meaning: the acceleration across the submanifold of a curve that runs inside of it.
+- Code: `numerics.geometry.Submanifold`, `numerics.geometry.Shape`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-SHAPE-002 — Principal and mean curvature
+
+The principal curvatures are the eigenvalues of `h^a` in an orthonormal basis. The mean curvature is the vector `sum_a (trace h^a / m) n_a`.
+
+- Domain: as in [EQ-GEO-SHAPE-001].
+- Meaning: one over the radii of the circles that fit best, with their directions. The sign is positive if the surface bends towards the normal.
+- Code: `numerics.geometry.Shape.principal`, `numerics.geometry.Shape.mean_curvature`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-SHAPE-003 — Equation of Gauss
+
+`R(i, j, k, m) = sum_a (h^a_im h^a_jk - h^a_ik h^a_jm)`; `R(i, j, j, i)` is the curvature of the plane of two orthonormal tangents.
+
+- Domain: submanifolds of a flat space.
+- Meaning: the inner curvature follows from the bending. For a surface in space it is the product of both principal curvatures and does not change when the surface is bent without a stretch.
+- Code: `numerics.geometry.Shape.riemann`, `numerics.geometry.Shape.scalar_curvature`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-SHAPE-004 — Shape of a level set
+
+`h_ij = -<t_i, H t_j> / |g|` with the gradient `g` and the matrix `H` of second derivatives of `f`, the normal `g / |g|` and orthonormal tangents `t_i`.
+
+- Domain: points of `f(x) = c` with a gradient that is not zero.
+- Meaning: the same curvatures without parameters. The normal points to larger values of `f`.
+- Code: `numerics.geometry.level_set_shape`.
+- Source: section 13 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-JACOBI-001 — Neighbouring geodesics
+
+`D^2 J / dt^2 + R(J, c') c' = 0` along the geodesic `c`. The fields are the derivatives of the solution of the equation of geodesics with respect to its start `(x, v)`.
+
+- Domain: smooth metrics.
+- Meaning: `J` is the distance vector to a neighbouring geodesic to first order. The spread is the ratio to flat space: `sin(s/r) / (s/r)` on a sphere of the radius `r`.
+- Code: `numerics.geometry.GeodesicSpread`.
+- Source: [REF-LEE-2018]; section 14 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-JACOBI-002 — Conjugate points
+
+`c(t)` is conjugate to `c(0)` if a field `J` that is not zero has `J(0) = J(t) = 0`. Behind the first conjugate point the geodesic is not the shortest way between its ends.
+
+- Domain: positive definite metrics.
+- Meaning: the multiplicity is the number of independent fields. At the opposite point of a sphere in `n + 1` dimensions it is `n - 1`.
+- Code: `numerics.geometry.GeodesicSpread.conjugate_points`, `numerics.geometry.ConjugatePoint`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-JACOBI-003 — Counting conjugate points
+
+Let `A(t)` hold the fields with `A(0) = 0` and `A'(0) = I`, and `B(t)` their rates, both in an orthonormal basis. The number of conjugate points in `(0, t)` is `[arg det(B + i A / u) - sum_k arccot(u l_k)] / pi` with the eigenvalues `l_k` of `B A^-1` and any unit of time `u`.
+
+- Domain: `arg` is followed continuously from `t = 0`, `arccot` lies between `0` and `pi`.
+- Meaning: every conjugate point is a half turn. The count is a whole number, so points of any multiplicity are found.
+- Code: `numerics.geometry.GeodesicSpread.conjugate_points`.
+- Source: section 14 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-CONNECT-001 — Rules for carrying vectors
+
+`w^k' = -G^k_ij c^i' w^j` along the curve `c`. The rule of a metric has the symbols of Christoffel. The dual rule of `G` for a metric `g` is `G*^k_im = g^kj (d_i g_jm - g_lm G^l_ij)`. With a symmetric tensor `T`: `G^(a)k_ij = G^(0)k_ij - a/2 g^km T_ijm`.
+
+- Domain: smooth components.
+- Meaning: if `u` is carried by a rule and `w` by the dual one, `g(u, w)` stays the same. The rules for `a` and `-a` are dual to each other.
+- Code: `numerics.geometry.Connection`.
+- Source: [REF-AMARI-NAGAOKA-2000], [REF-LEE-2018].
+
+### EQ-GEO-CONNECT-002 — Torsion and curvature of a rule
+
+`T^k_ij = G^k_ij - G^k_ji` and `R^i_jkm = d_k G^i_mj - d_m G^i_kj + G^i_kp G^p_mj - G^i_mp G^p_kj`.
+
+- Domain: smooth components; the first lower index of `G` is the direction of the way.
+- Meaning: the torsion says how far small parallelograms stay open, the curvature how much a small round trip changes a vector.
+- Code: `numerics.geometry.Connection.torsion`, `numerics.geometry.Connection.curvature`.
+- Source: [REF-LEE-2018], [REF-AMARI-NAGAOKA-2000].
+
+### EQ-GEO-CONNECT-003 — Round trips
+
+`w(end) = P w(start)` with the matrix solution of [EQ-GEO-CONNECT-001]. On a surface with a metric the angle of a round trip is the integral of the curvature over the enclosed area, up to full turns.
+
+- Domain: closed curves.
+- Meaning: the plane of the pendulum of Foucault turns by `2 pi (1 - sin latitude)` in a day, against the ground.
+- Code: `numerics.geometry.Connection.transport`, `numerics.geometry.Connection.holonomy`, `numerics.geometry.holonomy_angles`.
+- Source: [REF-LEE-2018].
+
+### EQ-GEO-TURN-001 — Turn of a body without a torque
+
+`I(q) w + h(q, q') = 0` with the inertia `I` of the whole body about its center of mass and the momentum `h` of the joints. The attitude obeys `Q' = Q [w]`, where `[w]` is the matrix of the vector product.
+
+- Domain: rigid parts, joints as functions of the time, no angular momentum.
+- Meaning: `w` is linear in the rates of the joints. So the turn depends on the path of the joints and not on the speed.
+- Code: `dynamics.geometric.JointedBody`, `dynamics.geometric.BodyPart`.
+- Source: [REF-MONTGOMERY-1990]; section 15 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-TURN-002 — Turn per area of a small loop
+
+With `w = A_j(q) q_j'`: a small loop of the area `a` from the joint `i` to the joint `j` turns the body by `a F_ij`, `F_ij = d_i A_j - d_j A_i + A_i x A_j`.
+
+- Domain: small loops; for a plane body the last term is zero, and the turn of any loop is the integral of `F` over its area.
+- Meaning: the curvature of the rule that carries attitudes. Where it is zero, small loops of the joints do not turn the body.
+- Code: `dynamics.geometric.JointedBody.turn_per_area`.
+- Source: [REF-MONTGOMERY-1990]; section 15 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-GEO-TURN-003 — Loop for a wanted turn
+
+The joints follow `q + a sin t + b (1 - cos t)`, whose area in the plane of the joints `i` and `j` is `pi (a_i b_j - a_j b_i)`. The smallest areas with `sum F_ij area_ij = v` give the first guess. A change `d(t)` of the loop changes the attitude `Q` at its end by the rotation `integral Q(t) sum_ij F_ij d_i q_j' dt` to first order. With this derivative the ellipse is changed until it has the wanted turn and `|a|^2 + |b|^2` has a minimum under this condition.
+
+- Domain: turns that are reached by a loop of this kind. Larger ones need several loops.
+- Meaning: the joints return to their start, the body does not. The minimum is a local one.
+- Code: `dynamics.geometric.JointedBody.plan_turn`, `dynamics.geometric.TurningPlan`.
+- Source: section 15 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-BAND-001 — Band for a whole regression curve
+
+Let `L L'` be the covariance of the coefficients, `g(x) = L' b(x) / |L' b(x)|` a path on the sphere with the length `k`, and `T(x) = (fit - truth) / standard error`. For a limit on one side: `P(max T > c) <= k/(2 pi) (1 + c^2/v)^(-v/2) + P(t_v > c)`. The first term is the mean number of upward crossings, the second one the probability at the start. If the path is closed by the shortest way of the length `d` between its ends, `k` becomes `k + d` and the second term `P(t_v > c / cos(a/2))`, where `a` is the angle between any two of its points. For limits on both sides all terms are doubled, and a path that is closed at the opposite of its start has the length `k + pi - d` and no second term.
+
+- Domain: normal errors with a common variance, `v` degrees of freedom; `(1 + c^2/v)^(-v/2)` becomes `exp(-c^2/2)` for a known variance.
+- Meaning: the smallest `c` for which one of these bounds has the wanted value gives a band that contains the whole curve with at least this confidence. For two coefficients the part that is counted twice is subtracted; then the result is exact for a straight line. The band of Scheffé is used if it is narrower.
+- Code: `stats.inference.regression_band`, `stats.inference.CurveBand`.
+- Source: [REF-NAIMAN-1986], [REF-JOHANSEN-JOHNSTONE-1990], [REF-SUN-LOADER-1994], [REF-HOTELLING-1939]; section 16 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-POLYGAMMA-001 — Derivatives of the digamma function
+
+`psi^(m)(x) = (-1)^(m+1) m! sum_(k>=0) (x + k)^(-m-1)`, `psi^(m)(x) = psi^(m)(x + 1) - (-1)^m m! x^(-m-1)`, and for large `x`: `(-1)^(m+1) [ (m-1)! / x^m + m! / (2 x^(m+1)) + sum_k B_2k (2k+m-1)! / ((2k)! x^(2k+m)) ]`.
+
+- Domain: `x > 0`, orders `m >= 1`; the order zero is the digamma function.
+- Meaning: all derivatives of `log Gamma`. With them gamma, beta, Dirichlet and negative binomial models can be differentiated as often as needed.
+- Code: `numerics.polygamma`, `numerics.admath.polygamma` with rules for dual numbers, reverse mode, recorded programs, truncated series and Taylor recurrences.
+- Source: [REF-NIST-DLMF-GAMMA, Section 5.15].
+
+### EQ-INFO-FAMILY-001 — Exponential families from their potential
+
+`p(x) = exp(t . s(x) - F(t)) h(x)`. The means are `dF`, the covariance of the statistics and the information of Fisher are `d^2 F`, the third central moments are `d^3 F`. `D(p || q) = F(t_q) - F(t_p) - (t_q - t_p) . dF(t_p)`.
+
+- Domain: natural parameters `t` inside of the domain of `F`, independent statistics.
+- Meaning: one convex function describes the family. The means are other coordinates, and the way back minimizes `F(t) - t . means`.
+- Code: `stats.information.ExponentialFamily`.
+- Source: [REF-AMARI-NAGAOKA-2000]; section 17 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-FAMILY-002 — Nearest laws in a family
+
+The minimum of `F(o + c B) - c . b` over `c`. With `b = B means(p)` it is the member of the subfamily `o + c B` with the smallest `D(p || member)`. With `o = t_p` and the values `b` of the conditions `B means = b` it is the law with these means and the smallest `D(law || p)`.
+
+- Domain: the convex function has a minimum; otherwise no law of the family fulfils the conditions. A search without a result does not prove this.
+- Meaning: maximum likelihood in a subfamily and the smallest change are the same convex problem. For the nearest member `m`: `D(p || q) = D(p || m) + D(m || q)` for every other member `q`.
+- Code: `stats.information.ExponentialFamily.closest_member`, `stats.information.ExponentialFamily.adjusted`, `stats.information.NearestLaw`.
+- Source: [REF-AMARI-NAGAOKA-2000]; section 17 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-FAMILY-003 — Statistical curvature
+
+`g = |t'' - share t'| / |t'|^2` in the metric `d^2 F` for natural parameters `t(u)`, where `share t'` is the part of `t''` along `t'`.
+
+- Domain: models with one parameter inside of an exponential family.
+- Meaning: zero for an exponential family with one parameter. It does not change with the parameter that is used. The number `n` of observations divides its square, and the maximum likelihood estimate loses in the limit the information of `g^2` observations.
+- Code: `stats.information.ExponentialFamily.bend`.
+- Source: [REF-EFRON-1975].
+
+### EQ-INFO-NORMAL-001 — Straight ways between normal laws
+
+`G = M D M'` with `D = diag(S^-1, 1, S)` and the rows `(I, 0, 0)`, `(m', 1, 0)`, `(-m m' / 2 + K, -m, I)` of `M`, for the mean `m`, the covariance `S` and a skew matrix `K`. In units of the first law it has `G = I`. If the block of `X = log G` in the last rows and first columns is zero, the straight way is `S(s)^-1 = [exp(s X)]_11`, `m(s) = S(s) [exp(s X)]_12`.
+
+- Domain: positive definite covariances. The metric is `dm' S^-1 dm + trace((S^-1 dS)^2) / 2`.
+- Meaning: the length is `|X|_F / 2`. The eigenvalues of `G` are one and pairs `v`, `1 / v`.
+- Code: `stats.information.normal_geodesic`, `stats.information.NormalGeodesic.at`.
+- Source: [REF-KOBAYASHI-2023]; section 18 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-INFO-NORMAL-002 — The skew matrix of the straight way
+
+`K` minimizes `|log G(m, S, K)|_F`. The derivative with respect to `K_ab` is proportional to the entry of `log G` in the last rows and first columns, so the minimum has the property of [EQ-INFO-NORMAL-001]. A lower bound of the distance is `(sum_i log^2 v_i / 2)^(1/2)` with the eigenvalues `v_i` of the matrix with the blocks `S + m m'`, `m` and `1`.
+
+- Domain: `n (n - 1) / 2` unknowns for `n` variables, none for one variable.
+- Meaning: with `K = 0` the length is too large for two and more variables. That the minimum is the only one is not proved.
+- Code: `stats.information.normal_geodesic`.
+- Source: [REF-CALVO-OLLER-1990] for the lower bound; section 18 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-NONLIN-001 — Curvatures of a nonlinear model
+
+`V` and `W` are first and second derivatives of the predictions in standard deviations, `V = Q R`. In the direction `d`: `c(d) = |W(d, d)_part| / |V d|^2`, where the part is the one across the columns of `Q` for the intrinsic curvature and the one along them for that of the parameters. Both are multiplied by `(p F)^(1/2)`, the radius of the confidence region.
+
+- Domain: `p` identified parameters; `F` is the quantile with `p` and `v` degrees of freedom, or `chi^2 / p` for a known variance.
+- Meaning: at the border of the region the surface is away from its tangent plane by half of this number, relative to the radius. The mean over all directions is `(2 sum |A_ij|^2 + |sum A_ii|^2) / (p (p + 2))` with `A = R^-T W R^-1`. The largest value is at most the root of the largest eigenvalue of the products of the `A_ij`.
+- Code: `stats.inference.nonlinearity`, `stats.inference.Nonlinearity`.
+- Source: [REF-BATES-WATTS-1980]; section 19 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-NONLIN-002 — Bias of the estimates
+
+`mean(estimate - truth) = -(1/2) R^-1 sum_i Q' A_ii` to second order in the standard deviations.
+
+- Domain: as in [EQ-LM-NONLIN-001].
+- Meaning: only the curvature of the parameters contributes. Compare it with the standard errors, the lengths of the rows of `R^-1`.
+- Code: `stats.inference.Nonlinearity`.
+- Source: section 19 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-LM-LIMIT-001 — Edges of a model
+
+The geodesic of the metric `V' V` in the logarithms of the parameters starts at the estimates in the direction of the smallest eigenvalue. Its speed `u` in the logarithms grows without bound at an edge. The length that is left is `1 / (k u)`, `k = d(log u) / d(path)`; at a fold it is half of this.
+
+- Domain: identified, positive parameters, or any parameters without logarithms.
+- Meaning: the length is measured in standard deviations of the readings. If it is small, the readings cannot tell the model from its limit, which has one parameter less.
+- Code: `stats.inference.model_limits`, `stats.inference.ModelLimit`, `numerics.geometry.GeodesicFlow.followed`.
+- Source: [REF-TRANSTRUM-QIU-2014]; section 20 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFACE-001 — Triangles that form a surface
+
+Every directed side `(i, j)` belongs to at most one triangle, and the triangles at a point form one fan: the map `j -> k` over its triangles `(i, j, k)` is one path or one cycle.
+
+- Domain: finite lists of points and triangles without equal corners or zero area.
+- Meaning: the surface is a manifold with a consistent orientation, with or without borders. Crossings in space are not checked.
+- Code: `numerics.surfaces.TriangleSurface`, `numerics.surfaces.read_surface`.
+- Source: section 21 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFACE-002 — Missing angles
+
+`sum over points (2 pi - angles) + sum over border points (pi - angles) = 2 pi X`, `X = points - edges + triangles = 2 c - 2 g - b`.
+
+- Domain: surfaces of [EQ-NUM-SURFACE-001] with `c` parts, `g` handles and `b` borders.
+- Meaning: the theorem of Gauss and Bonnet holds exactly for every mesh. The angle that is missing at a point is its curvature times its area.
+- Code: `numerics.surfaces.TriangleSurface.missing_angles`, `numerics.surfaces.TriangleSurface.euler`, `numerics.surfaces.TriangleSurface.handles`.
+- Source: section 21 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFACE-003 — Areas and curvatures at points
+
+The area of a point is the part of the triangles that is nearer to it than to the other corners, `(1/8) sum (cot a_ij + cot b_ij) |x_i - x_j|^2`, and a half or a quarter of a triangle with an obtuse angle. The curvature is the missing angle over the area, the mean curvature vector is `(1 / (4 A_i)) sum (cot a_ij + cot b_ij) (x_j - x_i)`.
+
+- Domain: triangles with an area; `a_ij` and `b_ij` are the angles opposite to the edge.
+- Meaning: the areas add up to the area of the surface. The vector points in the direction in which the area falls fastest.
+- Code: `numerics.surfaces.TriangleSurface.point_areas`, `numerics.surfaces.TriangleSurface.curvatures`, `numerics.surfaces.TriangleSurface.mean_curvatures`.
+- Source: [REF-MEYER-ETAL-2003].
+
+### EQ-NUM-SURFLAP-001 — The Laplace operator of a surface
+
+`S_ij = -(cot a_ij + cot b_ij) / 2` for the edges, rows with the sum zero. A triangle of the area `A` gives its corners the masses `A / 12 ((4 - 3 q) I + q 1 1')` with the spread `q`.
+
+- Domain: functions that are linear in every triangle; `0 <= q <= 1`.
+- Meaning: `u' S u` is the integral of the square of the gradient. `q = 1` gives the exact integrals of products, `q = 0` a third of the area for every corner. With `q = 1/2` the largest errors of both matrices cancel on even meshes.
+- Code: `numerics.surfaces.stiffness`, `numerics.surfaces.mass_matrix`, `numerics.surfaces.masses`, `numerics.surfaces.surface_gradient`.
+- Source: [REF-DZIUK-1988], [REF-MEYER-ETAL-2003]; section 24 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFLAP-002 — Tones of a surface
+
+`S u = v M u`. The largest eigenvalues of `B = (S + s M)^-1 M` are `1 / (v + s)`. `B` is symmetric in the product with `M`. For a function `u` of the length one and a number `t` there is an eigenvalue of `B` within `|B u - t u|`.
+
+- Domain: `s > 0`; a block of functions is multiplied by `B` until the bound is small.
+- Meaning: the lowest eigenvalues with their functions. On the unit sphere they approach `l (l + 1)`, each `2 l + 1` times.
+- Code: `numerics.surfaces.surface_spectrum`, `numerics.surfaces.SurfaceSpectrum`.
+- Source: [REF-DZIUK-1988].
+
+### EQ-NUM-SURFLAP-003 — State of balance
+
+`S u = f` with `sum f = 0` over every connected part.
+
+- Domain: nothing leaves the surface at its borders.
+- Meaning: temperature, potential or concentration for given sources and sinks, up to a constant.
+- Code: `numerics.surfaces.balanced`.
+- Source: [REF-DZIUK-1988].
+
+### EQ-NUM-SURFDIST-001 — Exact distances on triangles
+
+A shortest way is straight in the unfolded triangles and bends only at sources, at points with more than a full angle and at borders. A bundle of rays with the unfolded source `I` and the distance `d` before it is dropped on the side `(a, b)` with the interval `[p, q]` if `D(a) + |a q| < d + |I q|` or `D(b) + |b p| < d + |I p|`. Of two bundles through one side to the same upper corner, the longer one is cut where its rays would cross the shorter one.
+
+- Domain: surfaces of [EQ-NUM-SURFACE-001].
+- Meaning: distances and ways are exact on the triangles, up to rounding.
+- Code: `numerics.surfaces.surface_distances`, `numerics.surfaces.SurfaceDistances`.
+- Source: [REF-MITCHELL-MOUNT-PAPADIMITRIOU-1987], [REF-XIN-WANG-2009]; section 22 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFHODGE-001 — Parts of a flow
+
+A flow `f` has a number for every edge. In a triangle it is the field `sum f_ij (l_i grad l_j - l_j grad l_i)`. `f = d u + w + h`: `d u` minimizes `|f - d u|`, `h` is the projection to the flows without sources and whirls, `w` is the rest.
+
+- Domain: the products are integrals over the triangles; with them `|d u|^2 = u' S u`.
+- Meaning: the three parts are orthogonal. `w` has no sources, `d u` no whirls.
+- Code: `numerics.surfaces.flow_parts`, `numerics.surfaces.FlowParts`, `numerics.surfaces.edge_flow`.
+- Source: section 23 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-NUM-SURFHODGE-002 — Circulations
+
+The flows without sources and whirls form a space with `2 g` dimensions, plus `b - 1` for every part with `b > 0` borders.
+
+- Domain: surfaces of [EQ-NUM-SURFACE-001]. A tree of points and a tree of triangles leave exactly this number of edges; each of them gives a flow without whirls, from which the slope of a potential is taken away.
+- Meaning: circulation around handles and between borders.
+- Code: `numerics.surfaces.circulations`.
+- Source: section 23 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-PROC-SURFFIELD-001 — Fields on a surface
+
+`(k^2 - D)^((n+1)/2) (x / s) = white noise`, `k = (8 n)^(1/2) / length`, `s = deviation (4 pi n)^(1/2) k^n`. With the matrices of [EQ-NUM-SURFLAP-001], `K = k^2 M(1/2) + S` and `N = M((n+1) / (2 n))`: `cov(x) = s^2 K^-1 N K^-1 ... N K^-1` with `n + 1` factors `K^-1`.
+
+- Domain: smoothness `n = 1, 2, ...`; `D` is the Laplace operator of the surface, nothing flows out at a border.
+- Meaning: in a plane the covariance is that of Matérn. On a surface it follows the ways along the surface and is always positive.
+- Code: `stats.processes.SurfaceField`.
+- Source: [REF-LINDGREN-RUE-LINDSTROM-2011]; the choice of the masses in section 24 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-PROC-SURFFIELD-002 — Map from readings
+
+`x = m + C A' (A C A' + R)^-1 (y - m)`, covariance `C - C A' (A C A' + R)^-1 A C`. If the mean is estimated, the variance grows by `(1 - A C_i' (A C A' + R)^-1 1)^2 / (1' (A C A' + R)^-1 1)`.
+
+- Domain: readings `y` at points or inside of triangles with the weights `A` and the independent errors `R`.
+- Meaning: only one solution with the sparse matrix per reading is needed, not the whole covariance.
+- Code: `stats.processes.SurfaceField.predict`, `stats.processes.SurfacePrediction`.
+- Source: [REF-LINDGREN-RUE-LINDSTROM-2011], [REF-RASMUSSEN-WILLIAMS-2006].
+
+### EQ-ODE-RADAU-001 — Method of Radau with three stages
+
+`M Z_i = h sum_j a_ij f(t + c_j h, y + Z_j)`, `y_next = y + Z_3`, with the nodes `c = ((4 - 6^(1/2)) / 10, (4 + 6^(1/2)) / 10, 1)`.
+
+- Domain: `M y' = f(t, y)` with a constant matrix. The inverse of `(a_ij)` has the eigenvalues `3 - 3^(1/3) + 3^(2/3)` and `3 + (3^(1/3) - 3^(2/3)) / 2 +- i (3^(5/6) + 3^(7/6)) / 2`, so the equations for all stages need one real and one complex matrix `g / h M - J`.
+- Meaning: order five; fast processes are damped at once, whatever the step. Between the ends of a step the solution is the polynomial through the begin and the stages, with a smaller order.
+- Code: `numerics.integrate_stiff`, `numerics.StiffSolution`.
+- Source: [REF-HAIRER-WANNER-1996], [REF-HAIRER-WANNER-1999]; section 25 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-RADAU-002 — Error of a step
+
+`e = (g / h M - J)^-1 (f(t, y) + M (w_1 Z_1 + w_2 Z_2 + w_3 Z_3) / h)`, `w = ((-13 - 7 6^(1/2)) / 3, (-13 + 7 6^(1/2)) / 3, -1 / 3)`, `g` the real eigenvalue. A step is accepted if the mean of `(e_i / (a_i + r |y_i|))^2` is below one.
+
+- Domain: `r = 0.01 R^(2/3)` and `a = A r / R` for the wanted tolerances `R` and `A`, because `e` has the order three and the solution the order five.
+- Meaning: an estimate and no bound. The next length follows from the last two estimates. The first step changes the state by a percent, or by a percent of the allowed error if that is more, and it is not longer than a percent of the whole time.
+- Code: `numerics.integrate_stiff`.
+- Source: [REF-HAIRER-WANNER-1996]; the factor 0.01 comes from the campaign, see [ADR-0686](adr/ADR-0686-stiff-equations.md).
+
+### EQ-ODE-RADAU-003 — Events at the end of a step
+
+A zero of `g(t, y(t))` is first found on the polynomial of a step. Then the step is repeated with the length `s` until `g(t + s, y_s) = 0` for its end `y_s`.
+
+- Domain: the sign of `g` at nine places of a step; a pair of zeros between two of them is not seen.
+- Meaning: the time has the accuracy of the ends of steps and not that of the polynomial.
+- Code: `numerics.StiffEvent`, `numerics.FoundEvent`.
+- Source: section 26 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-RADAU-004 — Derivatives by parameters
+
+`M dZ_i = h sum_j a_ij (J_j (S + dZ_j) + P_j)`, `S_next = S + dZ_3`, with `J_j = df/dy` and `P_j = df/dp` at the stages. At an event `dt = -(g_y S + g_p) / (g_t + g_y y')`, after a jump `y+ = R(t, y, p)`: `S+ = R_y (S + y' dt) + R_t dt + R_p - y+' dt`.
+
+- Domain: smooth `f`, `g` and `R`; the solution crosses the event.
+- Meaning: the equations of the stages are differentiated as they are. The error of `S` takes part in the choice of the steps.
+- Code: `numerics.integrate_stiff`, `numerics.StiffSolution.derivatives_at`, `numerics.FoundEvent`.
+- Source: section 26 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-DAE-001 — Constraints of index one
+
+Let the columns of `U` and `V` be bases of `U' M = 0` and `M V = 0`. The constraints are `U' f(t, y) = 0`. The index is one if `U' J V` has an inverse.
+
+- Domain: constant `M`; its rank is found in rational arithmetic.
+- Meaning: the unknowns without a derivative are determined by the others. Otherwise the equation is refused.
+- Code: `numerics.integrate_stiff`.
+- Source: [REF-HAIRER-WANNER-1996]; section 27 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-ODE-DAE-002 — Values that satisfy the constraints
+
+`y <- y - s V (U' J V)^-1 U' f(t, y)`, and for derivatives by parameters `S <- S - V (U' J V)^-1 U' (J S + P)`. The slope solves `M y' = f` together with `U' (f_t + J y') = 0`.
+
+- Domain: constraints of index one ([EQ-ODE-DAE-001]). The share `s <= 1` of a step is halved until the next step with the same derivative would be smaller by the factor `1 - s / 2`.
+- Meaning: only the unknowns without a derivative change. Each of them is measured by its own size, so the result does not depend on units.
+- Code: `numerics.consistent_start`, `numerics.integrate_stiff`.
+- Source: [REF-HAIRER-WANNER-1996]; section 27 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-CYCLE-001 — Cycles in an irregular load
+
+For four highs and lows `a, b, c, d` in a row: if `|c - b| <= |b - a|` and `|c - b| <= |d - c|`, the move between `b` and `c` is a closed cycle; it is taken out, and `a` and `d` become neighbours.
+
+- Domain: the turning points of a load. What is left first grows and then falls in its ranges.
+- Meaning: the material closes small loops inside of large ones. A signal that is repeated closes all loops, and its largest cycle joins its highest and its lowest load.
+- Code: `engineering.fatigue.count_cycles`, `engineering.fatigue.turning_points`, `engineering.fatigue.LoadCycle`.
+- Source: [REF-DOWNING-SOCIE-1982].
+
+### EQ-FATIGUE-LIFE-001 — Life curve
+
+`ln N = ln N_0 - m ln(r / r_0) + s z`, `z` standard normal, with another exponent for `r < r_0` if one is given.
+
+- Domain: the range `r > 0` of a load with a constant size.
+- Meaning: the median life is `N_0` at the range `r_0`; a share `p` of the parts survives the life with `z` at the quantile `1 - p`.
+- Code: `engineering.fatigue.LifeCurve`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-LIFE-002 — Sum of the damage
+
+`D = sum n_i / N(r_i)`; failure is expected at `D = 1`.
+
+- Domain: cycles with the numbers `n_i` and the ranges `r_i`.
+- Meaning: every cycle uses its share of the life. The order of the cycles is ignored, which is the main weakness of the rule.
+- Code: `engineering.fatigue.LifeCurve.damage`.
+- Source: [REF-MINER-1945].
+
+### EQ-FATIGUE-LIFE-003 — Influence of the mean load
+
+Goodman: `r / (1 - M / S)`. Gerber: `r / (1 - (M / S)^2)`. Walker: `2 h^(1 - w) (r / 2)^w`.
+
+- Domain: a cycle with the range `r`, the mean `M` and the high `h`; the strength `S`; `0 <= w <= 1`. Goodman and Gerber are used for `M > 0` only.
+- Meaning: the range around the mean zero that does the same damage. `w = 1/2` is the rule of Smith, Watson and Topper.
+- Code: `engineering.fatigue.equivalent_range`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-LIFE-004 — Damage of a random load with one frequency
+
+`E D = (n / N_0) (q^m G(1 + m/2, u_0) + q^m' g(1 + m'/2, u_0))`, `q = 2 2^(1/2) s / r_0`, `u_0 = q^-2`, with the upper and the lower incomplete gamma function `G` and `g`.
+
+- Domain: a normal load with the deviation `s` and a narrow band, `n` cycles; the exponents `m` above and `m'` below `r_0`.
+- Meaning: the highs have the law of Rayleigh. For a wide band the formula is careful in most cases, but not proved to be.
+- Code: `engineering.fatigue.LifeCurve.random_damage`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-LIFE-005 — Life curve from tests
+
+The logarithm of the likelihood is `sum_failed (ln g - z_i^2 / 2) + sum_stopped ln P(Z > z_i)`, `z_i = g y_i - d . x_i`, with `g = 1 / s` and `d` the coefficients over `s`. Design: `x . b - t w s'`, `t` the quantile of the noncentral law of Student for the shift `z_p / w`.
+
+- Domain: lives `y_i` in logarithms, loads in the rows `x_i`; at least three failures at two loads.
+- Meaning: the function is concave in `(d, g)`, so there is one top. The design is exact without stopped tests; with them `w` and the degrees of freedom come from the precision of the estimates.
+- Code: `engineering.fatigue.fit_life_curve`, `engineering.fatigue.LifeCurveFit`.
+- Source: section 28 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-GROWTH-001 — Growth of a crack in one cycle
+
+`K = S (pi a)^(1/2) Y(a)`. Paris: `C dK^m`. Walker: `C (dK / (1 - R)^(1 - w))^m`. Forman: `C dK^m / ((1 - R) K_c - dK)`. With closure: `C ((1 - f) / (1 - R) dK)^n (1 - dK_0 / dK)^p / (1 - K_max / K_c)^q`.
+
+- Domain: the range `dK` and the ratio `R < 1` of the lowest to the highest `K`. `f` is the function of Newman for the opening of the crack.
+- Meaning: zero below the threshold `dK_0`, without a limit at the toughness `K_c`.
+- Code: `engineering.fatigue.GrowthLaw`, `engineering.fatigue.Crack.intensity`.
+- Source: [REF-PARIS-ERDOGAN-1963], [REF-FORMAN-KEARNEY-ENGLE-1967], [REF-NEWMAN-1984].
+
+### EQ-FATIGUE-GROWTH-002 — Life of a crack
+
+`N = integral_(a_0)^(a_1) da / sum_i n_i (da/dN)_i(a)`.
+
+- Domain: a block of cycles that is repeated; the growth in one block is small against the size.
+- Meaning: number of repetitions until the size `a_1`, infinite if the growth stops on the way. The size after `N` repetitions is the inverse function.
+- Code: `engineering.fatigue.Crack.life`, `engineering.fatigue.Crack.grown`, `engineering.fatigue.Crack.critical`.
+- Source: section 29 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-FATIGUE-INSPECT-001 — Risk between inspections
+
+`P_k = E[1(t_(k-1) < T <= t_k) prod_(j < k) (1 - q(a(t_j)))]`, `T = L(a_0) / c`, `L(a(t)) = L(a_0) - c t`.
+
+- Domain: the size `a_0` at the begin and the factor `c` of the growth are independent, `c` log-normal; `L` is the life that is left at the mean growth; `q` is the probability to find a crack of a size.
+- Meaning: probability that a part fails between two inspections and all inspections before missed the crack. Together with the findings and the survival the probabilities add up to one.
+- Code: `engineering.fatigue.inspection_risk`, `engineering.fatigue.DetectionCurve`, `engineering.fatigue.InspectionRisk`.
+- Source: section 29 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-INT-001 — Whole numbers by cases
+
+`min c . x`, `A x <= b`, `E x = f`, `l <= x <= u`, some `x_j` whole. A case with a value `x_j = v` that is not whole is replaced by `x_j <= floor(v)` and `x_j >= ceil(v)`. For all prices `p <= 0` of the limits and `q` of the equations:
+`c . x >= p . b + q . f + sum_j min(s_j l_j, s_j u_j)`, `s = c - A' p - E' q`.
+
+- Domain: finite bounds; `x` within the bounds and limits of a case.
+- Meaning: the inequality holds for any prices with the right sign, so rounding errors of the linear program cannot make a bound wrong; the errors of its evaluation are subtracted. Cases above a known answer are dropped. If all unknowns are whole, the bound rises to the next multiple of the greatest common divisor of the costs.
+- Code: `numerics.optimize.solve_integer_program`, `numerics.optimize.IntegerSolution`.
+- Source: [REF-LAND-DOIG-1960]; section 30 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-INT-002 — Linear programs with one changed bound
+
+In the table `x_B = B^-1 (b - N x_N)` with costs `d` that have the right signs, an unknown outside of its bounds leaves the basis. The one that enters has the smallest `|d_j / t_j|` among those that repair the violation.
+
+- Domain: the table of a solved case, one bound of which was changed. Units are powers of two: the largest term of every limit and of the cost is about one.
+- Meaning: a few steps give the answer of the new case. If nothing can enter, the row is a sum of the limits that cannot reach its right side. A case is called empty only if this holds for the original numbers with their rounding errors. Otherwise it is divided further, and the last linear program is solved in rational numbers.
+- Code: `numerics.optimize.solve_integer_program`.
+- Source: section 30 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-OPT-GOALS-001 — Front
+
+`a` beats `b` if `a_k <= b_k` for all goals and `a != b`. The front contains the points that no other one beats.
+
+- Domain: finite sets of points; all goals are to be small.
+- Meaning: the sensible compromises.
+- Code: `numerics.optimize.front`.
+- Source: [REF-DEB-ETAL-2002].
+
+### EQ-OPT-GOALS-002 — Dominated volume
+
+`V(P, r) = volume of the union over p in P of the boxes [p, r]`. Cut at the values of the last goal: `V = sum_k (z_(k+1) - z_k) V(P_k', r')` with the points up to the height `z_k` without their last goal.
+
+- Domain: points before the reference `r`; others do not count.
+- Meaning: one number for the quality of a set. It grows if and only if the front becomes better.
+- Code: `numerics.optimize.dominated_volume`.
+- Source: [REF-BEUME-NAUJOKS-EMMERICH-2007].
+
+### EQ-OPT-GOALS-003 — Population along a front
+
+One new design at a time from two members; then a member is removed. If some violate the limits `c_k(x) <= 0`, it is the one with the largest `sum_k max(c_k, 0) / max over members of max(c_k, 0)`. Otherwise it is the member of the worst front with the smallest volume of its own.
+
+- Domain: unknowns with bounds; goals in units of their spread within the worst front.
+- Meaning: the volume of the population never falls, as long as one front contains it. Returned designs satisfy all limits. This is a search and proves nothing.
+- Code: `numerics.optimize.minimize_goals`, `numerics.optimize.GoalFront`.
+- Source: [REF-BEUME-NAUJOKS-EMMERICH-2007], [REF-DEB-ETAL-2002].
+
+### EQ-OPT-EVO-001 — Moving cloud
+
+`x_i = m + s A z_i`, `m <- m + s sum_i w_i A z_(i)`, `(i)` the order of the values.
+
+- Domain: `z_i` standard normal, weights `w_i` that fall with the rank. Points outside of bounds are judged at the border with a penalty.
+- Meaning: only the order of the values is used, so a rising function of them changes nothing.
+- Code: `numerics.optimize.evolve`, `numerics.optimize.EvolutionResult`.
+- Source: [REF-HANSEN-OSTERMEIER-2001].
+
+### EQ-OPT-EVO-002 — Learning of size and shape
+
+`p <- (1 - c) p + (c (2 - c) M)^(1/2) sum w_i z_(i)`, `s <- s exp(c / d (|p| / E|z| - 1))`, `C <- (1 - c_1 - c_m sum w) C + c_1 q q' + c_m sum_i w_i y_(i) y_(i)'`, `C = A A'`.
+
+- Domain: `M = 1 / sum w_i^2` over the good points; `q` is a second path in the space of the unknowns; bad points have negative weights.
+- Meaning: steps in the same direction make the cloud larger, steps back and forth make it smaller. The covariance learns the shape of the valley.
+- Code: `numerics.optimize.evolve`.
+- Source: [REF-HANSEN-OSTERMEIER-2001].
+
+### EQ-PROC-HMM-001 — Probabilities of hidden states
+
+`f_t(j) = b_j(y_t) sum_i f_(t-1)(i) a_ij / s_t`, `r_t(i) = sum_j a_ij b_j(y_(t+1)) r_(t+1)(j) / s_(t+1)`, `P(state_t = i | y) = f_t(i) r_t(i)`, `log L = sum_t log s_t`.
+
+- Domain: a chain with the transitions `a`, readings with the densities `b_j`, `s_t` makes the sum of `f_t` one.
+- Meaning: exact sums over all sequences of states with a number of steps that grows like the length.
+- Code: `stats.processes.HiddenMarkovModel`, `stats.processes.StateProbabilities`.
+- Source: [REF-BAUM-ETAL-1970], [REF-RABINER-1989].
+
+### EQ-PROC-HMM-002 — Most probable sequence of states
+
+`v_t(j) = log b_j(y_t) + max_i (v_(t-1)(i) + log a_ij)`; the way back follows the choices.
+
+- Domain: as [EQ-PROC-HMM-001].
+- Meaning: the sequence of states with the largest probability together with the readings. It contains no impossible change.
+- Code: `stats.processes.HiddenMarkovModel.most_probable`.
+- Source: [REF-VITERBI-1967].
+
+### EQ-PROC-HMM-003 — Model from readings
+
+A round replaces start, transitions and readings by their expected shares: `a_ij <- E n_ij / sum_j E n_ij`, and means and deviations by those with the weights `P(state_t = i | y)`.
+
+- Domain: one or several sequences; several starts with random shares.
+- Meaning: the likelihood never falls in a round. The end is a top of the likelihood, not always the highest one.
+- Code: `stats.processes.fit_hidden_markov`, `stats.processes.HiddenMarkovFit`, `stats.processes.TableReadings`, `stats.processes.NormalReadings`, `stats.processes.PoissonReadings`.
+- Source: [REF-BAUM-ETAL-1970].
+
+### EQ-PROC-HMM-004 — Entropy of the readings
+
+`H(Y_1..Y_n, S_1) - H(Y_1..Y_(n-1), S_1) <= h <= H(Y_1..Y_n) - H(Y_1..Y_(n-1))`.
+
+- Domain: the chain in balance, readings from a table, `S_1` the first state.
+- Meaning: the entropy of a new reading, given the endless past, lies between both numbers; they approach each other with `n`.
+- Code: `stats.processes.HiddenMarkovModel.entropy_rate`.
+- Source: section 31 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-SUR-NEAR-001 — Likelihood from neighbours
+
+`p(y) = prod_i p(y_i | y_N(i))`, `N(i)` some points before `i`. With `w = K_N^-1 k`, `v = k_ii - k . w`: `p(y_i | y_N(i))` is normal with the mean `m_i + w . (y_N - m_N)` and the variance `v`.
+
+- Domain: a covariance with positive definite tables; noise is part of the diagonal.
+- Meaning: a normal law of all readings again. It equals the exact one if `N(i)` contains all points before `i`. Its expected logarithm under the exact law is never above that of the exact one, and it rises when `N(i)` grows.
+- Code: `uq.surrogates.neighbour_process`, `uq.surrogates.NeighbourProcess`.
+- Source: [REF-VECCHIA-1988], [REF-DATTA-ETAL-2016]; section 32 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-SUR-NEAR-002 — Order and choice of the neighbours
+
+Next point: `argmax_i min_(j before) |x_i - x_j|`. Neighbours: three quarters are the nearest points before `i`, one quarter are the nearest ones of the first tenth of the order that are not among them.
+
+- Domain: coordinates as shares of the range of the points with twelve digits, in units of the lengths with two digits.
+- Meaning: from coarse to fine. Wider points matter when readings have noise. Because of the rounding neither units nor the last digits change the choice.
+- Code: `uq.surrogates.neighbour_process`.
+- Source: [REF-GUINNESS-2018] for the order, [REF-STEIN-CHI-WELTY-2004] for points that are not near. The shares were chosen by measurements.
+
+### EQ-SUR-NEAR-003 — Derivatives in one pass
+
+With `b = (-w, 1)`, `q_j = (dK / dt_j) b` and `a = K_N^-1 (y_N - m_N)`: `dv / dt_j = b . q_j`, `de / dt_j = -q_j,N . a` for the error `e` of the prediction. Information: `I_jk = sum_i (v_j v_k / (2 v^2) + q_j,N . K_N^-1 q_k,N / v)`, `v_j = dv / dt_j`. Step: `I^-1` times the slope.
+
+- Domain: logarithms of lengths, variance and noise; trend `m = H beta` with the best `beta` for every set of parameters.
+- Meaning: likelihood, slope, information and trend from one pass over the points.
+- Code: `uq.surrogates.fit_neighbour_process`.
+- Source: [REF-GUINNESS-2021]; section 32 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-SUR-NEAR-004 — Prediction from neighbours
+
+`E f(x) = h . beta + k . K_N^-1 (y_N - H_N beta)`, `Var f(x) = k_xx - k . K_N^-1 k + g . C g`, `g = h - H_N' K_N^-1 k`, `C` the covariance of `beta`. Random functions: point by point, each after the readings and the values that were drawn before.
+
+- Domain: `f` without the noise of a new reading.
+- Meaning: the law of the function at a point, given its neighbours. The uncertainty of lengths and variances is not included.
+- Code: `uq.surrogates.NeighbourProcess`.
+- Source: [REF-DATTA-ETAL-2016], [REF-RASMUSSEN-WILLIAMS-2006, Section 2.7].
+
+### EQ-PROC-TRIGGER-001 — Events that raise the rate of others
+
+`r_i(t) = m_i + sum over t_k < t of a_(i, k_k) b_i exp(-b_i (t - t_k))`.
+
+- Domain: base rates `m_i >= 0`, followers `a_ij >= 0`, decays `b_i > 0`; a record that begins without a past.
+- Meaning: `a_ij` is the mean number of direct followers of kind `i` of an event of kind `j`, and `1 / b_i` their mean delay. The same process is a sum of families: spontaneous events with a random number of followers each.
+- Code: `stats.processes.TriggeredEvents`.
+- Source: [REF-HAWKES-1971].
+
+### EQ-PROC-TRIGGER-002 — Likelihood of a record
+
+`log L = sum_k log r_(k_k)(t_k) - sum_i (m_i T + sum_k a_(i, k_k) (1 - exp(-b_i (T - t_k))))`.
+
+- Domain: as [EQ-PROC-TRIGGER-001], record from 0 to `T`.
+- Meaning: the sums over the past at an event follow from those at the event before, so the work grows like the number of events.
+- Code: `stats.processes.TriggeredEvents.log_likelihood`.
+- Source: [REF-OGATA-1988].
+
+### EQ-PROC-TRIGGER-003 — Growth and mean numbers
+
+`R = (I - A)^-1 m` for the rates in the long run; `x' = B (A - I) x + B m` for the expected rates `x(t)`, `B` the diagonal table of the decays.
+
+- Domain: `R` exists if the largest eigenvalue of `A` lies below one.
+- Meaning: the size of a generation of followers grows by this eigenvalue in the long run. The integral of `x` is the expected number of events.
+- Code: `stats.processes.TriggeredEvents.growth`, `.mean_rates`, `.expected_events`.
+- Source: [REF-HAWKES-1971]; section 33 of `docs/research/information-and-geometry/derivations.md`.
+
+### EQ-PROC-TRIGGER-004 — Clock of the model
+
+`s_k = integral from 0 to t_k of r_i(t) dt` for the events `t_k` of the kind `i`. `P(no event until T + h) = exp(-sum_i (m_i h + (r_i(T) - m_i) (1 - exp(-b_i h)) / b_i))`.
+
+- Domain: as [EQ-PROC-TRIGGER-001].
+- Meaning: for the right model the gaps `s_k - s_(k-1)` are independent and exponential with the mean one. If parameters were fitted to the same record, they look better than they should.
+- Code: `stats.processes.TriggeredEvents.rescaled_gaps`, `.no_event`.
+- Source: [REF-OGATA-1988].
+
+### EQ-PROC-TRIGGER-005 — Fit with a proof for given decays
+
+`f(x) = sum_k log(x . u_k) - c . x`, `x >= 0`. With `g_j = sum_k u_kj / (x . u_k)`, `q = max_j g_j / c_j` and `n` events: `max f - f(x) <= n log q - n + c . x`.
+
+- Domain: `x` the base rate and the followers of one kind, `u_k = (1, b S_1(t_k), ...)`, `c` their prices in the likelihood. The decays are searched on a grid and refined.
+- Meaning: base rates and followers are the best ones for the decays that were found, with a proof. Standard errors come from the curvature of all parameters.
+- Code: `stats.processes.fit_triggered_events`, `stats.processes.TriggeredEventsFit`.
+- Source: section 33 of `docs/research/information-and-geometry/derivations.md`; [REF-OGATA-1988] for the likelihood.

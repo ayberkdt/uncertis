@@ -20,8 +20,8 @@ value does not prove importance.
 Gradients come from forward-mode automatic differentiation through the
 forward model (one model call per sample point returns value and gradient)
 when the model accepts :class:`~uncertis.numerics.Dual` inputs, and from
-central differences (``2 d + 1`` calls per point) otherwise; the result
-records which.
+central differences (``3 d + 2`` calls per point or more) otherwise; the
+result records which.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from uncertis.core._checks import non_negative_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics import AutodiffUnsupportedError, Dual
 from uncertis.numerics.autodiff.forward import _differentiation, _seeds
-from uncertis.numerics.optimize import central_gradient
+from uncertis.numerics.optimize import settled_gradient
 from uncertis.stats.distributions import Normal, Uniform
 from uncertis.uq.modeling import ProbabilisticModel
 from uncertis.uq.propagation import DESIGNS, make_design
@@ -62,7 +62,7 @@ class DGSMResult:
             ``design="mc"``, whose points are i.i.d.; ``None`` otherwise).
         sample_size: Number of sample points.
         evaluations: Model evaluations (one per point with autodiff,
-            ``2 d + 1`` per point with finite differences).
+            ``3 d + 2`` per point or more with finite differences).
         design: Unit-hypercube design used for the points.
         gradient_method: ``"autodiff"`` or ``"finite-difference"``.
         gradient_fallback_reason: Why autodiff was not used (``None`` if it
@@ -265,7 +265,7 @@ def dgsm(
         seed: Root seed or stream (child ``"dgsm-design"``).
         gradient: ``"auto"`` (autodiff with finite-difference fallback),
             ``"autodiff"``, or ``"finite-difference"``.
-        relative_step: Central-difference step relative to ``max(1, |x_i|)``;
+        relative_step: First difference step relative to ``max(1, |x_i|)``;
             the perturbed points may leave the support of a bounded input, so
             the forward model must be defined there.
 
@@ -334,7 +334,7 @@ def dgsm(
                 fallback = f"{type(error).__name__}: {error}"
         if method == "finite-difference":
             value = scalar(point)
-            raw, _ = central_gradient(scalar, point, relative_step=relative_step)
+            raw, _ = settled_gradient(scalar, point, relative_step=relative_step)
             grad = tuple(raw)
         values.append(value)
         for i, g in enumerate(grad):

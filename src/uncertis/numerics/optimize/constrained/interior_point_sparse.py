@@ -159,6 +159,17 @@ from uncertis.numerics.optimize._objective_unit import (
     ObjectiveUnit,
     objective_size,
 )
+from uncertis.numerics.optimize._variable_unit import (
+    HIDDEN_NOTE,
+    RunSlopes,
+    hides_the_gradient,
+    relative_gradient,
+    usual_sizes,
+)
+from uncertis.numerics.optimize.constrained._sizes import (
+    NearbyChanges,
+    hidden_by_unknown_sizes,
+)
 from uncertis.numerics.optimize.constrained.interior_point import (
     _EPS,
     _KAPPA_EPSILON,
@@ -1546,6 +1557,45 @@ class _MatrixFreeSystem:
 
 
 @_equation("EQ-OPT-NLP-001")
+def _stationarity(
+    grad: Vector,
+    jc: MatrixLike | None,
+    lam: Vector,
+    nu: Vector,
+    rows: _Rows,
+    jg: MatrixLike | None,
+) -> list[float]:
+    """Return ``grad f + Jc' lambda + Jg' nu`` with the bound rows.
+
+    References:
+        [EQ-OPT-NLP-001].
+
+    """
+    return [math.fsum(parts) for parts in _slope_parts(grad, jc, lam, nu, rows, jg)]
+
+
+@_equation("EQ-OPT-NLP-001")
+def _slope_parts(
+    grad: Vector,
+    jc: MatrixLike | None,
+    lam: Vector,
+    nu: Vector,
+    rows: _Rows,
+    jg: MatrixLike | None,
+) -> list[tuple[float, float, float]]:
+    """Return the parts ``grad f``, ``Jc' lambda`` and ``Jg' nu`` for every unknown.
+
+    References:
+        [EQ-OPT-NLP-001].
+
+    """
+    jc_lam: Vector = (0.0,) * len(grad)
+    if jc is not None:
+        jc_lam = jc.rmatvec(lam)  # type: ignore[attr-defined]
+    return list(zip(grad, jc_lam, rows.rmatvec(jg, nu), strict=True))
+
+
+@_equation("EQ-OPT-NLP-001")
 def _kkt_record(
     grad: Vector,
     c: Vector,
@@ -1567,10 +1617,7 @@ def _kkt_record(
         [EQ-OPT-NLP-001].
 
     """
-    n = len(grad)
-    jc_lam = jc.rmatvec(lam) if jc is not None else (0.0,) * n  # type: ignore[attr-defined]
-    jg_nu = rows.rmatvec(jg, nu)
-    total = [math.fsum((a, b, d)) for a, b, d in zip(grad, jc_lam, jg_nu, strict=True)]
+    total = _stationarity(grad, jc, lam, nu, rows, jg)
     weighted = _norm_inf(total)
     gradient_size = _norm_inf(grad)
     l1_nu = math.fsum(abs(v) for v in nu)
@@ -1908,6 +1955,7 @@ def minimize_interior_point_sparse(  # noqa: C901 - one auditable loop
     # A small objective is measured in a power of two. A start where f and its
     # gradient vanish says nothing about their size, which is then measured at
     # the first stationary point.
+    first = RunSlopes(start, state.f, state.grad)
     size = objective_size(state.f, state.grad, start)
     unit = ObjectiveUnit.of(size)
     counted.unit = unit
@@ -2215,6 +2263,43 @@ def minimize_interior_point_sparse(  # noqa: C901 - one auditable loop
     elif status == "stagnation" and infeasibility <= tolerance:
         if kkt.max_scaled <= unit.stall_tolerance(tolerance):
             status, reason = "converged", STALL_NOTE
+    if status == "converged":
+        slopes = _slope_parts(state.grad, state.jc, lam, nu, rows, state.jg)
+        total = [math.fsum(terms) for terms in slopes]
+        by_start, by_end = (
+            [
+                relative_gradient((slope,), (v,), state.f, (size,))
+                for slope, v, size in zip(total, state.x, sizes, strict=True)
+            ]
+            for sizes in (usual_sizes(start), (0.0,) * n)
+        )
+        limit = kkt.multiplier_scale
+        false_end = hides_the_gradient(max(by_end) / limit, tolerance)
+        outer = [unit.physical_vector(terms) for terms in slopes]
+        # A start says nothing about a size if it is far below it, or far above it.
+        above = {
+            i
+            for i, v in enumerate(by_start)
+            if hides_the_gradient(v / limit, tolerance)
+        }
+        doubt = sorted(
+            above.union(first.unsettled(state.x, unit.physical(state.f), outer))
+        )
+        if not false_end and doubt:
+            blocks = (
+                (counted.equality_values, lam),
+                (counted.inequality_user_values, nu[:p_user]),
+            )
+            try:
+                change = NearbyChanges(counted.objective, blocks, start, state.x)
+                false_end = hidden_by_unknown_sizes(
+                    change, total, doubt, start, state.x, tolerance
+                )
+            except BudgetExhaustedError:
+                # Nothing is left to look at the sizes.
+                pass
+        if false_end:
+            status, reason = "stagnation", HIDDEN_NOTE
 
     upper = [0.0] * n
     lower = [0.0] * n

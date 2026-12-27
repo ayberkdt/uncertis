@@ -64,6 +64,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import finite_entries, known_number, seeded_generator
+from uncertis.core._dense import relative_step
 from uncertis.inverse import NonlinearBayesProblem
 from uncertis.measurement import MeasurementChain
 from uncertis.numerics.linalg import (
@@ -73,6 +74,9 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     inverse_spd,
+)
+from uncertis.numerics.optimize import (
+    settled_jacobian,
 )
 from uncertis.workflow.chain_inverse import (
     ChainForwardModel,
@@ -219,6 +223,7 @@ class UncertainInput:
             raise ValueError("sd must not be negative")
 
 
+@_equation("EQ-OPT-FD-006")
 @_equation("EQ-MEAS-INST-040")
 @_scientific_method(
     "uncertis.input_sensitivities",
@@ -236,8 +241,8 @@ def input_sensitivities(
     """Return ``dy_k / dw_j`` as a matrix with one column per input.
 
     A sensitivity that is given is used as it is; the others are central
-    differences of the latent prediction of ``build(theta, w)`` with step
-    ``step (1 + |w_j|)``.
+    differences of the latent prediction of ``build(theta, w)`` with the first step
+    ``step max(1, |w_j|)`` [EQ-OPT-FD-006].
 
     Args:
         build: Function ``(theta, w) -> chain``.
@@ -273,13 +278,19 @@ def input_sensitivities(
                 raise ValueError(f"the sensitivity of {item.name!r} needs {m} values")
             columns.append(vec)
             continue
-        h = step * (1.0 + abs(nominal[j]))
-        up, dn = list(nominal), list(nominal)
-        up[j] += h
-        dn[j] -= h
-        gu = build(tuple(theta), tuple(up)).predict_latent(q, dt)
-        gd = build(tuple(theta), tuple(dn)).predict_latent(q, dt)
-        columns.append(tuple((a - b) / (2.0 * h) for a, b in zip(gu, gd, strict=True)))
+
+        def latent(v: Vector, j: int = j) -> Vector:
+            """Return the latent values with another value of one input.
+
+            References:
+                [EQ-OPT-FD-006]. No equation is evaluated.
+
+            """
+            moved = (*nominal[:j], v[0], *nominal[j + 1 :])
+            return tuple(build(tuple(theta), moved).predict_latent(q, dt))
+
+        slopes, _ = settled_jacobian(latent, (nominal[j],), relative_step=step)
+        columns.append(tuple(row[0] for row in slopes))
     return tuple(zip(*columns, strict=True)) if columns else tuple(() for _ in q)
 
 
@@ -504,8 +515,10 @@ def _gauss_newton(
             scale *= 0.5
         else:
             return tuple(theta)
-        size = max(
-            abs(scale * d) / (1.0 + abs(t)) for d, t in zip(delta, theta, strict=True)
+        size = relative_step(
+            [scale * d for d in delta],
+            theta,
+            [1.0 / math.sqrt(hess[i][i]) for i in range(n)],
         )
         theta, current = trial, value_trial
         if size < tolerance:

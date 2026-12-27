@@ -31,8 +31,13 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import textwrap
 import unittest
 from collections.abc import Iterable
 from pathlib import Path
@@ -545,9 +550,39 @@ class LabContractTests(unittest.TestCase):
                     self.assertIn(anchor, set(referenced_names(self.trees[stem])))
 
     def test_ci_runs_every_lab(self) -> None:
-        """The CI workflow executes every script in ``examples/``."""
+        """The CI step runs every script, also after one that failed, and then fails."""
         workflow = CI_WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn('for lab in examples/*.py; do python "$lab"; done', workflow)
+        step = workflow.split("- name: Examples run\n", 1)[1].split("\n\n", 1)[0]
+        script = textwrap.dedent(step.split("run: |\n", 1)[1])
+        self.assertIn("for lab in examples/*.py; do", script)
+        bash = shutil.which("bash")
+        if bash is None:
+            self.skipTest("needs bash")
+        with tempfile.TemporaryDirectory() as folder:
+            labs, commands = Path(folder, "examples"), Path(folder, "commands")
+            labs.mkdir()
+            commands.mkdir()
+            (commands / "python").symlink_to(sys.executable)
+            path = os.pathsep.join([str(commands), os.environ["PATH"]])
+
+            def run() -> subprocess.CompletedProcess[str]:
+                """Run the step as GitHub does, which stops at an unhandled error."""
+                return subprocess.run(
+                    [bash, "-e", "-c", script],
+                    cwd=folder,
+                    env={**os.environ, "PATH": path},
+                    capture_output=True,
+                    text=True,
+                )
+
+            (labs / "a.py").write_text("print('ran a')", encoding="utf-8")
+            (labs / "c.py").write_text("print('ran c')", encoding="utf-8")
+            good = run()
+            self.assertEqual((good.returncode, good.stdout), (0, "ran a\nran c\n"))
+            (labs / "b.py").write_text("raise SystemExit(3)", encoding="utf-8")
+            failed = run()
+        self.assertEqual(failed.returncode, 1)
+        self.assertRegex(failed.stdout, r"ran a\n::error .*examples/b.py.*\nran c\n")
 
 
 if __name__ == "__main__":

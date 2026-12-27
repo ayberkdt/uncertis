@@ -55,6 +55,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
 from uncertis.core._checks import finite_entries, known_number, seeded_generator
+from uncertis.core._dense import relative_step
 from uncertis.measurement.signal.instrument_chain_estimation import (
     _invert,
     _normal_cell,
@@ -538,8 +539,13 @@ def fit_rounded_aging(
             factor *= 0.5
         if not accepted:
             break
-        move = max(
-            abs(factor * d) / (1.0 + abs(p)) for d, p in zip(delta, point, strict=True)
+        move = relative_step(
+            [factor * d for d in delta],
+            point,
+            [
+                1.0 / math.sqrt(info[i][i]) if info[i][i] > 0.0 else 0.0
+                for i in range(free)
+            ],
         )
         point, current = trial, new
         if sd is None and (math.exp(point[2]) < floor or current > -1e-10):

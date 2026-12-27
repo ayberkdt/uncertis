@@ -9,7 +9,7 @@ stability label in `core.stability.PACKAGE_STABILITY`:
 | Domain | Areas |
 |---|---|
 | `core` | validation, protocols, random streams, records, stability labels |
-| `numerics` | special functions and quadrature (root); `numerics.linalg`, `numerics.optimize` with `numerics.optimize.polynomial`, `numerics.transforms`, `numerics.verified`, `numerics.tensor`, `numerics.approximation`, `numerics.pde`, `numerics.geometry`, `numerics.lie`, `numerics.spectral`, `numerics.matrix_equations`, `numerics.integral_equations`, `numerics.sets`, `numerics.topology`, `numerics.fractional` |
+| `numerics` | special functions and quadrature (root); `numerics.linalg`, `numerics.optimize` with `numerics.optimize.polynomial`, `numerics.transforms`, `numerics.verified`, `numerics.tensor`, `numerics.approximation`, `numerics.pde`, `numerics.geometry`, `numerics.lie`, `numerics.spectral`, `numerics.matrix_equations`, `numerics.integral_equations`, `numerics.sets`, `numerics.topology`, `numerics.surfaces`, `numerics.fractional` |
 | `dynamics` | long-time behaviour, orbits, bifurcations, manifolds, stability proofs (root); `dynamics.geometric`, `dynamics.control`, `dynamics.stochastic`, `dynamics.operators`, `dynamics.reduction`, `dynamics.reachability`, `dynamics.symmetry` |
 | `stats` | `probability`, `distributions`, `descriptive`, `multivariate`, `processes`, `information`, `directional`, `inference`, `timeseries`, `causal`, `conformal`, `generative` |
 | `uq` | vocabulary, budgets and verification (root); `modeling`, `sampling`, `monte_carlo`, `propagation`, `sensitivity`, `surrogates`, `validation` |
@@ -36,12 +36,12 @@ cycles.
 
 | Layer | Packages | Role |
 |---|---|---|
-| 0 | `core`, `numerics`, `numerics.linalg`, `numerics.transforms`, `numerics.verified`, `numerics.tensor`, `numerics.approximation`, `numerics.pde`, `numerics.geometry`, `numerics.lie`, `numerics.spectral`, `numerics.matrix_equations`, `numerics.integral_equations`, `numerics.sets`, `numerics.topology`, `numerics.fractional` | validation, protocols, random streams, quadrature, dense linear algebra, discrete Fourier transforms, results with proved error bounds, tensor trains, functions as series and boundary value problems, goal-oriented finite elements, tensor calculus on manifolds, Lie algebras and groups, matrix and integral equations, convex sets with proved bounds, parts and holes of sets, equations with memory |
+| 0 | `core`, `numerics`, `numerics.linalg`, `numerics.transforms`, `numerics.verified`, `numerics.tensor`, `numerics.approximation`, `numerics.pde`, `numerics.geometry`, `numerics.lie`, `numerics.spectral`, `numerics.matrix_equations`, `numerics.integral_equations`, `numerics.sets`, `numerics.topology`, `numerics.surfaces`, `numerics.fractional` | validation, protocols, random streams, quadrature, dense linear algebra, discrete Fourier transforms, results with proved error bounds, tensor trains, functions as series and boundary value problems, goal-oriented finite elements, tensor calculus on manifolds, Lie algebras and groups, matrix and integral equations, convex sets with proved bounds, parts and holes of sets, surfaces made of triangles, equations with memory |
 | 1 | `stats.probability`, `stats.descriptive`, `stats.distributions`, `numerics.optimize`, `numerics.optimize.polynomial`, `dynamics`, `dynamics.geometric`, `uq.sampling` | probability rules, descriptive and order statistics, distribution families, solvers, polynomial programs with certificates, nonlinear dynamics, structure-preserving integration, space-filling designs |
 | 2 | `stats.inference`, `stats.multivariate`, `uq`, `stats.processes`, `stats.information`, `stats.directional`, `dynamics.control`, `dynamics.stochastic`, `dynamics.operators`, `dynamics.reduction`, `dynamics.reachability`, `dynamics.symmetry` | optimal control; systems driven by noise; linear operators of nonlinear systems; models with few states; states that a system can reach; what a system conserves; laws of directions, rotations and poses; estimation, regression, survival, Bayesian computation, multivariate laws, stochastic processes, information measures, UQ vocabulary and verification |
 | 3 | `uq.monte_carlo`, `uq.modeling`, `stats.causal`, `stats.generative` | estimators and work accounting; **the central `ProbabilisticModel`**; causal graphs and effect estimation; normalizing flows and energy-based models |
 | 4 | `uq.propagation`, `inverse` | forward propagation; calibration (with model discrepancy) and posterior prediction |
-| 5 | `engineering.reliability`, `uq.sensitivity`, `uq.surrogates`, `uq.validation`, `measurement`, `measurement.design` | failure probability, sensitivity indices, emulators, validation evidence, physical measurement, experimental design |
+| 5 | `engineering.reliability`, `engineering.fatigue`, `uq.sensitivity`, `uq.surrogates`, `uq.validation`, `measurement`, `measurement.design` | failure probability, sensitivity indices, emulators, validation evidence, physical measurement, experimental design |
 | 6 | `engineering.risk`, `engineering.systems`, `engineering.cost`, `inverse.filtering`, `inverse.assimilation`, `stats.conformal` | risk measures, extremes, and decision analysis; exact system reliability on BDDs; life-cycle cost, cost-risk and schedule-risk analysis; sequential state estimation; conformal prediction |
 | 7 | `workflow`, `stats.timeseries`, `methodlab`, `engineering.aerospace` | `UQStudy`: every analysis on one model, one seed tree, one report; ARIMA models on the Kalman filter; estimator combinators, certification checks, and pre-specified simulation studies; propulsion and mission models with uncertainty |
 | 9 | `visualization` | optional themed figures (Matplotlib) |
@@ -54,7 +54,7 @@ cycles.
    (6)  engineering.risk · engineering.systems · engineering.cost
         inverse.filtering · inverse.assimilation · stats.conformal
          |
-   (5)  engineering.reliability · uq.sensitivity · uq.surrogates
+   (5)  engineering.reliability · engineering.fatigue · uq.sensitivity · uq.surrogates
         uq.validation · measurement · measurement.design
          |
    (4)  uq.propagation · inverse
@@ -75,7 +75,7 @@ cycles.
         numerics.verified · numerics.tensor · numerics.approximation
         numerics.pde · numerics.geometry · numerics.lie · numerics.spectral
         numerics.matrix_equations · numerics.integral_equations
-        numerics.sets · numerics.topology · numerics.fractional
+        numerics.sets · numerics.topology · numerics.surfaces · numerics.fractional
 ```
 
 The diagram lists every package once, on its layer; the arrows mean "may
@@ -99,7 +99,7 @@ upward accepts it:
 | What is the loss at risk? | `engineering.risk.assess_risk` |
 | What do the data say about the inputs? | `inverse.CalibrationProblem(model, experiments, noise)` |
 | What will we observe next? | `inverse.predict(problem, posterior, ...)` |
-| Can a cheap emulator stand in? | `uq.surrogates.fit_polynomial_chaos`, `fit_gaussian_process_to_model` |
+| Can a cheap emulator stand in? | `uq.surrogates.fit_polynomial_chaos`, `fit_gaussian_process_to_model`, `fit_neighbour_process` |
 | All of the above, reproducibly? | `workflow.UQStudy(model, seed=...)` |
 
 The Nataf transformation inside `JointInput` is the single bridge between
@@ -113,9 +113,9 @@ Carlo, LHS, Halton, Sobol). See ADR-0014 and
 | Layer | Owns | Must not own |
 |---|---|---|
 | `core` | Validation, structural protocols, SplitMix64 random streams | Domain distributions or estimators |
-| `numerics` | Deterministic quadrature and numerical diagnostics | Probability models |
+| `numerics` | Deterministic quadrature, differential equations, also stiff ones, and numerical diagnostics | Probability models |
 | `numerics.linalg` | Dense Cholesky, triangular, LU, Jacobi eigen, log-determinants; the dense-backend boundary | Statistical meaning |
-| `numerics.optimize` | BFGS, Nelder-Mead, Levenberg-Marquardt, Brent, finite differences | Likelihoods or limit states |
+| `numerics.optimize` | BFGS, Nelder-Mead, Levenberg-Marquardt, Brent, finite differences; conic, geometric and integer programs; several goals and rough functions | Likelihoods or limit states |
 | `numerics.transforms` | Discrete Fourier transforms of any length, the real transform, plans and the optional NumPy backend; convolution and correlation of finite sequences; circulant and Toeplitz operators and a circulant covariance | Windows, spectral densities, units of frequency, Toeplitz solves, state-space covariances |
 | `uq.sampling` | MC, Latin hypercube, Halton, Sobol designs on the unit cube | Marginal transformations |
 | `stats.probability` | Sets, counting, probability rules, random-variable algebra | Inference or plotting |
@@ -124,8 +124,8 @@ Carlo, LHS, Halton, Sobol). See ADR-0014 and
 | `stats.inference` | Estimation, tests, regression and GLMs, smoothing and additive models, multivariate analysis and clustering, survival, EM and mixtures, hierarchical models, MCMC/HMC/NUTS, ADVI, Laplace | Forward-model semantics |
 | `stats.multivariate` | Vector-valued distributions | Inference workflows |
 | `uq` | QoI and forward-model contracts, numerical verification, uncertainty budgets (including the Monte Carlo budgets `monte_carlo_budget` and `adaptive_monte_carlo_budget`, ADR-0133) | The general estimators and variance reduction of `uq.monte_carlo`, reliability, inference |
-| `stats.processes` | Markov chains, Poisson processes, SDEs, random fields | Filtering or inference |
-| `stats.information` | Entropy, divergences, mutual information and their estimators, optimal transport, Fisher information geometry | Hypothesis tests |
+| `stats.processes` | Markov chains, also hidden ones, Poisson processes, events that trigger events, SDEs, random fields, also on surfaces | Filtering or inference |
+| `stats.information` | Entropy, divergences, mutual information of two and more variables and their estimators, capacities, rates and descriptions, limits for tests and estimators, optimal transport, families of laws as curved spaces | Hypothesis tests |
 | `stats.directional` | Laws of directions, rotations and poses with their reference measures, products of uncertain poses, fusion | The groups themselves (`numerics.lie`), filters (`inverse.filtering`) |
 | `uq.monte_carlo` | Sample estimators, variance reduction, work accounting | Forward-model semantics |
 | `uq.modeling` | Joint input laws, Nataf, `ProbabilisticModel`, evaluation counting | Analysis methods |
@@ -133,19 +133,20 @@ Carlo, LHS, Halton, Sobol). See ADR-0014 and
 | `numerics.verified` | Outward rounded intervals with proved elementary functions, affine forms, zonotopes and Taylor models; linear systems, zeros, minima, integrals, flows and Poincare maps with proved bounds; existence proofs | Estimated errors, probability |
 | `numerics.tensor` | Tensor trains, interpolation of tables and functions from few entries, other decompositions, linear systems and differential equations with solutions in train form, densities, models of functions with a proved error | Probability models (`uq.surrogates` and `uq.modeling` hold the adapters), geometric tensors (`numerics.geometry`) |
 | `numerics.approximation` | Chebyshev series of functions of one variable, all roots and extrema, boundary value problems | Fits to noisy data (`stats.inference`) |
-| `numerics.geometry` | Charts, tensors with upper and lower indices, forms, metrics, connections, curvature, geodesics and transport | Tables with small ranks (`numerics.tensor`), optimization on manifolds (`numerics.optimize`), the geometry of statistical models (`stats.information`) |
+| `numerics.geometry` | Charts, tensors with upper and lower indices, forms, metrics, connections, curvature, geodesics, their spread and transport, curves and surfaces inside a space | Tables with small ranks (`numerics.tensor`), optimization on manifolds (`numerics.optimize`), the geometry of statistical models (`stats.information`) |
 | `numerics.lie` | Lie algebras with exact brackets, products of exponentials, rotations and poses, curves, means and Fourier series on rotations | Vector fields and curvature (`numerics.geometry`), integrators on groups (`dynamics.geometric`), laws and filters on groups (`stats`, `inverse`) |
 | `numerics.matrix_equations` | Equations of Sylvester, Stein, Lyapunov and Riccati, full and of low rank, with bounds; proved rates of decay | Sums of squares and conic programs (`numerics.optimize`), feedback for small systems with weights (`dynamics.control`) |
 | `numerics.spectral` | Triangular form, functions of matrices with their conditions, exponentials of large matrices with a bound, pseudospectra, growth and gains with two bounds | Eigenvalues of data matrices and factorizations (`numerics.linalg`), operators of dynamical systems (`dynamics`) |
 | `numerics.integral_equations` | Equations of Fredholm and Volterra, determinants and eigenvalues of kernels, with a proof for smooth kernels | Equations of the first kind (`inverse.linear`), expansions of random fields (`stats.processes`) |
 | `numerics.sets` | Polyhedra, ellipsoids and sums of sets with labels, support functions with proof, intersections, simpler sets around a set | Boxes, affine forms and Taylor models (`numerics.verified`), general linear programs (`numerics.optimize`) |
 | `numerics.topology` | Numbers of parts, tunnels and cavities of `{f <= 0}` with proof, features of all level sets, features of points, distance of diagrams | Probabilities of the parts (`uq.propagation`), modes of a sample (`stats.descriptive`), clusters of data |
+| `numerics.surfaces` | Triangles from files checked as a surface, curvature, Laplace operator with its spectrum, exact shortest ways, parts of a flow | Smooth surfaces with a formula (`numerics.geometry`), plates and volumes (`numerics.pde`), random fields on surfaces (`stats.processes`) |
 | `numerics.fractional` | Integrals and derivatives of fractional order, also of samples; the function of Mittag-Leffler; nonlinear systems with memory | Memory as ordinary states (`dynamics.reduction`), general kernels (`numerics.integral_equations`), random processes with memory (`stats.processes`) |
 | `numerics.pde` | Meshes with bisection, weak forms, goals with error estimates and adjoint gradients, elliptic equations on boxes with many variables | Flow simulation, time stepping, priors for unknown fields (`inverse`) |
 | `numerics.optimize.polynomial` | Sums of squares, moment relaxations, certificates in rational arithmetic, bounds of probabilities from moments | Numerical local optimization |
 | `dynamics` | Lyapunov exponents, equilibria, periodic orbits, bifurcations, manifolds, transport, Lyapunov and barrier functions | Particular physical systems (`engineering`), filters (`inverse`) |
-| `dynamics.geometric` | Symplectic, variational and Lie group integrators, backward error analysis, normal forms | General integrators (`numerics`) |
-| `dynamics.control` | Riccati equations, direct and indirect trajectory optimization, dynamic programming, steering of distributions, structure of nonlinear systems, inputs that keep limits | Missions and vehicles (`engineering.aerospace`) |
+| `dynamics.geometric` | Symplectic, variational and Lie group integrators, backward error analysis, normal forms, turns of a body without a torque | General integrators (`numerics`) |
+| `dynamics.control` | Riccati equations, direct and indirect trajectory optimization, dynamic programming, steering of distributions, structure of nonlinear systems, inputs that keep limits, information that a regulator needs | Missions and vehicles (`engineering.aerospace`) |
 | `dynamics.reduction` | Models with few states for large linear systems, with a bound at every frequency and under noise | Models from data (`uq.surrogates`), nonlinear systems |
 | `dynamics.reachability` | Reachable, controllable and invariant sets of linear systems, proofs that nonlinear systems avoid a region, states from which a controller can keep limits, least times, tubes for unknown forces | Functions that separate (`dynamics`), feedback (`dynamics.control`) |
 | `dynamics.symmetry` | Conserved quantities, symmetries, exact finite models and Hamiltonian brackets of systems with an exact polynomial form | Integration that keeps such quantities (`dynamics.geometric`), models with residuals (`dynamics.operators`), Lie algebras themselves (`numerics.lie`) |
@@ -155,8 +156,9 @@ Carlo, LHS, Halton, Sobol). See ADR-0014 and
 | `uq.propagation` | Design-based propagation, output distributions, proved bounds of probabilities, quantiles and means | Distribution implementations |
 | `inverse` | Observation/noise models, calibration problems, Kennedy-O'Hagan discrepancy, posterior prediction, networks of poses (`inverse.pose_graphs`) | Validation claims |
 | `engineering.reliability` | Limit states, FORM/SORM, multiple design points, IS, subset and line sampling, AK-MCS, AK-SS, systems | Generic probability foundations |
+| `engineering.fatigue` | Cycles of irregular loads, life curves from tests, growth of cracks, risk between inspections | Failure probabilities of general limit states (`engineering.reliability`), lives without loads (`stats.inference`) |
 | `uq.sensitivity` | Local derivatives, Sobol, Morris, ranking and screening | Input-distribution implementations |
-| `uq.surrogates` | PCE and GP emulators and the surrogate forward-model adapter | Analyses on the emulator |
+| `uq.surrogates` | PCE and GP emulators, also with thousands of points, and the surrogate forward-model adapter | Analyses on the emulator |
 | `uq.validation` | Discrepancy and validation evidence, proper scoring rules, forecast calibration, distribution-shift tests | Parameter inference |
 | `measurement.design` | Optimal and Bayesian experimental design | Calibration itself |
 | `engineering.risk` | Risk measures, losses, fault/event trees, fragility, extremes, decisions | Reliability algorithms |
@@ -351,8 +353,12 @@ and rejects both upward imports and cycles. `tests/test_documentation_contract.p
 requires docstrings with references on every definition and resolves every
 `EQ-*` and `REF-*` identifier against the registry and bibliography.
 `tests/test_athens_coverage.py` keeps the 110-topic curriculum ledger honest.
+`tests/test_supported_python.py` looks for names of the standard library that
+the oldest supported Python version does not have in the examples, tools and
+benchmarks.
 CI (`.github/workflows/ci.yml`) runs ruff, strict mypy, the test suite, and
-every example lab on Python 3.11-3.13. The test step runs
+every example lab on Python 3.11-3.13. A step also runs after a failed one, so
+that one run shows all failures. The test step runs
 `tools/ci_test_report.py`, which uses the same `unittest` discovery as
 `python -m unittest discover -s tests` [REF-PYTHON-UNITTEST] and reports each
 failing test as a run annotation, so a failure is readable without the full

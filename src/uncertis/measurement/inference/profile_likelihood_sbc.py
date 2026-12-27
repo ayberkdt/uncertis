@@ -56,8 +56,11 @@ from uncertis.core import (
 )
 from uncertis.core._checks import known_number
 from uncertis.inverse.identification.profile import profile_interval, profile_likelihood
-from uncertis.numerics.linalg import inverse_spd
 from uncertis.numerics.linalg.dense import Matrix, Vector
+from uncertis.numerics.optimize import (
+    estimate_hessian,
+    settled_hessian,
+)
 from uncertis.stats.distributions import ChiSquare
 
 __all__ = [
@@ -153,7 +156,7 @@ def numerical_hessian(
 ) -> Matrix:
     """Return the Hessian of a scalar function by central differences.
 
-    The step of coordinate ``i`` is ``relative_step (1 + |x_i|)``. For a
+    The first step of coordinate ``i`` is ``relative_step max(1, |x_i|)``. For a
     quadratic function the result is exact up to rounding.
 
     Args:
@@ -181,36 +184,7 @@ def numerical_hessian(
         raise ValueError("point must not be empty")
     if not require_finite_real(relative_step, name="relative_step") > 0.0:
         raise ValueError("relative_step must be positive")
-    h = [relative_step * (1.0 + abs(v)) for v in x]
-
-    def shifted(shifts: dict[int, float]) -> float:
-        """Evaluate the function at the point with some coordinates moved.
-
-        References:
-            [EQ-MEAS-FUS-015]. No mathematical equation is evaluated.
-
-        """
-        moved = list(x)
-        for i, s in shifts.items():
-            moved[i] += s
-        return float(function(tuple(moved)))
-
-    centre = shifted({})
-    rows = [[0.0] * n for _ in range(n)]
-    for i in range(n):
-        rows[i][i] = (shifted({i: h[i]}) - 2.0 * centre + shifted({i: -h[i]})) / h[
-            i
-        ] ** 2
-        for j in range(i + 1, n):
-            value = (
-                shifted({i: h[i], j: h[j]})
-                - shifted({i: h[i], j: -h[j]})
-                - shifted({i: -h[i], j: h[j]})
-                + shifted({i: -h[i], j: -h[j]})
-            ) / (4.0 * h[i] * h[j])
-            rows[i][j] = value
-            rows[j][i] = value
-    return tuple(tuple(r) for r in rows)
+    return settled_hessian(function, x, relative_step=relative_step)[0]
 
 
 @_equation("EQ-MEAS-FUS-015")
@@ -299,8 +273,8 @@ def profile_adapter(
         label = "identified"
     se: float | None
     try:
-        hessian = numerical_hessian(negative_log_likelihood, theta)
-        se = math.sqrt(inverse_spd(hessian)[index][index])
+        inverse = estimate_hessian(negative_log_likelihood, theta).inverse()
+        se = math.sqrt(inverse[index][index])
     except ValueError:
         se = None
     z = _NORMAL.inv_cdf(0.5 * (1.0 + lev))

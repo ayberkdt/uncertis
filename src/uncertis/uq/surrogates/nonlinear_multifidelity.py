@@ -727,17 +727,19 @@ def _fit_best_start(
 
     """
     best: tuple[float, Kernel] | None = None
+    reason = "there is none"
     for start in starts:
         try:
             trial = fit_kernel_gp(
                 inputs, values, start, nugget=nugget, optimize=False, restarts=1
             )
-        except ValueError:
+        except ValueError as error:
+            reason = str(error)
             continue
         if best is None or trial.log_marginal_likelihood > best[0]:
             best = (trial.log_marginal_likelihood, start)
     if best is None:
-        raise ValueError("no start kernel produced a positive-definite matrix")
+        raise ValueError(f"no start kernel could be used: {reason}")
     return fit_kernel_gp(
         inputs,
         values,

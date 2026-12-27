@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -34,6 +35,16 @@ from uncertis.numerics.optimize._objective_unit import (
     UNIT_ONE,
     ObjectiveUnit,
 )
+from uncertis.numerics.optimize._variable_unit import (
+    Attempt,
+    CountedValue,
+    RunSlopes,
+    VariableUnits,
+    felt_sizes,
+    relative_gradient,
+    solve_in_fitting_units,
+    usual_sizes,
+)
 from uncertis.numerics.optimize.finite_differences import (
     _CENTRAL_FACTOR,
     _difference_steps,
@@ -45,6 +56,11 @@ from uncertis.numerics.optimize.unconstrained.bounds import Bounds, BoxTransform
 
 # Dennis & Schnabel's suggested relative step tolerance eps^(2/3).
 _DEFAULT_STEP_TOLERANCE = _EPS ** (2.0 / 3.0)
+# How the messages of runs begin that ended because no step helped any more.
+_NO_DECREASE = "line search could not decrease"
+_STILL_MOVING = "relative step tolerance met but"
+_UNSEEN = "the difference step"
+_RESOLUTION = "converged to the rounding resolution of f"
 # A small step certifies convergence only if the relative gradient is below
 # Dennis & Schnabel's suggested gradient tolerance eps^(1/3).
 _RELATIVE_GRADIENT_TOLERANCE = _EPS ** (1.0 / 3.0)
@@ -167,9 +183,8 @@ def _bfgs_core(
                     g,
                     iteration,
                     True,
-                    f"converged to the rounding resolution of f: the predicted "
-                    f"decrease {predicted:.3g} is below {floor:.3g} (gradient "
-                    f"norm {g_norm:.3g})",
+                    f"{_RESOLUTION}: the predicted decrease {predicted:.3g} is below "
+                    f"{floor:.3g} (gradient norm {g_norm:.3g})",
                 )
             stated = _stated_noise(value_noise, x, value)
             if not first_update and predicted <= stated:
@@ -190,16 +205,14 @@ def _bfgs_core(
                 g,
                 iteration,
                 False,
-                "line search could not decrease the objective (stalled with "
+                f"{_NO_DECREASE} the objective (stalled with "
                 f"gradient norm {g_norm:.3g} above the tolerance and predicted "
                 f"decrease {predicted:.3g}; the objective or its gradient may be "
                 "too noisy at this scale)",
             )
         alpha, candidate, candidate_value, new_g = search
-        # The decrease the quadratic model promised for this step, and
-        # whether that model had seen curvature yet (read by the step test).
+        # The decrease that the quadratic model promised for this step.
         predicted = -0.5 * slope
-        modelled = not first_update
         s = tuple(a - b for a, b in zip(candidate, x, strict=True))
         y = tuple(a - b for a, b in zip(new_g, g, strict=True))
         sy = dot(s, y)
@@ -229,10 +242,10 @@ def _bfgs_core(
         if verdict is not None:
             return x, value, g, iteration + 1, *verdict
         if relative_step <= step_tolerance:
-            relative_gradient = _relative_gradient(g, x, value, scales)
-            if relative_gradient > _RELATIVE_GRADIENT_TOLERANCE:
+            relative = relative_gradient(g, x, value, scales)
+            if relative > _RELATIVE_GRADIENT_TOLERANCE:
                 stated = _stated_noise(value_noise, x, value)
-                if modelled and predicted <= stated:
+                if predicted <= stated:
                     return (
                         x,
                         value,
@@ -250,8 +263,8 @@ def _bfgs_core(
                     g,
                     iteration + 1,
                     False,
-                    "relative step tolerance met but the relative gradient is "
-                    f"{relative_gradient:.3g} (above "
+                    f"{_STILL_MOVING} the relative gradient is "
+                    f"{relative:.3g} (above "
                     f"{_RELATIVE_GRADIENT_TOLERANCE:.3g}), so the iterates are "
                     "still moving along a descent direction (the objective may be "
                     "unbounded below or the problem badly scaled; gradient norm "
@@ -288,23 +301,6 @@ def _stated_noise(
     if not (math.isfinite(stated) and stated >= 0.0):
         raise ValueError("objective_noise must be a non-negative finite number")
     return stated
-
-
-@_source("REF-DENNIS-SCHNABEL-1996", where="Section 7.2", relation="background")
-def _relative_gradient(g: Vector, x: Vector, value: float, scales: Vector) -> float:
-    """Return the scale-free relative gradient of Dennis and Schnabel.
-
-    ``max_i |g_i| max(|x_i|, typ_i) / max(|f|, 1)``, with the typical value of
-    ``f`` taken as one.
-
-    References:
-        [REF-DENNIS-SCHNABEL-1996, Section 7.2].
-
-    """
-    return max(
-        abs(gi) * max(abs(xi), scale)
-        for gi, xi, scale in zip(g, x, scales, strict=True)
-    ) / max(abs(value), 1.0)
 
 
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
@@ -634,6 +630,8 @@ def _interpolate(
     return candidate
 
 
+@_equation("EQ-OPT-UNIT-002")
+@_equation("EQ-OPT-UNIT-004")
 @_equation("EQ-OPT-BFGS-001")
 @_equation("EQ-OPT-BFGS-002")
 @_equation("EQ-OPT-BOX-001")
@@ -687,8 +685,10 @@ def minimize_bfgs(
       scaled);
     * a line search that finds no decrease gives ``converged=True`` only
       when the predicted quasi-Newton decrease ``-g'p/2`` is below
-      ``16 eps |f|`` (the decrease cannot be represented); otherwise the run
-      has stalled and ``converged=False``, as for the iteration limit;
+      ``16 eps |f|`` (the decrease cannot be represented) and the relative
+      gradient is small, since a model of a few steps can be wrong by any
+      factor; otherwise the run has stalled and ``converged=False``, as for
+      the iteration limit;
     * an objective so large that the slope ``g'p`` along the search
       direction, or the rounding error ``r`` of a difference gradient, leaves
       the double range gives ``converged=False`` and a message that says
@@ -701,11 +701,11 @@ def minimize_bfgs(
     tolerance with a relative gradient above ``eps^(1/3)``, and a line
     search that finds no decrease): the run is then ``converged=True`` when
     the decrease ``-g'p/2`` predicted by the quasi-Newton model is at most
-    the stated error, and the message gives both numbers. The model must
-    have received at least one curvature update, so an objective that is
-    unbounded below is not accepted. A stated error that is too large
-    accepts points that are not stationary: it is the caller's statement,
-    and it is not checked.
+    the stated error, and the message gives both numbers. At a line search
+    the model must have received at least one curvature update. A run is not
+    accepted if the objective falls visibly farther down its slope
+    [EQ-OPT-UNIT-002]. A stated error that is too large accepts points that
+    are not stationary: it is the caller's statement, and it is not checked.
 
     The first iteration scales the identity inverse Hessian by
     ``s'y / y'y`` before the first update (Nocedal and Wright, eq. 6.20).
@@ -718,10 +718,25 @@ def minimize_bfgs(
     so ``1e-12 f`` and ``f`` stop at the same point; ``value`` and
     ``gradient_norm`` are returned in the unit of ``f``.
 
+    Units of the unknowns. A small gradient norm says little about an unknown of size
+    ``1e9``. A run is therefore not accepted while its relative gradient
+    ``max_i |g_i| max(|x_i|, typ_i) / max(|f|, 1)`` is above
+    ``max(eps^(1/3), 1024 gradient_tolerance)``. An unknown whose slope has not fallen
+    during the run is looked at too: its slope may be small only because the unknown is
+    far larger than its start, and a few values of the objective down this slope show
+    it. The run then goes on with every unknown divided by a power of two near its size,
+    and the tolerance applies to the gradient by these numbers [EQ-OPT-UNIT-002]. The
+    same is tried when no step lowers the objective and an unknown is far from one. The
+    size of each of up to 64 unknowns is the length over which the objective changes by
+    its own size [EQ-OPT-UNIT-004].
+
     With ``bounds`` the problem is solved in the unconstrained coordinates of
     :class:`BoxTransform`; the reported ``gradient_norm`` is then the norm of
     the gradient with respect to those coordinates (it vanishes at a minimum
-    on a bound).
+    on a bound). The map for two bounds is of no use if they are thousands of
+    times farther apart than the unknown is large. A run that ends without
+    convergence for this reason goes on without the far ones of them, and no
+    point beyond them is accepted.
 
     Args:
         function: Smooth scalar objective; ``ValueError`` or a non-finite
@@ -751,7 +766,7 @@ def minimize_bfgs(
 
     Equation:
         [EQ-OPT-BFGS-001], [EQ-OPT-BFGS-002], [EQ-OPT-WOLFE-001],
-        [EQ-OPT-BOX-001], [EQ-OPT-UNIT-001].
+        [EQ-OPT-BOX-001], [EQ-OPT-UNIT-001], [EQ-OPT-UNIT-002].
 
     References:
         [REF-NOCEDAL-WRIGHT-2006, Sections 3.5, 6.1, and 8.1],
@@ -775,12 +790,145 @@ def minimize_bfgs(
         raise TypeError("max_iterations must be an integer")
     size = len(start)
     if typical_scale is None:
-        scales = tuple(abs(v) if v != 0.0 else 1.0 for v in start)
+        scales = usual_sizes(start)
     else:
         scales = _per_coordinate(typical_scale, size, "typical_scale", 1.0)
+    box = None if bounds is None else BoxTransform.from_bounds(bounds, size)
+    if objective_noise is not None and not callable(objective_noise):
+        stated = require_finite_real(objective_noise, name="objective_noise")
+        if stated < 0.0:
+            raise ValueError("objective_noise must be a non-negative finite number")
+    spent = 0
+
+    def attempt(
+        units: VariableUnits, point: Vector
+    ) -> Attempt[OptimizationResult] | None:
+        """Run from a point in given units, with the iterations that are left.
+
+        References:
+            [EQ-OPT-BFGS-001], [EQ-OPT-UNIT-002].
+
+        """
+        nonlocal spent
+        if spent >= max_iterations > 0:
+            return None
+        # Iterates that ran away have shown that no stated error explains their stall.
+        away = any(
+            abs(v) > 1024.0 * max(abs(a), size)
+            for v, a, size in zip(point, start, scales, strict=True)
+        )
+        found = _minimize_in_units(
+            function if sides is box else inside,
+            gradient,
+            point,
+            units,
+            scales=units.typical(scales),
+            box=sides,
+            tolerance=tolerance,
+            step_tolerance=x_tolerance,
+            max_iterations=max_iterations - spent,
+            objective_noise=None if away else objective_noise,
+        )
+        spent += found.result.iterations
+        return found
+
+    def inside(x: Vector) -> float:
+        """Return the objective, which has no value outside the bounds.
+
+        References:
+            [EQ-OPT-BOX-001], [EQ-OPT-UNIT-002].
+
+        """
+        if box is not None:
+            box.to_inner(x)
+        return function(x)
+
+    probe, sides = CountedValue(inside), box
+    found = solve_in_fitting_units(
+        attempt, start, scales, tolerance, _merged, value=probe
+    )
+    again = False
+    for _ in range(4):
+        if box is None or found.converged or spent >= max_iterations:
+            break
+        sizes = felt_sizes(probe, start, found.x, (0.0,) * size) or scales
+        near = box.near_sides(found.x, tuple(map(max, map(abs, found.x), sizes)))
+        if near == sides and (again or near == box):
+            break
+        # Next to the minimum no step can be seen, and a new run needs a longer way.
+        again = near == sides
+        point, sides = start if again else found.x, near
+        found = _merged(
+            found,
+            solve_in_fitting_units(
+                attempt, point, scales, tolerance, _merged, value=probe
+            ),
+        )
+    return replace(found, evaluations=found.evaluations + probe.calls)
+
+
+@_equation("EQ-OPT-UNIT-002")
+def _merged(
+    earlier: OptimizationResult, later: OptimizationResult | None
+) -> OptimizationResult:
+    """Return the later result with the counts of both runs.
+
+    References:
+        [EQ-OPT-UNIT-002]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(
+            earlier,
+            converged=False,
+            message="iteration limit reached before the gradient was small in the "
+            "units of the unknowns",
+        )
+    return replace(
+        later,
+        iterations=earlier.iterations + later.iterations,
+        evaluations=earlier.evaluations + later.evaluations,
+    )
+
+
+@_equation("EQ-OPT-BFGS-001")
+@_equation("EQ-OPT-BFGS-002")
+@_equation("EQ-OPT-BOX-001")
+@_equation("EQ-OPT-UNIT-001")
+@_equation("EQ-OPT-UNIT-002")
+@_source("REF-DENNIS-SCHNABEL-1996", where="Section 7.2", relation="background")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Sections 6.1 and 8.1", relation="background")
+def _minimize_in_units(
+    function: ScalarFunction,
+    gradient: Callable[[Vector], Sequence[float]] | None,
+    start: Vector,
+    units: VariableUnits,
+    *,
+    scales: Vector,
+    box: BoxTransform | None,
+    tolerance: float,
+    step_tolerance: float,
+    max_iterations: int,
+    objective_noise: float | Callable[[Vector, float], float] | None,
+) -> Attempt[OptimizationResult]:
+    """Run BFGS from a point of the caller with the unknowns in given units.
+
+    The arguments are those of :func:`minimize_bfgs`, already validated, and the result
+    is in the units of the caller.
+
+    Equation:
+        [EQ-OPT-BFGS-001], [EQ-OPT-BFGS-002], [EQ-OPT-BOX-001],
+        [EQ-OPT-UNIT-001], [EQ-OPT-UNIT-002].
+
+    References:
+        [REF-NOCEDAL-WRIGHT-2006, Sections 6.1 and 8.1],
+        [REF-DENNIS-SCHNABEL-1996, Section 7.2].
+
+    """
+    size = len(start)
     counter = [0]
     unit = UNIT_ONE
-    transform = None if bounds is None else BoxTransform.from_bounds(bounds, size)
+    transform = None if box is None else box.in_units(units)
 
     def outer_point(z: Vector) -> Vector:
         """Map optimizer coordinates to ``x``.
@@ -789,7 +937,7 @@ def minimize_bfgs(
             [REF-JAMES-ROOS-1975]. No equation is evaluated.
 
         """
-        return z if transform is None else transform.to_outer(z)
+        return units.outer(z if transform is None else transform.to_outer(z))
 
     def objective(z: Vector) -> float:
         """Evaluate and count the objective in optimizer coordinates.
@@ -804,7 +952,7 @@ def minimize_bfgs(
             raise TypeError("objective must return a real number")
         return unit.scaled(float(result))
 
-    inner_scales = scales if transform is None else (1.0,) * size
+    inner_scales = units.inner(scales) if transform is None else (1.0,) * size
 
     def grad(z: Vector) -> Vector:
         """Evaluate and count the gradient in optimizer coordinates.
@@ -819,6 +967,7 @@ def minimize_bfgs(
             values = as_vector(gradient(outer_point(z)), name="gradient")
             if len(values) != size:
                 raise ValueError("gradient length must equal the dimension")
+            values = units.outer(values)
             if transform is not None:
                 values = tuple(
                     v * d for v, d in zip(values, transform.derivative(z), strict=True)
@@ -888,9 +1037,7 @@ def minimize_bfgs(
             )
 
     elif objective_noise is not None:
-        constant = require_finite_real(objective_noise, name="objective_noise")
-        if constant < 0.0:
-            raise ValueError("objective_noise must be a non-negative finite number")
+        constant = float(objective_noise)
 
         def stated_noise(z: Vector, value: float) -> float:
             """Return the caller's constant rounding error.
@@ -902,9 +1049,23 @@ def minimize_bfgs(
             """
             return unit.scaled(constant)
 
-    begin = start if transform is None else transform.to_inner(start)
+    def outer_slopes(z: Vector, slopes: Vector) -> Vector:
+        """Return derivatives by the unknowns of the caller, zero at a bound.
+
+        References:
+            [EQ-OPT-UNIT-002].
+
+        """
+        if transform is not None:
+            rates = zip(slopes, transform.derivative(z), strict=True)
+            slopes = tuple(v / d if d != 0.0 else 0.0 for v, d in rates)
+        return units.inner(slopes)
+
+    begin = units.inner(start)
+    if transform is not None:
+        begin = transform.to_inner(begin)
     if transform is None:
-        step_scales = scales
+        step_scales = inner_scales
     else:
         step_scales = tuple(max(abs(v), 1.0) for v in begin)
     value = objective(begin)
@@ -912,6 +1073,7 @@ def minimize_bfgs(
         raise ValueError("objective is not finite at the starting point")
     g = grad(begin)
     unit = ObjectiveUnit.at_start(value, g, begin)
+    first = RunSlopes(start, value, outer_slopes(begin, g))
     z, value, g, iterations, converged, message = _bfgs_core(
         objective,
         grad,
@@ -920,19 +1082,42 @@ def minimize_bfgs(
         unit.scaled_vector(g),
         gradient_tolerance=tolerance,
         stall_tolerance=unit.stall_tolerance(tolerance),
-        step_tolerance=x_tolerance,
+        step_tolerance=step_tolerance,
         max_iterations=max_iterations,
         scales=step_scales,
         resolution=None if gradient is not None else fd_resolution,
         unseen_descent=None if gradient is not None else fd_unseen_descent,
         value_noise=stated_noise,
     )
-    return OptimizationResult(
-        outer_point(z),
-        unit.physical(value),
-        norm(unit.physical_vector(g)),
-        iterations,
-        counter[0],
+    physical = unit.physical_vector(g)
+    slopes = outer_slopes(z, physical)
+    if transform is None:
+        physical = units.inner(physical)
+    x = outer_point(z)
+    # Next to zero the steps of the differences can be longer than the unknown is large.
+    coarse = gradient is None and any(
+        begun == 0.0 and abs(v) < 100.0 * h
+        for begun, v, h in zip(start, z, difference_steps(z), strict=True)
+    )
+    return Attempt(
+        OptimizationResult(
+            x,
+            unit.physical(value),
+            norm(physical),
+            iterations,
+            counter[0],
+            converged,
+            units.note(unit.note(message)),
+        ),
+        x,
+        # Runs that end by a small step or at a stated error made their own test.
+        relative_gradient(g, z, value, step_scales)
+        if message.startswith(("gradient ", _RESOLUTION)) or message == STALL_NOTE
+        else 0.0,
         converged,
-        unit.note(message),
+        coarse or message.startswith((_NO_DECREASE, _STILL_MOVING, _UNSEEN)),
+        slopes,
+        first=first,
+        value=unit.physical(value),
+        differences=gradient is None,
     )

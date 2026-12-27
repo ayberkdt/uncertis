@@ -978,7 +978,7 @@ comparison.reference_kind  # 'quadrature'
 [round(v, 2) for v in comparison.mean_error_sd]  # [0.03, 0.02]
 [round(v, 2) for v in comparison.laplace_variance_ratio]  # [0.66, 0.78]
 study.latest("sample").result.method  # 'dili'
-{r.stage: r.work for r in study.records}  # {'spectrum': 2, 'map': 83, 'laplace': 21, 'sample': 3801, 'compare': 25920}
+{r.stage: r.work for r in study.records}  # {'spectrum': 2, 'map': 85, 'laplace': 21, 'sample': 3801, 'compare': 25920}
 ```
 
 The report has one section per stage with its settings, its own seed, the

@@ -12204,3 +12204,396 @@ Takashi Tanaka, Peyman Mohajerin Esfahani, and Sanjoy K. Mitter. "LQG Control Wi
 Directed Information: Semidefinite Programming Approach." *IEEE Transactions on Automatic
 Control* 63(1), 37-52, 2018. DOI:
 [10.1109/TAC.2017.2709618](https://doi.org/10.1109/TAC.2017.2709618).
+
+## REF-ARIMOTO-1972
+
+Suguru Arimoto. "An algorithm for computing the capacity of arbitrary discrete
+memoryless channels." *IEEE Transactions on Information Theory* 18(1), 14-20, 1972. DOI:
+[10.1109/TIT.1972.1054753](https://doi.org/10.1109/TIT.1972.1054753).
+
+## REF-BERTSCHINGER-ETAL-2014
+
+Nils Bertschinger, Johannes Rauh, Eckehard Olbrich, Jürgen Jost, and Nihat Ay.
+"Quantifying Unique Information." *Entropy* 16(4), 2161-2183, 2014. DOI:
+[10.3390/e16042161](https://doi.org/10.3390/e16042161).
+
+## REF-BLAHUT-1972
+
+Richard E. Blahut. "Computation of channel capacity and rate-distortion functions."
+*IEEE Transactions on Information Theory* 18(4), 460-473, 1972. DOI:
+[10.1109/TIT.1972.1054855](https://doi.org/10.1109/TIT.1972.1054855).
+
+## REF-BOYD-ETAL-2007
+
+Stephen Boyd, Seung-Jean Kim, Lieven Vandenberghe, and Arash Hassibi. "A tutorial on
+geometric programming." *Optimization and Engineering* 8(1), 67-127, 2007. DOI:
+[10.1007/s11081-007-9001-7](https://doi.org/10.1007/s11081-007-9001-7).
+
+## REF-CHERNOFF-1952
+
+Herman Chernoff. "A Measure of Asymptotic Efficiency for Tests of a Hypothesis Based on
+the sum of Observations." *The Annals of Mathematical Statistics* 23(4), 493-507, 1952.
+DOI: [10.1214/aoms/1177729330](https://doi.org/10.1214/aoms/1177729330).
+
+## REF-CHIANG-BOYD-2004
+
+Mung Chiang and Stephen Boyd. "Geometric Programming Duals of Channel Capacity and Rate
+Distortion." *IEEE Transactions on Information Theory* 50(2), 245-258, 2004. DOI:
+[10.1109/TIT.2003.822581](https://doi.org/10.1109/TIT.2003.822581).
+
+## REF-CSISZAR-1974
+
+Imre Csiszár. "On the computation of rate-distortion functions (Corresp.)." *IEEE
+Transactions on Information Theory* 20(1), 122-124, 1974. DOI:
+[10.1109/TIT.1974.1055146](https://doi.org/10.1109/TIT.1974.1055146).
+
+## REF-CSISZAR-1975
+
+Imre Csiszár. "I-Divergence Geometry of Probability Distributions and Minimization
+Problems." *The Annals of Probability* 3(1), 146-158, 1975. DOI:
+[10.1214/aop/1176996454](https://doi.org/10.1214/aop/1176996454).
+
+## REF-DONOHO-LIU-1991
+
+David L. Donoho and Richard C. Liu. "Geometrizing Rates of Convergence, II." *The Annals
+of Statistics* 19(2), 633-667, 1991. DOI:
+[10.1214/aos/1176348114](https://doi.org/10.1214/aos/1176348114).
+
+## REF-FRENZEL-POMPE-2007
+
+Stefan Frenzel and Bernd Pompe. "Partial Mutual Information for Coupling Analysis of
+Multivariate Time Series." *Physical Review Letters* 99(20), 204101, 2007. DOI:
+[10.1103/PhysRevLett.99.204101](https://doi.org/10.1103/PhysRevLett.99.204101).
+
+## REF-GALLAGER-1965
+
+Robert G. Gallager. "A simple derivation of the coding theorem and some applications."
+*IEEE Transactions on Information Theory* 11(1), 3-18, 1965. DOI:
+[10.1109/TIT.1965.1053730](https://doi.org/10.1109/TIT.1965.1053730).
+
+## REF-GILL-LEVIT-1995
+
+Richard D. Gill and Boris Y. Levit. "Applications of the van Trees Inequality: A
+Bayesian Cramér-Rao Bound." *Bernoulli* 1(1/2), 59-79, 1995. DOI:
+[10.2307/3318681](https://doi.org/10.2307/3318681).
+
+## REF-KONTKANEN-MYLLYMAKI-2007
+
+Petri Kontkanen and Petri Myllymäki. "A linear-time algorithm for computing the
+multinomial stochastic complexity." *Information Processing Letters* 103(6), 227-233,
+2007. DOI: [10.1016/j.ipl.2007.04.003](https://doi.org/10.1016/j.ipl.2007.04.003).
+
+## REF-KONTKANEN-MYLLYMAKI-2007B
+
+Petri Kontkanen and Petri Myllymäki. "MDL Histogram Density Estimation." *Proceedings of
+the Eleventh International Conference on Artificial Intelligence and Statistics*,
+Proceedings of Machine Learning Research 2, 219-226, 2007.
+<https://proceedings.mlr.press/v2/kontkanen07a.html>.
+
+## REF-KONTOYIANNIS-ETAL-2022
+
+Ioannis Kontoyiannis, Lambros Mertzanis, Athina Panotopoulou, Ioannis Papageorgiou, and
+Maria Skoularidou. "Bayesian Context Trees: Modelling and Exact Inference for Discrete
+Time Series." *Journal of the Royal Statistical Society: Series B* 84(4), 1287-1323,
+2022. DOI: [10.1111/rssb.12511](https://doi.org/10.1111/rssb.12511).
+
+## REF-KRICHEVSKY-TROFIMOV-1981
+
+R. Krichevsky and V. Trofimov. "The performance of universal encoding." *IEEE
+Transactions on Information Theory* 27(2), 199-207, 1981. DOI:
+[10.1109/TIT.1981.1056331](https://doi.org/10.1109/TIT.1981.1056331).
+
+## REF-KURKOSKI-YAGI-2014
+
+Brian M. Kurkoski and Hideki Yagi. "Quantization of Binary-Input Discrete Memoryless
+Channels." *IEEE Transactions on Information Theory* 60(8), 4544-4552, 2014. DOI:
+[10.1109/TIT.2014.2327016](https://doi.org/10.1109/TIT.2014.2327016).
+
+## REF-PANINSKI-2003
+
+Liam Paninski. "Estimation of Entropy and Mutual Information." *Neural Computation*
+15(6), 1191-1253, 2003. DOI:
+[10.1162/089976603321780272](https://doi.org/10.1162/089976603321780272).
+
+## REF-POLYANSKIY-POOR-VERDU-2010
+
+Yury Polyanskiy, H. Vincent Poor, and Sergio Verdú. "Channel Coding Rate in the Finite
+Blocklength Regime." *IEEE Transactions on Information Theory* 56(5), 2307-2359, 2010.
+DOI: [10.1109/TIT.2010.2043769](https://doi.org/10.1109/TIT.2010.2043769).
+
+## REF-RISSANEN-1996
+
+Jorma J. Rissanen. "Fisher information and stochastic complexity." *IEEE Transactions on
+Information Theory* 42(1), 40-47, 1996. DOI:
+[10.1109/18.481776](https://doi.org/10.1109/18.481776).
+
+## REF-ROSAS-ETAL-2019
+
+Fernando E. Rosas, Pedro A. M. Mediano, Michael Gastpar, and Henrik J. Jensen.
+"Quantifying high-order interdependencies via multivariate extensions of the mutual
+information." *Physical Review E* 100(3), 032305, 2019. DOI:
+[10.1103/PhysRevE.100.032305](https://doi.org/10.1103/PhysRevE.100.032305).
+
+## REF-RUNGE-2017
+
+Jakob Runge. "Conditional independence testing based on a nearest-neighbor estimator of
+conditional mutual information." arXiv preprint, 2017.
+[arXiv:1709.01447](https://arxiv.org/abs/1709.01447).
+
+## REF-SCHREIBER-2000
+
+Thomas Schreiber. "Measuring Information Transfer." *Physical Review Letters* 85(2),
+461-464, 2000. DOI:
+[10.1103/PhysRevLett.85.461](https://doi.org/10.1103/PhysRevLett.85.461).
+
+## REF-SCHURMANN-2015
+
+Thomas Schürmann. "A Note on Entropy Estimation." *Neural Computation* 27(10),
+2097-2106, 2015. DOI: [10.1162/NECO_a_00775](https://doi.org/10.1162/NECO_a_00775).
+
+## REF-TISHBY-PEREIRA-BIALEK-2000
+
+Naftali Tishby, Fernando C. Pereira, and William Bialek. "The information bottleneck
+method." arXiv preprint, 2000.
+[arXiv:physics/0004057](https://arxiv.org/abs/physics/0004057).
+
+## REF-WATANABE-1960
+
+Satosi Watanabe. "Information Theoretical Analysis of Multivariate Correlation." *IBM
+Journal of Research and Development* 4(1), 66-82, 1960. DOI:
+[10.1147/rd.41.0066](https://doi.org/10.1147/rd.41.0066).
+
+## REF-WILLEMS-SHTARKOV-TJALKENS-1995
+
+Frans M. J. Willems, Yuri M. Shtarkov, and Tjalling J. Tjalkens. "The context-tree
+weighting method: basic properties." *IEEE Transactions on Information Theory* 41(3),
+653-664, 1995. DOI: [10.1109/18.382012](https://doi.org/10.1109/18.382012).
+
+## REF-ZHANG-2012
+
+Zhiyi Zhang. "Entropy Estimation in Turing's Perspective." *Neural Computation* 24(5),
+1368-1389, 2012. DOI: [10.1162/NECO_a_00266](https://doi.org/10.1162/NECO_a_00266).
+
+## REF-KOSTINA-HASSIBI-2019
+
+Victoria Kostina and Babak Hassibi. "Rate-Cost Tradeoffs in Control." *IEEE Transactions
+on Automatic Control* 64(11), 4525-4540, 2019. DOI:
+[10.1109/TAC.2019.2912256](https://doi.org/10.1109/TAC.2019.2912256).
+
+## REF-NAIR-EVANS-2004
+
+Girish N. Nair and Robin J. Evans. "Stabilizability of Stochastic Linear Systems with
+Finite Feedback Data Rates." *SIAM Journal on Control and Optimization* 43(2), 413-436,
+2004. DOI: [10.1137/S0363012902402116](https://doi.org/10.1137/S0363012902402116).
+
+## REF-TATIKONDA-MITTER-2004
+
+Sekhar Tatikonda and Sanjoy Mitter. "Control Under Communication Constraints." *IEEE
+Transactions on Automatic Control* 49(7), 1056-1068, 2004. DOI:
+[10.1109/TAC.2004.831187](https://doi.org/10.1109/TAC.2004.831187).
+
+## REF-AMARI-NAGAOKA-2000
+
+Shun-ichi Amari and Hiroshi Nagaoka. *Methods of Information Geometry*. Translations of
+Mathematical Monographs 191. American Mathematical Society, 2000. DOI:
+[10.1090/mmono/191](https://doi.org/10.1090/mmono/191).
+
+## REF-HOTELLING-1939
+
+Harold Hotelling. "Tubes and Spheres in n-Spaces, and a Class of Statistical Problems."
+*American Journal of Mathematics* 61(2), 440-460, 1939. DOI:
+[10.2307/2371512](https://doi.org/10.2307/2371512).
+
+## REF-JOHANSEN-JOHNSTONE-1990
+
+Søren Johansen and Iain M. Johnstone. "Hotelling's Theorem on the Volume of Tubes: Some
+Illustrations in Simultaneous Inference and Data Analysis." *The Annals of Statistics*
+18(2), 652-684, 1990. DOI:
+[10.1214/aos/1176347620](https://doi.org/10.1214/aos/1176347620).
+
+## REF-MONTGOMERY-1990
+
+Richard Montgomery. "Isoholonomic problems and some applications." *Communications in
+Mathematical Physics* 128(3), 565-592, 1990. DOI:
+[10.1007/BF02096874](https://doi.org/10.1007/BF02096874).
+
+## REF-NAIMAN-1986
+
+Daniel Q. Naiman. "Conservative Confidence Bands in Curvilinear Regression." *The Annals
+of Statistics* 14(3), 896-906, 1986. DOI:
+[10.1214/aos/1176350040](https://doi.org/10.1214/aos/1176350040).
+
+## REF-SUN-LOADER-1994
+
+Jiayang Sun and Clive R. Loader. "Simultaneous Confidence Bands for Linear Regression
+and Smoothing." *The Annals of Statistics* 22(3), 1328-1345, 1994. DOI:
+[10.1214/aos/1176325631](https://doi.org/10.1214/aos/1176325631).
+
+## REF-BATES-WATTS-1980
+
+Douglas M. Bates and Donald G. Watts. "Relative Curvature Measures of Nonlinearity."
+*Journal of the Royal Statistical Society: Series B* 42(1), 1-25, with discussion, 1980.
+DOI:
+[10.1111/j.2517-6161.1980.tb01094.x](https://doi.org/10.1111/j.2517-6161.1980.tb01094.x).
+
+## REF-CALVO-OLLER-1990
+
+Miquel Calvo and Josep M. Oller. "A distance between multivariate normal distributions
+based in an embedding into the siegel group." *Journal of Multivariate Analysis* 35(2),
+223-242, 1990. DOI:
+[10.1016/0047-259X(90)90026-E](https://doi.org/10.1016/0047-259X(90)90026-E).
+
+## REF-EFRON-1975
+
+Bradley Efron. "Defining the Curvature of a Statistical Problem (with Applications to
+Second Order Efficiency)." *The Annals of Statistics* 3(6), 1189-1242, 1975. DOI:
+[10.1214/aos/1176343282](https://doi.org/10.1214/aos/1176343282).
+
+## REF-KOBAYASHI-2023
+
+Shimpei Kobayashi. "Geodesics of multivariate normal distributions and a Toda lattice
+type Lax pair." arXiv preprint, 2023.
+[arXiv:2304.12575](https://arxiv.org/abs/2304.12575).
+
+## REF-TRANSTRUM-QIU-2014
+
+Mark K. Transtrum and Peng Qiu. "Model Reduction by Manifold Boundaries." *Physical
+Review Letters* 113(9), 098701, 2014. DOI:
+[10.1103/PhysRevLett.113.098701](https://doi.org/10.1103/PhysRevLett.113.098701).
+
+## REF-DZIUK-1988
+
+Gerhard Dziuk. "Finite Elements for the Beltrami operator on arbitrary surfaces."
+*Partial Differential Equations and Calculus of Variations*, Lecture Notes in
+Mathematics, 142-155, 1988. DOI:
+[10.1007/BFb0082865](https://doi.org/10.1007/BFb0082865).
+
+## REF-MEYER-ETAL-2003
+
+Mark Meyer, Mathieu Desbrun, Peter Schröder, and Alan H. Barr. "Discrete
+Differential-Geometry Operators for Triangulated 2-Manifolds." *Visualization and
+Mathematics III*, Mathematics and Visualization, 35-57, 2003. DOI:
+[10.1007/978-3-662-05105-4_2](https://doi.org/10.1007/978-3-662-05105-4_2).
+
+## REF-MITCHELL-MOUNT-PAPADIMITRIOU-1987
+
+Joseph S. B. Mitchell, David M. Mount, and Christos H. Papadimitriou. "The Discrete
+Geodesic Problem." *SIAM Journal on Computing* 16(4), 647-668, 1987. DOI:
+[10.1137/0216045](https://doi.org/10.1137/0216045).
+
+## REF-XIN-WANG-2009
+
+Shi-Qing Xin and Guo-Jin Wang. "Improving Chen and Han's algorithm on the discrete
+geodesic problem." *ACM Transactions on Graphics* 28(4), 1-8, 2009. DOI:
+[10.1145/1559755.1559761](https://doi.org/10.1145/1559755.1559761).
+
+## REF-HAIRER-WANNER-1999
+
+Ernst Hairer and Gerhard Wanner. "Stiff differential equations solved by Radau methods."
+*Journal of Computational and Applied Mathematics* 111(1-2), 93-111, 1999. DOI:
+[10.1016/S0377-0427(99)00134-X](https://doi.org/10.1016/S0377-0427(99)00134-X).
+
+## REF-DOWNING-SOCIE-1982
+
+S. D. Downing and D. F. Socie. "Simple rainflow counting algorithms." *International
+Journal of Fatigue* 4(1), 31-40, 1982. DOI:
+[10.1016/0142-1123(82)90018-4](https://doi.org/10.1016/0142-1123(82)90018-4).
+
+## REF-FORMAN-KEARNEY-ENGLE-1967
+
+R. G. Forman, V. E. Kearney, and R. M. Engle. "Numerical Analysis of Crack Propagation
+in Cyclic-Loaded Structures." *Journal of Basic Engineering* 89(3), 459-463, 1967. DOI:
+[10.1115/1.3609637](https://doi.org/10.1115/1.3609637).
+
+## REF-MINER-1945
+
+Milton A. Miner. "Cumulative Damage in Fatigue." *Journal of Applied Mechanics* 12(3),
+A159-A164, 1945. DOI: [10.1115/1.4009458](https://doi.org/10.1115/1.4009458).
+
+## REF-NEWMAN-1984
+
+J. C. Newman. "A crack opening stress equation for fatigue crack growth." *International
+Journal of Fracture* 24(4), R131-R135, 1984. DOI:
+[10.1007/BF00020751](https://doi.org/10.1007/BF00020751).
+
+## REF-PARIS-ERDOGAN-1963
+
+P. Paris and F. Erdogan. "A Critical Analysis of Crack Propagation Laws." *Journal of
+Basic Engineering* 85(4), 528-533, 1963. DOI:
+[10.1115/1.3656900](https://doi.org/10.1115/1.3656900).
+
+## REF-BEUME-NAUJOKS-EMMERICH-2007
+
+Nicola Beume, Boris Naujoks, and Michael Emmerich. "SMS-EMOA: Multiobjective selection
+based on dominated hypervolume." *European Journal of Operational Research* 181(3),
+1653-1669, 2007. DOI:
+[10.1016/j.ejor.2006.08.008](https://doi.org/10.1016/j.ejor.2006.08.008).
+
+## REF-DEB-ETAL-2002
+
+Kalyanmoy Deb, Amrit Pratap, Sameer Agarwal, and T. Meyarivan. "A fast and elitist
+multiobjective genetic algorithm: NSGA-II." *IEEE Transactions on Evolutionary
+Computation* 6(2), 182-197, 2002. DOI:
+[10.1109/4235.996017](https://doi.org/10.1109/4235.996017).
+
+## REF-HANSEN-OSTERMEIER-2001
+
+Nikolaus Hansen and Andreas Ostermeier. "Completely Derandomized Self-Adaptation in
+Evolution Strategies." *Evolutionary Computation* 9(2), 159-195, 2001. DOI:
+[10.1162/106365601750190398](https://doi.org/10.1162/106365601750190398).
+
+## REF-LAND-DOIG-1960
+
+A. H. Land and A. G. Doig. "An Automatic Method of Solving Discrete Programming
+Problems." *Econometrica* 28(3), 497-520, 1960. DOI:
+[10.2307/1910129](https://doi.org/10.2307/1910129).
+
+## REF-DATTA-ETAL-2016
+
+Abhirup Datta, Sudipto Banerjee, Andrew O. Finley, and Alan E. Gelfand. "Hierarchical
+Nearest-Neighbor Gaussian Process Models for Large Geostatistical Datasets." *Journal of
+the American Statistical Association* 111(514), 800-812, 2016. DOI:
+[10.1080/01621459.2015.1044091](https://doi.org/10.1080/01621459.2015.1044091).
+
+## REF-GUINNESS-2018
+
+Joseph Guinness. "Permutation and Grouping Methods for Sharpening Gaussian Process
+Approximations." *Technometrics* 60(4), 415-429, 2018. DOI:
+[10.1080/00401706.2018.1437476](https://doi.org/10.1080/00401706.2018.1437476).
+
+## REF-GUINNESS-2021
+
+Joseph Guinness. "Gaussian process learning via Fisher scoring of Vecchia's
+approximation." *Statistics and Computing* 31, 25, 2021. DOI:
+[10.1007/s11222-021-09999-1](https://doi.org/10.1007/s11222-021-09999-1).
+
+## REF-STEIN-CHI-WELTY-2004
+
+Michael L. Stein, Zhiyi Chi, and Leah J. Welty. "Approximating likelihoods for large
+spatial data sets." *Journal of the Royal Statistical Society: Series B* 66(2), 275-296,
+2004. DOI:
+[10.1046/j.1369-7412.2003.05512.x](https://doi.org/10.1046/j.1369-7412.2003.05512.x).
+
+## REF-VECCHIA-1988
+
+A. V. Vecchia. "Estimation and Model Identification for Continuous Spatial Processes."
+*Journal of the Royal Statistical Society: Series B* 50(2), 297-312, 1988. DOI:
+[10.1111/j.2517-6161.1988.tb01729.x](https://doi.org/10.1111/j.2517-6161.1988.tb01729.x).
+
+## REF-HAWKES-1971
+
+Alan G. Hawkes. "Spectra of some self-exciting and mutually exciting point processes."
+*Biometrika* 58(1), 83-90, 1971. DOI:
+[10.1093/biomet/58.1.83](https://doi.org/10.1093/biomet/58.1.83).
+
+## REF-OGATA-1988
+
+Yosihiko Ogata. "Statistical Models for Earthquake Occurrences and Residual Analysis for
+Point Processes." *Journal of the American Statistical Association* 83(401), 9-27, 1988.
+DOI: [10.1080/01621459.1988.10478560](https://doi.org/10.1080/01621459.1988.10478560).
+
+## REF-MORE-WILD-2011
+
+Jorge J. Moré and Stefan M. Wild. "Estimating Computational Noise." *SIAM Journal on
+Scientific Computing* 33(3), 2011. DOI:
+[10.1137/100786125](https://doi.org/10.1137/100786125).

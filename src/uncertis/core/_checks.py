@@ -6,8 +6,9 @@ import cmath
 import contextlib
 import math
 import random
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from numbers import Real
+from typing import TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -16,6 +17,8 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+
+_T = TypeVar("_T")
 
 
 @_source(
@@ -640,6 +643,38 @@ def seeded_generator(seed: int | None) -> random.Random:
 
     """
     return random.Random(None if seed is None else integer_seed(seed))
+
+
+@_source(
+    "REF-UNCERTIS-VALIDATION",
+    where="docs/references.md#ref-uncertis-validation",
+    relation="background",
+)
+def value_or_none(evaluate: Callable[[], _T], *, first: bool) -> _T | None:
+    """Return a value of a given function, or nothing where it has none.
+
+    ``math.exp(800.0)`` raises an error in place of returning infinity, and
+    ``math.log(-1.0)`` does so as well. At a trial point of a solver this only says
+    that the function has no value there. At the first point the caller is told.
+
+    Args:
+        evaluate: Evaluates the function.
+        first: Whether this is the first point.
+
+    Raises:
+        ValueError: From the function at the first point.
+        ArithmeticError: The same.
+
+    References:
+        Project validation policy [REF-UNCERTIS-VALIDATION].
+
+    """
+    try:
+        return evaluate()
+    except (ValueError, ArithmeticError):
+        if first:
+            raise
+        return None
 
 
 @_source(

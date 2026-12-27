@@ -69,7 +69,10 @@ from uncertis.numerics.linalg import (
     solve_spd,
     transpose,
 )
-from uncertis.numerics.optimize import least_squares
+from uncertis.numerics.optimize import (
+    least_squares,
+    settled_gradient,
+)
 
 Matrix = tuple[tuple[float, ...], ...]
 
@@ -310,8 +313,10 @@ class RegressionModel:
         """
         if self.d_dx is not None:
             return float(self.d_dx(x, beta))
-        h = _FD_STEP * max(1.0, abs(x))
-        return (self.value(x + h, beta) - self.value(x - h, beta)) / (2.0 * h)
+        slope, _ = settled_gradient(
+            lambda v: self.value(v[0], beta), (x,), relative_step=_FD_STEP
+        )
+        return slope[0]
 
     @_equation("EQ-MEAS-CAL-019")
     def gradient_beta(self, x: float, beta: Sequence[float]) -> tuple[float, ...]:
@@ -330,15 +335,9 @@ class RegressionModel:
         """
         if self.d_dbeta is not None:
             return tuple(float(v) for v in self.d_dbeta(x, beta))
-        out = []
-        for k in range(len(beta)):
-            h = _FD_STEP * max(1.0, abs(beta[k]))
-            up = list(beta)
-            dn = list(beta)
-            up[k] += h
-            dn[k] -= h
-            out.append((self.value(x, up) - self.value(x, dn)) / (2.0 * h))
-        return tuple(out)
+        return settled_gradient(
+            lambda v: self.value(x, v), tuple(beta), relative_step=_FD_STEP
+        )[0]
 
 
 @_equation("EQ-MEAS-CAL-019")

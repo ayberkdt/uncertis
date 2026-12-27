@@ -26,7 +26,7 @@ from uncertis.numerics.linalg import (
     sandwich,
     symmetrize,
 )
-from uncertis.numerics.optimize import central_jacobian
+from uncertis.numerics.optimize import settled_jacobian
 
 LogDensityFunction = Callable[[Vector], float]
 VectorMap = Callable[[Vector], Sequence[float]]
@@ -63,7 +63,7 @@ def _jacobian(
         function: Vector map being differentiated.
         jacobian: Optional analytic Jacobian of ``function``.
         point: Evaluation point.
-        relative_step: Central-difference step relative to ``max(1, |x_i|)``.
+        relative_step: First difference step relative to ``max(1, |x_i|)``.
         name: Field name used in error messages.
 
     Returns:
@@ -81,7 +81,7 @@ def _jacobian(
     """
     if jacobian is not None:
         return as_matrix(jacobian(point), name=name), 0
-    matrix, used = central_jacobian(function, point, relative_step=relative_step)
+    matrix, used = settled_jacobian(function, point, relative_step=relative_step)
     return matrix, used
 
 
@@ -98,7 +98,7 @@ class TransformedDensity:
         inverse_map: ``g^-1`` returning a vector of the same dimension as ``y``.
         jacobian_of_inverse: Optional analytic ``d g^-1 / d y``; central
             differences of ``inverse_map`` are used when omitted.
-        relative_step: Central-difference step relative to ``max(1, |y_i|)``.
+        relative_step: First difference step relative to ``max(1, |y_i|)``.
 
     References:
         [REF-CASELLA-BERGER-2002, Sections 2.1, 4.3, and 4.6],
@@ -295,7 +295,7 @@ def transformed_density(
         inverse_map: ``g^-1``, mapping ``y`` back to ``x``.
         jacobian_of_inverse: Optional analytic Jacobian ``d g^-1 / d y``;
             ``None`` selects central differences of ``inverse_map``.
-        relative_step: Central-difference step relative to ``max(1, |y_i|)``.
+        relative_step: First difference step relative to ``max(1, |y_i|)``.
 
     Returns:
         A callable :class:`TransformedDensity` whose call returns

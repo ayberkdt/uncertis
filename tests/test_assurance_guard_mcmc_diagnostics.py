@@ -27,6 +27,7 @@ from __future__ import annotations
 import math
 import random
 import unittest
+from collections.abc import Sequence
 from fractions import Fraction
 
 from uncertis.stats.inference.mcmc.core import (
@@ -706,6 +707,74 @@ class DampedNewtonStep(unittest.TestCase):
         self.assertEqual(evaluations, 41)
 
 
+class ModeOfANarrowValleyTests(unittest.TestCase):
+    """Small slopes by the coordinates do not mean that a mode is near."""
+
+    def test_the_optimizer_stops_before_the_mode(self) -> None:
+        """Newton steps go the last ten thousandths of a standard deviation.
+
+        ``log p = -0.005 (a + b)^2 / 2 - 4 (a + 1.0006 b)^2 / 2`` with ``a = x - 3.1``
+        and ``b = y - 1.5``.
+        """
+
+        def log_density(x: Sequence[float]) -> float:
+            """Return a normal law with a correlation next to -1."""
+            a, b = x[0] - 3.1, x[1] - 1.5
+            one, two = a + b, a + 1.0006 * b
+            return -0.0025 * one * one - 2.0 * two * two
+
+        result = laplace_approximation(
+            log_density, (-1.3, 4.0), gradient="finite-difference"
+        )
+        self.assertTrue(result.converged)
+        for k, mode in enumerate((3.1, 1.5)):
+            deviation = math.sqrt(result.covariance[k][k])
+            self.assertLess(abs(result.mode[k] - mode) / deviation, 1e-6)
+
+    def test_the_volume_of_a_valley_without_formulas_for_derivatives(self) -> None:
+        """``log Z`` of a normal law that is up to ten million times as long as wide."""
+        half = math.sqrt(0.5)
+        for length in (1e2, 1e5, 1e7):
+            with self.subTest(length=length):
+
+                def log_density(x: Sequence[float], s: float = length) -> float:
+                    """Return the law, turned by 45 degrees."""
+                    across, along = half * (x[0] + x[1]), half * (x[0] - x[1]) / s
+                    return -0.5 * (across * across + along * along)
+
+                result = laplace_approximation(
+                    log_density,
+                    (0.4 * length, -0.4 * length),
+                    gradient="finite-difference",
+                )
+                self.assertTrue(result.converged)
+                self.assertAlmostEqual(
+                    result.log_normalizer,
+                    math.log(2.0 * math.pi) + math.log(length),
+                    delta=1e-6,
+                )
+                self.assertAlmostEqual(
+                    result.covariance[0][0] / (0.5 * (1.0 + length**2)), 1.0, delta=1e-6
+                )
+
+    def test_a_mode_behind_the_end_of_the_support(self) -> None:
+        """The mode is ``1e-3`` deviations away, and the support ends before it."""
+        half, deviation = math.sqrt(0.5), 1e6
+        start = (half * 1e3, -half * 1e3)
+
+        def log_density(x: Sequence[float]) -> float:
+            """Return a normal law on a window around the start."""
+            if max(abs(a - b) for a, b in zip(x, start, strict=True)) > 1e-10:
+                return -math.inf
+            along, across = half * (x[0] - x[1]) / deviation, half * (x[0] + x[1])
+            return -1.0 - 0.5 * (along * along + across * across)
+
+        result = laplace_approximation(log_density, start, gradient="auto")
+        self.assertFalse(result.converged)
+        for a, b in zip(result.mode, start, strict=True):
+            self.assertAlmostEqual(a, b, delta=1.01e-10)
+
+
 class NewtonPointOutsideTheSupport(unittest.TestCase):
     """A mode that the Newton steps cannot reach is not given as found."""
 
@@ -732,7 +801,8 @@ class NewtonPointOutsideTheSupport(unittest.TestCase):
             with self.subTest(gradient=option):
                 result = laplace_approximation(log_density, (start,), gradient=option)
                 self.assertFalse(result.converged)
-                self.assertEqual(result.mode, (start,))
+                # The window is all that a run in units of the mode can use.
+                self.assertAlmostEqual(result.mode[0], start, delta=1.01e-6)
                 self.assertAlmostEqual(
                     result.covariance[0][0] / scale**2, 1.0, delta=1e-9
                 )

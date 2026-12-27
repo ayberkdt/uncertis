@@ -18,6 +18,11 @@ Main entry points:
     ``Metric``: lengths, covariant derivative, curvature, gradient, divergence,
         Laplacian and Hodge dual.
     ``GeodesicFlow``: geodesics, exponential map, its inverse and parallel transport.
+    ``Curve``, ``curve_from_curvatures``: curvatures, frames and the way back.
+    ``Submanifold``, ``level_set_shape``: how surfaces of any dimension bend in space.
+    ``GeodesicSpread``: how neighbouring geodesics spread, and conjugate points.
+    ``Connection``, ``holonomy_angles``: other rules for carrying vectors, and what a
+        round trip changes.
 
 Assumptions:
     Functions are smooth near the points where they are evaluated.
@@ -28,7 +33,9 @@ Common pitfalls:
     - Signs of the curvature tensor differ between books. The conventions are stated in
       :mod:`uncertis.numerics.geometry.metrics`.
 
-Guide: docs/foundations/tensor-calculus.md
+Guide: docs/foundations/tensor-calculus.md; for curves and surfaces in space
+docs/foundations/curves-and-surfaces.md (ADR-0678), for round trips
+docs/foundations/round-trips.md (ADR-0679).
 
 References:
     [EQ-GEO-TENSOR-001], [EQ-GEO-FIELD-001], [EQ-GEO-FORM-002],
@@ -45,6 +52,13 @@ from uncertis.numerics.geometry.charts import (
     polar_map,
     spherical_map,
 )
+from uncertis.numerics.geometry.connections import Connection, holonomy_angles
+from uncertis.numerics.geometry.curves import (
+    Curve,
+    CurveFrame,
+    ShapedCurve,
+    curve_from_curvatures,
+)
 from uncertis.numerics.geometry.fields import (
     TensorField,
     lie_bracket,
@@ -59,23 +73,40 @@ from uncertis.numerics.geometry.geodesics import (
     GeodesicFlow,
     GeodesicSegment,
 )
+from uncertis.numerics.geometry.jacobi import ConjugatePoint, GeodesicSpread
 from uncertis.numerics.geometry.metrics import ConnectionCoefficients, Metric
+from uncertis.numerics.geometry.submanifolds import (
+    Shape,
+    Submanifold,
+    level_set_shape,
+)
 from uncertis.numerics.geometry.tensors import Tensor, tensor
 
 __all__ = [
     "Chart",
+    "ConjugatePoint",
+    "Connection",
     "ConnectionCoefficients",
     "CoordinateMap",
+    "Curve",
+    "CurveFrame",
     "DifferentialForm",
     "FormIntegral",
     "Geodesic",
     "GeodesicFlow",
     "GeodesicSegment",
+    "GeodesicSpread",
     "Metric",
+    "Shape",
+    "ShapedCurve",
+    "Submanifold",
     "Tensor",
     "TensorField",
     "cartesian",
+    "curve_from_curvatures",
     "cylindrical_map",
+    "holonomy_angles",
+    "level_set_shape",
     "lie_bracket",
     "lie_derivative",
     "polar_map",

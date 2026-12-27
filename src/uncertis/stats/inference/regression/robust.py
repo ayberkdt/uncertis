@@ -42,6 +42,7 @@ from uncertis.core import coerce_finite_sample
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Matrix, Vector, as_vector, householder_qr, lu_solve
 from uncertis.stats.descriptive import median, median_absolute_deviation
+from uncertis.stats.inference._design_basis import DesignBasis
 from uncertis.stats.inference.regression.linear_models import (
     DesignMatrix,
     RankDeficientDesignError,
@@ -578,9 +579,10 @@ def fit_robust_linear_model(
             "residual scale is zero: more than half of the data are fitted exactly"
         )
     u = [r / s for r in residuals]
+    basis = DesignBasis.of(rows)
     a_matrix = [[0.0] * p for _ in range(p)]
     b_matrix = [[0.0] * p for _ in range(p)]
-    for row, value in zip(rows, u, strict=True):
+    for row, value in zip(basis.rows, u, strict=True):
         slope = _psi_derivative(value, family, c)
         score2 = _psi(value, family, c) ** 2
         for i in range(p):
@@ -608,10 +610,7 @@ def fit_robust_linear_model(
         )
         for i in range(p)
     )
-    covariance = tuple(
-        tuple(0.5 * (covariance[i][j] + covariance[j][i]) for j in range(p))
-        for i in range(p)
-    )
+    covariance = basis.covariance(covariance)
     if any(covariance[j][j] <= 0.0 for j in range(p)):
         raise ValueError("sandwich covariance has a non-positive diagonal")
     errors = tuple(math.sqrt(covariance[j][j]) for j in range(p))

@@ -73,8 +73,9 @@ One iteration at ``(x, lambda, nu)``:
    the units of the problem, optionally the scaled one of
    :mod:`uncertis.numerics.optimize.constrained.nlp`. A small step alone never ends the
    run with success: a zero step with an unmet residual and unchanged multipliers is
-   ``"stagnation"``. A failed line search resets a BFGS matrix to the identity once and
-   then stops with ``"stagnation"``.
+   ``"stagnation"``. A failed line search resets a BFGS matrix once, to a multiple of
+   the identity whose step is no longer than one, and then stops with
+   ``"stagnation"``.
 
 Scope and limits (no claim beyond them): the method is local; a nonconvex
 problem gives a first-order (KKT) point, never a global minimizer, and no
@@ -131,12 +132,24 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import infinity_norm as _norm_inf
+from uncertis.numerics.implicit.scaling import VariableScaling
 from uncertis.numerics.linalg.dense import Matrix, Vector, symmetric_eigen
 from uncertis.numerics.optimize._objective_unit import (
     STALL_NOTE,
     UNIT_ONE,
     ObjectiveUnit,
     objective_size,
+)
+from uncertis.numerics.optimize._variable_unit import RunSlopes
+from uncertis.numerics.optimize.constrained._sizes import (
+    Finished,
+    KnownRun,
+    LastValues,
+    added,
+    judged_end,
+    measured_sizes,
+    residual_in_sizes,
+    scaled_problem,
 )
 from uncertis.numerics.optimize.constrained.interior_point import (
     _active_diagnostics,
@@ -305,8 +318,8 @@ class SQPResult(OptimizationResult):
         bfgs_updates: BFGS updates applied.
         bfgs_damped: Updates that used Powell damping.
         bfgs_skipped: Updates skipped (nonpositive curvature of ``B``).
-        bfgs_resets: Resets of ``B`` to the identity after a failed line
-            search.
+        bfgs_resets: Resets of ``B`` to a multiple of the identity after a
+            failed line search.
         bfgs_guard_resets: Resets of ``B`` to the identity because the updated
             matrix failed the positive-definiteness check.
         qp_regularization_shifts: ``(iteration, tau)`` of every shift that
@@ -850,6 +863,72 @@ def _empty_result(
     )
 
 
+@_equation("EQ-NUM-SCALE-001")
+@_equation("EQ-OPT-UNIT-002")
+def _in_callers_units(
+    problem: NonlinearProblem,
+    sizes: VariableScaling,
+    earlier: SQPResult | None,
+    run: SQPResult,
+) -> SQPResult:
+    """Return a run in ``z = S^-1 x`` in the units of the caller, with all counts.
+
+    A multiplier of a bound on ``z_j`` is ``s_j`` times that of the bound on ``x_j``,
+    and a second derivative by ``z`` carries two factors. The residual is evaluated
+    again for the problem of the caller. The history stays in the units of the run.
+
+    References:
+        [EQ-NUM-SCALE-001], [EQ-OPT-UNIT-002].
+
+    """
+    scales = sizes.scales
+    x = sizes.to_physical(run.x)
+    lower, upper = (
+        tuple(v / s for v, s in zip(given, scales, strict=True))
+        for given in (run.lower_multipliers, run.upper_multipliers)
+    )
+    kkt = residual_in_sizes(
+        problem,
+        sizes,
+        run.objective_scale,
+        x,
+        run.equality_multipliers,
+        run.inequality_multipliers,
+        lower,
+        upper,
+    )
+    converged = run.converged and kkt is not None
+    found = replace(
+        run,
+        x=x,
+        gradient_norm=math.nan if kkt is None else kkt.stationarity_euclidean,
+        converged=converged,
+        status=run.status if converged or not run.converged else "stagnation",
+        message=f"{run.message} [unknowns in units of their size]",
+        lower_multipliers=lower,
+        upper_multipliers=upper,
+        kkt=kkt,
+        last_hessian=tuple(
+            tuple(v / a / b for v, b in zip(row, scales, strict=True))
+            for row, a in zip(run.last_hessian, scales, strict=False)
+        ),
+    )
+    if earlier is None:
+        return found
+    counts = added(earlier.counts, run.counts)
+    return replace(
+        found,
+        iterations=earlier.iterations + run.iterations,
+        evaluations=counts.total,
+        counts=counts,
+        accepted_steps=earlier.accepted_steps + run.accepted_steps,
+        rejected_steps=earlier.rejected_steps + run.rejected_steps,
+        qp_solves=earlier.qp_solves + run.qp_solves,
+        qp_iterations=earlier.qp_iterations + run.qp_iterations,
+    )
+
+
+@_equation("EQ-OPT-UNIT-002")
 @_equation("EQ-OPT-SQP-001")
 @_equation("EQ-OPT-SQP-002")
 @_equation("EQ-OPT-SQP-003")
@@ -888,6 +967,13 @@ def minimize_sqp(  # noqa: C901 - one auditable loop
 
     See the module text for the iteration. The returned multipliers follow
     ``L = f + lambda'c + nu'g`` with ``nu >= 0``, in the units of the problem.
+
+    Units of the unknowns. Where a problem states no ``variable_scale``, a point whose
+    residual is small only because an unknown is far above one is not accepted. The run
+    goes on with every unknown divided by a power of two near its size
+    [EQ-OPT-UNIT-002]. The same is tried once after a stagnation if an unknown is far
+    from one. With ``hessian="bfgs"`` and a start of such sizes this is done at once,
+    since the first matrix of second derivatives is the identity.
 
     Args:
         problem: The problem. ``hessian="exact"`` needs every Hessian callback
@@ -932,6 +1018,126 @@ def minimize_sqp(  # noqa: C901 - one auditable loop
     References:
         [EQ-OPT-SQP-001], [EQ-OPT-SQP-002], [EQ-OPT-SQP-003],
         [REF-NOCEDAL-WRIGHT-2006].
+
+    """
+    if not isinstance(problem, NonlinearProblem):
+        raise TypeError("problem must be a NonlinearProblem")
+
+    def run(
+        case: NonlinearProblem,
+        point: Sequence[float],
+        equality: Sequence[float] | None,
+        inequality: Sequence[float] | None,
+        iterations: int,
+        known: KnownRun | None = None,
+    ) -> SQPResult:
+        """Run once from a point with the options of the caller.
+
+        References:
+            [EQ-OPT-NLP-002]. No equation is evaluated.
+
+        """
+        return _sqp(
+            case,
+            point,
+            equality_multipliers0=equality,
+            inequality_multipliers0=inequality,
+            hessian=hessian,
+            tolerance=tolerance,
+            max_iterations=iterations,
+            kkt_residual=kkt_residual,
+            second_order_correction=second_order_correction,
+            initial_penalty=initial_penalty,
+            elastic_penalty=elastic_penalty,
+            qp_tolerance=qp_tolerance,
+            check_derivatives=check_derivatives,
+            activity_tolerance=activity_tolerance,
+            licq_tolerance=licq_tolerance,
+            known=known,
+        )
+
+    start = tuple(float(v) for v in x0)
+    given = equality_multipliers0, inequality_multipliers0
+    usable = len(start) == problem.dimension and all(map(math.isfinite, start))
+    # The first matrix of second derivatives is the identity, and it only suits unknowns
+    # of ordinary size.
+    known = KnownRun()
+    units = VariableScaling((1.0,) * problem.dimension)
+    begin = measured_sizes(problem, start, start) if usable else None
+    if hessian == "bfgs" and begin is not None:
+        units = begin
+        scaled = scaled_problem(problem, begin)
+        found = run(scaled, begin.to_scaled(start), *given, max_iterations, known)
+        result = _in_callers_units(problem, begin, None, found)
+    else:
+        result = run(problem, x0, *given, max_iterations, known)
+    if not usable or result.status not in ("converged", "stagnation"):
+        return result
+    last = Finished(
+        result.x,
+        result.value,
+        result.converged,
+        result.objective_scale,
+        result.counts,
+        (result.equality_multipliers, result.inequality_multipliers),
+    )
+    end, ends = judged_end(problem, start, last, known, units, tolerance)
+    result = replace(result, counts=end.counts, evaluations=end.counts.total)
+    sizes = end.sizes or VariableScaling((1.0,) * problem.dimension)
+    if ends:
+        return result
+    budget = problem.max_evaluations
+    if budget is not None:
+        budget -= result.counts.total
+    left = max_iterations - result.iterations
+    if left < 1 or (budget is not None and budget < 1):
+        return replace(
+            result,
+            converged=False,
+            status="stagnation",
+            stop_reason="stagnation",
+            message=f"{result.message}; the residual is not small in the units of the "
+            "unknowns",
+        )
+    again = run(
+        replace(scaled_problem(problem, sizes), max_evaluations=budget),
+        sizes.to_scaled(result.x),
+        result.equality_multipliers,
+        result.inequality_multipliers,
+        left,
+    )
+    return _in_callers_units(problem, sizes, result, again)
+
+
+@_equation("EQ-OPT-SQP-001")
+@_equation("EQ-OPT-SQP-002")
+@_equation("EQ-OPT-SQP-003")
+def _sqp(  # noqa: C901 - one auditable loop
+    problem: NonlinearProblem,
+    x0: Sequence[float],
+    *,
+    equality_multipliers0: Sequence[float] | None = None,
+    inequality_multipliers0: Sequence[float] | None = None,
+    hessian: Literal["bfgs", "exact"] = "bfgs",
+    tolerance: float = 1e-8,
+    max_iterations: int = 200,
+    kkt_residual: Literal["unscaled", "scaled"] = "unscaled",
+    second_order_correction: bool = True,
+    initial_penalty: float = 1.0,
+    elastic_penalty: float = 10.0,
+    qp_tolerance: float = 1e-10,
+    check_derivatives: bool = False,
+    activity_tolerance: float = 1e-3,
+    licq_tolerance: float = 1e-3,
+    known: KnownRun | None = None,
+) -> SQPResult:
+    """Run :func:`minimize_sqp` once, in the units of the caller.
+
+    The arguments, the result and the exceptions are those of the public function. The
+    slopes of the run go into ``known``.
+
+    References:
+        [EQ-OPT-NLP-002], [REF-NOCEDAL-WRIGHT-2006].
 
     """
     if hessian not in ("bfgs", "exact"):
@@ -1020,6 +1226,8 @@ def minimize_sqp(  # noqa: C901 - one auditable loop
             kind,
         )
 
+    if known is not None:
+        known.first = RunSlopes(start, state.f, state.grad)
     te, ti = _constraint_scales(problem)
     raw_norms = [
         *(_norm_inf(r) for r in state.jc),
@@ -1476,7 +1684,9 @@ def minimize_sqp(  # noqa: C901 - one auditable loop
                     )
                     break
                 reset_pending = True
-                b_mat = _identity(n)
+                # From far away the step of the identity can be too long by twenty
+                # orders. This one is no longer than one unit.
+                b_mat = _identity(n, max(1.0, *map(abs, state.grad)))
                 first_update = True
                 bfgs_resets += 1
                 continue
@@ -1604,6 +1814,18 @@ def minimize_sqp(  # noqa: C901 - one auditable loop
         reason += "; the last iteration used the elastic subproblem"
     kkt = _kkt_in_callers_unit(kkt, unit)
     lam, nu = unit.physical_vector(lam), unit.physical_vector(nu)
+    if known is not None:
+        known.last = LastValues(
+            state.x,
+            unit.physical(state.f),
+            unit.physical_vector(state.grad),
+            state.c,
+            state.jc,
+            lam,
+            state.g,
+            state.jg,
+            nu,
+        )
     return SQPResult(
         x=state.x,
         value=unit.physical(state.f),

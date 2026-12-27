@@ -75,6 +75,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import positive_real as _positive
 from uncertis.measurement.traceability.oot_covariates_modes import (
+    _coefficient_units,
     _covariance,
     _maximize,
 )
@@ -837,7 +838,10 @@ def fit_shape_covariate_weibull(
         return ell, [g[i] for i in free_idx]
 
     sub0 = [full0[i] for i in free_idx]
-    sub, ell, grad, converged = _maximize(evaluate, sub0)
+    units = (1.0, *_coefficient_units(z), 1.0, *_coefficient_units(w))
+    sub, ell, grad, converged = _maximize(
+        evaluate, sub0, units=[units[i] for i in free_idx]
+    )
     full = expand(sub)
     hess = _shape_hessian(bounds, z, w, full)
     cov_sub = _covariance(tuple(tuple(hess[i][j] for j in free_idx) for i in free_idx))

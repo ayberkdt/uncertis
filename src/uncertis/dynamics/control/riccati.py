@@ -81,9 +81,7 @@ def times(a: Rows, b: Rows) -> Matrix:
 
 
 @_source("REF-DEKKER-1971", where=None, relation="background")
-def rounded_once(
-    factors: Iterable[tuple[float, float]], start: float = 0.0
-) -> float:
+def rounded_once(factors: Iterable[tuple[float, float]], start: float = 0.0) -> float:
     """Return ``start`` plus a sum of products with a single rounding at the end.
 
     The residual of a nearly correct solution is a small difference of large
@@ -216,7 +214,7 @@ class RiccatiSolution:
         closed_loop: ``A - B K``.
         poles: Eigenvalues of the closed loop.
         residual: Largest entry of the residual of the equation, relative to the
-            largest entry of its terms.
+            largest entry of its terms, in units in which all states are comparable.
         iterations: Doubling steps.
 
     References:
@@ -233,20 +231,160 @@ class RiccatiSolution:
 
 
 @_equation("EQ-CTL-LQR-001")
-def _weights(
-    a: Rows, b: Rows, state_cost: Rows, control_cost: Rows, cross: Rows | None
-) -> tuple[Matrix, Matrix, Matrix, Matrix, Matrix, Matrix]:
-    """Return checked data after the cross term has been removed.
+@_equation("EQ-LINALG-FACT-003")
+def _require_semidefinite(weight: Matrix, sizes: Sequence[float], name: str) -> None:
+    """Refuse a weight with a negative eigenvalue in units of its diagonal.
 
-    Returns:
-        ``A - B R^(-1) S'``, ``B``, ``Q - S R^(-1) S'``, ``R``, ``R^(-1) S'`` and
-        ``B R^(-1) B'``.
+    Args:
+        weight: A symmetric matrix.
+        sizes: Sizes of the terms of its diagonal entries.
+        name: Name for the message.
+
+    Raises:
+        ValueError: If the matrix has a negative eigenvalue.
+
+    References:
+        [EQ-CTL-LQR-001], [EQ-LINALG-FACT-003]. In the units of the diagonal a negative
+        entry stands out, however small its numbers are.
+
+    """
+    n = len(weight)
+    roots = [math.sqrt(size) or 1.0 for size in sizes]
+    scaled = tuple(
+        tuple(v / a / b for v, b in zip(row, roots, strict=True))
+        for row, a in zip(weight, roots, strict=True)
+    )
+    empty = [i for i in range(n) if sizes[i] == 0.0]
+    if any(v != 0.0 for i in empty for v in weight[i]) or (
+        min(symmetric_eigen(even(scaled))[0]) < -1e-12 * n
+    ):
+        # A weight of lower rank, C'C in floating point, has eigenvalues near -1e-16.
+        raise ValueError(f"{name} must be positive semidefinite")
+
+
+@_equation("EQ-CTL-LQR-001")
+@_source("REF-LAUB-1979", where=None, relation="background")
+def _state_units(a: Matrix, g: Matrix, q: Matrix) -> list[int]:
+    """Return exponents ``u`` so that the states ``x_i = 2^u_i z_i`` have good units.
+
+    Each state in turn gets the unit in which the largest entry that grows with it and
+    the largest one that falls are equal. States that are fine keep their unit.
+
+    References:
+        [EQ-CTL-LQR-001], [REF-LAUB-1979]. The matrix of the regulator, made of ``A``,
+        ``B R^(-1) B'`` and ``Q``, is balanced.
+
+    """
+    n = len(a)
+    tables = [
+        [[math.log2(abs(v)) if v else -math.inf for v in row] for row in m]
+        for m in (a, g, q)
+    ]
+    units = [0] * n
+    for _ in range(50):
+        moved = False
+        for i in range(n):
+            (la, lg, lq), u = tables, units
+            others = [j for j in range(n) if j != i]
+            # Entries that grow like the unit or its square, and those that fall.
+            up = [max((la[j][i] + u[i] - u[j] for j in others), default=-math.inf)]
+            up[0] = max(up[0], *(lq[i][j] + u[i] + u[j] for j in others), -math.inf)
+            up.append(lq[i][i] + 2 * u[i])
+            down = [max((la[i][j] + u[j] - u[i] for j in others), default=-math.inf)]
+            down[0] = max(down[0], *(lg[i][j] - u[i] - u[j] for j in others), -math.inf)
+            down.append(lg[i][i] - 2 * u[i])
+            if max(up) == -math.inf or max(down) == -math.inf:
+                continue
+            best = max(
+                min((d - c) / (x + y) for x, c in enumerate(up, 1) if c > -math.inf)
+                for y, d in enumerate(down, 1)
+                if d > -math.inf
+            )
+            if abs(best) >= 2.0:
+                units[i] += round(best)
+                moved = True
+        if not moved:
+            break
+    return units
+
+
+@dataclass(frozen=True, slots=True)
+class _Regulator:
+    """The data of a regulator in units in which its numbers are comparable.
+
+    Attributes:
+        a: ``A`` after the cross term has been removed.
+        b: ``B``.
+        q: Weight of the states without the cross term.
+        r: Weight of the controls.
+        shift: Gain that removes the cross term.
+        g: ``B R^(-1) B'``.
+        states: Exponents of the units of the states.
+        controls: Exponents of the units of the controls.
+
+    References:
+        [EQ-CTL-LQR-001]. The units are powers of two, so nothing is rounded.
+
+    """
+
+    a: Matrix
+    b: Matrix
+    q: Matrix
+    r: Matrix
+    shift: Matrix
+    g: Matrix
+    states: Sequence[int]
+    controls: Sequence[int]
+
+    @_equation("EQ-CTL-LQR-001")
+    def solution(
+        self, cost: Matrix, gain: Matrix, closed: Matrix, residual: float, steps: int
+    ) -> RiccatiSolution:
+        """Return a solution in the units of the user.
+
+        References:
+            [EQ-CTL-LQR-001].
+
+        """
+        states, controls = self.states, self.controls
+        inverse = [-u for u in states]
+        return RiccatiSolution(
+            cost=_in_units(cost, inverse, inverse),
+            gain=_in_units(plus(gain, self.shift), controls, inverse),
+            closed_loop=_in_units(closed, states, inverse),
+            poles=tuple(eigen_nonsymmetric(closed)[0]),
+            residual=residual,
+            iterations=steps,
+        )
+
+
+@_equation("EQ-CTL-LQR-001")
+def _in_units(a: Rows, rows: Sequence[int], columns: Sequence[int]) -> Matrix:
+    """Return ``2^r_i a_ij 2^c_j``.
+
+    References:
+        [EQ-CTL-LQR-001].
+
+    """
+    return tuple(
+        tuple(math.ldexp(v, r + c) for v, c in zip(row, columns, strict=True))
+        for row, r in zip(a, rows, strict=True)
+    )
+
+
+@_equation("EQ-CTL-LQR-001")
+@_equation("EQ-LINALG-FACT-003")
+def _regulator(
+    a: Rows, b: Rows, state_cost: Rows, control_cost: Rows, cross: Rows | None
+) -> _Regulator:
+    """Return checked data in good units after the cross term has been removed.
 
     Raises:
         ValueError: If shapes do not fit or a weight is not definite.
 
     References:
-        [EQ-CTL-LQR-001]. The control is shifted by ``-R^(-1) S' x``.
+        [EQ-CTL-LQR-001], [EQ-LINALG-FACT-003]. The control is shifted by
+        ``-R^(-1) S' x``.
 
     """
     a = as_matrix(a, name="A", square=True)
@@ -257,23 +395,46 @@ def _weights(
     if len(b) != n or len(q) != n or len(r) != m:
         raise ValueError("the shapes of A, B and the weights do not fit")
     for name, weight in (("state_cost", q), ("control_cost", r)):
-        if largest(plus(weight, transposed(weight), -1.0)) > 1e-12 * largest(weight):
-            raise ValueError(f"{name} must be symmetric")
+        roots = [math.sqrt(abs(row[i])) for i, row in enumerate(weight)]
+        for i, row in enumerate(weight):
+            for j in range(i):
+                if abs(row[j] - weight[j][i]) > 1e-9 * roots[i] * roots[j]:
+                    raise ValueError(f"{name} must be symmetric")
+    diagonal = [r[i][i] for i in range(m)]
+    if min(diagonal) <= 0.0:
+        raise ValueError("control_cost must be positive definite")
+    controls = [-round(0.5 * math.log2(v)) for v in diagonal]
+    same = [0] * n
+    b, r = _in_units(b, same, controls), _in_units(r, controls, controls)
     factor = cholesky_semidefinite(r)
     if min(factor[i][i] for i in range(m)) <= 1e-12 * math.sqrt(largest(r)):
         raise ValueError("control_cost must be positive definite")
     shift: Matrix = tuple((0.0,) * n for _ in range(m))
+    sizes = [abs(q[i][i]) for i in range(n)]
     if cross is not None:
         s = as_matrix(cross, name="cross_cost")
         if len(s) != n or len(s[0]) != m:
             raise ValueError("cross_cost needs one row per state")
+        s = _in_units(s, same, controls)
         shift = divided(r, transposed(s))
         a = plus(a, times(b, shift), -1.0)
-        q = even(plus(q, times(s, shift), -1.0))
-    # A weight of lower rank, C'C in floating point, has eigenvalues near -1e-16.
-    if min(symmetric_eigen(even(q))[0]) < -1e-12 * n * largest(q):
-        raise ValueError("the weights must be positive semidefinite")
-    return a, b, q, r, shift, even(times(b, divided(r, transposed(b))))
+        less = times(s, shift)
+        q = even(plus(q, less, -1.0))
+        sizes = [v + abs(less[i][i]) for i, v in enumerate(sizes)]
+    _require_semidefinite(q, sizes, "state_cost" if cross is None else "the weights")
+    g = even(times(b, divided(r, transposed(b))))
+    states = _state_units(a, g, q)
+    back = [-u for u in states]
+    return _Regulator(
+        _in_units(a, back, states),
+        _in_units(b, back, [0] * m),
+        _in_units(q, states, states),
+        r,
+        _in_units(shift, [0] * m, states),
+        _in_units(g, back, back),
+        states,
+        controls,
+    )
 
 
 @_equation("EQ-CTL-LQR-001")
@@ -382,9 +543,8 @@ def solve_discrete_riccati(
         [EQ-CTL-LQR-001], [REF-LAUB-1979], [REF-CHU-FAN-LIN-2005].
 
     """
-    a, b, q, r, shift, g = _weights(
-        transition, control, state_cost, control_cost, cross_cost
-    )
+    data = _regulator(transition, control, state_cost, control_cost, cross_cost)
+    a, b, q, r, g = data.a, data.b, data.q, data.r, data.g
     p, steps = _double(a, g, q, 60)
     turned = transposed(b)
 
@@ -416,14 +576,8 @@ def solve_discrete_riccati(
             break
         p = better
         gain, closed, residual = trial
-    return RiccatiSolution(
-        cost=p,
-        gain=plus(gain, shift),
-        closed_loop=closed,
-        poles=tuple(eigen_nonsymmetric(closed)[0]),
-        residual=largest(residual) / max(largest(p), largest(q)),
-        iterations=steps,
-    )
+    error = largest(residual) / max(largest(p), largest(q))
+    return data.solution(p, gain, closed, error, steps)
 
 
 @_equation("EQ-CTL-LQR-002")
@@ -463,9 +617,8 @@ def solve_continuous_riccati(
         [EQ-CTL-LQR-002], [REF-LAUB-1979], [REF-CHU-FAN-LIN-2005].
 
     """
-    a, b, q, r, shift, g = _weights(
-        drift, control, state_cost, control_cost, cross_cost
-    )
+    data = _regulator(drift, control, state_cost, control_cost, cross_cost)
+    a, b, q, r, g = data.a, data.b, data.q, data.r, data.g
     n = len(a)
     unit = shifted(tuple((0.0,) * n for _ in range(n)), 1.0)
     # The shift has the size of the closed-loop rates and exceeds those of A.
@@ -539,11 +692,4 @@ def solve_continuous_riccati(
             break
         p = better
         gain, closed, residual, size = trial
-    return RiccatiSolution(
-        cost=p,
-        gain=plus(gain, shift),
-        closed_loop=closed,
-        poles=tuple(eigen_nonsymmetric(closed)[0]),
-        residual=largest(residual) / size,
-        iterations=steps,
-    )
+    return data.solution(p, gain, closed, largest(residual) / size, steps)

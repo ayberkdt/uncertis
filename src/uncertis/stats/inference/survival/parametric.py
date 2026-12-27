@@ -25,8 +25,9 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Matrix, Vector, inverse_spd, solve_spd, symmetrize
-from uncertis.numerics.optimize import central_jacobian, minimize_bfgs
+from uncertis.numerics.optimize import minimize_bfgs, settled_jacobian
 from uncertis.stats.distributions import Exponential, LogNormal, Weibull
+from uncertis.stats.inference._design_basis import DesignBasis
 from uncertis.stats.inference.survival.data import (
     SurvivalData,
     covariate_rows,
@@ -431,7 +432,9 @@ def fit_parametric_survival(
         names = tuple(covariate_names)
         if len(names) != width:
             raise ValueError("covariate_names must match the covariate count")
-    design = tuple((1.0, *row) for row in rows)
+    part = DesignBasis.of(tuple((1.0, *row) for row in rows))
+    basis = DesignBasis.joined([part], int(family != "exponential"))
+    design = part.rows
     log_times = tuple(math.log(t) for t in data.times)
     events = data.events
 
@@ -457,14 +460,14 @@ def fit_parametric_survival(
     result = minimize_bfgs(
         objective, start, gradient=gradient, gradient_tolerance=1e-10
     )
-    estimates = result.x
+    estimates = basis.outer(result.x)
     size = len(estimates)
     covariance: Matrix | None
     try:
-        jacobian, _ = central_jacobian(gradient, estimates, relative_step=1e-5)
+        jacobian, _ = settled_jacobian(gradient, result.x, relative_step=1e-5)
         inverse = inverse_spd(symmetrize(jacobian, relative_tolerance=1e-5))
-        covariance = inverse
-        errors = tuple(math.sqrt(max(inverse[i][i], 0.0)) for i in range(size))
+        covariance = basis.covariance(inverse)
+        errors = tuple(math.sqrt(max(covariance[i][i], 0.0)) for i in range(size))
     except ValueError:
         covariance = None
         errors = (math.nan,) * size

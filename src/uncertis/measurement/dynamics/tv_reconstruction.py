@@ -427,7 +427,7 @@ def tv_certificate(
         impulse_response: Causal impulse response defining ``H``.
         operator: A matrix ``H``; with neither argument ``H = I``.
         zero_tolerance: A difference of at most this size counts as zero;
-            default ``1e-9 max(1, max |x|)``.
+            default ``1e-9 max |x|``.
 
     Returns:
         A :class:`TvCertificate`.
@@ -453,7 +453,7 @@ def tv_certificate(
         raise ValueError("y must have one entry per row of the operator")
     fitted = _apply(h, xs)
     g = _hty(h, [a - b for a, b in zip(ys, fitted, strict=True)])
-    scale = max(1.0, max(abs(v) for v in xs))
+    scale = max(abs(v) for v in xs) or 1.0
     tol = _ZERO_TOLERANCE * scale if zero_tolerance is None else zero_tolerance
     dual: list[float] = []
     running = 0.0
@@ -674,6 +674,9 @@ def tv_reconstruction(
     z = [0.0] * (n - 1)
     u = [0.0] * (n - 1)
     x = [0.0] * n
+    # Sizes of a signal and of a multiplier that the data can have made.
+    usual_p = max(abs(v) for v in ys) / size or 1.0
+    usual_d = max(abs(v) for v in hty) or 1.0
     r_norm = s_norm = math.inf
     iterations = 0
     while iterations < max_iter:
@@ -693,8 +696,8 @@ def tv_reconstruction(
         s_norm = max(abs(v) for v in s_vec)
         z = z_new
         iterations += 1
-        scale_p = max(1.0, max(abs(v) for v in dx), max(abs(v) for v in z))
-        scale_d = max(1.0, rho * max(abs(v) for v in _difference_adjoint(u)))
+        scale_p = max(usual_p, max(abs(v) for v in dx), max(abs(v) for v in z))
+        scale_d = max(usual_d, rho * max(abs(v) for v in _difference_adjoint(u)))
         if r_norm <= tolerance * scale_p and s_norm <= tolerance * scale_d:
             break
     else:

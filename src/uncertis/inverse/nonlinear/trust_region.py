@@ -47,13 +47,17 @@ Assumptions:
 Common pitfalls:
     - ``reference`` defaults to zero (not the start), as in
       :func:`uncertis.inverse.nonlinear.gauss_newton.gauss_newton_krylov`.
+    - A trial point where the forward map is not finite, or raises ``ValueError``
+      or an arithmetic error, is a rejected step. At the start it is an error.
     - ``converged`` is ``True`` only for the stop reason ``"gradient"`` (and
       ``"discrepancy"`` when ``discrepancy_level`` is given).
     - The gradient test is relative to the initial gradient norm; with a
       large final objective it may be unreachable, and the run then ends with
-      ``"radius_collapse"``, reported as not converged.
-    - The default trust radii are in parameter units: scale ``initial_radius``
-      and ``max_radius`` to the problem.
+      ``"radius_collapse"``, reported as not converged. From a start far away it
+      is met too early. The gradient relative to the data [EQ-INV-UNIT-001] has to
+      be small as well.
+    - Trust radii are in parameter units. The default ones follow the size of the
+      largest parameter only when that is above 1024 at the start.
 
 Experimental (added in 0.28).
 
@@ -74,6 +78,13 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
+from uncertis.core._checks import value_or_none
+from uncertis.inverse.nonlinear._fitting_units import (
+    Measure,
+    measured_sizes,
+    sizes_in_doubt,
+    typical_objective,
+)
 from uncertis.inverse.nonlinear.gauss_newton import DifferentiableForward
 from uncertis.numerics.linalg import (
     IdentityOperator,
@@ -84,8 +95,20 @@ from uncertis.numerics.linalg import (
     norm,
     require_operator,
 )
+from uncertis.numerics.optimize import (
+    settled_directional_derivative,
+)
+from uncertis.numerics.optimize._variable_unit import (
+    Attempt,
+    RunSlopes,
+    VariableUnits,
+    solve_in_fitting_units,
+    usual_sizes,
+)
 from uncertis.numerics.optimize.unconstrained.trust_region import (
     TrustRegionIteration,
+    TrustRegionResult,
+    merge_runs,
     trust_region_newton_cg,
 )
 
@@ -246,6 +269,7 @@ def _raw_vector(values: Sequence[float], size: int, name: str) -> Vector:
     return out
 
 
+@_equation("EQ-OPT-FD-006")
 @_equation("EQ-INV-NLX-007")
 @_equation("EQ-INV-NTR-001")
 @_equation("EQ-INV-NTR-002")
@@ -281,8 +305,8 @@ def newton_trust_region_inversion(
     hvp_callback: HvpCallback | None = None,
     hvp: Literal["callback", "central_difference_of_gradient"] | None = None,
     hvp_step: float | None = None,
-    initial_radius: float = 1.0,
-    max_radius: float = 1e3,
+    initial_radius: float | None = None,
+    max_radius: float | None = None,
     eta: float = 0.1,
     max_iterations: int = 100,
     gradient_tolerance: float = 1e-8,
@@ -314,9 +338,9 @@ def newton_trust_region_inversion(
       weighted_residual)`` returning that sum for ``weighted_residual =
       W'W r`` (length ``m``), or ``hvp="central_difference_of_gradient"``,
       which differentiates the gradient of ``Phi`` along ``v`` by central
-      differences with step ``e = hvp_step (1 + ||x||) / ||v||`` (default
-      ``hvp_step = eps^(1/3)``) at two gradient evaluations per action
-      [EQ-INV-NTR-004]. A missing source raises ``ValueError``. At a
+      differences with the first step ``e = hvp_step ||x|| / ||v||`` (default
+      ``hvp_step = eps^(1/3)``) at four gradient evaluations per action or more
+      [EQ-INV-NTR-004], [EQ-OPT-FD-006]. A missing source raises ``ValueError``. At a
       residual ``r = 0`` the two Hessians coincide.
 
     Args:
@@ -333,7 +357,8 @@ def newton_trust_region_inversion(
         hvp: ``None``/``"callback"`` or ``"central_difference_of_gradient"``.
         hvp_step: Relative step of the central-difference Hessian action
             (``> 0``); only with ``hvp="central_difference_of_gradient"``.
-        initial_radius: ``Delta_0 > 0`` (parameter units).
+        initial_radius: ``Delta_0 > 0`` (parameter units), see ``radius`` of
+            :func:`uncertis.numerics.optimize.trust_region_newton_cg` for the default.
         max_radius: Largest radius ``>= initial_radius``.
         eta: Acceptance threshold in ``[0, 1/4)``.
         max_iterations: Cap on attempts (``>= 1``).
@@ -462,7 +487,9 @@ def newton_trust_region_inversion(
         if hit is not None:
             return hit
         calls[0] += 1
-        value = _raw_vector(model.value(x), m, "value(x)")
+        found = value_or_none(lambda: model.value(x), first=calls[0] == 1)
+        lost = (math.nan,) * m
+        value = _raw_vector(lost if found is None else found, m, "value(x)")
         r = tuple(a - b for a, b in zip(value, y, strict=True))
         finite = all(math.isfinite(v) for v in r)
         wr = whiten_transpose(whiten(r)) if finite else r
@@ -587,10 +614,17 @@ def newton_trust_region_inversion(
         vnorm = norm(v)
         if vnorm == 0.0:
             return (0.0,) * n
-        eps = fd_step * (1.0 + norm(x)) / vnorm
-        plus = gradient(tuple(a + eps * b for a, b in zip(x, v, strict=True)))
-        minus = gradient(tuple(a - eps * b for a, b in zip(x, v, strict=True)))
-        return tuple((p - q) / (2.0 * eps) for p, q in zip(plus, minus, strict=True))
+        return settled_directional_derivative(gradient, x, v, relative_step=fd_step)[0]
+
+    def change(x: Vector, v: Vector) -> float:
+        """Return ``||[W J; lambda L] v||``, the square root of ``v'H v``.
+
+        References:
+            [EQ-INV-UNIT-002].
+
+        """
+        curvature = dot(gauss_newton_action(x, v), v)
+        return math.sqrt(curvature) if 0.0 < curvature < math.inf else 0.0
 
     if mode == "none":
         action: Callable[[Vector, Vector], Vector] = gauss_newton_action
@@ -601,20 +635,74 @@ def newton_trust_region_inversion(
 
     if not state(x0)[2]:
         raise ValueError("forward map is not finite at the initial point")
-    core = trust_region_newton_cg(
-        objective,
-        stopping_gradient,
-        action,
-        x0,
-        radius=initial_radius,
-        max_radius=max_radius,
-        eta=eta,
-        gradient_tolerance=gradient_tolerance,
-        max_iterations=max_iterations,
-        inner_tolerance=inner_tolerance,
-        forcing=forcing,
-        inner_max_iterations=inner_max_iterations,
-        minimum_radius=minimum_radius,
+    spent = 0
+    half, at_start = 0.5 * norm(whiten(y)) ** 2, objective(x0)
+
+    def attempt(
+        units: VariableUnits, point: Vector
+    ) -> Attempt[TrustRegionResult] | None:
+        """Run from a point, and measure the sizes that the start says nothing about.
+
+        References:
+            [EQ-INV-UNIT-002], [EQ-OPT-UNIT-002].
+
+        """
+        nonlocal spent
+        if spent and spent >= max_iterations:
+            return None
+        slopes: list[Vector] = []
+
+        def remembered(z: Vector) -> Vector:
+            """Return the gradient, and keep the first and the last one.
+
+            References:
+                [EQ-INV-UNIT-002].
+
+            """
+            slopes[1:] = [stopping_gradient(z)]
+            return slopes[-1]
+
+        begun = objective(point)
+
+        found = trust_region_newton_cg(
+            objective,
+            remembered,
+            action,
+            point,
+            radius=initial_radius,
+            max_radius=max_radius,
+            eta=eta,
+            gradient_tolerance=gradient_tolerance,
+            max_iterations=max_iterations - spent if spent else max_iterations,
+            inner_tolerance=inner_tolerance,
+            forcing=forcing,
+            inner_max_iterations=inner_max_iterations,
+            minimum_radius=minimum_radius,
+            typical_scale=None if units.plain else units.outer((1.0,) * n),
+        )
+        spent += found.attempts
+        relative, sizes = 0.0, usual_sizes(x0)
+        x, collapsed = found.x, found.stop_reason == "radius_collapse"
+        known = tuple(map(abs, x0))
+        first = RunSlopes(point, begun, slopes[0])
+        last = RunSlopes(x, found.value, slopes[-1])
+        judged = found.stop_reason == "gradient" and x != flag[1]
+        if collapsed or judged:
+            g, e = slopes[-1] if judged else gradient(x), whiten(state(x)[0])
+            if judged and sizes_in_doubt(known, first, last):
+                data = max(norm(whiten(y)), norm(e))
+                sizes = measured_sizes(known, first, last, data, lambda v: change(x, v))
+            energy = typical_objective(half, lambda: at_start)
+            own = VariableUnits.of(tuple(map(max, map(abs, x), sizes)))
+            relative = Measure(own, energy).relative(g, x, found.value, sizes)
+            slope = norm(Measure(own, energy).confirming().gradient(g))
+            if collapsed and slope <= gradient_tolerance:
+                found = replace(found, converged=True, stop_reason="gradient")
+        stalled = found.stop_reason == "radius_collapse"
+        return Attempt(found, x, relative, found.converged, stalled, sizes=sizes)
+
+    core = solve_in_fitting_units(
+        attempt, x0, usual_sizes(x0), gradient_tolerance, merge_runs
     )
     objective_value, misfit, pen = parts(core.x)
     reason = core.stop_reason

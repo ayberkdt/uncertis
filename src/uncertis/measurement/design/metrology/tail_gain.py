@@ -99,6 +99,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     inverse_spd,
 )
+from uncertis.numerics.optimize import settled_gradient
 
 __all__ = [
     "NonlinearExchangeResult",
@@ -118,7 +119,6 @@ __all__ = [
 _MAX_ENUMERATION = 200_000
 _PANELS = 2000
 _WINDOW = 10.0
-_STEP = 1.0 / 64.0
 _LOG_2PI = math.log(2.0 * math.pi)
 
 Target = Callable[[Vector], float]
@@ -597,8 +597,8 @@ class NonlinearForwardProblem:
 
     The reading at a point ``x`` is ``eta(x, theta) + e`` with ``e ~ N(0,
     s(x))``. The gradient of ``eta`` in ``theta`` is the analytic ``gradient``
-    when given and otherwise the five-point central difference with the step
-    ``max(1, |theta_k|) / 64``.
+    when given and otherwise a central difference whose steps fit to the response
+    [EQ-OPT-FD-006].
 
     Args:
         candidates: Finite design space (numbers or sequences, distinct).
@@ -685,9 +685,7 @@ class NonlinearForwardProblem:
             ValueError: If the gradient has the wrong length or is not finite.
 
         References:
-            [EQ-MEAS-DES-123]. Evaluates the five-point stencil
-            ``[f(x - 2s) - 8 f(x - s) + 8 f(x + s) - f(x + 2s)] / (12 s)``
-            when no analytic gradient is given.
+            [EQ-MEAS-DES-123], and [EQ-OPT-FD-006] when no analytic gradient is given.
 
         """
         if self.gradient is not None:
@@ -695,27 +693,12 @@ class NonlinearForwardProblem:
             if len(grad) != len(theta):
                 raise ValueError("the gradient must match the parameter length")
             return grad
-        out = []
-        for k in range(len(theta)):
-            step = _STEP * max(1.0, abs(theta[k]))
-
-            def at(shift: float, k: int = k) -> float:
-                """Return the response with ``theta_k`` moved by a shift.
-
-                References:
-                    [EQ-MEAS-DES-123]. No equation is evaluated.
-
-                """
-                moved = tuple(
-                    v + (shift if i == k else 0.0) for i, v in enumerate(theta)
-                )
-                return require_finite_real(self.response(point, moved), name="response")
-
-            out.append(
-                (at(-2.0 * step) - 8.0 * at(-step) + 8.0 * at(step) - at(2.0 * step))
-                / (12.0 * step)
-            )
-        return tuple(out)
+        return settled_gradient(
+            lambda moved: require_finite_real(
+                self.response(point, moved), name="response"
+            ),
+            theta,
+        )[0]
 
 
 @dataclass(frozen=True)

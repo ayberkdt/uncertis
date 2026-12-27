@@ -340,7 +340,7 @@ class FunctionalCalibrationPosterior:
             step = x - fx / dfx
             if not lo < step < hi:
                 step = 0.5 * (lo + hi)
-            if abs(step - x) <= 1e-15 * max(1.0, abs(x)):
+            if abs(step - x) <= 1e-15 * max(abs(step), abs(x)):
                 x = step
                 break
             x = step

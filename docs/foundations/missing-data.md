@@ -123,7 +123,8 @@ Evidence:
 The covariance of `mu_hat` is the `mu` block of the inverse observed
 information. That information matrix is the negative Hessian of
 [EQ-MISS-001] in all parameters `(mu, vech Sigma)`. It is computed by central
-differences in standardized coordinates, so one step size fits every scale.
+differences in coordinates of the fitted covariance, so one step size fits every
+scale, and strongly correlated variables do no harm.
 
 The full inverse keeps the `mu`-`Sigma` cross information. That term is
 non-zero under MAR. Inverting only the `mu` block of the expected information

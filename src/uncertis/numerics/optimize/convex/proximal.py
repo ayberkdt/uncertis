@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -59,6 +59,15 @@ from uncertis.numerics.linalg import (
     require_operator,
 )
 from uncertis.numerics.optimize._objective_unit import UNIT_ONE, ObjectiveUnit
+from uncertis.numerics.optimize._variable_unit import (
+    Attempt,
+    CountedValue,
+    RunSlopes,
+    VariableUnits,
+    solve_in_fitting_units,
+    usual_length,
+    usual_sizes,
+)
 
 ProxMap = Callable[[Vector, float], Vector]
 """A proximal map called as ``prox(v, step)`` returning ``prox_{step g}(v)``."""
@@ -827,7 +836,7 @@ def _proximal_gradient(
     tolerance: float,
     max_iterations: int,
     restart: bool,
-) -> ProximalGradientResult:
+) -> tuple[ProximalGradientResult, float, Vector, RunSlopes | None]:
     """Run the shared proximal-gradient loop (ISTA or FISTA).
 
     Args:
@@ -847,7 +856,8 @@ def _proximal_gradient(
         restart: Function-value restart (FISTA only).
 
     Returns:
-        The result record.
+        The result record, its relative gradient, its last gradient mapping, and the
+        start with the first one, if there was one [EQ-OPT-UNIT-002].
 
     References:
         [EQ-OPT-PROX-006], [EQ-OPT-PROX-007], [REF-BECK-TEBOULLE-2009].
@@ -857,6 +867,9 @@ def _proximal_gradient(
     n = len(x0)
     counts = {"f": 0, "grad": 0, "prox": 0, "bt": 0}
     unit = UNIT_ONE
+
+    way: list[float] = []  # the step of the last gradient mapping
+    begun: Vector = ()  # the first gradient mapping
 
     def value(point: Vector) -> float:
         """Count and evaluate ``f``.
@@ -915,8 +928,10 @@ def _proximal_gradient(
             [EQ-OPT-PROX-007].
 
         """
+        nonlocal way
         nxt = forward(point, gradient(point), t)
-        return _norm([a - b for a, b in zip(point, nxt, strict=True)]) / t
+        way = [a - b for a, b in zip(point, nxt, strict=True)]
+        return _norm(way) / t
 
     fixed = lipschitz is not None
     given_step = 1.0 / lipschitz if lipschitz is not None else initial_step
@@ -977,11 +992,13 @@ def _proximal_gradient(
                     break
             if reason == "line_search_failed":
                 break
+            begun = begun or tuple(-d / step for d in diff)
             mapping_y = _norm(diff) / step
             map_hist.append(mapping_y)
             last_map = mapping_y
             if mapping_y <= tolerance:
                 if not accelerated:
+                    way = [-d for d in diff]
                     iterations = k - 1
                     reason = "tolerance"
                     break
@@ -1021,7 +1038,15 @@ def _proximal_gradient(
     except _NonFiniteError:
         reason = "non_finite"
         last_map = math.nan
-    return ProximalGradientResult(
+    size = max(map(abs, x), default=0.0) or 1.0
+    relative = last_map * size / max(abs(obj), 1.0)
+    if reason == "tolerance" and (
+        usual_length(x) > 1.0 or 2.0**-52 * size > tolerance * step
+    ):
+        # Next to large unknowns a short step rounds to nothing, and so does its map.
+        own = size * size / max(abs(obj), 1.0)
+        relative = mapping(x, own) * own / size
+    result = ProximalGradientResult(
         solution=x,
         objective=unit.physical(obj),
         objective_history=unit.physical_vector(obj_hist),
@@ -1038,6 +1063,10 @@ def _proximal_gradient(
         backtracks=counts["bt"],
         method=method,
     )
+    first = None
+    if begun:
+        first = RunSlopes(x0, result.objective_history[0], unit.physical_vector(begun))
+    return result, relative, unit.physical_vector([v / step for v in way]), first
 
 
 @_equation("EQ-OPT-PROX-006")
@@ -1101,20 +1130,110 @@ def _proximal_gradient_checked(
     backtrack_factor = _scalar(backtrack_factor, "backtrack_factor")
     if not 0.0 < backtrack_factor < 1.0:
         raise ValueError("backtrack_factor must lie in (0, 1)")
-    return _proximal_gradient(
-        smooth_value,
-        smooth_gradient,
-        nonsmooth_value,
-        prox,
-        initial,
-        accelerated=accelerated,
-        lipschitz=lipschitz,
-        initial_step=initial_step,
-        backtrack_factor=backtrack_factor,
-        max_backtracks=_positive_int(max_backtracks, "max_backtracks"),
-        tolerance=_nonnegative(tolerance, "tolerance"),
-        max_iterations=_positive_int(max_iterations, "max_iterations"),
-        restart=bool(restart),
+    tries = _positive_int(max_backtracks, "max_backtracks")
+    accuracy = _nonnegative(tolerance, "tolerance")
+    limit = _positive_int(max_iterations, "max_iterations")
+    start = _as_vector(initial, "initial")
+    spent = 0
+
+    def attempt(
+        units: VariableUnits, point: Vector
+    ) -> Attempt[ProximalGradientResult] | None:
+        """Run from a point with all unknowns in one unit ``u``.
+
+        The proximal map of ``g(u z)`` with the parameter ``t`` is that of ``g`` with
+        ``u^2 t``, divided by ``u``.
+
+        References:
+            [EQ-OPT-PROX-006], [EQ-OPT-UNIT-002].
+
+        """
+        nonlocal spent
+        if spent >= limit:
+            return None
+        (u,) = units.outer((1.0,) * len(point))[:1]
+        found, relative, way, begun = _proximal_gradient(
+            lambda z: smooth_value(units.outer(z)),
+            lambda z: units.outer(smooth_gradient(units.outer(z))),
+            lambda z: nonsmooth_value(units.outer(z)),
+            lambda z, t: units.inner(prox(units.outer(z), t * u * u)),
+            units.inner(point),
+            accelerated=accelerated,
+            lipschitz=None if lipschitz is None else lipschitz * u * u,
+            initial_step=None if initial_step is None else initial_step / u / u,
+            backtrack_factor=backtrack_factor,
+            max_backtracks=tries,
+            tolerance=accuracy,
+            max_iterations=limit - spent,
+            restart=bool(restart),
+        )
+        spent += found.iterations
+        x = units.outer(found.solution)
+        result = replace(
+            found,
+            solution=x,
+            gradient_mapping_norm=found.gradient_mapping_norm / u,
+            gradient_mapping_history=tuple(
+                v / u for v in found.gradient_mapping_history
+            ),
+            step_size=found.step_size * u * u,
+        )
+        stalled = found.stop_reason == "line_search_failed"
+        first = begun
+        if first is not None:
+            first = RunSlopes(point, first.value, units.inner(first.gradient))
+        return Attempt(
+            result,
+            x,
+            relative,
+            found.converged,
+            stalled,
+            units.inner(way),
+            first=first,
+            value=result.objective,
+        )
+
+    probe = CountedValue(lambda x: smooth_value(x) + nonsmooth_value(x))
+    # A largest step of one is hopeless for large unknowns, unless the caller chose it.
+    chosen = lipschitz is not None or initial_step is not None
+    length = 1.0 if chosen else usual_length(start)
+    answer = solve_in_fitting_units(
+        attempt,
+        start,
+        usual_sizes(start),
+        accuracy,
+        _merged,
+        common=True,
+        first=VariableUnits.of((length,) * len(start)),
+        value=probe,
+    )
+    counted = answer.value_evaluations + probe.calls
+    return replace(answer, value_evaluations=counted)
+
+
+@_equation("EQ-OPT-UNIT-002")
+def _merged(
+    earlier: ProximalGradientResult, later: ProximalGradientResult | None
+) -> ProximalGradientResult:
+    """Return the later result with the counts and the histories of both runs.
+
+    References:
+        [EQ-OPT-UNIT-002]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(earlier, converged=False, stop_reason="max_iterations")
+    return replace(
+        later,
+        objective_history=earlier.objective_history + later.objective_history,
+        gradient_mapping_history=earlier.gradient_mapping_history
+        + later.gradient_mapping_history,
+        iterations=earlier.iterations + later.iterations,
+        restarts=earlier.restarts + later.restarts,
+        value_evaluations=earlier.value_evaluations + later.value_evaluations,
+        gradient_evaluations=earlier.gradient_evaluations + later.gradient_evaluations,
+        prox_evaluations=earlier.prox_evaluations + later.prox_evaluations,
+        backtracks=earlier.backtracks + later.backtracks,
     )
 
 
@@ -1296,6 +1415,45 @@ def fista(
 # ---------------------------------------------------------------------------
 
 
+@_equation("EQ-OPT-PROX-009")
+def _rests(
+    prox: ProxMap,
+    point: Vector,
+    push: Sequence[float],
+    step: float,
+    tolerance: float,
+    size: float,
+) -> bool:
+    """Return whether a point stays where it is in proximal steps of any length.
+
+    A solution is a fixed point of ``prox_{t f}(x + t v)`` for every ``t``. If the step
+    of the run is so short that rounding errors of ``x`` are above the tolerance of the
+    residual, steps up to ``1e16`` times as long are taken.
+
+    Args:
+        prox: The proximal map.
+        point: The point ``x``.
+        push: The direction ``v``.
+        step: The step of the run.
+        tolerance: Tolerance of the residual.
+        size: Size of the terms of ``v``, for its rounding errors.
+
+    References:
+        [EQ-OPT-PROX-009].
+
+    """
+    largest = max(map(abs, point))
+    if 2.0**-52 * largest <= tolerance * step:
+        return True
+    for power in (4, 8, 12, 16):
+        t = step * 10.0**power
+        there = prox(tuple(a + t * b for a, b in zip(point, push, strict=True)), t)
+        error = 1e3 * 2.0**-52 * (largest + t * size)
+        if not all(abs(a - b) <= error for a, b in zip(point, there, strict=True)):
+            return False
+    return True
+
+
 @dataclass(frozen=True, slots=True)
 class PDHGResult:
     """Outcome of :func:`primal_dual_hybrid_gradient`.
@@ -1402,8 +1560,12 @@ def primal_dual_hybrid_gradient(
 
     The stopping rule uses the residuals ``p`` and ``d`` of
     [EQ-OPT-PROX-009]; ``||p||`` is compared with
-    ``sqrt(n) abs + rel max(||(x - x+)/tau||, ||K'y+||)`` and ``||d||`` with
-    the analogous dual scale. No primal-dual gap is reported.
+    ``sqrt(n) abs min(1, P) + rel max(||(x - x+)/tau||, ||K'y+||)`` and ``||d||`` with
+    the analogous dual scale. ``P`` is the largest value so far of the maximum and of
+    ``L ||y||``, so that the absolute tolerance of a small problem is one in its own
+    unit. A step that rounds to nothing next to ``x`` or ``y`` has no residual. The
+    point is then accepted only if longer steps do not move it either. No primal-dual
+    gap is reported.
 
     Args:
         operator: ``K`` (``m x n``), applied once forward and once
@@ -1482,6 +1644,7 @@ def primal_dual_hybrid_gradient(
     d_hist: list[float] = []
     reason = "max_iterations"
     iterations = 0
+    p_top = d_top = 0.0
     p_norm = d_norm = math.nan
     obj = math.nan
     try:
@@ -1524,9 +1687,17 @@ def primal_dual_hybrid_gradient(
             if objective is not None:
                 obj = _check_scalar(objective(x, kx), "objective")
                 obj_hist.append(obj)
-            p_tol = math.sqrt(n) * atol + rtol * max(_norm(dx), _norm(kty))
-            d_tol = math.sqrt(m) * atol + rtol * max(_norm(dy), _norm(kx))
-            if p_norm <= p_tol and d_norm <= d_tol:
+            p_size, d_size = max(_norm(dx), _norm(kty)), max(_norm(dy), _norm(kx))
+            p_top = max(p_top, p_size, bound * _norm(y))
+            d_top = max(d_top, d_size, bound * _norm(x))
+            p_tol = math.sqrt(n) * atol * min(1.0, p_top) + rtol * p_size
+            d_tol = math.sqrt(m) * atol * min(1.0, d_top) + rtol * d_size
+            if (
+                p_norm <= p_tol
+                and d_norm <= d_tol
+                and _rests(prox_primal, x, [-v for v in kty], tau_v, p_tol, p_top)
+                and _rests(prox_dual, y, kx, sigma_v, d_tol, d_top)
+            ):
                 reason = "tolerance"
                 break
     except _NonFiniteError:
@@ -1631,8 +1802,11 @@ def admm(
     ``z+ = prox_{g/rho}(L x+ + u)`` (the callback ``prox_split(w, 1/rho)``)
     and ``u+ = u + L x+ - z+`` [EQ-OPT-PROX-010]. The residuals are
     ``r = L x+ - z+`` and ``s = rho L'(z+ - z)``; the run stops when
-    ``||r|| <= sqrt(m) abs + rel max(||L x||, ||z||)`` and
-    ``||s|| <= sqrt(n) abs + rel ||rho L' u||`` [EQ-OPT-PROX-011]. With
+    ``||r|| <= sqrt(m) abs min(1, R) + rel max(||L x||, ||z||)`` and
+    ``||s|| <= sqrt(n) abs min(1, S) + rel ||rho L' u||`` [EQ-OPT-PROX-011]. ``R`` and
+    ``S`` are the largest values so far of the norms on the right, of ``||s||`` for
+    ``S``, and of ``||x|| ||L'u|| / ||u||`` for ``R``, so that the absolute tolerance of
+    a small problem is one in its own unit. With
     ``adapt_rho`` the penalty is multiplied or divided by ``adapt_factor``
     when one residual exceeds ``adapt_threshold`` times the other, and the
     scaled dual ``u`` is rescaled so the unscaled multiplier ``rho u`` is
@@ -1691,6 +1865,7 @@ def admm(
     reason = "max_iterations"
     iterations = 0
     updates = 0
+    r_top = s_top = 0.0
     r_norm = s_norm = math.nan
     obj = math.nan
     z: Vector = counted.matvec(x)
@@ -1726,8 +1901,14 @@ def admm(
             if objective is not None:
                 obj = _check_scalar(objective(x), "objective")
                 obj_hist.append(obj)
-            eps_primal = math.sqrt(m) * atol + rtol * max(_norm(lx), _norm(z))
-            eps_dual = math.sqrt(n) * atol + rtol * penalty * _norm(counted.rmatvec(u))
+            r_size = max(_norm(lx), _norm(z))
+            u_size, back = _norm(u), _norm(counted.rmatvec(u))
+            s_size = penalty * back
+            # The terms of L x can cancel. They are about ||L|| ||x||.
+            r_top = max(r_top, r_size, _norm(x) * (back / u_size if u_size else 0.0))
+            s_top = max(s_top, s_size, s_norm)
+            eps_primal = math.sqrt(m) * atol * min(1.0, r_top) + rtol * r_size
+            eps_dual = math.sqrt(n) * atol * min(1.0, s_top) + rtol * s_size
             if r_norm <= eps_primal and s_norm <= eps_dual:
                 reason = "tolerance"
                 break

@@ -42,8 +42,8 @@ Status and limits (ADR-0065, experimental inside a stable package)
       ``NonDifferentiableError`` instead; ADR-0343); at a pole the float
       operation raises (``ZeroDivisionError``, ``ValueError``) as it does in
       :mod:`math`.
-    * ``digamma`` of a dual needs ``trigamma``; ``trigamma`` of a dual (a third
-      derivative of ``lgamma``) is not available and raises.
+    * ``lgamma`` and its derivatives (``digamma``, ``trigamma``, ``polygamma``) are
+      differentiated for positive arguments only.
     * Cost: a vector-tangent evaluation costs about ``d`` times one float
       evaluation in this pure-Python implementation, but makes a *single* call
       of the user function. The Hessian costs about ``d^2`` times a float
@@ -65,6 +65,7 @@ import math
 import operator
 from collections.abc import Callable, Iterable, Sequence
 from contextvars import ContextVar
+from functools import partial
 from numbers import Real
 from typing import cast
 
@@ -74,6 +75,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.autodiff._kink_policy import kink_refusal, strict_kinks_active
 from uncertis.numerics.special.polygamma import digamma as _float_digamma
+from uncertis.numerics.special.polygamma import polygamma as _float_polygamma
 from uncertis.numerics.special.polygamma import trigamma as _float_trigamma
 
 _TWO_OVER_SQRT_PI = 2.0 / math.sqrt(math.pi)
@@ -1578,23 +1580,35 @@ def _digamma(x: float | Dual) -> float | Dual:
     note="Definition of trigamma.",
 )
 def _trigamma(x: float | Dual) -> float | Dual:
-    """Return ``psi'(x)`` for ``x > 0`` (floats only; duals raise).
-
-    Raises:
-        AutodiffUnsupportedError: For a dual argument (a third derivative of
-            ``lgamma`` would be required).
+    """Return ``psi'(x)`` for ``x > 0``; derivative ``polygamma(2, x)``.
 
     References:
         [EQ-NUM-DIGAMMA-001], [REF-NIST-DLMF-GAMMA, Section 5.15].
 
     """
     if isinstance(x, Dual):
-        raise AutodiffUnsupportedError(
-            "trigamma of a Dual (third derivative of lgamma) is not implemented"
-        )
+        return _unary(x, _trigamma, partial(_polygamma, 2))
     if isinstance(x, _TapeOperand):
         return x._admath("trigamma", (x,))
     return _float_trigamma(x)
+
+
+@_equation("EQ-AD-DUAL-001")
+@_equation("EQ-NUM-POLYGAMMA-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.15", relation="background")
+def _polygamma(order: int, x: float | Dual) -> float | Dual:
+    """Return the derivative of ``psi(x)`` of an order for ``x > 0``.
+
+    References:
+        [EQ-AD-DUAL-001], [EQ-NUM-POLYGAMMA-001],
+        [REF-NIST-DLMF-GAMMA, Section 5.15].
+
+    """
+    if isinstance(x, Dual):
+        return _unary(x, partial(_polygamma, order), partial(_polygamma, order + 1))
+    if isinstance(x, _TapeOperand):
+        return x._admath("polygamma", (order, x))
+    return _float_polygamma(order, x)
 
 
 @_equation("EQ-AD-DUAL-001")
@@ -1770,7 +1784,7 @@ class admath:
     ``log`` (optional base), ``log1p``, ``log2``, ``log10``, ``sqrt``,
     ``pow``, ``sin``, ``cos``, ``tan``, ``asin``, ``acos``, ``atan``,
     ``atan2``, ``sinh``, ``cosh``, ``tanh``, ``erf``, ``erfc``, ``lgamma``,
-    ``digamma``, ``trigamma`` (floats only), ``hypot``, ``fabs``, ``fsum``,
+    ``digamma``, ``trigamma``, ``polygamma``, ``hypot``, ``fabs``, ``fsum``,
     ``isfinite``, ``isnan``, ``isinf`` and the constants ``pi``, ``e``,
     ``tau``, ``inf``, ``nan``. The class is a namespace and is never
     instantiated.
@@ -1808,6 +1822,7 @@ class admath:
     lgamma = staticmethod(_lgamma)
     digamma = staticmethod(_digamma)
     trigamma = staticmethod(_trigamma)
+    polygamma = staticmethod(_polygamma)
     hypot = staticmethod(_hypot)
     fabs = staticmethod(_fabs)
     fsum = staticmethod(_fsum)

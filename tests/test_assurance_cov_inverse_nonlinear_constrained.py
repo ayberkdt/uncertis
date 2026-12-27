@@ -304,18 +304,32 @@ class VariableProjectionGuardTests(unittest.TestCase):
             )
 
     def test_central_difference_needs_a_finite_basis(self) -> None:
-        """An infinite basis at ``alpha + h`` has no difference quotient."""
+        """One side with values gives a derivative, and none is refused."""
 
-        def blows_up(alpha):
-            """Return a finite basis up to ``alpha = 1`` and infinite beyond."""
+        def cut(alpha, lowest):
+            """Return a basis that is finite between ``lowest`` and one."""
+            inside = lowest <= alpha[0] <= 1.0
             return [
-                (1.0, math.exp(-alpha[0] * t) if alpha[0] <= 1.0 else math.inf)
-                for t in _TIMES
+                (1.0, math.exp(-alpha[0] * t) if inside else math.inf) for t in _TIMES
             ]
 
-        with self.assertRaisesRegex(ValueError, "not finite at a finite-difference"):
+        exact = variable_projection_reduced_system(
+            _basis, _DATA, (1.0,), basis_derivative=_basis_derivative
+        )
+        found = variable_projection_reduced_system(
+            lambda alpha: cut(alpha, 0.0),
+            _DATA,
+            (1.0,),
+            derivative="central_difference",
+        )
+        for row, wanted in zip(found.jacobian, exact.jacobian, strict=True):
+            self.assertAlmostEqual(row[0], wanted[0], delta=1e-7)
+        with self.assertRaisesRegex(ValueError, "no step gives a derivative"):
             variable_projection_reduced_system(
-                blows_up, _DATA, (1.0,), derivative="central_difference"
+                lambda alpha: cut(alpha, 1.0),
+                _DATA,
+                (1.0,),
+                derivative="central_difference",
             )
 
     def test_rank_deficient_basis_has_no_reduced_system(self) -> None:

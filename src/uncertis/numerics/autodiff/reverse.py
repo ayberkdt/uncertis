@@ -92,6 +92,7 @@ from uncertis.numerics.autodiff.forward import (
     _log2,
     _log10,
     _point,
+    _polygamma,
     _primal,
     _real_pow,
     _row_at,
@@ -398,6 +399,8 @@ class ReverseVariable(_TapeOperand):
             return cast(Scalar, _record_hypot(arguments))
         if name == "fsum":
             return cast(Scalar, _record_fsum(arguments))
+        if name == "polygamma":
+            return cast(Scalar, _rule_polygamma(cast(int, arguments[0]), self))
         rule = _UNARY_RULES.get(name)
         if rule is None:
             raise _unsupported(f"admath.{name} in reverse mode")
@@ -1441,9 +1444,6 @@ def _rule_lgamma(x: ReverseVariable) -> ReverseVariable:
 def _rule_digamma(x: ReverseVariable) -> ReverseVariable:
     """Record ``psi(x)``; partial ``trigamma(x)`` (needs ``x > 0``).
 
-    The forward-over-reverse Hessian of ``digamma`` would need a dual
-    ``trigamma`` and raises :class:`AutodiffUnsupportedError`.
-
     References:
         [EQ-AD-REVERSE-001], [EQ-NUM-DIGAMMA-001],
         [REF-NIST-DLMF-GAMMA, Section 5.15].
@@ -1461,18 +1461,27 @@ def _rule_digamma(x: ReverseVariable) -> ReverseVariable:
     note="Trigamma and its derivatives.",
 )
 def _rule_trigamma(x: ReverseVariable) -> ReverseVariable:
-    """Refuse ``trigamma`` of a variable (its derivative is not available).
-
-    Raises:
-        AutodiffUnsupportedError: Always.
+    """Record ``psi'(x)``; partial ``polygamma(2, x)`` (needs ``x > 0``).
 
     References:
         [EQ-NUM-DIGAMMA-001], [REF-NIST-DLMF-GAMMA, Section 5.15].
 
     """
-    raise AutodiffUnsupportedError(
-        "trigamma of a ReverseVariable (its derivative psi'' is not implemented)"
-    )
+    return x._unary(_trigamma(x.value), _polygamma(2, x.value))
+
+
+@_equation("EQ-AD-REVERSE-001")
+@_equation("EQ-NUM-POLYGAMMA-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.15", relation="background")
+def _rule_polygamma(order: int, x: ReverseVariable) -> ReverseVariable:
+    """Record a derivative of ``psi(x)``; the partial has the next order.
+
+    References:
+        [EQ-AD-REVERSE-001], [EQ-NUM-POLYGAMMA-001],
+        [REF-NIST-DLMF-GAMMA, Section 5.15].
+
+    """
+    return x._unary(_polygamma(order, x.value), _polygamma(order + 1, x.value))
 
 
 _UNARY_RULES: dict[str, Callable[[ReverseVariable], ReverseVariable]] = {
@@ -2008,8 +2017,7 @@ def reverse_value_gradient_and_hessian(
 
     Raises:
         AutodiffUnsupportedError: If ``f`` does not support reverse-mode
-            variables or needs a derivative that is not available (the
-            Hessian of ``digamma``).
+            variables or needs a derivative that is not available.
         NonDifferentiableError: At a point with an unbounded derivative.
 
     Equation:

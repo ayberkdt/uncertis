@@ -35,6 +35,10 @@ Main entry points:
     ``integrate_fixed_step``: the same fixed-step methods over a fixed
         horizon, returning the grid trajectory; written as plain
         arithmetic so automatic differentiation passes through it.
+    ``integrate_stiff``: an implicit method of the order five with its own step
+        control for stiff equations and for ``M y' = f`` with a singular ``M``,
+        with events, jumps and derivatives by parameters; ``consistent_start``
+        gives initial values that satisfy the constraints.
     ``linear_implicit_adjoint``, ``residual_implicit_adjoint``: gradient of
         a scalar goal through ``A u = b`` or ``F(u, theta) = 0`` by one
         transpose solve (experimental); ``linear_implicit_tangent`` and
@@ -136,7 +140,8 @@ Common pitfalls:
       ``admath.exp`` and friends. At a kink such as ``abs`` at zero the
       derivative is defined as 0.
 
-Guide: docs/prerequisites/numerical-integration.md
+Guide: docs/prerequisites/numerical-integration.md; for stiff equations
+docs/foundations/stiff-equations.md
 
 References:
     [REF-PIESSENS-QUADPACK-1983] (Gauss-Kronrod and its error estimate),
@@ -390,6 +395,13 @@ from uncertis.numerics.ode.fixed_step import (
     integrate_fixed_step,
     integrate_to_event,
 )
+from uncertis.numerics.ode.stiff import (
+    FoundEvent,
+    StiffEvent,
+    StiffSolution,
+    consistent_start,
+    integrate_stiff,
+)
 from uncertis.numerics.ode.taylor_series import (
     SectionCrossing,
     TaylorFlow,
@@ -416,6 +428,7 @@ from uncertis.numerics.special.polygamma import (
     EULER_GAMMA,
     digamma,
     log_minus_digamma,
+    polygamma,
     trigamma,
 )
 
@@ -481,6 +494,7 @@ __all__ = [
     "jacobian",
     "jacobian_vector_product",
     "log_minus_digamma",
+    "polygamma",
     "reverse_gradient",
     "reverse_hessian",
     "reverse_jacobian",
@@ -652,4 +666,9 @@ __all__ = [
     "solve_linear_checked",
     "normal_gauss_rule",
     "uniform_gauss_rule",
+    "FoundEvent",
+    "StiffEvent",
+    "StiffSolution",
+    "consistent_start",
+    "integrate_stiff",
 ]

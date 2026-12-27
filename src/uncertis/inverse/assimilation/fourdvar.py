@@ -76,7 +76,7 @@ from uncertis.numerics.linalg import (
     symmetrize,
     transpose,
 )
-from uncertis.numerics.optimize import central_gradient, central_jacobian, minimize_bfgs
+from uncertis.numerics.optimize import minimize_bfgs, settled_gradient, settled_jacobian
 
 VARIATIONAL_GRADIENTS = ("reverse", "central")
 """Derivative modes: reverse-mode autodiff (default) or central differences."""
@@ -604,7 +604,7 @@ class FourDimensionalVariationalCost:
         point = self._check(control)
         mode = _method(gradient, "gradient")
         if mode == "central":
-            values, _ = central_gradient(self.__call__, point)
+            values, _ = settled_gradient(self.__call__, point)
             return self(point), values
         try:
             if self._observation_jacobian is None:
@@ -760,7 +760,7 @@ class FourDimensionalVariationalCost:
 
         values = tuple(float(v) for v in residuals(point))
         if mode == "central":
-            matrix, _ = central_jacobian(lambda z: tuple(residuals(z)), point)
+            matrix, _ = settled_jacobian(lambda z: tuple(residuals(z)), point)
         else:
             try:
                 matrix = reverse_jacobian(residuals, point)
@@ -845,7 +845,7 @@ class FourDimensionalVariationalCost:
             return [v for state in self._propagate(x0)[1:] for v in state]
 
         if mode == "central":
-            matrix, _ = central_jacobian(lambda z: tuple(stacked(z)), point)
+            matrix, _ = settled_jacobian(lambda z: tuple(stacked(z)), point)
         else:
             try:
                 matrix = reverse_jacobian(stacked, point)

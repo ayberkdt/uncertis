@@ -579,6 +579,10 @@ class GEVFit:
         bracket; the bracket is bisected inward until the deviance is
         finite.
 
+        The interval compares with the largest likelihood ``l_max``. A fit that did not
+        converge has none: with few maxima the likelihood can grow without limit, for
+        ``xi < -1`` and for very large ``xi``. Such a fit is refused.
+
         Args:
             return_period: Return period ``T > 1`` in blocks.
             confidence: Two-sided confidence strictly inside ``(0, 1)``.
@@ -588,9 +592,9 @@ class GEVFit:
 
         Raises:
             ValueError: If an argument is invalid.
-            ArithmeticError: If the profile deviance at the point estimate
-                already exceeds the critical value (a fit that did not reach
-                a likelihood maximum), so that no endpoint can be bracketed.
+            ArithmeticError: If the fit did not converge, or if the profile deviance at
+                the point estimate already exceeds the critical value, so that no
+                endpoint can be bracketed.
 
         Equation:
             [EQ-EVA-PROF-001].
@@ -601,6 +605,11 @@ class GEVFit:
         """
         level_conf = _require_confidence(confidence)
         period = _require_return_period(return_period)
+        if not self.fit.converged:
+            raise ArithmeticError(
+                "the fit has not converged, so its likelihood is not known to be a "
+                f"maximum and no profile interval exists ({self.fit.message})"
+            )
         estimate = gev_return_level(self.mu, self.sigma, self.xi, period)
         z = standard_normal_quantile(0.5 * (1.0 + level_conf))
         critical = z * z
@@ -793,7 +802,9 @@ def _profile_endpoint(
         result = excess(candidate)
         return result if math.isfinite(result) else cap
 
-    root = brent_root(bounded, inner, outer, tolerance=1e-9 * (1.0 + abs(outer)))
+    # The distance to the estimate has the unit of the parameter.
+    size = min(1.0, abs(outer - estimate)) + abs(outer)
+    root = brent_root(bounded, inner, outer, tolerance=1e-9 * size)
     return root.root
 
 

@@ -51,12 +51,27 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
 from uncertis.core._checks import integer_at_least as _positive_int
+from uncertis.core._checks import value_or_none
 from uncertis.numerics.linalg import Vector, dot, norm
 from uncertis.numerics.optimize._objective_unit import UNIT_ONE, ObjectiveUnit
+from uncertis.numerics.optimize._variable_unit import (
+    Attempt,
+    CountedValue,
+    RunSlopes,
+    VariableUnits,
+    relative_gradient,
+    solve_in_fitting_units,
+    usual_length,
+    usual_sizes,
+)
+from uncertis.numerics.optimize.finite_differences import _per_coordinate
 
 _EPS = 2.0**-52
 _BOUNDARY_SLACK = 1.0 - 1e-10
 _CONVERGED = frozenset({"gradient"})
+# The usual limit of the radius, in units of the unknowns. The radius grows only while
+# the model is good, so that a limit is needed for nothing but overflow.
+_LARGEST_RADIUS = 1e10
 
 HessianAction = Callable[[Vector], Sequence[float]]
 PointHessianAction = Callable[[Vector, Vector], Sequence[float]]
@@ -380,6 +395,8 @@ def steihaug_cg(
     return finish(z, hz, "max_iterations")
 
 
+@_equation("EQ-OPT-UNIT-002")
+@_equation("EQ-OPT-UNIT-004")
 @_equation("EQ-OPT-TR-003")
 @_equation("EQ-OPT-TR-004")
 @_source(
@@ -403,8 +420,8 @@ def trust_region_newton_cg(
     hessian_action: PointHessianAction,
     initial: Sequence[float],
     *,
-    radius: float = 1.0,
-    max_radius: float = 1e3,
+    radius: float | None = None,
+    max_radius: float | None = None,
     eta: float = 0.1,
     gradient_tolerance: float = 1e-8,
     max_iterations: int = 200,
@@ -412,6 +429,7 @@ def trust_region_newton_cg(
     forcing: str = "superlinear",
     inner_max_iterations: int | None = None,
     minimum_radius: float = 1e-14,
+    typical_scale: float | Sequence[float] | None = None,
 ) -> TrustRegionResult:
     """Minimize a smooth function by trust-region Newton-CG (Steihaug).
 
@@ -426,11 +444,13 @@ def trust_region_newton_cg(
     * otherwise it is kept;
     * the step is taken iff ``rho > eta``.
 
-    A non-finite trial objective is a rejected step with the radius shrunk
-    exactly as for ``rho < 1/4``; the trial value is recorded as ``nan`` and is
-    not clipped. If the predicted reduction is below ``16 eps |f|`` the ratio
-    is unresolved: the step is then taken iff ``f`` did not increase by more
-    than that floor, the radius is kept, and ``rho`` is recorded as ``nan``.
+    A trial objective that is not finite, or that raises ``ValueError`` or an
+    arithmetic error, is a rejected step with the radius shrunk exactly as for
+    ``rho < 1/4``; the trial value is recorded as ``nan`` and is not clipped. If
+    the predicted reduction is below ``16 eps |f|`` the ratio is unresolved: the
+    step is then taken iff ``f`` did not increase by more than that floor, the
+    radius is kept, and ``rho`` is recorded as ``nan``.
+    After a step that rounds to nothing the radius collapses.
 
     The inner tolerance is the inexact-Newton forcing term
     ``tol_k = min(inner_tolerance, sqrt(||g_k||)) ||g_k||`` (``"superlinear"``,
@@ -442,13 +462,25 @@ def trust_region_newton_cg(
     ``"nonfinite"`` (non-finite gradient or Hessian action at an accepted
     point).
 
+    A point that meets the gradient test while the unknowns are so large that it means
+    nothing is not accepted. If the slope of an unknown has not fallen during the run, a
+    few values of the objective down this slope show if the unknown is far larger than
+    its start. The run then goes on with each of up to 64 unknowns divided by a power of
+    two near its size, or with all of them divided by one [EQ-OPT-UNIT-002]. A size is
+    the length over which the objective changes by its own size [EQ-OPT-UNIT-004]. Radii
+    and norms of the history stay in the caller's units; with several units a radius is
+    a length in the largest one.
+
     Args:
         objective: ``f(x)``; may return a non-finite value at trial points.
         gradient: ``x -> grad f(x)``.
         hessian_action: ``(x, v) -> H(x) v`` with symmetric ``H``.
         initial: Start point; ``f`` and ``grad f`` must be finite there.
-        radius: Initial radius ``Delta_0 > 0``.
-        max_radius: Largest radius ``>= radius``.
+        radius: Initial radius ``Delta_0 > 0``. If missing, it is one, or a power of two
+            near the largest unknown at the start when that is above 1024.
+        max_radius: Largest radius ``>= radius``. If missing, ``1e10`` times the initial
+            radius of the rule above, and at least ``radius``. The radius grows only
+            while the quadratic model is good.
         eta: Acceptance threshold in ``[0, 1/4)``.
         gradient_tolerance: Relative gradient tolerance ``>= 0``.
         max_iterations: Cap on attempts ``>= 1``.
@@ -456,6 +488,9 @@ def trust_region_newton_cg(
         forcing: ``"superlinear"`` or ``"constant"``.
         inner_max_iterations: CG cap per attempt (default ``n``).
         minimum_radius: Relative radius floor ``> 0``.
+        typical_scale: Typical sizes of the unknowns, one number or one per coordinate.
+            If missing, their sizes at the start, one for a zero. If given, the run
+            begins with the unknowns divided by them.
 
     Returns:
         :class:`TrustRegionResult` with the full attempt history.
@@ -478,9 +513,17 @@ def trust_region_newton_cg(
         if not callable(fn):
             raise TypeError(f"{name} must be callable")
     x = _vector(initial, None, "initial")
-    n = len(x)
-    delta = _real(radius, "radius", strict=True)
-    delta_max = _real(max_radius, "max_radius", strict=True)
+    first = None
+    typical = usual_sizes(x)
+    if typical_scale is not None:
+        typical = _per_coordinate(typical_scale, len(x), "typical_scale", 1.0)
+        typical = tuple(max(abs(v), size) for v, size in zip(x, typical, strict=True))
+        first = VariableUnits.of(typical)
+    length = usual_length(x) if first is None else max(first.outer((1.0,) * len(x)))
+    delta = length if radius is None else _real(radius, "radius", strict=True)
+    delta_max = max(_LARGEST_RADIUS * length, delta)
+    if max_radius is not None:
+        delta_max = _real(max_radius, "max_radius", strict=True)
     if delta > delta_max:
         raise ValueError("radius must not exceed max_radius")
     accept = _real(eta, "eta")
@@ -497,7 +540,131 @@ def trust_region_newton_cg(
         else _positive_int(inner_max_iterations, "inner_max_iterations")
     )
     floor_radius = _real(minimum_radius, "minimum_radius", strict=True)
+    spent = 0
 
+    def attempt(
+        units: VariableUnits, point: Vector
+    ) -> Attempt[TrustRegionResult] | None:
+        """Run from a point in given units, with the attempts that are left.
+
+        References:
+            [EQ-OPT-TR-003], [EQ-OPT-UNIT-002].
+
+        """
+        nonlocal spent
+        if spent >= cap:
+            return None
+        # The usual radii are lengths in the units of the run.
+        ones = max(units.outer((1.0,) * len(x)))
+        usual = delta if units.plain or radius is not None else ones
+        found = _trust_region_in_units(
+            objective,
+            gradient,
+            hessian_action,
+            point,
+            units,
+            typical=units.typical(typical),
+            delta=usual if max_radius is None else min(usual, delta_max),
+            delta_max=delta_max
+            if units.plain or max_radius is not None
+            else max(_LARGEST_RADIUS * ones, usual),
+            accept=accept,
+            gtol=gtol,
+            cap=cap - spent,
+            cg_tol=cg_tol,
+            forcing=forcing,
+            inner_cap=inner_cap,
+            floor_radius=floor_radius,
+        )
+        spent += found.result.attempts
+        return found
+
+    probe = CountedValue(objective)
+    found = solve_in_fitting_units(
+        attempt,
+        x,
+        typical,
+        gtol,
+        merge_runs,
+        common=first is None,
+        separable=True,
+        first=first,
+        value=probe,
+    )
+    counted = found.objective_evaluations + probe.calls
+    return replace(found, objective_evaluations=counted)
+
+
+@_equation("EQ-OPT-UNIT-002")
+def merge_runs(
+    earlier: TrustRegionResult, later: TrustRegionResult | None
+) -> TrustRegionResult:
+    """Return the later result with the counts and the history of both runs.
+
+    References:
+        [EQ-OPT-UNIT-002]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(earlier, converged=False, stop_reason="max_iterations")
+    renumbered = (
+        replace(record, iteration=record.iteration + earlier.attempts)
+        for record in later.history
+    )
+    return replace(
+        later,
+        iterations=earlier.iterations + later.iterations,
+        attempts=earlier.attempts + later.attempts,
+        history=(*earlier.history[:-1], *renumbered),
+        objective_evaluations=earlier.objective_evaluations
+        + later.objective_evaluations,
+        gradient_evaluations=earlier.gradient_evaluations + later.gradient_evaluations,
+        hessian_actions=earlier.hessian_actions + later.hessian_actions,
+        inner_iterations=earlier.inner_iterations + later.inner_iterations,
+    )
+
+
+@_equation("EQ-OPT-TR-003")
+@_equation("EQ-OPT-TR-004")
+@_equation("EQ-OPT-UNIT-001")
+@_equation("EQ-OPT-UNIT-002")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Chapter 4", relation="background")
+def _trust_region_in_units(
+    objective: Callable[[Vector], float],
+    gradient: Callable[[Vector], Sequence[float]],
+    hessian_action: PointHessianAction,
+    start: Vector,
+    units: VariableUnits,
+    *,
+    typical: Vector,
+    delta: float,
+    delta_max: float,
+    accept: float,
+    gtol: float,
+    cap: int,
+    cg_tol: float,
+    forcing: str,
+    inner_cap: int | None,
+    floor_radius: float,
+) -> Attempt[TrustRegionResult]:
+    """Run from a point of the caller with the unknowns in given units.
+
+    The arguments are those of :func:`trust_region_newton_cg`, already validated, and
+    the result is in the units of the caller.
+
+    Equation:
+        [EQ-OPT-TR-003], [EQ-OPT-TR-004], [EQ-OPT-UNIT-001], [EQ-OPT-UNIT-002].
+
+    References:
+        [REF-NOCEDAL-WRIGHT-2006, Chapter 4].
+
+    """
+    n = len(start)
+    # The radius is a length in the largest of the units.
+    scale = max(units.outer((1.0,) * n))
+    single = min(units.exponents) == max(units.exponents)
+    x = units.inner(start)
+    delta, delta_max = delta / scale, delta_max / scale
     counts = [0, 0, 0, 0]  # objective, gradient, hessian actions, inner iterations
     unit = UNIT_ONE
 
@@ -509,7 +676,10 @@ def trust_region_newton_cg(
 
         """
         counts[0] += 1
-        value = objective(point)
+        place = units.outer(point)
+        value = value_or_none(lambda: objective(place), first=counts[0] == 1)
+        if value is None:
+            return math.inf
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise TypeError("objective must return a real number")
         return unit.scaled(float(value))
@@ -522,12 +692,32 @@ def trust_region_newton_cg(
 
         """
         counts[1] += 1
-        out = tuple(float(v) for v in gradient(point))
+        out = tuple(float(v) for v in gradient(units.outer(point)))
         if len(out) != n:
             raise ValueError(f"gradient must have length {n}, got {len(out)}")
         if not all(math.isfinite(v) for v in out):
             return None
-        return unit.scaled_vector(out)
+        return unit.scaled_vector(units.outer(out))
+
+    def outer_slope(slope: Vector, length: float) -> float:
+        """Return the norm of a gradient in the units of the caller.
+
+        References:
+            [EQ-OPT-UNIT-002].
+
+        """
+        if single:
+            return unit.physical(length) / scale
+        return norm(units.inner(unit.physical_vector(slope)))
+
+    def outer_length(step: Vector, length: float) -> float:
+        """Return the length of a step in the units of the caller.
+
+        References:
+            [EQ-OPT-UNIT-002].
+
+        """
+        return length * scale if single else norm(units.outer(step))
 
     f = evaluate(x)
     if not math.isfinite(f):
@@ -536,6 +726,7 @@ def trust_region_newton_cg(
     if g is None:
         raise ValueError("gradient is not finite at the initial point")
     unit = ObjectiveUnit.at_start(f, g, x)
+    first = RunSlopes(units.outer(x), f, units.inner(g))
     f, g = unit.scaled(f), unit.scaled_vector(g)
     g0 = norm(g)
     history: list[TrustRegionIteration] = []
@@ -558,7 +749,7 @@ def trust_region_newton_cg(
                 TrustRegionIteration(
                     attempts,
                     f,
-                    gnorm,
+                    outer_slope(g, gnorm),
                     delta,
                     0.0,
                     math.nan,
@@ -581,8 +772,10 @@ def trust_region_newton_cg(
 
             """
             counts[2] += 1
-            product = hessian_action(_point, v)
-            return product if unit is UNIT_ONE else unit.scaled_vector(product)
+            product = hessian_action(units.outer(_point), units.outer(v))
+            if unit is UNIT_ONE and units.plain:
+                return product
+            return unit.scaled_vector(units.outer(tuple(product)))
 
         tol_k = (
             min(cg_tol, math.sqrt(gnorm)) * gnorm
@@ -602,7 +795,7 @@ def trust_region_newton_cg(
                 TrustRegionIteration(
                     attempts,
                     f,
-                    gnorm,
+                    outer_slope(g, gnorm),
                     delta,
                     0.0,
                     math.nan,
@@ -643,9 +836,9 @@ def trust_region_newton_cg(
             TrustRegionIteration(
                 attempts,
                 f,
-                gnorm,
+                outer_slope(g, gnorm),
                 delta,
-                pnorm,
+                outer_length(p, pnorm),
                 rho,
                 pred,
                 f_record,
@@ -655,7 +848,10 @@ def trust_region_newton_cg(
             )
         )
         attempts += 1
-        if shrink:
+        if trial == x:
+            # The step rounds to nothing.
+            delta = 0.0
+        elif shrink:
             delta = 0.25 * pnorm if pnorm > 0.0 else 0.25 * delta
         elif grow:
             delta = min(2.0 * delta, delta_max)
@@ -668,20 +864,22 @@ def trust_region_newton_cg(
                 reason = "nonfinite"
                 break
             g = new_g
-    return TrustRegionResult(
+    relative = relative_gradient(g, x, f, units.inner(typical))
+    x = units.outer(x)
+    result = TrustRegionResult(
         x=x,
         value=unit.physical(f),
-        gradient_norm=unit.physical(gnorm),
+        gradient_norm=math.nan if math.isnan(gnorm) else outer_slope(g, gnorm),
         iterations=accepted,
         attempts=attempts,
         converged=reason in _CONVERGED,
         stop_reason=reason,
-        radius=delta,
+        radius=delta * scale,
         history=tuple(
             replace(
                 record,
                 objective=unit.physical(record.objective),
-                gradient_norm=unit.physical(record.gradient_norm),
+                radius=record.radius * scale,
                 predicted_reduction=unit.physical(record.predicted_reduction),
                 trial_objective=unit.physical(record.trial_objective),
             )
@@ -691,4 +889,16 @@ def trust_region_newton_cg(
         gradient_evaluations=counts[1],
         hessian_actions=counts[2],
         inner_iterations=counts[3],
+    )
+    slopes = units.inner(unit.physical_vector(g))
+    collapsed = reason == "radius_collapse"
+    return Attempt(
+        result,
+        x,
+        relative,
+        result.converged,
+        collapsed,
+        slopes,
+        first=first,
+        value=result.value,
     )

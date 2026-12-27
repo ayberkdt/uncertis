@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg import Vector
+from uncertis.numerics.optimize._variable_unit import VariableUnits
 
 Bounds = Sequence[tuple[float | None, float | None]]
 
@@ -88,6 +89,45 @@ class BoxTransform:
             lower.append(low)
             upper.append(high)
         return cls(tuple(lower), tuple(upper))
+
+    @_equation("EQ-OPT-UNIT-002")
+    def in_units(self, units: VariableUnits) -> BoxTransform:
+        """Return the box for unknowns that are measured in other units.
+
+        The map with one bound contains a length of one. It has to be of the size of
+        the unknown.
+
+        References:
+            [EQ-OPT-UNIT-002].
+
+        """
+        return BoxTransform(units.inner(self.lower), units.inner(self.upper))
+
+    @_equation("EQ-OPT-BOX-001")
+    def near_sides(self, x: Vector, sizes: Vector) -> BoxTransform:
+        """Return the box without those of two bounds that are far away.
+
+        With two bounds a unit of ``z`` is half their distance, which can be a million
+        times the size of the unknown. Then no gradient by ``z`` is small. The other
+        maps do not depend on the distance. A bound counts as far beyond 1024 sizes.
+
+        Args:
+            x: Point inside the box.
+            sizes: Sizes of the unknowns.
+
+        References:
+            [EQ-OPT-BOX-001].
+
+        """
+        lower, upper = list(self.lower), list(self.upper)
+        for i, (value, size) in enumerate(zip(x, sizes, strict=True)):
+            low, high = self.lower[i], self.upper[i]
+            if math.isfinite(low) and math.isfinite(high):
+                if value - low > 1024.0 * size:
+                    lower[i] = -math.inf
+                if high - value > 1024.0 * size:
+                    upper[i] = math.inf
+        return BoxTransform(tuple(lower), tuple(upper))
 
     @_equation("EQ-OPT-BOX-001")
     @_source("REF-JAMES-ROOS-1975", where=None, relation="background")

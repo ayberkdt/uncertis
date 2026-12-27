@@ -42,8 +42,8 @@ from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
 )
-from uncertis.numerics.linalg import Matrix, inverse_spd, solve_spd
-from uncertis.numerics.optimize import central_hessian, minimize_bfgs
+from uncertis.numerics.linalg import Matrix, solve_spd
+from uncertis.numerics.optimize import estimate_hessian, minimize_bfgs
 from uncertis.stats.inference import chi_square_sf, information_criteria
 from uncertis.stats.timeseries.descriptive import LjungBoxResult, ljung_box
 
@@ -862,12 +862,18 @@ def fit_garch(
     if mean_flag:
         typical[0] = max(abs(estimates[0]), math.sqrt(scale))
     try:
-        hessian, _ = central_hessian(
-            negative_log_likelihood, estimates, typical_scale=typical
+        # In units of their typical sizes the parameters are of order one.
+        inverse = estimate_hessian(
+            lambda v: negative_log_likelihood(
+                tuple(a * b for a, b in zip(v, typical, strict=True))
+            ),
+            tuple(a / b for a, b in zip(estimates, typical, strict=True)),
+        ).inverse()
+        covariance = tuple(
+            tuple(typical[i] * v * typical[j] for j, v in enumerate(row))
+            for i, row in enumerate(inverse)
         )
-        if all(math.isfinite(value) for row in hessian for value in row):
-            covariance = inverse_spd(hessian)
-            errors = tuple(math.sqrt(covariance[i][i]) for i in range(len(estimates)))
+        errors = tuple(math.sqrt(covariance[i][i]) for i in range(len(estimates)))
     except ValueError:
         errors, covariance = None, None
     aic, _, bic = information_criteria(log_likelihood, parameter_count, n)

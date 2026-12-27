@@ -16,6 +16,9 @@ Main entry points:
         (BCa by default).
     ``adjust_p_values``: Bonferroni, Holm, BH, and BY adjustment.
     ``fit_linear_model``: OLS and WLS through Householder QR.
+    ``regression_band``: a band that contains a whole regression curve.
+    ``nonlinearity``, ``model_limits``: how far a fitted model is from a linear one, and
+        from a simpler one.
     ``linear_model_anova`` / ``factorial_design``: type I, II, and III ANOVA
         tables; ``nested_f_test``, ``breusch_pagan_test``, ``durbin_watson``.
     ``marginal_means``: estimated marginal means with Tukey-Kramer contrasts.
@@ -120,7 +123,9 @@ Common pitfalls:
       design points; one bad leverage point can still break it.
 
 Guide: docs/foundations/hypothesis-testing-and-bootstrap.md
-(robust and quantile regression: docs/foundations/robust-and-quantile-regression.md)
+(robust and quantile regression: docs/foundations/robust-and-quantile-regression.md;
+bands for curves: docs/foundations/curves-and-surfaces.md; curvature and limits of
+models: docs/foundations/model-geometry.md)
 
 References:
     [REF-CASELLA-BERGER-2002], [REF-EFRON-TIBSHIRANI-1993],
@@ -430,6 +435,7 @@ from uncertis.stats.inference.regression.count import (
     fit_poisson_regression,
     poisson_overdispersion_test,
 )
+from uncertis.stats.inference.regression.curve_bands import CurveBand, regression_band
 from uncertis.stats.inference.regression.glm import (
     GLMConvergenceWarning,
     GLMFamily,
@@ -488,6 +494,8 @@ from uncertis.stats.inference.regression.model_comparison import (
     linear_model_anova,
     nested_f_test,
 )
+from uncertis.stats.inference.regression.model_limits import ModelLimit, model_limits
+from uncertis.stats.inference.regression.nonlinearity import Nonlinearity, nonlinearity
 from uncertis.stats.inference.regression.quantile import (
     QuantileRegressionResult,
     check_loss,
@@ -1158,4 +1166,10 @@ __all__ = [
     "quantile_average",
     "triangular_from_quantiles",
     "triangular_from_three_points",
+    "CurveBand",
+    "regression_band",
+    "ModelLimit",
+    "model_limits",
+    "Nonlinearity",
+    "nonlinearity",
 ]

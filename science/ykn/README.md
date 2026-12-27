@@ -122,7 +122,8 @@ The drafting model read a function's source and its direct tests. A draft
 entered the register only if it passed YKN's `validate_method` and these
 checks:
 
-- each executable condition quotes one line of the function's source;
+- each executable condition quotes one line of the function's source, or of a
+  private function of its module that it calls;
 - each claim quotes an assertion line of a cited test, with the numbers
   copied from that test;
 - each limitation is a whole docstring sentence;

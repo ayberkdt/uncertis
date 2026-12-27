@@ -92,8 +92,12 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_solve,
-    inverse_spd,
     log_det_spd,
+)
+from uncertis.numerics.optimize import (
+    HessianEstimate,
+    estimate_hessian,
+    settled_gradient,
 )
 from uncertis.workflow.chain_inverse import (
     ChainBuilder,
@@ -857,48 +861,25 @@ class NoiseInferenceProblem:
             return -math.inf
 
     @_equation("EQ-WF-CHAININV-003")
-    def _derivatives(self, theta: Vector) -> tuple[Vector, Matrix]:
+    def _derivatives(self, theta: Vector) -> tuple[Vector, HessianEstimate]:
         """Return the central-difference gradient and Hessian.
 
         Args:
             theta: Parameters.
 
         Returns:
-            The gradient and the symmetric Hessian of the log-posterior.
+            The gradient of the log-posterior, and the symmetric Hessian of its
+            negative.
 
         References:
             [EQ-WF-CHAININV-003].
 
         """
-        n = len(theta)
-        h = [_FD * (1.0 + abs(t)) for t in theta]
-
-        def at(shifts: dict[int, float]) -> float:
-            """Return the log-posterior at ``theta`` shifted in some axes.
-
-            References:
-                [EQ-WF-CHAININV-003].
-
-            """
-            point = list(theta)
-            for i, d in shifts.items():
-                point[i] += d
-            return self.log_posterior(point)
-
-        f0 = at({})
-        grad = []
-        hess = [[0.0] * n for _ in range(n)]
-        for i in range(n):
-            fp, fm = at({i: h[i]}), at({i: -h[i]})
-            grad.append((fp - fm) / (2.0 * h[i]))
-            hess[i][i] = (fp - 2.0 * f0 + fm) / (h[i] * h[i])
-            for j in range(i):
-                pp = at({i: h[i], j: h[j]})
-                pm = at({i: h[i], j: -h[j]})
-                mp = at({i: -h[i], j: h[j]})
-                mm = at({i: -h[i], j: -h[j]})
-                hess[i][j] = hess[j][i] = (pp - pm - mp + mm) / (4.0 * h[i] * h[j])
-        return tuple(grad), tuple(tuple(r) for r in hess)
+        gradient, _ = settled_gradient(self.log_posterior, theta)
+        curvature = estimate_hessian(
+            lambda v: -self.log_posterior(v), theta, relative_step=_FD
+        )
+        return gradient, curvature
 
     @_equation("EQ-WF-CHAININV-003")
     def map(
@@ -938,12 +919,11 @@ class NoiseInferenceProblem:
             raise ValueError("the log-posterior is not finite at the start")
         converged = False
         iterations = 0
-        grad, hess = self._derivatives(theta)
+        grad, curvature = self._derivatives(theta)
         for _ in range(max_iterations):
             iterations += 1
-            neg = tuple(tuple(-v for v in row) for row in hess)
             try:
-                step = cholesky_solve(cholesky(neg), grad)
+                step = cholesky_solve(cholesky(curvature.matrix), grad)
             except ValueError:
                 scale = max(1.0, max(abs(g) for g in grad))
                 step = tuple(g / scale for g in grad)
@@ -963,8 +943,8 @@ class NoiseInferenceProblem:
             if not moved:
                 converged = decrement <= 1e-6 * (1.0 + abs(value))
                 break
-            grad, hess = self._derivatives(theta)
-        covariance = inverse_spd(tuple(tuple(-v for v in row) for row in hess))
+            grad, curvature = self._derivatives(theta)
+        covariance = curvature.inverse()
         return NoiseMapEstimate(
             theta,
             value,

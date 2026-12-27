@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from dataclasses import replace
 from statistics import NormalDist
 
 from uncertis.engineering.risk.conformity._shared import after_sd
@@ -58,6 +59,43 @@ class ProfileReturnLevelOfUnconvergedFit(unittest.TestCase):
         with self.assertRaises(ArithmeticError) as caught:
             fit.profile_return_level(50)
         self.assertIn("converged", str(caught.exception))
+
+    def test_a_likelihood_without_a_maximum_has_no_interval(self) -> None:
+        """The interval of these four maxima was (15.08, 15.20), below the largest one.
+
+        The shape is below -1. There the likelihood grows without limit.
+        """
+        fit = fit_gev([15.2, 9.1, 3.4, 12.8])
+        self.assertLess(fit.xi, -1.0)
+        self.assertFalse(fit.fit.converged)
+        with self.assertRaisesRegex(ArithmeticError, "has not converged"):
+            fit.profile_return_level(50)
+
+    def test_a_point_that_only_claims_to_be_a_maximum(self) -> None:
+        """The profile itself finds a much larger likelihood and is not used."""
+        fit = fit_gev([8.93, 21.38, 12.16, 10.04])
+        claimed = replace(fit, fit=replace(fit.fit, converged=True))
+        with self.assertRaisesRegex(ArithmeticError, "not a likelihood maximum"):
+            claimed.profile_return_level(200)
+
+    def test_the_likelihood_grows_without_limit_for_a_large_shape(self) -> None:
+        """At ``sigma = xi = -log e`` its smallest term is that of the smallest maximum.
+
+        The smallest maximum is put at ``t = 1 + xi (x - mu) / sigma = e``. The sum is
+        then ``-log e - n log(-log e)`` and a bounded rest.
+        """
+        sample = [8.93, 21.38, 12.16, 10.04]
+        rest = []
+        for digits in (30, 100, 300):
+            shape = digits * math.log(10.0)
+            total = 0.0
+            for value in sample:
+                t = 10.0**-digits + (value - min(sample))
+                total -= math.log(shape) + (1.0 + 1.0 / shape) * math.log(t)
+                total -= t ** (-1.0 / shape)
+            rest.append(total - shape + len(sample) * math.log(shape))
+        self.assertLess(max(rest) - min(rest), 1.0)
+        self.assertGreater(total, 600.0)
 
     def test_refusal_is_not_a_bracket_value_error(self) -> None:
         """The refusal is not the bare ``root bracket must change sign``."""

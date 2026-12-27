@@ -790,6 +790,7 @@ with `x*_j` the inverse-FORM most-probable target point on the sphere
   - [REF-DU-CHEN-2004](../references.md#ref-du-chen-2004): Xiaoping Du and Wei Chen. "Sequential Optimization and Reliability Assessment Method for Efficient Probabilistic Design." *Journal of Mechanical Design* 126(2), 225-233, 2004. DOI: 10.1115/1.1649968. Confirmed bibliographically only (not opened); the shifting-vector formulation is re-derived from the performance-measure approach of [REF-TU-CHOI-PARK-1999], not copied.
   - [REF-TU-CHOI-PARK-1999](../references.md#ref-tu-choi-park-1999): Jian Tu, Kyung K. Choi, and Young H. Park. "A New Study on Reliability-Based Design Optimization." *Journal of Mechanical Design* 121(4), 557-564, 1999. DOI: [10.1115/1.2829499](https://doi.org/10.1115/1.2829499).
 - Builds on:
+  - [EQ-OPT-UNIT-003](core.md#eq-opt-unit-003--size-of-a-step-next-to-the-size-of-an-unknown) Size of a step next to the size of an unknown (code `engineering.reliability.design_optimization.rbdo_sora` via `core._dense.relative_step`)
   - [EQ-REL-INV-001](engineering.reliability.md#eq-rel-inv-001--inverse-form-threshold-on-the-target-sphere) Inverse FORM threshold on the target sphere (code `engineering.reliability.design_optimization.rbdo_sora` via `engineering.reliability.model_based.inverse_form`)
 - Registry: [EQ-REL-SORA-001](../equation-registry.md#eq-rel-sora-001--shifted-deterministic-constraint-of-one-sora-cycle)
 
@@ -1427,6 +1428,8 @@ With `alpha=1-confidence`, `lambda_lo=chi2_{alpha/2}(2M)/2` (`0` when
 - Source: [REF-HOHENBICHLER-RACKWITZ-1986], [REF-DITLEVSEN-MADSEN-1996].
   - [REF-HOHENBICHLER-RACKWITZ-1986](../references.md#ref-hohenbichler-rackwitz-1986): Michael Hohenbichler and Rudiger Rackwitz. "Sensitivity and Importance Measures in Structural Reliability." *Civil Engineering Systems* 3(4), 203-209, 1986. Cited for the derivative of the reliability index with respect to distribution and design parameters at the design point. Metadata checked against Crossref (2026-11-27). DOI: [10.1080/02630258608970445](https://doi.org/10.1080/02630258608970445).
   - [REF-DITLEVSEN-MADSEN-1996](../references.md#ref-ditlevsen-madsen-1996): Ove Ditlevsen and Henrik O. Madsen. *Structural Reliability Methods*. Wiley, 1996.
+- Builds on:
+  - [EQ-OPT-FD-006](numerics.optimize.md#eq-opt-fd-006--steps-of-a-central-difference-that-are-found-from-the-function) Steps of a central difference that are found from the function (code `engineering.reliability.reliability_sensitivity.form_sensitivities` via `numerics.optimize.settled_differences.settled_gradient`; code `engineering.reliability.reliability_sensitivity.form_sensitivities_finite_difference` via `numerics.optimize.settled_differences.settled_gradient`)
 - Used by:
   - [EQ-REL-RSENS-002](engineering.reliability.md#eq-rel-rsens-002--first-order-probability-sensitivity) First-order probability sensitivity (register Domain)
 - Registry: [EQ-REL-RSENS-001](../equation-registry.md#eq-rel-rsens-001--form-sensitivity-of-the-reliability-index)

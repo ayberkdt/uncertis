@@ -312,8 +312,15 @@ def _solve(
 
     """
     n, p = len(rows), len(rows[0])
+    # Columns in units of a power of two near their size: the rank of a design and the
+    # best basis do not depend on the units of a covariate.
+    units = [
+        math.ldexp(1.0, math.frexp(max(abs(row[j]) for row in rows))[1])
+        for j in range(p)
+    ]
+    rows = tuple(tuple(v / u for v, u in zip(row, units, strict=True)) for row in rows)
     basis = _initial_basis(rows, response, names)
-    tolerance = 1e-10 * max(1.0, max(abs(y) for y in response))
+    tolerance = 1e-10 * max(abs(y) for y in response)
     certified = True
     for iteration in range(max_iterations + 1):
         matrix = tuple(rows[i] for i in basis)
@@ -337,6 +344,7 @@ def _solve(
             elif found is not None:
                 basis, edge, scales, rates = found
         if edge is None:
+            beta = tuple(b / u for b, u in zip(beta, units, strict=True))
             return beta, tuple(sorted(basis)), iteration, certified
         if iteration == max_iterations:
             break

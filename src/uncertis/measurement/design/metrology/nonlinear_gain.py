@@ -112,6 +112,9 @@ from uncertis.numerics.linalg import (
     log_det_spd,
     solve_lower,
 )
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+)
 
 __all__ = [
     "LevelChangeoverCosts",
@@ -535,7 +538,8 @@ def _jacobian(
     """Return the ``n`` by ``p`` Jacobian of the readings at ``theta``.
 
     The analytic row derivative is used when given; otherwise central
-    differences with step ``step * max(1, |theta_i|)`` are taken.
+    differences with the first step ``step * max(1, |theta_i|)`` are taken
+    [EQ-OPT-FD-006].
 
     References:
         [EQ-MEAS-DES-052]. Evaluates the Jacobian of the forward model.
@@ -549,16 +553,7 @@ def _jacobian(
         if any(len(r) != p for r in rows):
             raise ValueError("each jacobian row must have one entry per parameter")
         return rows
-    columns = []
-    for i in range(p):
-        delta = step * max(1.0, abs(theta[i]))
-        up = (*theta[:i], theta[i] + delta, *theta[i + 1 :])
-        dn = (*theta[:i], theta[i] - delta, *theta[i + 1 :])
-        g_up, g_dn = _predict(setup, up), _predict(setup, dn)
-        columns.append(
-            tuple((a - b) / (2.0 * delta) for a, b in zip(g_up, g_dn, strict=True))
-        )
-    return tuple(tuple(columns[i][j] for i in range(p)) for j in range(len(setup.runs)))
+    return settled_jacobian(lambda v: _predict(setup, v), theta, relative_step=step)[0]
 
 
 @_equation("EQ-MEAS-DES-052")

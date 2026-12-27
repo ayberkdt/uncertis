@@ -57,7 +57,7 @@ Common pitfalls:
       ``H m_0`` cannot be separated by one reading; the information matrix
       is then singular (rank one in that pair), which is the exact answer and
       not a numerical failure.
-    - Central differences use the step ``step * (1 + |theta_i|)``; pass exact
+    - Central differences start with ``step * max(1, |theta_i|)``; pass exact
       derivatives when the model has them.
     - The information is local: it depends on ``theta`` through all six
       objects, so a design that is best at one value need not be best at
@@ -137,6 +137,9 @@ from uncertis.numerics.linalg import (
     inverse_spd,
     matmul,
     transpose,
+)
+from uncertis.numerics.optimize import (
+    settled_jacobian,
 )
 
 __all__ = [
@@ -220,24 +223,18 @@ def _central_vectors(
         step: Relative step, positive.
 
     Returns:
-        One vector per parameter, ``(f(theta + h e_i) - f(theta - h e_i)) /
-        (2 h)`` with ``h = step (1 + |theta_i|)``.
+        One vector per parameter: central differences whose steps fit to the function.
 
     References:
-        [EQ-MEAS-DES-090]. The central difference quotient.
+        [EQ-MEAS-DES-090], [EQ-OPT-FD-006].
 
     """
-    out: list[Vector] = []
-    for i, value in enumerate(theta):
-        h = step * (1.0 + abs(value))
-        up = list(theta)
-        down = list(theta)
-        up[i] = value + h
-        down[i] = value - h
-        plus = as_vector(function(up), name="vector function")
-        minus = as_vector(function(down), name="vector function")
-        out.append(tuple((a - b) / (2.0 * h) for a, b in zip(plus, minus, strict=True)))
-    return tuple(out)
+    slopes, _ = settled_jacobian(
+        lambda v: as_vector(function(list(v)), name="vector function"),
+        tuple(theta),
+        relative_step=step,
+    )
+    return transpose(slopes)
 
 
 @_equation("EQ-MEAS-DES-090")

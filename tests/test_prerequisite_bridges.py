@@ -365,7 +365,7 @@ class DeltaMethodTests(unittest.TestCase):
 
         result = delta_method(affine, MEAN_3, COVARIANCE_3)
         expected = sandwich(a, COVARIANCE_3)
-        self.assertEqual(result.evaluations, 7)
+        self.assertLessEqual(result.evaluations, 1 + 3 * 4)
         for i in range(2):
             self.assertAlmostEqual(result.mean[i], affine(MEAN_3)[i], places=13)
             for j in range(2):

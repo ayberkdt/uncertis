@@ -37,7 +37,7 @@ from uncertis.numerics.linalg import (
     matvec,
     symmetrize,
 )
-from uncertis.numerics.optimize import central_jacobian
+from uncertis.numerics.optimize import settled_jacobian
 
 VectorMap = Callable[[Vector], Sequence[float]]
 JacobianMap = Callable[[Vector], Iterable[Iterable[float]]]
@@ -883,7 +883,7 @@ class NonlinearStateSpace:
                 self.transition_jacobian_function(point), name="transition_jacobian"
             )
         else:
-            matrix, _ = central_jacobian(
+            matrix, _ = settled_jacobian(
                 self.transition, point, relative_step=self.jacobian_step
             )
         if len(matrix) != self.state_dimension or len(matrix[0]) != len(point):
@@ -926,7 +926,7 @@ class NonlinearStateSpace:
                 name="observation_jacobian",
             )
         else:
-            matrix, _ = central_jacobian(
+            matrix, _ = settled_jacobian(
                 self.observe, point, relative_step=self.jacobian_step
             )
         if len(matrix) != self.observation_dimension or len(matrix[0]) != len(point):

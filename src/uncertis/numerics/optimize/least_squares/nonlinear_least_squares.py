@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
@@ -17,10 +18,12 @@ from uncertis.numerics.linalg import (
     as_vector,
     dot,
     norm,
+    transpose,
 )
 from uncertis.numerics.optimize._common import VectorFunction
 from uncertis.numerics.optimize.finite_differences import central_jacobian
 from uncertis.numerics.optimize.results import LeastSquaresResult
+from uncertis.numerics.optimize.settled_differences import settled_jacobian
 
 _EPS = 2.220446049250313e-16
 _TINY = 2.2250738585072014e-308
@@ -35,8 +38,11 @@ _MAX_PARAMETER_ITERATIONS = 10
 _RANK_DEFICIENT_DAMPING = math.sqrt(_EPS)
 # Default relative factor of the central differences, eps^(1/3).
 _CENTRAL_STEP = _EPS ** (1.0 / 3.0)
+# Trial steps with a Jacobian whose steps are searched, after a failure.
+_FURTHER = 50
 
 
+@_equation("EQ-OPT-FD-006")
 @_equation("EQ-OPT-LM-001")
 @_source(
     "REF-MORE-1978",
@@ -102,8 +108,11 @@ def least_squares(
     the two steps ``p_h`` and ``p_R`` satisfy
     ``||D_R (p_R - p_h)|| > sqrt(tolerance) ||D_R x||``, with ``D_R`` the
     column norms of the Richardson Jacobian, the solve
-    is reported as not converged. The message says to pass ``jacobian``, or
-    ``typical_scale`` for small parameters.
+    is not converged. The usual step suits a parameter of about one. If the
+    solve ends without convergence, neither ``jacobian`` nor ``typical_scale``
+    is given, and :func:`settled_jacobian` finds other derivatives at the last
+    point, up to 50 further iterations use steps that are found from the
+    residual. Their end is returned if it passes the same checks.
 
     Args:
         residual: Vector residual function with fixed output length.
@@ -117,9 +126,10 @@ def least_squares(
             the first-order measure reached, which tells a run that is
             still descending from one that is far from a minimum.
         typical_scale: Typical magnitude of each parameter for the finite
-            differences (default ``1``, see :func:`central_jacobian`). Pass the
+            differences (default ``1``, see :func:`central_jacobian`). The
             expected size of coefficients far below one, such as the ``1e-7``
-            terms of a rational model; it has no effect with ``jacobian``.
+            terms of a rational model, saves evaluations; it has no effect with
+            ``jacobian``.
 
     Returns:
         Least-squares result with the Jacobian at the final point.
@@ -129,7 +139,7 @@ def least_squares(
             parameters, or ``tolerance`` lies outside ``(0, 1)``.
 
     Equation:
-        [EQ-OPT-LM-001].
+        [EQ-OPT-LM-001], [EQ-OPT-FD-006].
 
     References:
         [REF-MORE-1978, Section 2, Algorithm (2.5)],
@@ -145,8 +155,122 @@ def least_squares(
     tolerance = require_finite_real(tolerance, name="tolerance")
     if not 0.0 < tolerance < 1.0:
         raise ValueError("tolerance must lie strictly between zero and one")
+
+    def usual(point: Vector) -> tuple[Matrix, int]:
+        """Return the Jacobian by central differences with the usual steps.
+
+        References:
+            [EQ-OPT-FD-001].
+
+        """
+        return central_jacobian(residual, point, typical_scale=typical_scale)
+
+    def refined(point: Vector) -> tuple[Matrix, int]:
+        """Return the same with half the steps.
+
+        References:
+            [EQ-OPT-FD-001].
+
+        """
+        return central_jacobian(
+            residual,
+            point,
+            relative_step=0.5 * _CENTRAL_STEP,
+            typical_scale=typical_scale,
+        )
+
+    def given(point: Vector) -> tuple[Matrix, int]:
+        """Return the Jacobian of the caller.
+
+        References:
+            [EQ-OPT-LM-001].
+
+        """
+        assert jacobian is not None
+        return tuple(as_vector(row, name="jacobian row") for row in jacobian(point)), 1
+
+    if jacobian is not None:
+        return _levenberg_marquardt(
+            residual, x, given, None, tolerance, max_iterations
+        )[0]
+    found, seen = _levenberg_marquardt(
+        residual, x, usual, refined, tolerance, max_iterations
+    )
+    left = max_iterations - found.iterations
+    if found.converged or typical_scale is not None or left < 1:
+        return found
+
+    def settled(point: Vector) -> tuple[Matrix, int]:
+        """Return the Jacobian with steps that suit every parameter.
+
+        References:
+            [EQ-OPT-FD-006].
+
+        """
+        return settled_jacobian(residual, point)
+
+    try:
+        better, used = settled(found.x)
+        found = replace(found, evaluations=found.evaluations + used)
+        if _same_columns(found.jacobian, better, math.sqrt(tolerance)):
+            return found
+        again, _ = _levenberg_marquardt(
+            residual, found.x, settled, None, tolerance, min(left, _FURTHER), seen
+        )
+    except ValueError:
+        # Somewhere no step gives a derivative.
+        return found
+    return replace(
+        again if again.converged else found,
+        iterations=found.iterations + again.iterations,
+        evaluations=found.evaluations + again.evaluations,
+    )
+
+
+@_equation("EQ-OPT-FD-006")
+def _same_columns(rough: Matrix, better: Matrix, limit: float) -> bool:
+    """Return whether every column of two Jacobians agrees up to a relative limit.
+
+    References:
+        [EQ-OPT-FD-006]. No equation is evaluated.
+
+    """
+    pairs = zip(transpose(rough), transpose(better), strict=True)
+    return all(math.dist(a, b) <= limit * math.hypot(*b) for a, b in pairs)
+
+
+@_equation("EQ-OPT-LM-001")
+@_source("REF-MORE-1978", where="Section 2, Algorithm (2.5)", relation="background")
+def _levenberg_marquardt(
+    residual: VectorFunction,
+    x: Vector,
+    slopes: Callable[[Vector], tuple[Matrix, int]],
+    refined: Callable[[Vector], tuple[Matrix, int]] | None,
+    tolerance: float,
+    max_iterations: int,
+    largest: Sequence[float] | None = None,
+) -> tuple[LeastSquaresResult, list[float]]:
+    """Run :func:`least_squares` once, with one way to get the Jacobian.
+
+    Args:
+        residual: The residual function.
+        x: Starting point.
+        slopes: Returns the Jacobian and the evaluations that it took.
+        refined: The same with half the steps, if its error has to be checked.
+        tolerance: Relative tolerance.
+        max_iterations: Maximum trial steps.
+        largest: Largest norms of the columns in an earlier run.
+
+    Returns:
+        The result, and the largest norm that every column of the Jacobian had.
+
+    References:
+        [EQ-OPT-LM-001], [REF-MORE-1978, Section 2, Algorithm (2.5)].
+
+    """
     n = len(x)
     evaluations = 0
+    seen = [0.0] * n if largest is None else list(largest)
 
     def r(point: Vector) -> Vector:
         """Evaluate and count the residual vector.
@@ -167,10 +291,7 @@ def least_squares(
 
         """
         nonlocal evaluations
-        if jacobian is not None:
-            evaluations += 1
-            return tuple(as_vector(row, name="jacobian row") for row in jacobian(point))
-        matrix, used = central_jacobian(residual, point, typical_scale=typical_scale)
+        matrix, used = slopes(point)
         evaluations += used
         return matrix
 
@@ -188,37 +309,26 @@ def least_squares(
         """Measure the rounding noise of ``r`` at ``x``.
 
         Each coordinate is moved by four units in the last place, up and
-        down. What the Jacobian does not explain of the change in ``r`` is
-        rounding in the user's residual, and the larger of the two is
-        returned. A residual that rounds coarsely (a large common offset, a
-        location parameter far from zero) shows a large value.
+        down. A smooth residual changes by opposite amounts, and half of
+        their sum is rounding in the user's residual. A residual that rounds
+        coarsely (a large common offset, a location parameter far from zero)
+        shows a large value. The Jacobian is not used: one that is wrong
+        would explain any change, and hide that ``x`` is no minimum.
 
         References:
             [REF-MORE-1978]. No equation is evaluated.
 
         """
-        largest = 0.0
-        for sign in (1.0, -1.0):
-            shift = tuple(sign * 4.0 * math.ulp(v) if v else 0.0 for v in x)
-            if not any(shift):
-                return 0.0
-            try:
-                moved = r(tuple(a + b for a, b in zip(x, shift, strict=True)))
-            except (ValueError, ArithmeticError):
-                continue
-            explained = [math.fsum(map(mul, row, shift)) for row in j]
-            largest = max(
-                largest,
-                math.hypot(
-                    *(
-                        new - old - lin
-                        for new, old, lin in zip(
-                            moved, residuals, explained, strict=True
-                        )
-                    )
-                ),
-            )
-        return largest
+        shift = [4.0 * math.ulp(v) if v else 0.0 for v in x]
+        if not any(shift):
+            return 0.0
+        try:
+            up = r(tuple(a + b for a, b in zip(x, shift, strict=True)))
+            down = r(tuple(a - b for a, b in zip(x, shift, strict=True)))
+        except (ValueError, ArithmeticError):
+            return 0.0
+        rows = zip(up, down, residuals, strict=True)
+        return 0.5 * math.hypot(*((a - c) + (b - c) for a, b, c in rows))
 
     def jacobian_error() -> float:
         """Estimate how far the difference Jacobian moves the solution.
@@ -237,23 +347,20 @@ def least_squares(
 
         """
         nonlocal evaluations
+        if refined is None:
+            return 0.0
         try:
-            half, used = central_jacobian(
-                residual,
-                x,
-                relative_step=0.5 * _CENTRAL_STEP,
-                typical_scale=typical_scale,
-            )
+            half, used = refined(x)
         except (ValueError, ArithmeticError):
             return 0.0
         evaluations += used
-        refined = [
+        better = [
             [(4.0 * b - a) / 3.0 for a, b in zip(row, row_half, strict=True)]
             for row, row_half in zip(j, half, strict=True)
         ]
         target = [-value for value in residuals]
         steps = []
-        for matrix in (j, refined):
+        for matrix in (j, better):
             upper, projected = _qr_reduce(matrix, target)
             column = [math.hypot(*(row[i] for row in matrix)) for i in range(n)]
             if not all(
@@ -261,10 +368,19 @@ def least_squares(
             ):
                 return 0.0
             steps.append(_back_substitute(upper, projected))
-        scale = [math.hypot(*(row[i] for row in refined)) for i in range(n)]
+        scale = [math.hypot(*(row[i] for row in better)) for i in range(n)]
         size = _scaled_norm(scale, x) or math.hypot(*scale)
         difference = [b - a for a, b in zip(steps[0], steps[1], strict=True)]
         return _scaled_norm(scale, difference) / size
+
+    def ends_the_range() -> bool:
+        """Return whether a difference has left the double range.
+
+        References:
+            [EQ-OPT-FD-001]. No equation is evaluated.
+
+        """
+        return not all(math.isfinite(v) for row in j for v in row)
 
     def finish(converged: bool, message: str) -> LeastSquaresResult:
         """Package the state, checking a claimed minimum before reporting it.
@@ -273,8 +389,10 @@ def least_squares(
             [REF-MORE-1978]. No equation is evaluated.
 
         """
+        if ends_the_range():
+            converged, message = False, "the Jacobian is not finite at the last point"
         if converged and fnorm > 0.0:
-            flat = _flat_parameter(j, diag, x, residuals)
+            flat = _flat_parameter(j, seen, x, residuals)
             cosine = _largest_cosine(j, residuals, fnorm)
             if flat is not None:
                 converged = False
@@ -288,7 +406,7 @@ def least_squares(
                 cosine > 10.0 * rounding_noise() / fnorm
             ):
                 converged = False
-                column, ratio = _worst_column(j, residuals, fnorm, diag)
+                column, ratio = _worst_column(j, residuals, fnorm, seen)
                 if ratio <= math.sqrt(tolerance):
                     message = (
                         f"{message}, but r is not orthogonal to the Jacobian "
@@ -304,7 +422,7 @@ def least_squares(
                         f"columns (largest cosine {cosine:.1e}); the iterates "
                         "stalled before a minimum"
                     )
-            elif jacobian is None:
+            elif refined is not None:
                 # The checks above used the difference Jacobian that drove the
                 # iterates, so its truncation error can move the point it
                 # accepts. Estimate that error with a Richardson Jacobian.
@@ -330,9 +448,12 @@ def least_squares(
         )
 
     if fnorm == 0.0:
-        return finish(True, "residual is zero")
+        return finish(True, "residual is zero"), seen
     while True:
+        if ends_the_range():
+            return finish(False, "no step is possible"), seen
         columns = [math.hypot(*(row[i] for row in j)) for i in range(n)]
+        seen = [max(a, b) for a, b in zip(seen, columns, strict=True)]
         if not diag:
             diag = [value if value > 0.0 else 1.0 for value in columns]
             xnorm = _scaled_norm(diag, x)
@@ -345,7 +466,7 @@ def least_squares(
         if _largest_cosine(j, residuals, fnorm) == 0.0:
             # Exact orthogonality only: a cosine below a tolerance can come
             # from one heavily weighted residual row and is not a minimum.
-            return finish(True, "r is orthogonal to the Jacobian columns")
+            return finish(True, "r is orthogonal to the Jacobian columns"), seen
         upper, projected = _qr_reduce(j, [-value for value in residuals])
         full_rank = all(
             abs(upper[i][i]) > 10.0 * n * _EPS * columns[i] for i in range(n)
@@ -359,7 +480,7 @@ def least_squares(
                     "largest cosine between r and a Jacobian column is "
                     f"{cosine:.1e}, and a minimum needs at most "
                     f"{10.0 * math.sqrt(tolerance):.1e}",
-                )
+                ), seen
             first = trials == 0
             trials += 1
             step, parameter = _trust_region_step(
@@ -405,20 +526,22 @@ def least_squares(
                 xnorm = _scaled_norm(diag, x)
                 j = jac(x)
                 if fnorm == 0.0:
-                    return finish(True, "residual is zero")
+                    return finish(True, "residual is zero"), seen
             # A reduction that is small only because the radius cut a step the
             # model predicted well is not convergence: the radius grows next.
             cut = parameter > 0.0 and ratio >= 0.75
             small_change = abs(actual) <= tolerance and predicted <= tolerance
             if small_change and 0.5 * ratio <= 1.0 and not cut:
-                return finish(True, "relative reduction tolerance met")
+                return finish(True, "relative reduction tolerance met"), seen
             if delta <= tolerance * xnorm:
-                return finish(True, "step tolerance met")
+                return finish(True, "step tolerance met"), seen
             rounding = abs(actual) <= _EPS and predicted <= _EPS
             if rounding and 0.5 * ratio <= 1.0 and not cut:
-                return finish(True, "no reduction above rounding level is possible")
+                return finish(
+                    True, "no reduction above rounding level is possible"
+                ), seen
             if delta <= _EPS * xnorm:
-                return finish(True, "trust radius at rounding level of x")
+                return finish(True, "trust radius at rounding level of x"), seen
             if accepted:
                 break
 
@@ -454,6 +577,20 @@ def _triangular_norm(
 
 
 @_source("REF-MORE-1978", where=None, relation="background")
+def _cosine(
+    column: Sequence[float], size: float, residuals: Vector, fnorm: float
+) -> float:
+    """Return ``|a' r| / (||a|| ||r||)``, also where the product leaves the range.
+
+    References:
+        [REF-MORE-1978]. No equation is evaluated.
+
+    """
+    way = tuple(v / size for v in column)
+    return abs(dot(way, tuple(v / fnorm for v in residuals)))
+
+
+@_source("REF-MORE-1978", where=None, relation="background")
 def _largest_cosine(j: Matrix, residuals: Vector, fnorm: float) -> float:
     """Return ``max_i |J_i' r| / (||J_i|| ||r||)`` over nonzero columns.
 
@@ -466,7 +603,7 @@ def _largest_cosine(j: Matrix, residuals: Vector, fnorm: float) -> float:
         column = tuple(row[i] for row in j)
         size = math.hypot(*column)
         if size > 0.0:
-            largest = max(largest, abs(dot(column, residuals)) / (size * fnorm))
+            largest = max(largest, _cosine(column, size, residuals, fnorm))
     return largest
 
 
@@ -485,9 +622,9 @@ def _worst_column(
         column = tuple(row[i] for row in j)
         size = math.hypot(*column)
         if size > 0.0:
-            cosine = abs(dot(column, residuals)) / (size * fnorm)
+            cosine = _cosine(column, size, residuals, fnorm)
             if cosine > best:
-                best, index, ratio = cosine, i, size / scale
+                best, index, ratio = cosine, i, size / max(scale, size)
     return index, ratio
 
 

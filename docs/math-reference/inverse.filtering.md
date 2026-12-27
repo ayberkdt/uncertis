@@ -633,7 +633,6 @@ From the last step backwards: `G = P_k A' (P_ahead)^(-1)`, the move `G log(m_ahe
   - [REF-SARKKA-2013](../references.md#ref-sarkka-2013): Simo Särkkä. *Bayesian Filtering and Smoothing*. Institute of Mathematical Statistics Textbooks. Cambridge University Press, 2013. DOI: [10.1017/CBO9781139344203](https://doi.org/10.1017/CBO9781139344203). The author's PDF, made available with the publisher's permission for personal use: <https://users.aalto.fi/~ssarkka/pub/cup_book_online_20131111.pdf>.
 - Builds on:
   - [EQ-FILT-KF-004](inverse.filtering.md#eq-filt-kf-004--innovation-form-log-marginal-likelihood) Innovation-form log marginal likelihood (code `inverse.filtering.parameter_estimation.fit_state_space_mle` via `inverse.filtering.kalman.KalmanFilterResult.log_likelihood`)
-  - [EQ-OPT-FD-002](numerics.optimize.md#eq-opt-fd-002--central-difference-hessian) Central difference Hessian (code `inverse.filtering.parameter_estimation.fit_state_space_mle` via `numerics.optimize.finite_differences.central_hessian`)
 - Registry: [EQ-FILT-MLE-001](../equation-registry.md#eq-filt-mle-001--filter-maximum-likelihood-and-observed-information)
 
 ### EQ-FILT-EM-001 — EM M-step for a linear-Gaussian model
@@ -907,7 +906,7 @@ and `x_0` as in [EQ-FILT-SSM-001].
 `dP-_t = dF P_{t-1} F' + F dP_{t-1} F' + F P_{t-1} dF' + dQ`, `dS_t = H dP-_t H' + dR`, `dK_t = (dP-_t H' - K_t dS_t) S_t^-1`, `dP_t = (I - K_t H) dP-_t - dK_t H P-_t`, with `dP_0 = 0` (known prior); a step without a reading has `dP_t = dP-_t`. Here `d` is the derivative with respect to one parameter `theta_i`, `P-_t = F P_{t-1} F' + Q`, `S_t = H P-_t H' + R` and `K_t = P-_t H' S_t^-1`.
 
 - Domain: `F(theta)`, `Q(theta)` (positive semidefinite) and `R(theta)` (positive definite) differentiable at `theta`; `H`, `m_0` and `P_0` known and free of `theta`.
-- Meaning: the sensitivities of the innovation covariance and of the gain that the information and the score of EQ-MEAS-DES-061 and EQ-MEAS-DES-063 need. They come from differentiating the recursion of EQ-FILT-KF-001 to EQ-FILT-KF-003 and use the filter run of `inverse.filtering.kalman_filter` for `P`, `P-`, `S` and `K`. `dF`, `dQ` and `dR` are exact when given and central differences with step `step (1 + |theta_i|)` otherwise; the two agree to 2.8e-11 relative on the two-state example.
+- Meaning: the sensitivities of the innovation covariance and of the gain that the information and the score of EQ-MEAS-DES-061 and EQ-MEAS-DES-063 need. They come from differentiating the recursion of EQ-FILT-KF-001 to EQ-FILT-KF-003 and use the filter run of `inverse.filtering.kalman_filter` for `P`, `P-`, `S` and `K`. `dF`, `dQ` and `dR` are exact when given and central differences otherwise, whose steps fit to the functions [EQ-OPT-FD-006]; the two agree to 2.1e-13 relative on the two-state example.
 - Code: `inverse.filtering.state_space_information.StateSpaceParameterModel`.
 - Source: derived here by the product rule and checked through the information of EQ-MEAS-DES-061 against the dense stacked route. [REF-SARKKA-2013] for the Kalman recursion. Experimental, no novelty is claimed.
   - [REF-SARKKA-2013](../references.md#ref-sarkka-2013): Simo Särkkä. *Bayesian Filtering and Smoothing*. Institute of Mathematical Statistics Textbooks. Cambridge University Press, 2013. DOI: [10.1017/CBO9781139344203](https://doi.org/10.1017/CBO9781139344203). The author's PDF, made available with the publisher's permission for personal use: <https://users.aalto.fi/~ssarkka/pub/cup_book_online_20131111.pdf>.
@@ -922,6 +921,7 @@ and `x_0` as in [EQ-FILT-SSM-001].
   - [EQ-FILT-KF-001](inverse.filtering.md#eq-filt-kf-001--kalman-prediction-covariance-propagation) Kalman prediction (covariance propagation) (register Meaning)
   - [EQ-FILT-KF-003](inverse.filtering.md#eq-filt-kf-003--joseph-form-covariance-update) Joseph-form covariance update (register Meaning)
   - [EQ-MEAS-DES-063](inverse.filtering.md#eq-meas-des-063--score-and-log-likelihood-of-one-record-and-the-score-covariance) Score and log-likelihood of one record, and the score covariance (register Meaning)
+  - [EQ-OPT-FD-006](numerics.optimize.md#eq-opt-fd-006--steps-of-a-central-difference-that-are-found-from-the-function) Steps of a central difference that are found from the function (register Meaning)
 - Registry: [EQ-MEAS-DES-060](../equation-registry.md#eq-meas-des-060--derivative-of-the-kalman-covariance-recursion-with-respect-to-a-parameter)
 
 ### EQ-MEAS-DES-061 — Exact Fisher information of parameters of a linear Gaussian state-space model
@@ -998,7 +998,7 @@ and `x_0` as in [EQ-FILT-SSM-001].
 `dP-_i = dF_i P F' + F dP_i F' + F P dF_i' + dQ_i`, `dS_i = dH_i P- H' + H dP-_i H' + H P- dH_i' + dR_i`, `dK_i = (dP-_i H' + P- dH_i' - K dS_i) S^-1`, `dP_i = (I - K H) dP-_i - (dK_i H + K dH_i) P-`; for the mean `g_i = dF_i m + F dm_i`, `dnu_i = -(dH_i m- + H g_i)` and `dm_i = g_i + dK_i nu + K dnu_i`; the recursion starts from `dP_0,i = d P_0 / dtheta_i` and `dm_0,i = d m_0 / dtheta_i`.
 
 - Domain: as EQ-MEAS-DES-060, with `H`, `m_0` and `P_0` functions of `theta` or constants (derivative zero); `S_t` positive definite; a step without a reading keeps `dm = g` and `dP = dP-`.
-- Meaning: the sensitivities that the information of EQ-MEAS-DES-091 and the score of EQ-MEAS-DES-092 need when a parameter sits in the observation matrix, in the prior mean or in the prior covariance. With constant `H`, `m_0` and `P_0` every term with `dH`, `dm_0` or `dP_0` vanishes and the recursion is that of EQ-MEAS-DES-060. Derivatives of a function without an exact derivative are central differences with step `step (1 + |theta_i|)`; on the two-state example with eight parameters (two in `H`, one in `m_0`, one in `P_0`) exact and differenced information differ by 2.8e-11 relative.
+- Meaning: the sensitivities that the information of EQ-MEAS-DES-091 and the score of EQ-MEAS-DES-092 need when a parameter sits in the observation matrix, in the prior mean or in the prior covariance. With constant `H`, `m_0` and `P_0` every term with `dH`, `dm_0` or `dP_0` vanishes and the recursion is that of EQ-MEAS-DES-060. Derivatives of a function without an exact derivative are central differences whose steps fit to it [EQ-OPT-FD-006]; on the two-state example with eight parameters (two in `H`, one in `m_0`, one in `P_0`) exact and differenced information differ by 2.3e-13 relative.
 - Code: `inverse.filtering.state_space_observation_information.StateSpaceObservationModel`, `inverse.filtering.state_space_observation_information.ModelDerivatives`.
 - Source: derived here by the product rule from EQ-FILT-KF-001 to EQ-FILT-KF-003 and checked through EQ-MEAS-DES-091 against the dense stacked route, which uses no Kalman step. [REF-SARKKA-2013] for the filter, not re-read for this entry. Experimental, no novelty is claimed.
   - [REF-SARKKA-2013](../references.md#ref-sarkka-2013): Simo Särkkä. *Bayesian Filtering and Smoothing*. Institute of Mathematical Statistics Textbooks. Cambridge University Press, 2013. DOI: [10.1017/CBO9781139344203](https://doi.org/10.1017/CBO9781139344203). The author's PDF, made available with the publisher's permission for personal use: <https://users.aalto.fi/~ssarkka/pub/cup_book_online_20131111.pdf>.
@@ -1014,6 +1014,7 @@ and `x_0` as in [EQ-FILT-SSM-001].
 - See also:
   - [EQ-FILT-KF-006](inverse.filtering.md#eq-filt-kf-006--dual-number-derivatives-of-the-objects-of-a-state-space-model) Dual-number derivatives of the objects of a state-space model (register Meaning)
   - [EQ-MEAS-DES-092](inverse.filtering.md#eq-meas-des-092--score-and-log-likelihood-of-one-record-with-parameters-in-every-object) Score and log-likelihood of one record with parameters in every object (register Meaning)
+  - [EQ-OPT-FD-006](numerics.optimize.md#eq-opt-fd-006--steps-of-a-central-difference-that-are-found-from-the-function) Steps of a central difference that are found from the function (register Meaning)
 - Registry: [EQ-MEAS-DES-090](../equation-registry.md#eq-meas-des-090--derivative-of-the-kalman-recursion-with-a-parameter-in-the-observation-matrix-and-the-prior)
 
 ### EQ-MEAS-DES-091 — Exact Fisher information of parameters in every object of a linear Gaussian state-space model

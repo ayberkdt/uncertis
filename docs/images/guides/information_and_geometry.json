@@ -1,0 +1,168 @@
+{
+  "a-pump-that-wears": {
+    "guide": "hidden-states",
+    "alt": "Probability that a simulated pump is no longer healthy over sixty days: what was known on each day rises late, and what is known afterwards rises closer to the true day of the change",
+    "facts": {
+      "change": "day 21",
+      "alarm": "day 30",
+      "dated": "day 26"
+    },
+    "audit": "skipped"
+  },
+  "band-for-a-curve": {
+    "guide": "curves-and-surfaces",
+    "alt": "Thrust over time with a fitted parabola: the band for the whole curve is wider than the intervals for single places",
+    "facts": {
+      "single": "84",
+      "factor": "3.84",
+      "pointwise": "2.57"
+    },
+    "audit": "skipped"
+  },
+  "bins-from-the-data": {
+    "guide": "information-limits",
+    "alt": "Density of delays: a histogram with bins of different widths follows a narrow peak and a long tail, while bins of equal width flatten the peak",
+    "facts": {
+      "bins": "11",
+      "narrow": "0.05",
+      "height": "3.0",
+      "true": "3.3",
+      "flat": "0.3"
+    },
+    "audit": "skipped"
+  },
+  "error-of-the-best-test": {
+    "guide": "shared-information",
+    "alt": "Error of the best test against the number of tested parts: the exact curve falls between a lower and an upper bound",
+    "facts": {
+      "need": "954",
+      "first": "1,546",
+      "enough": "2,636"
+    },
+    "audit": "skipped"
+  },
+  "faults-and-their-rate": {
+    "guide": "faults-that-cause-faults",
+    "alt": "Rate of faults over two hundred days: it jumps with every fault and falls back to the base rate, and faults that come close together push it far above",
+    "facts": {
+      "days": "200 days",
+      "rise": "0.13 per day",
+      "base": "0.052 per day"
+    },
+    "audit": "skipped"
+  },
+  "information-for-a-rod": {
+    "guide": "information-for-control",
+    "alt": "Bits per second against the cost: the curve of the best sensor falls to the rate that stability needs, the curve for a camera that sees only the angle lies above it",
+    "facts": {
+      "stable": "4.6",
+      "best": "18.4",
+      "camera": "34.5"
+    },
+    "audit": "skipped"
+  },
+  "looking-for-cracks": {
+    "guide": "fatigue-and-cracks",
+    "alt": "Probability of a failure against the number of inspections on a logarithmic scale: with a method that finds small cracks it falls much faster than with the naked eye",
+    "facts": {
+      "none": "15",
+      "device": "0.74",
+      "eye": "8"
+    },
+    "audit": "skipped"
+  },
+  "mass-of-a-bracket": {
+    "guide": "geometric-programs",
+    "alt": "Mass of the lightest bracket against the allowed bending: a falling line that becomes flat where the strength decides",
+    "facts": {
+      "one": "3.10",
+      "two": "2.20",
+      "point": "1.99",
+      "flat": "2.20"
+    },
+    "audit": "skipped"
+  },
+  "packages-of-instruments": {
+    "guide": "whole-numbers-and-several-goals",
+    "alt": "Worth of all packages of instruments against their mass: the sensible ones form a staircase, and only a few of its steps can be found with a price per kilogram",
+    "facts": {
+      "packages": "127",
+      "sensible": "26",
+      "priced": "8"
+    },
+    "audit": "skipped"
+  },
+  "steps-of-a-thermostat": {
+    "guide": "stiff-equations",
+    "alt": "Lengths of the steps over an hour on a logarithmic scale: after every switching they fall below a tenth of a second and grow back to minutes, far above the limit of an explicit method",
+    "facts": {
+      "steps": "118",
+      "switchings": "6",
+      "longest": "745",
+      "explicit": "12857"
+    },
+    "audit": "skipped"
+  },
+  "three-craters": {
+    "guide": "thousands-of-readings",
+    "alt": "Map of three craters from readings along straight tracks: heights as filled contours, and dashed lines around the gaps between the tracks where the error is large",
+    "facts": {
+      "readings": "1082",
+      "limit": "60 m"
+    },
+    "audit": "skipped"
+  },
+  "turn-per-area": {
+    "guide": "round-trips",
+    "alt": "Lines of equal turn per area over the angles of two booms, with an ellipse that starts at rest and lies where the values are largest",
+    "facts": {
+      "reach": "68",
+      "most": "0.151",
+      "rounds": "6"
+    },
+    "audit": "skipped"
+  },
+  "valley-to-a-limit": {
+    "guide": "model-geometry",
+    "alt": "Lines of equal misfit form a long valley that is open to the right; a way runs from the fit along the valley to large values of the highest speed",
+    "facts": {
+      "width": "1.51",
+      "ratio": "69.0"
+    },
+    "audit": "skipped"
+  },
+  "wall-of-an-elbow": {
+    "guide": "triangle-surfaces",
+    "alt": "Unrolled wall of a pipe elbow as a map: the thickness falls towards the middle of the outside, sixteen readings are spread over the surface",
+    "facts": {
+      "readings": "16",
+      "thin": "4.57",
+      "spread": "0.22",
+      "worst": "0.52"
+    },
+    "audit": "skipped"
+  },
+  "way-between-laws": {
+    "guide": "spaces-of-laws",
+    "alt": "Two long ellipses that lie across each other, with smaller ones between them along a bent line; the ellipse of the mean covariance is much larger",
+    "facts": {
+      "distance": "5.51",
+      "one": "0.88",
+      "two": "0.66",
+      "mixed": "1.42"
+    },
+    "audit": "skipped"
+  },
+  "where-straight-ways-meet": {
+    "guide": "curves-and-surfaces",
+    "alt": "Straight ways on a flattened ball come together near the opposite point; the points where neighbouring ways meet form a star with four tips",
+    "facts": {
+      "ways": "48",
+      "wide": "18",
+      "high": "19",
+      "first": "2.83",
+      "last": "3.28"
+    },
+    "audit": "skipped"
+  }
+}

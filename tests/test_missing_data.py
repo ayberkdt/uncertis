@@ -194,6 +194,55 @@ class LikelihoodAndEMTests(unittest.TestCase):
         self.assertEqual(fit.pattern.complete_cases, 200)
 
 
+class StronglyCorrelatedDataTests(unittest.TestCase):
+    """The information is measured in coordinates of the fitted covariance."""
+
+    @staticmethod
+    def _rows(share: float, size: int = 60) -> list[tuple[float, ...]]:
+        """Return three variables with a common part of this share."""
+        law = random.Random(3)
+        rows = []
+        for _ in range(size):
+            common = math.sqrt(share) * law.gauss(0.0, 1.0)
+            rows.append(
+                tuple(
+                    common + math.sqrt(1.0 - share) * law.gauss(0.0, 1.0)
+                    for _ in range(3)
+                )
+            )
+        return rows
+
+    def test_complete_data_give_the_usual_errors(self) -> None:
+        """Without a missing value the error of a mean is ``s / sqrt(n)``."""
+        for share in (0.5, 0.95, 0.999, 0.999999):
+            with self.subTest(share=share):
+                rows = self._rows(share)
+                fit = fit_incomplete_multivariate_normal(rows)
+                assert fit.mean_standard_errors is not None
+                assert fit.mean_covariance is not None
+                for i in range(3):
+                    for j in range(3):
+                        unit = math.sqrt(fit.covariance[i][i] * fit.covariance[j][j])
+                        self.assertAlmostEqual(
+                            fit.mean_covariance[i][j] * len(rows) / unit,
+                            fit.covariance[i][j] / unit,
+                            delta=1e-7,
+                        )
+
+    def test_a_copy_tells_a_missing_value(self) -> None:
+        """With a near copy, missing readings hardly make a mean less certain."""
+        rows = self._rows(0.9999)
+        some = [
+            (row[0], row[1] if i % 2 else math.nan, row[2])
+            for i, row in enumerate(rows)
+        ]
+        fit = fit_incomplete_multivariate_normal(some)
+        assert fit.mean_standard_errors is not None
+        complete = math.sqrt(fit.covariance[1][1] / len(rows))
+        self.assertGreater(fit.mean_standard_errors[1], complete)
+        self.assertLess(fit.mean_standard_errors[1], 1.001 * complete)
+
+
 class LittleTestTests(unittest.TestCase):
     """Little's MCAR test under MCAR and under MAR."""
 

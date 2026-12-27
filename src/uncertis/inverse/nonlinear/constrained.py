@@ -68,14 +68,22 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
+from uncertis.core._checks import value_or_none
 from uncertis.inverse._shared import is_finite as _all_finite
+from uncertis.inverse.nonlinear._fitting_units import (
+    Measure,
+    measured_size,
+    measured_sizes,
+    solve_in_units,
+    typical_objective,
+)
 from uncertis.inverse.nonlinear.gauss_newton import DifferentiableForward, ModelCounts
 from uncertis.numerics.linalg import (
     CallbackOperator,
@@ -84,11 +92,18 @@ from uncertis.numerics.linalg import (
     dot,
     is_covariance_factor,
     lsqr,
+    matvec,
     norm,
     singular_value_decomposition,
 )
+from uncertis.numerics.optimize import (
+    settled_matrix_derivatives,
+)
+from uncertis.numerics.optimize._variable_unit import Attempt, RunSlopes
 
 _EPS = 2.0**-52
+_NOTHING: Vector = ()
+LossName = Literal["huber", "cauchy"]
 _DEFAULT_FD_STEP: float = float(_EPS ** (1.0 / 3.0))
 _DEFAULT_THRESHOLD = {"huber": 1.345, "cauchy": 2.385}
 
@@ -282,7 +297,10 @@ class _Evaluator:
 
         """
         self.calls[0] += 1
-        value = tuple(float(v) for v in self.model.value(x))
+        found = value_or_none(lambda: self.model.value(x), first=self.calls[0] == 1)
+        if found is None:
+            return (math.nan,) * self.m, False
+        value = tuple(float(v) for v in found)
         if len(value) != self.m:
             raise ValueError(f"value(x) must have length {self.m}, got {len(value)}")
         r = tuple(a - b for a, b in zip(value, self.data, strict=True))
@@ -333,6 +351,74 @@ class _Evaluator:
         if not _all_finite(out):
             raise _NonfiniteDerivative("vjp returned a non-finite value")
         return out
+
+    @_equation("EQ-INV-UNIT-002")
+    def size(self, e: Vector) -> float:
+        """Return the size of the whitened data, or of a larger residual ``e``.
+
+        References:
+            [EQ-INV-UNIT-002].
+
+        """
+        return max(norm(self.whiten(self.data)), norm(e))
+
+    @_equation("EQ-INV-UNIT-002")
+    def change_at(self, x: Vector) -> Callable[[Vector], float]:
+        """Return ``v -> ||W J(x) v||``, zero where it is not finite.
+
+        References:
+            [EQ-INV-UNIT-002].
+
+        """
+
+        def change(v: Vector) -> float:
+            """Return the length for one direction.
+
+            References:
+                [EQ-INV-UNIT-002].
+
+            """
+            try:
+                return norm(self.whiten(self.jvp(x, v)))
+            except _NonfiniteDerivative:
+                return 0.0
+
+        return change
+
+    @_equation("EQ-INV-UNIT-002")
+    def size_of(self, x: Vector, index: int) -> float:
+        """Return the measured size of one unknown at ``x``.
+
+        References:
+            [EQ-INV-UNIT-002].
+
+        """
+        return measured_size(index, self.n, self.size(()), self.change_at(x))
+
+    @_equation("EQ-INV-UNIT-001")
+    def energy(self, x: Vector, loss: Callable[[Vector], float]) -> float:
+        """Return the typical objective of a problem.
+
+        Args:
+            x: Starting point.
+            loss: The objective as a function of the whitened residual.
+
+        References:
+            [EQ-INV-UNIT-001].
+
+        """
+
+        def at_start() -> float:
+            """Return the objective at the start, infinite if it has no value.
+
+            References:
+                [EQ-INV-UNIT-001].
+
+            """
+            r, finite = self.residual(x)
+            return loss(self.whiten(r)) if finite else math.inf
+
+        return typical_objective(loss(self.whiten(self.data)), at_start)
 
     @_equation("EQ-INV-NLX-001")
     def counts(self) -> ModelCounts:
@@ -597,6 +683,143 @@ def bounded_gauss_newton(
         armijo, backtracking_factor, max_backtracks
     )
 
+    options = _Options(
+        gradient_tolerance=gtol,
+        step_tolerance=stol,
+        armijo=c1,
+        factor=factor,
+        tries=tries,
+        inner_tolerance=tol,
+        inner_cap=inner_cap,
+        margin=margin,
+    )
+
+    def run(
+        measure: Measure, point: Vector, budget: int, known: Vector
+    ) -> tuple[Attempt[BoundedGaussNewtonResult], int]:
+        """Run in given units.
+
+        References:
+            [EQ-INV-NLX-002], [EQ-INV-UNIT-001].
+
+        """
+        end = _bounded_run(ev, point, (lo, hi), measure, budget, known, options)
+        return end, end.result.iterations
+
+    found = solve_in_units(
+        run,
+        x,
+        ev.energy(x, lambda e: 0.5 * dot(e, e)),
+        cap,
+        gtol,
+        _merged_bounded,
+        lambda i: ev.size_of(x, i),
+    )
+    return replace(found, counts=ev.counts(), wall_time=time.perf_counter() - started)
+
+
+@dataclass(frozen=True, slots=True)
+class _Options:
+    """Validated options shared by the solvers of this module.
+
+    Args:
+        gradient_tolerance: Tolerance on the measured gradient.
+        step_tolerance: Relative step tolerance.
+        armijo: Sufficient-decrease constant.
+        factor: Backtracking factor.
+        tries: Largest number of trial steps.
+        inner_tolerance: LSQR tolerance.
+        inner_cap: LSQR iterations per step.
+        margin: Upper bound of the active-set margin.
+
+    References:
+        [EQ-INV-NLX-002], [EQ-INV-NLX-003].
+
+    """
+
+    gradient_tolerance: float
+    step_tolerance: float
+    armijo: float
+    factor: float
+    tries: int
+    inner_tolerance: float = 0.0
+    inner_cap: int = 0
+    margin: float = 0.0
+
+
+@_equation("EQ-INV-UNIT-001")
+def _merged_bounded(
+    earlier: BoundedGaussNewtonResult, later: BoundedGaussNewtonResult | None
+) -> BoundedGaussNewtonResult:
+    """Return the later result with the iterations of both runs.
+
+    References:
+        [EQ-INV-UNIT-001]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(earlier, converged=False, stop_reason="max_iterations")
+    shift = earlier.iterations
+    renumbered = (replace(h, iteration=h.iteration + shift) for h in later.history)
+    return replace(
+        later,
+        iterations=shift + later.iterations,
+        history=(*earlier.history, *renumbered),
+        total_inner_iterations=earlier.total_inner_iterations
+        + later.total_inner_iterations,
+    )
+
+
+@_equation("EQ-INV-NLX-001")
+def _way_down(x: Vector, step: Vector, lower: Vector, upper: Vector) -> Vector:
+    """Return ``x - P(x - step)``, the projected gradient for a gradient step.
+
+    References:
+        [EQ-INV-NLX-001].
+
+    """
+    shifted = _project(tuple(a - b for a, b in zip(x, step, strict=True)), lower, upper)
+    return tuple(a - b for a, b in zip(x, shifted, strict=True))
+
+
+@_equation("EQ-INV-NLX-001")
+@_equation("EQ-INV-NLX-002")
+@_equation("EQ-INV-NLX-003")
+@_equation("EQ-INV-UNIT-001")
+@_source("REF-BERTSEKAS-1982", where=None, relation="background")
+def _bounded_run(
+    ev: _Evaluator,
+    start: Vector,
+    box: tuple[Vector, Vector],
+    measure: Measure,
+    cap: int,
+    known: Vector,
+    options: _Options,
+) -> Attempt[BoundedGaussNewtonResult]:
+    """Run :func:`bounded_gauss_newton` from a point with given units.
+
+    Args:
+        ev: The validated problem.
+        start: Feasible starting point.
+        box: Lower and upper bounds.
+        measure: Units for the tests, the margin and the inner solver.
+        cap: Largest number of iterations.
+        known: Absolute values of the unknowns at the start.
+        options: The options of the caller.
+
+    Raises:
+        ValueError: If the forward map is not finite at the start.
+
+    References:
+        [EQ-INV-NLX-001], [EQ-INV-NLX-002], [EQ-INV-NLX-003], [EQ-INV-UNIT-001],
+        [REF-BERTSEKAS-1982].
+
+    """
+    x, n, (lo, hi) = start, ev.n, box
+    gtol, stol = options.gradient_tolerance, options.step_tolerance
+    c1, factor, tries = options.armijo, options.factor, options.tries
+    margin, tol, inner_cap = options.margin, options.inner_tolerance, options.inner_cap
+    units = measure.unknowns
     r, finite = ev.residual(x)
     if not finite:
         raise ValueError("forward map is not finite at the initial point")
@@ -605,6 +828,7 @@ def bounded_gauss_newton(
     accepted = 0
     reason = "max_iterations"
     pg0 = math.nan
+    first: RunSlopes | None = None
     stalled = False
     while True:
         e = ev.whiten(r)
@@ -617,21 +841,22 @@ def bounded_gauss_newton(
             )
             g = (math.nan,) * n
             break
-        shifted = _project(tuple(a - b for a, b in zip(x, g, strict=True)), lo, hi)
-        pgn = norm(tuple(a - b for a, b in zip(x, shifted, strict=True)))
+        first = first or RunSlopes(x, phi, g)
+        pgn = norm(_way_down(x, g, lo, hi))
+        measured = measure.length(_way_down(x, measure.descent(g), lo, hi))
         if math.isnan(pg0):
-            pg0 = pgn
-        eps = min(margin, pgn)
+            pg0 = measured
+        eps = units.outer((min(margin, measured),) * n)
         active = [
             i
             for i in range(n)
-            if (x[i] - lo[i] <= eps and g[i] > 0.0)
-            or (hi[i] - x[i] <= eps and g[i] < 0.0)
+            if (x[i] - lo[i] <= eps[i] and g[i] > 0.0)
+            or (hi[i] - x[i] <= eps[i] and g[i] < 0.0)
         ]
         is_active = set(active)
         free_idx = [i for i in range(n) if i not in is_active]
         stop: str | None = None
-        if pgn <= gtol * max(1.0, pg0):
+        if measured <= gtol * max(1.0, pg0):
             stop = "projected_gradient"
         elif stalled:
             stop = "step"
@@ -663,7 +888,7 @@ def bounded_gauss_newton(
                     full = [0.0] * n
                     for j, i in enumerate(_free):
                         full[i] = q[j]
-                    return ev.whiten(ev.jvp(_x, tuple(full)))
+                    return ev.whiten(ev.jvp(_x, units.outer(tuple(full))))
 
                 def adjoint(
                     u: Vector, _x: Vector = x, _free: list[int] = free_idx
@@ -674,7 +899,7 @@ def bounded_gauss_newton(
                         [EQ-INV-NLX-002].
 
                     """
-                    full = ev.vjp_inner(_x, ev.whiten_transpose(u))
+                    full = units.outer(ev.vjp_inner(_x, ev.whiten_transpose(u)))
                     return tuple(full[i] for i in _free)
 
                 operator = CallbackOperator((ev.m, len(free_idx)), forward, adjoint)
@@ -691,15 +916,13 @@ def bounded_gauss_newton(
                 for j, i in enumerate(free_idx):
                     p[i] = sol.solution[j]
             if active:
-                ga = [0.0] * n
-                for i in active:
-                    ga[i] = g[i]
-                gav = tuple(ga)
-                bga = ev.whiten(ev.jvp(x, gav))
+                inner_g = units.outer(g)
+                gav = tuple(v if i in is_active else 0.0 for i, v in enumerate(inner_g))
+                bga = ev.whiten(ev.jvp(x, units.outer(gav)))
                 denom = dot(bga, bga)
                 scale = dot(gav, gav) / denom if denom > 0.0 else 1.0
                 for i in active:
-                    p[i] = -scale * g[i]
+                    p[i] = -scale * inner_g[i]
         except _NonfiniteDerivative:
             reason = "nonfinite"
             history.append(
@@ -709,7 +932,7 @@ def bounded_gauss_newton(
             )
             g = (math.nan,) * n
             break
-        direction = tuple(p)
+        direction = units.outer(tuple(p))
         slope = dot(g, direction)
         rejected: list[float] = []
         taken: tuple[Vector, Vector, float, float, float] | None = None
@@ -747,19 +970,19 @@ def bounded_gauss_newton(
                 accepted, phi, pgn, len(active), t, step_norm, tuple(rejected), inner
             )
         )
-        stalled = step_norm <= stol * (1.0 + norm(x))
+        moved = tuple(a - b for a, b in zip(trial, x, strict=True))
+        stalled = measure.length(moved) <= stol * (1.0 + measure.length(x))
         x, r = trial, r_t
         accepted += 1
 
     e = ev.whiten(r)
     violation, multipliers, at_lower, at_upper, free = _kkt_summary(x, g, lo, hi)
-    final_shifted = _project(tuple(a - b for a, b in zip(x, g, strict=True)), lo, hi)
-    final_pg = (
-        math.nan
-        if reason == "nonfinite"
-        else norm(tuple(a - b for a, b in zip(x, final_shifted, strict=True)))
-    )
-    return BoundedGaussNewtonResult(
+    final_pg = math.nan if reason == "nonfinite" else norm(_way_down(x, g, lo, hi))
+    if reason in ("step", "line_search_failure"):
+        way = _way_down(x, measure.confirming().descent(g), lo, hi)
+        if measure.length(way) <= gtol:
+            reason = "projected_gradient"
+    result = BoundedGaussNewtonResult(
         estimate=x,
         objective=0.5 * dot(e, e),
         whitened_residual_norm=norm(e),
@@ -776,8 +999,17 @@ def bounded_gauss_newton(
         history=tuple(history),
         counts=ev.counts(),
         total_inner_iterations=inner_total,
-        wall_time=time.perf_counter() - started,
+        wall_time=0.0,
     )
+    halted = reason in ("step", "line_search_failure")
+    relative, sizes = 0.0, _NOTHING
+    if first is not None and (result.converged or halted):
+        # A bound close by makes the projected step small, whatever the gradient.
+        inside = tuple(0.0 if i not in free else v for i, v in enumerate(g))
+        last = RunSlopes(x, result.objective, inside)
+        sizes = measured_sizes(known, first, last, ev.size(e), ev.change_at(x))
+        relative = measure.relative(inside, x, result.objective, sizes)
+    return Attempt(result, x, relative, result.converged, halted, sizes=sizes)
 
 
 # --------------------------------------------------------------------------
@@ -788,9 +1020,7 @@ def bounded_gauss_newton(
 @_equation("EQ-INV-NLX-004")
 @_source("REF-HUBER-1981", where=None, relation="background")
 @_scientific_method("uncertis.robust_loss", operation="inverse.robust.loss_evaluation")
-def robust_loss(
-    loss: Literal["huber", "cauchy"], threshold: float, residual: float
-) -> float:
+def robust_loss(loss: LossName, threshold: float, residual: float) -> float:
     """Return the robust loss ``rho(e)`` of a whitened residual.
 
     Huber: ``e^2/2`` for ``|e| <= c`` and ``c |e| - c^2/2`` otherwise
@@ -826,9 +1056,7 @@ def robust_loss(
 @_scientific_method(
     "uncertis.robust_weight", operation="inverse.robust.irls_weight_evaluation"
 )
-def robust_weight(
-    loss: Literal["huber", "cauchy"], threshold: float, residual: float
-) -> float:
+def robust_weight(loss: LossName, threshold: float, residual: float) -> float:
     """Return the IRLS weight ``w(e) = rho'(e) / e`` (``1`` at ``e = 0``).
 
     Huber: ``min(1, c/|e|)``; Cauchy: ``1/(1 + (e/c)^2)`` [EQ-INV-NLX-004].
@@ -954,7 +1182,7 @@ def robust_gauss_newton(
     model: DifferentiableForward,
     data: Sequence[float],
     *,
-    loss: Literal["huber", "cauchy"] = "huber",
+    loss: LossName = "huber",
     threshold: float | None = None,
     noise: Any = None,
     initial: Sequence[float] | None = None,
@@ -1013,7 +1241,7 @@ def robust_gauss_newton(
     """
     started = time.perf_counter()
     ev = _Evaluator(model, data, noise)
-    n, m = ev.n, ev.m
+    n = ev.n
     if loss not in ("huber", "cauchy"):
         raise ValueError("loss must be 'huber' or 'cauchy'")
     c = (
@@ -1035,19 +1263,116 @@ def robust_gauss_newton(
         armijo, backtracking_factor, max_backtracks
     )
 
-    def objective_of(res: Vector) -> float:
-        """Return ``sum_i rho(e_i)`` for a raw residual.
+    options = _Options(
+        gradient_tolerance=gtol,
+        step_tolerance=stol,
+        armijo=c1,
+        factor=factor,
+        tries=tries,
+        inner_tolerance=tol,
+        inner_cap=inner_cap,
+    )
+
+    def run(
+        measure: Measure, point: Vector, budget: int, known: Vector
+    ) -> tuple[Attempt[RobustGaussNewtonResult], int]:
+        """Run in given units.
 
         References:
-            [EQ-INV-NLX-004].
+            [EQ-INV-NLX-005], [EQ-INV-UNIT-001].
 
         """
-        return math.fsum(robust_loss(loss, c, v) for v in ev.whiten(res))
+        end = _robust_run(ev, point, (loss, c), measure, budget, known, options)
+        return end, end.result.iterations
 
+    found = solve_in_units(
+        run,
+        x,
+        ev.energy(x, lambda e: _loss_sum(loss, c, e)),
+        cap,
+        gtol,
+        _merged_robust,
+        lambda i: ev.size_of(x, i),
+    )
+    return replace(found, counts=ev.counts(), wall_time=time.perf_counter() - started)
+
+
+@_equation("EQ-INV-UNIT-001")
+def _merged_robust(
+    earlier: RobustGaussNewtonResult, later: RobustGaussNewtonResult | None
+) -> RobustGaussNewtonResult:
+    """Return the later result with the iterations of both runs.
+
+    References:
+        [EQ-INV-UNIT-001]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(earlier, converged=False, stop_reason="max_iterations")
+    shift = earlier.iterations
+    renumbered = (replace(h, iteration=h.iteration + shift) for h in later.history)
+    return replace(
+        later,
+        iterations=shift + later.iterations,
+        history=(*earlier.history, *renumbered),
+        total_inner_iterations=earlier.total_inner_iterations
+        + later.total_inner_iterations,
+    )
+
+
+@_equation("EQ-INV-NLX-004")
+def _loss_sum(loss: LossName, threshold: float, e: Vector) -> float:
+    """Return ``sum_i rho(e_i)`` for a whitened residual.
+
+    References:
+        [EQ-INV-NLX-004].
+
+    """
+    return math.fsum(robust_loss(loss, threshold, v) for v in e)
+
+
+@_equation("EQ-INV-NLX-004")
+@_equation("EQ-INV-NLX-005")
+@_equation("EQ-INV-UNIT-001")
+@_source("REF-HUBER-1981", where=None, relation="background")
+def _robust_run(
+    ev: _Evaluator,
+    start: Vector,
+    robust: tuple[LossName, float],
+    measure: Measure,
+    cap: int,
+    known: Vector,
+    options: _Options,
+) -> Attempt[RobustGaussNewtonResult]:
+    """Run :func:`robust_gauss_newton` from a point with given units.
+
+    Args:
+        ev: The validated problem.
+        start: Starting point.
+        robust: Name of the loss and its threshold.
+        measure: Units for the tests and the inner solver.
+        cap: Largest number of iterations.
+        known: Absolute values of the unknowns at the start.
+        options: The options of the caller.
+
+    Raises:
+        ValueError: If the forward map is not finite at the start.
+
+    References:
+        [EQ-INV-NLX-004], [EQ-INV-NLX-005], [EQ-INV-UNIT-001], [REF-HUBER-1981].
+
+    """
+    x, n, m, (loss, c) = start, ev.n, ev.m, robust
+    gtol, stol = options.gradient_tolerance, options.step_tolerance
+    c1, factor, tries = options.armijo, options.factor, options.tries
+    tol, inner_cap = options.inner_tolerance, options.inner_cap
+    units = measure.unknowns
     r, finite = ev.residual(x)
     if not finite:
         raise ValueError("forward map is not finite at the initial point")
     history: list[RobustGaussNewtonIteration] = []
+    g = _NOTHING
+    first: RunSlopes | None = None
     inner_total = 0
     accepted = 0
     reason = "max_iterations"
@@ -1057,7 +1382,7 @@ def robust_gauss_newton(
         e = ev.whiten(r)
         weights = tuple(robust_weight(loss, c, v) for v in e)
         down = sum(1 for w in weights if w < 1.0)
-        phi = objective_of(r)
+        phi = _loss_sum(loss, c, ev.whiten(r))
         g = ev.vjp(
             x,
             ev.whiten_transpose(tuple(w * v for w, v in zip(weights, e, strict=True))),
@@ -1068,11 +1393,13 @@ def robust_gauss_newton(
                 RobustGaussNewtonIteration(accepted, phi, math.nan, down, 0, 0, (), 0)
             )
             break
+        first = first or RunSlopes(x, phi, g)
         gn = norm(g)
+        measured = norm(measure.gradient(g))
         if math.isnan(g0):
-            g0 = gn
+            g0 = measured
         stop: str | None = None
-        if gn <= gtol * max(1.0, g0):
+        if measured <= gtol * max(1.0, g0):
             stop = "gradient"
         elif stalled:
             stop = "step"
@@ -1093,7 +1420,7 @@ def robust_gauss_newton(
                 [EQ-INV-NLX-005].
 
             """
-            jp = ev.whiten(ev.jvp(_x, p))
+            jp = ev.whiten(ev.jvp(_x, units.outer(p)))
             return tuple(a * b for a, b in zip(_root, jp, strict=True))
 
         def adjoint(u: Vector, _x: Vector = x, _root: Vector = root) -> Vector:
@@ -1104,7 +1431,7 @@ def robust_gauss_newton(
 
             """
             scaled = tuple(a * b for a, b in zip(_root, u, strict=True))
-            return ev.vjp_inner(_x, ev.whiten_transpose(scaled))
+            return units.outer(ev.vjp_inner(_x, ev.whiten_transpose(scaled)))
 
         try:
             sol = lsqr(
@@ -1122,7 +1449,7 @@ def robust_gauss_newton(
             )
             break
         inner_total += sol.iterations
-        direction = sol.solution
+        direction = units.outer(sol.solution)
         slope = dot(g, direction)
         rejected: list[float] = []
         taken: tuple[Vector, Vector, float, float] | None = None
@@ -1132,7 +1459,7 @@ def robust_gauss_newton(
                 trial = tuple(a + t * b for a, b in zip(x, direction, strict=True))
                 r_t, fin = ev.residual(trial)
                 if fin:
-                    phi_t = objective_of(r_t)
+                    phi_t = _loss_sum(loss, c, ev.whiten(r_t))
                     if phi_t <= phi + c1 * t * slope + 4.0 * _EPS * abs(phi):
                         taken = (trial, r_t, t, t * norm(direction))
                         break
@@ -1154,16 +1481,20 @@ def robust_gauss_newton(
                 accepted, phi, gn, down, t, step_norm, tuple(rejected), sol.iterations
             )
         )
-        stalled = step_norm <= stol * (1.0 + norm(x))
+        length = t * norm(sol.solution)
+        stalled = length <= stol * (1.0 + measure.length(x))
         x, r = trial, r_t
         accepted += 1
 
+    if reason in ("step", "line_search_failure"):
+        if norm(measure.confirming().gradient(g)) <= gtol:
+            reason = "gradient"
     e = ev.whiten(r)
     final_weights = tuple(robust_weight(loss, c, v) for v in e)
     last = history[-1]
-    return RobustGaussNewtonResult(
+    result = RobustGaussNewtonResult(
         estimate=x,
-        objective=objective_of(r),
+        objective=_loss_sum(loss, c, ev.whiten(r)),
         whitened_residual_norm=norm(e),
         gradient_norm=last.gradient_norm,
         weights=final_weights,
@@ -1176,8 +1507,15 @@ def robust_gauss_newton(
         history=tuple(history),
         counts=ev.counts(),
         total_inner_iterations=inner_total,
-        wall_time=time.perf_counter() - started,
+        wall_time=0.0,
     )
+    halted = reason in ("step", "line_search_failure")
+    relative, sizes = 0.0, _NOTHING
+    if first is not None and (result.converged or halted):
+        end = RunSlopes(x, result.objective, g)
+        sizes = measured_sizes(known, first, end, ev.size(e), ev.change_at(x))
+        relative = measure.relative(g, x, result.objective, sizes)
+    return Attempt(result, x, relative, result.converged, halted, sizes=sizes)
 
 
 # --------------------------------------------------------------------------
@@ -1287,6 +1625,15 @@ class ReducedSystem:
     singular_ratio: float
 
 
+class _BasisShapeError(ValueError):
+    """The basis has another shape than it should.
+
+    References:
+        [EQ-INV-NLX-006]. No equation is evaluated.
+
+    """
+
+
 class _Separable:
     """Counted evaluation of ``Phi(alpha)``, its derivatives and the reduction.
 
@@ -1377,12 +1724,14 @@ class _Separable:
         self.basis_calls += 1
         rows = tuple(tuple(float(v) for v in row) for row in self.basis(alpha))
         if len(rows) != self.m:
-            raise ValueError(f"basis must have {self.m} rows, got {len(rows)}")
+            raise _BasisShapeError(f"basis must have {self.m} rows, got {len(rows)}")
         k = len(rows[0]) if rows else 0
         if k < 1 or k > self.m or any(len(row) != k for row in rows):
-            raise ValueError("basis must be a rectangular m x k matrix with k <= m")
+            raise _BasisShapeError(
+                "basis must be a rectangular m x k matrix with k <= m"
+            )
         if self.k not in (0, k):
-            raise ValueError("the number of basis columns changed between calls")
+            raise _BasisShapeError("the number of basis columns changed between calls")
         self.k = k
         if not all(_all_finite(row) for row in rows):
             return None
@@ -1414,24 +1763,37 @@ class _Separable:
                 if len(mat) != self.m or any(len(row) != self.k for row in mat):
                     raise ValueError("basis_derivative matrices must be m x k")
             return out
-        result: list[Matrix] = []
-        for j in range(p):
-            h = self.step * (1.0 + abs(alpha[j]))
-            up = list(alpha)
-            down = list(alpha)
-            up[j] += h
-            down[j] -= h
-            plus = self.matrix(tuple(up))
-            minus = self.matrix(tuple(down))
-            if plus is None or minus is None:
+
+        wrong: list[_BasisShapeError] = []
+
+        def values(point: Vector) -> Matrix:
+            """Return the basis, and refuse places without one.
+
+            References:
+                [EQ-OPT-FD-006]. No equation is evaluated.
+
+            """
+            try:
+                found = self.matrix(point)
+            except _BasisShapeError as error:
+                wrong.append(error)
+                raise
+            if found is None:
                 raise ValueError("basis is not finite at a finite-difference point")
-            result.append(
-                tuple(
-                    tuple((a - b) / (2.0 * h) for a, b in zip(ra, rb, strict=True))
-                    for ra, rb in zip(plus, minus, strict=True)
-                )
+            return found
+
+        slopes: tuple[Matrix, ...] = ()
+        try:
+            slopes, _ = settled_matrix_derivatives(
+                values, alpha, relative_step=self.step
             )
-        return result
+        except ValueError:
+            if not wrong:
+                raise
+        if wrong:
+            # A basis of another shape is a mistake and no border of the domain.
+            raise wrong[0]
+        return list(slopes)
 
     @_equation("EQ-INV-NLX-006")
     def reduce(self, alpha: Vector) -> tuple[Any, float] | None:
@@ -1658,11 +2020,120 @@ def variable_projection(
     c1, factor, tries = _line_search_options(
         armijo, backtracking_factor, max_backtracks
     )
+    options = _Options(
+        gradient_tolerance=gtol,
+        step_tolerance=stol,
+        armijo=c1,
+        factor=factor,
+        tries=tries,
+    )
+
+    def run(
+        measure: Measure, point: Vector, budget: int, known: Vector
+    ) -> tuple[Attempt[VariableProjectionResult], int]:
+        """Run in given units.
+
+        References:
+            [EQ-INV-NLX-006], [EQ-INV-UNIT-001].
+
+        """
+        end = _projection_run(
+            sep, point, measure, budget, known, options, jac_floor, derivative
+        )
+        return end, end.result.iterations
+
+    energy = 0.5 * dot(sep.y, sep.y)
+
+    def size_at_start(index: int) -> float:
+        """Return the measured size of one parameter at the start.
+
+        References:
+            [EQ-INV-UNIT-002].
+
+        """
+        reduced = sep.reduce(alpha)
+        jac = () if reduced is None else sep.jacobian(reduced[0], alpha)
+        return measured_size(
+            index, len(alpha), norm(sep.y), lambda v: norm(matvec(jac, v))
+        )
+
+    found = solve_in_units(
+        run, alpha, energy, cap, gtol, _merged_projection, size_at_start
+    )
+    return replace(
+        found,
+        basis_evaluations=sep.basis_calls,
+        derivative_evaluations=sep.derivative_calls,
+        wall_time=time.perf_counter() - started,
+    )
+
+
+@_equation("EQ-INV-UNIT-001")
+def _merged_projection(
+    earlier: VariableProjectionResult, later: VariableProjectionResult | None
+) -> VariableProjectionResult:
+    """Return the later result with the iterations of both runs.
+
+    References:
+        [EQ-INV-UNIT-001]. No equation is evaluated.
+
+    """
+    if later is None:
+        return replace(earlier, converged=False, stop_reason="max_iterations")
+    shift = earlier.iterations
+    renumbered = (replace(h, iteration=h.iteration + shift) for h in later.history)
+    return replace(
+        later,
+        iterations=shift + later.iterations,
+        history=(*earlier.history, *renumbered),
+        rank_rejections=earlier.rank_rejections + later.rank_rejections,
+        min_singular_ratio=min(earlier.min_singular_ratio, later.min_singular_ratio),
+    )
+
+
+@_equation("EQ-INV-NLX-006")
+@_equation("EQ-INV-UNIT-001")
+@_source("REF-GOLUB-PEREYRA-1973", where=None, relation="background")
+def _projection_run(
+    sep: _Separable,
+    start: Vector,
+    measure: Measure,
+    cap: int,
+    known: Vector,
+    options: _Options,
+    jac_floor: float,
+    derivative: str,
+) -> Attempt[VariableProjectionResult]:
+    """Run :func:`variable_projection` from a point with given units.
+
+    Args:
+        sep: The validated problem.
+        start: Starting point.
+        measure: Units for the tests and the reduced Jacobian.
+        cap: Largest number of iterations.
+        known: Absolute values of the nonlinear parameters at the start.
+        options: The options of the caller.
+        jac_floor: Relative singular-value floor of the reduced Jacobian.
+        derivative: Name of the derivative mode.
+
+    Raises:
+        ValueError: If ``Phi`` is not usable at the start.
+
+    References:
+        [EQ-INV-NLX-006], [EQ-INV-UNIT-001], [REF-GOLUB-PEREYRA-1973].
+
+    """
+    alpha = start
+    gtol, stol = options.gradient_tolerance, options.step_tolerance
+    c1, factor, tries = options.armijo, options.factor, options.tries
+    units = measure.unknowns
     reduced = sep.reduce(alpha)
     if reduced is None:
         raise ValueError("Phi(alpha_0) is not finite or is numerically rank deficient")
     state, ratio = reduced
     history: list[VariableProjectionIteration] = []
+    g = _NOTHING
+    first: RunSlopes | None = None
     rank_rejections = 0
     min_ratio = ratio
     accepted = 0
@@ -1677,11 +2148,13 @@ def variable_projection(
         g = tuple(
             math.fsum(jac[i][j] * r[i] for i in range(sep.m)) for j in range(len(alpha))
         )
+        first = first or RunSlopes(alpha, phi_val, g)
         gn = norm(g)
+        measured = norm(measure.gradient(g))
         if math.isnan(g0):
-            g0 = gn
+            g0 = measured
         stop: str | None = None
-        if gn <= gtol * max(1.0, g0):
+        if measured <= gtol * max(1.0, g0):
             stop = "gradient"
         elif stalled:
             stop = "step"
@@ -1693,7 +2166,7 @@ def variable_projection(
                 VariableProjectionIteration(accepted, phi_val, gn, ratio, 0.0, 0.0, ())
             )
             break
-        jsvd = singular_value_decomposition(jac)
+        jsvd = singular_value_decomposition(tuple(map(units.outer, jac)))
         js = jsvd.singular_values
         if js[0] <= 0.0 or js[-1] / js[0] <= jac_floor:
             reason = "rank_deficient"
@@ -1702,10 +2175,11 @@ def variable_projection(
             )
             break
         utr = [dot(tuple(row[j] for row in jsvd.u), r) for j in range(len(js))]
-        direction = tuple(
+        inner = tuple(
             -math.fsum(jsvd.v[i][j] * utr[j] / js[j] for j in range(len(js)))
             for i in range(len(alpha))
         )
+        direction = units.outer(inner)
         slope = dot(g, direction)
         rejected: list[float] = []
         taken: tuple[Vector, Any, float, float, float] | None = None
@@ -1739,13 +2213,16 @@ def variable_projection(
                 accepted, phi_val, gn, ratio, t, step_norm, tuple(rejected)
             )
         )
-        stalled = step_norm <= stol * (1.0 + norm(alpha))
+        stalled = t * norm(inner) <= stol * (1.0 + measure.length(alpha))
         alpha, state, ratio = trial, state_new, ratio_new
         min_ratio = min(min_ratio, ratio)
         accepted += 1
 
+    if reason in ("step", "line_search_failure"):
+        if norm(measure.confirming().gradient(g)) <= gtol:
+            reason = "gradient"
     r = state[5]
-    return VariableProjectionResult(
+    result = VariableProjectionResult(
         alpha=alpha,
         coefficients=state[4],
         objective=0.5 * dot(r, r),
@@ -1754,12 +2231,29 @@ def variable_projection(
         iterations=accepted,
         converged=reason == "gradient",
         stop_reason=reason,
-        jacobian=jacobian,
+        jacobian=sep.mode,
         derivative=derivative,
         history=tuple(history),
         basis_evaluations=sep.basis_calls,
         derivative_evaluations=sep.derivative_calls,
         rank_rejections=rank_rejections,
         min_singular_ratio=min_ratio,
-        wall_time=time.perf_counter() - started,
+        wall_time=0.0,
     )
+    halted = reason in ("step", "line_search_failure", "rank_deficient")
+    relative, sizes = 0.0, _NOTHING
+    if result.converged or halted:
+
+        def change(v: Vector) -> float:
+            """Return ``||J_r v||`` for the reduced Jacobian.
+
+            References:
+                [EQ-INV-UNIT-002].
+
+            """
+            return norm(matvec(jac, v))
+
+        last = RunSlopes(alpha, result.objective, g)
+        sizes = measured_sizes(known, first, last, norm(sep.y), change)
+        relative = measure.relative(g, alpha, result.objective, sizes)
+    return Attempt(result, alpha, relative, result.converged, halted, sizes=sizes)

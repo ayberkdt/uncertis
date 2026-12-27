@@ -852,6 +852,43 @@ def cholesky(matrix: Matrix, *, symmetry_tolerance: float | None = None) -> Matr
 
 
 @_equation("EQ-LINALG-001")
+@_equation("EQ-LINALG-FACT-003")
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
+def cholesky_of_covariance(matrix: Matrix, *, tolerance: float = 1e-9) -> Matrix:
+    """Return the lower Cholesky factor of a covariance whose variables have own units.
+
+    Mirror entries are compared in units of the deviations of both variables. So a
+    variable with large numbers does not hide an error in the entries of the others.
+
+    Args:
+        matrix: Finite symmetric square matrix.
+        tolerance: Largest difference of ``a_ij`` and ``a_ji`` in units of
+            ``sqrt(a_ii a_jj)``.
+
+    Raises:
+        ValueError: If the matrix is not square, not finite, not symmetric or not
+            positive definite.
+
+    Equation:
+        [EQ-LINALG-001], [EQ-LINALG-FACT-003].
+
+    References:
+        [EQ-LINALG-FACT-003], [REF-GOLUB-VANLOAN-2013, Section 4.2].
+
+    """
+    allowed = non_negative_real(tolerance, "tolerance")
+    _require_square_rows(matrix, len(matrix), "matrix")
+    if not all(math.isfinite(value) for row in matrix for value in row):
+        raise ValueError(SYMMETRY_NONFINITE_MESSAGE)
+    sizes = [math.sqrt(abs(row[i])) for i, row in enumerate(matrix)]
+    for i, row in enumerate(matrix):
+        for j in range(i):
+            if abs(row[j] - matrix[j][i]) > allowed * sizes[i] * sizes[j]:
+                raise ValueError(SYMMETRY_ASYMMETRIC_MESSAGE)
+    return cholesky(matrix)
+
+
+@_equation("EQ-LINALG-001")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 4.2.8, Theorem 4.2.8, pp. 167-169",

@@ -59,13 +59,12 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_solve,
-    inverse_spd,
     matvec,
     symmetrize,
 )
 from uncertis.numerics.optimize import (
     OptimizationResult,
-    central_hessian,
+    estimate_hessian,
     minimize_bfgs,
 )
 from uncertis.numerics.optimize.unconstrained.bounds import Bounds
@@ -239,7 +238,7 @@ def fit_state_space_mle(
     transform) or, often better, by a builder that takes unconstrained
     parameters such as log-variances. The covariance is the inverse of the
     observed information ``-d^2 l / d theta^2`` from
-    :func:`uncertis.numerics.optimize.central_hessian`; it is reported as ``None``
+    :func:`uncertis.numerics.optimize.settled_hessian`; it is reported as ``None``
     with a reason when the Hessian cannot be evaluated (for example a step
     leaves the builder's domain at an estimate on a bound) or is not
     positive definite. Nothing is regularized.
@@ -319,18 +318,18 @@ def fit_state_space_mle(
     information: Matrix | None = None
     message = "ok"
     try:
-        information, _ = central_hessian(
+        curvature = estimate_hessian(
             negative_log_likelihood, estimate, relative_step=hessian_step
         )
+        information = curvature.matrix
     except (ValueError, ZeroDivisionError, OverflowError) as error:
         message = f"observed information could not be evaluated: {error}"
     if information is not None:
         try:
-            cholesky(information)
-        except ValueError:
-            message = "observed information is not positive definite"
+            covariance = curvature.inverse()
+        except ValueError as error:
+            message = f"observed information is not usable: {error}"
         else:
-            covariance = inverse_spd(information)
             errors = tuple(math.sqrt(covariance[i][i]) for i in range(len(estimate)))
     return StateSpaceFit(
         estimate,

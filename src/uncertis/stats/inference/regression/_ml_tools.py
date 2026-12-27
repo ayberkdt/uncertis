@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import open_level as _validate_level
-from uncertis.numerics.linalg import Matrix, Vector, as_vector, inverse_spd, solve_spd
-from uncertis.numerics.optimize import central_jacobian
+from uncertis.numerics.linalg import Matrix, Vector, as_vector, solve_spd
+from uncertis.numerics.optimize import HessianEstimate, settled_jacobian
 from uncertis.stats.inference.testing.sampling_distributions import standard_normal_sf
 
 Objective = Callable[[Vector], float]
@@ -39,6 +39,8 @@ class NewtonOutcome:
         value: Objective (log-likelihood) at ``x``.
         gradient: Gradient at ``x``.
         hessian: Hessian at ``x`` (analytic or central differences).
+        hessian_error: Error of an entry relative to the geometric mean of the two
+            diagonal ones, zero for an analytic Hessian.
         iterations: Newton iterations used.
         converged: Whether the stopping rule was met.
 
@@ -51,6 +53,7 @@ class NewtonOutcome:
     value: float
     gradient: Vector
     hessian: Matrix
+    hessian_error: float
     iterations: int
     converged: bool
 
@@ -71,12 +74,31 @@ def numerical_hessian(gradient: GradientFunction, x: Vector) -> Matrix:
         [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
     """
-    jacobian, _ = central_jacobian(gradient, x)
+    return _symmetrized(gradient, x)[0]
+
+
+@_equation("EQ-OPT-FD-009")
+def _symmetrized(gradient: GradientFunction, x: Vector) -> tuple[Matrix, float]:
+    """Return the symmetric part of a Jacobian from differences, and its error.
+
+    The exact matrix is symmetric, so that the rest shows the error.
+
+    References:
+        [EQ-OPT-FD-001], [EQ-OPT-FD-009].
+
+    """
+    rows, _ = settled_jacobian(gradient, x)
     size = len(x)
-    return tuple(
-        tuple(0.5 * (jacobian[i][j] + jacobian[j][i]) for j in range(size))
-        for i in range(size)
+    roots = [math.sqrt(abs(rows[i][i])) for i in range(size)]
+    pairs = [(i, j) for i in range(size) for j in range(i) if roots[i] * roots[j] > 0.0]
+    error = max(
+        (abs(rows[i][j] - rows[j][i]) / roots[i] / roots[j] for i, j in pairs),
+        default=0.0,
     )
+    matrix = tuple(
+        tuple(0.5 * (rows[i][j] + rows[j][i]) for j in range(size)) for i in range(size)
+    )
+    return matrix, error
 
 
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Chapter 3", relation="background")
@@ -181,22 +203,26 @@ def newton_maximize(
         if relative < tolerance:
             converged = True
             break
+    final, error = _symmetrized(gradient, x) if hessian is None else (hess(x), 0.0)
     return NewtonOutcome(
         x=x,
         value=value,
         gradient=gradient(x),
-        hessian=hess(x),
+        hessian=final,
+        hessian_error=error,
         iterations=iteration,
         converged=converged,
     )
 
 
 @_source("REF-CASELLA-BERGER-2002", where="Section 10.1", relation="background")
-def inverse_information(hessian: Matrix) -> Matrix:
+def inverse_information(hessian: Matrix, error: float = 0.0) -> Matrix:
     """Return ``(-H)^-1``, the inverse observed information.
 
     Args:
         hessian: Hessian of the log-likelihood at the maximum.
+        error: Relative error of its entries. A matrix that is positive definite only
+            within this error is refused.
 
     Returns:
         Asymptotic covariance of the maximum-likelihood estimate.
@@ -210,7 +236,7 @@ def inverse_information(hessian: Matrix) -> Matrix:
     """
     negative = tuple(tuple(-value for value in row) for row in hessian)
     try:
-        return inverse_spd(negative)
+        return HessianEstimate(negative, error, 0).inverse()
     except (ValueError, ArithmeticError, ZeroDivisionError) as error:
         raise ArithmeticError(
             "the observed information is not positive definite; the "
@@ -353,7 +379,7 @@ def delta_method_effects(
 
     """
     estimates = effect(parameters)
-    jacobian, _ = central_jacobian(effect, parameters)
+    jacobian, _ = settled_jacobian(effect, parameters)
     size = len(parameters)
     product = tuple(
         tuple(

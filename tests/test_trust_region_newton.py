@@ -490,7 +490,8 @@ class NewtonInversionTests(unittest.TestCase):
         )
         self.assertIsInstance(result, NewtonTrustRegionResult)
         self.assertTrue(result.converged, result.stop_reason)
-        self.assertEqual(result.counts.jvp, result.total_inner_iterations)
+        # One more measures the size of the field at the end.
+        self.assertEqual(result.counts.jvp, result.total_inner_iterations + 1)
         self.assertEqual(result.counts.hvp, result.total_inner_iterations)
         # A finite-difference Jacobian would need n = 200 evaluations per step.
         self.assertLess(result.counts.jvp, n)

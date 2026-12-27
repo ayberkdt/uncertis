@@ -1,4 +1,4 @@
-"""Digamma and trigamma functions for positive real arguments.
+"""Derivatives of the logarithm of the gamma function for positive real arguments.
 
 The module also holds the Euler-Mascheroni constant ``EULER_GAMMA``, the one
 definition shared by every package that needs it (ADR-0089).
@@ -12,6 +12,7 @@ import sys
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import integer_at_least
 from uncertis.core._checks import positive_real as _validated_positive
 
 #: The Euler-Mascheroni constant ``gamma = lim_(n->inf) (1 + 1/2 + ... + 1/n
@@ -206,3 +207,62 @@ def trigamma(x: float) -> float:
     inverse_square = inverse * inverse
     series = inverse * _even_power_series(_TRIGAMMA_COEFFICIENTS, inverse_square)
     return inverse + 0.5 * inverse_square + series + shift
+
+
+# B_(2k) for k = 1..12.
+_BERNOULLI = (
+    *_TRIGAMMA_COEFFICIENTS,
+    7.0 / 6.0,
+    -3617.0 / 510.0,
+    43867.0 / 798.0,
+    -174611.0 / 330.0,
+    854513.0 / 138.0,
+    -236364091.0 / 2730.0,
+)
+
+
+@_equation("EQ-NUM-POLYGAMMA-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.15", relation="background")
+def polygamma(order: int, x: float) -> float:
+    """Return the derivative of ``psi(x)`` of an order for ``x > 0``.
+
+    The order zero is :func:`digamma`, the order one :func:`trigamma`. The argument is
+    raised by the recurrence until twelve terms of the asymptotic series are exact.
+
+    Args:
+        order: Order of the derivative, zero or larger.
+        x: Finite positive argument.
+
+    Raises:
+        OverflowError: If the value is too large for a float.
+        ValueError: If ``x`` is not positive or the order negative.
+
+    Equation:
+        [EQ-NUM-POLYGAMMA-001].
+
+    References:
+        [EQ-NUM-POLYGAMMA-001], [REF-NIST-DLMF-GAMMA, Section 5.15].
+
+    """
+    m = integer_at_least(order, "the order", 0)
+    if m == 0:
+        return digamma(x)
+    if m == 1:
+        return trigamma(x)
+    value = _validated_positive(x, name="x")
+    # With the factor (m - 1)! taken out, all numbers stay near the size of the result.
+    start, terms = 18.0 + m, []
+    while value < start:
+        terms.append(m * value ** -(m + 1))
+        value += 1.0
+    square = value * value
+    share = 1.0 + 0.5 * m / value
+    weight = 0.5 * m * (m + 1) / square
+    for k, bernoulli in enumerate(_BERNOULLI, 1):
+        share += bernoulli * weight
+        weight *= (m + 2 * k) * (m + 2 * k + 1) / ((2 * k + 1) * (2 * k + 2)) / square
+    terms.append(share * value**-m)
+    total = math.factorial(m - 1) * math.fsum(terms)
+    if math.isinf(total):
+        raise OverflowError("the value is too large for a float")
+    return total if m % 2 else -total

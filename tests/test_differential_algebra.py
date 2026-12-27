@@ -35,6 +35,8 @@ from uncertis.numerics import (
     gradient,
     hessian,
     jacobian,
+    polygamma,
+    trigamma,
 )
 from uncertis.numerics.differential_algebra import (
     MonomialBasis,
@@ -1333,13 +1335,27 @@ class TestDomainsAndKinks(unittest.TestCase):
         with self.assertRaises(AutodiffUnsupportedError):
             float(e)
 
-    def test_functions_without_a_series_rule_are_refused(self) -> None:
-        """Check that ``lgamma``, ``digamma`` and ``trigamma`` are unsupported."""
-        (x,) = series_variables((1.5,), 2)
-        for function in (admath.lgamma, admath.digamma, admath.trigamma):
-            with self.subTest(function=function.__name__):
-                with self.assertRaises(AutodiffUnsupportedError):
-                    function(x)
+    def test_gamma_functions(self) -> None:
+        """The series of ``lgamma`` has the known values at two."""
+        (x,) = series_variables((2.0,), 5)
+        found = admath.lgamma(x)
+        for k, value in (
+            (1, 1.0 - 0.5772156649015329),
+            (2, math.pi**2 / 6 - 1.0),
+            (3, 2.0 - 2.0 * 1.2020569031595942),
+            (4, math.pi**4 / 15 - 6.0),
+        ):
+            self.assertAlmostEqual(
+                found.taylor_coefficient((k,)) * math.factorial(k), value, places=13
+            )
+        slope = admath.digamma(x * x)
+        ahead = admath.polygamma(2, x * x)
+        self.assertAlmostEqual(
+            slope.taylor_coefficient((1,)), 4.0 * trigamma(4.0), places=14
+        )
+        self.assertAlmostEqual(
+            ahead.taylor_coefficient((1,)), 4.0 * polygamma(3, 4.0), places=14
+        )
 
     def test_exact_series_refuse_transcendental_functions(self) -> None:
         """Check the ``TypeError`` of every function that leaves the rationals."""

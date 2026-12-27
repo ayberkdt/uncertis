@@ -262,8 +262,8 @@ def flexible_hybrid_lsqr(
         regularization: ``lambda`` of the fixed rule.
         gcv_weight: ``omega`` in ``(0, 1]`` of ``"wgcv"``.
         max_iterations: Cap on ``k`` (at most ``min(m, n)``).
-        stabilization_tolerance: Relative step and ``lambda`` change that, two
-            steps in a row, stops the iteration.
+        stabilization_tolerance: Relative step (to the largest iterate if it is below
+            one) and ``lambda`` change that, two steps in a row, stops the iteration.
         truth: Optional synthetic truth for the oracle error history.
 
     Returns:
@@ -369,6 +369,7 @@ def flexible_hybrid_lsqr(
     beta = _norm(b)
     reference = problem.reference
     iterates: list[Vector] = [reference]
+    longest = _norm(reference)
     misfits = [beta]
     objectives = [0.5 * beta * beta]
     smoothed = [0.5 * beta * beta]
@@ -538,13 +539,14 @@ def flexible_hybrid_lsqr(
         misfits.append(rnorm)
         lambdas.append(lam)
         step = _norm([a - c for a, c in zip(x, previous, strict=True)])
+        longest = max(longest, _norm(x))
         lam_change = (
             0.0
             if previous_lambda is None
             else abs(lam - previous_lambda) / max(lam, previous_lambda, 1e-300)
         )
         if previous_lambda is not None and (
-            step <= stab * (1.0 + _norm(x)) and lam_change <= stab
+            step <= stab * min(1.0 + _norm(x), 2.0 * longest) and lam_change <= stab
         ):
             stable += 1
         else:

@@ -266,7 +266,7 @@ def simultaneous_mean_band(
     mean = [sum(r[j] for r in rows) / n for j in range(m)]
     cols_all = [[r[j] - mean[j] for r in rows] for j in range(m)]
     quad_all = [sum(v * v for v in col) for col in cols_all]
-    scale = max(1.0, max(abs(v) for r in rows for v in r))
+    scale = max(abs(v) for r in rows for v in r)
     varying = [j for j in range(m) if quad_all[j] > (1e-12 * scale) ** 2 * n]
     if not varying:
         raise ValueError("every grid point is constant across the curves")

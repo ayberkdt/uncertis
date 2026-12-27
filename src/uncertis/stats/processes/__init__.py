@@ -17,7 +17,10 @@ matching, and reverse-time samplers (reverse SDE, predictor-corrector,
 probability-flow ODE); ``neural_sde`` owns SDEs with network coefficients
 fitted by Euler pseudo-likelihood; ``first_passage`` owns the time at which a
 process first reaches a moving limit; ``quadratic_functionals`` owns the law of
-the integral of the square of a Gaussian process.
+the integral of the square of a Gaussian process; ``surface_fields`` owns random
+fields on surfaces made of triangles and maps from readings; ``hidden_markov``
+owns Markov chains that are only seen through readings; ``triggered_events``
+owns events that raise the rates of others.
 
 Main entry points:
     ``MarkovChain``: finite discrete-time chain with classification,
@@ -37,6 +40,13 @@ Main entry points:
         Gaussian process, with a small relative error in both tails.
     ``reverse_sde_sample``: reverse-time sampler of a score-based
         diffusion.
+    ``SurfaceField``: a random field on a curved surface, and the map from a few
+        readings.
+    ``HiddenMarkovModel``: probabilities of hidden states, the most probable
+        sequence, forecasts and the entropy of the readings.
+    ``fit_hidden_markov``: such a model from sequences of readings.
+    ``TriggeredEvents``, ``fit_triggered_events``: faults that cause faults, with
+        rates, forecasts and a check of the model.
 
 Assumptions:
     Markov chains are time-homogeneous on a finite state space. Kernels
@@ -60,11 +70,14 @@ Common pitfalls:
       ``S0 exp(drift t)``; the drift of ``log S`` is
       ``drift - volatility^2 / 2``.
 
-Guide: docs/foundations/stochastic-processes-and-random-fields.md
+Guide: docs/foundations/stochastic-processes-and-random-fields.md; for surfaces
+docs/foundations/triangle-surfaces.md, for hidden states
+docs/foundations/hidden-states.md, for triggered events
+docs/foundations/faults-that-cause-faults.md
 
 References:
     [REF-NORRIS-1997], [REF-KLOEDEN-PLATEN-1992], [REF-GHANEM-SPANOS-1991],
-    [REF-RASMUSSEN-WILLIAMS-2006], [REF-SONG-ETAL-2021].
+    [REF-RASMUSSEN-WILLIAMS-2006], [REF-SONG-ETAL-2021], [REF-RABINER-1989].
 
 """
 
@@ -88,6 +101,15 @@ from uncertis.stats.processes.ctmc import (
     TransientSolution,
 )
 from uncertis.stats.processes.first_passage import FirstPassage, first_passage
+from uncertis.stats.processes.hidden_markov import (
+    HiddenMarkovFit,
+    HiddenMarkovModel,
+    NormalReadings,
+    PoissonReadings,
+    StateProbabilities,
+    TableReadings,
+    fit_hidden_markov,
+)
 from uncertis.stats.processes.markov import AbsorptionAnalysis, MarkovChain
 from uncertis.stats.processes.neural_sde import (
     DIFFUSION_MODELS,
@@ -148,6 +170,15 @@ from uncertis.stats.processes.semi_markov import (
     SemiMarkovProcess,
     SemiMarkovTransient,
     SemiMarkovTransitionMatrix,
+)
+from uncertis.stats.processes.surface_fields import (
+    SurfaceField,
+    SurfacePrediction,
+)
+from uncertis.stats.processes.triggered_events import (
+    TriggeredEvents,
+    TriggeredEventsFit,
+    fit_triggered_events,
 )
 
 __all__ = [
@@ -220,4 +251,16 @@ __all__ = [
     "train_score_network",
     "uniform_grid",
     "weak_convergence_study",
+    "SurfaceField",
+    "SurfacePrediction",
+    "HiddenMarkovFit",
+    "TriggeredEvents",
+    "TriggeredEventsFit",
+    "HiddenMarkovModel",
+    "NormalReadings",
+    "PoissonReadings",
+    "StateProbabilities",
+    "TableReadings",
+    "fit_hidden_markov",
+    "fit_triggered_events",
 ]

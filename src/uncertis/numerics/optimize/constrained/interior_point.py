@@ -176,6 +176,15 @@ from uncertis.numerics.optimize._objective_unit import (
     ObjectiveUnit,
     objective_size,
 )
+from uncertis.numerics.optimize._variable_unit import RunSlopes
+from uncertis.numerics.optimize.constrained._sizes import (
+    Finished,
+    KnownRun,
+    LastValues,
+    added,
+    judged_end,
+    scaled_problem,
+)
 from uncertis.numerics.optimize.constrained.filter_line_search import (
     FeasibilityFilter,
     FilterNLPResult,
@@ -187,7 +196,6 @@ from uncertis.numerics.optimize.constrained.filter_line_search import (
 from uncertis.numerics.optimize.constrained.nlp import (
     BarrierRecord,
     BudgetExhaustedError,
-    ConstraintBlock,
     CountedProblem,
     InfeasibilityCertificate,
     NLPDiagnostics,
@@ -1373,82 +1381,6 @@ def _corrected_step(
 
 
 @_equation("EQ-NUM-SCALE-001")
-def _scaled_block(block: ConstraintBlock, scaling: VariableScaling) -> ConstraintBlock:
-    """Return ``block`` as a function of ``z`` with ``x = S z``.
-
-    The Jacobian is ``J S``, a product ``J v`` becomes ``J (S v)``, a product
-    ``J' w`` becomes ``S J' w`` and the weighted Hessian ``S H S``.
-
-    References:
-        [EQ-NUM-SCALE-001]. No equation is evaluated.
-
-    """
-    to_x = scaling.to_physical
-    jac, jvp, vjp, hess = block.jacobian, block.jvp, block.vjp, block.hessian
-    return ConstraintBlock(
-        block.kind,
-        block.size,
-        lambda z: block.value(to_x(z)),
-        jacobian=None
-        if jac is None
-        else lambda z: scaling.jacobian_to_scaled(jac(to_x(z))),
-        jvp=None if jvp is None else lambda z, v: jvp(to_x(z), to_x(v)),
-        vjp=None
-        if vjp is None
-        else lambda z, w: scaling.gradient_to_scaled(vjp(to_x(z), w)),
-        hessian=None
-        if hess is None
-        else lambda z, w: scaling.hessian_to_scaled(hess(to_x(z), w)),
-        scale=block.scale,
-        linear=block.linear,
-        name=block.name,
-    )
-
-
-@_equation("EQ-NUM-SCALE-001")
-def _scaled_problem(
-    problem: NonlinearProblem, scaling: VariableScaling
-) -> NonlinearProblem:
-    """Return the problem in the variables ``z = S^-1 x``.
-
-    The objective is ``f(S z)`` with gradient ``S grad f`` and Hessian
-    ``S H S``, the bounds are ``l / S`` and ``u / S``, and every variable scale
-    is one: ``S`` takes the place of the ``variable_scale`` of the problem, so
-    the scaled stationarity of the new problem is ``omega s_j |r_j|``, that of
-    the original problem with ``variable_scale = S``, and a bound row
-    ``x_j - u_j`` of scale ``1 / s_j`` becomes ``z_j - u_j / s_j`` of scale one
-    [EQ-NUM-SCALE-001].
-
-    References:
-        [EQ-NUM-SCALE-001]. No equation is evaluated.
-
-    """
-    to_x = scaling.to_physical
-    hess = problem.hessian
-    assert problem.lower is not None and problem.upper is not None
-    s = scaling.scales
-    return NonlinearProblem(
-        problem.dimension,
-        lambda z: problem.objective(to_x(z)),
-        lambda z: scaling.gradient_to_scaled(problem.gradient(to_x(z))),
-        hessian=None
-        if hess is None
-        else lambda z: scaling.hessian_to_scaled(hess(to_x(z))),
-        equality=None
-        if problem.equality is None
-        else _scaled_block(problem.equality, scaling),
-        inequality=None
-        if problem.inequality is None
-        else _scaled_block(problem.inequality, scaling),
-        lower=tuple(v / a for v, a in zip(problem.lower, s, strict=True)),
-        upper=tuple(v / a for v, a in zip(problem.upper, s, strict=True)),
-        objective_scale=problem.objective_scale,
-        max_evaluations=problem.max_evaluations,
-        name=problem.name,
-    )
-
-
-@_equation("EQ-NUM-SCALE-001")
 @_equation("EQ-OPT-NLP-002")
 def _solve_scaled(
     problem: NonlinearProblem,
@@ -1496,7 +1428,7 @@ def _solve_scaled(
         [EQ-NUM-SCALE-001], [EQ-OPT-NLP-002].
 
     """
-    scaled = _scaled_problem(problem, scaling)
+    scaled = scaled_problem(problem, scaling)
     z0 = scaling.to_scaled(start)
     zres = minimize_interior_point(
         scaled,
@@ -1607,6 +1539,7 @@ def _solve_scaled(
     return InteriorPointResult.from_result(result, variable_scaling=report)
 
 
+@_equation("EQ-OPT-UNIT-002")
 @_equation("EQ-OPT-NLP-002")
 @_equation("EQ-OPT-NLP-003")
 @_equation("EQ-OPT-NLP-004")
@@ -1648,6 +1581,12 @@ def minimize_interior_point(  # noqa: C901 - one auditable loop
     ``L = f + lambda'c + nu'g`` with ``nu >= 0``; ``x``, ``lambda`` and ``nu``
     are in the units of the problem whatever ``constraint_scaling`` is
     (the solve in scaled rows is mapped back by ``lambda = T lambda_hat``).
+
+    Units of the unknowns. Where a problem states no ``variable_scale``, a point whose
+    residual is small only because an unknown is far above one is not accepted. The run
+    goes on with every unknown divided by a power of two near its size
+    [EQ-OPT-UNIT-002]. The same is tried once after a stagnation if an unknown is far
+    from one.
 
     Args:
         problem: The problem (exact Hessian callbacks required).
@@ -1702,6 +1641,117 @@ def minimize_interior_point(  # noqa: C901 - one auditable loop
 
     References:
         [EQ-OPT-NLP-002], [EQ-OPT-NLP-003], [REF-NOCEDAL-WRIGHT-2006].
+
+    """
+    known = KnownRun()
+    result = _interior_point(
+        problem,
+        x0,
+        equality_multipliers0=equality_multipliers0,
+        inequality_multipliers0=inequality_multipliers0,
+        tolerance=tolerance,
+        max_iterations=max_iterations,
+        mu0=mu0,
+        slack_floor=slack_floor,
+        constraint_scaling=constraint_scaling,
+        check_derivatives=check_derivatives,
+        activity_tolerance=activity_tolerance,
+        licq_tolerance=licq_tolerance,
+        globalization=globalization,
+        filter_options=filter_options,
+        variable_scaling=variable_scaling,
+        second_order_correction=second_order_correction,
+        known=known,
+    )
+    if variable_scaling is not None:
+        return result
+    start = tuple(float(v) for v in x0)
+    if result.status not in ("converged", "stagnation"):
+        return result
+    units = VariableScaling((1.0,) * problem.dimension)
+    last = Finished(
+        result.x,
+        result.value,
+        result.converged,
+        result.objective_scale,
+        result.counts,
+        (result.equality_multipliers, result.inequality_multipliers),
+    )
+    end, ends = judged_end(problem, start, last, known, units, tolerance)
+    result = replace(result, counts=end.counts, evaluations=end.counts.total)
+    if ends:
+        return result
+    sizes = end.sizes or units
+    budget = problem.max_evaluations
+    if budget is not None:
+        budget -= result.counts.total
+    left = max_iterations - result.iterations
+    if left < 1 or (budget is not None and budget < 1) or globalization != "merit":
+        return replace(
+            result,
+            converged=False,
+            status="stagnation",
+            stop_reason="stagnation",
+            message=f"{result.message}; the residual is not small in the units of the "
+            "unknowns (give variable_scaling)",
+        )
+    again = _interior_point(
+        replace(problem, max_evaluations=budget),
+        result.x,
+        equality_multipliers0=result.equality_multipliers,
+        tolerance=tolerance,
+        max_iterations=left,
+        mu0=mu0,
+        slack_floor=slack_floor,
+        constraint_scaling=constraint_scaling,
+        activity_tolerance=activity_tolerance,
+        licq_tolerance=licq_tolerance,
+        variable_scaling=sizes,
+        second_order_correction=second_order_correction,
+    )
+    counts = added(result.counts, again.counts)
+    return replace(
+        again,
+        iterations=result.iterations + again.iterations,
+        evaluations=counts.total,
+        counts=counts,
+        accepted_steps=result.accepted_steps + again.accepted_steps,
+        rejected_steps=result.rejected_steps + again.rejected_steps,
+        dual_resets=result.dual_resets + again.dual_resets,
+        message=f"{again.message} [unknowns in units of their size]",
+    )
+
+
+@_equation("EQ-OPT-NLP-002")
+@_equation("EQ-OPT-NLP-003")
+@_equation("EQ-OPT-NLP-004")
+def _interior_point(  # noqa: C901 - one auditable loop
+    problem: NonlinearProblem,
+    x0: Sequence[float],
+    *,
+    equality_multipliers0: Sequence[float] | None = None,
+    inequality_multipliers0: Sequence[float] | None = None,
+    tolerance: float = 1e-8,
+    max_iterations: int = 200,
+    mu0: float = 0.1,
+    slack_floor: float = 1e-2,
+    constraint_scaling: Literal["none", "row_norm"] = "none",
+    check_derivatives: bool = False,
+    activity_tolerance: float = 1e-3,
+    licq_tolerance: float = 1e-3,
+    globalization: Literal["merit", "filter"] = "merit",
+    filter_options: FilterOptions | None = None,
+    variable_scaling: VariableScaling | None = None,
+    second_order_correction: bool = False,
+    known: KnownRun | None = None,
+) -> NLPResult:
+    """Run :func:`minimize_interior_point` once, in the units of the caller.
+
+    The arguments, the result and the exceptions are those of the public function. The
+    slopes of the run go into ``known``.
+
+    References:
+        [EQ-OPT-NLP-002], [REF-NOCEDAL-WRIGHT-2006].
 
     """
     known_number(activity_tolerance, "activity_tolerance")
@@ -1806,6 +1856,8 @@ def minimize_interior_point(  # noqa: C901 - one auditable loop
         return empty("budget_exhausted", "budget exhausted at the start")
 
     start_gradient = state.grad
+    if known is not None:
+        known.first = RunSlopes(start, state.f, start_gradient)
     # Row scales T (equality, stacked inequality) and the start row norms.
     te_user, ti_user = _constraint_scales(problem)
     raw_norms = [
@@ -2346,6 +2398,18 @@ def minimize_interior_point(  # noqa: C901 - one auditable loop
         reason += (
             "; LICQ fails at the returned point (the multipliers are not "
             "determined and the point may be only sqrt(tolerance)-accurate)"
+        )
+    if known is not None:
+        known.last = LastValues(
+            state.x,
+            state.f,
+            state.grad,
+            state.c,
+            state.jc,
+            lam_p,
+            state.g,
+            state.jg,
+            nu_p,
         )
     result = NLPResult(
         x=state.x,

@@ -83,6 +83,10 @@ UNARY_FUNCTIONS: Final = (
     "erfc",
 )
 
+#: Names of two derivatives of ``log Gamma`` with their order. All of them are recorded
+#: as ``polygamma`` with the order as data, because they never close.
+GAMMA_FUNCTIONS: Final = {"digamma": 0, "trigamma": 1}
+
 
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
 def _exact(value: object) -> Fraction | None:
@@ -474,9 +478,24 @@ class ExpressionGraph:
             bell = self.unary("exp", self.neg(square))
             slope = self.div(bell, self.unary("sqrt", quarter_pi))
             return slope if name == "erf" else self.neg(slope)
+        if name == "lgamma":
+            return self.polygamma(0, a)
+        if name == "polygamma":
+            return self.polygamma(self.data[node] + 1, a)
         if name == "abs":
             return self.unary("sign", a)
         return self.constant(0)  # sign
+
+    @_equation("EQ-AD-GRAPH-001")
+    @_equation("EQ-NUM-POLYGAMMA-001")
+    def polygamma(self, order: int, a: int) -> int:
+        """Return the node of a derivative of ``digamma``.
+
+        References:
+            [EQ-AD-GRAPH-001], [EQ-NUM-POLYGAMMA-001]. The function value is recorded.
+
+        """
+        return self._node("polygamma", (a,), order)
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def live(self, outputs: Iterable[int]) -> list[int]:
@@ -810,14 +829,16 @@ class Expression(_TapeOperand):
         """Record ``admath.<name>(*arguments)``.
 
         Raises:
-            AutodiffUnsupportedError: For a function without a rule
-                (``lgamma``, ``digamma``, ``trigamma``).
+            AutodiffUnsupportedError: For a function without a rule.
 
         References:
             [EQ-AD-GRAPH-001]. The function value is recorded.
 
         """
         graph = self.graph
+        order = GAMMA_FUNCTIONS.get(name)
+        if name == "polygamma":
+            order, arguments = cast(int, arguments[0]), arguments[1:]
         nodes = []
         for argument in arguments:
             node = self._lift(argument)
@@ -827,8 +848,10 @@ class Expression(_TapeOperand):
                     f"{type(argument).__name__}"
                 )
             nodes.append(node)
-        if name in UNARY_FUNCTIONS:
+        if name in UNARY_FUNCTIONS or name == "lgamma":
             return Expression(graph, graph.unary(name, nodes[0]))
+        if order is not None:
+            return Expression(graph, graph.polygamma(order, nodes[0]))
         if name == "fabs":
             return Expression(graph, graph.unary("abs", nodes[0]))
         if name == "atan2":
@@ -995,6 +1018,8 @@ class Program:
                 put(_square(values[a]))
             elif name == "pow":
                 put(values[a] ** b)
+            elif name == "polygamma":
+                put(admath.polygamma(b, values[a]))
             elif name == "abs":
                 put(abs(values[a]))
             elif name == "sign":
@@ -1025,7 +1050,7 @@ class Program:
                 tape.append((name, graph.data[node], None))
             elif name == "constant":
                 tape.append((name, 0, graph.data[node]))
-            elif name == "pow":
+            elif name in ("pow", "polygamma"):
                 tape.append((name, place[arguments[0]], graph.data[node]))
             else:
                 other = place[arguments[1]] if len(arguments) > 1 else None

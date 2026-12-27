@@ -37,6 +37,7 @@ import unittest
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 from typing import Any
+from unittest import mock
 
 import frozen_state_space_observation_base as base
 
@@ -45,6 +46,9 @@ from uncertis.inverse.filtering import (
     StateSpaceObservationModel,
     kalman_filter,
     simulate,
+)
+from uncertis.inverse.filtering.state_space_observation_information import (
+    _central_vectors,
 )
 from uncertis.numerics.linalg import cholesky
 
@@ -1205,6 +1209,12 @@ class DenseExactTests(unittest.TestCase):
 
 class FrozenBaseTests(unittest.TestCase):
     """A model without steps and controls gives the results of the base bit for bit."""
+
+    def setUp(self) -> None:
+        """Give the base the steps of the package's numerical derivatives (ADR-0695)."""
+        rule = mock.patch.object(base, "_central_vectors", _central_vectors)
+        rule.start()
+        self.addCleanup(rule.stop)
 
     @staticmethod
     def pair(

@@ -73,10 +73,14 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least as _count
 from uncertis.core._checks import known_number
+from uncertis.core._dense import relative_step
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
-from uncertis.engineering.reliability.design_optimization import minimize_constrained
-from uncertis.numerics.linalg import Matrix, Vector, as_vector, norm, symmetric_eigen
+from uncertis.engineering.reliability.design_optimization import (
+    minimize_constrained,
+    typical_sizes,
+)
+from uncertis.numerics.linalg import Matrix, Vector, as_vector, symmetric_eigen
 from uncertis.numerics.optimize.unconstrained.bounds import Bounds
 from uncertis.stats.inference import clopper_pearson_interval
 from uncertis.uq.modeling import standard_normal_cdf, standard_normal_quantile
@@ -631,6 +635,7 @@ class ChanceConstrainedResult:
     posterior_bound: float | None
 
 
+@_equation("EQ-OPT-UNIT-003")
 @_equation("EQ-REL-SAA-001")
 @_equation("EQ-REL-SCENARIO-001")
 @_source("REF-CAMPI-GARATTI-2008", where="Theorem 2.4", relation="background")
@@ -684,7 +689,8 @@ def solve_chance_constrained(
     unique solution, the result reports the a-priori ``epsilon`` of
     :func:`scenario_violation_bound` and, when ``count_support_constraints``
     is set, the number of support constraints (active samples whose removal
-    moves the solution by more than ``support_tolerance (1 + ||x||)``, found
+    moves a coordinate of the solution by more than ``support_tolerance
+    (min(1, s_i) + |x_i|)`` with its size ``s_i`` at the start [EQ-OPT-UNIT-003], found
     by leave-one-out re-solves) with the a-posteriori
     :func:`scenario_posterior_violation_bound`. Those bounds are not valid
     for a non-convex problem.
@@ -798,6 +804,7 @@ def solve_chance_constrained(
         if count_support_constraints:
             active = [i for i, h in enumerate(final_h) if h >= -1e-5]
             moved = 0
+            sizes = typical_sizes(start, None, bounds)
             for index in active:
                 rest = [i for i in everyone if i != index]
                 resolved = minimize_constrained(
@@ -808,10 +815,8 @@ def solve_chance_constrained(
                     tolerance=tol,
                 )
                 evaluations += resolved.evaluations
-                shift = norm(
-                    tuple(a - b for a, b in zip(resolved.x, design, strict=True))
-                )
-                if shift > support_tolerance * (1.0 + norm(design)):
+                shift = tuple(a - b for a, b in zip(resolved.x, design, strict=True))
+                if relative_step(shift, design, sizes) > support_tolerance:
                     moved += 1
             support = moved
             if moved <= len(start):

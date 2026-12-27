@@ -354,13 +354,15 @@ class QuadraticFixtureTests(unittest.TestCase):
         self.assertEqual(limited.iterations, 1)
 
     def test_exact_start_returns_with_zero_iterations(self):
-        """A start at the minimizer returns immediately with one evaluation each."""
+        """A start at the minimizer returns with one gradient.
+
+        A gradient that is small from the start can also come from the units of the
+        unknowns. Three values for each of them say that it does not (ADR-0696).
+        """
         value, grad = _quadratic((1.0, 10.0, 100.0), (1.0, 2.0, 3.0))
         result = minimize_lbfgs(value, grad, (1.0, 0.2, 0.03), gradient_tolerance=1e-12)
-        self.assertEqual(result.iterations, 0)
-        self.assertEqual(
-            (result.function_evaluations, result.gradient_evaluations), (1, 1)
-        )
+        self.assertEqual((result.iterations, result.gradient_evaluations), (0, 1))
+        self.assertEqual(result.function_evaluations, 1 + 3 * 3)
         self.assertTrue(result.converged)
 
     def test_refusals(self):
@@ -832,16 +834,23 @@ class BoxReviewRegressionTests(unittest.TestCase):
     """Cancellation-free residual, Cauchy retry, budget commit, helper units."""
 
     def test_small_gradient_on_a_large_coordinate_is_not_converged(self):
-        """A linear objective with no minimizer is never reported converged."""
-        result = minimize_box_projected(
-            lambda x: 5e-8 * x[0], lambda x: [5e-8], [1e9], -1e12, None
-        )
-        self.assertFalse(result.converged)
-        self.assertNotEqual(result.status, "converged")
+        """A linear objective ends at its bound, and never converges without one."""
+        for start in (1e9, 0.0):
+            with self.subTest(start=start):
+                result = minimize_box_projected(
+                    lambda x: 5e-8 * x[0], lambda x: [5e-8], [start], None, None
+                )
+                self.assertFalse(result.converged)
+                self.assertNotEqual(result.status, "converged")
+                result = minimize_box_projected(
+                    lambda x: 5e-8 * x[0], lambda x: [5e-8], [start], -1e12, None
+                )
+                self.assertTrue(result.converged)
+                self.assertEqual(result.x, (-1e12,))
+                self.assertTrue(result.kkt.satisfied)
         self.assertEqual(
             projected_gradient_residual([1e9], [5e-8], None, None), (5e-8,)
         )
-        self.assertFalse(result.kkt.satisfied)
 
     def test_residual_branches(self):
         """Each branch of the componentwise residual equals its closed form."""

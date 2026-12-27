@@ -90,7 +90,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics import Dual, GradientEvaluator, ReverseVariable, admath
 from uncertis.numerics.linalg import Vector, as_vector
-from uncertis.numerics.optimize import central_gradient
+from uncertis.numerics.optimize import settled_gradient
 from uncertis.stats.distributions import Normal, RealSupport
 from uncertis.stats.inference.ppl._discrete import (
     ENUMERATION_LIMIT,
@@ -3930,13 +3930,13 @@ class ModelIR:
         traceable; ``"reverse"`` raises instead of falling back;
         ``"autodiff"``/``"forward"`` uses forward-mode dual numbers (no
         fallback); ``"finite-difference"`` uses central differences only,
-        two model executions per component with step
+        three model executions per component with step
         ``h_i = relative_step * max(1, |u_i|)`` and truncation error
-        ``O(h^2)``.
+        ``O(h^2)``, and more where this step does not fit [EQ-OPT-FD-006].
 
         Args:
             u: Unconstrained vector with finite log-density nearby.
-            relative_step: Relative finite-difference step.
+            relative_step: First relative finite-difference step.
             method: ``"auto"`` (reverse mode with fallback), any other
                 :data:`~uncertis.numerics.GRADIENT_OPTIONS` entry.
 
@@ -4014,7 +4014,7 @@ class ModelIR:
                 [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
             """
-            values, _ = central_gradient(function, point, relative_step=relative_step)
+            values, _ = settled_gradient(function, point, relative_step=relative_step)
             return values
 
         return GradientEvaluator(

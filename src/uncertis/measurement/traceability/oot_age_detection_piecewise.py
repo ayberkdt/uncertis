@@ -86,6 +86,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._checks import seeded_generator
+from uncertis.core._dense import relative_step
 from uncertis.measurement.traceability.drift_nonlinear import DriftHistory
 from uncertis.measurement.traceability.oot_cure_checked import (
     _golden,
@@ -1053,7 +1054,9 @@ def fit_piecewise_brownian(
         d_mu = _solve([row[:] for row in i_mu], g_mu[:])
         d_v = _solve([row[:] for row in i_v], g_v[:])
         step_size = max(
-            max(abs(d) / (1.0 + abs(m)) for d, m in zip(d_mu, mu, strict=True)),
+            relative_step(
+                d_mu, mu, [1.0 / math.sqrt(i_mu[k][k]) for k in range(k_pieces)]
+            ),
             max(abs(d) / s for d, s in zip(d_v, var, strict=True)),
         )
         if step_size < tol:

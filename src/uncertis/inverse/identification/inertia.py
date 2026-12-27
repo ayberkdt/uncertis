@@ -114,7 +114,7 @@ from uncertis.numerics.linalg import (
     symmetric_eigen,
     transpose,
 )
-from uncertis.numerics.optimize import central_jacobian, least_squares
+from uncertis.numerics.optimize import least_squares, settled_jacobian
 
 _SYMMETRY_TOLERANCE = 1e-10
 _ZERO3: Vector = (0.0, 0.0, 0.0)
@@ -1454,7 +1454,7 @@ def fisher_information(problem: InertiaProblem, theta: Sequence[float]) -> Matri
         [REF-NOCEDAL-WRIGHT-2006], [REF-TARANTOLA-2005].
 
     """
-    jac, _ = central_jacobian(problem.data_residuals, as_vector(theta, name="theta"))
+    jac, _ = settled_jacobian(problem.data_residuals, as_vector(theta, name="theta"))
     return matmul(transpose(jac), jac)
 
 

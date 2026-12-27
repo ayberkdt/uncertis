@@ -63,7 +63,8 @@ The generated API reference was also one entry behind the code.
    step is at most the stated error, and the message gives both numbers.
    The model must have received a curvature update, so a run on an
    objective that is unbounded below is still refused whatever is stated.
-   Without the argument nothing changes.
+   Without the argument nothing changes. (ADR-0698 keeps this condition for
+   the line search only. At the other exit ADR-0696 refuses such a run.)
 3. **The regularized Gaussian-process fit states its rounding noise**, the
    estimate `max(1e-9 max(1, |f|), kappa eps (n + |f|))` that restart
    selection already used. The unregularized fit does not: without the

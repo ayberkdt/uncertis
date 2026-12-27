@@ -83,9 +83,9 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize import (
     LeastSquaresResult,
-    central_jacobian,
     gauss_newton_covariance,
     least_squares,
+    settled_jacobian,
 )
 from uncertis.stats.distributions._autodiff import admath as _admath
 from uncertis.stats.distributions._autodiff import any_variable, primal, real_argument
@@ -1697,7 +1697,7 @@ class CalibrationProblem:
 
         One recording of the forward model on reverse-mode variables (one run
         per experiment) and one backward sweep give the whole gradient,
-        instead of the ``2 n`` extra posterior evaluations of central
+        instead of the ``3 n`` or more extra posterior evaluations of central
         differences (``n`` = :attr:`dimension`). The prior map
         ``T^-1(u)`` takes its derivative from the inverse-function rule
         ``phi(z_i) / f_i(x_i)`` ([EQ-CAL-AD-001]); the forward model must be
@@ -2325,7 +2325,7 @@ class CalibrationProblem:
             """
             return whiten(self.predictions(point))
 
-        return central_jacobian(weighted, theta)
+        return settled_jacobian(weighted, theta)
 
     @_equation("EQ-CAL-CORR-003")
     @_equation("EQ-CAL-FISHER-001")
@@ -2578,7 +2578,7 @@ class CalibrationProblem:
         With ``gradient="reverse"`` BFGS receives value and gradient of
         :meth:`log_posterior` from one reverse-mode recording
         (:meth:`log_posterior_and_gradient`, one forward-model run per
-        experiment) instead of ``2 n`` extra evaluations per gradient, and
+        experiment) instead of ``3 n`` or more evaluations per gradient, and
         the Hessian is forward over reverse when the prior is independent;
         with a Gaussian-copula prior, whose normal scores are differentiated
         to first order only, it falls back to central differences of the

@@ -23,6 +23,7 @@
         "numerics.integral_equations",
         "numerics.sets",
         "numerics.topology",
+        "numerics.surfaces",
         "numerics.fractional"
       ],
       "1": [
@@ -62,6 +63,7 @@
       "5": [
         "measurement.design",
         "engineering.reliability",
+        "engineering.fatigue",
         "uq.sensitivity",
         "uq.validation",
         "measurement",

@@ -14,6 +14,115 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Added (information, geometry and gaps of the core, ADR-0674 to ADR-0693, experimental)
+
+Limits that no method can pass, what curvature changes, and tools that were missing in the
+core. Targets were fixed before the code, and the ones that were missed are named. Standard
+library only. The reports are in `docs/research/information-and-geometry/`.
+
+- `stats.information`: capacities of links, also with a cost of the inputs, and rates for a
+  description with an allowed error, both with proved bounds; codes of finite length, best
+  quantizers, water filling; histograms and context trees with the shortest description
+  (ADR-0674). Information that several variables share or only have together, conditional
+  information and transfer entropy from samples with tests, limits for tests and estimators, and
+  projections of laws on conditions (ADR-0675). Families of laws as curved spaces, and distances
+  between normal laws of several variables (ADR-0682).
+- `numerics.optimize`: `minimize_posynomial` for designs with products of powers, with a proof
+  (ADR-0676); `solve_integer_program` with a bound that rounding cannot spoil (ADR-0689);
+  `front`, `dominated_volume` and `minimize_goals` for several goals with limits, and `evolve`
+  for functions with kinks and many valleys (ADR-0690).
+- `dynamics.control`: the least rate of data that stability needs, and the least information for
+  a cost, with the sensor that reaches it (ADR-0677).
+- `numerics.geometry`: curves and their curvatures, surfaces of any dimension inside a space,
+  the spread of geodesics with conjugate points (ADR-0678), other connections and what a round
+  trip changes (ADR-0679). `dynamics.geometric.JointedBody` plans turns without a torque
+  (ADR-0679).
+- `stats.inference`: bands for a whole curve (ADR-0680), curvature of a regression with the bias
+  that follows from it, and the limits that a model runs into along weak directions (ADR-0683).
+- `numerics.surfaces`: surfaces made of triangles with tones, exact shortest ways, parts of a
+  flow, and STL and OBJ files (ADR-0684). `stats.processes.SurfaceField`: random fields on them
+  and maps from readings (ADR-0685).
+- `numerics.integrate_stiff`: an implicit solver of the order five for stiff equations and for
+  constraints of index one (ADR-0686), with events, jumps and derivatives by parameters
+  (ADR-0687).
+- `engineering.fatigue`: cycles of a load, life curves from tests that were stopped early, growth
+  of cracks, and the risk between inspections (ADR-0688).
+- `stats.processes`: `HiddenMarkovModel` with fits and bounds of its entropy (ADR-0691), and
+  `TriggeredEvents` for faults that cause faults (ADR-0693).
+- `uq.surrogates.fit_neighbour_process`: Gaussian processes with thousands of points (ADR-0692).
+- Derivatives of the gamma function of every order in all kinds of automatic differentiation
+  (ADR-0681).
+- Fifteen guides with 16 figures. `python -m tools.information_campaign` repeats the
+  measurements with random problems and independent references.
+
+### Fixed (answers that depended on units and origins, ADR-0694 to ADR-0698)
+
+About 21,000 calls from the tests, a few for each function, were repeated with numbers up
+to `1e12` times larger or smaller. Many functions had returned another answer without a word.
+
+- Numerical derivatives take their steps from the function and not from the size of a
+  coordinate: `settled_jacobian`, `settled_gradient`, `settled_hessian`,
+  `settled_matrix_derivatives` and `settled_directional_derivative` in `numerics.optimize`.
+  About forty functions use them now, among them information matrices, standard errors, the
+  delta method, filters and designs. `estimate_hessian` also says how large the errors are, and
+  its inverse is refused where they could make a matrix singular (ADR-0695).
+- `minimize_bfgs`, `minimize_lbfgs`, `minimize_box_projected`, `trust_region_newton_cg`, the
+  proximal methods, `minimize_nelder_mead`, `minimize_sqp` and `minimize_interior_point` no
+  longer say that they converged where the size of an unknown hides the gradient. They measure
+  the unknowns in units of their size and go on. A small slope counts only if it has become
+  small during the run; otherwise the objective is evaluated a few times farther down this
+  slope. Runs from starts far below or far above the size of the unknowns end at the minimum
+  more often than before. The radius of a trust region may grow to `1e10` in place of `1e3`, and
+  there is a new option `typical_scale` (ADR-0696).
+- `minimize_bfgs` with bounds that are far apart, such as 0 and `1e7` for a number of about one,
+  ended without convergence and often at another place. It goes on without the far bound now,
+  and still evaluates nothing outside of the box. An end "at the rounding resolution" of the
+  objective also needs a small relative gradient (ADR-0696).
+- `minimize_interior_point_sparse` and the methods on manifolds end without convergence in the
+  same case, and say why. The absolute tolerances of `primal_dual_hybrid_gradient` and `admm` are
+  relative to the size of a problem whose numbers are far below one (ADR-0696).
+- Nonlinear least-squares solvers for inverse problems returned their start for small data
+  without a noise model, and `operator_least_squares` and `sparse_least_squares` did so for
+  unknowns far from one. `least_squares` could return its start as converged if the steps of its
+  differences did not suit the unknowns. It now goes on with steps that are found from the
+  residual, and converges where it failed before (ADR-0697).
+- Tests of steps in about thirty functions no longer call every step of a small unknown short
+  (ADR-0697).
+- `trust_region_newton_cg`, `operator_least_squares`, `sparse_least_squares` and the nonlinear
+  solvers for inverse problems reject a step to a point where the model raises `ValueError` or an
+  arithmetic error. `math.exp` of a large number ended them with an error before (ADR-0697).
+- Standard errors no longer depend on the origin of a covariate (ADR-0698). With the calendar
+  year as a covariate the slope of a mixed logistic model had a standard error of 0.0117 in place
+  of 0.0612, and nothing said so. Models with too many zeros, hurdle, robust and survival models
+  returned slightly wrong errors, none, or the false message that an estimate is not identified.
+  These fits, and the degrees of freedom of linear mixed models, work with orthogonal
+  combinations of the columns now.
+- `estimate_hessian` measures the second derivatives again along the axes of the matrix if its
+  inverse has less than two digits. Laplace approximations, time series, distributions and
+  posteriors with strongly correlated parameters get their covariance that way (ADR-0698).
+- `fit_incomplete_multivariate_normal` gives standard errors for strongly correlated variables.
+  Above a correlation of 0.9 it mostly had none, or ended with an error. It needs an eighth of the
+  evaluations for three variables (ADR-0698).
+- `tools/nist_solver_check.py` gives the nonlinear reference problems of NIST to ten solvers. Of
+  540 runs, 52 were wrong and called converged before, and none is now.
+- `GEVFit.profile_return_level` refuses a fit that has not converged. For four maxima whose
+  likelihood has no largest value it returned an interval below the largest of them.
+- Quantile regression, survival models with covariates, latent force models, total variation,
+  implicit measurement equations and tests with resampling compared differences with fixed
+  numbers. They compare with the size of the values now (ADR-0694, ADR-0695).
+
+### Changed (reliability, ADR-0678)
+
+- The principal curvatures of a limit state in `engineering.reliability` come from
+  `numerics.geometry`. The values are the same.
+
+### Fixed (examples on Python 3.11)
+
+- `examples/tensor_mathematics_lab.py` used `math.sumprod`, which came with Python 3.12, and
+  stopped on Python 3.11. `tests/test_supported_python.py` finds such names in the examples,
+  tools and benchmarks, whatever version of Python runs it.
+- A CI run shows every failing step and every failing example, not only the first one.
+
 ### Fixed (missing numbers in the older packages, ADR-0673)
 
 - Functions of all packages refuse a number that is missing (`nan`), also as a label of a group,

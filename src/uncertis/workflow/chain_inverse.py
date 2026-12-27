@@ -27,7 +27,7 @@ outlier mixture is not Gaussian.
 
 Common pitfalls:
     - The Jacobian is a central finite difference of the chain's latent
-      prediction with step ``step * (1 + |theta_i|)``. It is exact up to
+      prediction with the first step ``step max(1, |theta_i|)``. It is exact up to
       rounding for a response linear in ``theta`` and approximate otherwise.
     - The study's likelihood has no normalizing constant, as in
       :class:`~uncertis.inverse.NonlinearBayesProblem`;
@@ -73,6 +73,9 @@ from uncertis.numerics.linalg import (
     ScaledIdentityCovariance,
     Vector,
     as_vector,
+)
+from uncertis.numerics.optimize import (
+    settled_jacobian,
 )
 from uncertis.workflow.inverse_study import InverseStudy
 
@@ -231,19 +234,7 @@ class ChainForwardModel:
             [EQ-WF-CHAININV-001].
 
         """
-        base = list(x)
-        columns = []
-        for i in range(self._n):
-            h = self._step * (1.0 + abs(base[i]))
-            up = list(base)
-            dn = list(base)
-            up[i] += h
-            dn[i] -= h
-            gu, gd = self.value(up), self.value(dn)
-            columns.append(
-                tuple((a - b) / (2.0 * h) for a, b in zip(gu, gd, strict=True))
-            )
-        return tuple(zip(*columns, strict=True))
+        return settled_jacobian(self.value, x, relative_step=self._step)[0]
 
     @_equation("EQ-WF-CHAININV-001")
     def jacobian(self, x: Sequence[float]) -> tuple[Vector, ...]:

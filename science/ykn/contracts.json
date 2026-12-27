@@ -114814,12 +114814,12 @@
       "x_research": [],
       "x_condition_basis": {
         "C.analytic_gradient_length": "if len(values) != size:",
-        "C.bounds_match_dimension": "transform = None if bounds is None else BoxTransform.from_bounds(bounds, size)",
+        "C.bounds_match_dimension": "box = None if bounds is None else BoxTransform.from_bounds(bounds, size)",
         "C.gradient_tolerance_finite": "tolerance = require_finite_real(gradient_tolerance, name=\"gradient_tolerance\")",
         "C.gradient_tolerance_nonnegative": "if tolerance < 0.0:",
         "C.max_iterations_integer": "if isinstance(max_iterations, bool) or not isinstance(max_iterations, int):",
-        "C.objective_noise_finite": "constant = require_finite_real(objective_noise, name=\"objective_noise\")",
-        "C.objective_noise_nonnegative": "if constant < 0.0:",
+        "C.objective_noise_finite": "stated = require_finite_real(objective_noise, name=\"objective_noise\")",
+        "C.objective_noise_nonnegative": "if stated < 0.0:",
         "C.objective_not_bool": "if isinstance(result, bool):",
         "C.step_tolerance_finite": "else require_finite_real(step_tolerance, name=\"step_tolerance\")",
         "C.step_tolerance_nonnegative": "if x_tolerance < 0.0:",
@@ -191725,13 +191725,13 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The radius is a positive real number.",
+          "description": "When the radius is given, it is a positive real number.",
           "id": "C.radius_positive",
           "kind": "executable"
         },
         {
           "checker": "summary.constraint",
-          "description": "The maximum radius is a positive real number.",
+          "description": "When the maximum radius is given, it is a positive real number.",
           "id": "C.max_radius_positive",
           "kind": "executable"
         },
@@ -191859,7 +191859,7 @@
         "C.objective_finite_at_start": "if not math.isfinite(f):",
         "C.objective_not_bool": "if isinstance(value, bool) or not isinstance(value, (int, float)):",
         "C.radius_not_above_max": "if delta > delta_max:",
-        "C.radius_positive": "delta = _real(radius, \"radius\", strict=True)"
+        "C.radius_positive": "delta = length if radius is None else _real(radius, \"radius\", strict=True)"
       },
       "x_review": "model_reviewed"
     }
@@ -312064,7 +312064,7 @@
         "C.family_supported": "negative_binomial = _check_family(family)",
         "C.zero_count_present": "raise ValueError(\"a hurdle model needs at least one zero count\")",
         "C.positive_counts_exceed_coefficients": "raise ValueError(\"too few positive counts for the count part\")",
-        "C.information_matrix_invertible": "count_cov = inverse_information(outcome.hessian)"
+        "C.information_matrix_invertible": "inverse_information(outcome.hessian, outcome.hessian_error)"
       },
       "x_review": "model_reviewed"
     }

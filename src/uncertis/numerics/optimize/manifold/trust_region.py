@@ -91,12 +91,20 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize._common import _EPS
 from uncertis.numerics.optimize._objective_unit import UNIT_ONE, ObjectiveUnit
+from uncertis.numerics.optimize._variable_unit import (
+    HIDDEN_NOTE,
+    CountedValue,
+    RunSlopes,
+)
 from uncertis.numerics.optimize.manifold.embedded import (
     _METRIC_TOLERANCE,
     HessianManifold,
     _tangent_basis,
 )
-from uncertis.numerics.optimize.manifold.first_order import _has_hidden_metric
+from uncertis.numerics.optimize.manifold.first_order import (
+    _has_hidden_metric,
+    _hidden_by_size,
+)
 from uncertis.numerics.optimize.results import OptimizationResult
 from uncertis.numerics.optimize.unconstrained.trust_region import steihaug_cg
 
@@ -161,7 +169,9 @@ class RiemannianTrustRegionResult:
         status: ``"converged"``, ``"max_iterations"``, ``"stagnation"`` (radius
             collapse) or ``"nonfinite"``.
         stop_reason: ``"gradient"``, ``"max_iterations"``,
-            ``"radius_collapse"`` or ``"nonfinite"``.
+            ``"radius_collapse"``, ``"nonfinite"`` or ``"size"`` (a gradient that is
+            small only because the entries of the point are large,
+            [EQ-OPT-UNIT-002]).
         radius: Radius at the stop.
         history: One record per attempt plus the stopping record.
         objective_evaluations: Calls of the objective.
@@ -642,7 +652,6 @@ def riemannian_trust_region(
         )
     x = as_vector(initial, name="initial")
     manifold.check_point(x)
-
     unit = UNIT_ONE
     counts = {
         "objective": 0,
@@ -714,6 +723,7 @@ def riemannian_trust_region(
     unit = ObjectiveUnit.at_start(f, geometry.unframe(x, g), x)
     f, gnorm = unit.scaled(f), unit.scaled(gnorm)
     egrad, g = unit.scaled_vector(egrad), unit.scaled_vector(g)
+    begin = RunSlopes(x, f, geometry.unframe(x, g))
     g0 = gnorm
     history: list[RiemannianTrustRegionIteration] = []
     accepted = 0
@@ -866,13 +876,19 @@ def riemannian_trust_region(
                 reason = "nonfinite"
                 break
             egrad, g, gnorm = new_state
+    if reason == "gradient" and _hidden_by_size(
+        manifold, geometry.unframe(x, g), x, f, gtol, begin, CountedValue(evaluate)
+    ):
+        reason = "size"
     status = {
+        "size": "stagnation",
         "gradient": "converged",
         "max_iterations": "max_iterations",
         "radius_collapse": "stagnation",
         "nonfinite": "nonfinite",
     }[reason]
     message = {
+        "size": HIDDEN_NOTE,
         "gradient": "first-order stationary point (gradient norm tolerance met)",
         "max_iterations": "attempt limit reached",
         "radius_collapse": "trust radius fell below the minimum radius",

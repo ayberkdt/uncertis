@@ -190,7 +190,7 @@ for k, name in enumerate(("product", "ratio")):
 ```text
 (50.0, 2.0)
 ((11.0, -0.32), (-0.32, 0.0144))
-(3.3166, 0.12) 5
+(3.3166, 0.12) 8
 product: MC mean 50.0549  MC var 10.8031
 ratio: MC mean 2.0061  MC var 0.0147
 ```

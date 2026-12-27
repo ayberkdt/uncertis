@@ -82,6 +82,9 @@ from uncertis.numerics.linalg import (
     solve_spd,
     transpose,
 )
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+)
 
 __all__ = [
     "DelayEstimate",
@@ -611,16 +614,12 @@ def _parameter_hessians(
     """
     p = len(theta)
     n = len(times)
-    out = [[[0.0] * p for _ in range(p)] for _ in range(n)]
-    for k in range(p):
-        h = 1e-5 * max(abs(theta[k]), 1e-3)
-        up = tuple(v + h if i == k else v for i, v in enumerate(theta))
-        dn = tuple(v - h if i == k else v for i, v in enumerate(theta))
-        jp = _jacobian(kind, times, up, u)
-        jm = _jacobian(kind, times, dn, u)
-        for i in range(n):
-            for j in range(p):
-                out[i][j][k] = (jp[i][j] - jm[i][j]) / (2.0 * h)
+    slopes, _ = settled_jacobian(
+        lambda v: [entry for row in _jacobian(kind, times, v, u) for entry in row],
+        theta,
+        relative_step=1e-5,
+    )
+    out = [[list(slopes[i * p + j]) for j in range(p)] for i in range(n)]
     for i in range(n):
         for j in range(p):
             for k in range(j + 1, p):

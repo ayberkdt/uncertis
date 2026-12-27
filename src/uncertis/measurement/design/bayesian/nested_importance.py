@@ -112,6 +112,9 @@ from uncertis.numerics.linalg import (
     log_det_spd,
     solve_lower,
 )
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+)
 
 __all__ = [
     "ImportanceEigEstimate",
@@ -448,7 +451,6 @@ class _Predictor:
 
         """
         p = len(theta)
-        m = len(self.points)
         if self.gradient is not None:
             rows = []
             for d in self.points:
@@ -460,16 +462,8 @@ class _Predictor:
                     raise ValueError("gradient must return one value per parameter")
                 rows.append(row)
             return rows
-        jac = [[0.0] * p for _ in range(m)]
-        for i in range(p):
-            delta = self.step * max(1.0, abs(theta[i]))
-            up = (*theta[:i], theta[i] + delta, *theta[i + 1 :])
-            dn = (*theta[:i], theta[i] - delta, *theta[i + 1 :])
-            g_up = self.predict(up)
-            g_dn = self.predict(dn)
-            for j in range(m):
-                jac[j][i] = (g_up[j] - g_dn[j]) / (2.0 * delta)
-        return jac
+        matrix, _ = settled_jacobian(self.predict, theta, relative_step=self.step)
+        return [list(row) for row in matrix]
 
 
 @_equation("EQ-MEAS-DES-100")

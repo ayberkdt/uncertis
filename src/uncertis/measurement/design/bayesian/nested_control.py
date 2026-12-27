@@ -112,6 +112,9 @@ from uncertis.measurement.design.bayesian.nonlinear import (
     _log_kernel,
 )
 from uncertis.numerics.linalg import Matrix, Vector, cholesky, log_det_spd, solve_lower
+from uncertis.numerics.optimize import (
+    settled_jacobian,
+)
 from uncertis.uq.sampling import halton, rank1_lattice
 from uncertis.uq.sampling.lattice import cbc_generating_vector
 
@@ -300,7 +303,7 @@ def linearize_experiment(
     """Linearize the forward model and return the exact gain of the result.
 
     The Jacobian ``J`` of ``theta -> g(theta; d_j)`` at ``point`` comes from
-    central differences with step ``step * (1 + |theta_k|)`` unless given.
+    central differences with the first step ``step max(1, |theta_k|)`` unless given.
     The linearized experiment ``y = g(theta_0) + J (theta - theta_0) + e`` has
     ``C = R + J S J'`` and the closed-form gain
     ``1/2 (ln det C - ln det R)``, equal by the determinant lemma to
@@ -336,22 +339,10 @@ def linearize_experiment(
     center = model._predict(theta0, points)
     evaluations = 1
     if jacobian is None:
-        columns: list[Vector] = []
-        for k in range(p):
-            h = step * (1.0 + abs(theta0[k]))
-            up = list(theta0)
-            down = list(theta0)
-            up[k] += h
-            down[k] -= h
-            plus = model._predict(tuple(up), points)
-            minus = model._predict(tuple(down), points)
-            columns.append(
-                tuple((a - b) / (2.0 * h) for a, b in zip(plus, minus, strict=True))
-            )
-            evaluations += 2
-        jac: Matrix = tuple(
-            tuple(columns[k][j] for k in range(p)) for j in range(len(points))
+        jac, used = settled_jacobian(
+            lambda v: model._predict(v, points), theta0, relative_step=step
         )
+        evaluations += used
     else:
         jac = tuple(tuple(float(v) for v in row) for row in jacobian)
         if len(jac) != len(points) or any(len(row) != p for row in jac):

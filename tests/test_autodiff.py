@@ -248,10 +248,14 @@ class FailureTests(unittest.TestCase):
             gradient(lambda v: math.exp(v[0]), (1.0,))
         self.assertTrue(issubclass(AutodiffUnsupportedError, TypeError))
 
-    def test_third_derivative_of_lgamma_is_refused(self) -> None:
-        """Trigamma of a dual raises; the Hessian of lgamma still works."""
-        with self.assertRaises(AutodiffUnsupportedError):
-            derivative(M.trigamma, 2.0)
+    def test_derivatives_of_lgamma(self) -> None:
+        """All derivatives of lgamma are available, with values of zeta(3) and pi^4."""
+        self.assertAlmostEqual(
+            derivative(M.trigamma, 2.0), 2 - 2 * 1.2020569031595942, places=14
+        )
+        self.assertAlmostEqual(
+            derivative(lambda x: M.polygamma(2, x), 1.0), math.pi**4 / 15, places=13
+        )
         # d^2/dx^2 lgamma(x) at 1 is pi^2/6.
         self.assertAlmostEqual(
             hessian(lambda v: M.lgamma(v[0]), (1.0,))[0][0], math.pi**2 / 6

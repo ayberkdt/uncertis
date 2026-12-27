@@ -1378,6 +1378,142 @@ limits can still be kept, a guard for any controller, and bounds of the least ti
 - Lab: none; numbers asserted in [`tests/test_regions_of_safety.py`](../tests/test_regions_of_safety.py)
 - Decision record: [ADR-0670](adr/ADR-0670-regions-that-a-controller-can-keep.md)
 
+### A26 — Limits of links and descriptions
+
+[How Much Can a Link Carry, and How Little Describes a Value?](foundations/information-limits.md):
+the capacity of a link and the least information for a given error with a proof, bins from the
+data, and the memory of a sequence.
+
+- Requires: P10
+- Lab: none; numbers asserted in [`tests/test_information_channels.py`](../tests/test_information_channels.py) and [`tests/test_information_descriptions.py`](../tests/test_information_descriptions.py)
+- Decision record: [ADR-0674](adr/ADR-0674-limits-of-links-and-descriptions.md)
+
+### A27 — What several readings say together
+
+[What Do Several Readings Say Together?](foundations/shared-information.md): shared, unique and
+joint information, estimates under a condition, limits of every test, and nearest laws.
+
+- Requires: P10, S3
+- Lab: none; numbers asserted in [`tests/test_information_dependence.py`](../tests/test_information_dependence.py)
+- Decision record: [ADR-0675](adr/ADR-0675-information-of-several-variables.md)
+
+### A28 — Designs with products of powers
+
+[The Best Design When Costs Are Products of Powers](foundations/geometric-programs.md): designs that
+are the best everywhere, the cost of every limit, and requirements that contradict each other.
+
+- Requires: M4
+- Lab: none; numbers asserted in [`tests/test_geometric_programs.py`](../tests/test_geometric_programs.py)
+- Decision record: [ADR-0676](adr/ADR-0676-geometric-programs.md)
+
+### A29 — Control with little information
+
+[How Much Information Does a Controller Need?](foundations/information-for-control.md): the rate
+that stability needs, the least information for a cost, and the reading that needs no more.
+
+- Requires: A4, P10
+- Lab: none; numbers asserted in [`tests/test_information_for_control.py`](../tests/test_information_for_control.py)
+- Decision record: [ADR-0677](adr/ADR-0677-information-for-control.md)
+
+### A30 — Curves, surfaces and straight ways
+
+[How Does a Curve or a Surface Bend?](foundations/curves-and-surfaces.md): curvatures and frames,
+the border of failure, where straight ways meet again, and a band for a whole regression curve.
+
+- Requires: A11, S7
+- Lab: none; numbers asserted in [`tests/test_curves_and_surfaces.py`](../tests/test_curves_and_surfaces.py) and [`tests/test_curve_bands.py`](../tests/test_curve_bands.py)
+- Decision record: [ADR-0678](adr/ADR-0678-geometry-of-curves-and-surfaces.md), [ADR-0680](adr/ADR-0680-band-for-a-curve.md)
+
+### A31 — Round trips
+
+[Why Does a Round Trip Change a Direction?](foundations/round-trips.md): the pendulum, rules for
+carrying directions and their partners, and bodies that turn themselves without a torque.
+
+- Requires: A12, A30
+- Lab: none; numbers asserted in [`tests/test_round_trips.py`](../tests/test_round_trips.py)
+- Decision record: [ADR-0679](adr/ADR-0679-round-trips.md)
+
+### A32 — Spaces of laws
+
+[How Far Apart Are Two Laws?](foundations/spaces-of-laws.md): exponential families from one
+function, nearest laws, the way between normal laws, and curved models.
+
+- Requires: P10, A31
+- Lab: none; numbers asserted in [`tests/test_spaces_of_laws.py`](../tests/test_spaces_of_laws.py) and [`tests/test_polygamma.py`](../tests/test_polygamma.py)
+- Decision record: [ADR-0681](adr/ADR-0681-derivatives-of-the-gamma-function.md), [ADR-0682](adr/ADR-0682-families-of-laws-as-spaces.md)
+
+### A33 — The geometry of fitted models
+
+[Can the Data Tell the Model From a Simpler One?](foundations/model-geometry.md): how nonlinear a
+fit is, the bias of its estimates, and the simpler model that explains the data as well.
+
+- Requires: S7, A32
+- Lab: none; numbers asserted in [`tests/test_model_geometry.py`](../tests/test_model_geometry.py)
+- Decision record: [ADR-0683](adr/ADR-0683-geometry-of-fitted-models.md)
+
+### A34 — Surfaces made of triangles
+
+[What Is True on the Surface of a Real Part?](foundations/triangle-surfaces.md): checks of a
+file, curvature, exact distances, equations on a surface, and maps from a few readings.
+
+- Requires: A30, P9
+- Lab: none; numbers asserted in [`tests/test_triangle_surfaces.py`](../tests/test_triangle_surfaces.py) and [`tests/test_surface_fields.py`](../tests/test_surface_fields.py)
+- Decision record: [ADR-0684](adr/ADR-0684-surfaces-made-of-triangles.md), [ADR-0685](adr/ADR-0685-fields-on-surfaces.md)
+
+### A35 — Stiff equations and constraints
+
+[What If One Part Is a Thousand Times Faster?](foundations/stiff-equations.md): an implicit method,
+events and jumps, balances without a derivative, and derivatives by parameters.
+
+- Requires: A2
+- Lab: none; numbers asserted in [`tests/test_stiff_equations.py`](../tests/test_stiff_equations.py)
+- Decision record: [ADR-0686](adr/ADR-0686-stiff-equations.md), [ADR-0687](adr/ADR-0687-events-and-derivatives-of-stiff-solutions.md)
+
+### A36 — Fatigue and cracks
+
+[How Long Will a Part Live Under Repeated Loads?](foundations/fatigue-and-cracks.md): cycles in an
+irregular load, life curves from tests, growth of cracks, and the risk between inspections.
+
+- Requires: P9, S9
+- Lab: none; numbers asserted in [`tests/test_fatigue_and_cracks.py`](../tests/test_fatigue_and_cracks.py)
+- Decision record: [ADR-0688](adr/ADR-0688-fatigue-and-cracks.md)
+
+### A37 — Whole numbers and several goals
+
+[How Do You Choose Among Many Designs?](foundations/whole-numbers-and-several-goals.md): choices that
+cannot be split, with a proof; the front of all sensible compromises; functions without derivatives.
+
+- Requires: M4, A28
+- Lab: none; numbers asserted in [`tests/test_whole_numbers_and_goals.py`](../tests/test_whole_numbers_and_goals.py)
+- Decision record: [ADR-0689](adr/ADR-0689-whole-numbers.md), [ADR-0690](adr/ADR-0690-several-goals-and-rough-functions.md)
+
+### A38 — Hidden states
+
+[What State Is a Machine In if You Can Only Listen to It?](foundations/hidden-states.md): the state
+today, the date of a change, a model from readings, and how much a new reading says.
+
+- Requires: P9, S6, A26
+- Lab: none; numbers asserted in [`tests/test_hidden_markov.py`](../tests/test_hidden_markov.py)
+- Decision record: [ADR-0691](adr/ADR-0691-hidden-markov-chains.md)
+
+### A39 — Maps from thousands of readings
+
+[How Do You Make a Map From Thousands of Readings?](foundations/thousands-of-readings.md): readings
+that are predicted from their neighbours, what this leaves out, and questions about a whole map.
+
+- Requires: P9, U16
+- Lab: none; numbers asserted in [`tests/test_neighbour_process.py`](../tests/test_neighbour_process.py)
+- Decision record: [ADR-0692](adr/ADR-0692-large-gaussian-processes.md)
+
+### A40 — Events that trigger events
+
+[Do Faults Cause More Faults?](foundations/faults-that-cause-faults.md): clusters or chance, the
+share of events that others cause, a check of the model, and forecasts.
+
+- Requires: P9, S9
+- Lab: none; numbers asserted in [`tests/test_triggered_events.py`](../tests/test_triggered_events.py)
+- Decision record: [ADR-0693](adr/ADR-0693-events-that-trigger-events.md)
+
 ## Status
 
 Completion and sequencing live in the [roadmap](roadmap.md). Topics remain on

@@ -55,9 +55,9 @@ Common pitfalls:
       ``"inconsistent_derivatives"`` when they disagree beyond
       ``adjoint_tolerance``; this detects a wrong adjoint but is not a proof
       that it is right, so run :func:`uncertis.numerics.linalg.adjoint_test` too.
-    - A trial point where ``r`` is not finite is a rejected step, never
-      clipped; non-finite products at an accepted point stop the run with
-      ``"nonfinite"``.
+    - A trial point where ``r`` is not finite, or raises ``ValueError`` or an
+      arithmetic error, is a rejected step, never clipped; non-finite products
+      at an accepted point stop the run with ``"nonfinite"``.
 
 Experimental (added in 0.28).
 
@@ -79,6 +79,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
 from uncertis.core._checks import integer_at_least as _positive_int
+from uncertis.core._checks import value_or_none
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import euclidean_norm as _norm
 from uncertis.numerics.autodiff.products import (
@@ -100,6 +101,12 @@ JacobianTransposeProduct = Callable[[Vector, Vector], Sequence[float]]
 
 _EPS = 2.0**-52
 _CONVERGED = frozenset({"gradient", "step"})
+# Up to so many unknowns are looked at one by one at the end of a run.
+_FEW = 64
+# The relative gradient that Dennis and Schnabel suggest as a stopping test.
+_RELATIVE_GRADIENT = _EPS ** (1.0 / 3.0)
+# A share of the cost that comes from the errors of the model itself.
+_MODEL_ERROR = 1e-13
 _STATUS = {
     "gradient": "converged",
     "step": "converged",
@@ -423,6 +430,7 @@ def _adjoint_mismatch(res: Vector, jv: Vector, grad: Vector, vec: Vector) -> flo
     return abs(_dot(res, jv) - _dot(grad, vec)) / scale
 
 
+@_equation("EQ-OPT-OLM-003")
 @_equation("EQ-OPT-OLM-001")
 @_equation("EQ-OPT-OLM-002")
 @_equation("EQ-OPT-TR-003")
@@ -513,6 +521,12 @@ def operator_least_squares(
     and one probe ``J v`` at ``x0`` guard against a wrong ``vjp``. The
     returned ``x``, ``residual`` and ``gradient_norm`` always belong to the
     same accepted point.
+
+    ``||J'r||`` has a unit, and is small for small data or large unknowns at any point.
+    An end by the gradient or by a short step is therefore confirmed by numbers without
+    a unit [EQ-OPT-OLM-003]. This takes one ``J v`` for each of up to 64 unknowns, and
+    one more. If it fails, the run goes on. Without a ``scaling`` it then takes the
+    lengths of the columns of ``J`` for ``D``, and starts again at the first damping.
 
     Args:
         residual: ``x -> r(x)``, fixed output length ``m``; may return
@@ -615,7 +629,9 @@ def operator_least_squares(
 
         """
         counts["residual"] += 1
-        values = residual(point)
+        values = value_or_none(lambda: residual(point), first=counts["residual"] == 1)
+        if values is None:
+            return None
         if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
             raise TypeError("residual must return a sequence of real numbers")
         out = tuple(float(v) for v in values)
@@ -677,6 +693,37 @@ def operator_least_squares(
 
         return CallbackOperator((rows, n), forward, backward, name="scaled jacobian")
 
+    def left_over(point: Vector, slope: Vector, value: float) -> Vector:
+        """Return the lengths of the columns of ``J`` if some unknown is not done.
+
+        This is nothing if no unknown alone would still lower the cost visibly. Many
+        unknowns are moved together along the gradient, and get one common length.
+
+        References:
+            [EQ-OPT-OLM-003].
+
+        """
+        steep = _norm(slope)
+        if steep == 0.0:
+            return ()
+        if n <= _FEW:
+            axes = (tuple(1.0 if i == j else 0.0 for j in range(n)) for i in range(n))
+            sizes = tuple(_norm(product("jvp", jvp, point, e, rows)) for e in axes)
+            slopes: Vector = slope
+        else:
+            way = tuple(v / steep for v in slope)
+            sizes = (_norm(product("jvp", jvp, point, way, rows)),)
+            slopes = (steep,)
+        reach = _norm(product("jvp", jvp, point, point, rows))
+        energy = 0.5 * reach * reach or first_cost
+        level = max(_RELATIVE_GRADIENT, 1024.0 * gtol)
+        least = level * level * value + _MODEL_ERROR * energy
+        ratios = [a / b for a, b in zip(slopes, sizes, strict=True) if b]
+        if max((0.5 * v * v for v in ratios), default=0.0) <= least:
+            return ()
+        lengths = tuple(v or 1.0 for v in sizes)
+        return lengths if n <= _FEW else lengths * n
+
     first = evaluate(x)
     if first is None:
         raise ValueError("residual must be finite at x0")
@@ -684,7 +731,8 @@ def operator_least_squares(
     rows = len(r)
     if rows == 0:
         raise ValueError("residual must be non-empty")
-    cost = 0.5 * _dot(r, r)
+    cost = first_cost = 0.5 * _dot(r, r)
+    refused = fitted = False
 
     history: list[OperatorLMIteration] = []
     inner_total = 0
@@ -708,9 +756,15 @@ def operator_least_squares(
             raise _InconsistentError
         attempt = 0
         while True:
-            if g_norm <= gtol * max(1.0, g0_norm):
-                reason = "gradient"
-                break
+            if refused or g_norm <= gtol * max(1.0, g0_norm):
+                refused = True
+                lengths = left_over(x, g, cost)
+                if not lengths:
+                    reason = "gradient"
+                    break
+                if scaling is None:
+                    lam = lam if fitted else initial_damping
+                    diag, fitted = lengths, True
             if attempt >= cap:
                 reason = "max_iterations"
                 break
@@ -792,6 +846,10 @@ def operator_least_squares(
                 g = product("vjp", vjp, x, r, n)
                 g_norm = _norm(g)
                 if step_norm <= stol * (_norm(x) + stol):
+                    if last_good and left_over(x, g, cost):
+                        # From now on the lengths decide at the top of the loop.
+                        refused = True
+                        continue
                     reason = "step" if last_good else "small_step"
                     break
             else:

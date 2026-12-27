@@ -8,6 +8,7 @@ on explicit selection with :func:`set_backend` or :func:`use_backend`.
 Main entry points:
     ``cholesky``: lower factor ``L`` of a positive-definite matrix,
         ``A = L L'``.
+    ``cholesky_of_covariance``: the same for variables with units of their own.
     ``solve_spd``: solve ``A x = b`` for a symmetric positive-definite ``A``.
     ``log_det_spd``: ``log det A`` from the Cholesky factor.
     ``lu_solve``: solve a general square system by pivoted LU.
@@ -181,6 +182,7 @@ from uncertis.numerics.linalg.dense import (
     as_vector,
     check_symmetric,
     cholesky,
+    cholesky_of_covariance,
     cholesky_semidefinite,
     cholesky_solve,
     determinant,
@@ -540,6 +542,7 @@ __all__ = [
     "available_backends",
     "check_symmetric",
     "cholesky",
+    "cholesky_of_covariance",
     "cholesky_semidefinite",
     "cholesky_solve",
     "determinant",

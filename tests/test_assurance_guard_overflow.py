@@ -111,13 +111,14 @@ class DifferenceGradientOverflowTests(unittest.TestCase):
         With ``typical_scale = 1e-300`` the step at ``x = 0`` is about 1e-305,
         so ``eps |f| / h`` is about 1e309 for ``f = 1e20 (x - 1)**2``. The
         difference quotient at ``x = 0`` is zero, but the minimiser is 1: the
-        run must not report convergence at ``x = 0``.
+        run must not report convergence at ``x = 0``. It goes on in a unit that
+        suits the unknown (ADR-0696).
         """
         result = minimize_bfgs(
             lambda p: 1e20 * (p[0] - 1.0) ** 2, [0.0], typical_scale=1e-300
         )
-        self.assertFalse(result.converged)
-        self.assertIn("not representable", result.message)
+        self.assertTrue(result.converged, result.message)
+        self.assertAlmostEqual(result.x[0], 1.0, delta=1e-6)
 
     def test_difference_error_that_becomes_unrepresentable_after_a_step(self) -> None:
         """The estimate is tested at the accepted point as well as at the start.
@@ -135,15 +136,16 @@ class DifferenceGradientOverflowTests(unittest.TestCase):
         self.assertEqual(result.iterations, 1)
         self.assertIn("not representable", result.message)
 
-    def test_a_step_that_sees_nothing_is_refused(self) -> None:
+    def test_a_step_that_sees_nothing_is_not_the_end(self) -> None:
         """The neighbour ``f = (x - 1)**2``: the estimate is 3.7e289, a number.
 
         The difference is zero, below that estimate, at a point where the
-        slope is ``-2``. A larger displacement shows it (ADR-0615).
+        slope is ``-2``. A larger displacement shows it (ADR-0615), and the run
+        goes on in a larger unit (ADR-0696).
         """
         result = minimize_bfgs(lambda p: (p[0] - 1.0) ** 2, [0.0], typical_scale=1e-300)
-        self.assertFalse(result.converged)
-        self.assertIn("too small to see the slope", result.message)
+        self.assertTrue(result.converged, result.message)
+        self.assertAlmostEqual(result.x[0], 1.0, delta=1e-7)
 
     def test_moderate_scale_still_converges_to_the_minimiser(self) -> None:
         """Scale 1e150 and the plain scale 1 keep converging to ``x = 1``."""

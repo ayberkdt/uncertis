@@ -48,7 +48,7 @@ from uncertis.numerics.linalg import (
     singular_value_decomposition,
     solve_upper,
 )
-from uncertis.numerics.optimize import central_gradient
+from uncertis.numerics.optimize import settled_gradient
 from uncertis.uq.modeling import EvaluationCounter
 
 Basis = Callable[[Vector], Sequence[float]]
@@ -670,15 +670,15 @@ class LocalLinearization:
     For ``E[y | x] = eta(x, theta)`` the asymptotic information of a design at
     ``theta_0`` is that of the linear model with basis
     ``f(x) = d eta(x, theta) / d theta`` at ``theta_0`` (EQ-OED-LOCAL-001). The
-    gradient is a central difference; every call adds ``2 d`` response
-    evaluations to :attr:`counter`. A *local* design is optimal only if the
+    gradient is a central difference; every call adds ``3 d + 1`` response
+    evaluations to :attr:`counter`, and more where the first step does not fit
+    [EQ-OPT-FD-006]. A *local* design is optimal only if the
     nominal value is right.
 
     Args:
         response: Mean response ``eta(x, theta)``.
         nominal: Nominal parameter vector ``theta_0``.
-        relative_step: Central-difference step relative to
-            ``max(1, |theta_j|)``.
+        relative_step: First difference step relative to ``max(1, |theta_j|)``.
         counter: Mutable evaluation counter.
 
     Raises:
@@ -747,7 +747,7 @@ class LocalLinearization:
             """
             return float(self.response(x, theta))
 
-        gradient, evaluations = central_gradient(
+        gradient, evaluations = settled_gradient(
             at, self.nominal, relative_step=self.relative_step
         )
         self.counter.add(evaluations)

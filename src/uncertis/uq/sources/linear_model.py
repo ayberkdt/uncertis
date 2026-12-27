@@ -1094,7 +1094,8 @@ class LinearSourceModel:
         maximum. ``"gradient"`` updates ``theta <- theta + grad / L`` with
         ``L`` the largest absolute row sum of ``Q``, an upper bound of its
         largest eigenvalue (fixed step, no line search). Iteration stops when
-        the Euclidean norm of the gradient is at most ``tolerance`` times
+        the distance to the maximum that the gradient predicts, ``sqrt(g' Q^-1 g)`` in
+        posterior standard deviations, is at most ``tolerance`` times
         ``max(1, norm at the start)``.
 
         Args:
@@ -1137,9 +1138,20 @@ class LinearSourceModel:
         step = 1.0 / max(math.fsum(abs(v) for v in row) for row in q)
         g = self._gradient(gradient, y, theta)
         evaluations = 1
-        threshold = tol * max(1.0, _norm(g))
+
+        def doubt(slope: Vector) -> float:
+            """Return ``sqrt(g' Q^-1 g)``, the distance in standard deviations.
+
+            References:
+                [EQ-MEAS-SRC-025]. The step of Newton in its own metric.
+
+            """
+            way = cholesky_solve(lower, slope)
+            return math.sqrt(math.fsum(a * b for a, b in zip(slope, way, strict=True)))
+
+        threshold = tol * max(1.0, doubt(g))
         iterations = 0
-        while _norm(g) > threshold and iterations < max_iterations:
+        while doubt(g) > threshold and iterations < max_iterations:
             if method == "newton":
                 move = cholesky_solve(lower, g)
             else:
@@ -1155,7 +1167,7 @@ class LinearSourceModel:
             iterations=iterations,
             gradient_evaluations=evaluations,
             gradient_norm=_norm(g),
-            converged=_norm(g) <= threshold,
+            converged=doubt(g) <= threshold,
             log_posterior=self.log_posterior(data, theta),
         )
 

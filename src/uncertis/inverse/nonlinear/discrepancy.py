@@ -59,14 +59,13 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_solve,
-    inverse_spd,
     matvec,
     scale_matrix,
     solve_lower,
 )
 from uncertis.numerics.optimize import (
     OptimizationResult,
-    central_hessian,
+    estimate_hessian,
     minimize_bfgs,
 )
 from uncertis.stats.descriptive import quantile
@@ -1822,15 +1821,15 @@ class DiscrepancyCalibration:
         assert best is not None
         covariance: Matrix | None
         try:
-            hessian, used = central_hessian(negative, best.x)
-            evaluations += used
-            covariance = inverse_spd(hessian)
+            curvature = estimate_hessian(negative, best.x)
+            evaluations += curvature.evaluations
+            covariance = curvature.inverse()
             covariance = tuple(
                 tuple(
                     0.5 * (covariance[i][j] + covariance[j][i])
-                    for j in range(len(hessian))
+                    for j in range(len(best.x))
                 )
-                for i in range(len(hessian))
+                for i in range(len(best.x))
             )
         except ValueError:
             covariance = None

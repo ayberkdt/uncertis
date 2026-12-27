@@ -53,6 +53,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import open_level as _check_level
+from uncertis.core._dense import relative_step
 from uncertis.numerics.linalg import inverse_spd, solve_spd
 from uncertis.stats.distributions import StudentT
 
@@ -445,6 +446,7 @@ def fit_exponential_drift(
             "the exponential curve is not identified: the readings show no drift"
         )
     theta = [best[0], best[1], best[2]]
+    sizes = (spread, spread, best[2])
     rss = best[3]
     converged = False
     iterations = 0
@@ -475,9 +477,9 @@ def fit_exponential_drift(
                     break
             lam *= 0.5
         if not accepted:
-            converged = _relative_step(delta, theta) < 1e-8
+            converged = relative_step(delta, theta, sizes) < 1e-8
             break
-        step_size = _relative_step([lam * d for d in delta], theta)
+        step_size = relative_step([lam * d for d in delta], theta, sizes)
         theta, rss = cand, new_rss
         if step_size < tolerance:
             converged = True
@@ -504,24 +506,6 @@ def fit_exponential_drift(
         iterations=iterations,
         converged=converged,
     )
-
-
-@_equation("EQ-MEAS-TRC-020")
-def _relative_step(delta: Sequence[float], theta: Sequence[float]) -> float:
-    """Return the largest step relative to the parameter size.
-
-    Args:
-        delta: Step.
-        theta: Current parameters.
-
-    Returns:
-        ``max |delta_i| / (1 + |theta_i|)``.
-
-    References:
-        [EQ-MEAS-TRC-020]. Convergence rule of the iteration.
-
-    """
-    return max(abs(d) / (1.0 + abs(p)) for d, p in zip(delta, theta, strict=True))
 
 
 # ----------------------------------------------------------- hierarchical

@@ -68,6 +68,17 @@ from uncertis.numerics.optimize._objective_unit import (
     UNIT_ONE,
     ObjectiveUnit,
 )
+from uncertis.numerics.optimize._variable_unit import (
+    FEW,
+    HIDDEN_NOTE,
+    CountedValue,
+    RunSlopes,
+    VariableUnits,
+    hides_the_gradient,
+    lower_place,
+    relative_gradient,
+    usual_sizes,
+)
 from uncertis.numerics.optimize.manifold.embedded import (
     HessianManifold,
     Manifold,
@@ -88,6 +99,7 @@ _STATUS_BY_REASON = {
     "nonfinite_objective": "nonfinite",
     "step": "stagnation",
     "nonfinite": "nonfinite",
+    "size": "stagnation",
 }
 
 
@@ -109,8 +121,9 @@ class RiemannianResult:
         stop_reason: ``"gradient"``, ``"max_iterations"``, ``"line_search"``
             (no Armijo step found), ``"step"`` (accepted step below the step
             tolerance), ``"nonfinite_objective"`` (every trial of the last
-            search had a non-finite value) or ``"nonfinite"`` (non-finite
-            gradient).
+            search had a non-finite value), ``"nonfinite"`` (non-finite
+            gradient) or ``"size"`` (a gradient that is small only because the entries
+            of the point are large, [EQ-OPT-UNIT-002]).
         algorithm: ``"steepest_descent"``, ``"conjugate_gradient_pr_plus"`` or
             ``"conjugate_gradient_fr"``.
         objective_evaluations: Calls of the objective, rejected trials included.
@@ -239,6 +252,106 @@ def _combine(a: float, u: Sequence[float], b: float, v: Sequence[float]) -> Vect
 
 
 @_equation("EQ-OPT-RIEM-005")
+def _hidden_by_size(
+    manifold: Manifold,
+    g: Vector,
+    x: Vector,
+    value: float,
+    tolerance: float,
+    start: RunSlopes,
+    probe: CountedValue,
+) -> bool:
+    """Return whether a small gradient only shows that the entries of ``x`` are large.
+
+    A manifold with a metric of its own measures the gradient in that metric, and
+    nothing is said about it here. Entries that are not bent back by the manifold are
+    looked at farther down the slope if this slope has not settled.
+
+    Args:
+        manifold: The manifold.
+        g: Gradient at the end of the run.
+        x: Its last point.
+        value: The objective there.
+        tolerance: Tolerance on the gradient norm.
+        start: The start of the run and the gradient there.
+        probe: The objective, with a count of its calls.
+
+    References:
+        [EQ-OPT-UNIT-002].
+
+    """
+    own = any(
+        hasattr(manifold, name)
+        for name in ("riemannian_gradient", "to_orthonormal_frame")
+    )
+    relative = relative_gradient(g, x, value, usual_sizes(x))
+    if own or hides_the_gradient(relative, tolerance):
+        return not own
+    begin = start.point
+    doubt = start.unsettled(x, value, [(v,) for v in g])
+    way = tuple(-slope if i in doubt else 0.0 for i, slope in enumerate(g))
+    largest = max(map(abs, way))
+    if largest == 0.0:
+        return False
+    way = _scale(1.0 / largest, way)
+    try:
+        far = manifold.retract(x, _scale(10.0, way))
+    except (ValueError, ArithmeticError):
+        return False
+    free = {
+        i: move
+        for i, (here, there, move) in enumerate(zip(x, far, way, strict=True))
+        if move != 0.0 and abs(there - here - 10.0 * move) <= 1e-9 * abs(move)
+    }
+    ways = [{i: math.copysign(1.0, move)} for i, move in free.items()]
+    return any(
+        _falls_far_away(manifold, g, x, move, begin, probe)
+        for move in (ways if len(free) <= FEW else [free])
+    )
+
+
+@_equation("EQ-OPT-UNIT-002")
+def _falls_far_away(
+    manifold: Manifold,
+    g: Vector,
+    x: Vector,
+    move: dict[int, float],
+    start: Vector,
+    probe: CountedValue,
+) -> bool:
+    """Return whether the objective is lower far down the slope of a few entries.
+
+    Args:
+        manifold: The manifold.
+        g: Gradient.
+        x: The point.
+        move: A move of these entries by about one, by their indices.
+        start: The start of the run.
+        probe: The objective, with a count of its calls.
+
+    References:
+        [EQ-OPT-UNIT-002].
+
+    """
+    way = tuple(move.get(i, 0.0) for i in range(len(x)))
+    slope = math.fsum(a * b for a, b in zip(g, way, strict=True))
+    # The parameter one below zero stands for the start.
+    along = CountedValue(
+        lambda t: probe(
+            start if t[0] < 0.0 else tuple(manifold.retract(x, _scale(t[0], way)))
+        )
+    )
+    place = lower_place(
+        along, (slope,), (0.0,), VariableUnits((0,)), (0,), start=(-1.0,)
+    )
+    return place is not None
+
+
+@_source(
+    "REF-UNCERTIS-VALIDATION",
+    where="docs/references.md#ref-uncertis-validation",
+    relation="background",
+)
 def _has_hidden_metric(manifold: object) -> bool:
     """Return whether a product hides a component metric that it does not combine.
 
@@ -490,6 +603,7 @@ def _run(
     g, gn = first
     unit = ObjectiveUnit.at_start(fx, g, x)
     fx, g, gn = unit.scaled(fx), unit.scaled_vector(g), unit.scaled(gn)
+    begin = RunSlopes(x, fx, g)
     history = [gn]
     d = _scale(-1.0, g)
     steepest = True
@@ -604,7 +718,14 @@ def _run(
     )
     if stalled:
         reason = "gradient"
+    distant = CountedValue(value_of)
+    if reason == "gradient" and _hidden_by_size(
+        mf, g, x, fx, gradient_tolerance, begin, distant
+    ):
+        stalled, reason = False, "size"
+    objective_evaluations += distant.calls
     messages = {
+        "size": HIDDEN_NOTE,
         "gradient": "first-order stationary point: tangent gradient norm within "
         "tolerance (second-order condition not checked)",
         "max_iterations": "iteration limit reached",

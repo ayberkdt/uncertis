@@ -1,7 +1,8 @@
 """Keep the YKN method contracts tied to the code and tests they quote.
 
 Each contract in ``science/ykn/contracts.json`` names a public symbol, and its
-conditions quote the source lines that check them (``x_condition_basis``).
+conditions quote the source lines that check them (``x_condition_basis``), in the
+function itself or in a private function of its module that it calls.
 Each claim in ``science/ykn/cases.json`` names the tests that support it and
 quotes the assertion line (``basis``). These tests fail as soon as an edit
 removes a quoted line, renames a test or moves a method declaration, so a
@@ -98,8 +99,39 @@ def test_contracts_name_declared_symbols() -> None:
     assert not failures, failures[:20]
 
 
+@cache
+def _private_parts(module: str) -> dict[str, tuple[str, frozenset[str]]]:
+    """Source of each private function of a module, with the names it uses."""
+    text = inspect.getsource(import_module(module))
+    return {
+        node.name: (
+            ast.get_source_segment(text, node) or "",
+            frozenset(n.id for n in ast.walk(node) if isinstance(n, ast.Name)),
+        )
+        for node in ast.parse(text).body
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+        and node.name.startswith("_")
+    }
+
+
+def _source_with_helpers(symbol: str) -> str:
+    """Source of a function and of the private helpers of its module it calls."""
+    target = inspect.unwrap(_resolve(symbol))  # type: ignore[arg-type]
+    source = inspect.getsource(target)  # type: ignore[arg-type]
+    private = _private_parts(target.__module__)
+    found, waiting = [source], [n for n in private if re.search(rf"\b{n}\b", source)]
+    seen = set(waiting)
+    while waiting:
+        text, names = private[waiting.pop()]
+        found.append(text)
+        fresh = (names & private.keys()) - seen
+        seen |= fresh
+        waiting.extend(fresh)
+    return "\n".join(found)
+
+
 def test_condition_basis_lines_are_in_the_source() -> None:
-    """Each quoted condition line is still in the function it describes."""
+    """Each quoted line is still in the function, or in a private helper it calls."""
     failures = []
     for method_id, entry in _CONTRACTS.items():
         basis = entry["spec"].get("x_condition_basis") or {}
@@ -108,7 +140,10 @@ def test_condition_basis_lines_are_in_the_source() -> None:
         source = _squash(
             inspect.getsource(inspect.unwrap(_resolve(entry["public_symbol"])))
         )
-        for condition, line in basis.items():
+        missing = {c: q for c, q in basis.items() if _squash(q) not in source}
+        if missing:
+            source = _squash(_source_with_helpers(entry["public_symbol"]))
+        for condition, line in missing.items():
             if _squash(line) not in source:
                 failures.append((method_id, condition, line))
     assert not failures, failures[:20]

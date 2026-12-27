@@ -36,6 +36,7 @@ References:
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 from operator import mul
 from typing import Any
@@ -268,6 +269,9 @@ class TaylorRecurrence:
         if name == "pow":
             exponent = graph.data[node]
             return lambda: u[0] ** exponent
+        if name == "polygamma":
+            order = graph.data[node]
+            return lambda: admath.polygamma(order, u[0])
         rules = {
             "neg": lambda: -u[0],
             "sqr": lambda: _square(u[0]),
@@ -366,6 +370,8 @@ class TaylorRecurrence:
             return lambda k: w.append(
                 (u[k] - sum(map(mul, own, u[k - 1 : 0 : -1])) / k) / u[0]
             )
+        if name in ("lgamma", "polygamma"):
+            return _composed(w, u, -1 if name == "lgamma" else graph.data[node])
         change = derivatives[a]
         if name == "exp":
             return lambda k: w.append(sum(map(mul, change, w[::-1])) / k)
@@ -416,6 +422,53 @@ class TaylorRecurrence:
         """
         for step in self._steps:
             step(k)
+
+
+@_equation("EQ-AD-TAYLOR-001")
+@_equation("EQ-NUM-POLYGAMMA-001")
+def _composed(series: Series, inner: Series, order: int) -> Step:
+    """Return the rule of ``log Gamma`` (order -1) and of its derivatives.
+
+    Their slopes never close, so the powers of the change of the argument are carried
+    along: the coefficient ``k`` is the sum over ``j`` of the derivative ``j`` over
+    ``j!`` times the coefficient ``k`` of the power ``j``.
+
+    References:
+        [EQ-AD-TAYLOR-001], [EQ-NUM-POLYGAMMA-001].
+
+    """
+    slopes: Series = []
+    powers: list[Series] = []
+
+    @_equation("EQ-AD-TAYLOR-001")
+    def advance(k: int) -> None:
+        """Append the coefficient ``k``.
+
+        References:
+            [EQ-AD-TAYLOR-001].
+
+        """
+        if k == 1:
+            slopes.clear()
+            powers.clear()
+        slopes.append(admath.polygamma(order + k, inner[0]) / math.factorial(k))
+        # powers[j] holds the coefficients 0, 1, ... of the power j + 1.
+        for j, power in enumerate(powers):
+            if j == 0:
+                power.append(inner[k])
+            else:
+                below = powers[j - 1]
+                power.append(sum(inner[i] * below[k - i] for i in range(1, k)))
+        fresh: Series = [0.0] * k
+        fresh.append(
+            inner[1] if k == 1 else inner[1] * powers[k - 2][k - 1]
+        )
+        powers.append(fresh)
+        series.append(
+            sum(s * power[k] for s, power in zip(slopes, powers, strict=True))
+        )
+
+    return advance
 
 
 class SolutionSeries:

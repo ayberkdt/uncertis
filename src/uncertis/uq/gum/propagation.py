@@ -1024,6 +1024,18 @@ def _unresolved(
 
 
 @_equation("EQ-MEAS-GUM-005")
+def _spread_of_diagonal(qr: Any) -> float:
+    """Return the ratio of the largest and the smallest pivot of a factorization.
+
+    References:
+        [EQ-MEAS-GUM-005]. A lower bound of the condition number.
+
+    """
+    pivots = [abs(row[i]) for i, row in enumerate(qr.r) if i < len(row)]
+    return max(pivots) / min(pivots) if min(pivots) > 0.0 else math.inf
+
+
+@_equation("EQ-MEAS-GUM-005")
 @_scientific_method(
     "uncertis.implicit_propagation", operation="uq.propagation.implicit_solution"
 )
@@ -1051,6 +1063,12 @@ def implicit_propagation(
     convergent one has steps that shrink with the error (the square root is
     the size of the last step of a quadratically convergent sequence whose
     residual has just reached the tolerance).
+
+    Both tests contain the units of the residual and of the unknowns. So the next Newton
+    step has to be small as well, at most ``sqrt(tolerance)`` of the unknown, of its
+    start or of its standard uncertainty, whichever is largest. Otherwise the iteration
+    goes on. A residual in very large units never meets the first test; then a next step
+    of ``1e-3 sqrt(tolerance)`` is enough.
 
     Args:
         residual: ``F(y, x)`` returning one value per unknown, written with
@@ -1103,8 +1121,19 @@ def implicit_propagation(
         """
         return jacobian(lambda z: tuple(residual(z, xs)), point)
 
+    def fx(point: Sequence[float]) -> Matrix:
+        """Return ``dF / dx`` at ``point``.
+
+        References:
+            [EQ-MEAS-GUM-005].
+
+        """
+        return jacobian(lambda z: tuple(residual(point, z)), xs)
+
+    first = tuple(y)
     step_tol = math.sqrt(max(tol, 0.0))
     iterations = 0
+    condition = math.inf
     current = list(residual(y, xs))
     if len(current) != m:
         raise ValueError("the residual must return one value per unknown")
@@ -1131,39 +1160,47 @@ def implicit_propagation(
         iterations += 1
         scale = 1.0 + max(abs(v) for v in y)
         converged = norm(current) <= tol * scale and size <= step_tol * scale
-    if not converged and not diagnostic:
-        if norm(current) <= tol * (1.0 + max(abs(v) for v in y)):
-            diagnostic = "the last Newton step is not small against the iterate"
-        else:
-            diagnostic = "Newton's method did not settle within the iteration budget"
-    try:
-        jy = fy(y)
-        qr = householder_qr(jy)
-    except OverflowError:
-        return _unresolved(
-            y,
-            iterations,
-            norm(current),
-            math.inf,
-            "the Jacobian dF/dy left the double range",
-        )
-    diag = [abs(qr.r[i][i]) for i in range(m)]
-    condition = max(diag) / min(diag) if min(diag) > 0.0 else math.inf
+    while not diagnostic:
+        # The tests above have the units of the residual and of the unknowns in them.
+        # What counts is the next step against the unknown, its start, or its spread.
+        try:
+            qr = householder_qr(fy(y))
+            condition = _spread_of_diagonal(qr)
+            if not qr.full_rank:
+                diagnostic = "the Jacobian dF/dy is singular at the solution"
+                break
+            step = qr.solve(tuple(-float(v) for v in current))
+            jx = fx(y)
+            columns = [qr.solve(tuple(-jx[k][i] for k in range(m))) for i in range(n)]
+        except OverflowError:
+            condition = math.inf
+            diagnostic = "the Jacobian dF/dy left the double range"
+            break
+        jac = tuple(tuple(columns[i][k] for i in range(n)) for k in range(m))
+        out = _sandwich(jac, cov)
+        sizes = [
+            max(abs(y[k]), abs(first[k]), math.sqrt(max(out[k][k], 0.0)))
+            for k in range(m)
+        ]
+        share = max(abs(s) / (size or 1.0) for s, size in zip(step, sizes, strict=True))
+        if share <= (step_tol if converged else 1e-3 * step_tol):
+            break
+        if iterations >= max_iterations:
+            diagnostic = (
+                "the last Newton step is not small against the iterate"
+                if converged or norm(current) <= tol * (1.0 + max(map(abs, y)))
+                else "Newton's method did not settle within the iteration budget"
+            )
+            break
+        y = [a + float(b) for a, b in zip(y, step, strict=True)]
+        current = list(residual(y, xs))
+        if not all(math.isfinite(float(v)) for v in (*y, *current)):
+            condition = math.inf
+            diagnostic = "the Newton iterate left the double range"
+        iterations += 1
     residual_norm = norm(current)
-    if not converged:
+    if diagnostic:
         return _unresolved(y, iterations, residual_norm, condition, diagnostic)
-    if not qr.full_rank:
-        return _unresolved(
-            y,
-            iterations,
-            residual_norm,
-            condition,
-            "the Jacobian dF/dy is singular at the solution",
-        )
-    jx = jacobian(lambda z: tuple(residual(y, z)), xs)
-    columns = [qr.solve(tuple(-jx[k][i] for k in range(m))) for i in range(n)]
-    jac = tuple(tuple(columns[i][k] for i in range(n)) for k in range(m))
-    out = _sandwich(jac, cov)
     return ImplicitPropagation(
         True,
         tuple(y),

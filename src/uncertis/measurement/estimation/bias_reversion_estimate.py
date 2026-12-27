@@ -65,7 +65,7 @@ from uncertis.core._checks import seeded_generator
 from uncertis.measurement.estimation.bias_dynamics import MeanRevertingBiasModel
 from uncertis.numerics.linalg import inverse_spd
 from uncertis.numerics.linalg.dense import Matrix, Vector
-from uncertis.numerics.optimize import central_jacobian, minimize_bfgs
+from uncertis.numerics.optimize import minimize_bfgs, settled_jacobian
 
 __all__ = [
     "ReversionFit",
@@ -858,7 +858,7 @@ def fit_bias_reversion(
     best = expand(result.x)
     value, full_score = _score_at(gaps, z, r, best)
     score = tuple(full_score[i] for i in free)
-    jac, _ = central_jacobian(gradient, result.x)
+    jac, _ = settled_jacobian(gradient, result.x)
     size = len(free)
     info = tuple(
         tuple(0.5 * (jac[i][j] + jac[j][i]) for j in range(size)) for i in range(size)

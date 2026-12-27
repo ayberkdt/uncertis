@@ -223,7 +223,9 @@ class ClassicalDesignTests(unittest.TestCase):
         for weight in condensed.weights:
             self.assertAlmostEqual(weight, 0.5, delta=1e-3)
         self.assertEqual(result.basis_evaluations, len(times))
-        self.assertEqual(basis.evaluations, 2 * 2 * len(times))
+        # Three per parameter and point; the amplitude's response at zero needs more.
+        self.assertGreaterEqual(basis.evaluations, 3 * 2 * len(times))
+        self.assertLessEqual(basis.evaluations, 4 * 2 * len(times))
         local = ApproximateDesign.uniform((0.0, 1.0 / DECAY_RATE))
         check = equivalence_check(local, basis, fine, tolerance=1e-6)
         self.assertTrue(check.satisfied)

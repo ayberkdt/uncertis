@@ -466,6 +466,12 @@ covariance has to pass.
   Koopman operators, large linear systems, reachability, barriers, topology, media and memory
   (ADR-0637 to ADR-0671); reports in
   [research/groups-and-operators](research/groups-and-operators/README.md).
+- [x] Information theory with proved limits, curves, surfaces and connections, laws and models as
+  curved spaces, and gaps of the core: a solver for stiff equations, fatigue and cracks, whole
+  numbers and several goals, hidden states, triggered events, Gaussian processes with thousands
+  of points (ADR-0674 to ADR-0693), and repairs where an answer depended on units or on
+  the origin of a covariate (ADR-0694 to ADR-0698); reports in
+  [research/information-and-geometry](research/information-and-geometry/README.md).
 - [ ] An independent review of the new areas, and promotion of the names that proved
   useful from experimental to provisional.
 - [ ] Contracts for the new public functions in the YKN registry.
@@ -489,6 +495,11 @@ are not commitments of the roadmap above.
 - Groups and operators: systems with impacts and dry friction, sharper bounds of the least time,
   elastic media, noise with a memory; see
   [research/groups-and-operators/LIMITATIONS](research/groups-and-operators/LIMITATIONS.md).
+- Information, geometry and core: large sets of stiff equations with sparse tables, constraints
+  of higher index, equations with delays, cuts for integer programs, states with a typical
+  duration, rates that fall like a power of time, predictions that condition on values without
+  noise; see section 5 of
+  [research/information-and-geometry](research/information-and-geometry/README.md).
 - Tensor mathematics: a proved probability from more than moments, ranks chosen for one
   quantity, reachable sets and transfer operators in train form; see
   [research/tensor-mathematics/RESEARCH_OPPORTUNITIES](research/tensor-mathematics/RESEARCH_OPPORTUNITIES.md).
