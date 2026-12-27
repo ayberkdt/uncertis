@@ -900,9 +900,10 @@ class Layer(unittest.TestCase):
     def test_modes(self) -> None:
         """The mode of the block ends with the block, also after an error."""
         before = kernel_report().state
-        with self.assertRaises(KeyError), use_kernels("off"):
-            raise KeyError
-        self.assertEqual(kernel_report().state, before)
+        for mode in ("off", "on", "check"):
+            with self.assertRaises(KeyError), use_kernels(mode):
+                raise KeyError
+            self.assertEqual(kernel_report().state, before)
         with self.assertRaisesRegex(ValueError, "on, off, check|off, on, check"):
             with use_kernels("fast"):
                 pass

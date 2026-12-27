@@ -81,11 +81,12 @@ class StraightCode(unittest.TestCase):
     def test_constants_keep_their_type_where_nothing_converts_them(self) -> None:
         """An integer that is a result stays an integer."""
         program = trace_program(lambda x: [2, x[0] + 2, Fraction(1, 3), 0 * x[0]], 1)
-        self.assertEqual(translated(program)([0.5]), by_list(program, [0.5]))
-        self.assertEqual(
-            [type(v) for v in translated(program)([0.5])],
-            [type(v) for v in by_list(program, [0.5])],
-        )
+        # The derivative of a size has the sign as a factor, and that is an integer.
+        size = trace_program(lambda x: 2 * abs(3 * x[0]) * Fraction(1, 3), 1)
+        for recorded in (program, size.jacobian()):
+            found, expected = translated(recorded)([0.5]), by_list(recorded, [0.5])
+            self.assertEqual(found, expected)
+            self.assertEqual(list(map(type, found)), list(map(type, expected)))
 
     def test_a_large_integer_is_rounded_as_the_operation_rounds_it(self) -> None:
         """2**53 + 1 beside a float is the double nearest to it."""

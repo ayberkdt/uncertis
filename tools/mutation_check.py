@@ -20625,6 +20625,243 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="straight_code_swaps_the_operands",
+        path="uncertis/numerics/autodiff/_straight.py",
+        old="            value = f\"{operand(a, b)}{_SIGNS[name]}{operand(b, a)}\"\n",
+        new="            value = f\"{operand(b, a)}{_SIGNS[name]}{operand(a, b)}\"\n",
+        tests=("test_straight_code",),
+        origin="negative control of ADR-0700",
+        meaning="A difference of a recorded program has the wrong sign.",
+    ),
+    Mutant(
+        name="straight_code_drops_the_parentheses",
+        path="uncertis/numerics/autodiff/_straight.py",
+        old="            text[n] = f\"({value})\"\n",
+        new="            text[n] = value\n",
+        tests=("test_straight_code",),
+        origin="negative control of ADR-0700",
+        meaning="A sum inside a product is multiplied only in part.",
+    ),
+    Mutant(
+        name="journal_ignores_damage",
+        path="uncertis/core/_journal.py",
+        old="            if number == len(lines) and not cut:\n",
+        new="            if number:\n",
+        tests=("test_checkpoint_journal.Damage",),
+        origin="negative control of ADR-0703",
+        meaning="A damaged line in the middle hides all later blocks without a word.",
+    ),
+    Mutant(
+        name="journal_of_any_run",
+        path="uncertis/core/_journal.py",
+        old="    if head.get(\"run\") != run:\n",
+        new="    if not head.get(\"run\"):\n",
+        tests=("test_checkpoint_journal.Damage",),
+        origin="negative control of ADR-0703",
+        meaning="Blocks of a run with other settings are taken.",
+    ),
+    Mutant(
+        name="journal_starts_again_every_time",
+        path="uncertis/core/_journal.py",
+        old=(
+            "        with open(self.path, \"ab\" if self.entries else \"wb\") as "
+            "handle:\n"
+        ),
+        new="        with open(self.path, \"wb\") as handle:\n",
+        tests=("test_checkpoint_journal.LongRuns", "test_checkpoint_journal.Damage"),
+        origin="negative control of ADR-0703",
+        meaning="Only the newest block survives a crash.",
+    ),
+    Mutant(
+        name="manifest_written_for_every_block",
+        path="uncertis/core/parallel_executor.py",
+        old=(
+            "            _JOURNAL_FROM <= in_manifest <= len(stored) < min(2 * "
+            "in_manifest, n_blocks)\n"
+        ),
+        new=(
+            "            _JOURNAL_FROM <= in_manifest <= len(stored) < "
+            "min(in_manifest, n_blocks)\n"
+        ),
+        tests=("test_checkpoint_journal.LongRuns",),
+        origin="negative control of ADR-0703",
+        meaning="The bookkeeping grows with the square of the number of blocks.",
+    ),
+    Mutant(
+        name="journal_trusted_against_the_manifest",
+        path="uncertis/core/parallel_executor.py",
+        old="        elif blocks[index][0] != found[0]:\n",
+        new="        elif not found:\n",
+        tests=("test_checkpoint_journal.Damage",),
+        origin="negative control of ADR-0703",
+        meaning="Two different results for one block are not noticed.",
+    ),
+    Mutant(
+        name="exact_variance_of_the_squares",
+        path="uncertis/stats/descriptive/exact_moments.py",
+        old=(
+            "        spread = self._count * self._squares - self._total * self._total\n"
+        ),
+        new="        spread = self._count * self._squares - abs(self._total)\n",
+        tests=("test_exact_moments",),
+        origin="negative control of ADR-0704",
+        meaning="The variance is the mean of the squares.",
+    ),
+    Mutant(
+        name="exact_root_of_a_false_tie",
+        path="uncertis/stats/descriptive/exact_moments.py",
+        old="    left = _UNIT - power\n",
+        new="    left = _UNIT - power + (power > 900)\n",
+        tests=("test_exact_moments",),
+        origin="negative control of ADR-0704",
+        meaning="Small numbers count twice.",
+    ),
+    Mutant(
+        name="exact_state_without_a_check",
+        path="uncertis/stats/descriptive/exact_moments.py",
+        old=(
+            "        if spread < 0 or (count < 2 and spread) or (not count and "
+            "squares):\n"
+        ),
+        new="        if count < 0:\n",
+        tests=("test_exact_moments.Refusals",),
+        origin="negative control of ADR-0704",
+        meaning="Sums that no values can have are read from a file.",
+    ),
+    Mutant(
+        name="arithmetic_check_without_directions",
+        path="uncertis/core/arithmetic.py",
+        old="        found.append(_NEAREST)\n",
+        new="        found.clear()\n",
+        tests=("test_arithmetic_check.Check",),
+        origin="negative control of ADR-0705",
+        meaning="Rounding in one direction passes as rounding to nearest.",
+    ),
+    Mutant(
+        name="arithmetic_check_without_small_results",
+        path="uncertis/core/arithmetic.py",
+        old="    if small * small == 0.0:\n",
+        new="    if small == 0.0:\n",
+        tests=("test_arithmetic_check.Check",),
+        origin="negative control of ADR-0705",
+        meaning="Results below the normal range vanish unnoticed.",
+    ),
+    Mutant(
+        name="arithmetic_check_without_small_operands",
+        path="uncertis/core/arithmetic.py",
+        old="    if least / small == 0.0 or not least > 0.0:\n",
+        new="    if least < 0.0:\n",
+        tests=("test_arithmetic_check.Check",),
+        origin="negative control of ADR-0705",
+        meaning="Operands below the normal range count as zero unnoticed.",
+    ),
+    Mutant(
+        name="proofs_on_any_arithmetic",
+        path="uncertis/core/arithmetic.py",
+        old="    if violations:\n        raise UnsoundArithmeticError(\n",
+        new="    if len(violations) > 9:\n        raise UnsoundArithmeticError(\n",
+        tests=("test_arithmetic_check.Proofs",),
+        origin="negative control of ADR-0705",
+        meaning="Bounds are called proved on a processor that rounds in one direction.",
+    ),
+    Mutant(
+        name="kernels_on_any_machine",
+        path="uncertis/core/kernels.py",
+        old="    if broken is not None:\n        return str(broken)\n",
+        new="    if broken is not None:\n        broken = None\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="Kernels run on a machine whose arithmetic they do not know.",
+    ),
+    Mutant(
+        name="kernels_with_another_sum",
+        path="uncertis/core/kernels.py",
+        old="                return \"an inner product differs from math.fsum\"\n",
+        new="                return \"\"\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="A module with other sums is used.",
+    ),
+    Mutant(
+        name="mode_that_outlives_its_block",
+        path="uncertis/core/kernels.py",
+        old="    finally:\n        _set(before)\n",
+        new="    finally:\n        _set(mode)\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="The checked mode ends in the first block that changes it.",
+    ),
+    Mutant(
+        name="mode_of_the_environment_unchecked",
+        path="uncertis/core/kernels.py",
+        old="        if self.mode not in _MODES:\n            raise ValueError(\n",
+        new="        if not self.mode:\n            raise ValueError(\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="A misspelled mode is taken without a word.",
+    ),
+    Mutant(
+        name="symmetry_from_the_pattern_alone",
+        path="uncertis/numerics/linalg/sparse.py",
+        old=(
+            "        for major in range(0 if same and mirror._data == self._data else "
+            "rows):\n"
+        ),
+        new="        for major in range(0 if same else rows):\n",
+        tests=(
+            "test_linalg_sparse.OperationTests",
+            "test_sparse_factorization.RefusalTests",
+        ),
+        origin="negative control of ADR-0707",
+        meaning=(
+            "A matrix with a symmetric pattern and other values counts as symmetric."
+        ),
+    ),
+    Mutant(
+        name="pivots_counted_by_their_place",
+        path="uncertis/numerics/linalg/sparse_factorization.py",
+        old="    positive = sum(d > 0.0 for d in diagonal)\n",
+        new="    positive = len(diagonal)\n",
+        tests=("test_sparse_factorization.QuasiDefiniteTests",),
+        origin="negative control of ADR-0707",
+        meaning="The inertia of a saddle point says that it is positive definite.",
+    ),
+    Mutant(
+        name="refused_pivot_called_infinite",
+        path="uncertis/numerics/linalg/sparse_factorization.py",
+        old="    refused = \"singular\" if math.isfinite(pivot) else \"nonfinite\"\n",
+        new="    refused = \"nonfinite\"\n",
+        tests=("test_sparse_factorization.RefusalTests",),
+        origin="negative control of ADR-0707",
+        meaning="A singular matrix is reported as one with infinite numbers.",
+    ),
+    Mutant(
+        name="plain_floats_without_a_look",
+        path="uncertis/numerics/transforms/convolution.py",
+        old=(
+            "    if set(map(type, items)) == {float} and all(map(math.isfinite, "
+            "items)):\n"
+        ),
+        new="    if set(map(type, items)) == {float}:\n",
+        tests=("test_numerics_convolution.ValidationTests",),
+        origin="negative control of ADR-0706",
+        meaning="Missing numbers go into a convolution.",
+    ),
+    Mutant(
+        name="straight_code_calls_whole_numbers_floats",
+        path="uncertis/numerics/autodiff/_straight.py",
+        old=(
+            "            kind.append(\"?\" if \"?\" in pair else \"float\" if "
+            "\"float\" in pair else \"real\")\n"
+        ),
+        new="            kind.append(\"?\" if \"?\" in pair else \"float\")\n",
+        tests=("test_straight_code",),
+        origin="negative control of ADR-0700",
+        meaning=(
+            "A whole number becomes a float before the operation that would convert it."
+        ),
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

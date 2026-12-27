@@ -24,7 +24,8 @@ from uncertis.core import (
 )
 from uncertis.numerics.verified import Interval, interval
 
-SRC = Path(__file__).resolve().parents[1] / "src"
+#: The other processes import the same package as this one.
+SRC = Path(arithmetic.__file__).resolve().parents[2]
 #: Only here are the numbers of the switches below known.
 can_switch = unittest.skipUnless(
     sys.platform == "linux"
@@ -88,18 +89,19 @@ class Check(unittest.TestCase):
             from uncertis.core.arithmetic import check_arithmetic
             print(*check_arithmetic().violations, sep="|")
         """
+        nearest, results = arithmetic._NEAREST, arithmetic._RESULTS
         expected = {
-            "up": "nearest",
-            "down": "nearest",
-            "to zero": "nearest",
-            "small results are zero": "results below",
-            "small operands are zero": "operands below",
-            "both, as after -ffast-math": "results below",
+            "up": nearest,
+            "down": nearest,
+            "to zero": nearest,
+            "small results are zero": results,
+            "small operands are zero": arithmetic._OPERANDS,
+            "both, as after -ffast-math": results,
         }
         self.assertEqual(run("", code), "")
         for name, switch in SWITCHES.items():
             with self.subTest(switch=name):
-                self.assertIn(expected[name], run(switch, code))
+                self.assertIn(expected[name], run(switch, code).split("|"))
 
     @can_switch
     def test_the_switch_belongs_to_a_thread(self) -> None:

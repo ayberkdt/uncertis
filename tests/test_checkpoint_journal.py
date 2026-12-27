@@ -24,7 +24,8 @@ from uncertis.core import (
 )
 from uncertis.core._journal import Journal, JournalError, journal_path, read_journal
 
-ROOT = Path(__file__).resolve().parents[1]
+#: The other processes import the same package as this one.
+SRC = Path(parallel_executor.__file__).resolve().parents[2]
 FEW = parallel_executor._JOURNAL_FROM
 
 
@@ -344,7 +345,7 @@ class Killed(WithFolder):
     def test_no_finished_block_is_lost(self) -> None:
         """A block starts after the one before it was stored."""
         stream = random.Random(5)
-        env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+        env = {**os.environ, "PYTHONPATH": str(SRC)}
         for _ in range(6):
             stop = stream.randint(1, 399)
             command = [sys.executable, "-c", textwrap.dedent(SCRIPT), str(self.path)]
