@@ -24,7 +24,7 @@
    "CancelToken": {"kind": "class", "signature": "()", "stability": "experimental"},
    "CapabilityDeclaring": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "stable"},
    "CheckpointError": {"kind": "class", "signature": "(message, completed=None)", "stability": "experimental"},
-   "CheckpointStatus": {"kind": "class", "signature": "(path, n_blocks, finished, gaps, attempts, thread_caps, temp_files)", "stability": "experimental"},
+   "CheckpointStatus": {"kind": "class", "signature": "(path, n_blocks, finished, gaps, attempts, thread_caps, temp_files, journaled=())", "stability": "experimental"},
    "ContinuousProbabilityLaw": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "stable"},
    "CovarianceLike": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "stable"},
    "CovarianceOperator": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "stable"},

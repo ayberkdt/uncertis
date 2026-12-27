@@ -533,6 +533,12 @@ replaced atomically, and a later call with the same seed, sizes and
 JSON data. A block that raises stops the run with `BlockExecutionError` naming
 the block.
 
+A process that is killed loses at most the blocks it was running. From 32 blocks
+on, a finished block is one line in a second file, `<manifest>.journal`, and the
+manifest is rewritten when the number of blocks has doubled (ADR-0703). The time
+for the bookkeeping grows in proportion to the blocks: 1.5 s for 4,000 of them on
+one machine. `checkpoint_status(path)` reads both files.
+
 ```python
 from uncertis.core import block_ranges, block_seed, merge_tree, run_blocks
 
