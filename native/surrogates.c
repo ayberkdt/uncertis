@@ -1,6 +1,6 @@
 /* Gaussian processes with the bits of uncertis.uq.surrogates.gaussian_process. */
-#include "exact.h"
 #include "kernels.h"
+#include "exact.h"
 
 #define ROOT3 0x1.bb67ae8584caap+0 /* math.sqrt(3.0) */
 #define ROOT5 0x1.1e3779b97f4a8p+1 /* math.sqrt(5.0) */

@@ -228,10 +228,24 @@ def columns(stream: random.Random) -> tuple[Any, ...]:
 def solve(stream: random.Random) -> tuple[Any, ...]:
     """Return a linear system, sometimes singular, and a floor for the pivots."""
     n = size(stream)
-    left = [list(vector(stream, n)) for _ in range(n)]
+    # Entries of very different sizes make most large matrices singular.
+    entry = number if stream.random() < 0.3 else lambda s: s.gauss(0.0, 1.0)
+    left = [[entry(stream) for _ in range(n)] for _ in range(n)]
     if n > 1 and stream.random() < 0.1:
         left[-1] = [2.0 * v for v in left[0]]
     return tuple(map(tuple, left)), vector(stream, n), stream.choice((0.0, 1e-300))
+
+
+def with_many(make: Make) -> Make:
+    """Return a maker with several right-hand sides, or none, instead of one."""
+
+    def made(stream: random.Random) -> tuple[Any, ...]:
+        first, side, *rest = make(stream)
+        many = stream.choice((0, 1, 2, 4, 5, 8, 9, 16, 21))
+        sides = tuple(vector(stream, len(side)) for _ in range(many))
+        return first, sides if stream.random() < 0.5 else list(sides), *rest
+
+    return made
 
 
 def interval_rows(stream: random.Random) -> tuple[Any, ...]:
@@ -309,6 +323,10 @@ ARGUMENTS: dict[str, Make] = {
     "solve_lower": square_and_vector(triangle),
     "solve_upper": square_and_vector(triangle, upper=True),
     "cholesky_solve": square_and_vector(triangle),
+    "solve_lower_many": with_many(square_and_vector(triangle)),
+    "solve_upper_many": with_many(square_and_vector(triangle, upper=True)),
+    "cholesky_solve_many": with_many(square_and_vector(triangle)),
+    "lu_solve_many": with_many(solve),
     "inverse_spd": of_size(positive),
     "inverse_from_cholesky": of_size(triangle),
     "lu_solve": solve,
@@ -644,6 +662,28 @@ class RoundedOnce(unittest.TestCase):
         above = [1.0, half, 2.0**-120]
         self.assertEqual(MODULE.sum_products(above, [1.0] * 3, 0)[0], 1.0 + 2.0**-52)
 
+    def test_sums_inside_of_products_and_solves(self) -> None:
+        """Eight sums side by side have a bound for the errors of their own."""
+        stream = random.Random(15)
+        for _ in range(1_500):
+            x, y = self.hard(stream)
+            n = len(x)
+            sides = tuple(
+                tuple(v * 2.0 ** stream.randint(-9, 9) for v in y) for _ in range(9)
+            )
+            expected = [math.fsum(map(mul, x, side)) for side in sides]
+            found = dense.matmul((x,), dense.transpose(sides))
+            self.assertEqual(list(found[0]), expected)
+            # The first n unknowns are the numbers of a side, the last one is the sum.
+            unit = [[float(i == j) for j in range(n)] + [0.0] for i in range(n)]
+            lower = [*unit, [*x, 1.0]]
+            solved = dense.solve_lower_many(lower, [[*side, 0.0] for side in sides])
+            self.assertEqual([-found[-1] for found in solved], expected)
+            upper = [row[::-1] for row in lower[::-1]]
+            solved = dense.solve_upper_many(upper, [[0.0, *side] for side in sides])
+            again = [math.fsum(map(mul, reversed(x), side)) for side in sides]
+            self.assertEqual([-found[0] for found in solved], again)
+
     def test_moderate_numbers_only(self) -> None:
         """The error analysis needs products that stay finite."""
         with self.assertRaisesRegex(ValueError, "moderate"):
@@ -836,6 +876,7 @@ class Loops(unittest.TestCase):
 
     def test_arguments_of_the_constructors_are_checked(self) -> None:
         """A place that is not there would read foreign memory."""
+        self.enterContext(use_kernels("on"))
         code = MODULE.OPERATIONS["add"]
 
         def program(**changed: Any) -> Any:

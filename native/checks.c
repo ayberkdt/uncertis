@@ -2,8 +2,8 @@
  *
  * A check only confirms the ordinary case: exact floats, finite, in tuples or lists. The
  * Python function deals with everything else and writes the messages. */
-#include "exact.h"
 #include "kernels.h"
+#include "exact.h"
 
 static int is_finite_float(PyObject *object)
 {

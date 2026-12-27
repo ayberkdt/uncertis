@@ -9424,8 +9424,8 @@
         "certain": true,
         "code": [
           {
-            "symbol": "numerics.linalg.dense._lu_solve_with_floor",
-            "via": "numerics.linalg.dense.solve_upper"
+            "symbol": "numerics.linalg.dense._lu_solve_many_with_floor",
+            "via": "numerics.linalg.dense.solve_upper_many"
           }
         ],
         "code_witnesses": 1,
@@ -23849,18 +23849,6 @@
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-LINALG-003",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "methodlab.combinators.extrapolation_weights",
-            "via": "numerics.linalg.dense.lu_solve"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-LINALG-004",
         "relation": "uses_result"
       }
@@ -25486,18 +25474,6 @@
       }
     ],
     "EQ-OPER-SET-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "dynamics.operators.partitions._stationary",
-            "via": "numerics.linalg.dense.lu_solve"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-LINALG-003",
-        "relation": "uses_result"
-      },
       {
         "certain": true,
         "code": [
@@ -28763,18 +28739,6 @@
       }
     ],
     "EQ-RISK-MDP-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.sequential.markov_decision.policy_evaluation",
-            "via": "numerics.linalg.dense.lu_solve_probability_scale"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-LINALG-003",
-        "relation": "uses_result"
-      },
       {
         "certain": true,
         "code": [

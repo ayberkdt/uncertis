@@ -5,13 +5,18 @@
  * once (exact.h), and triangular systems with a unit vector skip the terms that are zero.
  * Wherever Python would raise an error, or a number leaves the range in which exact.h is
  * valid, the routine returns 0 and the Python function decides what happens. */
-#include "exact.h"
 #include "kernels.h"
+#include "exact.h"
 
 /* -- Products ------------------------------------------------------------------- */
 
-/* Columns that are multiplied together. */
+/* Columns that are treated together. */
 #define WIDE 8
+/* Triangular systems with this number of right-hand sides or less are solved one after the
+ * other, which takes less time. */
+#ifndef FEW
+#define FEW 4
+#endif
 
 /* out = a b for a (rows x inner) and b (inner x columns); 0 if there is no memory.
  *
@@ -111,6 +116,68 @@ static int backward(const double *upper, Py_ssize_t size, const double *b, doubl
     return 1;
 }
 
+/* One step for WIDE vectors side by side: x[j] = (x[j] - sum of row[k] known[k, j]) / pivot.
+ * ``largest`` has the largest known number of each vector. The bound for the errors is the
+ * one of ``multiply``. */
+static ALWAYS_INLINE int step_wide(const double *restrict row, const double *restrict known,
+                                   Py_ssize_t terms, double pivot, double *restrict x,
+                                   double *restrict largest)
+{
+    double s[WIDE], c[WIDE], weight = 0.0;
+    for (int j = 0; j < WIDE; j++)
+        s[j] = c[j] = 0.0;
+    for (Py_ssize_t k = 0; k < terms; k++) {
+        weight += fabs(row[k]);
+        for (int j = 0; j < WIDE; j++) {
+            const double p = row[k] * known[k * WIDE + j];
+            double error;
+            TWO_SUM(s[j], p, error);
+            c[j] += error;
+        }
+    }
+    weight *= (double)terms * DBL_EPSILON;
+    for (int j = 0; j < WIDE; j++) {
+        double total;
+        if (!settled(s[j], c[j], weight * largest[j], (double)terms, &total) &&
+            !exact_sum(known + j, WIDE, row, terms, &total))
+            return 0;
+        x[j] = (x[j] - total) / pivot;
+        if (!moderate(x[j]))
+            return 0;
+        if (fabs(x[j]) > largest[j])
+            largest[j] = fabs(x[j]);
+    }
+    return 1;
+}
+
+/* ``forward`` and ``backward`` for WIDE vectors, whose components i are x[i * WIDE] and the
+ * following numbers. All components before the row ``first`` are zero. */
+FOR_THIS_PROCESSOR
+static int forward_wide(const double *lower, Py_ssize_t size, Py_ssize_t first, double *x)
+{
+    double largest[WIDE] = {0.0};
+    for (Py_ssize_t i = first; i < size; i++) {
+        const double *row = lower + i * size;
+        if (row[i] == 0.0 || !step_wide(row + first, x + first * WIDE, i - first, row[i],
+                                        x + i * WIDE, largest))
+            return 0;
+    }
+    return 1;
+}
+
+FOR_THIS_PROCESSOR
+static int backward_wide(const double *upper, Py_ssize_t size, double *x)
+{
+    double largest[WIDE] = {0.0};
+    for (Py_ssize_t i = size - 1; i >= 0; i--) {
+        const double *row = upper + i * size;
+        if (row[i] == 0.0 || !step_wide(row + i + 1, x + (i + 1) * WIDE, size - i - 1, row[i],
+                                        x + i * WIDE, largest))
+            return 0;
+    }
+    return 1;
+}
+
 /* The factor of Cholesky of a, of which only the lower triangle is read. */
 FOR_THIS_PROCESSOR
 int factor(const double *a, Py_ssize_t size, double *lower)
@@ -137,21 +204,35 @@ int factor(const double *a, Py_ssize_t size, double *lower)
     return 1;
 }
 
-/* The mean of X and X', where L L' X = I. ``work`` has room for 2 size^2 numbers. */
+/* The mean of X and X', where L L' X = I. ``work`` has room for 2 size^2 + WIDE size
+ * numbers. */
 FOR_THIS_PROCESSOR
 static int invert(const double *lower, Py_ssize_t size, double *work, double *inverse)
 {
-    double *upper = work, *columns = work + size * size;
+    double *upper = work, *columns = work + size * size, *x = columns + size * size;
     for (Py_ssize_t i = 0; i < size; i++)
         if (!(lower[i * size + i] > 0.0))
             return 0;
     transpose_into(lower, size, size, upper);
-    for (Py_ssize_t j = 0; j < size; j++) {
-        double *x = columns + j * size;
-        memset(x, 0, sizeof(double) * (size_t)size);
-        x[j] = 1.0;
-        /* ``forward`` reads x[i] as right-hand side before it writes it. */
-        if (!forward(lower, size, j, x, x) || !backward(upper, size, x, x))
+    Py_ssize_t first = 0;
+    for (; size - first > FEW; first += WIDE) {
+        const Py_ssize_t width = size - first < WIDE ? size - first : WIDE;
+        memset(x, 0, sizeof(double) * WIDE * (size_t)size);
+        for (Py_ssize_t j = 0; j < width; j++)
+            x[(first + j) * WIDE + j] = 1.0;
+        if (!forward_wide(lower, size, first, x) || !backward_wide(upper, size, x))
+            return 0;
+        for (Py_ssize_t j = 0; j < width; j++)
+            for (Py_ssize_t i = 0; i < size; i++)
+                columns[(first + j) * size + i] = x[i * WIDE + j];
+    }
+    for (; first < size; first++) {
+        double *column = columns + first * size;
+        memset(column, 0, sizeof(double) * (size_t)size);
+        column[first] = 1.0;
+        /* ``forward`` and ``backward`` read b[i] before they write x[i]. */
+        if (!forward(lower, size, first, column, column) ||
+            !backward(upper, size, column, column))
             return 0;
     }
     for (Py_ssize_t i = 0; i < size; i++)
@@ -192,8 +273,9 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
         for (Py_ssize_t i = k + 1; i < rows; i++) {
             double *restrict target = line[i];
             const double ratio = target[k] / pivot[k];
+            /* target[k] is not read again. */
             if (ratio != 0.0)
-                for (Py_ssize_t j = k; j < columns; j++)
+                for (Py_ssize_t j = k + 1; j < columns; j++)
                     target[j] = target[j] - ratio * pivot[j];
         }
     }
@@ -622,6 +704,30 @@ static Py_ssize_t square_size(PyObject *matrix)
     return size < 1 || size > 30000 ? -1 : size;
 }
 
+/* A lower triangular matrix as rows. The zeros above the diagonal are one object, as in the
+ * Python function. */
+static PyObject *triangle_to_tuple(const double *from, Py_ssize_t size)
+{
+    PyObject *zero = PyFloat_FromDouble(0.0);
+    PyObject *made = zero == NULL ? NULL : PyTuple_New(size);
+    for (Py_ssize_t i = 0; made != NULL && i < size; i++) {
+        PyObject *line = PyTuple_New(size);
+        if (line != NULL)
+            PyTuple_SET_ITEM(made, i, line);
+        for (Py_ssize_t j = 0; line != NULL && j < size; j++) {
+            PyObject *value = j > i ? Py_NewRef(zero) : PyFloat_FromDouble(from[i * size + j]);
+            if (value == NULL)
+                line = NULL;
+            else
+                PyTuple_SET_ITEM(line, j, value);
+        }
+        if (line == NULL)
+            Py_CLEAR(made);
+    }
+    Py_XDECREF(zero);
+    return made;
+}
+
 static PyObject *run_cholesky(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
     if (count != 1 || !absent_or_none(args, count, names, "symmetry_tolerance"))
@@ -636,56 +742,101 @@ static PyObject *run_cholesky(PyObject *const *args, Py_ssize_t count, PyObject 
         UNLOCKED_IF((double)size * (double)size * (double)size > 6 * LONG_WORK,
                     fine = factor(a, size, a + size * size));
         if (fine)
-            result = table_to_tuple(a + size * size, size, size);
+            result = triangle_to_tuple(a + size * size, size);
     }
     PyMem_Free(a);
     return result;
 }
 
-static PyObject *solve_triangle(PyObject *matrix, PyObject *right, enum part part)
+/* L x = b, U x = b or L L' x = b */
+enum system { FORWARD, BACKWARD, BOTH };
+
+/* The rows of x are right-hand sides and become the solutions. For BOTH, a is L and there
+ * is room for its transpose behind it. ``block`` has room for WIDE size numbers. */
+static int solve_rows(double *a, Py_ssize_t size, enum system system, double *x,
+                      Py_ssize_t many, double *block)
 {
-    const Py_ssize_t size = square_size(matrix);
-    double *a = size < 0 ? NULL : doubles(size * (size + 2));
-    if (a == NULL)
-        return NULL;
-    PyObject *result = NULL;
-    double *b = a + size * size, *x = b + size;
-    if (load_triangle(matrix, size, part, 0, a) && load_vector(right, size, b, 1) &&
-        (part == LOWER ? forward(a, size, 0, b, x) : backward(a, size, b, x)))
-        result = vector_to_tuple(x, size);
-    PyMem_Free(a);
-    return result;
+    double *upper = system == BOTH ? a + size * size : a;
+    if (system == BOTH)
+        transpose_into(a, size, size, upper);
+    for (; many > FEW; x += WIDE * size, many -= WIDE) {
+        const Py_ssize_t width = many < WIDE ? many : WIDE;
+        for (Py_ssize_t i = 0; i < size; i++)
+            for (Py_ssize_t j = 0; j < WIDE; j++)
+                block[i * WIDE + j] = j < width ? x[j * size + i] : 0.0;
+        if ((system != BACKWARD && !forward_wide(a, size, 0, block)) ||
+            (system != FORWARD && !backward_wide(upper, size, block)))
+            return 0;
+        for (Py_ssize_t j = 0; j < width; j++)
+            for (Py_ssize_t i = 0; i < size; i++)
+                x[j * size + i] = block[i * WIDE + j];
+    }
+    /* ``forward`` and ``backward`` read b[i] before they write x[i]. */
+    for (; many > 0; x += size, many--)
+        if ((system != BACKWARD && !forward(a, size, 0, x, x)) ||
+            (system != FORWARD && !backward(upper, size, x, x)))
+            return 0;
+    return 1;
 }
 
-static PyObject *run_solve_lower(PyObject *const *args, Py_ssize_t count, PyObject *names)
+/* How many right-hand sides there are: one vector, or a sequence of vectors. -1 if there
+ * is none or if they are too many. */
+static Py_ssize_t sides_of(PyObject *const *given, int together, Py_ssize_t size,
+                           PyObject *const **sides)
 {
-    return count == 2 && names == NULL ? solve_triangle(args[0], args[1], LOWER) : NULL;
+    const Py_ssize_t many = together ? length_of(*given) : 1;
+    if (size < 1 || many < 1 || many > PY_SSIZE_T_MAX / 32 / size)
+        return -1;
+    *sides = together ? items_of(*given) : given;
+    return many;
 }
 
-static PyObject *run_solve_upper(PyObject *const *args, Py_ssize_t count, PyObject *names)
+static int load_sides(PyObject *const *sides, Py_ssize_t many, Py_ssize_t size, double *into)
 {
-    return count == 2 && names == NULL ? solve_triangle(args[0], args[1], UPPER) : NULL;
+    for (Py_ssize_t k = 0; k < many; k++)
+        if (!load_vector(sides[k], size, into + k * size, 1))
+            return 0;
+    return 1;
 }
 
-static PyObject *run_cholesky_solve(PyObject *const *args, Py_ssize_t count, PyObject *names)
+/* (matrix, right-hand side) or, ``together``, (matrix, right-hand sides) */
+static PyObject *solve(PyObject *const *args, Py_ssize_t count, PyObject *names,
+                       enum system system, int together)
 {
     if (count != 2 || names != NULL)
         return NULL;
+    PyObject *const *sides;
     const Py_ssize_t size = square_size(args[0]);
-    double *a = size < 0 ? NULL : doubles(2 * size * (size + 1));
+    const Py_ssize_t many = sides_of(args + 1, together, size, &sides);
+    const Py_ssize_t cells = (system == BOTH ? 2 : 1) * size * size;
+    double *a = many < 0 ? NULL : doubles(cells + (many + WIDE) * size);
     if (a == NULL)
         return NULL;
     PyObject *result = NULL;
-    double *upper = a + size * size, *b = upper + size * size, *x = b + size;
-    if (load_triangle(args[0], size, LOWER, 1, a) && load_vector(args[1], size, b, 1) &&
-        forward(a, size, 0, b, x)) {
-        transpose_into(a, size, size, upper);
-        if (backward(upper, size, x, x))
-            result = vector_to_tuple(x, size);
+    double *x = a + cells;
+    if (load_triangle(args[0], size, system == BACKWARD ? UPPER : LOWER, system == BOTH, a) &&
+        load_sides(sides, many, size, x)) {
+        int fine;
+        UNLOCKED_IF((double)size * (double)size * (double)many > LONG_WORK,
+                    fine = solve_rows(a, size, system, x, many, x + many * size));
+        if (fine)
+            result = together ? table_to_tuple(x, many, size) : vector_to_tuple(x, size);
     }
     PyMem_Free(a);
     return result;
 }
+
+#define SOLVER(name, system, together)                                                    \
+    static PyObject *name(PyObject *const *args, Py_ssize_t count, PyObject *names)       \
+    {                                                                                     \
+        return solve(args, count, names, system, together);                               \
+    }
+SOLVER(run_solve_lower, FORWARD, 0)
+SOLVER(run_solve_upper, BACKWARD, 0)
+SOLVER(run_cholesky_solve, BOTH, 0)
+SOLVER(run_solve_lower_many, FORWARD, 1)
+SOLVER(run_solve_upper_many, BACKWARD, 1)
+SOLVER(run_cholesky_solve_many, BOTH, 1)
 
 /* Whether the entries above the diagonal, whose values do not matter, are floats at all */
 static int floats_above(PyObject *matrix, Py_ssize_t size)
@@ -700,7 +851,7 @@ static int floats_above(PyObject *matrix, Py_ssize_t size)
 static PyObject *inverse(PyObject *matrix, int factored)
 {
     const Py_ssize_t size = square_size(matrix), cells = size * size;
-    double *a = size < 0 ? NULL : doubles(5 * cells);
+    double *a = size < 0 ? NULL : doubles(5 * cells + WIDE * size);
     if (a == NULL)
         return NULL;
     PyObject *result = NULL;
@@ -712,9 +863,9 @@ static PyObject *inverse(PyObject *matrix, int factored)
         if (!factored)
             UNLOCKED_IF(large, fine = factor(a, size, lower));
         if (fine)
-            UNLOCKED_IF(large, fine = invert(lower, size, lower + cells, lower + 3 * cells));
+            UNLOCKED_IF(large, fine = invert(lower, size, lower + 2 * cells, lower + cells));
         if (fine)
-            result = table_to_tuple(lower + 3 * cells, size, size);
+            result = table_to_tuple(lower + cells, size, size);
     }
     PyMem_Free(a);
     return result;
@@ -731,13 +882,18 @@ static PyObject *run_inverse_from_cholesky(PyObject *const *args, Py_ssize_t cou
     return count == 1 && names == NULL ? inverse(args[0], 1) : NULL;
 }
 
-/* (matrix, right-hand side, floor): Gaussian elimination, then the upper triangle */
-static PyObject *run_lu_solve(PyObject *const *args, Py_ssize_t count, PyObject *names)
+/* (matrix, right-hand side or sides, floor): Gaussian elimination of the matrix with all
+ * right-hand sides beside it, then the upper triangle */
+static PyObject *solve_general(PyObject *const *args, Py_ssize_t count, PyObject *names,
+                               int together)
 {
     if (count != 3 || names != NULL || !PyFloat_CheckExact(args[2]))
         return NULL;
+    PyObject *const *sides;
     const Py_ssize_t size = square_size(args[0]);
-    double *work = size < 0 ? NULL : doubles(size * (size + 1) + size * size + 2 * size);
+    const Py_ssize_t many = sides_of(args + 1, together, size, &sides);
+    const Py_ssize_t wide = size + many;
+    double *work = many < 0 ? NULL : doubles(size * (wide + size + many + WIDE));
     double **line = work == NULL ? NULL : PyMem_Malloc(sizeof(double *) * (size_t)size);
     if (line == NULL) {
         if (work != NULL)
@@ -746,37 +902,49 @@ static PyObject *run_lu_solve(PyObject *const *args, Py_ssize_t count, PyObject 
         return NULL;
     }
     PyObject *result = NULL;
-    const Py_ssize_t wide = size + 1;
-    double *upper = work + size * wide, *b = upper + size * size, *x = b + size;
-    int fine = load_vector(args[1], size, b, 1);
+    double *upper = work + size * wide, *x = upper + size * size;
+    int fine = load_sides(sides, many, size, x);
     double largest = PyFloat_AS_DOUBLE(args[2]);
     for (Py_ssize_t i = 0; fine && i < size; i++) {
         double *row = work + i * wide;
         fine = load_vector(items_of(args[0])[i], size, row, 1);
-        row[size] = b[i];
         for (Py_ssize_t j = 0; fine && j < size; j++)
             if (fabs(row[j]) > largest)
                 largest = fabs(row[j]);
+        for (Py_ssize_t k = 0; k < many; k++)
+            row[size + k] = x[k * size + i];
     }
     fine = fine && largest < LARGEST;
+    const int large = (double)size * (double)size * (double)(size + 3 * many) > 3 * LONG_WORK;
     if (fine) {
         Py_ssize_t swaps;
-        UNLOCKED_IF((double)size * (double)size * (double)size > 3 * LONG_WORK,
-                    swaps = eliminate(work, size, wide, 1e-14 * largest, line));
+        UNLOCKED_IF(large, swaps = eliminate(work, size, wide, 1e-14 * largest, line));
         fine = swaps >= 0;
     }
     for (Py_ssize_t i = 0; fine && i < size; i++) {
         memcpy(upper + i * size, line[i], sizeof(double) * (size_t)size);
-        b[i] = line[i][size];
-        fine = moderate(b[i]);
-        for (Py_ssize_t j = i; fine && j < size; j++)
+        for (Py_ssize_t j = i; fine && j < wide; j++)
             fine = moderate(line[i][j]);
+        for (Py_ssize_t k = 0; k < many; k++)
+            x[k * size + i] = line[i][size + k];
     }
-    if (fine && backward(upper, size, b, x))
-        result = vector_to_tuple(x, size);
+    if (fine)
+        UNLOCKED_IF(large, fine = solve_rows(upper, size, BACKWARD, x, many, x + many * size));
+    if (fine)
+        result = together ? table_to_tuple(x, many, size) : vector_to_tuple(x, size);
     PyMem_Free(line);
     PyMem_Free(work);
     return result;
+}
+
+static PyObject *run_lu_solve(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return solve_general(args, count, names, 0);
+}
+
+static PyObject *run_lu_solve_many(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return solve_general(args, count, names, 1);
 }
 
 /* (matrix): the pivots of the elimination and the number of exchanged rows */
@@ -1022,6 +1190,10 @@ const KernelEntry dense_kernels[] = {
     {"solve_lower", run_solve_lower},
     {"solve_upper", run_solve_upper},
     {"cholesky_solve", run_cholesky_solve},
+    {"solve_lower_many", run_solve_lower_many},
+    {"solve_upper_many", run_solve_upper_many},
+    {"cholesky_solve_many", run_cholesky_solve_many},
+    {"lu_solve_many", run_lu_solve_many},
     {"inverse_spd", run_inverse_spd},
     {"inverse_from_cholesky", run_inverse_from_cholesky},
     {"lu_solve", run_lu_solve},

@@ -226,6 +226,29 @@ def _dense(name: str, shape: Callable[[Stream, int], list[Any]]) -> None:
     KINDS[f"linalg/{name}"] = Kind(make, 1.0, True)
 
 
+def _many(name: str, shape: Callable[[Stream, int], Any]) -> None:
+    """Register solves with one matrix and many right-hand sides.
+
+    Versions before ADR-0710 solve one after the other.
+    """
+
+    def make(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
+        from uncertis.numerics import linalg
+
+        one, every = getattr(linalg, name), getattr(linalg, f"{name}_many", None)
+        size, count = stream.randint(1, 9), stream.choice((0, 1, 3, 5, 9, 30))
+
+        def run(square: Any, sides: Any) -> Any:
+            if every is not None:
+                return every(square, sides)
+            return tuple(one(square, side) for side in sides)
+
+        return run, [shape(stream, size), matrix(stream, count, size)]
+
+    KINDS[f"linalg/{name}_many"] = Kind(make, 1.0, True)
+
+
+_dense("add", lambda s, n: [matrix(s, 3, n), matrix(s, 3, n)])
 _dense("dot", lambda s, n: [vector(s, n), vector(s, n)])
 _dense("matvec", lambda s, n: [matrix(s, s.randint(1, 6), n), vector(s, n)])
 _dense("matmul", lambda s, n: [matrix(s, 3, n), matrix(s, n, s.randint(1, 6))])
@@ -235,6 +258,10 @@ _dense("solve_upper", lambda s, n: [triangle(s, n, lower=False), vector(s, n)])
 _dense("cholesky_solve", lambda s, n: [triangle(s, n, lower=True), vector(s, n)])
 _dense("inverse_spd", lambda s, n: [positive(s, n)])
 _dense("lu_solve", lambda s, n: [matrix(s, n, n), vector(s, n)])
+_many("solve_lower", lambda s, n: triangle(s, n, lower=True))
+_many("solve_upper", lambda s, n: triangle(s, n, lower=False))
+_many("cholesky_solve", lambda s, n: triangle(s, n, lower=True))
+_many("lu_solve", lambda s, n: matrix(s, n, n))
 _dense("determinant", lambda s, n: [matrix(s, n, n)])
 _dense("sandwich", lambda s, n: [matrix(s, s.randint(1, 6), n), positive(s, n)])
 _dense("symmetric_eigen", lambda s, n: [positive(s, n)])

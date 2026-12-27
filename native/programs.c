@@ -6,8 +6,8 @@
  * its domain, an infinite result of a function. The caller then takes the Python path,
  * which finds the right value or the right error. Sums, differences and products need no
  * test, because infinities and missing numbers behave the same in C. */
-#include "exact.h"
 #include "kernels.h"
+#include "exact.h"
 #include "structmember.h"
 
 /* -- Functions of one number --------------------------------------------------------- */

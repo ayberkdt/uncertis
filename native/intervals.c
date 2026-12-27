@@ -3,8 +3,8 @@
  * Sums are exact or moved outwards by one double, as the sign of their rounding error
  * says. Products are always moved outwards. Every function follows the branches of the
  * Python method of the same name, also for infinite bounds and zeros. */
-#include "exact.h"
 #include "kernels.h"
+#include "exact.h"
 #include "structmember.h"
 
 typedef struct {

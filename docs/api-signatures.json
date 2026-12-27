@@ -5233,6 +5233,7 @@
    "cholesky_of_covariance": {"kind": "function", "signature": "(matrix, *, tolerance=1e-09)", "stability": "stable"},
    "cholesky_semidefinite": {"kind": "function", "signature": "(matrix, *, tolerance=1e-12)", "stability": "stable"},
    "cholesky_solve": {"kind": "function", "signature": "(lower, right_hand_side)", "stability": "stable"},
+   "cholesky_solve_many": {"kind": "function", "signature": "(lower, right_hand_sides)", "stability": "stable"},
    "conjugate_gradient": {"kind": "function", "signature": "(operator, data, *, initial=None, tolerance=1e-10, max_iterations=None, callback=None, verify_residual=False, raise_on_breakdown=False, preconditioner=None)", "stability": "stable"},
    "declared_property": {"kind": "function", "signature": "(preconditioner)", "stability": "experimental"},
    "deflated_hutchinson_trace": {"kind": "function", "signature": "(operator, *, budget, deflation_rank=None, exact_when_covered=True, seed=0)", "stability": "experimental"},
@@ -5262,6 +5263,7 @@
    "lsmr": {"kind": "function", "signature": "(operator, data, *, damping=0.0, initial=None, atol=1e-10, btol=1e-10, condition_limit=100000000.0, max_iterations=None, callback=None, verify_normal_residual=False)", "stability": "stable"},
    "lsqr": {"kind": "function", "signature": "(operator, data, *, damping=0.0, initial=None, atol=1e-10, btol=1e-10, condition_limit=100000000.0, max_iterations=None, callback=None, verify_normal_residual=False)", "stability": "stable"},
    "lu_solve": {"kind": "function", "signature": "(matrix, right_hand_side)", "stability": "stable"},
+   "lu_solve_many": {"kind": "function", "signature": "(matrix, right_hand_sides)", "stability": "stable"},
    "lyapunov_residual": {"kind": "function", "signature": "(drift, diffusion, solution, *, exact=False)", "stability": "experimental"},
    "materialize": {"kind": "function", "signature": "(operator, *, max_entries=1000000)", "stability": "stable"},
    "matmul": {"kind": "function", "signature": "(left, right)", "stability": "stable"},
@@ -5297,11 +5299,13 @@
    "smoothed_aggregation_amg": {"kind": "function", "signature": "(matrix, *, strength_threshold=0.08, sweeps=1, max_coarse_size=100, max_levels=25, smooth_prolongator=True, omega=None, symmetry_tolerance=0.0, drop_tolerance=1e-14)", "stability": "experimental"},
    "solve_continuous_lyapunov": {"kind": "function", "signature": "(drift, diffusion, *, exact=False)", "stability": "experimental"},
    "solve_lower": {"kind": "function", "signature": "(lower, right_hand_side)", "stability": "stable"},
+   "solve_lower_many": {"kind": "function", "signature": "(lower, right_hand_sides)", "stability": "stable"},
    "solve_prior_preconditioned": {"kind": "function", "signature": "(hessian, data, prior, *, form='split', initial=None, tolerance=1e-10, max_iterations=None, verify_residual=False, original_tolerance=None, operator_norm=None, seed=0)", "stability": "experimental"},
    "solve_saddle_point_minres": {"kind": "function", "signature": "(saddle, rhs_primal, rhs_dual, *, half_preconditioner=None, tolerance=1e-10, residual_tolerance=1e-08, max_iterations=None)", "stability": "experimental"},
    "solve_spd": {"kind": "function", "signature": "(matrix, right_hand_side, *, symmetry_tolerance=None)", "stability": "stable"},
    "solve_symmetric_indefinite": {"kind": "function", "signature": "(matrix, right_hand_side, *, refinement_steps=2, singular_tolerance=None, symmetry_tolerance=1e-12, equilibrate=True)", "stability": "experimental"},
    "solve_upper": {"kind": "function", "signature": "(upper, right_hand_side)", "stability": "stable"},
+   "solve_upper_many": {"kind": "function", "signature": "(upper, right_hand_sides)", "stability": "stable"},
    "sparse_add": {"kind": "function", "signature": "(a, b, *, alpha=1.0, beta=1.0)", "stability": "experimental"},
    "sparse_cholesky": {"kind": "function", "signature": "(matrix, ordering='rcm', *, pivot_tolerance=1e-12, symbolic=None)", "stability": "experimental"},
    "sparse_convection_diffusion_2d": {"kind": "function", "signature": "(nx, ny=None, *, convection=0.0)", "stability": "experimental"},
@@ -8023,6 +8027,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7890,
+ "public_names": 7894,
  "schema": 1
 }

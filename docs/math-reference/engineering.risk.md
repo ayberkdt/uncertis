@@ -2257,7 +2257,6 @@ largest round averages form `S_{r+1}`.
 - Source: [REF-NORRIS-1997].
   - [REF-NORRIS-1997](../references.md#ref-norris-1997): J. R. Norris. *Markov Chains*. Cambridge Series in Statistical and Probabilistic Mathematics. Cambridge University Press, 1997. DOI: [10.1017/CBO9780511810633](https://doi.org/10.1017/CBO9780511810633).
 - Builds on:
-  - [EQ-LINALG-003](numerics.linalg.md#eq-linalg-003--back-substitution) Back substitution (code `engineering.risk.sequential.markov_decision.policy_evaluation` via `numerics.linalg.dense.lu_solve_probability_scale`)
   - [EQ-LINALG-004](numerics.linalg.md#eq-linalg-004--gaussian-elimination-with-partial-pivoting) Gaussian elimination with partial pivoting (code `engineering.risk.sequential.markov_decision.policy_evaluation` via `numerics.linalg.dense.lu_solve_probability_scale`)
 - Used by:
   - [EQ-RISK-MDP-002](engineering.risk.md#eq-risk-mdp-002--action-values-greedy-policy-and-bellman-optimality) Action values, greedy policy, and Bellman optimality (register Domain)

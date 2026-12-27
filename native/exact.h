@@ -84,6 +84,14 @@
 #define WITH_FMA
 #endif
 
+/* For a loop that is shared by functions which exist twice: it has to become a part of each
+ * of them, or it would be compiled for every processor only. */
+#if defined(__GNUC__)
+#define ALWAYS_INLINE inline __attribute__((always_inline))
+#else
+#define ALWAYS_INLINE inline
+#endif
+
 /* The bound b above, for the errors whose sizes add up to a. */
 static inline double error_bound(double a, double errors)
 {

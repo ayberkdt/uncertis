@@ -4,8 +4,8 @@
  * kernel first; if the kernel steps aside, the function runs with the same arguments. The
  * mode decides whether kernels are used at all, and whether every result is compared with
  * the function, bit by bit. */
-#include "exact.h"
 #include "kernels.h"
+#include "exact.h"
 #include "structmember.h"
 
 int add_programs(PyObject *module);

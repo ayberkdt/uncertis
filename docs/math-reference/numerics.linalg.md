@@ -480,15 +480,12 @@ positive diagonal.
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
 - Used by:
   - [EQ-INV-TEKI-002](inverse.md#eq-inv-teki-002--observation-space-and-ensemble-space-woodbury-solves) Observation-space and ensemble-space (Woodbury) solves (code `inverse.ensemble.regularized_eki._make_solver.<locals>.ensemble_space` via `numerics.linalg.dense.cholesky_solve`)
-  - [EQ-LINALG-004](numerics.linalg.md#eq-linalg-004--gaussian-elimination-with-partial-pivoting) Gaussian elimination with partial pivoting (code `numerics.linalg.dense._lu_solve_with_floor` via `numerics.linalg.dense.solve_upper`)
+  - [EQ-LINALG-004](numerics.linalg.md#eq-linalg-004--gaussian-elimination-with-partial-pivoting) Gaussian elimination with partial pivoting (code `numerics.linalg.dense._lu_solve_many_with_floor` via `numerics.linalg.dense.solve_upper_many`)
   - [EQ-LINALG-009](numerics.linalg.md#eq-linalg-009--householder-qr-factorization-and-least-squares) Householder QR factorization and least squares (code `numerics.linalg.qr.HouseholderQR.solve` via `numerics.linalg.dense.solve_upper`)
   - [EQ-LINALG-011](numerics.linalg.md#eq-linalg-011--inverse-from-a-cholesky-factor) Inverse from a Cholesky factor (code `numerics.linalg.dense._inverse_from_cholesky` via `numerics.linalg.dense.solve_upper`; code `numerics.linalg.dense._inverse_from_cholesky_reference` via `numerics.linalg.dense.cholesky_solve`)
   - [EQ-MEAS-DES-115](measurement.design.md#eq-meas-des-115--gain-about-a-linear-target-and-the-linearised-gain-about-a-nonlinear-target) Gain about a linear target and the linearised gain about a nonlinear target (code `measurement.design.metrology.goal_gain._posterior_covariance` via `numerics.linalg.dense.inverse_spd`)
   - [EQ-MEAS-FUS-045](measurement.md#eq-meas-fus-045--per-reading-student-t-weights-inside-a-correlated-block) Per-reading Student-t weights inside a correlated block (code `measurement.estimation.fusion_correlated._weighted_fit` via `numerics.linalg.dense.solve_spd`)
   - [EQ-MEAS-OBS-002](numerics.linalg.md#eq-meas-obs-002--woodbury-solve-for-a-low-rank-plus-diagonal-covariance) Woodbury solve for a low-rank-plus-diagonal covariance (code `numerics.linalg.covariance_like.LowRankPlusDiagonalCovariance.solve` via `numerics.linalg.dense.solve_spd`)
-  - [EQ-MLAB-RICH-001](methodlab.md#eq-mlab-rich-001--extrapolation-weights-for-a-known-bias-expansion) Extrapolation weights for a known bias expansion (code `methodlab.combinators.extrapolation_weights` via `numerics.linalg.dense.lu_solve`)
-  - [EQ-OPER-SET-001](dynamics.operators.md#eq-oper-set-001--sets-that-a-chain-rarely-leaves) Sets that a chain rarely leaves (code `dynamics.operators.partitions._stationary` via `numerics.linalg.dense.lu_solve`)
-  - [EQ-RISK-MDP-001](engineering.risk.md#eq-risk-mdp-001--policy-evaluation) Policy evaluation (code `engineering.risk.sequential.markov_decision.policy_evaluation` via `numerics.linalg.dense.lu_solve_probability_scale`)
 - See also:
   - [EQ-LINALG-002](numerics.linalg.md#eq-linalg-002--forward-substitution) Forward substitution (register Meaning)
 - Registry: [EQ-LINALG-003](../equation-registry.md#eq-linalg-003--back-substitution)
@@ -509,7 +506,7 @@ remaining pivot magnitude before subtracting multiples of it.
 - Source: [REF-GOLUB-VANLOAN-2013, Section 3.4].
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
 - Builds on:
-  - [EQ-LINALG-003](numerics.linalg.md#eq-linalg-003--back-substitution) Back substitution (code `numerics.linalg.dense._lu_solve_with_floor` via `numerics.linalg.dense.solve_upper`)
+  - [EQ-LINALG-003](numerics.linalg.md#eq-linalg-003--back-substitution) Back substitution (code `numerics.linalg.dense._lu_solve_many_with_floor` via `numerics.linalg.dense.solve_upper_many`)
 - Used by:
   - [EQ-MLAB-RICH-001](methodlab.md#eq-mlab-rich-001--extrapolation-weights-for-a-known-bias-expansion) Extrapolation weights for a known bias expansion (code `methodlab.combinators.extrapolation_weights` via `numerics.linalg.dense.lu_solve`)
   - [EQ-OPER-SET-001](dynamics.operators.md#eq-oper-set-001--sets-that-a-chain-rarely-leaves) Sets that a chain rarely leaves (code `dynamics.operators.partitions._stationary` via `numerics.linalg.dense.lu_solve`)

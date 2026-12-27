@@ -236,7 +236,6 @@ For maps `M = U H` is replaced by the orthogonal factor `U`, for generators `M` 
   - [REF-HUISINGA-SCHMIDT-2006](../references.md#ref-huisinga-schmidt-2006): Wilhelm Huisinga and Bernd Schmidt. "Metastability and Dominant Eigenvalues of Transfer Operators." *New Algorithms for Macromolecular Simulation*, 167-182, 2006. DOI: [10.1007/3-540-31618-3_11](https://doi.org/10.1007/3-540-31618-3_11).
   - [REF-DEUFLHARD-WEBER-2005](../references.md#ref-deuflhard-weber-2005): Peter Deuflhard and Marcus Weber. "Robust Perron cluster analysis in conformation dynamics." *Linear Algebra and its Applications* 398, 161-184, 2005. DOI: [10.1016/j.laa.2004.10.026](https://doi.org/10.1016/j.laa.2004.10.026).
 - Builds on:
-  - [EQ-LINALG-003](numerics.linalg.md#eq-linalg-003--back-substitution) Back substitution (code `dynamics.operators.partitions._stationary` via `numerics.linalg.dense.lu_solve`)
   - [EQ-LINALG-004](numerics.linalg.md#eq-linalg-004--gaussian-elimination-with-partial-pivoting) Gaussian elimination with partial pivoting (code `dynamics.operators.partitions._stationary` via `numerics.linalg.dense.lu_solve`)
 - See also:
   - [EQ-OPER-SET-002](dynamics.operators.md#eq-oper-set-002--sets-that-a-flow-carries-along) Sets that a flow carries along (register Meaning)
