@@ -50,7 +50,7 @@ from uncertis.numerics.linalg import (
     as_matrix,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     singular_value_decomposition,
 )
 from uncertis.numerics.optimize import minimize_bfgs
@@ -687,7 +687,8 @@ def efficient_information(
             "efficient information is not defined without further assumptions"
         ) from exc
     # columns of F_nt solved against F_nn
-    solved = [cholesky_solve(lower, tuple(mat[i][j] for j in nu)) for i in idx]
+    sides = [tuple(mat[i][j] for j in nu) for i in idx]
+    solved = cholesky_solve_many(lower, sides)
     out = [
         [
             f_tt[a][b]

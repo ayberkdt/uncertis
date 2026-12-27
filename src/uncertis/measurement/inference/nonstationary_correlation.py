@@ -56,7 +56,7 @@ from uncertis.measurement.inference.correlation_builders import (
     _scale,
     exponential_correlation,
 )
-from uncertis.numerics.linalg import cholesky, cholesky_solve
+from uncertis.numerics.linalg import cholesky, cholesky_solve, cholesky_solve_many
 from uncertis.numerics.linalg.dense import Matrix, Vector
 
 __all__ = [
@@ -467,7 +467,8 @@ def gaussian_field_posterior(
         for i in range(size)
     )
     # columns of S^-1 K_O. for every point
-    solved = [cholesky_solve(factor, tuple(k[o][i] for o in obs)) for i in range(size)]
+    sides = [tuple(k[o][i] for o in obs) for i in range(size)]
+    solved = cholesky_solve_many(factor, sides)
     cov = tuple(
         tuple(
             k[i][m] - math.fsum(k[i][o] * solved[m][j] for j, o in enumerate(obs))

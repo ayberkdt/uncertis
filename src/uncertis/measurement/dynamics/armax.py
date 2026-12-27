@@ -68,7 +68,12 @@ from uncertis.core import require_finite_real
 from uncertis.measurement.dynamics.arx import arx_fit
 from uncertis.measurement.dynamics.dynamic_calibration import _iir_run, _poles
 from uncertis.measurement.signal.signal import _stable
-from uncertis.numerics.linalg import HouseholderQR, householder_qr, lu_solve
+from uncertis.numerics.linalg import (
+    HouseholderQR,
+    householder_qr,
+    identity,
+    lu_solve_many,
+)
 from uncertis.stats.inference import student_t_quantile
 
 __all__ = [
@@ -664,12 +669,7 @@ def armax_fit(
     ]
     # inv(Phi^T Psi) by solving against unit vectors, then
     # s2 inv(Phi^T Psi) (Phi^T Phi) inv(Phi^T Psi)^T.
-    columns = [
-        lu_solve(
-            tuple(map(tuple, cross)), tuple(1.0 if i == j else 0.0 for i in range(p))
-        )
-        for j in range(p)
-    ]
+    columns = lu_solve_many(tuple(map(tuple, cross)), identity(p))
     ainv = [[columns[j][i] for j in range(p)] for i in range(p)]
     mid = [
         [math.fsum(ainv[i][k] * gram[k][j] for k in range(p)) for j in range(p)]

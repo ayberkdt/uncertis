@@ -36,7 +36,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_semidefinite,
     matvec,
-    solve_lower,
+    solve_lower_many,
 )
 
 _LOG_TWO_PI = math.log(2.0 * math.pi)
@@ -390,13 +390,15 @@ def bootstrap_particle_filter(
             terms.append(0.0)
         else:
             y = _observation_vector(observation, model.observation_dimension)
+            residuals = [
+                tuple([a - b for a, b in zip(y, model._measure(x), strict=True)])
+                for x in cloud
+            ]
             log_terms: list[float] = []
-            for weight, x in zip(weights, cloud, strict=True):
-                residual = tuple(
-                    a - b for a, b in zip(y, model._measure(x), strict=True)
-                )
-                whitened = solve_lower(noise_factor, residual)
-                log_g = -0.5 * math.fsum(v * v for v in whitened) - log_normalizer
+            for weight, whitened in zip(
+                weights, solve_lower_many(noise_factor, residuals), strict=True
+            ):
+                log_g = -0.5 * math.fsum(map(mul, whitened, whitened)) - log_normalizer
                 log_terms.append(
                     math.log(weight) + log_g if weight > 0.0 else -math.inf
                 )

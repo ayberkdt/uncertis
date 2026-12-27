@@ -54,11 +54,13 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_semidefinite,
-    cholesky_solve,
+    cholesky_solve_many,
+    identity,
     matmul,
     matvec,
     sandwich,
     solve_lower,
+    solve_lower_many,
     transpose,
 )
 from uncertis.numerics.optimize import estimate_hessian
@@ -578,10 +580,13 @@ def _observed_log_likelihood(
         log_det = 2.0 * math.fsum(math.log(factor[i][i]) for i in range(len(observed)))
         constant = len(observed) * _LOG_TWO_PI + log_det
         location = tuple(mean[j] for j in observed)
-        for value in group.values:
-            residual = tuple([v - m for v, m in zip(value, location, strict=True)])
-            z = solve_lower(factor, residual)
-            terms.append(-0.5 * (constant + math.fsum(map(operator.mul, z, z))))
+        residuals = [
+            tuple(map(operator.sub, value, location)) for value in group.values
+        ]
+        terms += [
+            -0.5 * (constant + math.fsum(map(operator.mul, z, z)))
+            for z in solve_lower_many(factor, residuals)
+        ]
     return math.fsum(terms)
 
 
@@ -673,7 +678,7 @@ def _conditional_law(
         return tuple(() for _ in missing), _submatrix(covariance, missing, missing)
     factor = cholesky(_submatrix(covariance, observed, observed))
     cross = [tuple(covariance[o][j] for o in observed) for j in missing]
-    coefficients = tuple(cholesky_solve(factor, column) for column in cross)
+    coefficients = cholesky_solve_many(factor, cross)
     schur = tuple(
         tuple(
             covariance[j][k]
@@ -1188,10 +1193,7 @@ def _inverse_wishart_draw(
         for j in range(i):
             bartlett[i][j] = generator.gauss(0.0, 1.0)
     lower = tuple(tuple(row) for row in bartlett)
-    inverse_columns = [
-        solve_lower(lower, tuple(1.0 if r == c else 0.0 for r in range(p)))
-        for c in range(p)
-    ]
+    inverse_columns = solve_lower_many(lower, identity(p))
     # G = C A^-T, G[i][k] = sum_l C[i][l] (A^-1)[k][l]; both factors are lower
     # triangular, so only l <= min(i, k) contributes. (A^-1)[k][l] is entry k
     # of column l, i.e. inverse_columns[l][k].

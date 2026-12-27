@@ -53,6 +53,7 @@ from uncertis.numerics.linalg import (
     add,
     identity,
     lu_solve,
+    lu_solve_many,
     matmul,
     scale_matrix,
     transpose,
@@ -557,11 +558,11 @@ def _three_diagonals(
                 middle = add(middle, scale_matrix(matmul(left, above), -1.0))
             known = _times(left, value)
             rest = tuple(a - b for a, b in zip(rest, known, strict=True))
-        quotient = None
-        if right is not None:
-            columns = [lu_solve(middle, c) for c in transpose(right)]
-            quotient = transpose(tuple(columns))
-        factors.append((quotient, lu_solve(middle, rest)))
+        if right is None:
+            factors.append((None, lu_solve(middle, rest)))
+            continue
+        *columns, value = lu_solve_many(middle, (*transpose(right), rest))
+        factors.append((transpose(tuple(columns)), value))
     result = [factors[-1][1]]
     for quotient, value in reversed(factors[:-1]):
         if quotient is not None:

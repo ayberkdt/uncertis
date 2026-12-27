@@ -52,6 +52,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     matvec,
     solve_lower,
+    solve_lower_many,
 )
 from uncertis.stats.descriptive import quantile as sample_quantile
 from uncertis.stats.inference.mcmc.core import LogDensity
@@ -637,7 +638,7 @@ def abc_smc(
                 "kernel 2 Sigma is undefined"
             ) from error
         log_previous = [math.log(w) if w > 0.0 else -math.inf for w in weights]
-        whitened_previous = [solve_lower(lower, point) for point in points]
+        whitened_previous = solve_lower_many(lower, points)
         cumulative = list(accumulate(weights))
         generation_stream = stream.child("generation", len(tolerances) + 1)
         proposal_generator = generation_stream.child("proposal").generator()

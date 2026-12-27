@@ -106,6 +106,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     dot,
     solve_lower,
+    solve_lower_many,
 )
 from uncertis.stats.inference import (
     MCMCResult,
@@ -965,14 +966,15 @@ class KOHEmulatorCalibration:
         cached = self._cache
         if cached is not None and cached[0] == theta:
             return cached[1], cached[2]
-        columns: list[Vector] = []
-        means: list[float] = []
-        for i in range(self._count):
-            point = self._theta_point(i, theta)
-            cross = tuple(self._eta(point, run) for run in self._joint_points)
-            white = solve_lower(self._lower_a, cross)
-            columns.append(white)
-            means.append(self._m + dot(white, self._whitened_z))
+        sides = [
+            tuple(
+                self._eta(self._theta_point(i, theta), run)
+                for run in self._joint_points
+            )
+            for i in range(self._count)
+        ]
+        columns = solve_lower_many(self._lower_a, sides)
+        means = [self._m + dot(white, self._whitened_z) for white in columns]
         rows: list[list[float]] = [[0.0] * self._count for _ in range(self._count)]
         for i in range(self._count):
             point_i = self._theta_point(i, theta)
@@ -1526,8 +1528,7 @@ class KOHEmulatorCalibration:
                     self._delta(x, self._field_x[i], sigma, ells)
                     for i in range(self._count)
                 )
-                w_eta = solve_lower(lower, c_eta)
-                w_delta = solve_lower(lower, c_delta)
+                w_eta, w_delta = solve_lower_many(lower, (c_eta, c_delta))
                 mean = self._m + math.fsum(
                     (a + b) * r
                     for a, b, r in zip(w_eta, w_delta, residual, strict=True)

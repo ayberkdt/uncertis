@@ -105,6 +105,7 @@ from uncertis.numerics.linalg import (
     inverse_spd,
     log_det_spd,
     lu_solve,
+    lu_solve_many,
     symmetric_eigen,
 )
 from uncertis.numerics.optimize import least_squares
@@ -1024,10 +1025,11 @@ def _transient(
             lhs = jacobian(x)
             f_theta = sensitivity[0](tuple([*x, *tb]))
             p = len(f_theta[0])
-            cols = []
-            for j in range(p):
-                rhs = tuple(diag[i] * s_prev[i][j] + f_theta[i][j] for i in range(n))
-                cols.append(lu_solve(lhs, rhs))
+            sides = [
+                tuple(diag[i] * s_prev[i][j] + f_theta[i][j] for i in range(n))
+                for j in range(p)
+            ]
+            cols = lu_solve_many(lhs, sides)
             s_prev = tuple(tuple(cols[j][i] for j in range(p)) for i in range(n))
             sens.append(s_prev)
     return (
@@ -1285,9 +1287,8 @@ class ThermalModel:
         f_theta = self.parameter_derivative(t_all)
         n = net.n_free
         p = self.dimension
-        cols = [
-            lu_solve(jac, tuple(-f_theta[i][k] for i in range(n))) for k in range(p)
-        ]
+        sides = [tuple(-f_theta[i][k] for i in range(n)) for k in range(p)]
+        cols = lu_solve_many(jac, sides)
         return state, tuple(tuple(cols[k][i] for k in range(p)) for i in range(n))
 
     @_equation("EQ-INV-THERM-003")

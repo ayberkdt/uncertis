@@ -22,6 +22,7 @@ from uncertis.engineering.reliability.population_posterior import (
 )
 from uncertis.inverse.assimilation.enkf import Ensemble
 from uncertis.inverse.assimilation.square_root import etkf_analysis
+from uncertis.inverse.filtering import kalman
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.linalg import dense
@@ -236,6 +237,26 @@ class SmallFunctions(unittest.TestCase):
         found = dense.solve_upper(((2, 1), (0, 4)), (3, 6))
         self.assertEqual((bits(found), type(found[1])), (bits((0.75, 1.5)), float))
         self.assertEqual(dense.cholesky(((4, 2), (2, 5))), ((2.0, 0.0), (1.0, 2.0)))
+
+
+class SharedProducts(unittest.TestCase):
+    """A product that the filter of Kalman forms once and not twice (ADR-0710)."""
+
+    def test_symmetric_covariances_and_others(self) -> None:
+        """One entry that differs from its mirror image in the last digit is enough."""
+        stream = random.Random(5)
+        for _ in range(200):
+            n = stream.randint(1, 6)
+            design, root = rows(stream, stream.randint(1, 6), n), rows(stream, n, n)
+            covariance = [list(row) for row in dense.sandwich(root, dense.identity(n))]
+            if n > 1 and stream.random() < 0.5:
+                covariance[0][n - 1] = math.nextafter(covariance[0][n - 1], math.inf)
+            table = tuple(map(tuple, covariance))
+            spread, cross = kalman._spread(design, table)
+            self.assertEqual(bits(spread), bits(dense.sandwich(design, table)))
+            self.assertEqual(
+                bits(cross), bits(dense.matmul(table, dense.transpose(design)))
+            )
 
 
 class Checks(unittest.TestCase):

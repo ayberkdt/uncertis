@@ -21020,6 +21020,21 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The largest pivot is looked for but not used.",
     ),
     Mutant(
+        name="products_of_a_matrix_that_is_not_symmetric",
+        path="uncertis/inverse/filtering/kalman.py",
+        old=(
+            "    if kernel_answers(\"sandwich\") or transpose(covariance) != "
+            "covariance:\n"
+        ),
+        new="    if kernel_answers(\"sandwich\"):\n",
+        tests=("test_same_bits.SharedProducts",),
+        origin="negative control of ADR-0710",
+        meaning=(
+            "P F' is taken as the transpose of F P although P is not equal to its "
+            "transpose."
+        ),
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

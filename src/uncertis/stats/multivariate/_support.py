@@ -24,8 +24,9 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     symmetrize,
+    transpose,
 )
 from uncertis.stats.distributions._autodiff import (
     admath,
@@ -275,11 +276,8 @@ def trace_of_solve(lower: Matrix, matrix: Matrix) -> float:
         [REF-GOLUB-VANLOAN-2013, Sections 3.1 and 4.2].
 
     """
-    size = len(lower)
-    return math.fsum(
-        cholesky_solve(lower, tuple(matrix[row][column] for row in range(size)))[column]
-        for column in range(size)
-    )
+    solved = cholesky_solve_many(lower, transpose(matrix))
+    return math.fsum(column[j] for j, column in enumerate(solved))
 
 
 @_equation("EQ-LINALG-002")

@@ -109,7 +109,7 @@ from uncertis.numerics.linalg import (
     as_vector,
     cgls,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     materialize,
     require_operator,
     symmetric_eigen,
@@ -2105,9 +2105,7 @@ def averaging_kernel(
         raise ValueError(
             "the regularized normal matrix is not positive definite"
         ) from error
-    columns = [
-        cholesky_solve(lower, tuple(gram[i][j] for i in range(n))) for j in range(n)
-    ]
+    columns = cholesky_solve_many(lower, tuple(zip(*gram, strict=True)))
     return tuple(tuple(columns[j][i] for j in range(n)) for i in range(n))
 
 

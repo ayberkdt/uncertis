@@ -54,7 +54,13 @@ from operator import mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
-from uncertis.numerics.linalg import cholesky, cholesky_solve, symmetric_eigen
+from uncertis.numerics.linalg import (
+    cholesky,
+    cholesky_solve,
+    cholesky_solve_many,
+    symmetric_eigen,
+    transpose,
+)
 from uncertis.numerics.verified import Interval
 from uncertis.stats.distributions import Normal
 from uncertis.stats.information._proof import exp as _exp
@@ -1133,7 +1139,7 @@ def vector_channel_capacity(
     if len(noise) != len(rows):
         raise ValueError("the noise needs one row for every output")
     factor = cholesky(tuple(_numbers(row, "the noise") for row in noise))
-    columns = [cholesky_solve(factor, column) for column in zip(*rows, strict=True)]
+    columns = cholesky_solve_many(factor, transpose(rows))
     width = len(rows[0])
     square = [
         [math.fsum(map(mul, column, line)) for line in columns]

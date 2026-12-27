@@ -68,7 +68,7 @@ from uncertis.numerics.linalg import (
     Matrix,
     Vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
 )
 from uncertis.stats.information.transport import (
     exact_transport,
@@ -466,7 +466,7 @@ def localized_ensemble_kalman_update(
             converged=False,
             stop_reason="tapered_system_not_spd",
         )
-    gain: Matrix = tuple(tuple(cholesky_solve(lower, tuple(row))) for row in c_xg)
+    gain: Matrix = cholesky_solve_many(lower, tuple(map(tuple, c_xg)))
     innovation = tuple(y - g for y, g in zip(observed, mean_g, strict=True))
     shift = tuple(
         math.fsum(k * v for k, v in zip(row, innovation, strict=True)) for row in gain

@@ -457,6 +457,7 @@ positive diagonal.
 - Source: [REF-GOLUB-VANLOAN-2013, Section 3.1].
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
 - Used by:
+  - [EQ-INV-EKI-001](inverse.md#eq-inv-eki-001--ensemble-kalman-inversion-update) Ensemble Kalman inversion update (code `inverse.ensemble.kalman._whitened_gain` via `numerics.linalg.dense.cholesky_solve_many`)
   - [EQ-INV-TEKI-002](inverse.md#eq-inv-teki-002--observation-space-and-ensemble-space-woodbury-solves) Observation-space and ensemble-space (Woodbury) solves (code `inverse.ensemble.regularized_eki._make_solver.<locals>.ensemble_space` via `numerics.linalg.dense.cholesky_solve`)
   - [EQ-LINALG-011](numerics.linalg.md#eq-linalg-011--inverse-from-a-cholesky-factor) Inverse from a Cholesky factor (register formula; code `numerics.linalg.dense._inverse_from_cholesky` via `numerics.linalg.dense._inverse_from_cholesky_reference`; code `numerics.linalg.dense._inverse_from_cholesky_reference` via `numerics.linalg.dense.cholesky_solve`)
   - [EQ-MEAS-DES-115](measurement.design.md#eq-meas-des-115--gain-about-a-linear-target-and-the-linearised-gain-about-a-nonlinear-target) Gain about a linear target and the linearised gain about a nonlinear target (code `measurement.design.metrology.goal_gain._posterior_covariance` via `numerics.linalg.dense.inverse_spd`)
@@ -479,6 +480,7 @@ positive diagonal.
 - Source: [REF-GOLUB-VANLOAN-2013, Section 3.1].
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
 - Used by:
+  - [EQ-INV-EKI-001](inverse.md#eq-inv-eki-001--ensemble-kalman-inversion-update) Ensemble Kalman inversion update (code `inverse.ensemble.kalman._whitened_gain` via `numerics.linalg.dense.cholesky_solve_many`)
   - [EQ-INV-TEKI-002](inverse.md#eq-inv-teki-002--observation-space-and-ensemble-space-woodbury-solves) Observation-space and ensemble-space (Woodbury) solves (code `inverse.ensemble.regularized_eki._make_solver.<locals>.ensemble_space` via `numerics.linalg.dense.cholesky_solve`)
   - [EQ-LINALG-004](numerics.linalg.md#eq-linalg-004--gaussian-elimination-with-partial-pivoting) Gaussian elimination with partial pivoting (code `numerics.linalg.dense._lu_solve_many_with_floor` via `numerics.linalg.dense.solve_upper_many`)
   - [EQ-LINALG-009](numerics.linalg.md#eq-linalg-009--householder-qr-factorization-and-least-squares) Householder QR factorization and least squares (code `numerics.linalg.qr.HouseholderQR.solve` via `numerics.linalg.dense.solve_upper`)

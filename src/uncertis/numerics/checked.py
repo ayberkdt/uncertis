@@ -38,7 +38,9 @@ from uncertis.numerics.linalg.dense import (
     Vector,
     as_matrix,
     as_vector,
+    identity,
     lu_solve,
+    lu_solve_many,
     scaled_residual,
 )
 
@@ -701,9 +703,7 @@ def _linear_checked(
         if not better:
             break
         x, r_int, r_shift, r_norm = trial, t_int, t_shift, t_norm
-    columns = [
-        lu_solve(a, tuple(1.0 if i == j else 0.0 for i in range(n))) for j in range(n)
-    ]
+    columns = lu_solve_many(a, identity(n))
     solves += n
     inverse = tuple(tuple(columns[j][i] for j in range(n)) for i in range(n))
     condition = _float_matrix_norm(inverse) * _float_matrix_norm(a)

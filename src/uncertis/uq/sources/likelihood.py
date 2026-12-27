@@ -49,6 +49,7 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_solve,
+    cholesky_solve_many,
     log_abs_determinant,
     matvec,
     transpose,
@@ -355,7 +356,7 @@ class SourceLikelihood:
         jac = self.jacobian(theta)
         p = len(jac[0])
         columns = [tuple(row[j] for row in jac) for j in range(p)]
-        solved = [cholesky_solve(self._lower, c) for c in columns]
+        solved = cholesky_solve_many(self._lower, columns)
         return tuple(
             tuple(
                 math.fsum(a * b for a, b in zip(columns[i], solved[j], strict=True))

@@ -68,7 +68,7 @@ from uncertis.measurement.signal.instrument_chain import (
 )
 from uncertis.measurement.signal.instruments import Backlash
 from uncertis.measurement.signal.noise_models import WhiteNoise
-from uncertis.numerics.linalg import cholesky, solve_lower
+from uncertis.numerics.linalg import cholesky, solve_lower_many
 
 __all__ = [
     "CrossChannelNoiseStage",
@@ -580,9 +580,11 @@ class CrossChannelNoiseStage(ChainStage):
         c = self.channels
         n = self._samples(len(observed))
         total = 0.0
-        for s in range(n):
-            r = tuple(observed[s * c + i] - mean[s * c + i] for i in range(c))
-            w = solve_lower(self.lower, r)
+        gaps = [
+            tuple(observed[s * c + i] - mean[s * c + i] for i in range(c))
+            for s in range(n)
+        ]
+        for w in solve_lower_many(self.lower, gaps):
             total += -c * _HALF_LOG_TWO_PI - 0.5 * math.fsum(x * x for x in w)
         return total - 0.5 * n * self.log_det
 

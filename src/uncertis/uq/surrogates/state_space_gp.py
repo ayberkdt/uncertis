@@ -85,7 +85,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics import admath, value_and_gradient
-from uncertis.numerics.linalg import cholesky, cholesky_solve
+from uncertis.numerics.linalg import cholesky, cholesky_solve_many
 from uncertis.numerics.linalg.semiseparable import SymmetricSemiseparable
 
 __all__ = [
@@ -1408,10 +1408,7 @@ def state_space_gp_posterior(
             ) from error
         # gain' = predicted^-1 (A filtered), column by column.
         cross = _matmul(step_matrix, filtered)
-        columns = [
-            cholesky_solve(factor, tuple(cross[i][j] for i in range(size)))
-            for j in range(size)
-        ]
+        columns = cholesky_solve_many(factor, tuple(zip(*cross, strict=True)))
         gain = [[columns[i][k] for k in range(size)] for i in range(size)]
         shift = [
             s - p

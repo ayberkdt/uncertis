@@ -40,7 +40,14 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
 from uncertis.core.validation import require_finite_real
-from uncertis.numerics.linalg import Matrix, Vector, as_vector, householder_qr, lu_solve
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    as_vector,
+    householder_qr,
+    identity,
+    lu_solve_many,
+)
 from uncertis.stats.descriptive import median, median_absolute_deviation
 from uncertis.stats.inference._design_basis import DesignBasis
 from uncertis.stats.inference.regression.linear_models import (
@@ -464,10 +471,7 @@ def _inverse(matrix: Matrix) -> Matrix:
 
     """
     size = len(matrix)
-    columns = [
-        lu_solve(matrix, tuple(1.0 if i == j else 0.0 for i in range(size)))
-        for j in range(size)
-    ]
+    columns = lu_solve_many(matrix, identity(size))
     return tuple(tuple(columns[j][i] for j in range(size)) for i in range(size))
 
 

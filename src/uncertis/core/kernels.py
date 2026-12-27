@@ -346,6 +346,24 @@ def compiled_module(part: str) -> Any | None:
     return None if part in _layer.excluded else _layer.module
 
 
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def kernel_answers(name: str) -> bool:
+    """Return whether a kernel is used at the moment.
+
+    This is for functions that save work in another way if they run in Python, with the
+    same bits.
+
+    Args:
+        name: Name of the kernel.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    known = _layer.module is not None and name not in _layer.excluded
+    return known and _layer.mode != "off"
+
+
 @_equation("EQ-LINALG-EXACT-001")
 def confirm(name: str, found: T, function: Callable[..., T], *arguments: Any) -> T:
     """Return the result of a compiled loop; in the checked mode, compare it first.

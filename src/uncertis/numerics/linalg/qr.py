@@ -24,7 +24,9 @@ from uncertis.numerics.linalg.dense import (
     Vector,
     as_matrix,
     as_vector,
+    identity,
     solve_upper,
+    solve_upper_many,
 )
 
 DEFAULT_RANK_TOLERANCE = 1e-10
@@ -137,10 +139,7 @@ class HouseholderQR:
         if self.rank_deficient:
             raise ValueError("R is singular for a rank-deficient factorization")
         size = len(self.r)
-        columns = [
-            solve_upper(self.r, tuple(1.0 if i == j else 0.0 for i in range(size)))
-            for j in range(size)
-        ]
+        columns = solve_upper_many(self.r, identity(size))
         return tuple(tuple(columns[j][i] for j in range(size)) for i in range(size))
 
     @_equation("EQ-LINALG-009")

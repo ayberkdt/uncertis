@@ -48,6 +48,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     from_triplets,
     solve_lower,
+    solve_lower_many,
     solve_upper,
     sparse_cholesky,
     symmetric_eigen,
@@ -354,10 +355,13 @@ class _Problem:
             return corner
         lower = cholesky(tuple(tuple(row[:k]) for row in self.matrix[:k]))
         self._lower = lower
-        columns = [
-            solve_lower(lower, tuple(self.matrix[i][k + a] for i in range(k)))
-            for a in range(3 * self.count)
-        ]
+        columns = solve_lower_many(
+            lower,
+            [
+                tuple(self.matrix[i][k + a] for i in range(k))
+                for a in range(3 * self.count)
+            ],
+        )
         for a, row in enumerate(corner):
             for b in range(a + 1):
                 v = corner[a][b] - _dot(columns[a], columns[b])

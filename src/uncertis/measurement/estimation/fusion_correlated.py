@@ -58,7 +58,9 @@ from uncertis.numerics.linalg import (
     cholesky_semidefinite,
     inverse_spd,
     solve_lower,
+    solve_lower_many,
     solve_spd,
+    transpose,
 )
 from uncertis.numerics.linalg.dense import Matrix, Vector
 from uncertis.numerics.special.polygamma import digamma
@@ -415,7 +417,7 @@ def correlated_gls_fusion(
         raise ValueError("more quantities than readings")
     lower = cholesky(sigma)
     y = solve_lower(lower, z)
-    cols = [solve_lower(lower, tuple(a[i][j] for i in range(n))) for j in range(p)]
+    cols = solve_lower_many(lower, transpose(a))
     info = tuple(
         tuple(math.fsum(cols[i][k] * cols[j][k] for k in range(n)) for j in range(p))
         for i in range(p)

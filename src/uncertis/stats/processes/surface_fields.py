@@ -59,6 +59,8 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_solve,
     solve_lower,
+    solve_lower_many,
+    transpose,
 )
 from uncertis.numerics.linalg.sparse import COOBuilder
 from uncertis.numerics.linalg.sparse_factorization import sparse_cholesky
@@ -106,8 +108,8 @@ class SurfacePrediction:
         """
         ones = solve_lower(self._lower, (1.0,) * len(self._columns))
         found = []
-        for i, prior in enumerate(self._field.deviations):
-            part = solve_lower(self._lower, tuple(c[i] for c in self._columns))
+        parts = solve_lower_many(self._lower, transpose(self._columns))
+        for prior, part in zip(self._field.deviations, parts, strict=True):
             value = prior * prior - math.fsum(map(mul, part, part))
             if self._spread > 0.0:
                 # The mean was estimated too.

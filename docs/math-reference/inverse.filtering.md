@@ -436,7 +436,7 @@ update (Bayes): `p(x_k|y_1:k) ∝ p(y_k|x_k) p(x_k|y_1:k-1)`.
   - [REF-KALMAN-1960](../references.md#ref-kalman-1960): R. E. Kalman. "A New Approach to Linear Filtering and Prediction Problems." *Transactions of the ASME, Journal of Basic Engineering* 82(1), 35-45, 1960. DOI: [10.1115/1.3662552](https://doi.org/10.1115/1.3662552).
   - [REF-SARKKA-2013](../references.md#ref-sarkka-2013): Simo Särkkä. *Bayesian Filtering and Smoothing*. Institute of Mathematical Statistics Textbooks. Cambridge University Press, 2013. DOI: [10.1017/CBO9781139344203](https://doi.org/10.1017/CBO9781139344203). The author's PDF, made available with the publisher's permission for personal use: <https://users.aalto.fi/~ssarkka/pub/cup_book_online_20131111.pdf>.
 - Builds on:
-  - [EQ-FILT-KF-004](inverse.filtering.md#eq-filt-kf-004--innovation-form-log-marginal-likelihood) Innovation-form log marginal likelihood (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman.gaussian_log_density`)
+  - [EQ-FILT-KF-004](inverse.filtering.md#eq-filt-kf-004--innovation-form-log-marginal-likelihood) Innovation-form log marginal likelihood (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman._log_density`)
   - [EQ-FILT-SSM-001](inverse.filtering.md#eq-filt-ssm-001--linear-gaussian-state-space-model) Linear-Gaussian state-space model (register Domain)
 - Used by:
   - [EQ-FILT-BAYES-001](inverse.filtering.md#eq-filt-bayes-001--sequential-bayesian-filtering-recursion) Sequential Bayesian filtering recursion (code `inverse.filtering.kalman.kalman_filter` via `inverse.filtering.kalman.kalman_update`)
@@ -460,7 +460,7 @@ update (Bayes): `p(x_k|y_1:k) ∝ p(y_k|x_k) p(x_k|y_1:k-1)`.
   - [REF-SIMON-2006](../references.md#ref-simon-2006): Dan Simon. *Optimal State Estimation: Kalman, H-infinity, and Nonlinear Approaches*. Wiley, 2006. DOI: [10.1002/0470045345](https://doi.org/10.1002/0470045345).
   - [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001](../references.md#ref-bar-shalom-li-kirubarajan-2001): Yaakov Bar-Shalom, X. Rong Li, and Thiagalingam Kirubarajan. *Estimation with Applications to Tracking and Navigation*. Wiley, 2001. DOI: [10.1002/0471221279](https://doi.org/10.1002/0471221279).
 - Builds on:
-  - [EQ-FILT-KF-004](inverse.filtering.md#eq-filt-kf-004--innovation-form-log-marginal-likelihood) Innovation-form log marginal likelihood (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman.gaussian_log_density`)
+  - [EQ-FILT-KF-004](inverse.filtering.md#eq-filt-kf-004--innovation-form-log-marginal-likelihood) Innovation-form log marginal likelihood (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman._log_density`)
 - Used by:
   - [EQ-FILT-BAYES-001](inverse.filtering.md#eq-filt-bayes-001--sequential-bayesian-filtering-recursion) Sequential Bayesian filtering recursion (code `inverse.filtering.kalman.kalman_filter` via `inverse.filtering.kalman.kalman_update`)
   - [EQ-FILT-EKF-001](inverse.filtering.md#eq-filt-ekf-001--extended-kalman-filter-linearization) Extended Kalman filter linearization (register formula)
@@ -489,8 +489,8 @@ update (Bayes): `p(x_k|y_1:k) ∝ p(y_k|x_k) p(x_k|y_1:k-1)`.
   - [EQ-FILT-BAYES-001](inverse.filtering.md#eq-filt-bayes-001--sequential-bayesian-filtering-recursion) Sequential Bayesian filtering recursion (code `inverse.filtering.kalman.kalman_filter` via `inverse.filtering.kalman.kalman_update`)
   - [EQ-FILT-GROUP-005](inverse.filtering.md#eq-filt-group-005--weighted-elements) Weighted elements (code `inverse.filtering.on_groups._score` via `inverse.filtering.kalman.gaussian_log_density`)
   - [EQ-FILT-KF-001](inverse.filtering.md#eq-filt-kf-001--kalman-prediction-covariance-propagation) Kalman prediction (covariance propagation) (code `inverse.filtering.kalman.kalman_filter` via `inverse.filtering.kalman.kalman_update`)
-  - [EQ-FILT-KF-002](inverse.filtering.md#eq-filt-kf-002--kalman-measurement-update) Kalman measurement update (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman.gaussian_log_density`)
-  - [EQ-FILT-KF-003](inverse.filtering.md#eq-filt-kf-003--joseph-form-covariance-update) Joseph-form covariance update (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman.gaussian_log_density`)
+  - [EQ-FILT-KF-002](inverse.filtering.md#eq-filt-kf-002--kalman-measurement-update) Kalman measurement update (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman._log_density`)
+  - [EQ-FILT-KF-003](inverse.filtering.md#eq-filt-kf-003--joseph-form-covariance-update) Joseph-form covariance update (code `inverse.filtering.kalman.linear_gaussian_update` via `inverse.filtering.kalman._log_density`)
   - [EQ-FILT-MLE-001](inverse.filtering.md#eq-filt-mle-001--filter-maximum-likelihood-and-observed-information) Filter maximum likelihood and observed information (code `inverse.filtering.parameter_estimation.fit_state_space_mle` via `inverse.filtering.kalman.KalmanFilterResult.log_likelihood`)
   - [EQ-TS-LIK-001](stats.timeseries.md#eq-ts-lik-001--exact-likelihood-by-prediction-error-decomposition) Exact likelihood by prediction-error decomposition (code `stats.timeseries.arma.ARMAStateSpace.kalman` via `inverse.filtering.kalman.linear_gaussian_update`)
 - See also:

@@ -99,7 +99,7 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     inverse_spd,
     log_det_spd,
     materialize,
@@ -1121,9 +1121,7 @@ def resolution_operator(
         for i in range(m)
     )
     lower = cholesky(s_dense)
-    columns = [
-        cholesky_solve(lower, tuple(g[i][j] for i in range(m))) for j in range(n)
-    ]
+    columns = cholesky_solve_many(lower, transpose(g))
     solved = transpose(tuple(columns))
     r_matrix = matmul(p, matmul(gpt, solved))
     count = (

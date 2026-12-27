@@ -1,4 +1,4 @@
-"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0707).
+"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0710).
 
 Times depend on the machine, so ``benchmarks/computing_core.py`` measures them, and no
 test does. What can be tested is that a result does not depend on the kernels, and
@@ -26,10 +26,13 @@ EXPECTED = {
     "dense/svd/6": {"_rotated_columns"},
     "dense/householder_qr/6": {"_reflected_columns"},
     "filters/ensemble_transform": {"symmetric_eigen", "matmul"},
-    "filters/particles": {"solve_lower"},
+    "filters/particles": {"solve_lower_many"},
+    "many/inverse_30": {"_lu_solve_many_with_floor"},
+    "many/points_4_500": {"solve_lower_many"},
+    "many/positive_30": {"cholesky_solve_many"},
     "models/gaussian_process_fit": {"_likelihood_parts", "_kernel_rows"},
     "models/gaussian_process_predict": {"_cross_covariance"},
-    "models/kalman_filter": {"sandwich", "cholesky", "cholesky_solve"},
+    "models/kalman_filter": {"sandwich", "cholesky", "cholesky_solve_many"},
     "ode/taylor": {"series"},
     "sparse/cholesky_1600": {"_cholesky_values", "_triangular_solve", "_patterns"},
     "sparse/ldl_300": {"_ldl_values"},

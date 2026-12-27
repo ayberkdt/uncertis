@@ -43,7 +43,9 @@ from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.dynamics.operators._columns import inner, length, less
 from uncertis.numerics.linalg import (
+    identity,
     lu_solve,
+    lu_solve_many,
     singular_value_decomposition,
     symmetric_eigen,
 )
@@ -243,10 +245,7 @@ def _memberships(functions: Sequence[Sequence[float]], count: int) -> list[Vecto
         corners.append(corner)
     # Memberships are one at their own corner and zero at the others.
     system = tuple(tuple(points[c][k] for k in range(count)) for c in corners)
-    columns = [
-        lu_solve(system, tuple(float(j == k) for j in range(count)))
-        for k in range(count)
-    ]
+    columns = lu_solve_many(system, identity(count))
     return [tuple(inner(p, c) for c in columns) for p in points]
 
 

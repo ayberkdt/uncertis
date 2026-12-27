@@ -65,7 +65,7 @@ with the kernels of ADR-0701.
 | Cholesky factor of 30 rows, 30 vectors | 1,949 | 1,568 | 1.2 | 107 | 38 | 2.9 |
 | Cholesky factor of 6 rows, 6 vectors | 41 | 27 | 1.5 | 2.5 | 1.3 | 1.9 |
 
-- 86 calls in 66 modules use the new functions. Loops in which a right-hand side depends on the
+- 89 calls in 66 modules use the new functions. Loops in which a right-hand side depends on the
   solution before it stay, and so does one that would need all vectors in memory at once
   (`marginal_variances` of a linear Gaussian problem).
 - With the changes of ADR-0699 the Kalman filter takes two thirds of the time it took in Python,

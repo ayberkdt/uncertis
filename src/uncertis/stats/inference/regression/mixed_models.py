@@ -71,6 +71,8 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     cholesky,
+    cholesky_solve_many,
+    identity,
     inverse_spd,
     matmul,
     solve_lower,
@@ -1218,11 +1220,7 @@ def _beta_covariance(state: _LMMState, variance: float) -> Matrix:
 
     """
     p = len(state.rx)
-    upper = transpose(state.rx)
-    columns = []
-    for j in range(p):
-        unit = tuple(1.0 if i == j else 0.0 for i in range(p))
-        columns.append(solve_upper(upper, solve_lower(state.rx, unit)))
+    columns = cholesky_solve_many(state.rx, identity(p))
     return tuple(tuple(variance * columns[k][j] for k in range(p)) for j in range(p))
 
 

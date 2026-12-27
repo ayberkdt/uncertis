@@ -45,7 +45,7 @@ from uncertis.core.validation import (
 )
 from uncertis.inverse.ensemble.kalman import _observation_variances
 from uncertis.inverse.nonlinear.calibration import CalibrationProblem
-from uncertis.numerics.linalg import Matrix, Vector, cholesky, cholesky_solve
+from uncertis.numerics.linalg import Matrix, Vector, cholesky, cholesky_solve_many
 
 
 @dataclass(frozen=True, slots=True)
@@ -371,7 +371,7 @@ def unscented_kalman_inversion(
             for i in range(dimension)
         )
         lower = cholesky(system)
-        gain = tuple(cholesky_solve(lower, row) for row in cross)
+        gain = cholesky_solve_many(lower, cross)
         innovation = tuple(y - c for y, c in zip(data, center, strict=True))
         updated_mean = tuple(
             mean[i] + math.fsum(k * r for k, r in zip(gain[i], innovation, strict=True))

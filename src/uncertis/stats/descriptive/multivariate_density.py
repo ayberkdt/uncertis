@@ -32,7 +32,7 @@ from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
 )
-from uncertis.numerics.linalg import cholesky, solve_lower
+from uncertis.numerics.linalg import cholesky, solve_lower, solve_lower_many
 from uncertis.stats.descriptive.bandwidth_selection import (
     BandwidthSelection,
     _loo_terms,
@@ -480,7 +480,7 @@ def multivariate_kde_loo_log_likelihood(
     unit, shifts = _unit_columns(rows)
     _, covariance = _covariance(unit)
     lower = _cholesky(covariance)
-    whitened = tuple(solve_lower(lower, row) for row in unit)
+    whitened = solve_lower_many(lower, unit)
     squares = _whitened_rows(whitened)
     value, _ = _loo_terms(squares, h, len(rows[0]), leave_one_out=leave_one_out)
     return value - 0.5 * len(rows) * _log_det(lower, shifts)
@@ -606,7 +606,7 @@ def gaussian_kde_multivariate(
     unit, shifts = _unit_columns(rows)
     _, unit_covariance = _covariance(unit)
     factor_lower = _cholesky(unit_covariance)
-    whitened = tuple(solve_lower(factor_lower, row) for row in unit)
+    whitened = solve_lower_many(factor_lower, unit)
     log_det = _log_det(factor_lower, shifts)
     covariance = _restore_covariance(unit_covariance, shifts)
     selection: BandwidthSelection | None = None

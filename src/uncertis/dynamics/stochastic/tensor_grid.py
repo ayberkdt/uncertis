@@ -45,7 +45,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.stochastic.grid import _axis_fields, _jump
 from uncertis.dynamics.stochastic.process import DiffusionProcess
-from uncertis.numerics.linalg import cholesky, lu_solve
+from uncertis.numerics.linalg import cholesky, identity, lu_solve_many
 from uncertis.numerics.tensor import (
     PiecewiseGrid,
     TensorDensity,
@@ -1014,9 +1014,7 @@ def decorrelated(process: DiffusionProcess) -> tuple[DiffusionProcess, Matrix]:
         for a in noise
     )
     factor = cholesky(square)
-    columns = [
-        lu_solve(factor, tuple(float(i == j) for i in range(n))) for j in range(n)
-    ]
+    columns = lu_solve_many(factor, identity(n))
     inverse = [[columns[j][i] for j in range(n)] for i in range(n)]
     fresh = [
         [math.fsum(inverse[i][k] * noise[k][j] for k in range(n)) for j in range(m)]

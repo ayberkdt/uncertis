@@ -81,6 +81,7 @@ from uncertis.numerics.linalg import (
     matvec,
     sandwich,
     solve_lower,
+    solve_lower_many,
     transpose,
 )
 from uncertis.numerics.optimize import least_squares
@@ -1403,9 +1404,7 @@ def tikhonov_deconvolution(
         cov = _covariance(covariance, m, "covariance")
         chol = cholesky(cov)
         inv_cov = inverse_spd(cov)
-        columns = [
-            solve_lower(chol, tuple(h[i][j] for i in range(m))) for j in range(n)
-        ]
+        columns = solve_lower_many(chol, transpose(h))
         hw = tuple(tuple(columns[j][i] for j in range(n)) for i in range(m))
         yw = solve_lower(chol, y)
     penalty_matrix = deconvolution_penalty(penalty, n)

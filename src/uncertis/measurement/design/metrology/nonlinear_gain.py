@@ -111,6 +111,8 @@ from uncertis.numerics.linalg import (
     cholesky,
     log_det_spd,
     solve_lower,
+    solve_lower_many,
+    transpose,
 )
 from uncertis.numerics.optimize import (
     settled_jacobian,
@@ -191,9 +193,7 @@ def _whiten_columns(lower: Matrix, rows: Matrix) -> Matrix:
 
     """
     n, p = len(rows), len(rows[0])
-    columns = tuple(
-        solve_lower(lower, tuple(rows[i][k] for i in range(n))) for k in range(p)
-    )
+    columns = solve_lower_many(lower, transpose(rows))
     return tuple(tuple(columns[k][i] for k in range(p)) for i in range(n))
 
 

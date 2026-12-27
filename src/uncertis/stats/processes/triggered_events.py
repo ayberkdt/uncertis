@@ -51,7 +51,9 @@ from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics.linalg import (
     cholesky,
     cholesky_solve,
+    cholesky_solve_many,
     eigen_nonsymmetric,
+    identity,
     lu_solve,
     matrix_exponential,
 )
@@ -750,9 +752,9 @@ def fit_triggered_events(
         except ValueError:
             factor = ()
         if factor:
+            columns = cholesky_solve_many(factor, identity(len(free)))
             for place, a in enumerate(free):
-                unit = tuple(float(place == n) for n in range(len(free)))
-                spread[a] = math.sqrt(cholesky_solve(factor, unit)[place])
+                spread[a] = math.sqrt(columns[place][place])
         rates.append(x[0])
         table.append(x[1:])
         speeds.append(decay)

@@ -42,11 +42,12 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     householder_qr,
+    identity,
     inverse_spd,
     log_det_spd,
     quadratic_form,
     singular_value_decomposition,
-    solve_upper,
+    solve_upper_many,
 )
 from uncertis.numerics.optimize import settled_gradient
 from uncertis.uq.modeling import EvaluationCounter
@@ -310,10 +311,7 @@ def _frame(rows: Sequence[Vector], weights: Sequence[float]) -> _Frame | None:
     r = householder_qr(scaled, rank_tolerance=1e-300).r
     if any(r[k][k] == 0.0 for k in range(p)):
         return None
-    columns = [
-        solve_upper(r, tuple(1.0 if i == j else 0.0 for i in range(p)))
-        for j in range(p)
-    ]
+    columns = solve_upper_many(r, identity(p))
     r_inverse = tuple(tuple(columns[j][i] for j in range(p)) for i in range(p))
     condition = max(math.fsum(abs(r[i][j]) for i in range(p)) for j in range(p)) * max(
         math.fsum(abs(r_inverse[i][j]) for i in range(p)) for j in range(p)

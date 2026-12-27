@@ -146,7 +146,7 @@ from uncertis.numerics.linalg import (
     as_matrix,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     inverse_spd,
     log_det_spd,
     numerical_rank,
@@ -1584,7 +1584,7 @@ def state_space_fisher_information(
     columns = [tuple(jac[i][c] for i in range(m)) for c in range(p)]
     if s is None:
         columns.append(ones)
-    solved = [cholesky_solve(lower, col) for col in columns]
+    solved = cholesky_solve_many(lower, columns)
     q = len(columns)
     full = tuple(
         tuple(

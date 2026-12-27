@@ -56,9 +56,12 @@ from uncertis.numerics.differential_algebra import (
 from uncertis.numerics.linalg import (
     CSRMatrix,
     eigen_nonsymmetric,
+    identity,
     lu_solve,
+    lu_solve_many,
     solve_continuous_lyapunov,
     symmetric_eigen,
+    transpose,
 )
 from uncertis.numerics.spectral import exponential_action
 
@@ -241,8 +244,8 @@ class CarlemanSystem:
                 )
         keys = sorted({k for row in maps for k in row if sum(k) <= self.degree})
         terms: list[dict[Index, float]] = [{} for _ in range(n)]
-        for key in keys:
-            column = lu_solve(change, tuple(row.get(key, 0.0) for row in maps))
+        sides = [tuple(row.get(key, 0.0) for row in maps) for key in keys]
+        for key, column in zip(keys, lu_solve_many(change, sides), strict=True):
             for i, v in enumerate(column):
                 if v:
                     terms[i][key] = v
@@ -593,11 +596,7 @@ def _inverse(matrix: Matrix) -> Matrix:
         [EQ-CARL-001]. No other equation is evaluated.
 
     """
-    n = len(matrix)
-    columns = [
-        lu_solve(matrix, tuple(float(i == j) for i in range(n))) for j in range(n)
-    ]
-    return tuple(tuple(c[i] for c in columns) for i in range(n))
+    return transpose(lu_solve_many(matrix, identity(len(matrix))))
 
 
 @_equation("EQ-CARL-001")
@@ -683,10 +682,7 @@ def _coordinates(slope: Sequence[Sequence[float]]) -> list[Matrix]:
         size = _norm(change)
         scaled = tuple(tuple(v / size for v in row) for row in change)
         try:
-            back = [
-                lu_solve(scaled, tuple(float(i == j) for i in range(n)))
-                for j in range(n)
-            ]
+            back = lu_solve_many(scaled, identity(n))
         except (ValueError, ArithmeticError):
             continue
         if _norm(back) < 1e4:

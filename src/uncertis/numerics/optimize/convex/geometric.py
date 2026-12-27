@@ -45,7 +45,7 @@ from operator import mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
-from uncertis.numerics.linalg import cholesky, cholesky_solve
+from uncertis.numerics.linalg import cholesky, cholesky_solve, cholesky_solve_many
 
 __all__ = [
     "GeometricSolution",
@@ -212,7 +212,7 @@ def _newton_step(
     step = list(cholesky_solve(factor, tuple(right)))
     if not equations:
         return step, []
-    columns = [cholesky_solve(factor, row) for row in equations]
+    columns = cholesky_solve_many(factor, equations)
     small = tuple(tuple(math.fsum(map(mul, a, c)) for c in columns) for a in equations)
     wanted = tuple(
         math.fsum(map(mul, a, step)) - m

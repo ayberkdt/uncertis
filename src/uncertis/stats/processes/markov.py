@@ -25,8 +25,19 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_non_negative_integer
-from uncertis.numerics.linalg import Matrix, Vector, as_matrix, as_vector, lu_solve
-from uncertis.numerics.linalg.dense import lu_solve_probability_scale
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    as_matrix,
+    as_vector,
+    identity,
+    lu_solve,
+    transpose,
+)
+from uncertis.numerics.linalg.dense import (
+    lu_solve_probability_scale,
+    lu_solve_probability_scale_many,
+)
 
 _ROW_SUM_TOLERANCE = 1e-10
 
@@ -612,15 +623,7 @@ class MarkovChain:
             )
             for a, i in enumerate(transient)
         )
-        columns = tuple(
-            lu_solve_probability_scale(
-                system, tuple(1.0 if r == c else 0.0 for r in range(size))
-            )
-            for c in range(size)
-        )
-        fundamental = tuple(
-            tuple(columns[c][r] for c in range(size)) for r in range(size)
-        )
+        fundamental = transpose(lu_solve_probability_scale_many(system, identity(size)))
         probabilities = tuple(
             tuple(
                 math.fsum(

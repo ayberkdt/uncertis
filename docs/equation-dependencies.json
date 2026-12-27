@@ -4795,7 +4795,7 @@
         "code": [
           {
             "symbol": "inverse.filtering.kalman.linear_gaussian_update",
-            "via": "inverse.filtering.kalman.gaussian_log_density"
+            "via": "inverse.filtering.kalman._log_density"
           }
         ],
         "code_witnesses": 1,
@@ -4817,7 +4817,7 @@
         "code": [
           {
             "symbol": "inverse.filtering.kalman.linear_gaussian_update",
-            "via": "inverse.filtering.kalman.gaussian_log_density"
+            "via": "inverse.filtering.kalman._log_density"
           }
         ],
         "code_witnesses": 1,
@@ -7250,6 +7250,32 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-INV-EKI-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "inverse.ensemble.kalman._whitened_gain",
+            "via": "numerics.linalg.dense.cholesky_solve_many"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-002",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "inverse.ensemble.kalman._whitened_gain",
+            "via": "numerics.linalg.dense.cholesky_solve_many"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-003",
+        "relation": "uses_result"
       }
     ],
     "EQ-INV-ENX-002": [

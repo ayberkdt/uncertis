@@ -32,7 +32,7 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_semidefinite,
-    cholesky_solve,
+    cholesky_solve_many,
     matmul,
     symmetrize,
     transpose,
@@ -632,7 +632,7 @@ def _stochastic_update(
         lower = cholesky(innovation_covariance)
     except ValueError as error:
         raise ValueError("innovation covariance is not positive definite") from error
-    gain = tuple(cholesky_solve(lower, row) for row in cross)
+    gain = cholesky_solve_many(lower, cross)
     gauss = resolve_stream(seed).generator().gauss
     members = []
     residuals = []
@@ -660,7 +660,7 @@ def _stochastic_update(
         tuple(value - mean for value, mean in zip(image, predicted, strict=True))
         for image in images
     )
-    solved = tuple(cholesky_solve(lower, residual) for residual in residuals)
+    solved = cholesky_solve_many(lower, residuals)
     rows: tuple[Vector | None, ...] = (
         (None,) if state_weights is None else tuple(state_weights)
     )

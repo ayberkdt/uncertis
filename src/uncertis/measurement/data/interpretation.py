@@ -56,7 +56,9 @@ from uncertis.core._checks import seeded_generator
 from uncertis.numerics.linalg import (
     cholesky,
     cholesky_solve,
+    cholesky_solve_many,
     householder_qr,
+    identity,
     singular_value_decomposition,
     symmetric_eigen,
 )
@@ -1415,10 +1417,7 @@ def least_squares_fit(
         rhs = tuple(math.fsum(xs[k][i] * y[k] for k in range(n)) for i in range(p))
         lower = cholesky(gram)
         beta = cholesky_solve(lower, rhs)
-        inverse_columns = [
-            cholesky_solve(lower, tuple(1.0 if i == j else 0.0 for i in range(p)))
-            for j in range(p)
-        ]
+        inverse_columns = cholesky_solve_many(lower, identity(p))
         gram_inv = tuple(
             tuple(inverse_columns[j][i] for j in range(p)) for i in range(p)
         )
