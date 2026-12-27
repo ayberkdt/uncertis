@@ -11,7 +11,16 @@
 int add_programs(PyObject *module);
 int add_intervals(PyObject *module);
 
+#if defined(_MSC_VER)
+#define ONE_PER_THREAD __declspec(thread)
+#else
+#define ONE_PER_THREAD _Thread_local
+#endif
+
 static enum mode mode = ON;
+/* Set while a thread runs the Python function of a comparison, which works without kernels.
+ * It is not a part of the mode: the other threads go on comparing. */
+static ONE_PER_THREAD int comparing;
 static PyObject *mismatch; /* the exception for a result that differs, set by Python */
 static PyObject *wrappers; /* a list of all wrapped functions */
 
@@ -67,42 +76,79 @@ static int same_bits(PyObject *a, PyObject *b)
 
 enum mode kernel_mode(void)
 {
-    return mode;
+    return mode == CHECK && comparing ? OFF : mode;
+}
+
+/* Raise the error for two results that differ: the first place, such as [2][0], and what
+ * is there. */
+static void report_difference(const char *name, PyObject *found, PyObject *expected)
+{
+    char place[80] = "";
+    size_t used = 0;
+    while (Py_TYPE(found) == Py_TYPE(expected) && used < sizeof place - 24) {
+        const Py_ssize_t size = length_of(found);
+        Py_ssize_t k = 0;
+        if (size < 0 || length_of(expected) != size)
+            break;
+        while (k < size && same_bits(items_of(found)[k], items_of(expected)[k]) == 1)
+            k++;
+        PyErr_Clear(); /* two values that cannot be compared are a difference */
+        if (k == size)
+            break;
+        used += (size_t)snprintf(place + used, sizeof place - used, "[%zd]", k);
+        found = items_of(found)[k];
+        expected = items_of(expected)[k];
+    }
+    const char *at = used > 0 ? " at " : "";
+    if (Py_TYPE(found) != Py_TYPE(expected))
+        PyErr_Format(mismatch,
+                     "the kernel %s returned the type %s%s%s, the Python function the type %s",
+                     name, Py_TYPE(found)->tp_name, at, place, Py_TYPE(expected)->tp_name);
+    else
+        PyErr_Format(mismatch, "the kernel %s returned %.200R%s%s, the Python function %.200R",
+                     name, found, at, place, expected);
 }
 
 /* Run the Python function without kernels and compare. 0 with an exception if it fails. */
 int confirmed(const char *name, PyObject *function, PyObject *const *args, size_t flags,
               PyObject *names, PyObject *found)
 {
-    const enum mode before = mode;
-    mode = OFF;
+    comparing = 1;
     PyObject *expected = PyObject_Vectorcall(function, args, flags, names);
-    mode = before;
-    int same = 0;
-    if (expected != NULL) {
-        same = same_bits(found, expected);
-        if (same < 0) {
-            Py_DECREF(expected);
+    comparing = 0;
+    if (expected == NULL) {
+        PyObject *type, *value, *trace;
+        /* An interrupt or a lack of memory says nothing about the kernel. */
+        if (!PyErr_ExceptionMatches(PyExc_Exception) ||
+            PyErr_ExceptionMatches(PyExc_MemoryError) ||
+            PyErr_ExceptionMatches(PyExc_RecursionError))
             return 0;
-        }
-    } else
-        PyErr_Clear();
-    if (!same)
-        PyErr_Format(mismatch, "the kernel %s returned %R, the Python function %R", name,
-                     found, expected == NULL ? Py_NotImplemented : expected);
-    Py_XDECREF(expected);
-    return same;
+        PyErr_Fetch(&type, &value, &trace);
+        PyErr_NormalizeException(&type, &value, &trace);
+        PyErr_Format(mismatch, "the kernel %s returned %.200R, the Python function raised %R",
+                     name, found, value == NULL ? Py_None : value);
+        Py_XDECREF(type);
+        Py_XDECREF(value);
+        Py_XDECREF(trace);
+        return 0;
+    }
+    const int same = same_bits(found, expected);
+    if (same == 0)
+        report_difference(name, found, expected);
+    Py_DECREF(expected);
+    return same == 1;
 }
 
 static PyObject *call_wrapper(Wrapper *self, PyObject *const *args, size_t flags,
                               PyObject *names)
 {
-    if (mode != OFF) {
+    const enum mode now = kernel_mode();
+    if (now != OFF) {
         if (names != NULL && PyTuple_GET_SIZE(names) == 0)
             names = NULL;
         PyObject *found = self->run(args, PyVectorcall_NARGS(flags), names);
         if (found != NULL) {
-            if (mode == CHECK &&
+            if (now == CHECK &&
                 !confirmed(self->name, self->function, args, flags, names, found)) {
                 Py_DECREF(found);
                 return NULL;

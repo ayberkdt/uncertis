@@ -1,0 +1,223 @@
+"""Compiled kernels when memory runs out, and what they keep afterwards (ADR-0701).
+
+``_testcapi.set_nomemory`` lets chosen allocations fail. It belongs to the test modules
+of CPython, which some distributions leave out; the tests are skipped without it.
+"""
+
+from __future__ import annotations
+
+import gc
+import importlib
+import sys
+import unittest
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import test_kernel_programs
+from test_kernels import ARGUMENTS, MODULE, bits, made, needs_kernels, wrong
+
+from uncertis.numerics import admath
+from uncertis.numerics.autodiff import _straight, recurrences
+from uncertis.numerics.autodiff.graph import trace_program
+from uncertis.numerics.verified import Interval, compiled_enclosure
+from uncertis.numerics.verified import compiled as boxes
+
+FAIL: Any = None
+try:
+    FAIL = importlib.import_module("_testcapi")
+except ImportError:
+    pass
+
+Call = Callable[[], Any]
+
+
+def counts(calls: list[tuple[Any, ...]]) -> list[int]:
+    """Return the numbers of references to the arguments that belong to one call."""
+    own = (list, tuple, float, Interval)
+    return [sys.getrefcount(v) for a in calls for v in a if type(v) in own]
+
+
+def names() -> list[str]:
+    """Return the names of the kernels that have a maker of arguments."""
+    return sorted(set(MODULE.kernel_names()) & set(ARGUMENTS))
+
+
+def failing(call: Call, start: int, stop: int) -> Any:
+    """Call while the allocations from ``start`` to ``stop`` fail, or all from there."""
+    FAIL.set_nomemory(start, stop)
+    try:
+        return call()
+    except MemoryError as error:
+        return type(error)
+    finally:
+        FAIL.remove_mem_hooks()
+
+
+class Recorder:
+    """The compiled module; it writes down how loops are made."""
+
+    def __init__(self) -> None:
+        """Start without a loop."""
+        self.seen: list[tuple[Any, dict[str, Any]]] = []
+
+    def __getattr__(self, name: str) -> Any:
+        """Return an attribute of the module, or a maker that is watched."""
+        value = getattr(MODULE, name)
+        if name not in ("Program", "Series", "Boxes"):
+            return value
+
+        def make(**known: Any) -> Any:
+            self.seen.append((value, known))
+            return value(**known)
+
+        return make
+
+
+def loops() -> Iterator[tuple[str, Call, Call]]:
+    """Yield the constructors and the calls of loops as the library makes them."""
+    recorder = Recorder()
+    places: tuple[Any, ...] = (_straight, recurrences, boxes)
+    programs = [
+        trace_program(
+            lambda x: (admath.exp(x[0]) * x[1] + 0.5, admath.erf(x[0]) / x[1], x[1]), 3
+        ),
+        test_kernel_programs.long_program(40),
+    ]
+    before = [place.compiled_module for place in places]
+    try:
+        for place in places:
+            place.compiled_module = lambda part: recorder
+        for program in programs:
+            enclosure = compiled_enclosure(program)
+            for _ in range(12):
+                program.evaluate([0.5, 1.25, 0.75])
+                enclosure([Interval(v, v + 1e-9) for v in (0.5, 1.25, 0.75)])
+        for field, dimension, states in test_kernel_programs.Series.CASES[:3]:
+            recorded = trace_program(field, dimension)
+            recurrences.SolutionSeries(recorded, states=states).expand(
+                [0.5] * dimension, 3
+            )
+    finally:
+        for place, function in zip(places, before, strict=True):
+            place.compiled_module = function
+    for kind, known in recorder.seen:
+        run = kind(**known)
+        size = len(known["inputs"])
+        if kind is MODULE.Series:
+            arguments = [0.5] * size
+            call = lambda run=run, a=arguments: run.expand(a, 9)  # noqa: E731
+        elif kind is MODULE.Program:
+            call = lambda run=run, a=(0.5,) * size: run(a)  # noqa: E731
+        else:
+            pairs = [(0.5, 0.5 + 1e-9)] * size
+            call = lambda run=run, a=pairs: run(a)  # noqa: E731
+        make = lambda kind=kind, known=known: type(kind(**known)).__name__  # noqa: E731
+        yield kind.__name__, make, call
+
+
+@needs_kernels
+@unittest.skipIf(FAIL is None, "this Python has no _testcapi")
+class MemoryRunsOut(unittest.TestCase):
+    """Every allocation fails once, and all allocations from every place on."""
+
+    def setUp(self) -> None:
+        """Leave the objects of the test session out of the collections below."""
+        gc.collect()
+        gc.freeze()
+        self.addCleanup(gc.unfreeze)
+
+    def places(self, call: Call) -> list[tuple[int, int]]:
+        """Check all outcomes and return the places at which an allocation fails."""
+        expected = bits(call())
+        found: list[tuple[int, int]] = []
+        for start in range(10_000):
+            gc.collect()  # This empties the lists of objects for another use.
+            value = failing(call, start, 0)
+            if value is not MemoryError and bits(value) == expected:
+                break
+            self.assertIn(value, (MemoryError, None, NotImplemented))
+            found.append((start, 0))
+            gc.collect()
+            value = failing(call, start, start + 1)
+            if value not in (MemoryError, None, NotImplemented):
+                self.assertEqual(bits(value), expected)
+            found.append((start, start + 1))
+        self.assertEqual(bits(call()), expected)
+        return found
+
+    def nothing_is_lost(self, call: Call, places: list[tuple[int, int]]) -> None:
+        """Fail at all places many times; the number of blocks in use may not grow."""
+        for _ in range(4):
+            for start, stop in places:
+                failing(call, start, stop)
+        before = sys.getallocatedblocks()
+        for _ in range(20):
+            for start, stop in places:
+                failing(call, start, stop)
+        self.assertLess(sys.getallocatedblocks() - before, 20)
+
+    def test_every_kernel(self) -> None:
+        """The result is right, or the error says that memory is missing."""
+        total = 0
+        for name in names():
+            for seed in range(20):
+                arguments = made(ARGUMENTS[name], seed)
+                call = lambda a=arguments, n=name: MODULE.attempt(n, *a)  # noqa: E731
+                if call() is not NotImplemented:
+                    break
+            with self.subTest(kernel=name):
+                places = self.places(call)
+                self.assertGreater(len(places), 0)
+                self.nothing_is_lost(call, places)
+                total += len(places)
+        self.assertGreater(total, 500)
+
+    def test_loops(self) -> None:
+        """The same for recorded programs, enclosures and Taylor series."""
+        seen = set()
+        for name, make, call in loops():
+            seen.add(name)
+            for what in (make, call):
+                with self.subTest(loop=name, constructor=what is make):
+                    places = self.places(what)
+                    self.assertGreater(len(places), 0)
+                    self.nothing_is_lost(what, places)
+        self.assertEqual(seen, {"Program", "Series", "Boxes"})
+
+
+@needs_kernels
+class NothingIsKept(unittest.TestCase):
+    """Calls that end well and calls that step aside."""
+
+    def test_blocks_and_references(self) -> None:
+        """The numbers of blocks and of references are the same after many calls."""
+        for name in names():
+            for maker in (made, wrong):
+                calls = [maker(ARGUMENTS[name], seed) for seed in range(12)]
+                for _ in range(20):
+                    for arguments in calls:
+                        MODULE.attempt(name, *arguments)
+                blocks = sys.getallocatedblocks()
+                references = counts(calls)
+                for _ in range(60):
+                    for arguments in calls:
+                        MODULE.attempt(name, *arguments)
+                with self.subTest(kernel=name, arguments=maker.__name__):
+                    self.assertLess(sys.getallocatedblocks() - blocks, 60)
+                    self.assertEqual(counts(calls), references)
+
+    def test_loops(self) -> None:
+        """The same for the loops and their constructors."""
+        for name, make, call in loops():
+            for what in (make, call):
+                for _ in range(20):
+                    what()
+                blocks = sys.getallocatedblocks()
+                for _ in range(200):
+                    what()
+                with self.subTest(loop=name, constructor=what is make):
+                    self.assertLess(sys.getallocatedblocks() - blocks, 100)
+
+
+if __name__ == "__main__":
+    unittest.main()

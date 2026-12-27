@@ -144,10 +144,20 @@ def size(stream: random.Random) -> int:
     return stream.choice((1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 23))
 
 
+def length(stream: random.Random) -> int:
+    """Return the length of a vector, sometimes one that needs memory from the heap."""
+    return stream.choice((size(stream), size(stream), 32, 33, 70))
+
+
 def pair(stream: random.Random) -> tuple[Any, ...]:
     """Return two vectors of the same length."""
-    n = size(stream)
+    n = length(stream)
     return vector(stream, n), vector(stream, n)
+
+
+def one_vector(stream: random.Random) -> tuple[Any, ...]:
+    """Return a vector."""
+    return (vector(stream, length(stream)),)
 
 
 def square_and_vector(make: Callable[..., Any], **known: Any) -> Make:
@@ -263,14 +273,14 @@ WITH_FACTOR: Make = lambda stream: (interval(stream), factor(stream))  # noqa: E
 
 #: A maker of arguments for every kernel.
 ARGUMENTS: dict[str, Make] = {
-    "finite_sample": of_size(vector),
-    "as_vector": of_size(vector),
+    "finite_sample": one_vector,
+    "as_vector": one_vector,
     "as_matrix": rectangle,
     "symmetrize": of_size(positive),
     "dot": pair,
     "dot_unchecked": pair,
     "plain_dot": pair,
-    "euclidean_norm": of_size(vector),
+    "euclidean_norm": one_vector,
     "matvec": lambda s: (matrix(s, size(s), n := size(s)), vector(s, n)),
     "matmul": chain,
     "sandwich": framed,
@@ -607,6 +617,72 @@ class Wrapper(unittest.TestCase):
         MODULE.wrappers.remove(wrapped)
         with use_kernels("check"), self.assertRaises(KernelMismatchError):
             wrapped((1.0,), (1.0,))
+
+    def test_a_comparison_does_not_switch_off_other_threads(self) -> None:
+        """While one thread compares, another one still compares, too."""
+        entered, leave = threading.Event(), threading.Event()
+
+        def waits(left: Any, right: Any) -> float:
+            """Compute the product, but only after another thread has finished."""
+            entered.set()
+            self.assertTrue(leave.wait(20.0))
+            return math.fsum(map(mul, left, right))
+
+        slow, bad = MODULE.wrap("dot", waits), MODULE.wrap("dot", lambda a, b: 0.0)
+        del MODULE.wrappers[-2:]
+        found: list[Any] = []
+        with use_kernels("check"):
+            other = threading.Thread(target=lambda: found.append(slow((1.0,), (2.0,))))
+            other.start()
+            self.assertTrue(entered.wait(20.0))
+            try:
+                with self.assertRaises(KernelMismatchError):
+                    bad((1.0,), (2.0,))
+                with use_kernels("on"):
+                    self.assertEqual(bad((1.0,), (2.0,)), 2.0)
+            finally:
+                leave.set()
+                other.join()
+            with self.assertRaises(KernelMismatchError):
+                bad((1.0,), (2.0,))
+        self.assertEqual(found, [2.0])
+
+    def test_the_error_names_the_place(self) -> None:
+        """The first difference is shown, not the whole result."""
+        a, b = ((1.0, 2.0), (3.0, 4.0)), ((1.0, 0.0), (0.0, 1.0))
+        cases: list[tuple[Any, str]] = [
+            (((1.0, 2.0), (3.0, math.nextafter(4.0, 5.0))), r"4\.0 at \[1\]\[1\]"),
+            (((1.0, 2), (3.0, 4.0)), r"type float at \[0\]\[1\].* type int"),
+            (((1.0, 2.0), [3.0, 4.0]), r"type tuple at \[1\].* type list"),
+            (((1.0, 2.0),), r"returned \(\(1\.0.*\(\(1\.0, 2\.0\),\)"),
+        ]
+        for value, message in cases:
+            wrapped = MODULE.wrap("matmul", lambda left, right, v=value: v)
+            MODULE.wrappers.remove(wrapped)
+            with (
+                self.subTest(message=message),
+                use_kernels("check"),
+                self.assertRaisesRegex(KernelMismatchError, message),
+            ):
+                wrapped(a, b)
+
+    def test_an_interrupt_is_not_a_difference(self) -> None:
+        """What stops the Python function from outside is passed on."""
+        for error in (KeyboardInterrupt, MemoryError, RecursionError):
+
+            def stops(left: Any, right: Any, error: Any = error) -> float:
+                """Be stopped from outside."""
+                raise error
+
+            wrapped = MODULE.wrap("dot", stops)
+            MODULE.wrappers.remove(wrapped)
+            with use_kernels("check"), self.assertRaises(error):
+                wrapped((1.0,), (1.0,))
+            # The same thread compares again afterwards.
+            wrapped = MODULE.wrap("dot", lambda left, right: 0.0)
+            MODULE.wrappers.remove(wrapped)
+            with use_kernels("check"), self.assertRaises(KernelMismatchError):
+                wrapped((1.0,), (1.0,))
 
     def test_signs_of_zero_and_types_count(self) -> None:
         """Equal is not enough for the checked mode."""

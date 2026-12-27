@@ -40,6 +40,18 @@ def same(value: Any) -> Any:
     return value
 
 
+def long_program(rounds: int) -> Program:
+    """Return a program of 9 operations a round; its values stay between bounds."""
+
+    def turned(x: Sequence[Any]) -> list[Any]:
+        a, b = x[0], x[1]
+        for _ in range(rounds):
+            a, b = admath.sin(a * x[2] + b), admath.cos(a) - b / (3.0 + a * a)
+        return [a, b]
+
+    return trace_program(turned, 3)
+
+
 def pairs(call: Callable[[], Any]) -> Any:
     """Return the bits of pairs of bounds, or the error with its text."""
     try:
@@ -95,6 +107,21 @@ class Programs(unittest.TestCase):
                     )
         self.assertGreater(aside, 100)
         self.assertLess(left, 60)
+
+    def test_long_programs(self) -> None:
+        """More values than fit into the small array of the loop."""
+        for rounds in (13, 14, 15, 28, 29, 30, 100):
+            program = long_program(rounds)
+            run, reference = self.run_of(program)
+            point = [0.3, -0.2, 1.1]
+            for mode in ("on", "check"):
+                with self.subTest(rounds=rounds, mode=mode), use_kernels(mode):
+                    found = run(point)
+                    self.assertIsNotNone(found)
+                    self.assertEqual(
+                        outcome(lambda f=found: f), outcome(partial(reference, point))
+                    )
+        self.assertGreater(len(program._compiled()[0]), 800)
 
     def test_derivatives(self) -> None:
         """Signs and polygamma functions of Jacobian matrices."""
@@ -311,6 +338,20 @@ class Boxes(unittest.TestCase):
                 with use_kernels("check"):
                     self.assertEqual(pairs(partial(run, tuple(box))), expected)
         self.assertGreater(aside, 50)
+
+    def test_long_programs(self) -> None:
+        """More intervals than fit into the small array of the loop."""
+        for rounds in (13, 14, 15, 100):
+            program = long_program(rounds)
+            run = _in_a_loop(program)
+            assert run is not None
+            box = [(0.3, 0.3 + 1e-12), (-0.2, -0.2), (1.1, 1.1 + 1e-12)]
+            with self.subTest(rounds=rounds), use_kernels("on"):
+                found = run(box)
+                self.assertIsNotNone(found)
+                with use_kernels("off"):
+                    expected = pairs(partial(_by_class, program, box))
+                self.assertEqual(pairs(lambda f=found: f), expected)
 
     def test_errors_come_from_the_class(self) -> None:
         """A divisor with zero and a logarithm of a negative number."""

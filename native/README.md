@@ -69,5 +69,6 @@ cc -O2 -ffp-contract=off -I native native/tests/verify.c native/exact.c -lm -o v
    that it forms with `math.sumprod` through `product_sum`. All other operations happen in the
    order of the Python code.
 5. Add a maker of arguments to `ARGUMENTS` in `tests/test_kernels.py`. The tests call every
-   kernel with ordinary and with spoiled arguments and compare with the Python function.
+   kernel with ordinary and with spoiled arguments and compare with the Python function;
+   `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind.
 6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.

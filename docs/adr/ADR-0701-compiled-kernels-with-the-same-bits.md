@@ -47,8 +47,9 @@ judgement of any result.
    39 points each. What differs is not used, and `kernel_report()` names it. This takes half a
    millisecond.
 7. **Three modes.** `on` is the default. `off` uses Python alone. `check` runs both and
-   compares every bit; a difference raises `KernelMismatchError`. The mode is set with
-   `use_kernels` or with the environment variable `UNCERTIS_KERNELS`.
+   compares every bit; a difference raises `KernelMismatchError` with the place of the first
+   one. The comparison belongs to the thread that makes it, the others go on comparing. The
+   mode is set with `use_kernels` or with the environment variable `UNCERTIS_KERNELS`.
 8. **The default installation does not change.** `pip install uncertis` gives the wheel
    `py3-none-any` without compiled code. `UNCERTIS_COMPILED=1` in the environment of `pip`
    builds the kernels from the C files in `native/`. They need a C11 compiler and nothing else.
