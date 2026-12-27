@@ -27,6 +27,8 @@ from operator import mul
 from typing import Any
 from unittest import mock
 
+import sparse_helpers
+
 from uncertis.core import kernels
 from uncertis.core.kernels import (
     KernelMismatchError,
@@ -275,6 +277,7 @@ WITH_FACTOR: Make = lambda stream: (interval(stream), factor(stream))  # noqa: E
 ARGUMENTS: dict[str, Make] = {
     "finite_sample": one_vector,
     "as_vector": one_vector,
+    "vector_of_size": lambda s: (v := vector(s, length(s)), len(v), "x"),
     "as_matrix": rectangle,
     "symmetrize": of_size(positive),
     "dot": pair,
@@ -308,6 +311,7 @@ ARGUMENTS: dict[str, Make] = {
     "interval_dot": interval_rows,
     "interval_product": interval_matrices,
     **{f"interval_{k}": WITH_FACTOR for k in "add sub rsub mul div rdiv".split()},
+    **sparse_helpers.MAKERS,
 }
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (
@@ -320,6 +324,8 @@ SPECIAL: tuple[Any, ...] = (
 
 def spoiled(stream: random.Random, value: Any) -> Any:
     """Return a nested argument with one change of a value, a length or a type."""
+    if type(value) is int and stream.random() < 0.7:
+        return stream.randrange(-1, 24)  # Another place, often one that is there.
     if not isinstance(value, list | tuple) or (not value and stream.random() < 0.5):
         return stream.choice(SPECIAL)
     kind = stream.randrange(8)
@@ -390,8 +396,10 @@ class SameResults(unittest.TestCase):
             if wrapper.kernel not in ARGUMENTS:
                 continue
             make = ARGUMENTS[wrapper.kernel]
+            # Integers are places in arrays, and there are many ways to get them wrong.
+            seeds = 2_000 if wrapper.kernel.startswith("sparse") else 300
             with self.subTest(kernel=wrapper.kernel, module=wrapper.__module__):
-                for seed in range(300):
+                for seed in range(seeds):
                     self.compare(wrapper, partial(wrong, make, seed))
 
     def test_the_check_of_one_number(self) -> None:

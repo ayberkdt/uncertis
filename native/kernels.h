@@ -20,6 +20,7 @@ extern const KernelEntry dense_kernels[];
 extern const KernelEntry check_kernels[];
 extern const KernelEntry interval_kernels[];
 extern const KernelEntry surrogate_kernels[];
+extern const KernelEntry sparse_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {

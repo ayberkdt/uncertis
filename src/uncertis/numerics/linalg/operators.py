@@ -61,6 +61,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real as _real
 from uncertis.core._checks import integer_at_least
+from uncertis.core.kernels import compiled
 from uncertis.numerics.linalg.dense import Matrix, Vector
 
 _DEFAULT_MATERIALIZE_LIMIT = 1_000_000
@@ -71,6 +72,7 @@ _DEFAULT_MATERIALIZE_LIMIT = 1_000_000
     where="docs/references.md#ref-uncertis-validation",
     relation="background",
 )
+@compiled("vector_of_size")
 def _vector(
     values: Sequence[float], size: int, name: str, *, allow_text: bool = True
 ) -> Vector:

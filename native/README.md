@@ -3,7 +3,8 @@
 C sources of the optional extension module `uncertis.core._compiled`
 ([ADR-0701](../docs/adr/ADR-0701-compiled-kernels-with-the-same-bits.md),
 [ADR-0702](../docs/adr/ADR-0702-gaussian-processes-in-compiled-code.md),
-[ADR-0706](../docs/adr/ADR-0706-fourier-transforms-in-compiled-code.md)). The library works
+[ADR-0706](../docs/adr/ADR-0706-fourier-transforms-in-compiled-code.md),
+[ADR-0707](../docs/adr/ADR-0707-sparse-matrices-in-compiled-code.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -45,6 +46,7 @@ print(report.state, report.reason or report.compiler)
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
 | `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
 | `transforms.c` | Discrete Fourier transforms of complex and real numbers |
+| `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
 | `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
 | `tests/verify.c` | A program of its own that tries to refute `exact.h` |
 

@@ -52,6 +52,17 @@ static PyObject *run_finite_sample(PyObject *const *args, Py_ssize_t count, PyOb
     return count == 1 && only_name(names, "name") ? finite_vector(args[0], 0) : NULL;
 }
 
+/* (values, size, name, *, allow_text): a tuple of ``size`` finite floats */
+static PyObject *run_vector_of_size(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    if (count != 3 || !only_name(names, "allow_text") || !PyLong_CheckExact(args[1]))
+        return NULL;
+    const Py_ssize_t size = PyLong_AsSsize_t(args[1]);
+    if (size == -1)
+        PyErr_Clear();
+    return length_of(args[0]) == size ? finite_vector(args[0], 0) : NULL;
+}
+
 /* (values, *, name, square) */
 static PyObject *run_as_matrix(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
@@ -164,6 +175,7 @@ const KernelEntry check_kernels[] = {
     {"finite_real", run_finite_real},
     {"finite_sample", run_finite_sample},
     {"as_vector", run_as_vector},
+    {"vector_of_size", run_vector_of_size},
     {"as_matrix", run_as_matrix},
     {"plain_dot", run_plain_dot},
     {"euclidean_norm", run_euclidean_norm},

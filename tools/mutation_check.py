@@ -773,11 +773,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         path="uncertis/numerics/linalg/sparse.py",
         old=(
             "for position in range(pointer[major], pointer[major + 1]):\n"
-            "                out[index[position]] += data[position] * weight"
+            "            out[index[position]] += data[position] * weight"
         ),
         new=(
             "for position in range(pointer[major], pointer[major + 1] - 1):\n"
-            "                out[index[position]] += data[position] * weight"
+            "            out[index[position]] += data[position] * weight"
         ),
         tests=("test_linalg_sparse",),
         origin="wave M5, ADR-0459: numerics/linalg/sparse.py",
