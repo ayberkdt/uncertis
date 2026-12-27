@@ -659,6 +659,36 @@ def _exact_moments() -> Callable[[], Any]:
     return moments
 
 
+# -- One matrix and many right-hand sides -------------------------------------------
+
+
+def _solutions(name: str, equations: int, many: int = 0) -> Case:
+    """Return a case that solves with one matrix; ``many`` 0 asks for the inverse.
+
+    A version without a function for all right-hand sides solves one after the other.
+    """
+
+    def prepare() -> Callable[[], Any]:
+        from uncertis.numerics import linalg
+
+        one, every = getattr(linalg, name), getattr(linalg, f"{name}_many", None)
+        square = matrix(equations, equations)
+        if name != "lu_solve":
+            square = linalg.cholesky(positive(equations))
+        sides = matrix(many, equations) if many else linalg.identity(equations)
+        if every is None:
+            return lambda: tuple(one(square, side) for side in sides)
+        return lambda: every(square, sides)
+
+    return prepare
+
+
+CASES["many/points_4_500"] = _solutions("solve_lower", 4, 500)
+for _size in (6, 30):
+    CASES[f"many/positive_{_size}"] = _solutions("cholesky_solve", _size, _size)
+    CASES[f"many/inverse_{_size}"] = _solutions("lu_solve", _size)
+
+
 # -- Measurement -------------------------------------------------------------------
 
 

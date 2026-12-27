@@ -175,3 +175,35 @@ those of the Python functions after part A, on CPython 3.13
 
 The rules of section 2 and the limits for every change in section 4 hold here as well: the same
 bits, stepping aside, the checked mode, failing memory, the checks of the compilers.
+
+## 7. Third part, written on the same day after the second part and before its own code
+
+A search through the syntax trees of the library finds 100 calls that solve with the same
+matrix again and again in a loop, one right-hand side at a time. Every call reads and checks
+the matrix again. The 15 calls of `lu_solve` among them also eliminate again, so an inverse of
+`n` rows takes in the order of `n^4` operations and not `n^3`. The times are those of the
+Python functions before this branch
+(`benchmarks/results/computing_core_third_before_py313.json`) and those of the kernels of
+part B, one right-hand side after the other.
+
+| Work | Python | kernels |
+|---|---:|---:|
+| inverse of 30 rows by `lu_solve` | 22.5 ms | 210 µs |
+| inverse of 6 rows by `lu_solve` | 160 µs | 3.3 µs |
+| triangular system of 4 rows, 500 points | 777 µs | 96 µs |
+| Cholesky factor of 30 rows, 30 right-hand sides | 1.95 ms | 107 µs |
+| Cholesky factor of 6 rows, 6 right-hand sides | 41 µs | 2.5 µs |
+
+Functions for all right-hand sides at once are to return the bits of the calls one by one.
+
+| Case of `benchmarks/computing_core.py` | Python, at least | kernels, against kernels one by one |
+|---|---:|---:|
+| `many/inverse_30` | 6 times faster | 3 |
+| `many/inverse_6` | 2 | 1.1 |
+| `many/points_4_500` | 1.3 | 1.5 |
+| `many/positive_30` | 1.2 | 1.5 |
+| `many/positive_6` | 1.2 | 1.1 |
+
+The Kalman filter of section 4 misses its target after part A (1.17 instead of 1.4). It solves
+with several right-hand sides, forms a product twice for a symmetric covariance, and
+factorizes one matrix twice. Its target stays 1.4.
