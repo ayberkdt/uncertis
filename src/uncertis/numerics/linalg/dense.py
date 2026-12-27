@@ -12,7 +12,7 @@ from collections.abc import Iterable, Sequence, Sized
 from dataclasses import dataclass
 from itertools import chain, repeat
 from operator import mul
-from typing import Any
+from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -198,10 +198,9 @@ def identity(size: int) -> Matrix:
     """
     if isinstance(size, bool) or not isinstance(size, int) or size < 1:
         raise ValueError("size must be a positive integer")
-    return tuple(
-        tuple(1.0 if row == column else 0.0 for column in range(size))
-        for row in range(size)
-    )
+    zeros = (0.0,) * (size - 1)
+    line = (*zeros, 1.0, *zeros)  # Every row is a part of it.
+    return tuple([line[k : k + size] for k in range(size - 1, -1, -1)])
 
 
 @_source(
@@ -451,7 +450,7 @@ def outer(left: Vector, right: Vector) -> Matrix:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
-    return tuple(tuple(a * b for b in right) for a in left)
+    return tuple([tuple([a * b for b in right]) for a in left])
 
 
 @_source(
@@ -482,13 +481,13 @@ def add(left: Matrix, right: Matrix, *, scale: float = 1.0) -> Matrix:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
-    if len(left) != len(right) or any(
-        len(a) != len(b) for a, b in zip(left, right, strict=True)
-    ):
+    if len(left) != len(right) or list(map(len, left)) != list(map(len, right)):
         raise ValueError("matrix shapes must agree")
     return tuple(
-        tuple(a + scale * b for a, b in zip(row_a, row_b, strict=True))
-        for row_a, row_b in zip(left, right, strict=True)
+        [
+            tuple([a + scale * b for a, b in zip(row_a, row_b, strict=True)])
+            for row_a, row_b in zip(left, right, strict=True)
+        ]
     )
 
 
@@ -516,7 +515,7 @@ def scale_matrix(matrix: Matrix, factor: float) -> Matrix:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
-    return tuple(tuple(factor * value for value in row) for row in matrix)
+    return tuple([tuple([factor * value for value in row]) for row in matrix])
 
 
 @_compiled("sandwich")
@@ -876,11 +875,14 @@ def cholesky(matrix: Matrix, *, symmetry_tolerance: float | None = None) -> Matr
     for row in range(size):
         source = matrix[row]
         current: list[float] = []
-        for column in range(row):
-            other = rows[column]
-            remainder = source[column] - math.fsum(map(mul, current, other))
-            current.append(remainder / other[column])
-        remainder = source[row] - math.fsum(map(mul, current, current))
+        remainder = source[0] - 0.0  # The first entry has nothing to subtract.
+        if row:
+            current.append(remainder / rows[0][0])
+            for column in range(1, row):
+                other = rows[column]
+                remainder = source[column] - math.fsum(map(mul, current, other))
+                current.append(remainder / other[column])
+            remainder = source[row] - math.fsum(map(mul, current, current))
         if remainder <= 0.0 or not math.isfinite(remainder):
             raise ValueError("matrix must be positive definite")
         current.append(math.sqrt(remainder))
@@ -1054,6 +1056,11 @@ def _product_sum_at_the_range_edge(
     return dot(tuple(finite_coefficients), tuple(finite_values))
 
 
+#: What a sum of products raises near the end of the range of floats, a zero pivot, and
+#: arguments that are no matrices of numbers. The careful loop then says what is wrong.
+_LEFT_THE_RANGE: Final = (ArithmeticError, LookupError, TypeError, ValueError)
+
+
 @_compiled("solve_lower")
 @_equation("EQ-LINALG-002")
 @_source(
@@ -1093,14 +1100,24 @@ def solve_lower(lower: Matrix, right_hand_side: Vector) -> Vector:
     """
     size = len(lower)
     _require_vector_length(right_hand_side, size, "right_hand_side")
-    solution: list[float] = []
+    # ``solution`` holds exactly ``row`` entries and ``lower[row]`` at least
+    # ``row + 1``, so ``map`` pairs ``lower[row][:row]`` with ``solution``.
+    try:
+        solution = [(right_hand_side[0] - 0.0) / lower[0][0]]
+        for row in range(1, size):
+            lower_row = lower[row]
+            total = math.fsum(map(mul, lower_row, solution))
+            solution.append((right_hand_side[row] - total) / lower_row[row])
+        if math.isfinite(sum(solution)):
+            return tuple(solution)
+    except _LEFT_THE_RANGE:
+        pass
+    solution = []
     for row, target in enumerate(right_hand_side):
         lower_row = lower[row]
         pivot = lower_row[row]
         if pivot == 0.0:
             raise ValueError("triangular matrix is singular")
-        # ``solution`` holds exactly ``row`` entries and ``lower_row`` at least
-        # ``row + 1``, so ``map`` pairs ``lower[row][:row]`` with ``solution``.
         try:
             total = math.fsum(map(mul, lower_row, solution))
         except (OverflowError, ValueError):
@@ -1152,7 +1169,22 @@ def solve_upper(upper: Matrix, right_hand_side: Vector) -> Vector:
     _require_vector_length(right_hand_side, size, "right_hand_side")
     # The components are found from the last one on. The sums are rounded once,
     # so the order of their terms does not matter.
-    found: list[float] = []
+    row = size - 1
+    try:
+        found = [(right_hand_side[row] - 0.0) / upper[row][row]]
+        while row:
+            row -= 1
+            upper_row = upper[row]
+            if len(upper_row) != size:
+                break
+            total = math.fsum(map(mul, upper_row[:row:-1], found))
+            found.append((right_hand_side[row] - total) / upper_row[row])
+        if len(found) == size and math.isfinite(sum(found)):
+            found.reverse()
+            return tuple(found)
+    except _LEFT_THE_RANGE:
+        pass
+    found = []
     for row in range(size - 1, -1, -1):
         upper_row = upper[row]
         pivot = upper_row[row]
@@ -1795,6 +1827,7 @@ def symmetric_eigen(
         raise ValueError("matrix must be finite")
     exponent = _scale_exponent(matrix) if size else 0
     a = [list(map(math.ldexp, row, repeat(-exponent))) for row in matrix]
+    # A list of ``v`` holds one eigenvector, that is a column of the result.
     v = [[1.0 if i == j else 0.0 for j in range(size)] for i in range(size)]
     scale = math.sqrt(math.fsum(value * value for row in a for value in row))
     for _ in range(max_sweeps):
@@ -1813,18 +1846,15 @@ def symmetric_eigen(
                 )
                 c = 1.0 / math.sqrt(t * t + 1.0)
                 s = t * c
-                for k in range(size):
-                    akp, akq = a[k][p], a[k][q]
-                    a[k][p] = c * akp - s * akq
-                    a[k][q] = s * akp + c * akq
-                for k in range(size):
-                    apk, aqk = a[p][k], a[q][k]
-                    a[p][k] = c * apk - s * aqk
-                    a[q][k] = s * apk + c * aqk
-                for k in range(size):
-                    vkp, vkq = v[k][p], v[k][q]
-                    v[k][p] = c * vkp - s * vkq
-                    v[k][q] = s * vkp + c * vkq
+                for row in a:
+                    x, y = row[p], row[q]
+                    row[p] = c * x - s * y
+                    row[q] = s * x + c * y
+                for first, second in ((a[p], a[q]), (v[p], v[q])):
+                    for k in range(size):
+                        x, y = first[k], second[k]
+                        first[k] = c * x - s * y
+                        second[k] = s * x + c * y
     else:
         raise ValueError("Jacobi eigenvalue iteration did not converge")
     order = sorted(range(size), key=lambda i: a[i][i])
@@ -1835,8 +1865,7 @@ def symmetric_eigen(
             "an eigenvalue overflows the double range: the spectral radius "
             "exceeds the largest finite double"
         ) from None
-    vectors = tuple(tuple(v[row][i] for i in order) for row in range(size))
-    return values, vectors
+    return values, tuple(zip(*(v[i] for i in order), strict=True))
 
 
 @_compiled("quadratic_form")

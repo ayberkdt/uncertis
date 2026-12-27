@@ -44,6 +44,12 @@ this decision is: the results keep every bit, on every Python version.
 7. **One point against many.** The posterior that active learning keeps for thousands of points
    forms the covariances of a point with all readings in one pass and solves with
    `solve_lower`, so the kernels of ADR-0701 and ADR-0702 apply to it.
+8. **Trouble is looked for once.** `solve_lower` and `solve_upper` looked after every row whether a
+   sum had left the range of floats. Now they look once at the end. If a component is infinite
+   or missing, if a pivot is zero or if an argument is wrong, the careful loop runs from the
+   start and decides, as before. The first entry of a row has nothing to subtract, so
+   `cholesky` and the solves form no sum for it. `identity` cuts all rows from one line, `add`
+   compares all lengths at once, and `symmetric_eigen` holds the two rows that it rotates.
 
 ## Consequences
 

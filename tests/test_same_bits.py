@@ -182,6 +182,62 @@ class Solves(unittest.TestCase):
             dense.solve_upper(((1.0,), (0.0, 1.0)), (1.0, 1.0))
 
 
+class SmallFunctions(unittest.TestCase):
+    """Functions whose loops were shortened, against their definitions."""
+
+    def test_the_factor_of_cholesky(self) -> None:
+        """Row by row with one exact sum per entry."""
+        stream = random.Random(715)
+        for _ in range(150):
+            n = stream.randint(1, 9)
+            root = rows(stream, n, n, stream.choice((0, 2)))
+            matrix = dense.matmul(root, dense.transpose(root))
+            expected = [[0.0] * n for _ in range(n)]
+            wrong = False
+            for i in range(n):
+                for j in range(i + 1):
+                    known = [expected[i][k] * expected[j][k] for k in range(j)]
+                    rest = matrix[i][j] - math.fsum(known)
+                    if i == j and rest <= 0.0:
+                        wrong = True
+                        break
+                    expected[i][j] = (
+                        math.sqrt(rest) if i == j else rest / expected[j][j]
+                    )
+                if wrong:
+                    break
+            if wrong:
+                with self.assertRaisesRegex(ValueError, "positive definite"):
+                    dense.cholesky(matrix)
+            else:
+                self.assertEqual(bits(dense.cholesky(matrix)), bits(expected))
+
+    def test_identity_and_sums(self) -> None:
+        """Every entry from its definition; other shapes are refused."""
+        stream = random.Random(716)
+        for n in range(1, 8):
+            unit = tuple(tuple(float(i == j) for j in range(n)) for i in range(n))
+            self.assertEqual(bits(dense.identity(n)), bits(unit))
+            a, b = rows(stream, n, 3, 5), rows(stream, n, 3, 5)
+            for scale in (1.0, -1.0, 0.3):
+                expected = [
+                    [x + scale * y for x, y in zip(p, q, strict=True)]
+                    for p, q in zip(a, b, strict=True)
+                ]
+                self.assertEqual(bits(dense.add(a, b, scale=scale)), bits(expected))
+            for other in (b[:-1], (*b[:-1], b[-1][:-1]), (*b, b[0])):
+                with self.assertRaisesRegex(ValueError, "shapes must agree"):
+                    dense.add(a, other)
+
+    def test_exact_numbers_do_not_change_their_result(self) -> None:
+        """Integers and fractions become floats in the first step already."""
+        found = dense.solve_lower(((2, 0), (1, 4)), (3, 5))
+        self.assertEqual((bits(found), type(found[0])), (bits((1.5, 0.875)), float))
+        found = dense.solve_upper(((2, 1), (0, 4)), (3, 6))
+        self.assertEqual((bits(found), type(found[1])), (bits((0.75, 1.5)), float))
+        self.assertEqual(dense.cholesky(((4, 2), (2, 5))), ((2.0, 0.0), (1.0, 2.0)))
+
+
 class Checks(unittest.TestCase):
     """Whole vectors are checked at once; the offender is still named."""
 

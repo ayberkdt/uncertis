@@ -1311,14 +1311,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old=(
             "    size = len(lower)\n"
             '    _require_vector_length(right_hand_side, size, "right_hand_side")\n'
-            "    solution: list[float] = []\n"
-            "    for row, target in enumerate(right_hand_side):\n"
         ),
-        new=(
-            "    size = len(lower)\n"
-            "    solution: list[float] = []\n"
-            "    for row, target in enumerate(right_hand_side):\n"
-        ),
+        new="    size = len(lower)\n",
         tests=("test_assurance_dense_scale",),
         origin="defect 12 of ADR-0479",
         meaning=(
@@ -20995,6 +20989,17 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_arithmetic_check.Proofs",),
         origin="negative control of ADR-0705",
         meaning="A stored translation with wrong constants is used for proofs.",
+    ),
+    Mutant(
+        name="solves_that_keep_infinite_components",
+        path="uncertis/numerics/linalg/dense.py",
+        old="        if math.isfinite(sum(solution)):\n",
+        new="        if solution:\n",
+        tests=("test_assurance_guard_range_edge", "test_assurance_dense_scale"),
+        origin="negative control of ADR-0699",
+        meaning=(
+            "A component beyond the range spoils rows whose coefficient for it is zero."
+        ),
     ),
     Mutant(
         name="tensor_total_index_is_closed",
