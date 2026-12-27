@@ -124,10 +124,15 @@ class RealIntervalConstraint:
             [REF-CASELLA-BERGER-2002, Chapter 3]. No equation is evaluated.
 
         """
-        if type(value) is float and math.isfinite(value):
-            numeric = value
-        else:
-            numeric = require_finite_real(value, name=name)
+        lower, upper = self.lower, self.upper
+        if (
+            type(value) is float
+            and value - value == 0.0  # false for infinite and missing numbers
+            and (lower is None or value > lower)
+            and (upper is None or value < upper)
+        ):
+            return value
+        numeric = require_finite_real(value, name=name)
         if not self._holds(numeric):
             raise ValueError(f"{name} lies outside {self!r}")
         return numeric
@@ -159,6 +164,14 @@ class RealIntervalConstraint:
             [REF-GRIEWANK-WALTHER-2008, Chapter 3]. No equation is evaluated.
 
         """
+        lower, upper = self.lower, self.upper
+        if (  # the usual case first, as in ``validate``
+            type(value) is float
+            and value - value == 0.0
+            and (lower is None or value > lower)
+            and (upper is None or value < upper)
+        ):
+            return value
         if is_variable(value):
             self.validate(primal(value), name=name)
             return cast(float, value)

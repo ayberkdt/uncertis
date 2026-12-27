@@ -30,13 +30,14 @@ from typing import Protocol, runtime_checkable
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real
-from uncertis.numerics.linalg import Vector
+from uncertis.numerics.linalg import Vector, solve_lower
 from uncertis.uq.surrogates import (
     GaussianProcessRegression,
     ProbabilisticSurrogate,
     SurrogateFactory,
     kernel_value,
 )
+from uncertis.uq.surrogates.gaussian_process import _cross_covariance
 
 __all__ = [
     "GaussianProcessPopulationPosterior",
@@ -213,6 +214,7 @@ class GaussianProcessPopulationPosterior:
         self.scale = surrogate.output_scale
         self.training: list[Vector] = []
         self.lower: list[list[float]] = []
+        self._square: tuple[Vector, ...] = ()
         self.z: list[float] = []
         self.v: list[list[float]] = []
         self.mu: list[float] = []
@@ -285,6 +287,27 @@ class GaussianProcessPopulationPosterior:
         """
         return kernel_value(self.kernel, left, right, self.scales, self.signal)
 
+    @_equation("EQ-SUR-GP-001")
+    @_equation("EQ-SUR-GP-002")
+    @_source(
+        "REF-RASMUSSEN-WILLIAMS-2006",
+        where="Section 4.2",
+        review="locator_checked",
+        relation="background",
+        note="Locator read in the archived open-access copy (gaussianprocess.org).",
+    )
+    def _covariances(
+        self, point: Vector, others: Sequence[Vector]
+    ) -> tuple[float, ...]:
+        """Return :meth:`covariance` of one point with each of the others.
+
+        References:
+            [EQ-SUR-GP-001], [EQ-SUR-GP-002],
+            [REF-RASMUSSEN-WILLIAMS-2006, Section 4.2].
+
+        """
+        return _cross_covariance(self.kernel, point, others, self.scales, self.signal)
+
     @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
     def _solve(self, column: Sequence[float]) -> list[float]:
         """Return ``L^-1 column`` by forward substitution (``fsum`` sums).
@@ -293,13 +316,11 @@ class GaussianProcessPopulationPosterior:
             [REF-GOLUB-VANLOAN-2013, Section 3.1].
 
         """
-        solution: list[float] = []
-        for row, entry in zip(self.lower, column, strict=True):
-            size = len(solution)
-            solution.append(
-                (entry - math.fsum(map(operator.mul, row, solution))) / row[size]
-            )
-        return solution
+        size = len(self.lower)
+        if len(self._square) != size:  # the factor with zeros above its diagonal
+            zeros = (0.0,) * size
+            self._square = tuple((*row, *zeros[len(row) :]) for row in self.lower)
+        return list(solve_lower(self._square, tuple(column)))
 
     @_equation("EQ-SUR-GP-003")
     @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
@@ -318,8 +339,7 @@ class GaussianProcessPopulationPosterior:
         finite_entries(point, "point")
         finite_real(value, "value")
         point = tuple(point)
-        cross = [self.covariance(point, known) for known in self.training]
-        w = self._solve(cross)
+        w = self._solve(self._covariances(point, self.training))
         pivot_square = (self.signal + self.noise) - math.fsum(map(operator.mul, w, w))
         pivot = math.sqrt(max(pivot_square, self.noise))
         self.lower.append([*w, pivot])
@@ -349,10 +369,9 @@ class GaussianProcessPopulationPosterior:
         new_point = self.training[-1]
         z_new = self.z[-1]
         scale = self.scale
-        for index, (x, v) in enumerate(zip(self._population, self.v, strict=True)):
-            entry = (
-                self.covariance(x, new_point) - math.fsum(map(operator.mul, v, row))
-            ) / pivot
+        cross = self._covariances(new_point, self._population)
+        for index, (own, v) in enumerate(zip(cross, self.v, strict=True)):
+            entry = (own - math.fsum(map(operator.mul, v, row))) / pivot
             v.append(entry)
             self.mu[index] += scale * entry * z_new
             self.var[index] -= scale * scale * entry * entry
@@ -379,7 +398,7 @@ class GaussianProcessPopulationPosterior:
         scale = self.scale
         for raw in points:
             x = tuple(raw)
-            v = self._solve([self.covariance(x, known) for known in self.training])
+            v = self._solve(self._covariances(x, self.training))
             self._population.append(x)
             self.v.append(v)
             self.mu.append(self.mean + scale * math.fsum(map(operator.mul, v, self.z)))

@@ -33,6 +33,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, fields, is_dataclass
 from decimal import Decimal
 from fractions import Fraction
+from operator import mul
 from pathlib import Path
 from typing import Any
 
@@ -112,7 +113,15 @@ def outcome(name: str, call: int, seed: int) -> str:
         mistakes = (NameError, ImportError, AttributeError, TypeError)
         if not changed and isinstance(error, mistakes):
             raise  # this program uses the library in a wrong way
-        return f"{type(error).__name__}: {error}"
+        text = str(error)
+        if any(part in text for part in _LENGTHS):
+            text = "other lengths"
+        return f"{type(error).__name__}: {text}"
+
+
+#: Errors of Python about vectors of another length. Newer versions of the library may
+#: have a message of their own there.
+_LENGTHS = ("zip() argument", "values to unpack", "must have the same length")
 
 
 class Marked(float):
@@ -439,22 +448,45 @@ def _boxes(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
 # -- Equations, filters, statistics ----------------------------------------------
 
 
-@kind("ode/event", 0.1)
+@kind("ode/event", 0.5)
 def _event(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
-    """Follow a body until it reaches a height, which it may just touch."""
+    """Follow a linear system until a combination of its states is zero."""
     from uncertis.numerics.ode.fixed_step import integrate_to_event
 
-    drag, height = stream.uniform(0.0, 0.05), stream.uniform(-1.0, 2.5)
+    size = stream.choice((1, 2, 2, 3, 4, 6, 17))
+    rates = normal(stream, size, size)
+    drift = normal(stream, 1, size)[0]
+    form = stream.choice((tuple, list))
+    options = {
+        "method": stream.choice(("euler", "heun", "rk4")),
+        "location": stream.choice(("step", "linear", "hermite")),
+        "event_samples": stream.choice((0, 1, 3, 3, 9)),
+        "record": stream.random() < 0.3,
+        "max_steps": 200,
+    }
 
-    def rates(t: float, y: Any) -> tuple[float, ...]:
-        return (y[1], -9.81 - drag * y[1] * abs(y[1]))
+    def slope(t: float, y: Any) -> Any:
+        sums = (sum(map(mul, row, y)) for row in rates)
+        return form(a * 0.2 + b + 0.1 * t for a, b in zip(sums, drift, strict=True))
 
-    def run(start: Any, step: Any) -> Any:
+    def run(start: Any, step: Any, weights: Any, level: Any, begin: Any) -> Any:
+        def height(t: float, y: Any) -> Any:
+            triples = zip(weights, start, y, strict=False)
+            value = level + sum(w * (b - a) for w, a, b in triples)
+            # Before ADR-0699 squares of larger values raised an OverflowError.
+            return max(-1e150, min(value, 1e150)) if value == value else value
+
         return integrate_to_event(
-            rates, start, lambda t, y: y[0] - height, step=step, max_steps=300
+            slope, start, height, step=step, start=begin, **options
         )
 
-    return run, [(3.0, stream.uniform(-5.0, 9.0)), stream.choice((0.01, 0.05, 0.2))]
+    return run, [
+        normal(stream, 1, size)[0],
+        stream.choice((0.01, 0.05, 0.3)),
+        normal(stream, 1, size)[0],
+        abs(stream.gauss(0.0, 0.5)) + 0.02,
+        stream.choice((0.0, 0, 2.5)),
+    ]
 
 
 @kind("filters/ensemble", 0.1)
@@ -601,6 +633,39 @@ def _surrogate(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
         normal(stream, many, inputs),
         normal(stream, 1, many)[0],
         normal(stream, 3, inputs),
+    ]
+
+
+@kind("models/population", 0.1)
+def _population(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
+    """Follow the predictions at many points while readings are added."""
+    from uncertis.engineering.reliability.population_posterior import (
+        GaussianProcessPopulationPosterior,
+    )
+    from uncertis.uq.surrogates.gaussian_process import KERNELS, fit_gaussian_process
+
+    many, inputs = stream.randint(3, 8), stream.randint(1, 3)
+    points = normal(stream, many, inputs)
+    process = fit_gaussian_process(
+        points,
+        normal(stream, 1, many)[0],
+        kernel=stream.choice(KERNELS),
+        optimize=False,
+        initial_log_parameters=(0.0,) * (inputs + 1),
+    )
+
+    def run(population: Any, place: Any, value: Any, more: Any) -> Any:
+        found = GaussianProcessPopulationPosterior(process, population)
+        found.add_training(place, value)
+        found.replace_population(more, reuse=True)
+        return found.v, found.mu, found.var, found.lower, found.z
+
+    population = normal(stream, 6, inputs)
+    return run, [
+        population,
+        normal(stream, 1, inputs)[0],
+        stream.gauss(0.0, 1.0),
+        (*population[:3], *normal(stream, 3, inputs)),
     ]
 
 

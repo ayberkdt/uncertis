@@ -349,7 +349,8 @@ def kernel_value(
         Covariance ``k(x, x')``.
 
     Raises:
-        ValueError: If the kernel name is unknown.
+        ValueError: If the kernel name is unknown, or the points and the length
+            scales do not have the same length.
 
     Equation:
         [EQ-SUR-GP-001], [EQ-SUR-GP-002], [EQ-SUR-GP-008].
@@ -358,6 +359,8 @@ def kernel_value(
         [REF-RASMUSSEN-WILLIAMS-2006, Section 4.2].
 
     """
+    if not len(left) == len(right) == len(length_scales):
+        raise ValueError("both points and length_scales must have the same length")
     squares = _SQUARES.of(len(left))(left, right, length_scales)
     return signal_variance * _correlation(kernel, math.fsum(squares))
 

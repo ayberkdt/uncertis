@@ -34,12 +34,16 @@ this decision is: the results keep every bit, on every Python version.
    values is above 0.13 times their spread. A dip is impossible then [EQ-NUM-ODE-011].
 5. **Functions of plain numbers.** The functions of `admath` and the check of an argument of
    a distribution look for a plain float first and for a derivative afterwards.
-   `RealIntervalConstraint.validate` checked every parameter twice and now does so once.
+   `RealIntervalConstraint.validate` checked every parameter twice and now does so once. A
+   plain float between both bounds is accepted by a single condition.
 6. **Products written by hand.** Ensemble filters, the particle filter, random fields, Markov
    chains, incomplete data and the emulator of Kennedy and O'Hagan call the products of
    `numerics.linalg` or pair two columns with `map`. The source has 542 inner products that
    are written as a generator. All of them together take 0.4 % of the time of the examples, so
    the others stay.
+7. **One point against many.** The posterior that active learning keeps for thousands of points
+   forms the covariances of a point with all readings in one pass and solves with
+   `solve_lower`, so the kernels of ADR-0701 and ADR-0702 apply to it.
 
 ## Consequences
 
@@ -47,13 +51,15 @@ Times in microseconds, Python 3.13, `benchmarks/computing_core.py`:
 
 | Case | Before | After | |
 |---|---:|---:|---:|
-| Integration up to an event | 6,345 | 3,290 | 1.9 |
+| Integration up to an event (then ADR-0708) | 6,345 | 3,290 | 1.9 |
 | Ensemble update | 772 | 500 | 1.5 |
 | Extreme-value law, 200 densities | 314 | 213 | 1.5 |
 | Draws of a random field | 524 | 345 | 1.5 |
 | Fit of the extreme-value law | 31,000 | 21,800 | 1.4 |
 | Matrix product, n = 6 | 19.1 | 14.2 | 1.3 |
+| A normal law with new parameters | 1.24 | 0.87 | 1.4 |
 | Normal law, 200 densities | 113 | 84 | 1.3 |
+| Posterior at 1,000 points with 30 readings | 60,600 | 46,300 | 1.3 |
 | Particle filter | 8,840 | 6,740 | 1.3 |
 | Kalman filter, 100 steps | 28,400 | 23,800 | 1.2 |
 | Logistic regression | 12,500 | 10,500 | 1.2 |

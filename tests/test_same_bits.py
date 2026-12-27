@@ -12,15 +12,25 @@ import unittest
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 from functools import partial
+from operator import mul
 from typing import Any
 
 from uncertis.core._elementwise import _LONGEST, Elementwise
-from uncertis.core.validation import coerce_finite_sample
+from uncertis.core.validation import coerce_finite_sample, require_finite_real
+from uncertis.engineering.reliability.population_posterior import (
+    GaussianProcessPopulationPosterior,
+)
 from uncertis.numerics import admath
+from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.linalg import dense
 from uncertis.numerics.ode import fixed_step
 from uncertis.numerics.ode.fixed_step import UnresolvedEventError, integrate_to_event
 from uncertis.stats.distributions.constraints import RealIntervalConstraint
+from uncertis.uq.surrogates.gaussian_process import (
+    KERNELS,
+    fit_gaussian_process,
+    kernel_value,
+)
 
 Rows = tuple[tuple[float, ...], ...]
 
@@ -229,6 +239,57 @@ class Checks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "p must be finite"):
             RealIntervalConstraint().validate(math.nan, name="p")
 
+    def test_parameters_of_every_kind(self) -> None:
+        """The quick answer for plain numbers is that of the definition."""
+
+        class Own(float):
+            """A float of the user."""
+
+        def by_definition(law: RealIntervalConstraint, value: Any) -> float:
+            number = require_finite_real(value, name="p")
+            if not law._holds(number):
+                raise ValueError(f"p lies outside {law!r}")
+            return number
+
+        def answer(call: Callable[[], float]) -> str:
+            try:
+                found = call()
+            except (TypeError, ValueError, OverflowError) as error:
+                return f"{type(error).__name__}: {error}"
+            return f"{type(found).__name__} {found!r}"
+
+        ends = (None, -1.5, -0.0, 0.0, 2.0)
+        values = (
+            *(-2.0, -1.5, -0.0, 0.0, 5e-324, 1.0, 2.0, math.nextafter(2.0, 3.0), 1e308),
+            *(math.inf, -math.inf, math.nan, 1, True, "1", None, Fraction(1, 2)),
+            *(Own(0.5), 10**400),
+        )
+        checked = 0
+        for lower in ends:
+            for upper in ends:
+                if None not in (lower, upper) and lower >= upper:
+                    continue
+                for closed in (False, True):
+                    law = RealIntervalConstraint(
+                        lower, upper, lower_closed=closed, upper_closed=not closed
+                    )
+                    for value in values:
+                        expected = answer(partial(by_definition, law, value))
+                        for check in (law.validate, law.validate_parameter):
+                            self.assertEqual(
+                                answer(partial(check, value, name="p")), expected
+                            )
+                            checked += 1
+        self.assertGreater(checked, 1000)
+
+    def test_a_parameter_with_a_derivative_stays_one(self) -> None:
+        """It is checked by its value and returned as it is."""
+        law = RealIntervalConstraint(0.0, None, lower_closed=False)
+        inside, outside = Dual(1.5, (1.0,)), Dual(0.0, (1.0,))
+        self.assertIs(law.validate_parameter(inside, name="p"), inside)
+        with self.assertRaisesRegex(ValueError, "p lies outside"):
+            law.validate_parameter(outside, name="p")
+
 
 class Formulas(unittest.TestCase):
     """Formulas written out for a length against the loop."""
@@ -261,6 +322,47 @@ class Formulas(unittest.TestCase):
         line = Elementwise("y + h * k", vectors=("y", "k"), scalars=("h",))
         found = line.of(2)(Fraction(1, 3), [1, 2], [3, Fraction(1, 2)])
         self.assertEqual(found, [2, Fraction(13, 6)])
+
+
+class Covariances(unittest.TestCase):
+    """The covariance of two points, and of one point with many."""
+
+    def test_points_of_another_length(self) -> None:
+        """The error names the arguments."""
+        good, short = (0.1, 0.2), (0.3,)
+        for left, right, scales in (
+            (good, short, good),
+            (short, good, good),
+            (good, good, short),
+        ):
+            with self.assertRaisesRegex(ValueError, "must have the same length"):
+                kernel_value("matern32", left, right, scales, 1.0)
+
+    def test_a_population_follows_the_definition(self) -> None:
+        """Rows, means and variances, before and after a reading is added."""
+        stream = random.Random(6)
+        for kernel in KERNELS:
+            points = [(stream.gauss(0, 1), stream.gauss(0, 1)) for _ in range(6)]
+            process = fit_gaussian_process(
+                points,
+                [math.sin(a) + b for a, b in points],
+                kernel=kernel,
+                optimize=False,
+                initial_log_parameters=(0.0, 0.0, 0.0),
+            )
+            places = [(stream.gauss(0, 1), stream.gauss(0, 1)) for _ in range(9)]
+            found = GaussianProcessPopulationPosterior(process, places)
+            for reading in ((0.3, -0.4), (1.1, 0.2)):
+                found.add_training(reading, 0.7)
+            for x, row in zip(places, found.v, strict=True):
+                expected: list[float] = []
+                for line, known in zip(found.lower, found.training, strict=True):
+                    size = len(expected)
+                    past = math.fsum(map(mul, line, expected))
+                    expected.append((found.covariance(x, known) - past) / line[size])
+                self.assertEqual(row[:6], expected[:6])
+                for a, b in zip(row, expected, strict=True):
+                    self.assertAlmostEqual(a, b, delta=1e-13)
 
 
 class DipInsideAStep(unittest.TestCase):
