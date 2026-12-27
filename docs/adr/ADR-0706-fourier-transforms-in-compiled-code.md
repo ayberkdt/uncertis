@@ -24,7 +24,9 @@ each other.
 2. **The same operations.** Python multiplies complex numbers by the formula of the textbook,
    counts a float as a complex number with the imaginary part 0.0, and starts `sum` with the
    integer 0. The loop does the same. Even the products with the factor one are done where
-   Python does them, because they can change the sign of a zero.
+   Python does them, because they can change the sign of a zero. From Python 3.14 on a float has
+   no imaginary part, and `sum` keeps the errors of complex numbers; compiled for these versions
+   the loop does that.
 3. **The direct sum** uses the rule for sums that are rounded once [EQ-LINALG-EXACT-001].
 4. **Whole plans.** `TransformPlan.fft` and `ifft`, `RealTransformPlan.rfft` and `irfft` ask the
    loop with the numbers of the user. Checks of the numbers, the transform and the division
@@ -33,9 +35,9 @@ each other.
 5. **The choice of the algorithm does not change.** The model of the work (ADR-0511) was
    calibrated for Python. In compiled code other choices would be faster for some lengths, but
    then the result would depend on whether the kernels are there.
-6. **Complex arithmetic is tested when the module is loaded**, with signs of zeros. Python 3.14
-   changes products and quotients of complex numbers and floats, and sums of complex numbers.
-   Then this loop is not used until it has been adapted.
+6. **Complex arithmetic is tested when the module is loaded**, with signs of zeros and with a sum
+   in which a large part cancels. If a later version of Python changes something again, this loop
+   is not used until it has been adapted.
 7. **Convolutions in Python.** The search for a good length is remembered, and a sequence of
    plain floats is recognized at once.
 
@@ -56,6 +58,8 @@ Microseconds on the machine of ADR-0701, Python 3.13. The last column is the opt
 - The loop is faster than the backend `numpy` here because the numbers do not have to become
   an array and a list again. For arrays that exist already, NumPy itself is the better choice.
 - Without kernels a convolution of this size takes 5,054 instead of 7,061.
+- For lengths with a prime factor of 7 or more the last digits in Python 3.14 are not those of
+  Python 3.13, with and without the loop, because Python itself adds in another way.
 - 1,571 comparisons of single transforms in `tests/test_kernel_transforms.py`: every length up to
   40 and larger ones, all algorithms, both directions, three conventions, zeros with signs,
   very large and very small numbers.

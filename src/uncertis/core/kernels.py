@@ -306,8 +306,9 @@ def _same_products(module: Any) -> bool:
 def _same_complex(module: Any) -> bool:
     """Return whether operations on complex numbers agree with those of Python.
 
-    Python 3.14 changes the product and the quotient of a complex number and a float,
-    and the sum of complex numbers. The signs of zeros count.
+    Python 3.14 changed the product and the quotient of a complex number and a float,
+    and the sum of complex numbers. The signs of zeros count. In the last sum a large
+    part cancels, so that it tells whether the errors are kept.
 
     References:
         [REF-PYTHON-MATH]. No mathematical equation is evaluated.
@@ -317,7 +318,7 @@ def _same_complex(module: Any) -> bool:
     for z in values:
         for w in (*values, complex(1.1, 1.0)):
             for x in (0.3, 7.0):
-                total: Any = sum([z, w, z])
+                total: Any = sum([z, w, -z])
                 expected = (z + w, z - w, z * w, x * z, z / x, total)
                 found = module.complex_operations(z, w, x)
                 if any(

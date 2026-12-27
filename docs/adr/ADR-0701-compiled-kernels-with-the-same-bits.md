@@ -117,5 +117,6 @@ is the library before ADR-0699.
 - The mathematical functions agree with those of Python because both call the same library of
   the system. This is tested with samples and not proven. A Python that was built with its own
   mathematical library loses these kernels, not its results.
-- Tested with GCC 13 and Clang 18 on x86-64 Linux. Other systems compile the same C11, but
-  nobody has tried them yet.
+- Tested with GCC 13 and Clang 18 on x86-64 Linux, and with Python 3.11 to 3.14 and the fourth
+  beta of 3.15. Other systems compile the same C11, but nobody has tried them yet. A Python without
+  the global lock switches the lock on when it loads the module.

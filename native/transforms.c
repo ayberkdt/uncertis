@@ -30,6 +30,12 @@ static inline Complex conjugate(Complex a)
     return (Complex){a.re, -a.im};
 }
 
+/* The built-in sum of complex numbers, term by term. It starts with the integer 0. */
+typedef struct {
+    Complex total, rest;
+} Sum;
+
+#if PY_VERSION_HEX < 0x030E0000
 /* A float in front of a complex number counts as one with the imaginary part 0.0. */
 static inline Complex scaled(double a, Complex b)
 {
@@ -41,6 +47,55 @@ static inline Complex divided(Complex a, double b)
 {
     return (Complex){(a.re + a.im * 0.0) / b, (a.im - a.re * 0.0) / b};
 }
+
+static inline Sum first_term(Complex first)
+{
+    return (Sum){{0.0 + first.re, 0.0 + first.im}, {0.0, 0.0}};
+}
+
+static inline void next_term(Sum *sum, Complex next)
+{
+    sum->total = plus(sum->total, next);
+}
+
+static inline Complex end_of(const Sum *sum)
+{
+    return sum->total;
+}
+#else
+/* From Python 3.14 on a float has no imaginary part, and the sum keeps the errors. */
+static inline Complex scaled(double a, Complex b)
+{
+    return (Complex){a * b.re, a * b.im};
+}
+
+static inline Complex divided(Complex a, double b)
+{
+    return (Complex){a.re / b, a.im / b};
+}
+
+static inline Sum first_term(Complex first)
+{
+    return (Sum){{0.0 + first.re, first.im}, {0.0, 0.0}};
+}
+
+static inline void next_term(Sum *sum, Complex next)
+{
+    double error;
+    TWO_SUM(sum->total.re, next.re, error);
+    sum->rest.re += error;
+    TWO_SUM(sum->total.im, next.im, error);
+    sum->rest.im += error;
+}
+
+/* A correction of 0.0 is not added, because -0.0 would become 0.0. */
+static inline Complex end_of(const Sum *sum)
+{
+    const Complex a = sum->total, b = sum->rest;
+    return (Complex){b.re != 0.0 && b.re - b.re == 0.0 ? a.re + b.re : a.re,
+                     b.im != 0.0 && b.im - b.im == 0.0 ? a.im + b.im : a.im};
+}
+#endif
 
 /* One stage of a transform whose length is a product of small numbers */
 typedef struct {
@@ -127,27 +182,30 @@ static inline void butterfly_four(Complex *x, Py_ssize_t span, Complex b, Comple
     x[3 * span] = minus(even_diff, odd_diff);
 }
 
-/* The butterfly of an odd radix in its symmetric form. The sums start with the integer 0 in
- * Python and with 0.0 here, which turns -0.0 into 0.0 in both. */
+/* The butterfly of an odd radix in its symmetric form. */
 static void butterfly_odd(Complex *x, const Stage *stage, const Complex *t, Complex *room)
 {
     const Py_ssize_t radix = stage->radix, span = stage->span, half = radix / 2;
-    Complex *sum = room, *diff = room + half, total = {0.0, 0.0};
+    Complex *sum = room, *diff = room + half;
     for (Py_ssize_t j = 1; j <= half; j++) {
         sum[j - 1] = plus(t[j], t[radix - j]);
         diff[j - 1] = minus(t[j], t[radix - j]);
-        total = plus(total, sum[j - 1]);
     }
-    x[0] = plus(t[0], total);
+    Sum all = first_term(sum[0]);
+    for (Py_ssize_t j = 1; j < half; j++)
+        next_term(&all, sum[j]);
+    x[0] = plus(t[0], end_of(&all));
     for (Py_ssize_t q = 1; q <= half; q++) {
-        Complex even = {0.0, 0.0}, odd = {0.0, 0.0};
-        for (Py_ssize_t j = 0, at = q; j < half; j++) {
-            const Complex root = stage->root[at];
-            even = plus(even, scaled(root.re, sum[j]));
-            odd = plus(odd, times((Complex){0.0, root.im}, diff[j]));
+        Complex root = stage->root[q];
+        Sum cosines = first_term(scaled(root.re, sum[0]));
+        Sum sines = first_term(times((Complex){0.0, root.im}, diff[0]));
+        for (Py_ssize_t j = 1, at = q; j < half; j++) {
             at = at + q < radix ? at + q : at + q - radix;
+            root = stage->root[at];
+            next_term(&cosines, scaled(root.re, sum[j]));
+            next_term(&sines, times((Complex){0.0, root.im}, diff[j]));
         }
-        even = plus(t[0], even);
+        const Complex even = plus(t[0], end_of(&cosines)), odd = end_of(&sines);
         x[q * span] = plus(even, odd);
         x[(radix - q) * span] = minus(even, odd);
     }
@@ -647,7 +705,7 @@ static PyType_Spec transform_spec = {
 };
 
 /* complex_operations(z, w, x): what this file takes for the operations of Python: z + w,
- * z - w, z * w, x * z, z / x and sum([z, w, z]), for the test when the module is loaded */
+ * z - w, z * w, x * z, z / x and sum([z, w, -z]), for the test when the module is loaded */
 static PyObject *complex_operations(PyObject *module, PyObject *args)
 {
     Py_complex a, b;
@@ -655,20 +713,19 @@ static PyObject *complex_operations(PyObject *module, PyObject *args)
     (void)module;
     if (!PyArg_ParseTuple(args, "DDd", &a, &b, &x))
         return NULL;
-    const Complex z = {a.real, a.imag}, w = {b.real, b.imag}, zero = {0.0, 0.0};
-    const Complex found[6] = {plus(z, w),
-                              minus(z, w),
-                              times(z, w),
-                              scaled(x, z),
-                              divided(z, x),
-                              plus(plus(plus(zero, z), w), z)};
+    const Complex z = {a.real, a.imag}, w = {b.real, b.imag};
+    Sum sum = first_term(z);
+    next_term(&sum, w);
+    next_term(&sum, (Complex){-z.re, -z.im});
+    const Complex found[6] = {plus(z, w),   minus(z, w),   times(z, w),
+                              scaled(x, z), divided(z, x), end_of(&sum)};
     return store(&found[0].re, 6, 1, 0);
 }
 
 static PyMethodDef transform_functions[] = {
     {"complex_operations", complex_operations, METH_VARARGS,
      "complex_operations(z, w, x)\n--\n\nReturn z + w, z - w, z * w, x * z, z / x and "
-     "sum([z, w, z])."},
+     "sum([z, w, -z])."},
     {NULL},
 };
 
