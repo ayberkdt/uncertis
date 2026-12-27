@@ -24613,30 +24613,11 @@
     "EQ-NUM-FFT-006": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.transforms.planning.RealTransformPlan.irfft",
-            "via": "numerics.transforms.planning._divisor"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-NUM-FFT-001",
         "register": [
           "Source"
         ],
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.transforms.planning.RealTransformPlan.irfft",
-            "via": "numerics.transforms.planning._finish_real"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-NUM-FFT-007",
-        "relation": "uses_result"
+        "relation": "registry_reference"
       }
     ],
     "EQ-NUM-FFT-007": [

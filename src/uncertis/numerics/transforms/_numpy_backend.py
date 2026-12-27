@@ -54,6 +54,16 @@ class NumpyComplexKernel:
 
     __slots__ = ("_numpy", "length")
 
+    @_equation("EQ-NUM-FFT-001")
+    def loop(self) -> None:
+        """Return ``None``: NumPy brings its own compiled code.
+
+        References:
+            [EQ-NUM-FFT-001]. No equation is evaluated.
+
+        """
+        return None
+
     @_source("REF-NUMPY-FFT", where=None, relation="background")
     def __init__(self, length: int) -> None:
         """Import NumPy and store the length.
@@ -123,6 +133,16 @@ class NumpyRealKernel:
     """
 
     __slots__ = ("_numpy", "length")
+
+    @_equation("EQ-NUM-FFT-001")
+    def loop(self) -> None:
+        """Return ``None``: NumPy brings its own compiled code.
+
+        References:
+            [EQ-NUM-FFT-001]. No equation is evaluated.
+
+        """
+        return None
 
     @_source("REF-NUMPY-FFT", where=None, relation="background")
     def __init__(self, length: int) -> None:

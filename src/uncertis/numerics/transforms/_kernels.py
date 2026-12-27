@@ -24,8 +24,9 @@ Kernels:
   transform of the same length; it saves nothing and exists so that odd
   lengths are supported.
 
-A kernel holds its tables (permutation, roots of unity, chirp) and nothing
-else; it is immutable after construction and may be shared between threads.
+A kernel holds its tables (permutation, roots of unity, chirp) and, if there are
+compiled kernels, a compiled loop over them that returns the same bits (ADR-0706).
+It is immutable after construction and may be shared between threads.
 
 References:
     [REF-COOLEY-TUKEY-1965], [REF-SINGLETON-1969], [REF-BLUESTEIN-1970],
@@ -36,15 +37,17 @@ References:
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import chain
 from operator import mul
-from typing import Protocol
+from typing import Any, Protocol, TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled_module, confirm
 from uncertis.numerics.transforms._roots import unit_root, unit_roots
 
+R = TypeVar("R")
 _MINUS_I = complex(0.0, -1.0)
 _ROW_TABLE_LIMIT = 128
 
@@ -58,6 +61,16 @@ class ComplexKernel(Protocol):
     """
 
     length: int
+
+    @_equation("EQ-NUM-FFT-001")
+    def loop(self) -> Any | None:
+        """Return the compiled transform, or ``None`` if there is none.
+
+        References:
+            [EQ-NUM-FFT-001]. No equation is evaluated.
+
+        """
+        ...
 
     @_equation("EQ-NUM-FFT-001")
     def run(self, data: list[complex]) -> list[complex]:
@@ -98,6 +111,16 @@ class RealKernel(Protocol):
     """
 
     length: int
+
+    @_equation("EQ-NUM-FFT-006")
+    def loop(self) -> Any | None:
+        """Return the compiled transform, or ``None`` if there is none.
+
+        References:
+            [EQ-NUM-FFT-006]. No equation is evaluated.
+
+        """
+        ...
 
     @_equation("EQ-NUM-FFT-006")
     def forward(self, data: list[float]) -> list[complex]:
@@ -145,10 +168,75 @@ class RealKernel(Protocol):
         ...
 
 
+# ------------------------------------------------------------ compiled loops
+
+
+class _Looped:
+    """A kernel that has a compiled loop where there are compiled kernels.
+
+    The loop is made at the first call. Copies and pickles do not carry it along; they
+    make their own.
+
+    References:
+        [EQ-NUM-FFT-001].
+
+    """
+
+    __slots__ = ("_loop",)
+
+    _loop: Any
+
+    @_equation("EQ-NUM-FFT-001")
+    def loop(self) -> Any | None:
+        """Return the compiled transform, or ``None`` without compiled kernels.
+
+        References:
+            [EQ-NUM-FFT-001]. No equation is evaluated.
+
+        """
+        found = getattr(self, "_loop", None)
+        if found is None:
+            module = compiled_module("transform")
+            found = False if module is None else self._compiled(module)
+            self._loop = found
+        return found or None
+
+    @_equation("EQ-NUM-FFT-001")
+    def _compiled(self, module: Any) -> Any:
+        """Return the compiled transform with the tables of this kernel.
+
+        References:
+            [EQ-NUM-FFT-001]. No equation is evaluated.
+
+        """
+        raise NotImplementedError
+
+    @_equation("EQ-NUM-FFT-001")
+    def _by(self, name: str, function: Callable[[Any], R], data: Any) -> R:
+        """Return the result of a method of the loop, or of the Python function.
+
+        Args:
+            name: Name of the method.
+            function: The Python function; it runs if there is no loop, or if the loop
+                steps aside.
+            data: The argument of both.
+
+        References:
+            [EQ-NUM-FFT-001].
+
+        """
+        loop = self.loop()
+        found = None if loop is None else getattr(loop, name)(data)
+        if found is None:
+            return function(data)
+        checked: R = confirm("transform", found, function, data)
+        return checked
+
+
 # ------------------------------------------------------------- reference
 
 
-class DirectKernel:
+class DirectKernel(_Looped):
     """The defining sum with ``math.fsum`` summation [EQ-NUM-FFT-008].
 
     Each coefficient costs ``N`` table lookups with an exactly reduced
@@ -194,6 +282,19 @@ class DirectKernel:
         return 2 * self.length
 
     @_equation("EQ-NUM-FFT-001")
+    def _compiled(self, module: Any) -> Any:
+        """Return the compiled transform with the tables of this kernel.
+
+        References:
+            [EQ-NUM-FFT-001]. No equation is evaluated.
+
+        """
+        roots = [
+            complex(c, -s) for c, s in zip(self._cosines, self._sines, strict=True)
+        ]
+        return module.Transform("direct", self.length, roots)
+
+    @_equation("EQ-NUM-FFT-001")
     @_equation("EQ-NUM-FFT-008")
     def run(self, data: list[complex]) -> list[complex]:
         """Return the forward sums of ``data``.
@@ -210,6 +311,16 @@ class DirectKernel:
 
         References:
             [EQ-NUM-FFT-001], [EQ-NUM-FFT-008].
+
+        """
+        return self._by("run", self._sums, data)
+
+    @_equation("EQ-NUM-FFT-008")
+    def _sums(self, data: list[complex]) -> list[complex]:
+        """Return the sums of :meth:`run`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-008].
 
         """
         n = self.length
@@ -470,7 +581,7 @@ class _Stage:
         return (self.radix - 1) * self.span + len(self.roots) + rows
 
 
-class MixedRadixKernel:
+class MixedRadixKernel(_Looped):
     """Iterative decimation-in-time transform for ``N = p_1 p_2 ... p_t``.
 
     The input is first placed in digit-reversed order, so that stage ``s``
@@ -540,6 +651,20 @@ class MixedRadixKernel:
         """
         return self.length + sum(stage.entries() for stage in self._stages)
 
+    @_equation("EQ-NUM-FFT-003")
+    def _compiled(self, module: Any) -> Any:
+        """Return the compiled transform with the tables of this kernel.
+
+        References:
+            [EQ-NUM-FFT-003]. No equation is evaluated.
+
+        """
+        stages = [
+            (stage.radix, [w for row in stage.twiddles for w in row], stage.roots)
+            for stage in self._stages
+        ]
+        return module.Transform("mixed", self.length, stages=stages, order=self._order)
+
     @_equation("EQ-NUM-FFT-001")
     @_equation("EQ-NUM-FFT-003")
     def run(self, data: list[complex]) -> list[complex]:
@@ -556,6 +681,16 @@ class MixedRadixKernel:
 
         References:
             [EQ-NUM-FFT-001], [EQ-NUM-FFT-003].
+
+        """
+        return self._by("run", self._sums, data)
+
+    @_equation("EQ-NUM-FFT-003")
+    def _sums(self, data: list[complex]) -> list[complex]:
+        """Return the sums of :meth:`run`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-003].
 
         """
         n = self.length
@@ -595,7 +730,7 @@ class MixedRadixKernel:
 # -------------------------------------------------------------- Bluestein
 
 
-class BluesteinKernel:
+class BluesteinKernel(_Looped):
     """A transform of any length as one cyclic convolution [EQ-NUM-FFT-005].
 
     With the chirp ``c_n = exp(-pi i n^2 / N)`` the identity
@@ -659,6 +794,21 @@ class BluesteinKernel:
         """
         return self.length + self.convolution_length + self._inner.table_entries()
 
+    @_equation("EQ-NUM-FFT-005")
+    def _compiled(self, module: Any) -> Any:
+        """Return the compiled transform with the tables of this kernel.
+
+        References:
+            [EQ-NUM-FFT-005]. No equation is evaluated.
+
+        """
+        inner = self._inner.loop()
+        if inner is None:
+            return False
+        return module.Transform(
+            "chirp", self.length, self._chirp, self._kernel, inner=inner
+        )
+
     @_equation("EQ-NUM-FFT-001")
     @_equation("EQ-NUM-FFT-005")
     def run(self, data: list[complex]) -> list[complex]:
@@ -677,6 +827,16 @@ class BluesteinKernel:
             [EQ-NUM-FFT-001], [EQ-NUM-FFT-005].
 
         """
+        return self._by("run", self._sums, data)
+
+    @_equation("EQ-NUM-FFT-005")
+    def _sums(self, data: list[complex]) -> list[complex]:
+        """Return the sums of :meth:`run`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-005].
+
+        """
         n, size = self.length, self.convolution_length
         chirp, inner = self._chirp, self._inner
         padded = [x * c for x, c in zip(data, chirp, strict=True)] + [0j] * (size - n)
@@ -690,7 +850,7 @@ class BluesteinKernel:
 # ------------------------------------------------------------ real input
 
 
-class RealEvenKernel:
+class RealEvenKernel(_Looped):
     """A real signal of even length ``N`` by a complex transform of ``N / 2``.
 
     The samples are packed as ``z_n = x_(2n) + i x_(2n+1)``. With ``Z`` the
@@ -762,6 +922,31 @@ class RealEvenKernel:
             [EQ-NUM-FFT-006].
 
         """
+        return self._by("forward", self._bins, data)
+
+    @_equation("EQ-NUM-FFT-006")
+    def _compiled(self, module: Any) -> Any:
+        """Return the compiled transform with the tables of this kernel.
+
+        References:
+            [EQ-NUM-FFT-006]. No equation is evaluated.
+
+        """
+        inner = self._inner.loop()
+        if inner is None:
+            return False
+        return module.Transform(
+            "real_even", self.length, self._post, self._pre, inner=inner
+        )
+
+    @_equation("EQ-NUM-FFT-006")
+    def _bins(self, data: list[float]) -> list[complex]:
+        """Return the bins of :meth:`forward`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-006].
+
+        """
         packed = list(map(complex, data[0::2], data[1::2]))
         spectrum = self._inner.run(packed)
         mirrored = [spectrum[0]] + spectrum[:0:-1]
@@ -797,6 +982,16 @@ class RealEvenKernel:
             [EQ-NUM-FFT-006].
 
         """
+        return self._by("inverse_sum", self._signal, spectrum)
+
+    @_equation("EQ-NUM-FFT-006")
+    def _signal(self, spectrum: list[complex]) -> list[float]:
+        """Return the signal of :meth:`inverse_sum`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-006].
+
+        """
         half = self.length // 2
         conjugated = [value.conjugate() for value in spectrum[:half]]
         mirrored = spectrum[half:0:-1]
@@ -811,7 +1006,7 @@ class RealEvenKernel:
         return out
 
 
-class RealFullKernel:
+class RealFullKernel(_Looped):
     """A real signal of odd length by the complex transform of that length.
 
     No arithmetic is saved: the full complex transform is computed and the
@@ -875,6 +1070,29 @@ class RealFullKernel:
             [EQ-NUM-FFT-006].
 
         """
+        return self._by("forward", self._bins, data)
+
+    @_equation("EQ-NUM-FFT-006")
+    def _compiled(self, module: Any) -> Any:
+        """Return the compiled transform with the tables of this kernel.
+
+        References:
+            [EQ-NUM-FFT-006]. No equation is evaluated.
+
+        """
+        inner = self._inner.loop()
+        if inner is None:
+            return False
+        return module.Transform("real_full", self.length, inner=inner)
+
+    @_equation("EQ-NUM-FFT-006")
+    def _bins(self, data: list[float]) -> list[complex]:
+        """Return the bins of :meth:`forward`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-006].
+
+        """
         out = self._inner.run(list(map(complex, data)))[: self.length // 2 + 1]
         out[0] = complex(out[0].real, 0.0)
         return out
@@ -895,6 +1113,16 @@ class RealFullKernel:
 
         Equation:
             [EQ-NUM-FFT-006].
+
+        References:
+            [EQ-NUM-FFT-006].
+
+        """
+        return self._by("inverse_sum", self._signal, spectrum)
+
+    @_equation("EQ-NUM-FFT-006")
+    def _signal(self, spectrum: list[complex]) -> list[float]:
+        """Return the signal of :meth:`inverse_sum`, formed in Python.
 
         References:
             [EQ-NUM-FFT-006].

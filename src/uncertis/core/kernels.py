@@ -3,8 +3,8 @@
 Uncertis is written in Python and needs nothing else. An installation can add one
 compiled module (``uncertis.core._compiled``, sources in ``native/``) that performs
 the inner loops of the linear algebra, of recorded programs, of Taylor series, of
-interval arithmetic and of Gaussian processes. Nothing has to be called differently:
-a function with a kernel asks the kernel first.
+interval arithmetic, of Gaussian processes and of Fourier transforms. Nothing has to be
+called differently: a function with a kernel asks the kernel first.
 
 The Python function stays the definition. A kernel returns exactly what the function
 would return, bit for bit, or it steps aside and the function runs with the same
@@ -64,6 +64,7 @@ __all__ = [
 ]
 
 F = TypeVar("F", bound=Callable[..., Any])
+T = TypeVar("T")
 
 #: Environment variable with the mode at the start.
 VARIABLE: Final = "UNCERTIS_KERNELS"
@@ -152,6 +153,8 @@ class _Layer:
             self.excluded |= {"series"}
         if not _same_products(module):
             self.excluded |= _WITH_PRODUCTS
+        if not _same_complex(module):
+            self.excluded |= {"transform"}
         if any(module.square(0.173 * k) != (0.173 * k) ** 2 for k in range(40)):
             self.excluded |= _WITH_SQUARES
         self.module = module
@@ -267,6 +270,32 @@ def _same_products(module: Any) -> bool:
     return True
 
 
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _same_complex(module: Any) -> bool:
+    """Return whether operations on complex numbers agree with those of Python.
+
+    Python 3.14 changes the product and the quotient of a complex number and a float,
+    and the sum of complex numbers. The signs of zeros count.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    values = [complex(-0.0, 0.7), complex(0.1, -0.0), 0j, complex(-1.0 / 3.0, 1e16)]
+    for z in values:
+        for w in (*values, complex(1.1, 1.0)):
+            for x in (0.3, 7.0):
+                total: Any = sum([z, w, z])
+                expected = (z + w, z - w, z * w, x * z, z / x, total)
+                found = module.complex_operations(z, w, x)
+                if any(
+                    (a.real.hex(), a.imag.hex()) != (b.real.hex(), b.imag.hex())
+                    for a, b in zip(found, expected, strict=True)
+                ):
+                    return False
+    return True
+
+
 _layer: Final = _Layer()
 
 
@@ -306,13 +335,36 @@ def compiled_module(part: str) -> Any | None:
     """Return the compiled module if one of its parts is used on this machine.
 
     Args:
-        part: ``"program"``, ``"series"``, ``"intervals"`` or ``"boxes"``.
+        part: ``"program"``, ``"series"``, ``"intervals"``, ``"boxes"`` or
+            ``"transform"``.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
 
     """
     return None if part in _layer.excluded else _layer.module
+
+
+@_equation("EQ-LINALG-EXACT-001")
+def confirm(name: str, found: T, function: Callable[..., T], *arguments: Any) -> T:
+    """Return the result of a compiled loop; in the checked mode, compare it first.
+
+    Args:
+        name: Name for the message.
+        found: The result.
+        function: The Python function that defines it.
+        arguments: Arguments of the function.
+
+    Raises:
+        KernelMismatchError: If the mode is ``"check"`` and the function returns other
+            bits.
+
+    References:
+        [EQ-LINALG-EXACT-001]. No equation is evaluated.
+
+    """
+    checked: T = _layer.module.confirm(name, found, function, *arguments)
+    return checked
 
 
 @_source("REF-PYTHON-MATH", where=None, relation="background")
@@ -342,8 +394,9 @@ class KernelReport:
         excluded: Kernels and mathematical functions that differ on this machine from
             Python and are therefore not used.
         calls: For every function with a kernel, for recorded programs (``"program"``,
-            on intervals ``"boxes"``) and for Taylor series (``"series"``): how many
-            calls the kernel answered and how many it passed on.
+            on intervals ``"boxes"``), for Taylor series (``"series"``) and for Fourier
+            transforms (``"transform"``): how many calls the kernel answered and how
+            many it passed on.
 
     References:
         [EQ-LINALG-EXACT-001].

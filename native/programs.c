@@ -223,7 +223,7 @@ typedef struct {
     PyObject *constants, *called, *reference;
 } Program;
 
-unsigned long long answered[3], passed_on[3];
+unsigned long long answered[LOOPS], passed_on[LOOPS];
 
 static PyObject *run_program(Program *self, PyObject *const *args, size_t flags, PyObject *names)
 {
@@ -733,14 +733,16 @@ static PyObject *sum_reversed(PyObject *module, PyObject *args)
     return result;
 }
 
-/* program_calls(): how many evaluations and expansions were answered and passed on */
+/* program_calls(): how many calls of programs, series and transforms were answered and
+ * passed on */
 static PyObject *program_calls(PyObject *module, PyObject *unused)
 {
     (void)module;
     (void)unused;
-    return Py_BuildValue("{s(KK)s(KK)s(KK)}", "program", answered[PROGRAM],
+    return Py_BuildValue("{s(KK)s(KK)s(KK)s(KK)}", "program", answered[PROGRAM],
                          passed_on[PROGRAM], "series", answered[SERIES], passed_on[SERIES],
-                         "boxes", answered[BOXES], passed_on[BOXES]);
+                         "boxes", answered[BOXES], passed_on[BOXES], "transform",
+                         answered[TRANSFORM], passed_on[TRANSFORM]);
 }
 
 static PyMethodDef program_functions[] = {

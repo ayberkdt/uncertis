@@ -42,6 +42,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import chain
 from numbers import Real
 from operator import add, mul
@@ -125,6 +126,8 @@ def _samples(values: object, name: str) -> tuple[_Samples, bool]:
         raise TypeError(f"{name} must be a sequence of numbers") from None
     if not items:
         raise ValueError(f"{name} must be non-empty")
+    if set(map(type, items)) == {float} and all(map(math.isfinite, items)):
+        return items, True
     if all(isinstance(item, Real) for item in items):
         return [require_finite_real(item, name=name) for item in items], True
     return [require_finite_complex(item, name=name) for item in items], False
@@ -551,6 +554,7 @@ def _even_smooth_lengths(minimum: int, maximum: int) -> list[int]:
     return sorted(found)
 
 
+@lru_cache(maxsize=1024)
 @_equation("EQ-NUM-CONV-005")
 @_equation("EQ-NUM-FFT-009")
 def _transform_work(size: int, real: bool) -> float:
@@ -581,6 +585,7 @@ def _transform_work(size: int, real: bool) -> float:
     return extra + min(mixed, chirp)
 
 
+@lru_cache(maxsize=256)
 @_equation("EQ-NUM-CONV-002")
 @_equation("EQ-NUM-CONV-005")
 def _padded_length(minimum: int, real: bool) -> int:
@@ -928,6 +933,7 @@ def _block_work(long: int, short: int, size: int, real: bool) -> float:
     return transform + blocks * each
 
 
+@lru_cache(maxsize=256)
 @_equation("EQ-NUM-CONV-005")
 def _block_length(long: int, short: int, real: bool) -> int:
     """Return the transform length of a block convolution with the least work.

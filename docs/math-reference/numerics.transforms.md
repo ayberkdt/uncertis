@@ -456,7 +456,7 @@ Direct: `|fl(c_k) - c_k| <= 2 u sum_j |a_j| |b_(k-j)|` plus one subnormal spacin
 - Used by:
   - [EQ-MEAS-SIG-001](measurement.md#eq-meas-sig-001--discrete-fourier-transform-inverse-and-parseval) Discrete Fourier transform, inverse and Parseval (code `measurement.signal.signal.dft` via `numerics.transforms.fourier.fft`)
   - [EQ-NUM-CONV-002](numerics.transforms.md#eq-num-conv-002--circular-convolution-and-the-length-that-does-not-wrap) Circular convolution and the length that does not wrap (register Domain)
-  - [EQ-NUM-FFT-006](numerics.transforms.md#eq-num-fft-006--real-signal-of-even-length-through-a-transform-of-half-the-length) Real signal of even length through a transform of half the length (register Source; code `numerics.transforms.planning.RealTransformPlan.irfft` via `numerics.transforms.planning._divisor`)
+  - [EQ-NUM-FFT-006](numerics.transforms.md#eq-num-fft-006--real-signal-of-even-length-through-a-transform-of-half-the-length) Real signal of even length through a transform of half the length (register Source)
   - [EQ-NUM-FFT-007](numerics.transforms.md#eq-num-fft-007--power-of-two-scaling-and-representable-results) Power-of-two scaling and representable results (register formula)
 - See also:
   - [EQ-MEAS-SIG-001](measurement.md#eq-meas-sig-001--discrete-fourier-transform-inverse-and-parseval) Discrete Fourier transform, inverse and Parseval (register Meaning)
@@ -483,8 +483,7 @@ For real `x` of even length `N = 2 H`: `z_n = x_(2n) + i x_(2n+1)`, `Z = DFT_H(z
   `numerics.transforms._kernels.RealEvenKernel`.
 - Source: derived here from [EQ-NUM-FFT-001].
 - Builds on:
-  - [EQ-NUM-FFT-001](numerics.transforms.md#eq-num-fft-001--discrete-fourier-transform-of-any-length-and-its-scale-conventions) Discrete Fourier transform of any length and its scale conventions (register Source; code `numerics.transforms.planning.RealTransformPlan.irfft` via `numerics.transforms.planning._divisor`)
-  - [EQ-NUM-FFT-007](numerics.transforms.md#eq-num-fft-007--power-of-two-scaling-and-representable-results) Power-of-two scaling and representable results (code `numerics.transforms.planning.RealTransformPlan.irfft` via `numerics.transforms.planning._finish_real`)
+  - [EQ-NUM-FFT-001](numerics.transforms.md#eq-num-fft-001--discrete-fourier-transform-of-any-length-and-its-scale-conventions) Discrete Fourier transform of any length and its scale conventions (register Source)
 - Registry: [EQ-NUM-FFT-006](../equation-registry.md#eq-num-fft-006--real-signal-of-even-length-through-a-transform-of-half-the-length)
 
 ## `uncertis.numerics.transforms.planning`
@@ -519,7 +518,6 @@ With `m = max_n max(|Re x_n|, |Im x_n|) > 0` and `e` such that `m 2^(-e)` lies i
 - Used by:
   - [EQ-MEAS-SIG-001](measurement.md#eq-meas-sig-001--discrete-fourier-transform-inverse-and-parseval) Discrete Fourier transform, inverse and Parseval (code `measurement.signal.signal.dft` via `numerics.transforms.fourier.rfft`)
   - [EQ-NUM-CONV-004](numerics.transforms.md#eq-num-conv-004--accuracy-of-the-routes-and-scaling-by-powers-of-two) Accuracy of the routes and scaling by powers of two (register Source)
-  - [EQ-NUM-FFT-006](numerics.transforms.md#eq-num-fft-006--real-signal-of-even-length-through-a-transform-of-half-the-length) Real signal of even length through a transform of half the length (code `numerics.transforms.planning.RealTransformPlan.irfft` via `numerics.transforms.planning._finish_real`)
 - Registry: [EQ-NUM-FFT-007](../equation-registry.md#eq-num-fft-007--power-of-two-scaling-and-representable-results)
 
 ### EQ-NUM-FFT-009 — Work model, choice of kernel and bounded plan cache

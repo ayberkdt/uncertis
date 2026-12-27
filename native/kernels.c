@@ -10,6 +10,7 @@
 
 int add_programs(PyObject *module);
 int add_intervals(PyObject *module);
+int add_transforms(PyObject *module);
 
 #if defined(_MSC_VER)
 #define ONE_PER_THREAD __declspec(thread)
@@ -290,6 +291,24 @@ static PyObject *attempt(PyObject *module, PyObject *const *args, Py_ssize_t cou
     return found;
 }
 
+/* confirm(name, found, function, *args): the result of a loop, in the checked mode only if
+ * the function returns the same */
+static PyObject *confirm(PyObject *module, PyObject *const *args, Py_ssize_t count)
+{
+    (void)module;
+    if (count < 3) {
+        PyErr_SetString(PyExc_TypeError, "confirm needs a name, a result and a function");
+        return NULL;
+    }
+    if (kernel_mode() == CHECK) {
+        const char *name = PyUnicode_AsUTF8(args[0]);
+        if (name == NULL ||
+            !confirmed(name, args[2], args + 3, (size_t)(count - 3), NULL, args[1]))
+            return NULL;
+    }
+    return Py_NewRef(args[1]);
+}
+
 static PyObject *set_mode(PyObject *module, PyObject *value)
 {
     const long given = PyLong_AsLong(value);
@@ -428,6 +447,9 @@ static PyMethodDef functions_of_module[] = {
     {"attempt", (PyCFunction)(void (*)(void))attempt, METH_FASTCALL | METH_KEYWORDS,
      "attempt(name, *args, **kwargs)\n--\n\nReturn the result of a kernel, or "
      "NotImplemented."},
+    {"confirm", (PyCFunction)(void (*)(void))confirm, METH_FASTCALL,
+     "confirm(name, found, function, *args)\n--\n\nReturn found; in the checked mode, only "
+     "if the function returns the same."},
     {"kernel_names", kernel_names, METH_NOARGS,
      "kernel_names()\n--\n\nReturn the names of all kernels."},
     {"set_mode", set_mode, METH_O,
@@ -476,7 +498,7 @@ PyMODINIT_FUNC PyInit__compiled(void)
         PyModule_AddObjectRef(module, "wrappers", wrappers) < 0 ||
         PyModule_AddStringConstant(module, "COMPILER", COMPILER) < 0 ||
         PyModule_AddIntConstant(module, "LANES", LANES) < 0 || add_programs(module) < 0 ||
-        add_intervals(module) < 0) {
+        add_intervals(module) < 0 || add_transforms(module) < 0) {
         Py_DECREF(module);
         return NULL;
     }

@@ -62,9 +62,9 @@ enum mode kernel_mode(void);
 int confirmed(const char *name, PyObject *function, PyObject *const *args, size_t flags,
               PyObject *names, PyObject *found);
 
-/* Calls of all programs, series and programs on boxes: answered, passed on to Python */
-enum loop { PROGRAM, SERIES, BOXES };
-extern unsigned long long answered[3], passed_on[3];
+/* Calls of all objects of one type: answered, passed on to Python */
+enum loop { PROGRAM, SERIES, BOXES, TRANSFORM, LOOPS };
+extern unsigned long long answered[LOOPS], passed_on[LOOPS];
 
 /* 1 or 0 for two intervals with the same bits or not; -1 if they are something else */
 int same_intervals(PyObject *a, PyObject *b);

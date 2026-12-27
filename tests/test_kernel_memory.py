@@ -19,6 +19,7 @@ from test_kernels import ARGUMENTS, MODULE, bits, made, needs_kernels, wrong
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff import _straight, recurrences
 from uncertis.numerics.autodiff.graph import trace_program
+from uncertis.numerics.transforms import RealTransformPlan, plan_fft, plan_rfft
 from uncertis.numerics.verified import Interval, compiled_enclosure
 from uncertis.numerics.verified import compiled as boxes
 
@@ -113,6 +114,20 @@ def loops() -> Iterator[tuple[str, Call, Call]]:
             call = lambda run=run, a=pairs: run(a)  # noqa: E731
         make = lambda kind=kind, known=known: type(kind(**known)).__name__  # noqa: E731
         yield kind.__name__, make, call
+    for n, method in ((60, "mixed_radix"), (11, "bluestein"), (7, "direct")):
+        for plan in (plan_fft(n, method=method), plan_rfft(n, method=method)):
+            data = [0.1 * k for k in range(n)]
+            kernel: Any = plan._kernel
+            name = f"{type(kernel).__name__}/{method}"
+            make = lambda k=kernel: type(k._compiled(MODULE)).__name__  # noqa: E731
+            if isinstance(plan, RealTransformPlan):
+                call = lambda p=plan, d=data: p.rfft(d, norm="ortho")  # noqa: E731
+                yield name, make, call
+                bins = plan.rfft(data)
+                call = lambda p=plan, d=bins: p.irfft(d)  # noqa: E731
+            else:
+                call = lambda p=plan, d=data: p.fft(d)  # noqa: E731
+            yield name, make, call
 
 
 @needs_kernels
@@ -182,7 +197,9 @@ class MemoryRunsOut(unittest.TestCase):
                     places = self.places(what)
                     self.assertGreater(len(places), 0)
                     self.nothing_is_lost(what, places)
-        self.assertEqual(seen, {"Program", "Series", "Boxes"})
+        self.assertLess(
+            {"Program", "Series", "Boxes", "BluesteinKernel/bluestein"}, seen
+        )
 
 
 @needs_kernels

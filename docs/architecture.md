@@ -308,6 +308,9 @@ nobody selects it, and no result changes in any bit.
   the arguments first. It returns what the Python function would return, or it steps aside and
   the function runs. So the Python function stays the definition, raises all errors and can be
   read and changed.
+- Work that is repeated with the same tables gets a compiled object: recorded programs, Taylor
+  series, programs on boxes and Fourier transforms. The Python object makes it at the first call
+  and keeps its own code for everything that the compiled one passes on.
 - Inner products that are formed with `math.fsum` may be added in any order, because the sum is
   exact before it is rounded [EQ-LINALG-EXACT-001]. All other operations keep the order of the
   Python code.
