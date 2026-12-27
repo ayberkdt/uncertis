@@ -20862,6 +20862,120 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="event_loop_keeps_lists_of_the_user",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old=(
+            "        return f\"{self.names(vector)} = {value if self.size else "
+            "f'[*{value}]'}\"\n"
+        ),
+        new="        return f\"{self.names(vector)} = {value}\"\n",
+        tests=("test_ode_event_loop.FunctionsOfTheUser",),
+        origin="negative control of ADR-0708",
+        meaning="The slopes of a long state are one list that the user overwrites.",
+    ),
+    Mutant(
+        name="event_loop_forgets_a_changed_state",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old=(
+            "        vectors.copy(\"n\", \"new\"),  # the functions of the user may "
+            "have changed it\n"
+        ),
+        new="",
+        tests=("test_ode_event_loop.FunctionsOfTheUser",),
+        origin="negative control of ADR-0708",
+        meaning="A limit that the right-hand side puts on the state has no effect.",
+    ),
+    Mutant(
+        name="event_loop_looks_at_the_ends_only",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old="        f\"if {' <= '.join(reversed(values))}:\",\n",
+        new="        f\"if {values[-1]} <= {values[0]}:\",\n",
+        tests=("test_ode_event_loop.SameResults",),
+        origin="negative control of ADR-0708",
+        meaning="A dip between two falling ends is not looked at.",
+    ),
+    Mutant(
+        name="event_loop_refuses_large_states",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old="    if not all(map(math.isfinite, state)):\n",
+        new="    if state:\n",
+        tests=("test_ode_event_loop.Refusals",),
+        origin="negative control of ADR-0708",
+        meaning="Large components whose sum overflows count as infinite.",
+    ),
+    Mutant(
+        name="slopes_are_the_lists_of_the_user",
+        path="uncertis/numerics/ode/fixed_step.py",
+        old="    return tuple(slope)\n",
+        new="    return slope\n",
+        tests=("test_ode_event_loop.FunctionsOfTheUser",),
+        origin="negative control of ADR-0708",
+        meaning="All slopes of a step are the last one if the user returns one list.",
+    ),
+    Mutant(
+        name="slopes_of_heun_counted_once",
+        path="uncertis/numerics/ode/fixed_step.py",
+        old="_SLOPES = {\"euler\": 1, \"heun\": 2, \"rk4\": 4}\n",
+        new="_SLOPES = {\"euler\": 1, \"heun\": 1, \"rk4\": 4}\n",
+        tests=("test_ode_event_loop.SameResults",),
+        origin="negative control of ADR-0708",
+        meaning="The work of a run is reported too small.",
+    ),
+    Mutant(
+        name="population_with_the_first_factor",
+        path="uncertis/engineering/reliability/population_posterior.py",
+        old=(
+            "        if len(self._square) != size:  # the factor with zeros above its "
+            "diagonal\n"
+        ),
+        new="        if not self._square:\n",
+        tests=("test_same_bits.Covariances", "test_active_learning_extensions"),
+        origin="negative control of ADR-0699",
+        meaning="Predictions go on with the factor of the first reading.",
+    ),
+    Mutant(
+        name="parameters_may_be_infinite",
+        path="uncertis/stats/distributions/constraints.py",
+        old=(
+            "            and value - value == 0.0  # false for infinite and missing "
+            "numbers\n"
+        ),
+        new="            and value == value\n",
+        tests=("test_same_bits.Checks",),
+        origin="negative control of ADR-0699",
+        meaning="An infinite scale is accepted as finite.",
+    ),
+    Mutant(
+        name="copies_of_the_outer_list_only",
+        path="uncertis/core/_keeping.py",
+        old=(
+            "        found = found.copy() if plain else [kept(entry) for entry in "
+            "found]\n"
+        ),
+        new="        found = found.copy()\n",
+        tests=("test_results_are_copied.Kept",),
+        origin="negative control of ADR-0709",
+        meaning="The rows of a kept matrix still belong to the user.",
+    ),
+    Mutant(
+        name="blocks_that_share_one_result",
+        path="uncertis/core/parallel_executor.py",
+        old="    return kept(task(index, block_stream(root, index)))\n",
+        new="    return task(index, block_stream(root, index))\n",
+        tests=("test_results_are_copied.OneListForAllResults",),
+        origin="negative control of ADR-0709",
+        meaning="All blocks of a run have the result of the last one.",
+    ),
+    Mutant(
+        name="points_that_share_one_output",
+        path="uncertis/core/batch.py",
+        old="        return [kept(function(point)) for point in points]\n",
+        new="        return [function(point) for point in points]\n",
+        tests=("test_results_are_copied.OneListForAllResults",),
+        origin="negative control of ADR-0709",
+        meaning="All points of a batch have the output of the last one.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",
