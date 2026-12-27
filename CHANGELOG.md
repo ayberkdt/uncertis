@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, ADR-0699 to ADR-0704)
+### Changed (computing core, ADR-0699 to ADR-0705)
 
 The same results in less time. No result changed in any bit; 95 benchmark cases with digests
 show it on Python 3.11, 3.12 and 3.13. Targets were fixed before the code, and the ones that
@@ -34,6 +34,9 @@ were missed are named in `docs/research/computing-core/`.
   49 s of bookkeeping. `CheckpointStatus.journaled` is new (ADR-0703).
 - `stats.descriptive.ExactMoments` (experimental): sum, mean and variance with the same digits for
   every order and every division of the data (ADR-0704).
+- `core.check_arithmetic` and `core.require_arithmetic` (experimental): whether the processor rounds
+  as the proofs of the library assume. A compiled library can change that for a whole thread when
+  it is loaded. The functions of `numerics.verified` refuse to return a proof then (ADR-0705).
 
 ### Added (information, geometry and gaps of the core, ADR-0674 to ADR-0693, experimental)
 

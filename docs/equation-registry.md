@@ -15864,6 +15864,15 @@ Let `rd` be rounding to the nearest double, `u = 2^-53` and `S = sum_i rd(x_i y_
 - Code: `core.kernels.kernel_report`, `core.kernels.use_kernels`; the C code is in `native/exact.h` and `native/exact.c`.
 - Source: derived here (ADR-0701). With `g = m u / (1 - m u)` and `E = sum |e_j|`: `|c - sum e_j| <= g E`, `|c| <= (1 + g) E` and `a >= (1 - g) E`. The sum `s` is a double, so `|d| <= |c|`. The rest `S - r - d` is therefore at most `g E`, and `b - u |d ± b|` is larger because `b >= 4 (m + 8) u (1 - g)(1 - 2 u) E`. So `S - r` lies between `rd(d - b)` and `rd(d + b)`, and rounding is monotone. If `b` underflows, every `e_j` is so small that all their sums are exact. The splitting is Algorithm 3.1 of [REF-OGITA-RUMP-OISHI-2005], the test has the form studied in [REF-DINECHIN-ETAL-2013], and the exact sum is the one of [REF-SHEWCHUK-1997] (none of them consulted for this record).
 
+### EQ-NUM-ARITH-001 — What the proofs assume about floats
+
+With `h = 2^-53`, the operations `1 + h = 1`, `1 + 1.5 h = 1 + 2h`, their mirror images `-1 - h = -1` and `-1 - 1.5 h = -1 - 2h`, `(1 + 2h) + h = 1 + 4h`, `(1 + 2h)^2 = 1 + 4h` and `1 + (h + 2^-64) = 1 + 2h` hold in IEEE 754 arithmetic with 53 digits and rounding to nearest, ties to even. `2^-530 2^-530 > 0` holds with gradual underflow, and `2^-1060 / 2^-530 > 0` if operands below the normal range keep their value.
+
+- Domain: the thread in which the operations are done, at that moment.
+- Meaning: rounding up changes the first equation, rounding down and rounding to zero the second. The last sum differs if a sum is first rounded to 64 digits and then to 53. A result that holds here does not prove that every operation is right; it excludes the settings that a processor offers.
+- Code: `core.arithmetic.check_arithmetic`, `core.arithmetic.require_arithmetic`.
+- Source: derived here (ADR-0705) from the definition of the format and of rounding to nearest, see [REF-GOLDBERG-1991] (not consulted for this record). Every setting was tried on a processor.
+
 ### EQ-INF-COUNT-001 — Poisson maximum likelihood from counts
 
 `l(lambda) = sum_i (x_i log lambda - lambda - log x_i!)`,

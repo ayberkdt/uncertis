@@ -1,6 +1,7 @@
 {
  "modules": {
   "uncertis.core": {
+   "ArithmeticReport": {"kind": "class", "signature": "(violations)", "stability": "stable"},
    "AskTellSession": {"kind": "class", "signature": "(procedure)", "stability": "stable"},
    "BASE_DIMENSIONS": {"kind": "constant", "stability": "stable", "type": "tuple"},
    "BLOCK_RNG_RULE": {"kind": "constant", "stability": "experimental", "type": "str"},
@@ -38,6 +39,8 @@
    "HazardFunction": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "stable"},
    "INFEASIBLE_CERTIFIED": {"kind": "constant", "stability": "experimental", "type": "str"},
    "INVALID_STRUCTURE": {"kind": "constant", "stability": "experimental", "type": "str"},
+   "KernelMismatchError": {"kind": "class", "signature": "unavailable", "stability": "stable"},
+   "KernelReport": {"kind": "class", "signature": "(state, reason, compiler, lanes, excluded, calls)", "stability": "stable"},
    "LogProbabilityDensity": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "stable"},
    "LogProbabilityMassFunction": {"kind": "class", "signature": "(*args, **kwargs)", "stability": "stable"},
    "MAX_ITERATIONS": {"kind": "constant", "stability": "experimental", "type": "str"},
@@ -95,6 +98,7 @@
    "UNIT_REGISTRY": {"kind": "constant", "stability": "stable", "type": "dict"},
    "UNSUPPORTED": {"kind": "constant", "stability": "experimental", "type": "str"},
    "Unit": {"kind": "class", "signature": "(symbol, dimension, kind, scale=1.0, offset=0.0, name='')", "stability": "stable"},
+   "UnsoundArithmeticError": {"kind": "class", "signature": "unavailable", "stability": "stable"},
    "WEAKEST_SCALE": {"kind": "constant", "stability": "stable", "type": "dict"},
    "amplitude_level_db": {"kind": "function", "signature": "(ratio)", "stability": "stable"},
    "audit_status_strings": {"kind": "function", "signature": "(root=None, modules=None)", "stability": "experimental"},
@@ -104,6 +108,7 @@
    "block_stream": {"kind": "function", "signature": "(root_seed, block_index)", "stability": "experimental"},
    "campaign_report_from_stored": {"kind": "function", "signature": "(stored, *, source_label, case_id=None, provenance=None)", "stability": "experimental"},
    "canonical_json": {"kind": "function", "signature": "(value)", "stability": "stable"},
+   "check_arithmetic": {"kind": "function", "signature": "()", "stability": "stable"},
    "check_compatible": {"kind": "function", "signature": "(source, target)", "stability": "stable"},
    "check_preregistration": {"kind": "function", "signature": "(report, record)", "stability": "experimental"},
    "checkpoint_status": {"kind": "function", "signature": "(path)", "stability": "experimental"},
@@ -122,6 +127,7 @@
    "is_certified": {"kind": "function", "signature": "(status)", "stability": "experimental"},
    "is_status": {"kind": "function", "signature": "(name)", "stability": "experimental"},
    "is_success": {"kind": "function", "signature": "(status)", "stability": "experimental"},
+   "kernel_report": {"kind": "function", "signature": "()", "stability": "stable"},
    "load_stored_campaign_report": {"kind": "function", "signature": "(path, *, case_id=None, provenance=None)", "stability": "experimental"},
    "map_external_status": {"kind": "function", "signature": "(name, table)", "stability": "experimental"},
    "meaningfulness": {"kind": "function", "signature": "(statistic, scale, *, strict=False)", "stability": "stable"},
@@ -134,6 +140,7 @@
    "quantity_difference": {"kind": "function", "signature": "(first, second)", "stability": "stable"},
    "quantity_sum": {"kind": "function", "signature": "(first, second)", "stability": "stable"},
    "request": {"kind": "function", "signature": "(points, *, label='model', stage='')", "stability": "stable"},
+   "require_arithmetic": {"kind": "function", "signature": "()", "stability": "stable"},
    "require_finite_complex": {"kind": "function", "signature": "(value, *, name)", "stability": "stable"},
    "require_finite_real": {"kind": "function", "signature": "(value, *, name)", "stability": "stable"},
    "require_non_negative_finite_real": {"kind": "function", "signature": "(value, *, name)", "stability": "stable"},
@@ -147,6 +154,7 @@
    "sha256_digest": {"kind": "function", "signature": "(text)", "stability": "stable"},
    "splitmix64": {"kind": "function", "signature": "(state)", "stability": "stable"},
    "unit": {"kind": "function", "signature": "(symbol)", "stability": "stable"},
+   "use_kernels": {"kind": "function", "signature": "(mode)", "stability": "stable"},
    "validate_campaign_report": {"kind": "function", "signature": "(doc)", "stability": "experimental"},
    "vector_outputs": {"kind": "function", "signature": "(values, count, *, width=None)", "stability": "stable"}
   },
@@ -8015,6 +8023,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7882,
+ "public_names": 7890,
  "schema": 1
 }

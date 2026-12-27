@@ -35,6 +35,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core.arithmetic import require_arithmetic
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.autodiff.recurrences import univariate_coefficients
 from uncertis.numerics.verified.interval import (
@@ -123,6 +124,7 @@ def verified_integral(
         The enclosure with the number of pieces.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the integrand cannot be bounded on some piece,
             however short.
         TypeError: If a limit is not a number or an interval.
@@ -136,6 +138,7 @@ def verified_integral(
         [REF-TUCKER-2011].
 
     """
+    require_arithmetic()
     a, b = _coerce(lower), _coerce(upper)
     if a is None or b is None:
         raise TypeError("limits must be real numbers or intervals")

@@ -50,6 +50,7 @@ from typing import Any, Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core.arithmetic import require_arithmetic
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.kernels import compiled_module
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError, _TapeOperand
@@ -65,6 +66,10 @@ __all__ = [
 
 _INF: Final = math.inf
 _LARGEST: Final = elementary._LARGEST
+#: Numbers for a short test of the arithmetic: one, half of the distance to the next
+#: float, three quarters of it, the next float, and a number with a tiny square.
+_ONE, _HALF, _ABOVE = 1.0, 2.0**-53, 1.5 * 2.0**-53
+_NEXT, _SMALL = 1.0 + 2.0**-52, 2.0**-530
 
 
 class UndecidedComparisonError(ValueError):
@@ -224,10 +229,20 @@ class Interval(_TapeOperand):
     def __init__(self, lo: object, hi: object = None) -> None:
         """Validate the bounds and round them outward to doubles.
 
+        Raises:
+            TypeError: If a bound is not a real number.
+            ValueError: If the bounds are in the wrong order or not a number.
+            UnsoundArithmeticError: If the processor does not round to nearest or
+                replaces very small numbers by zero.
+
         References:
             [REF-MOORE-KEARFOTT-CLOUD-2009]. No equation is evaluated.
 
         """
+        if not (
+            _ONE + _HALF == _ONE and _ONE + _ABOVE == _NEXT and _SMALL * _SMALL > 0.0
+        ):
+            require_arithmetic()
         low = _number_bounds(lo)
         high = low if hi is None else _number_bounds(hi)
         if low is None or high is None:
@@ -1257,6 +1272,7 @@ def evaluate_enclosure(
         What the function returns, with intervals in place of numbers.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         TypeError: If an entry of the box is not an interval or a number.
         ValueError: If the box leaves the domain of an operation.
 
@@ -1267,6 +1283,7 @@ def evaluate_enclosure(
         [EQ-VER-INT-001], [REF-MOORE-KEARFOTT-CLOUD-2009].
 
     """
+    require_arithmetic()
     result = function(as_box(box))
     if isinstance(result, Sequence):
         return tuple(_coerce(v) or v for v in result)
