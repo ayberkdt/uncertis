@@ -74,6 +74,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least as _count
 from uncertis.core._checks import known_number
 from uncertis.core._dense import relative_step
+from uncertis.core._keeping import kept
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.design_optimization import (
@@ -742,7 +743,7 @@ def solve_chance_constrained(
     allowed = math.floor(level * n)
     stream = resolve_stream(seed)
     rng = stream.child("optimise").generator()
-    draws = [sampler(rng) for _ in range(n)]
+    draws = [kept(sampler(rng)) for _ in range(n)]
 
     def worst_values(x: Vector, active: Sequence[int]) -> list[float]:
         """Return ``h_s(x)`` for the samples listed in ``active``.

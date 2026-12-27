@@ -56,6 +56,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core._keeping import kept
 from uncertis.dynamics.operators._columns import (
     image,
     inner,
@@ -979,7 +980,8 @@ def koopman_operator(
     """
     x = _states(current, "current")
     y = _states(
-        [successor(v) for v in x] if callable(successor) else successor, "successor"
+        [kept(successor(v)) for v in x] if callable(successor) else successor,
+        "successor",
     )
     if len(x) != len(y) or len(x[0]) != len(y[0]):
         raise ValueError("current and successor must have the same shape")

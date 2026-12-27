@@ -32,6 +32,7 @@ from typing import Any, Generic, TypeVar
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._keeping import kept
 
 Point = tuple[float, ...]
 BatchModel = Callable[[Sequence[Point]], Iterable[Any]]
@@ -235,7 +236,7 @@ def batch_from_pointwise(function: Callable[[Point], Any]) -> BatchModel:
             [EQ-BATCH-001].
 
         """
-        return [function(point) for point in points]
+        return [kept(function(point)) for point in points]
 
     return evaluate
 
@@ -490,12 +491,12 @@ def run_procedure(
         else:
             model = models
         if max_batch_size is None:
-            outputs = list(model(pending.points))
+            outputs = kept(list(model(pending.points)))
         else:
             outputs = []
             for start in range(0, pending.size, max_batch_size):
                 chunk = pending.points[start : start + max_batch_size]
-                part = list(model(chunk))
+                part = kept(list(model(chunk)))
                 if len(part) != len(chunk):
                     raise ValueError(
                         f"model '{pending.label}' returned {len(part)} outputs "

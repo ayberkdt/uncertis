@@ -90,6 +90,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._journal import Journal, JournalError, read_journal
+from uncertis.core._keeping import kept
 from uncertis.core.evidence_records import canonical_json, sha256_digest
 from uncertis.core.random_streams import RandomStream, derive_seed
 
@@ -612,7 +613,8 @@ def merge_tree(items: Sequence[T], combine: Callable[[T, T], T]) -> T:
         raise ValueError("merge_tree needs at least one item")
     level = list(items)
     while len(level) > 1:
-        merged = [combine(level[i], level[i + 1]) for i in range(0, len(level) - 1, 2)]
+        pairs = zip(level[::2], level[1::2], strict=False)
+        merged = [kept(combine(left, right)) for left, right in pairs]
         if len(level) % 2:
             merged.append(level[-1])
         level = merged
@@ -635,7 +637,7 @@ def _call_block(task: Callable[[int, RandomStream], Any], index: int, root: int)
         [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
 
     """
-    return task(index, block_stream(root, index))
+    return kept(task(index, block_stream(root, index)))
 
 
 class _RemoteError(RuntimeError):

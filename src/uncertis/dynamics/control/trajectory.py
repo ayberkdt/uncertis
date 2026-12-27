@@ -76,11 +76,12 @@ def runge_kutta_step(
             [EQ-CTL-DDP-001]. Four slopes are combined.
 
         """
-        t = k * h
-        k1 = rhs(t, x, u)
-        k2 = rhs(t + 0.5 * h, [a + 0.5 * h * b for a, b in zip(x, k1, strict=True)], u)
-        k3 = rhs(t + 0.5 * h, [a + 0.5 * h * b for a, b in zip(x, k2, strict=True)], u)
-        k4 = rhs(t + h, [a + h * b for a, b in zip(x, k3, strict=True)], u)
+        t, half = k * h, 0.5 * h
+        # Copies, because ``rhs`` may write into the same list every time.
+        k1 = (*rhs(t, x, u),)
+        k2 = (*rhs(t + half, [a + half * b for a, b in zip(x, k1, strict=True)], u),)
+        k3 = (*rhs(t + half, [a + half * b for a, b in zip(x, k2, strict=True)], u),)
+        k4 = (*rhs(t + h, [a + h * b for a, b in zip(x, k3, strict=True)], u),)
         return [
             v + h / 6.0 * (a + 2.0 * b + 2.0 * c + d)
             for v, a, b, c, d in zip(x, k1, k2, k3, k4, strict=True)

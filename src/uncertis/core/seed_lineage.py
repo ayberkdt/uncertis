@@ -28,6 +28,7 @@ from typing import TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
+from uncertis.core._keeping import kept
 from uncertis.core.random_streams import derive_seed
 
 __all__ = ["SeedLineage", "run_named_tasks"]
@@ -182,7 +183,7 @@ def run_named_tasks(
         raise ValueError("workers must be a positive integer")
     seeds = lineage.claim(names)
     if workers == 1:
-        return [task(name, seeds[name]) for name in names]
+        return [kept(task(name, seeds[name])) for name in names]
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(task, name, seeds[name]) for name in names]
+        futures = [pool.submit(lambda n: kept(task(n, seeds[n])), n) for n in names]
         return [future.result() for future in futures]

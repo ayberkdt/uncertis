@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core._keeping import kept
 from uncertis.dynamics.reduction.affine import FamilyTables, SystemFamily
 from uncertis.dynamics.reduction.balancing import (
     ReducedModel,
@@ -457,7 +458,7 @@ def reduce_family(
     if not candidates:
         raise ValueError("at least one set of parameters is needed")
     goal = positive_real(tolerance, "tolerance")
-    systems = [build(p) for p in candidates]
+    systems = [kept(build(p)) for p in candidates]
     waiting = list(range(len(systems)))
     here = waiting[len(waiting) // 2]
     chosen: list[int] = []

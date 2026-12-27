@@ -70,6 +70,7 @@ from typing import TYPE_CHECKING, Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._keeping import kept
 from uncertis.core.evidence_records import canonical_json, sha256_digest
 from uncertis.core.parallel_executor import (
     block_ranges,
@@ -378,7 +379,8 @@ class _DrawBlock:
 
         """
         start, stop = self.ranges[index]
-        return [self.sampler(stream.child("scenario", i)) for i in range(start, stop)]
+        scenarios = range(start, stop)
+        return [kept(self.sampler(stream.child("scenario", i))) for i in scenarios]
 
 
 @dataclass(frozen=True, slots=True)
@@ -1139,7 +1141,7 @@ def streaming_objective(
             [EQ-OPT-SAA-001].
 
         """
-        xis = [sampler(stream.child("xi", j)) for j in range(batch_size)]
+        xis = [kept(sampler(stream.child("xi", j))) for j in range(batch_size)]
         values = [float(loss(x, xi)) for xi in xis]
         grads = [tuple(float(g) for g in gradient(x, xi)) for xi in xis]
         return math.fsum(values) / batch_size, tuple(
