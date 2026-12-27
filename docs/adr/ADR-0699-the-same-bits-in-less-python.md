@@ -64,7 +64,9 @@ Nothing was gained for the eigenvalues, the singular values, a Gaussian process,
 method and the probabilistic programs. For a product of large matrices `math.fsum` itself
 takes nearly all of the time. Python cannot do better there with the same bits; ADR-0701 can.
 
-The digest of every case is unchanged on Python 3.11, 3.12 and 3.13.
+The digest of every case is unchanged on Python 3.11, 3.12 and 3.13. A digest is one point, so
+`tools/same_results.py` compares two versions of the library on random arguments as well. A third
+of them is spoiled, and an error has to be the same error with the same message.
 
 A step of the integrator whose event function has values beyond `1e154` raised an
 `OverflowError` in the search for a dip. If no dip is possible, it does not any more.
