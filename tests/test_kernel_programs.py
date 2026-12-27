@@ -1,4 +1,4 @@
-"""Recorded programs and Taylor series in compiled loops (ADR-0701).
+"""Recorded programs, Taylor series and enclosures in compiled loops (ADR-0701).
 
 The reference is always the Python path. The tests are skipped without the compiled
 module; ``tests/test_kernels.py`` says how to build it.
@@ -7,10 +7,11 @@ module; ``tests/test_kernels.py`` says how to build it.
 from __future__ import annotations
 
 import copy
+import math
 import pickle
 import random
 import unittest
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 from typing import Any
 
@@ -26,6 +27,8 @@ from uncertis.numerics.autodiff._straight import (
 )
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.autodiff.recurrences import SolutionSeries
+from uncertis.numerics.verified import Interval, compiled_enclosure
+from uncertis.numerics.verified.compiled import _by_class, _in_a_loop
 
 needs_kernels = unittest.skipIf(
     kernels.compiled_module("wrap") is None, "the compiled kernels are not built"
@@ -35,6 +38,14 @@ needs_kernels = unittest.skipIf(
 def same(value: Any) -> Any:
     """Return a constant as it is."""
     return value
+
+
+def pairs(call: Callable[[], Any]) -> Any:
+    """Return the bits of pairs of bounds, or the error with its text."""
+    try:
+        return [(a.hex(), b.hex()) for a, b in call()]
+    except (ArithmeticError, ValueError, TypeError) as error:
+        return type(error).__name__, str(error)
 
 
 @needs_kernels
@@ -257,6 +268,64 @@ class Series(unittest.TestCase):
             with use_kernels(mode):
                 results.append(repr(square.expand([1e200], 5)))
         self.assertEqual(*results)
+
+
+@needs_kernels
+class Boxes(unittest.TestCase):
+    """The loop over operations on intervals."""
+
+    def test_random_programs(self) -> None:
+        """The loop encloses with the same bounds as the class, or steps aside."""
+        stream = random.Random(6)
+        answered = aside = 0
+        while answered < 2_000:
+            try:
+                program = trace_program(
+                    random_function(stream, stream.randrange(4, 25)), 3
+                )
+            except ZeroDivisionError:
+                continue
+            if any(
+                name in ("lgamma", "polygamma") for name, _, _ in program._compiled()[0]
+            ):
+                continue  # These functions have no enclosure.
+            run = _in_a_loop(program)
+            assert run is not None
+            for _ in range(12):
+                box = []
+                for _ in range(3):
+                    a = stream.uniform(-2.0, 2.0)
+                    wide = stream.choice((0.0, 1e-9, 0.1, 1.0, math.inf))
+                    box.append((0.0 if stream.random() < 0.05 else a, a + wide))
+                    if box[-1][0] > box[-1][1]:
+                        box[-1] = box[-1][::-1]
+                with use_kernels("on"):
+                    found = run(box)
+                if found is None:
+                    aside += 1
+                    continue
+                answered += 1
+                with use_kernels("off"):
+                    expected = pairs(partial(_by_class, program, box))
+                self.assertEqual(pairs(lambda f=found: f), expected)
+                with use_kernels("check"):
+                    self.assertEqual(pairs(partial(run, tuple(box))), expected)
+        self.assertGreater(aside, 50)
+
+    def test_errors_come_from_the_class(self) -> None:
+        """A divisor with zero and a logarithm of a negative number."""
+        formula = compiled_enclosure(lambda x: [1.0 / x[0] + admath.log(x[1])], 2)
+        fine = [Interval(1.0, 2.0), Interval(1.0, 2.0)]
+        for _ in range(20):
+            value = formula(fine)
+        self.assertEqual(value, formula.__reduce__()[0](formula._program)(fine))
+        with self.assertRaises(ZeroDivisionError):
+            formula([Interval(-1.0, 2.0), Interval(1.0, 2.0)])
+        with self.assertRaises(ValueError):
+            formula([Interval(1.0, 2.0), Interval(-2.0, -1.0)])
+        with self.assertRaises(ValueError):
+            formula([Interval(1.0, 2.0)])
+        self.assertEqual(pickle.loads(pickle.dumps(formula))(fine), value)
 
 
 if __name__ == "__main__":

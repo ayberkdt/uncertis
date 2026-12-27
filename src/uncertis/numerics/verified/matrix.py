@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.verified.interval import Interval, _coerce, _make
 
 __all__ = [
@@ -107,6 +108,7 @@ def interval_matrix(rows: Sequence[Sequence[object]], name: str) -> IntervalMatr
     return matrix
 
 
+@_compiled("interval_dot")
 @_equation("EQ-VER-INT-001")
 def interval_dot(left: Sequence[object], right: Sequence[Interval]) -> Interval:
     """Return an enclosure of an inner product; exact zeros are skipped.
@@ -123,6 +125,7 @@ def interval_dot(left: Sequence[object], right: Sequence[Interval]) -> Interval:
     return total
 
 
+@_compiled("interval_product")
 @_equation("EQ-VER-INT-001")
 def interval_product(
     left: Sequence[Sequence[object]], right: Sequence[Sequence[Interval]]

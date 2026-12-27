@@ -27,10 +27,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
+from functools import partial
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled_module
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.verified.interval import (
@@ -47,8 +49,11 @@ from uncertis.numerics.verified.interval import (
 __all__ = ["CompiledEnclosure", "compiled_enclosure"]
 
 Pair = tuple[float, float]
+Loop = Callable[[Sequence[Pair]], list[Pair] | None]
 #: Calls that run through the class before the program is translated.
 _PATIENCE = 8
+#: The same for the compiled loop, whose steps are made faster.
+_PATIENCE_LOOP = 2
 
 
 class CompiledEnclosure:
@@ -63,7 +68,7 @@ class CompiledEnclosure:
 
     """
 
-    __slots__ = ("_calls", "_program", "_run", "dimension", "outputs")
+    __slots__ = ("_calls", "_loop", "_program", "_run", "dimension", "outputs")
 
     @_equation("EQ-VER-COMP-001")
     def __init__(self, program: Program) -> None:
@@ -77,7 +82,18 @@ class CompiledEnclosure:
         self.outputs = len(program.outputs)
         self._program = program
         self._calls = 0
+        self._loop: Loop | None = None
         self._run: Callable[[Sequence[Pair]], list[Pair]] | None = None
+
+    @_equation("EQ-VER-COMP-001")
+    def __reduce__(self) -> tuple[type[CompiledEnclosure], tuple[Program]]:
+        """Leave the translations out of a pickle or a copy.
+
+        References:
+            [EQ-VER-COMP-001]. No equation is evaluated.
+
+        """
+        return CompiledEnclosure, (self._program,)
 
     @_equation("EQ-VER-COMP-001")
     def __call__(self, box: Sequence[Interval]) -> tuple[Interval, ...]:
@@ -94,13 +110,11 @@ class CompiledEnclosure:
         """
         if len(box) != self.dimension:
             raise ValueError(f"the box needs {self.dimension} intervals")
-        if self._run is None:
-            self._calls += 1
-            if self._calls <= _PATIENCE:
-                values = self._program.evaluate(box, constant=enclose_constant)
-                return tuple([enclose_constant(v) for v in values])
-            self._run = _translated(self._program)
-        return tuple([_make(a, b) for a, b in self._run([(v.lo, v.hi) for v in box])])
+        found = self._translation([(v.lo, v.hi) for v in box])
+        if found is not None:
+            return tuple([_make(a, b) for a, b in found])
+        values = self._program.evaluate(box, constant=enclose_constant)
+        return tuple([enclose_constant(v) for v in values])
 
     @_equation("EQ-VER-COMP-001")
     def bounds(self, box: Sequence[Pair]) -> list[Pair]:
@@ -112,8 +126,30 @@ class CompiledEnclosure:
             [EQ-VER-COMP-001]. The translated operations.
 
         """
+        found = self._translation(box)
+        return _by_class(self._program, box) if found is None else found
+
+    @_equation("EQ-VER-COMP-001")
+    def _translation(self, box: Sequence[Pair]) -> list[Pair] | None:
+        """Return the bounds by a translated program, or ``None`` if there is none.
+
+        References:
+            [EQ-VER-COMP-001]. The translated operations.
+
+        """
+        if self._loop is not None:
+            found = self._loop(box)
+            if found is not None:
+                return found
         if self._run is None:
-            return [(v.lo, v.hi) for v in self([_make(a, b) for a, b in box])]
+            self._calls += 1
+            if self._calls == _PATIENCE_LOOP + 1:
+                self._loop = _in_a_loop(self._program)
+                if self._loop is not None:
+                    return self._loop(box)
+            if self._calls <= _PATIENCE:
+                return None
+            self._run = _translated(self._program)
         return self._run(box)
 
 
@@ -199,12 +235,90 @@ _GENERAL = """
 """
 
 
+@_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
+def _rule(name: str, data: Any) -> Callable[..., Any]:
+    """Return the function of the class behind a recorded operation.
+
+    Args:
+        name: Name of the operation; it takes one interval, ``div`` and ``atan2`` two.
+        data: Exponent of a power.
+
+    References:
+        [REF-MOORE-KEARFOTT-CLOUD-2009]. The function encloses the values.
+
+    """
+    if name == "pow":
+        if isinstance(data, int):
+            return lambda x: _integer_power(x, data)
+        return lambda x: x**data
+    return _OTHERS.get(name) or _RULES.get(name) or getattr(admath, name)
+
+
+@_equation("EQ-VER-COMP-001")
+def _in_a_loop(program: Program) -> Loop | None:
+    """Return the compiled loop over the operations, or ``None`` without kernels.
+
+    The loop returns ``None`` if an operation fails; the class then reports the reason.
+
+    References:
+        [EQ-VER-COMP-001]. The same operations.
+
+    """
+    module = compiled_module("boxes")
+    if module is None:
+        return None
+    tape, places = program._compiled()
+    codes = module.BOX_OPERATIONS
+    constants = [(0.0, 0.0)] * len(tape)
+    steps: list[tuple[int, int, int, int, int]] = []
+    called: list[Callable[..., Any]] = []
+    inputs = [-1] * program.dimension
+    for n, (name, a, b) in enumerate(tape):
+        if name == "input":
+            inputs[a] = n
+        elif name == "constant":
+            value = enclose_constant(b)
+            constants[n] = value.lo, value.hi
+        elif name in ("add", "sub", "mul", "div"):
+            steps.append((codes[name], n, a, b, 0))
+        elif name in ("neg", "sqr", "abs"):
+            steps.append((codes[name], n, a, 0, 0))
+        else:
+            # A second operand that is the result itself stands for none.
+            second = b if name == "atan2" else n
+            steps.append((codes["called"], n, a, second, len(called)))
+            called.append(_rule(name, b))
+    run: Loop = module.Boxes(
+        constants=tuple(constants),
+        steps=tuple(steps),
+        inputs=tuple(inputs),
+        outputs=tuple(places),
+        called=tuple(called),
+        reference=partial(_by_class, program),
+    )
+    return run
+
+
+@_equation("EQ-VER-COMP-001")
+def _by_class(program: Program, box: Sequence[Pair]) -> list[Pair]:
+    """Return the enclosures of a program on a box, computed with the class.
+
+    References:
+        [EQ-VER-COMP-001]. The recorded operations.
+
+    """
+    values = program.evaluate(
+        [_make(a, b) for a, b in box], constant=enclose_constant
+    )
+    return [(v.lo, v.hi) for v in map(enclose_constant, values)]
+
+
 @_equation("EQ-VER-COMP-001")
 def _translated(program: Program) -> Callable[[Sequence[Pair]], list[Pair]]:
     """Return a function of pairs that performs the operations of a program.
 
-    The text consists of the numbers and the names of operations only. Constants,
-    exponents and functions are passed as objects.
+    The text consists of the numbers and the names of operations only. Constants and
+    functions are passed as objects.
 
     References:
         [EQ-VER-COMP-001]. One block for every operation.
@@ -218,7 +332,6 @@ def _translated(program: Program) -> Callable[[Sequence[Pair]], list[Pair]]:
         "up": _add_up,
         "products": _product_bounds,
         "make": _make,
-        "power": _integer_power,
     }
     lines = ["def run(box):"]
     signs: dict[int, float] = {}
@@ -252,19 +365,9 @@ def _translated(program: Program) -> Callable[[Sequence[Pair]], list[Pair]]:
         elif name == "sqr":
             block = _SQUARE.format(n=n, a=a)
         else:
-            if name == "pow" and isinstance(b, int):
-                call = f"power(make(l{a}, h{a}), r{n})"
-                known[f"r{n}"] = b
-            elif name in ("pow", "div", "abs", "sign", "atan2"):
-                call = f"f{n}(make(l{a}, h{a}), " + (
-                    f"make(l{b}, h{b}))" if name in ("div", "atan2") else f"r{n})"
-                )
-                known[f"r{n}"] = b
-                known[f"f{n}"] = _OTHERS[name]
-            else:
-                call = f"f{n}(make(l{a}, h{a}))"
-                known[f"f{n}"] = _RULES.get(name) or getattr(admath, name)
-            block = _GENERAL.format(call=call, n=n)
+            second_one = f", make(l{b}, h{b})" if name in ("div", "atan2") else ""
+            block = _GENERAL.format(call=f"f{n}(make(l{a}, h{a}){second_one})", n=n)
+            known[f"f{n}"] = _rule(name, b)
         lines.append(block.strip("\n"))
     lines.append("    return [" + ", ".join(f"(l{k}, h{k})" for k in places) + "]\n")
     exec("\n".join(lines), known)  # noqa: S102 - names and numbers; see the docstring
@@ -272,10 +375,9 @@ def _translated(program: Program) -> Callable[[Sequence[Pair]], list[Pair]]:
     return run
 
 
-_OTHERS: dict[str, Callable[[Any, Any], Any]] = {
-    "pow": lambda x, r: x**r,
+_OTHERS: dict[str, Callable[..., Any]] = {
     "div": lambda x, y: x / y,
-    "abs": lambda x, _: abs(x),
-    "sign": lambda x, _: x.sign(),
+    "abs": abs,
+    "sign": lambda x: x.sign(),
     "atan2": admath.atan2,
 }
