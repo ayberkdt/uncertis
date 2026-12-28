@@ -18338,6 +18338,17 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The simpler model keeps the old parameters.",
     ),
     Mutant(
+        name="last_digits_choose_the_diagonal",
+        path="uncertis/numerics/surfaces/mesh.py",
+        old="_EQUAL: Final = 1.0 + 1e-9\n",
+        new="_EQUAL: Final = 1.0\n",
+        tests=(
+            "test_triangle_surfaces.MeshTests.test_last_digits_do_not_choose_the_triangles",
+        ),
+        origin="negative control of ADR-0684",
+        meaning="The triangles of a pipe depend on the library that forms its points.",
+    ),
+    Mutant(
         name="separate_fans_accepted",
         path="uncertis/numerics/surfaces/mesh.py",
         old="            if count < len(links) or len(starts) > 1:\n",
