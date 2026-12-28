@@ -68,7 +68,8 @@ static int call_python(PyObject *function, double argument, double *value)
 }
 
 /* The result of one operation on numbers; 0 if Python has to look at it. */
-int perform(const Step *step, double a, double b, PyObject *called, double *value)
+static ALWAYS_INLINE int perform(const Step *step, double a, double b, PyObject *called,
+                                 double *value)
 {
     switch (step->code) {
     case ADD: *value = a + b; return 1;

@@ -36,10 +36,11 @@ def kernels() -> list[Extension]:
         return []
     # Fused operations would change the last bits; the kernels refuse to run with them.
     # These options stand behind those of the variable CFLAGS. If -ffast-math is among
-    # them, it is taken back here, for the compiler and for the linker.
+    # them, it is taken back here, for the compiler and for the linker. The functions of
+    # the module are hidden, so that the compiler may write them into their callers.
     unix = os.name != "nt"
     flags = (
-        ["-std=c11", "-O3", "-fno-fast-math", "-ffp-contract=off"]
+        "-std=c11 -O3 -fno-fast-math -ffp-contract=off -fvisibility=hidden".split()
         if unix
         else ["/std:c11", "/O2", "/fp:precise"]
     )

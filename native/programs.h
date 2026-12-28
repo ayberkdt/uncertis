@@ -28,9 +28,6 @@ typedef struct {
     PyObject *called, *reference;
 } Series;
 
-/* The result of one operation on numbers; 0 if Python has to look at it. */
-int perform(const Step *step, double a, double b, PyObject *called, double *value);
-
 /* The coefficients of order zero: the operations on numbers that come first. ``s`` holds
  * them ``stride`` numbers apart. 0 if Python has to look at one of them. */
 int begin_series(const Series *self, double *s, Py_ssize_t stride);

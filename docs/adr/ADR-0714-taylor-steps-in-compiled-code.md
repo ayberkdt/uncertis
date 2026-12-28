@@ -76,3 +76,7 @@ bits of a single run.
 - `steps` remains a loop in Python: the caller may change a step before it is taken.
 - `TaylorFlow.steps` checks its arguments when it is called and not at the first step.
 - Section crossings gain only through the coefficients.
+- The functions of the module are hidden from other libraries. A function that is not hidden can be replaced
+  when a program starts, so a compiler does not write it into its callers. When the loop over the steps
+  and the recorded programs began to share a function, an evaluation of 178 operations took 18.9 instead of
+  15.5 microseconds. It takes 14.4 now.
