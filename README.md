@@ -122,6 +122,21 @@ python -m pip install "uncertis[visualization] @ git+https://github.com/ayberkdt
 | `compare` | NumPy, SciPy | the tests that compare the sparse solvers and other results with SciPy; the library itself imports SciPy only in its optional conversion and comparison functions for sparse matrices |
 | `dev` | pytest, ruff, mypy, mpmath | the checks CI runs; mpmath is used only by tests that compare against arbitrary-precision references, which are skipped when it is absent |
 
+With a C compiler the inner loops of the linear algebra with dense and sparse matrices, of
+recorded programs, Taylor series, interval arithmetic, Gaussian processes and Fourier
+transforms can be built as compiled kernels. They return the same numbers in every bit and
+are 4 to 100 times as fast
+([how it works](https://github.com/ayberkdt/uncertis/blob/main/native/README.md)):
+
+```bash
+UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayberkdt/uncertis.git"
+```
+
+How that is possible, what else saves time, and how to check it with your own data is in
+[How Do You Get the Same Digits in Less Time?](https://github.com/ayberkdt/uncertis/blob/main/docs/foundations/same-digits-in-less-time.md);
+what was measured, and which targets were missed, is in the
+[verification](https://github.com/ayberkdt/uncertis/blob/main/docs/research/computing-core/verification.md).
+
 To work on the library itself:
 
 ```bash
@@ -141,13 +156,13 @@ a new public function needs a docstring, an equation record, and a citation.
 | Check | Scale | Enforced by |
 |---|---|---|
 | Tests | 22,600+ test cases, run in CI on Python 3.11 to 3.13 with lint and strict type checks | [`tests/`](https://github.com/ayberkdt/uncertis/tree/main/tests), [CI workflow](https://github.com/ayberkdt/uncertis/blob/main/.github/workflows/ci.yml) |
-| Equations | 4,004 entries in the [equation registry](https://github.com/ayberkdt/uncertis/blob/main/docs/equation-registry.md), each with symbols, assumptions, and a code location | every docstring cites an `EQ-` or `REF-` key that must exist |
+| Equations | 4,009 entries in the [equation registry](https://github.com/ayberkdt/uncertis/blob/main/docs/equation-registry.md), each with symbols, assumptions, and a code location | every docstring cites an `EQ-` or `REF-` key that must exist |
 | Sources | 1,500+ primary sources in the [bibliography](https://github.com/ayberkdt/uncertis/blob/main/docs/references.md), each cited at least once | no unused or unknown reference key |
 | Method contracts | 3,955 [YKN contracts](https://github.com/ayberkdt/uncertis/blob/main/science/ykn/README.md#method-contracts) stating what a method computes, the input checks it makes and the test assertions that support each claim; 7 reviewed by hand, 3,948 drafted and reviewed by models | [`tests/test_ykn_contracts.py`](https://github.com/ayberkdt/uncertis/blob/main/tests/test_ykn_contracts.py) keeps every quoted source and test line in step with the code |
 | Decisions | 540+ decision records in [`docs/adr/`](https://github.com/ayberkdt/uncertis/tree/main/docs/adr), each with its verification evidence | [contribution contract](https://github.com/ayberkdt/uncertis/blob/main/CONTRIBUTING.md) |
 | Documentation | 100+ Markdown files whose Python examples run, with quoted values compared | [`tests/test_documentation_examples.py`](https://github.com/ayberkdt/uncertis/blob/main/tests/test_documentation_examples.py) |
 | Properties | 80+ property-based and metamorphic tests, drawing random valid parameters for every distribution family | [`tests/_properties.py`](https://github.com/ayberkdt/uncertis/blob/main/tests/_properties.py) |
-| Figures | text of at least 9 pt inside the canvas; WCAG AA contrast of 4.5:1 for text and 3:1 for marks; 165 guide figures in two palettes, 120 of them passed through the datawiz audit, with captions that quote the numbers of the build | [canvas](https://github.com/ayberkdt/uncertis/blob/main/tests/test_figure_canvas.py), [contrast](https://github.com/ayberkdt/uncertis/blob/main/tests/test_visualization_accessibility.py), and [guide-figure](https://github.com/ayberkdt/uncertis/blob/main/tests/test_guide_figures.py) tests |
+| Figures | text of at least 9 pt inside the canvas; WCAG AA contrast of 4.5:1 for text and 3:1 for marks; 166 guide figures in two palettes, 120 of them passed through the datawiz audit, with captions that quote the numbers of the build | [canvas](https://github.com/ayberkdt/uncertis/blob/main/tests/test_figure_canvas.py), [contrast](https://github.com/ayberkdt/uncertis/blob/main/tests/test_visualization_accessibility.py), and [guide-figure](https://github.com/ayberkdt/uncertis/blob/main/tests/test_guide_figures.py) tests |
 | Agreement with R | 155 cases checked against R 4.6.2 (stats, MASS, nlme, survival, fitdistrplus, ismev, e1071): distribution functions, classical tests, lm/glm/nls/lme, survival, time series, fits; each with the exact R call and a justified tolerance | [`tests/test_r_parity.py`](https://github.com/ayberkdt/uncertis/blob/main/tests/test_r_parity.py), regenerated by [`tools/r_oracles/parity.R`](https://github.com/ayberkdt/uncertis/blob/main/tools/r_oracles/parity.R) |
 | Packaging | the built wheel passes `twine check --strict`, installs in a clean environment, and passes a smoke test | [`tools/smoke_test_wheel.py`](https://github.com/ayberkdt/uncertis/blob/main/tools/smoke_test_wheel.py) |
 
@@ -734,7 +749,7 @@ imports only from its own layer or a lower one, and the architecture test
 rejects every upward import and import cycle. The diagram is generated from
 that test's layer map by
 [`tools/build_readme_figures.py`](https://github.com/ayberkdt/uncertis/blob/main/tools/build_readme_figures.py).
-61 package areas and 7,881 public names, all documented in the
+61 package areas and 7,894 public names, all documented in the
 [API reference](https://github.com/ayberkdt/uncertis/blob/main/docs/api-reference.md).
 Blocks are coloured by domain; the dynamics and orchestration packages share
 the hue of the foundations.

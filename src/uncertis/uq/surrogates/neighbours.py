@@ -49,7 +49,12 @@ from uncertis.core._checks import (
     positive_real,
 )
 from uncertis.core.random_streams import RandomStream, resolve_stream
-from uncertis.numerics.linalg import cholesky, cholesky_solve
+from uncertis.numerics.linalg import (
+    cholesky,
+    cholesky_solve,
+    cholesky_solve_many,
+    identity,
+)
 from uncertis.uq.surrogates._point_tree import PointTree, spread_order
 from uncertis.uq.surrogates.gaussian_process import (
     KERNELS,
@@ -388,11 +393,7 @@ def _with_trend(sums: _Sums, size: int) -> tuple[float, Vector, Table]:
         links = tuple(sums.squares[0][1:])
         best = tuple(cholesky_solve(factor, links))
         rest -= math.fsum(map(mul, best, links))
-        axes = range(len(best))
-        spread = tuple(
-            tuple(cholesky_solve(factor, tuple(float(i == j) for j in axes)))
-            for i in axes
-        )
+        spread = cholesky_solve_many(factor, identity(len(best)))
     return -0.5 * (size * _LOG_TWO_PI + sums.logs + rest), best, spread
 
 

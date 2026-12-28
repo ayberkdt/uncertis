@@ -82,9 +82,9 @@ Common pitfalls:
       the two diagonal blocks as well (``check_blocks=True``); the sign of the
       pivots alone does not prove it (``H = -1`` with ``A = 1`` and a small
       ``D2`` gives the right pivot signs in the dual-first order).
-    - Pure Python: the up-looking numeric phase costs ``flops`` operations of
-      the interpreter, a few million per second; no speed claim relative to a
-      compiled library is made.
+    - Without the compiled kernels (ADR-0701, ADR-0707) the up-looking numeric
+      phase costs ``flops`` operations of the interpreter, a few million per
+      second. No speed claim relative to another compiled library is made.
 
 Experimental: the module is a new one and is registered as experimental in
 ``uncertis.core.stability.MODULE_STABILITY``.
@@ -101,9 +101,11 @@ import heapq
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
+from uncertis.core.kernels import compiled
 from uncertis.numerics.linalg._shared import check_rhs as _check_rhs
 from uncertis.numerics.linalg.sparse import CSCMatrix, CSRMatrix
 
@@ -179,11 +181,15 @@ def _check_matrix(matrix: object) -> CSRMatrix | CSCMatrix:
 
 
 @_equation("EQ-LINALG-SPCHOL-003")
-def _adjacency(matrix: CSRMatrix | CSCMatrix) -> list[list[int]]:
+def _adjacency(
+    indptr: Sequence[int], indices: Sequence[int], data: Sequence[float]
+) -> list[list[int]]:
     """Return the sorted neighbour lists of the graph of the nonzero entries.
 
     Args:
-        matrix: A square symmetric sparse matrix.
+        indptr: Pointers of a square symmetric sparse matrix.
+        indices: Its indices.
+        data: Its values.
 
     Returns:
         ``adjacency[i]`` lists ``j != i`` with ``A_ij != 0``, increasing.
@@ -192,10 +198,8 @@ def _adjacency(matrix: CSRMatrix | CSCMatrix) -> list[list[int]]:
         [EQ-LINALG-SPCHOL-003]. No equation is evaluated.
 
     """
-    size = matrix.shape[0]
-    indptr, indices, data = matrix.indptr, matrix.indices, matrix.data
     result: list[list[int]] = []
-    for major in range(size):
+    for major in range(len(indptr) - 1):
         start, stop = indptr[major], indptr[major + 1]
         result.append(
             [
@@ -231,7 +235,7 @@ def _resolve_ordering(
         if ordering == "natural":
             return ordering, tuple(range(size))
         if ordering == "rcm":
-            return ordering, reverse_cuthill_mckee(matrix)
+            return ordering, _cuthill_mckee(matrix.indptr, matrix.indices, matrix.data)
         if ordering == "min_degree":
             return ordering, minimum_degree_ordering(matrix)
         raise ValueError(f"unknown ordering {ordering!r}; use one of {_ORDERINGS}")
@@ -394,8 +398,27 @@ def reverse_cuthill_mckee(matrix: CSRMatrix | CSCMatrix) -> tuple[int, ...]:
 
     """
     matrix = _check_matrix(matrix)
-    size = matrix.shape[0]
-    adjacency = _adjacency(matrix)
+    return _cuthill_mckee(matrix.indptr, matrix.indices, matrix.data)
+
+
+@_equation("EQ-LINALG-SPCHOL-003")
+@compiled("sparse_ordering")
+def _cuthill_mckee(
+    indptr: Sequence[int], indices: Sequence[int], data: Sequence[float]
+) -> tuple[int, ...]:
+    """Return the ordering of :func:`reverse_cuthill_mckee` for a checked matrix.
+
+    Args:
+        indptr: Pointers of the matrix.
+        indices: Its indices.
+        data: Its values; zeros do not count as entries.
+
+    References:
+        [EQ-LINALG-SPCHOL-003].
+
+    """
+    size = len(indptr) - 1
+    adjacency = _adjacency(indptr, indices, data)
     visited = [False] * size
     order: list[int] = []
     for first in range(size):
@@ -453,7 +476,8 @@ def minimum_degree_ordering(matrix: CSRMatrix | CSCMatrix) -> tuple[int, ...]:
     """
     matrix = _check_matrix(matrix)
     size = matrix.shape[0]
-    graph = [set(neighbours) for neighbours in _adjacency(matrix)]
+    neighbours_of = _adjacency(matrix.indptr, matrix.indices, matrix.data)
+    graph = [set(neighbours) for neighbours in neighbours_of]
     heap = [(len(graph[node]), node) for node in range(size)]
     heapq.heapify(heap)
     done = [False] * size
@@ -485,10 +509,29 @@ def minimum_degree_ordering(matrix: CSRMatrix | CSCMatrix) -> tuple[int, ...]:
 def _permuted_upper(
     matrix: CSRMatrix | CSCMatrix, permutation: Sequence[int]
 ) -> tuple[tuple[int, ...], tuple[int, ...], tuple[float, ...]]:
+    """Return the upper triangle of ``P A P'``; see :func:`_upper_triangle`.
+
+    References:
+        [EQ-LINALG-SPCHOL-001]. No equation is evaluated.
+
+    """
+    return _upper_triangle(matrix.indptr, matrix.indices, matrix.data, permutation)
+
+
+@_equation("EQ-LINALG-SPCHOL-001")
+@compiled("sparse_upper")
+def _upper_triangle(
+    indptr: Sequence[int],
+    indices: Sequence[int],
+    data: Sequence[float],
+    permutation: Sequence[int],
+) -> tuple[tuple[int, ...], tuple[int, ...], tuple[float, ...]]:
     """Return the upper triangle of ``P A P'`` by columns (CSC arrays).
 
     Args:
-        matrix: A checked symmetric matrix.
+        indptr: Pointers of a checked symmetric matrix.
+        indices: Its indices.
+        data: Its values.
         permutation: ``p`` with ``B_ij = A_(p_i p_j)``.
 
     Returns:
@@ -501,13 +544,12 @@ def _permuted_upper(
         [EQ-LINALG-SPCHOL-001]. No equation is evaluated.
 
     """
-    size = matrix.shape[0]
+    size = len(permutation)
     position = [0] * size
     for new, old in enumerate(permutation):
         position[old] = new
     columns_rows: list[list[int]] = [[] for _ in range(size)]
     columns_data: list[list[float]] = [[] for _ in range(size)]
-    indptr, indices, data = matrix.indptr, matrix.indices, matrix.data
     for major in range(size):
         pm = position[major]
         for p in range(indptr[major], indptr[major + 1]):
@@ -529,6 +571,7 @@ def _permuted_upper(
 
 
 @_equation("EQ-LINALG-SPCHOL-001")
+@compiled("sparse_tree")
 def _tree(size: int, up_ptr: Sequence[int], up_idx: Sequence[int]) -> list[int]:
     """Return the elimination tree parents by path compression.
 
@@ -608,6 +651,43 @@ def _reach(
     return pattern
 
 
+@_equation("EQ-LINALG-SPCHOL-001")
+@compiled("sparse_pattern")
+def _patterns(
+    up_ptr: Sequence[int], up_idx: Sequence[int], parent: Sequence[int]
+) -> tuple[tuple[int, ...], tuple[int, ...], int]:
+    """Return the pattern of ``L`` below its diagonal, by columns.
+
+    Args:
+        up_ptr: Column pointers of the upper triangle.
+        up_idx: Row indices of the upper triangle.
+        parent: Elimination tree.
+
+    Returns:
+        ``(pointer, rows, above)`` with increasing rows in every column, and the number
+        of entries of the matrix above its diagonal.
+
+    References:
+        [EQ-LINALG-SPCHOL-001].
+
+    """
+    size = len(parent)
+    mark = [-1] * size
+    rows_of_column: list[list[int]] = [[] for _ in range(size)]
+    for k in range(size):
+        for i in _reach(k, up_ptr, up_idx, parent, mark):
+            rows_of_column[i].append(k)
+    pointer = [0]
+    flat: list[int] = []
+    for rows in rows_of_column:
+        flat.extend(rows)
+        pointer.append(len(flat))
+    above = sum(
+        1 for k in range(size) for p in range(up_ptr[k], up_ptr[k + 1]) if up_idx[p] < k
+    )
+    return tuple(pointer), tuple(flat), above
+
+
 @dataclass(frozen=True, slots=True)
 class SymbolicFactorization:
     """Ordering, elimination tree and fill pattern of a Cholesky factor.
@@ -681,20 +761,8 @@ def _symbolic(
     size = matrix.shape[0]
     up_ptr, up_idx, up_val = _permuted_upper(matrix, permutation)
     parent = _tree(size, up_ptr, up_idx)
-    mark = [-1] * size
-    rows_of_column: list[list[int]] = [[] for _ in range(size)]
-    for k in range(size):
-        for i in _reach(k, up_ptr, up_idx, parent, mark):
-            rows_of_column[i].append(k)
-    counts = tuple(len(rows) for rows in rows_of_column)
-    pointer = [0]
-    flat: list[int] = []
-    for rows in rows_of_column:
-        flat.extend(rows)
-        pointer.append(len(flat))
-    off_diagonal = sum(
-        1 for k in range(size) for p in range(up_ptr[k], up_ptr[k + 1]) if up_idx[p] < k
-    )
+    pointer, flat, off_diagonal = _patterns(up_ptr, up_idx, parent)
+    counts = tuple(b - a for a, b in pairwise(pointer))
     nnz_lower_a = size + off_diagonal
     nnz_factor = size + len(flat)
     ldl = sum(c * c + 2 * c for c in counts)
@@ -704,8 +772,8 @@ def _symbolic(
         permutation=permutation,
         parent=tuple(parent),
         column_counts=counts,
-        pattern_indptr=tuple(pointer),
-        pattern_indices=tuple(flat),
+        pattern_indptr=pointer,
+        pattern_indices=flat,
         nnz_lower_a=nnz_lower_a,
         nnz_factor=nnz_factor,
         fill_in=nnz_factor - nnz_lower_a,
@@ -797,13 +865,16 @@ def symbolic_cholesky(
 
 
 @_equation("EQ-LINALG-SPCHOL-002")
+@compiled("sparse_layout")
 def _factor_layout(
-    symbolic: SymbolicFactorization,
+    size: int, pattern_ptr: Sequence[int], pattern_idx: Sequence[int]
 ) -> tuple[list[int], list[int]]:
     """Return the column pointers and row indices of ``L`` with its diagonal.
 
     Args:
-        symbolic: The symbolic factorization.
+        size: ``n``.
+        pattern_ptr: Column pointers of the pattern below the diagonal.
+        pattern_idx: Its row indices.
 
     Returns:
         ``(indptr, indices)``: column ``j`` holds the diagonal ``j`` first and
@@ -813,8 +884,6 @@ def _factor_layout(
         [EQ-LINALG-SPCHOL-002]. No equation is evaluated.
 
     """
-    size = symbolic.size
-    pattern_ptr, pattern_idx = symbolic.pattern_indptr, symbolic.pattern_indices
     pointer = [0] * (size + 1)
     index: list[int] = []
     for j in range(size):
@@ -825,6 +894,7 @@ def _factor_layout(
 
 
 @_equation("EQ-LINALG-SPCHOL-002")
+@compiled("sparse_solve")
 def _triangular_solve(
     size: int,
     permutation: Sequence[int],
@@ -1065,19 +1135,79 @@ def _numeric_cholesky(
         [EQ-LINALG-SPCHOL-002].
 
     """
-    size = symbolic.size
-    pointer, index = _factor_layout(symbolic)
+    pointer, index = _factor_layout(
+        symbolic.size, symbolic.pattern_indptr, symbolic.pattern_indices
+    )
+    failed, pivot, flops, min_ratio, values = _cholesky_values(
+        pointer,
+        index,
+        symbolic.upper_indptr,
+        symbolic.upper_indices,
+        up_val,
+        symbolic.parent,
+        pivot_tolerance,
+    )
+    converged = failed < 0
+    refused = "singular" if math.isfinite(pivot) else "nonfinite"
+    counts_sum = sum(symbolic.column_counts)
+    return SparseCholeskyFactorization(
+        status="converged" if converged else refused,
+        converged=converged,
+        symbolic=symbolic,
+        size=symbolic.size,
+        nnz=symbolic.nnz_factor if converged else 0,
+        fill_in=symbolic.fill_in,
+        flops=flops,
+        failed_column=failed,
+        failed_index=-1 if converged else symbolic.permutation[failed],
+        failed_pivot=math.nan if converged else pivot,
+        pivot_tolerance=pivot_tolerance,
+        min_pivot_ratio=min_ratio,
+        solve_flops=4 * counts_sum + 2 * symbolic.size,
+        factor_indptr=tuple(pointer) if converged else (),
+        factor_indices=tuple(index) if converged else (),
+        factor_data=values,
+    )
+
+
+@_equation("EQ-LINALG-SPCHOL-002")
+@compiled("sparse_cholesky")
+def _cholesky_values(
+    pointer: Sequence[int],
+    index: Sequence[int],
+    up_ptr: Sequence[int],
+    up_idx: Sequence[int],
+    up_val: Sequence[float],
+    parent: Sequence[int],
+    pivot_tolerance: float,
+) -> tuple[int, float, int, float, tuple[float, ...]]:
+    """Return the values of ``L`` on a known pattern.
+
+    Args:
+        pointer: Column pointers of ``L``; a column begins with its diagonal.
+        index: Row indices of ``L``.
+        up_ptr: Column pointers of the upper triangle of the matrix.
+        up_idx: Its row indices.
+        up_val: Its values.
+        parent: Elimination tree.
+        pivot_tolerance: Relative threshold on the pivots.
+
+    Returns:
+        ``(failed, pivot, flops, ratio, values)``: the column whose pivot was refused
+        and that pivot, or ``-1`` and ``0.0``; the operations; the least ratio of a
+        pivot to its diagonal entry; the values, or none after a refusal.
+
+    References:
+        [EQ-LINALG-SPCHOL-002].
+
+    """
+    size = len(parent)
     values = [0.0] * len(index)
     fill = list(pointer[:size])  # next free slot of each column (diagonal first)
-    parent = symbolic.parent
-    up_ptr, up_idx = symbolic.upper_indptr, symbolic.upper_indices
     mark = [-1] * size
     work = [0.0] * size
     flops = 0
     min_ratio = math.inf
-    status = "converged"
-    failed_k = -1
-    failed_d = math.nan
     for k in range(size):
         diag_entry = 0.0
         for p in range(up_ptr[k], up_ptr[k + 1]):
@@ -1096,35 +1226,14 @@ def _numeric_cholesky(
             values[fill[i]] = lki
             fill[i] += 1
         if not math.isfinite(d):
-            status, failed_k, failed_d = "nonfinite", k, d
-            break
+            return k, d, flops, min_ratio, ()
         if not d > pivot_tolerance * diag_entry:
-            status, failed_k, failed_d = "singular", k, d
-            break
+            return k, d, flops, min_ratio, ()
         min_ratio = min(min_ratio, d / diag_entry)
         values[fill[k]] = math.sqrt(d)
         fill[k] += 1
         flops += 1
-    converged = status == "converged"
-    counts_sum = sum(symbolic.column_counts)
-    return SparseCholeskyFactorization(
-        status=status,
-        converged=converged,
-        symbolic=symbolic,
-        size=size,
-        nnz=symbolic.nnz_factor if converged else 0,
-        fill_in=symbolic.fill_in,
-        flops=flops,
-        failed_column=failed_k,
-        failed_index=symbolic.permutation[failed_k] if failed_k >= 0 else -1,
-        failed_pivot=failed_d,
-        pivot_tolerance=pivot_tolerance,
-        min_pivot_ratio=min_ratio,
-        solve_flops=4 * counts_sum + 2 * size,
-        factor_indptr=tuple(pointer) if converged else (),
-        factor_indices=tuple(index) if converged else (),
-        factor_data=tuple(values) if converged else (),
-    )
+    return -1, 0.0, flops, min_ratio, tuple(values)
 
 
 @_equation("EQ-LINALG-SPCHOL-002")
@@ -1552,21 +1661,100 @@ def _numeric_ldl(
 
     """
     size = symbolic.size
-    pointer, index = _factor_layout(symbolic)
+    pointer, index = _factor_layout(
+        symbolic.size, symbolic.pattern_indptr, symbolic.pattern_indices
+    )
+    signs = [1.0 if old < primal_size else -1.0 for old in symbolic.permutation]
+    failed, pivot, flops, min_ratio, values, diagonal = _ldl_values(
+        pointer,
+        index,
+        symbolic.upper_indptr,
+        symbolic.upper_indices,
+        up_val,
+        symbolic.parent,
+        pivot_tolerance,
+        signs,
+    )
+    status, reason = "converged", ""
+    converged = failed < 0
+    if not converged and not math.isfinite(pivot):
+        status, reason = "nonfinite", "a pivot is not finite"
+    elif not converged:
+        status = "singular"
+        reason = (
+            f"the pivot {pivot!r} of a {'primal' if signs[failed] > 0 else 'dual'} "
+            "variable has the wrong sign or is below the threshold; the matrix is not "
+            "quasi-definite to the pivot tolerance"
+        )
+    positive = sum(d > 0.0 for d in diagonal)
+    counts_sum = sum(symbolic.column_counts)
+    return SparseLDLFactorization(
+        status=status,
+        converged=converged,
+        reason=reason,
+        symbolic=symbolic,
+        size=size,
+        primal_size=primal_size,
+        inertia=(positive, len(diagonal) - positive, 0),
+        blocks_certified=certified,
+        nnz=symbolic.nnz_factor if converged else 0,
+        fill_in=symbolic.fill_in,
+        flops=flops,
+        failed_column=failed,
+        failed_index=-1 if converged else symbolic.permutation[failed],
+        failed_pivot=math.nan if converged else pivot,
+        pivot_tolerance=pivot_tolerance,
+        min_pivot_ratio=min_ratio,
+        solve_flops=4 * counts_sum + 3 * size,
+        diagonal=diagonal,
+        factor_indptr=tuple(pointer) if converged else (),
+        factor_indices=tuple(index) if converged else (),
+        factor_data=values,
+    )
+
+
+@_equation("EQ-LINALG-SPCHOL-004")
+@compiled("sparse_ldl")
+def _ldl_values(
+    pointer: Sequence[int],
+    index: Sequence[int],
+    up_ptr: Sequence[int],
+    up_idx: Sequence[int],
+    up_val: Sequence[float],
+    parent: Sequence[int],
+    pivot_tolerance: float,
+    signs: Sequence[float],
+) -> tuple[int, float, int, float, tuple[float, ...], tuple[float, ...]]:
+    """Return the values of ``L`` and ``D`` on a known pattern.
+
+    Args:
+        pointer: Column pointers of ``L``; a column begins with its diagonal.
+        index: Row indices of ``L``.
+        up_ptr: Column pointers of the upper triangle of the matrix.
+        up_idx: Its row indices.
+        up_val: Its values.
+        parent: Elimination tree.
+        pivot_tolerance: Relative threshold on ``|d_k|``.
+        signs: Sign that every pivot must have.
+
+    Returns:
+        ``(failed, pivot, flops, ratio, values, diagonal)`` as for
+        :func:`_cholesky_values`.
+
+    References:
+        [EQ-LINALG-SPCHOL-004].
+
+    """
+    size = len(parent)
     values = [0.0] * len(index)
     for j in range(size):
         values[pointer[j]] = 1.0
     fill = [pointer[j] + 1 for j in range(size)]
     diagonal = [0.0] * size
-    parent = symbolic.parent
-    up_ptr, up_idx = symbolic.upper_indptr, symbolic.upper_indices
     mark = [-1] * size
     work = [0.0] * size
     flops = 0
     min_ratio = math.inf
-    status, reason = "converged", ""
-    failed_k, failed_d = -1, math.nan
-    positive = negative = 0
     for k in range(size):
         diag_entry = 0.0
         for p in range(up_ptr[k], up_ptr[k + 1]):
@@ -1585,48 +1773,11 @@ def _numeric_ldl(
             d -= lki * yi
             values[fill[i]] = lki
             fill[i] += 1
-        sign = 1.0 if symbolic.permutation[k] < primal_size else -1.0
         if not math.isfinite(d):
-            status, failed_k, failed_d = "nonfinite", k, d
-            reason = "a pivot is not finite"
-            break
-        if not sign * d > pivot_tolerance * abs(diag_entry):
-            status, failed_k, failed_d = "singular", k, d
-            reason = (
-                f"the pivot {d!r} of a {'primal' if sign > 0 else 'dual'} variable "
-                "has the wrong sign or is below the threshold; the matrix is not "
-                "quasi-definite to the pivot tolerance"
-            )
-            break
+            return k, d, flops, min_ratio, (), ()
+        if not signs[k] * d > pivot_tolerance * abs(diag_entry):
+            return k, d, flops, min_ratio, (), ()
         if diag_entry != 0.0:
             min_ratio = min(min_ratio, abs(d) / abs(diag_entry))
         diagonal[k] = d
-        if d > 0.0:
-            positive += 1
-        else:
-            negative += 1
-    converged = status == "converged"
-    counts_sum = sum(symbolic.column_counts)
-    return SparseLDLFactorization(
-        status=status,
-        converged=converged,
-        reason=reason,
-        symbolic=symbolic,
-        size=size,
-        primal_size=primal_size,
-        inertia=(positive, negative, 0) if converged else (0, 0, 0),
-        blocks_certified=certified,
-        nnz=symbolic.nnz_factor if converged else 0,
-        fill_in=symbolic.fill_in,
-        flops=flops,
-        failed_column=failed_k,
-        failed_index=symbolic.permutation[failed_k] if failed_k >= 0 else -1,
-        failed_pivot=failed_d,
-        pivot_tolerance=pivot_tolerance,
-        min_pivot_ratio=min_ratio,
-        solve_flops=4 * counts_sum + 3 * size,
-        diagonal=tuple(diagonal) if converged else (),
-        factor_indptr=tuple(pointer) if converged else (),
-        factor_indices=tuple(index) if converged else (),
-        factor_data=tuple(values) if converged else (),
-    )
+    return -1, 0.0, flops, min_ratio, tuple(values), tuple(diagonal)

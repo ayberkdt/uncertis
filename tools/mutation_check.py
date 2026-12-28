@@ -253,6 +253,8 @@ def _environment(src: Path, root: Path) -> dict[str, str]:
     """Return the environment of a test subprocess (copy first on the path)."""
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join((str(src), str(root / "tests")))
+    # The errors are planted in Python functions, so no compiled kernel may answer.
+    env["UNCERTIS_KERNELS"] = "off"
     env.pop("PYTHONDONTWRITEBYTECODE", None)
     # Bytecode of the copy and of the real tests goes to a folder beside the
     # copy, never into the source or test tree; importing without it costs
@@ -771,11 +773,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         path="uncertis/numerics/linalg/sparse.py",
         old=(
             "for position in range(pointer[major], pointer[major + 1]):\n"
-            "                out[index[position]] += data[position] * weight"
+            "            out[index[position]] += data[position] * weight"
         ),
         new=(
             "for position in range(pointer[major], pointer[major + 1] - 1):\n"
-            "                out[index[position]] += data[position] * weight"
+            "            out[index[position]] += data[position] * weight"
         ),
         tests=("test_linalg_sparse",),
         origin="wave M5, ADR-0459: numerics/linalg/sparse.py",
@@ -1309,14 +1311,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old=(
             "    size = len(lower)\n"
             '    _require_vector_length(right_hand_side, size, "right_hand_side")\n'
-            "    solution: list[float] = []\n"
-            "    for row, target in enumerate(right_hand_side):\n"
         ),
-        new=(
-            "    size = len(lower)\n"
-            "    solution: list[float] = []\n"
-            "    for row, target in enumerate(right_hand_side):\n"
-        ),
+        new="    size = len(lower)\n",
         tests=("test_assurance_dense_scale",),
         origin="defect 12 of ADR-0479",
         meaning=(
@@ -1588,8 +1584,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0481_fixed_step_time_may_stall",
         path="uncertis/numerics/ode/fixed_step.py",
-        old="    if t_new == t:\n",
-        new="    if t_new < t:\n",
+        old="    if t_new == t:\n        raise ValueError(\n",
+        new="    if t_new < t:\n        raise ValueError(\n",
         tests=("test_assurance_ode_events",),
         origin="defect 10 of ADR-0481",
         meaning=(
@@ -4155,13 +4151,23 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0497_triangular_row_not_reevaluated",
         path="uncertis/numerics/linalg/dense.py",
-        old=(
-            "    if math.isfinite(total):\n"
-            "        return total\n"
-            "    return _product_sum_at_the_range_edge(coefficients, "
-            "values)\n"
+        old="            total = _product_sum_at_the_range_edge(lower_row, solution)\n",
+        new="            pass\n",
+        tests=(
+            "test_assurance_guard_range_edge.TriangularSolveAtTheRangeEdge",
+            "test_assurance_guard_linalg.SubnormalSystems",
         ),
-        new="    return total\n",
+        origin="defect 2 of ADR-0497",
+        meaning=(
+            "a row of a triangular solve that meets an overflowed "
+            "component or an overflowing sum returns nan"
+        ),
+    ),
+    Mutant(
+        name="adr0497_backward_row_not_reevaluated",
+        path="uncertis/numerics/linalg/dense.py",
+        old="            total = _product_sum_at_the_range_edge(tail, found)\n",
+        new="            pass\n",
         tests=(
             "test_assurance_guard_range_edge.TriangularSolveAtTheRangeEdge",
             "test_assurance_guard_linalg.SubnormalSystems",
@@ -20611,6 +20617,472 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
             "A mixed derivative that is zero is refused, because it has no digits of "
             "its own."
         ),
+    ),
+    Mutant(
+        name="straight_code_swaps_the_operands",
+        path="uncertis/numerics/autodiff/_straight.py",
+        old="            value = f\"{operand(a, b)}{_SIGNS[name]}{operand(b, a)}\"\n",
+        new="            value = f\"{operand(b, a)}{_SIGNS[name]}{operand(a, b)}\"\n",
+        tests=("test_straight_code",),
+        origin="negative control of ADR-0700",
+        meaning="A difference of a recorded program has the wrong sign.",
+    ),
+    Mutant(
+        name="straight_code_drops_the_parentheses",
+        path="uncertis/numerics/autodiff/_straight.py",
+        old="            text[n] = f\"({value})\"\n",
+        new="            text[n] = value\n",
+        tests=("test_straight_code",),
+        origin="negative control of ADR-0700",
+        meaning="A sum inside a product is multiplied only in part.",
+    ),
+    Mutant(
+        name="journal_ignores_damage",
+        path="uncertis/core/_journal.py",
+        old="            if number == len(lines) and not cut:\n",
+        new="            if number:\n",
+        tests=("test_checkpoint_journal.Damage",),
+        origin="negative control of ADR-0703",
+        meaning="A damaged line in the middle hides all later blocks without a word.",
+    ),
+    Mutant(
+        name="journal_of_any_run",
+        path="uncertis/core/_journal.py",
+        old="    if head.get(\"run\") != run:\n",
+        new="    if not head.get(\"run\"):\n",
+        tests=("test_checkpoint_journal.Damage",),
+        origin="negative control of ADR-0703",
+        meaning="Blocks of a run with other settings are taken.",
+    ),
+    Mutant(
+        name="journal_starts_again_every_time",
+        path="uncertis/core/_journal.py",
+        old=(
+            "        with open(self.path, \"ab\" if self.entries else \"wb\") as "
+            "handle:\n"
+        ),
+        new="        with open(self.path, \"wb\") as handle:\n",
+        tests=("test_checkpoint_journal.LongRuns", "test_checkpoint_journal.Damage"),
+        origin="negative control of ADR-0703",
+        meaning="Only the newest block survives a crash.",
+    ),
+    Mutant(
+        name="manifest_written_for_every_block",
+        path="uncertis/core/parallel_executor.py",
+        old=(
+            "            _JOURNAL_FROM <= in_manifest <= len(stored) < min(2 * "
+            "in_manifest, n_blocks)\n"
+        ),
+        new=(
+            "            _JOURNAL_FROM <= in_manifest <= len(stored) < "
+            "min(in_manifest, n_blocks)\n"
+        ),
+        tests=("test_checkpoint_journal.LongRuns",),
+        origin="negative control of ADR-0703",
+        meaning="The bookkeeping grows with the square of the number of blocks.",
+    ),
+    Mutant(
+        name="journal_trusted_against_the_manifest",
+        path="uncertis/core/parallel_executor.py",
+        old="        elif blocks[index][0] != found[0]:\n",
+        new="        elif not found:\n",
+        tests=("test_checkpoint_journal.Damage",),
+        origin="negative control of ADR-0703",
+        meaning="Two different results for one block are not noticed.",
+    ),
+    Mutant(
+        name="exact_variance_of_the_squares",
+        path="uncertis/stats/descriptive/exact_moments.py",
+        old=(
+            "        spread = self._count * self._squares - self._total * self._total\n"
+        ),
+        new="        spread = self._count * self._squares - abs(self._total)\n",
+        tests=("test_exact_moments",),
+        origin="negative control of ADR-0704",
+        meaning="The variance is the mean of the squares.",
+    ),
+    Mutant(
+        name="exact_root_of_a_false_tie",
+        path="uncertis/stats/descriptive/exact_moments.py",
+        old="    left = _UNIT - power\n",
+        new="    left = _UNIT - power + (power > 900)\n",
+        tests=("test_exact_moments",),
+        origin="negative control of ADR-0704",
+        meaning="Small numbers count twice.",
+    ),
+    Mutant(
+        name="exact_state_without_a_check",
+        path="uncertis/stats/descriptive/exact_moments.py",
+        old=(
+            "        if spread < 0 or (count < 2 and spread) or (not count and "
+            "squares):\n"
+        ),
+        new="        if count < 0:\n",
+        tests=("test_exact_moments.Refusals",),
+        origin="negative control of ADR-0704",
+        meaning="Sums that no values can have are read from a file.",
+    ),
+    Mutant(
+        name="arithmetic_check_without_directions",
+        path="uncertis/core/arithmetic.py",
+        old="        found.append(_NEAREST)\n",
+        new="        found.clear()\n",
+        tests=("test_arithmetic_check.Check",),
+        origin="negative control of ADR-0705",
+        meaning="Rounding in one direction passes as rounding to nearest.",
+    ),
+    Mutant(
+        name="arithmetic_check_without_small_results",
+        path="uncertis/core/arithmetic.py",
+        old="    if small * small == 0.0:\n",
+        new="    if small == 0.0:\n",
+        tests=("test_arithmetic_check.Check",),
+        origin="negative control of ADR-0705",
+        meaning="Results below the normal range vanish unnoticed.",
+    ),
+    Mutant(
+        name="arithmetic_check_without_small_operands",
+        path="uncertis/core/arithmetic.py",
+        old="    if least / small == 0.0 or not least > 0.0:\n",
+        new="    if least < 0.0:\n",
+        tests=("test_arithmetic_check.Check",),
+        origin="negative control of ADR-0705",
+        meaning="Operands below the normal range count as zero unnoticed.",
+    ),
+    Mutant(
+        name="proofs_on_any_arithmetic",
+        path="uncertis/core/arithmetic.py",
+        old="    if violations:\n        raise UnsoundArithmeticError(\n",
+        new="    if len(violations) > 9:\n        raise UnsoundArithmeticError(\n",
+        tests=("test_arithmetic_check.Proofs",),
+        origin="negative control of ADR-0705",
+        meaning="Bounds are called proved on a processor that rounds in one direction.",
+    ),
+    Mutant(
+        name="kernels_on_any_machine",
+        path="uncertis/core/kernels.py",
+        old="    if broken is not None:\n        return str(broken)\n",
+        new="    if broken is not None:\n        broken = None\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="Kernels run on a machine whose arithmetic they do not know.",
+    ),
+    Mutant(
+        name="kernels_with_another_sum",
+        path="uncertis/core/kernels.py",
+        old="                return \"an inner product differs from math.fsum\"\n",
+        new="                return \"\"\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="A module with other sums is used.",
+    ),
+    Mutant(
+        name="mode_that_outlives_its_block",
+        path="uncertis/core/kernels.py",
+        old="    finally:\n        _set(before)\n",
+        new="    finally:\n        _set(mode)\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="The checked mode ends in the first block that changes it.",
+    ),
+    Mutant(
+        name="mode_of_the_environment_unchecked",
+        path="uncertis/core/kernels.py",
+        old="        if self.mode not in _MODES:\n            raise ValueError(\n",
+        new="        if not self.mode:\n            raise ValueError(\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning="A misspelled mode is taken without a word.",
+    ),
+    Mutant(
+        name="symmetry_from_the_pattern_alone",
+        path="uncertis/numerics/linalg/sparse.py",
+        old=(
+            "        for major in range(0 if same and mirror._data == self._data else "
+            "rows):\n"
+        ),
+        new="        for major in range(0 if same else rows):\n",
+        tests=(
+            "test_linalg_sparse.OperationTests",
+            "test_sparse_factorization.RefusalTests",
+        ),
+        origin="negative control of ADR-0707",
+        meaning=(
+            "A matrix with a symmetric pattern and other values counts as symmetric."
+        ),
+    ),
+    Mutant(
+        name="pivots_counted_by_their_place",
+        path="uncertis/numerics/linalg/sparse_factorization.py",
+        old="    positive = sum(d > 0.0 for d in diagonal)\n",
+        new="    positive = len(diagonal)\n",
+        tests=("test_sparse_factorization.QuasiDefiniteTests",),
+        origin="negative control of ADR-0707",
+        meaning="The inertia of a saddle point says that it is positive definite.",
+    ),
+    Mutant(
+        name="refused_pivot_called_infinite",
+        path="uncertis/numerics/linalg/sparse_factorization.py",
+        old="    refused = \"singular\" if math.isfinite(pivot) else \"nonfinite\"\n",
+        new="    refused = \"nonfinite\"\n",
+        tests=("test_sparse_factorization.RefusalTests",),
+        origin="negative control of ADR-0707",
+        meaning="A singular matrix is reported as one with infinite numbers.",
+    ),
+    Mutant(
+        name="plain_floats_without_a_look",
+        path="uncertis/numerics/transforms/convolution.py",
+        old=(
+            "    if set(map(type, items)) == {float} and all(map(math.isfinite, "
+            "items)):\n"
+        ),
+        new="    if set(map(type, items)) == {float}:\n",
+        tests=("test_numerics_convolution.ValidationTests",),
+        origin="negative control of ADR-0706",
+        meaning="Missing numbers go into a convolution.",
+    ),
+    Mutant(
+        name="straight_code_calls_whole_numbers_floats",
+        path="uncertis/numerics/autodiff/_straight.py",
+        old=(
+            "            kind.append(\"?\" if \"?\" in pair else \"float\" if "
+            "\"float\" in pair else \"real\")\n"
+        ),
+        new="            kind.append(\"?\" if \"?\" in pair else \"float\")\n",
+        tests=("test_straight_code",),
+        origin="negative control of ADR-0700",
+        meaning=(
+            "A whole number becomes a float before the operation that would convert it."
+        ),
+    ),
+    Mutant(
+        name="event_loop_keeps_lists_of_the_user",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old=(
+            "        return f\"{self.names(vector)} = {value if self.size else "
+            "f'[*{value}]'}\"\n"
+        ),
+        new="        return f\"{self.names(vector)} = {value}\"\n",
+        tests=("test_ode_event_loop.FunctionsOfTheUser",),
+        origin="negative control of ADR-0708",
+        meaning="The slopes of a long state are one list that the user overwrites.",
+    ),
+    Mutant(
+        name="event_loop_forgets_a_changed_state",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old=(
+            "        vectors.copy(\"n\", \"new\"),  # the functions of the user may "
+            "have changed it\n"
+        ),
+        new="",
+        tests=("test_ode_event_loop.FunctionsOfTheUser",),
+        origin="negative control of ADR-0708",
+        meaning="A limit that the right-hand side puts on the state has no effect.",
+    ),
+    Mutant(
+        name="event_loop_looks_at_the_ends_only",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old="        f\"if {' <= '.join(reversed(values))}:\",\n",
+        new="        f\"if {values[-1]} <= {values[0]}:\",\n",
+        tests=("test_ode_event_loop.SameResults",),
+        origin="negative control of ADR-0708",
+        meaning="A dip between two falling ends is not looked at.",
+    ),
+    Mutant(
+        name="event_loop_refuses_large_states",
+        path="uncertis/numerics/ode/_event_loop.py",
+        old="    if not all(map(math.isfinite, state)):\n",
+        new="    if state:\n",
+        tests=("test_ode_event_loop.Refusals",),
+        origin="negative control of ADR-0708",
+        meaning="Large components whose sum overflows count as infinite.",
+    ),
+    Mutant(
+        name="slopes_are_the_lists_of_the_user",
+        path="uncertis/numerics/ode/fixed_step.py",
+        old="    return tuple(slope)\n",
+        new="    return slope\n",
+        tests=("test_ode_event_loop.FunctionsOfTheUser",),
+        origin="negative control of ADR-0708",
+        meaning="All slopes of a step are the last one if the user returns one list.",
+    ),
+    Mutant(
+        name="slopes_of_heun_counted_once",
+        path="uncertis/numerics/ode/fixed_step.py",
+        old="_SLOPES = {\"euler\": 1, \"heun\": 2, \"rk4\": 4}\n",
+        new="_SLOPES = {\"euler\": 1, \"heun\": 1, \"rk4\": 4}\n",
+        tests=("test_ode_event_loop.SameResults",),
+        origin="negative control of ADR-0708",
+        meaning="The work of a run is reported too small.",
+    ),
+    Mutant(
+        name="population_with_the_first_factor",
+        path="uncertis/engineering/reliability/population_posterior.py",
+        old=(
+            "        if len(self._square) != size:  # the factor with zeros above its "
+            "diagonal\n"
+        ),
+        new="        if not self._square:\n",
+        tests=("test_same_bits.Covariances", "test_active_learning_extensions"),
+        origin="negative control of ADR-0699",
+        meaning="Predictions go on with the factor of the first reading.",
+    ),
+    Mutant(
+        name="parameters_may_be_infinite",
+        path="uncertis/stats/distributions/constraints.py",
+        old=(
+            "            and value - value == 0.0  # false for infinite and missing "
+            "numbers\n"
+        ),
+        new="            and value == value\n",
+        tests=("test_same_bits.Checks",),
+        origin="negative control of ADR-0699",
+        meaning="An infinite scale is accepted as finite.",
+    ),
+    Mutant(
+        name="copies_of_the_outer_list_only",
+        path="uncertis/core/_keeping.py",
+        old=(
+            "        found = found.copy() if plain else [kept(entry) for entry in "
+            "found]\n"
+        ),
+        new="        found = found.copy()\n",
+        tests=("test_results_are_copied.Kept",),
+        origin="negative control of ADR-0709",
+        meaning="The rows of a kept matrix still belong to the user.",
+    ),
+    Mutant(
+        name="blocks_that_share_one_result",
+        path="uncertis/core/parallel_executor.py",
+        old="    return kept(task(index, block_stream(root, index)))\n",
+        new="    return task(index, block_stream(root, index))\n",
+        tests=("test_results_are_copied.OneListForAllResults",),
+        origin="negative control of ADR-0709",
+        meaning="All blocks of a run have the result of the last one.",
+    ),
+    Mutant(
+        name="points_that_share_one_output",
+        path="uncertis/core/batch.py",
+        old="        return [kept(function(point)) for point in points]\n",
+        new="        return [function(point) for point in points]\n",
+        tests=("test_results_are_copied.OneListForAllResults",),
+        origin="negative control of ADR-0709",
+        meaning="All points of a batch have the output of the last one.",
+    ),
+    Mutant(
+        name="proofs_with_constants_of_another_state",
+        path="uncertis/numerics/verified/interval.py",
+        old="_ONE = 1.0 if constants_are_right() else math.nan\n",
+        new="_ONE = 1.0 if constants_are_right() else 1.0\n",
+        tests=("test_arithmetic_check.Proofs",),
+        origin="negative control of ADR-0705",
+        meaning=(
+            "Intervals are accepted although the constants of the package were formed "
+            "while rounding down."
+        ),
+    ),
+    Mutant(
+        name="translations_are_not_looked_at",
+        path="uncertis/core/arithmetic.py",
+        old="if tuple(value.as_integer_ratio() for value in _READ) != _MEANT:\n",
+        new="if not _READ:\n",
+        tests=("test_arithmetic_check.Proofs",),
+        origin="negative control of ADR-0705",
+        meaning="A stored translation with wrong constants is used for proofs.",
+    ),
+    Mutant(
+        name="solves_that_keep_infinite_components",
+        path="uncertis/numerics/linalg/dense.py",
+        old="        if math.isfinite(sum(solution)):\n",
+        new="        if solution:\n",
+        tests=("test_assurance_guard_range_edge", "test_assurance_dense_scale"),
+        origin="negative control of ADR-0699",
+        meaning=(
+            "A component beyond the range spoils rows whose coefficient for it is zero."
+        ),
+    ),
+    Mutant(
+        name="points_beyond_the_range_row_by_row",
+        path="uncertis/numerics/linalg/dense.py",
+        old="        if math.isfinite(sum(map(sum, solved))):\n",
+        new="        if solved:\n",
+        tests=("test_many_right_hand_sides.ManyRightHandSides",),
+        origin="negative control of ADR-0710",
+        meaning="One point beyond the range is not given to the careful loop.",
+    ),
+    Mutant(
+        name="elimination_without_an_exchange_of_rows",
+        path="uncertis/numerics/linalg/dense.py",
+        old="        chosen = column + sizes.index(best)\n",
+        new="        chosen = column\n",
+        tests=("test_many_right_hand_sides.ManyRightHandSides",),
+        origin="negative control of ADR-0710",
+        meaning="The largest pivot is looked for but not used.",
+    ),
+    Mutant(
+        name="products_of_a_matrix_that_is_not_symmetric",
+        path="uncertis/inverse/filtering/kalman.py",
+        old=(
+            "    if kernel_answers(\"sandwich\") or transpose(covariance) != "
+            "covariance:\n"
+        ),
+        new="    if kernel_answers(\"sandwich\"):\n",
+        tests=("test_same_bits.SharedProducts",),
+        origin="negative control of ADR-0710",
+        meaning=(
+            "P F' is taken as the transpose of F P although P is not equal to its "
+            "transpose."
+        ),
+    ),
+    Mutant(
+        name="kernels_of_an_older_checkout",
+        path="uncertis/core/kernels.py",
+        old=(
+            "        self.reason = _OUTDATED if _is_outdated(module) else "
+            "_unfit(module)\n"
+        ),
+        new="        self.reason = _unfit(module)\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning=(
+            "A module that was built from older C files returns the results of older "
+            "functions."
+        ),
+    ),
+    Mutant(
+        name="modules_that_switch_small_numbers_off",
+        path="uncertis/core/kernels.py",
+        old="        if sound and not check_arithmetic().sound:\n",
+        new="        if not sound:\n",
+        tests=("test_kernels.Layer",),
+        origin="negative control of ADR-0701",
+        meaning=(
+            "A module built with -Ofast leaves the process without numbers below the "
+            "normal range."
+        ),
+    ),
+    Mutant(
+        name="normal_law_without_a_lower_tail",
+        path="uncertis/core/_scalar.py",
+        old="        return normal_cdf(x)\n",
+        new="        return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))\n",
+        tests=("test_normal_tails.Law",),
+        origin="negative control of ADR-0711",
+        meaning=(
+            "The distribution function is formed as in Python 3.13: zero below -8.3."
+        ),
+    ),
+    Mutant(
+        name="differences_in_the_upper_tail",
+        path="uncertis/core/_scalar.py",
+        old=(
+            "        if low > 0.0:\n            return normal_cdf(-low) - "
+            "normal_cdf(-high)\n"
+        ),
+        new="",
+        tests=("test_normal_tails.Law",),
+        origin="negative control of ADR-0711",
+        meaning="Two probabilities close to one are subtracted.",
     ),
     Mutant(
         name="tensor_total_index_is_closed",

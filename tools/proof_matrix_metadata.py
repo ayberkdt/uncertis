@@ -3438,4 +3438,40 @@ RECORDS: list[dict[str, Any]] = [
         note="For every algebra the constructor checks the identity in rational "
         "arithmetic.",
     ),
+    # RoundedSums -------------------------------------------------------------------
+    _r(
+        "StatsLab.RoundedSums.accepted_is_right",
+        "RoundedSums.lean",
+        "If the test accepts the last digit of a sum whose terms were added in any "
+        "order, the result is the exact sum, rounded once.",
+        [
+            "rounding is monotone, keeps floats and returns a nearest float",
+            "the sum of two floats has a relative error of at most u",
+            "8 (d + 1) u is at most 1 for d additions in a row",
+        ],
+        [701],
+        _c(SRC + "core/kernels.py", "_unfit"),
+        ALGEBRA,
+        [HYP],
+        equation="EQ-LINALG-EXACT-001",
+        tests=[
+            _c(T + "test_kernels.py", "RoundedOnce.test_against_fsum"),
+            _c(
+                T + "test_kernels.py",
+                "SameResults.test_large_products_in_several_threads",
+            ),
+        ],
+        also=[
+            "StatsLab.RoundedSums.same_rounding",
+            "StatsLab.RoundedSums.error_of_sum",
+            "StatsLab.RoundedSums.growth_le",
+            "StatsLab.RoundedSums.accepted_without_error",
+            "StatsLab.RoundedSums.called_small_is_small",
+            "StatsLab.RoundedSums.called_small_without_error",
+        ],
+        note="The operations of the theorems are those of settled(), "
+        "dot_unless_small() and long_sum() in native/exact.h and native/exact.c. The "
+        "properties of rounding are tested on a few numbers when the kernels are "
+        "loaded.",
+    ),
 ]

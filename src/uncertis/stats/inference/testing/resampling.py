@@ -16,13 +16,13 @@ import math
 import statistics
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 from typing import Literal, TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -429,7 +429,7 @@ def bootstrap_confidence_interval(
     items = _materialize(data)
     alpha = 1.0 - level
     stream = resolve_stream(seed)
-    normal = NormalDist()
+    normal = STANDARD_NORMAL
     if method == "studentized":
         return _studentized_interval(
             statistic, items, level, replicates, stream, standard_error

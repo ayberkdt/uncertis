@@ -48,6 +48,7 @@ import importlib
 import math
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from operator import mul
 from typing import Any, Protocol, runtime_checkable
 
 from uncertis._scimeta import equation as _equation
@@ -655,12 +656,11 @@ class _PythonCholesky:
     @_equation("EQ-LINALG-003")
     @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
     def solve_many(self, rhs_columns: Sequence[Vector]) -> tuple[Vector, ...]:
-        """Return ``(L L')^-1 b_j`` for each column, transposing ``L`` once.
+        """Return ``(L L')^-1 b_j`` for each column, reading ``L`` once.
 
         Every column goes through the same forward and back substitution as
-        :meth:`solve`, so column ``j`` equals ``solve(b_j)`` bit for bit; the
-        saving over ``k`` calls of :meth:`solve` is the ``k - 1`` repeated
-        transposes of ``L``.
+        :meth:`solve`, so column ``j`` equals ``solve(b_j)`` bit for bit. The work
+        is done by :func:`uncertis.numerics.linalg.cholesky_solve_many`.
 
         Args:
             rhs_columns: ``k >= 1`` columns, each of length ``n``.
@@ -679,11 +679,7 @@ class _PythonCholesky:
 
         """
         columns = _check_columns(rhs_columns, len(self._lower))
-        upper = dense.transpose(self._lower)
-        return tuple(
-            dense.solve_upper(upper, dense.solve_lower(self._lower, column))
-            for column in columns
-        )
+        return dense.cholesky_solve_many(self._lower, columns)
 
     @_equation("EQ-DIST-MVN-008")
     @_equation("EQ-LINALG-002")
@@ -715,13 +711,8 @@ class _PythonCholesky:
 
         """
         columns = _check_columns(centered_columns, len(self._lower))
-        return tuple(
-            math.fsum(
-                component * component
-                for component in dense.solve_lower(self._lower, column)
-            )
-            for column in columns
-        )
+        whitened = dense.solve_lower_many(self._lower, columns)
+        return tuple([math.fsum(map(mul, white, white)) for white in whitened])
 
     @_equation("EQ-LINALG-FACT-001")
     def scaled_residual(

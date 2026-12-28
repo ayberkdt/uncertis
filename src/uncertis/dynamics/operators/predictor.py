@@ -48,7 +48,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.control import ControlAffineSystem
 from uncertis.numerics import trace_program, uniform_gauss_rule
-from uncertis.numerics.linalg import cholesky, cholesky_solve
+from uncertis.numerics.linalg import cholesky, cholesky_solve_many
 from uncertis.numerics.tensor import train_model_variables
 from uncertis.numerics.verified import Interval
 
@@ -609,10 +609,7 @@ def lifted_predictor(
     fields = [system.drift or (lambda x: [0.0] * n), *system.inputs]
     tables, gram, exits = _projections(program, slopes, fields, box, degree)
     lower = cholesky(tuple(map(tuple, gram)))
-    solved = [
-        tuple(tuple(cholesky_solve(lower, tuple(row))) for row in table)
-        for table in tables
-    ]
+    solved = [cholesky_solve_many(lower, tuple(map(tuple, table))) for table in tables]
     if not products:
         solved[1:] = [
             tuple((row[0], *([0.0] * (len(row) - 1))) for row in table)
@@ -642,7 +639,7 @@ def lifted_predictor(
         count,
         solved[0],
         tuple(solved[1:]),
-        tuple(tuple(cholesky_solve(lower, tuple(row))) for row in exits),
+        cholesky_solve_many(lower, tuple(map(tuple, exits))),
         bounds[0],
         tuple(bounds[1:]),
         tuple(_size(v) for v in rates[0]),

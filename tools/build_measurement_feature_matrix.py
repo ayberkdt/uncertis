@@ -136,7 +136,7 @@ def _public_names(module: ModuleType) -> tuple[str, ...]:
         name
         for name, value in vars(module).items()
         if not name.startswith("_")
-        and (inspect.isclass(value) or inspect.isfunction(value))
+        and (inspect.isclass(value) or inspect.isfunction(inspect.unwrap(value)))
         and getattr(value, "__module__", None) == module.__name__
     ]
     return tuple(sorted(names, key=str.lower))

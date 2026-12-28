@@ -243,6 +243,23 @@ fail for lack of uniqueness. `verify_shooting` takes the conditions instead:
 `tests/test_verified_ode.py` proves a planar orbit about the libration point L1 of
 the Earth-Moon problem from its symmetry and encloses its unstable multiplier.
 
+## 7. What the proofs take for granted
+
+Every bound is proved for a processor that rounds to the nearest double and that keeps numbers
+below `2^-1022`. Python starts that way. A compiled library that is loaded later can change it for
+the whole thread, and no error appears. So the functions above look first [EQ-NUM-ARITH-001], and
+raise `UnsoundArithmeticError` if something differs. The same check can be made directly:
+
+```python
+from uncertis.core import check_arithmetic
+
+print(check_arithmetic())
+```
+
+```text
+ArithmeticReport(violations=())
+```
+
 ## Common pitfalls
 
 - A proof concerns the equations with the stored numbers. It says nothing about

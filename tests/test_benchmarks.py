@@ -664,6 +664,31 @@ class HarnessTests(unittest.TestCase):
         self.assertIn("## Inverse problems: regularization", text)
         self.assertIn("Relative error (median)", text)
 
+    def test_an_interval_without_a_standard_error_that_misses(self) -> None:
+        """Such a row has no z score; the report names it with its coverage."""
+        problem = REGISTRY["lognormal-rs"]
+        row = {
+            "problem": problem.key,
+            "category": problem.category,
+            "group": next(iter(problem.error_kinds)),
+            "method": "Interval only",
+            "kind": "estimator",
+            "error": 0.02,
+            "evaluations": 100,
+            "runs": 4,
+            "ok": 4,
+            "failed": 0,
+            "skipped": 0,
+            "z_median": None,
+            "z_max": None,
+            "z_count": 0,
+            "covered": 1,
+            "coverage_n": 4,
+            "errors": [],
+        }
+        text = "\n".join(report.findings((problem,), (row,)))
+        self.assertIn("Interval only (median abs z -, coverage 1/4)", text)
+
     def test_matrix_free_inverse_records(self) -> None:
         """The deblurring and Gaussian rows run, count operator work, and score."""
         chosen = {m.name: m for m in methods.registry()}

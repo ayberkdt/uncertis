@@ -40,7 +40,6 @@ import math
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 from typing import Literal
 
 from uncertis._scimeta import equation as _equation
@@ -53,6 +52,7 @@ from uncertis.core import (
 )
 from uncertis.core._checks import integer_at_least
 from uncertis.core._checks import open_level as _level
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core._scalar import sorted_quantile as _percentile
 from uncertis.measurement.quality_control.monitors import CusumMonitor, EwmaMonitor
 from uncertis.measurement.quality_control.msa import (
@@ -89,7 +89,7 @@ __all__ = [
     "tau2_q_profile_interval",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 
 
 # ---------------------------------------------------------- consensus: tau^2

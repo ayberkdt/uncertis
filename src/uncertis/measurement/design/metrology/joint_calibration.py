@@ -115,13 +115,13 @@ import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import non_negative_real as _non_negative
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -146,7 +146,7 @@ from uncertis.numerics.linalg import (
     as_matrix,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     inverse_spd,
     log_det_spd,
     numerical_rank,
@@ -193,7 +193,7 @@ __all__ = [
     "with_first_order_sensor",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 _MAX_SUBSETS = 20000
 
 
@@ -1584,7 +1584,7 @@ def state_space_fisher_information(
     columns = [tuple(jac[i][c] for i in range(m)) for c in range(p)]
     if s is None:
         columns.append(ones)
-    solved = [cholesky_solve(lower, col) for col in columns]
+    solved = cholesky_solve_many(lower, columns)
     q = len(columns)
     full = tuple(
         tuple(

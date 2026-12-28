@@ -19,10 +19,12 @@ import sys
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import kernel_answers
 from uncertis.inverse.filtering.state_space import (
     LinearGaussianStateSpace,
     _control_plan,
@@ -33,7 +35,7 @@ from uncertis.numerics.linalg import (
     add,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     identity,
     inverse_spd,
     matmul,
@@ -424,11 +426,55 @@ def gaussian_log_density(residual: Vector, covariance: Matrix) -> float:
         [REF-MARDIA-KENT-BIBBY-1979, Chapter 1], [REF-SARKKA-2013, Chapter 12].
 
     """
-    lower = cholesky(covariance)
+    return _log_density(residual, cholesky(covariance))
+
+
+@_equation("EQ-DIST-MVN-001")
+@_equation("EQ-FILT-KF-004")
+@_source("REF-SARKKA-2013", where="Chapter 12", relation="background")
+def _log_density(residual: Vector, lower: Matrix) -> float:
+    """Return ``log N(residual; 0, L L')`` for a Cholesky factor ``L``.
+
+    Equation:
+        [EQ-DIST-MVN-001], [EQ-FILT-KF-004].
+
+    References:
+        [REF-SARKKA-2013, Chapter 12].
+
+    """
     whitened = solve_lower(lower, residual)
-    log_det = 2.0 * math.fsum(math.log(lower[i][i]) for i in range(len(lower)))
-    quadratic = math.fsum(value * value for value in whitened)
+    log_det = 2.0 * math.fsum([math.log(row[i]) for i, row in enumerate(lower)])
+    quadratic = math.fsum(map(mul, whitened, whitened))
     return -0.5 * (len(residual) * _LOG_TWO_PI + log_det + quadratic)
+
+
+@_equation("EQ-LINALG-007")
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 1.1", relation="background")
+def _spread(design: Matrix, covariance: Matrix) -> tuple[Matrix, Matrix]:
+    """Return ``A P A'`` and ``P A'``.
+
+    If ``P`` is equal to its transpose, then ``P A'`` is the transpose of ``A P`` in
+    every bit, because its entries are sums of the same products, and a sum is rounded
+    once. One of the three products can be saved then. The compiled kernel for
+    ``A P A'`` takes less time than that.
+
+    Equation:
+        [EQ-LINALG-007].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 1.1].
+
+    """
+    turned = transpose(design)
+    cross = matmul(covariance, turned)
+    if kernel_answers("sandwich") or transpose(covariance) != covariance:
+        return sandwich(design, covariance), cross
+    product = matmul(transpose(cross), turned)
+    mean = [
+        tuple([0.5 * (a + b) for a, b in zip(row, column, strict=True)])
+        for row, column in zip(product, transpose(product), strict=True)
+    ]
+    return tuple(mean), cross
 
 
 @_equation("EQ-FILT-KF-002")
@@ -472,8 +518,7 @@ def gain_from_cross_covariance(cross: Matrix, innovation_covariance: Matrix) -> 
         [REF-SARKKA-2013, Chapter 4], [REF-GOLUB-VANLOAN-2013, Section 4.2].
 
     """
-    lower = cholesky(innovation_covariance)
-    return tuple(cholesky_solve(lower, row) for row in cross)
+    return cholesky_solve_many(cholesky(innovation_covariance), cross)
 
 
 @_equation("EQ-FILT-KF-002")
@@ -529,11 +574,10 @@ def linear_gaussian_update(
     if len(observation_matrix[0]) != size:
         raise ValueError("observation matrix columns must equal state dimension")
     innovation = tuple(a - b for a, b in zip(y, predicted_observation, strict=True))
-    innovation_covariance = add(
-        sandwich(observation_matrix, predicted.covariance), observation_covariance
-    )
-    cross = matmul(predicted.covariance, transpose(observation_matrix))
-    gain = gain_from_cross_covariance(cross, innovation_covariance)
+    spread, cross = _spread(observation_matrix, predicted.covariance)
+    innovation_covariance = add(spread, observation_covariance)
+    lower = cholesky(innovation_covariance)
+    gain = cholesky_solve_many(lower, cross)
     correction = matvec(gain, innovation)
     mean = tuple(a + b for a, b in zip(predicted.mean, correction, strict=True))
     residual_map = add(identity(size), matmul(gain, observation_matrix), scale=-1.0)
@@ -541,13 +585,12 @@ def linear_gaussian_update(
         sandwich(residual_map, predicted.covariance),
         sandwich(gain, observation_covariance),
     )
-    log_likelihood = gaussian_log_density(innovation, innovation_covariance)
     return MeasurementUpdate(
         GaussianState(mean, covariance),
         innovation,
         innovation_covariance,
         gain,
-        log_likelihood,
+        _log_density(innovation, lower),
     )
 
 
@@ -604,14 +647,37 @@ def kalman_predict(
         [REF-KALMAN-1960], [REF-SARKKA-2013, Chapter 4].
 
     """
+    return _predicted(model, state, control)[0]
+
+
+@_equation("EQ-FILT-KF-001")
+@_source("REF-SARKKA-2013", where="Section 4.3, Theorem 4.2", relation="background")
+def _predicted(
+    model: LinearGaussianStateSpace,
+    state: GaussianState,
+    control: Sequence[float] | None,
+) -> tuple[GaussianState, Matrix]:
+    """Return the prediction of :func:`kalman_predict` and the covariance ``P F'``.
+
+    The second result is the covariance of the state with the predicted one.
+
+    Raises:
+        TypeError: If the model or state has the wrong type.
+        ValueError: If dimensions disagree.
+
+    Equation:
+        [EQ-FILT-KF-001].
+
+    References:
+        [REF-SARKKA-2013, Section 4.3, Theorem 4.2].
+
+    """
     if not isinstance(model, LinearGaussianStateSpace):
         raise TypeError("model must be a LinearGaussianStateSpace")
     _require_state(state, model.state_dimension)
     mean = model.transition(state.mean, control)
-    covariance = add(
-        sandwich(model.transition_matrix, state.covariance), model.process_covariance
-    )
-    return GaussianState(mean, covariance)
+    spread, cross = _spread(model.transition_matrix, state.covariance)
+    return GaussianState(mean, add(spread, model.process_covariance)), cross
 
 
 @_equation("EQ-FILT-KF-002")
@@ -903,10 +969,8 @@ def kalman_filter(
     worst_loss = 0.0
     worst_ratio = 1.0
     for step, (observation, control) in enumerate(zip(data, plan, strict=True), 1):
-        predicted = kalman_predict(model, state, control)
-        cross_covariances.append(
-            matmul(state.covariance, transpose(model.transition_matrix))
-        )
+        predicted, cross = _predicted(model, state, control)
+        cross_covariances.append(cross)
         predicted_states.append(predicted)
         if observation is None:
             state = predicted

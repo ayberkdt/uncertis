@@ -38,6 +38,7 @@ numerical check: `docs/research/formal-verification/README.md`.
 | `StatsLabFormal/StationKeepingFixes.lean` | 0612 | corrections after fixes at given times, without stochastic calculus: floor and ceiling of the mean fuel over all rules, floor at a required accuracy, the signs that the two edges of a band need, a dual floor for all coordinates, and a bound of the coordinates that neither grow nor fade |
 | `StatsLabFormal/TensorErrors.lean` | 0629, 0634, 0636 | errors of tensor trains and of what is computed from them: entrywise product as a Kronecker product, orthogonal truncation errors add up in squares, error of a disturbed recurrence of Chebyshev polynomials for any norm with the triangle inequality, error of a linear output with an approximate adjoint, error from a residual, two bounds of a probability. Finite sums over an ordered field; needs no Mathlib |
 | `StatsLabFormal/SetsAndGroups.lean` | 0637, 0638, 0656 to 0659, 0669 | multipliers bound a linear program over a box, or prove that it has no solution; a ball that disturbed steps never leave, and the sum of all later effects; the largest effect of forces of bounded size; a barrier is not crossed, and the probability of unsafe outcomes is at most a mean, in discrete time; the energy of a sum of parts against another one with smaller shares; quaternions of length one give orthogonal matrices and multiply like them; identity of Jacobi for turns and motions. Finite sums over an ordered field; needs no Mathlib |
+| `StatsLabFormal/RoundedSums.lean` | 0701 | the test by which a compiled kernel decides that the last digit of a sum is certain: the error of a rounded sum in any order, that an accepted result is the exact sum, rounded once, and that a sum which is called smaller than a limit is smaller. Uses four properties of rounding; that a machine has them is tested, not proved. Needs no Mathlib |
 | `AxiomAudit.lean` | — | `#print axioms` of the main theorems |
 
 ## Checking
@@ -52,12 +53,13 @@ MATHLIB_PACKAGES=/path/to/.lake/packages ./check.sh AxiomAudit.lean
 
 `lakefile.toml` is provided for `lake build` but was not exercised here.
 
-`TensorErrors.lean` and `SetsAndGroups.lean` import nothing. The toolchain alone checks them, here in five
-seconds each:
+`TensorErrors.lean`, `SetsAndGroups.lean` and `RoundedSums.lean` import nothing. The toolchain alone checks
+them, here in five seconds each:
 
 ```
 lean StatsLabFormal/TensorErrors.lean
 lean StatsLabFormal/SetsAndGroups.lean
+lean StatsLabFormal/RoundedSums.lean
 ```
 
 `.github/workflows/formal.yml` does this for every change in `formal/`, with a fixed version of Lean

@@ -35,13 +35,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.reliability import bivariate_normal_cdf
 from uncertis.engineering.risk.conformity._shared import after_sd as _after_sd
 from uncertis.engineering.risk.conformity.scalar import (
@@ -77,7 +77,7 @@ __all__ = [
     "two_sided_retest_value",
 ]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 
 
 # --------------------------------------------- capability index (JCGM 106)
@@ -459,7 +459,7 @@ def global_risks_for_prior_density(
             [EQ-MEAS-CONF-012].
 
         """
-        return max(_STANDARD.cdf((ahi - t) / um) - _STANDARD.cdf((alo - t) / um), 0.0)
+        return max(_STANDARD.between((alo - t) / um, (ahi - t) / um), 0.0)
 
     def piece(a: float, b: float, reject: bool) -> float:
         """Integrate the risk integrand over ``(a, b)`` inside the support.
@@ -672,9 +672,7 @@ def _conformance(mean: float, sd: float, spec: TwoSidedSpec) -> float:
 
     """
     return max(
-        _STANDARD.cdf((spec.upper - mean) / sd)
-        - _STANDARD.cdf((spec.lower - mean) / sd),
-        0.0,
+        _STANDARD.between((spec.lower - mean) / sd, (spec.upper - mean) / sd), 0.0
     )
 
 
@@ -822,7 +820,7 @@ def _expected_loss_after(
         ) - bivariate_normal_cdf(z, za, rho, relative_tail=False)
 
     pc_i = accepted_part(z_up) - accepted_part(z_lo)
-    p_i = _STANDARD.cdf(zb) - _STANDARD.cdf(za)
+    p_i = _STANDARD.between(za, zb)
     return spec.false_accept_loss * (p_i - pc_i) + spec.false_reject_loss * (
         pc_all - pc_i
     )
@@ -1008,9 +1006,7 @@ def two_sided_retest_value(
     total_gain = 0.0
     probability = 0.0
     for a, b in intervals:
-        probability += _STANDARD.cdf((b - mu) / spread) - _STANDARD.cdf(
-            (a - mu) / spread
-        )
+        probability += _STANDARD.between((a - mu) / spread, (b - mu) / spread)
         cuts = [a, b]
         if accept is not None:
             cuts = [a, *[c for c in accept if a < c < b], b]

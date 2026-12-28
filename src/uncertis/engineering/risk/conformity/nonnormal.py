@@ -42,7 +42,6 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import combinations, product
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -55,6 +54,7 @@ from uncertis.core._checks import (
     known_number,
     seeded_generator,
 )
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.reliability import bivariate_normal_cdf
 from uncertis.engineering.risk.conformity._shared import after_sd as _after_sd
 from uncertis.engineering.risk.conformity.scalar import (
@@ -100,7 +100,7 @@ __all__ = [
     "vector_retest_value",
 ]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 _SQRT3 = math.sqrt(3.0)
 _KINDS = ("normal", "student_t", "uniform", "scale_mixture")
 
@@ -614,9 +614,7 @@ def global_risks_nonnormal(
 
     consumer = joint(-math.inf, lo, False) + joint(hi, math.inf, False)
     producer = joint(lo, hi, True)
-    p_conf = (1.0 if math.isinf(hi) else _STANDARD.cdf((hi - mu) / sp)) - (
-        0.0 if math.isinf(lo) else _STANDARD.cdf((lo - mu) / sp)
-    )
+    p_conf = _STANDARD.between((lo - mu) / sp, (hi - mu) / sp)
     p_acc = consumer + (p_conf - producer)
     conditional = consumer / p_acc if p_acc > 0.0 else math.nan
     return GlobalConformityRisks(consumer, producer, p_acc, p_conf, conditional)
@@ -1300,7 +1298,7 @@ def _band(mean: float, sd: float, lo: float, hi: float) -> float:
         [EQ-MEAS-CONF-001].
 
     """
-    return max(_STANDARD.cdf((hi - mean) / sd) - _STANDARD.cdf((lo - mean) / sd), 0.0)
+    return max(_STANDARD.between((lo - mean) / sd, (hi - mean) / sd), 0.0)
 
 
 @_equation("EQ-MEAS-CONF-023")
@@ -1516,7 +1514,7 @@ def _single_after_loss(
         ) - bivariate_normal_cdf(z, za, rho, relative_tail=False)
 
     pc_i = accepted_part(z_up) - accepted_part(z_lo)
-    p_i = _STANDARD.cdf(zb) - _STANDARD.cdf(za)
+    p_i = _STANDARD.between(za, zb)
     return ca * (p_i - other * pc_i) + cr * other * (pc_now - pc_i)
 
 

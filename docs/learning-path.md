@@ -1108,6 +1108,17 @@ sensitivity routes of the ODE adjoints checked against closed forms.
   the fourth at [ADR-0440](adr/ADR-0440-audit-of-the-krylov-layer-true-residual-gate-and-numeric-scope.md)
   and the fifth at [ADR-0454](adr/ADR-0454-krylov-solve-results-dtype-rule-of-the-operators-and-normal-residual-stops.md)
 
+### C9 — The same digits in less time
+
+[How Do You Get the Same Digits in Less Time?](foundations/same-digits-in-less-time.md): recorded
+programs, patterns and plans that are kept, compiled kernels that return every bit of the Python
+function or step aside, the mode that compares both, and the check of the processor on which
+proofs rest.
+
+- Requires: C7
+- Lab: none; numbers asserted in [`tests/test_kernels.py`](../tests/test_kernels.py)
+- Decision record: [ADR-0701](adr/ADR-0701-compiled-kernels-with-the-same-bits.md)
+
 ## Track A — Applied mathematics
 
 One function, written with ordinary operators, runs in plain numbers, derivatives,

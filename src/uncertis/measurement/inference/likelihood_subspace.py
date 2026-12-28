@@ -52,14 +52,12 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.measurement.inference._shared import (
-    solve_upper_transpose as _solve_upper_transpose,
-)
 from uncertis.numerics.linalg import (
     cholesky,
+    cholesky_solve_many,
     matmul,
     matvec,
-    solve_lower,
+    solve_lower_many,
     solve_spd,
     symmetric_eigen,
     symmetrize,
@@ -367,11 +365,10 @@ class LikelihoodInformedSubspace:
         gain = self.reductions()
         lower = self.prior_factor
         rows = [[0.0] * n for _ in range(n)]
-        for i in range(r):
-            v = self.directions[i]
-            # w = Gamma^-1 v = L^-T L^-1 v = L^-T u_i, with L u_i = v_i.
-            u = solve_lower(lower, v)
-            w = _solve_upper_transpose(lower, u)
+        kept = self.directions[:r]
+        # w = Gamma^-1 v = L^-T L^-1 v.
+        solved = cholesky_solve_many(lower, kept)
+        for i, (v, w) in enumerate(zip(kept, solved, strict=True)):
             for a in range(n):
                 scale = gain[i] * v[a]
                 for b in range(n):
@@ -495,9 +492,7 @@ def likelihood_informed_subspace_linear(
     lower = cholesky(gamma)
     gl = matmul(g, lower)
     # Columns of B = Sigma^(-1/2) G L, one forward substitution per column.
-    cols = [
-        solve_lower(lower_noise, tuple(gl[i][j] for i in range(m))) for j in range(n)
-    ]
+    cols = solve_lower_many(lower_noise, transpose(gl))
     precond = tuple(
         tuple(math.fsum(cols[a][k] * cols[b][k] for k in range(m)) for b in range(n))
         for a in range(n)

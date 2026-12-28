@@ -1,0 +1,209 @@
+# Computing core: measurements, order of work and acceptance targets
+
+Written on 2026-12-27 against `information-and-geometry` at `4e81da0a`, **before** any change
+of the library on this branch. The targets in section 4 were fixed before the code they
+judge. If a target is missed, [verification.md](verification.md) says so; the number here is
+not changed.
+
+## 1. What was measured
+
+All times on one machine with two cores (Xeon, 2.8 GHz), CPython 3.13.
+
+**The 58 examples** were run under a profiler. Without the time that Matplotlib spends on
+text they take 2,587 s. No single place dominates:
+
+| Where | Share |
+|---|---:|
+| Built-in functions, above all `math.fsum`, `sum`, `isinstance`, `append` | 27 % |
+| Integration with a fixed step up to an event (`numerics.ode.fixed_step`) | 7.6 % |
+| Taylor coefficients of recorded programs (`autodiff.recurrences`) | 4.8 % |
+| Dense linear algebra (`linalg.dense`) | 3.7 % |
+| Derivatives by dual numbers | 2.8 % |
+| Probabilistic programs | 2.7 % |
+| Gaussian processes | 2.6 % |
+| Extreme-value law | 2.1 % |
+| Checks of single numbers (`core.validation`), 105 million calls | 2.1 % |
+
+The source has 542 inner products that are written out as a generator. They look like an easy
+gain, but all of them together take 0.4 % of the time. They stay as they are, except where a
+measured workload is held up by one.
+
+**One operation at a time.** The table gives microseconds. The last column is the time of the
+same arithmetic in compiled code that returns the same bits, from a trial before this text.
+
+| Operation | n = 6 | n = 30 | trial, n = 30 |
+|---|---:|---:|---:|
+| Inner product | 0.5 | 1.1 | 0.14 |
+| Matrix product | 19 | 1,330 | 81 |
+| Cholesky factor | 7.7 | 272 | 42 |
+| Inverse of a positive matrix | 43 | 1,690 | |
+| Linear system | 27 | 754 | |
+| Eigenvalues and vectors, symmetric | 213 | 28,100 | |
+| Singular values | 370 | 35,700 | |
+
+Almost all of this time is spent on calling functions and on creating objects, not on
+arithmetic: one product and one addition take less than a nanosecond.
+
+**Recorded programs.** A recorded function is run by a loop over its operations: 180 ns per
+operation. Written out as one Python function it needs 20 ns.
+
+## 2. What must not change
+
+1. **The bits.** A faster version returns the same bits as the slower one, on every Python
+   version. `math.fsum` rounds the exact sum of the rounded products. This makes the result
+   independent of the order of the terms, and it is the reason why a compiled kernel can
+   return the same number while it works in another order. `math.sumprod` and `sum` are not a
+   replacement: their last bits differ from `fsum`, and from one Python version to the next.
+2. **The default installation.** `pip install uncertis` needs no compiler and no other
+   package, and the wheel stays `py3-none-any`. Compiled code is an option.
+3. **The reference.** The Python source defines every result. A compiled kernel either returns
+   what the Python source returns, or it steps aside and the Python source runs: for
+   integers, infinities, missing numbers, numbers near the end of the range, wrong shapes and
+   everything that raises an error.
+4. **Station keeping** gets a repository of its own. Its files are not touched.
+
+## 3. Order of work
+
+| Part | Content |
+|---|---|
+| A | The same bits in less Python: products of matrices, solves, eigenvalues, recorded programs, events, Taylor coefficients, Gaussian processes, distributions, filters |
+| B | Compiled kernels with the same bits: dense linear algebra, recorded programs, Taylor coefficients, checks of numbers, interval products; a mode that runs both versions and compares them |
+| C | Sums that do not depend on how the work is divided, and long runs whose bookkeeping does not grow with the square of their length |
+| D | A check of the machine: is the arithmetic what the library assumes? |
+| E | Proof of the rounding test, search for a counterexample in small number formats, random comparison, sanitizers, several compilers |
+
+Part A comes first because everybody gets it.
+
+## 4. Acceptance targets
+
+### Every change
+
+| Target | Limit |
+|---|---|
+| Digest of every benchmark case, Python 3.11, 3.12, 3.13 | the same as before |
+| Slowest change of a benchmark case that is not improved | 5 % slower |
+| Results on random input, old code against new code | the same bits, or the same error |
+
+### A. Without compiled code
+
+| Case of `benchmarks/computing_core.py` | At least |
+|---|---:|
+| Matrix product, n = 3 to 12 | 1.4 times faster |
+| Recorded value and recorded Hessian | 4 |
+| Event integration | 2 |
+| Taylor method | 1.3 |
+| Gaussian process, fit and prediction | 1.3 |
+| Kalman filter | 1.4 |
+| Incomplete data | 1.3 |
+| Extreme-value law | 1.3 |
+| Eigenvalues, n = 30 | 1.5 |
+| All examples together, without Matplotlib | 10 % less time |
+
+### B. With compiled kernels
+
+| Case | At least |
+|---|---:|
+| Inner product, n = 3 / 60 | 2.5 / 5 times faster than the baseline |
+| Matrix product, n = 6 / 30 / 60 | 10 / 25 / 30 |
+| Cholesky factor, n = 6 / 30 | 8 / 12 |
+| Linear system, n = 30 | 15 |
+| Eigenvalues, singular values, n = 30 | 25 |
+| Recorded value | 15 |
+| Taylor method | 8 |
+| Kalman filter | 4 |
+| Enclosure of a linear system | 5 |
+
+| Verification | Limit |
+|---|---|
+| Random inner products, compiled against Python, with cancellation, ties and tiny numbers | 10 million, no difference |
+| Whole test suite in the mode that runs both versions, Python 3.13 and 3.11 | no difference |
+| GCC and Clang, `-O0` to `-O3`, with and without the instructions of the machine | the same digests |
+| Address, undefined-behaviour and leak checks | no report |
+| Memory exhausted at every possible place | an error or the right result, no crash |
+
+### C. Sums and long runs
+
+| Target | Limit |
+|---|---|
+| Sum, mean and variance of the same data, cut into blocks and ordered in 1,000 ways | one single result |
+| Bookkeeping of a run of 4,000 blocks | grows in proportion to the blocks |
+| A run that is killed at a random moment | continues without loss of a finished block |
+
+### D. Check of the machine
+
+| Target | Limit |
+|---|---|
+| Subnormal numbers replaced by zero, another rounding direction, fused operations | each is found, on a machine or a compiled program that really does it |
+
+### E. Proof
+
+| Target | Limit |
+|---|---|
+| The rounding test never accepts a wrong result | proof in Lean from the listed assumptions on rounding, without new axioms |
+| The same statement in small number formats | every case checked by enumeration |
+
+## 5. Known limits
+
+- A compiled kernel for `exp`, `log` or `sin` returns the bits of Python only if both use the
+  same mathematical library. This is tested when the kernels are loaded; it is not proven.
+- The digests hold for one machine type. They are not promised for other processors.
+- Times on a machine with two cores say nothing about parallel efficiency on many cores.
+
+## 6. Second part, written on the same day after parts A to D and before its own code
+
+The kernels of part B do nothing for three kinds of work that many modules share. The times are
+those of the Python functions after part A, on CPython 3.13
+(`benchmarks/results/computing_core_second_before_py313.json`).
+
+| Work | Time | Where it goes |
+|---|---:|---|
+| Fourier transform of 1,000 numbers | 1.66 ms | list comprehensions over complex numbers |
+| the same for the prime length 1,009 | 3.61 ms | two transforms of a longer length |
+| real transform of 1,024 numbers and its inverse | 1.30 ms | the same, with half the length |
+| sparse matrix and its transpose times a vector, 3,600 unknowns | 3.28 ms | one index and one product at a time |
+| sparse Cholesky factor and solution, 1,600 unknowns | 73.5 ms | numeric part, then the pattern |
+| sparse `L D L'` factor and solution, 300 unknowns | 9.97 ms | the same, and two factors of the blocks |
+| exact mean and variance of 10,000 numbers | 2.63 ms | fractions and long integers |
+
+| Case of `benchmarks/computing_core.py` | At least, against Python |
+|---|---:|
+| `transforms/fft_1000`, `transforms/fft_prime_1009`, `transforms/rfft_1024` | 15 times faster |
+| `sparse/matvec_3600` | 6 |
+| `sparse/cholesky_1600` | 10 |
+| `sparse/ldl_300` | 6 |
+| `stats/exact_moments_10000` | 8 |
+
+The rules of section 2 and the limits for every change in section 4 hold here as well: the same
+bits, stepping aside, the checked mode, failing memory, the checks of the compilers.
+
+## 7. Third part, written on the same day after the second part and before its own code
+
+A search through the syntax trees of the library finds 100 calls that solve with the same
+matrix again and again in a loop, one right-hand side at a time. Every call reads and checks
+the matrix again. The 15 calls of `lu_solve` among them also eliminate again, so an inverse of
+`n` rows takes in the order of `n^4` operations and not `n^3`. The times are those of the
+Python functions before this branch
+(`benchmarks/results/computing_core_third_before_py313.json`) and those of the kernels of
+part B, one right-hand side after the other.
+
+| Work | Python | kernels |
+|---|---:|---:|
+| inverse of 30 rows by `lu_solve` | 22.5 ms | 210 µs |
+| inverse of 6 rows by `lu_solve` | 160 µs | 3.3 µs |
+| triangular system of 4 rows, 500 points | 777 µs | 96 µs |
+| Cholesky factor of 30 rows, 30 right-hand sides | 1.95 ms | 107 µs |
+| Cholesky factor of 6 rows, 6 right-hand sides | 41 µs | 2.5 µs |
+
+Functions for all right-hand sides at once are to return the bits of the calls one by one.
+
+| Case of `benchmarks/computing_core.py` | Python, at least | kernels, against kernels one by one |
+|---|---:|---:|
+| `many/inverse_30` | 6 times faster | 3 |
+| `many/inverse_6` | 2 | 1.1 |
+| `many/points_4_500` | 1.3 | 1.5 |
+| `many/positive_30` | 1.2 | 1.5 |
+| `many/positive_6` | 1.2 | 1.1 |
+
+The Kalman filter of section 4 misses its target after part A (1.17 instead of 1.4). It solves
+with several right-hand sides, forms a product twice for a symmetric covariance, and
+factorizes one matrix twice. Its target stays 1.4.

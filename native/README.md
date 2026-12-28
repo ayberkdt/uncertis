@@ -1,0 +1,102 @@
+# Compiled kernels
+
+C sources of the optional extension module `uncertis.core._compiled`
+([ADR-0701](../docs/adr/ADR-0701-compiled-kernels-with-the-same-bits.md),
+[ADR-0702](../docs/adr/ADR-0702-gaussian-processes-in-compiled-code.md),
+[ADR-0706](../docs/adr/ADR-0706-fourier-transforms-in-compiled-code.md),
+[ADR-0707](../docs/adr/ADR-0707-sparse-matrices-in-compiled-code.md)). The library works
+without it. With it, the inner loops run in compiled code and every result keeps its bits.
+
+## Build
+
+```bash
+UNCERTIS_COMPILED=1 python -m pip install .
+```
+
+This needs a C11 compiler and the headers of Python. On Linux that is `gcc` or `clang` and the
+package `python3-dev`. To see whether the kernels are used:
+
+```python
+from uncertis.core.kernels import kernel_report
+
+report = kernel_report()
+print(report.state, report.reason or report.compiler)
+```
+
+| `state` | Meaning |
+|---|---|
+| `on` | The kernels are used. |
+| `check` | They are used, and every result is compared with the Python function. |
+| `off` | They are there but switched off. |
+| `absent` | The module was not built. |
+| `refused` | The arithmetic of this machine is not what the kernels need, or the module was built from other C files than those of this checkout; `reason` says which. |
+
+After an update of a checkout the kernels have to be built again if a C file has changed. Until
+then the Python functions run. They may have changed as well, and an old module would return the
+old results.
+
+Options in `CFLAGS` are kept, except those that allow the compiler to change results. If
+`-ffast-math` or `-Ofast` is among them, `setup.py` takes that part back. Without `setup.py` such a
+build ends with an error.
+
+`UNCERTIS_KERNELS=off` or `UNCERTIS_KERNELS=check` in the environment sets the mode at the start,
+`use_kernels("off")` for the length of a `with` block.
+
+## Files
+
+| File | Content |
+|---|---|
+| `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
+| `tables.c` | From Python sequences to arrays of doubles and back |
+| `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
+| `checks.c` | Checks of numbers, vectors and matrices |
+| `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
+| `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
+| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
+| `transforms.c` | Discrete Fourier transforms of complex and real numbers |
+| `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
+| `moments.c` | The exact sums of numbers and of their squares, as integers |
+| `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
+| `tests/verify.c` | A program of its own that tries to refute `exact.h` |
+
+`exact.h` decides with a bound whether the last digit of a sum is certain, and whether a sum that
+only has to be compared with a limit is certain to be smaller. That both are right is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
+The proof covers the operations, not the C text, so there is also a program that looks for a
+counterexample: in number formats with 4 to 6 digits it tries every sum of three numbers, and
+with doubles it compares random sums with a sum in one long integer. A wrong result ends it
+with an exit code other than 0.
+
+## Checks
+
+```bash
+python tools/kernel_checks.py sums        # the search for a counterexample
+python tools/kernel_checks.py memory      # addresses and undefined behaviour (GCC)
+python tools/kernel_checks.py unwritten   # memory that is read before it is written (Valgrind)
+python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors, -ffast-math
+python tools/kernel_checks.py planted     # do the tests find errors in the C files?
+```
+
+They build in a temporary folder and write nothing into the repository.
+
+## Rules for a new kernel
+
+1. Write the Python function first. It is the definition, and its tests are the tests.
+2. The kernel gets the arguments as they were passed. It may look at tuples and lists, never
+   at an iterator, because it could not give the elements back.
+3. It returns the result of the Python function in every bit and type, or `NULL` without an
+   exception. The only exception that it may raise is `MemoryError`, or what a handler of a signal
+   raises.
+4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`, one
+   that it forms with `math.sumprod` through `product_sum`. If the Python code only compares the
+   size of the sum with a limit, `dot_unless_small` needs fewer digits. All other operations
+   happen in the order of the Python code.
+5. Add a maker of arguments to `ARGUMENTS` in `tests/test_kernels.py`. The tests call every
+   kernel with ordinary and with spoiled arguments and compare with the Python function;
+   `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind.
+6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.
+7. A loop whose time grows faster than its input calls `go_on` with the number of its operations.
+   It looks for signals now and then. If it returns 0, the user has pressed Ctrl-C, and the kernel
+   ends without a result. Add the kernel to `LONG` in `tests/test_kernel_interrupts.py`.
+8. Plant an error into the new code: an entry in `ERRORS` of `tools/kernel_checks.py`. The
+   program changes one text in one C file and runs the tests with the module that comes out.
+   One of them has to fail.

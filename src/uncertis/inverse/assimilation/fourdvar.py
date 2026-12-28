@@ -71,8 +71,9 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     householder_qr,
+    identity,
     matmul,
-    solve_lower,
+    solve_lower_many,
     symmetrize,
     transpose,
 )
@@ -159,10 +160,7 @@ def _inverse_cholesky(matrix: Matrix, name: str) -> Matrix:
     except ValueError as error:
         raise ValueError(f"{name} must be positive definite") from error
     size = len(lower)
-    columns = [
-        solve_lower(lower, tuple(1.0 if i == j else 0.0 for i in range(size)))
-        for j in range(size)
-    ]
+    columns = solve_lower_many(lower, identity(size))
     return tuple(
         tuple(columns[j][i] if j <= i else 0.0 for j in range(size))
         for i in range(size)

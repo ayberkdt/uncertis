@@ -533,6 +533,12 @@ replaced atomically, and a later call with the same seed, sizes and
 JSON data. A block that raises stops the run with `BlockExecutionError` naming
 the block.
 
+A process that is killed loses at most the blocks it was running. From 32 blocks
+on, a finished block is one line in a second file, `<manifest>.journal`, and the
+manifest is rewritten when the number of blocks has doubled (ADR-0703). The time
+for the bookkeeping grows in proportion to the blocks: 1.5 s for 4,000 of them on
+one machine. `checkpoint_status(path)` reads both files.
+
 ```python
 from uncertis.core import block_ranges, block_seed, merge_tree, run_blocks
 
@@ -551,6 +557,10 @@ serial.results == threads.results  # True
 serial.results[0]  # 503.647
 merge_tree(list(serial.results), lambda a, b: a + b)  # 1481.53
 ```
+
+The fixed tree makes the total independent of the workers. It still depends on how
+the data were cut. `stats.descriptive.ExactMoments` does not: its sums are integers,
+so the same data give the same digits in any blocks and any order (ADR-0704).
 
 The process mode needs a task defined at module level of an importable
 module. A speed-up from processes is not guaranteed. On one machine with 12

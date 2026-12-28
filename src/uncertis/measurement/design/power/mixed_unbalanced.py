@@ -55,6 +55,7 @@ from uncertis.core._checks import count_at_least as _count
 from uncertis.core._checks import non_negative_real as _nonneg
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._checks import seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.measurement.design.power.spending_cost import SimulatedPower, _summarize
 from uncertis.numerics.linalg import Matrix, inverse_spd
 from uncertis.stats.inference import (
@@ -360,7 +361,7 @@ def unbalanced_known_variance_power(
             sizes_control, sizes_treated, sigma_between, sigma_within
         )
     )
-    normal = NormalDist()
+    normal = STANDARD_NORMAL
     z = normal.inv_cdf(1.0 - level / 2.0)
     return normal.cdf(delta / se - z) + normal.cdf(-delta / se - z)
 

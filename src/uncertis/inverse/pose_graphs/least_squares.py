@@ -128,7 +128,7 @@ class AdjustedPoses:
         """
         if self.degrees_of_freedom <= 0:
             return 1.0
-        return 1.0 - ChiSquare(self.degrees_of_freedom).cdf(self.statistic)
+        return ChiSquare(self.degrees_of_freedom).sf(self.statistic)
 
     @_equation("EQ-POSE-ADJ-002")
     def _joint(self, nodes: Sequence[int]) -> Matrix:

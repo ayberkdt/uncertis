@@ -29,9 +29,9 @@ from uncertis.numerics.linalg import (
     cholesky,
     get_backend,
     log_det_spd,
-    solve_lower,
+    solve_lower_many,
     solve_spd,
-    solve_upper,
+    solve_upper_many,
     transpose,
 )
 
@@ -366,21 +366,17 @@ def fit_linear_discriminant(
     )
     # S_W = L L' and C = L^-1 B L^-T: the columns of M = L^-1 B are L^-1 b_j
     # (B is symmetric), and the columns of C = L^-1 M' are L^-1 (row i of M).
-    m_columns = [solve_lower(lower, between[j]) for j in range(p)]
-    c_columns = [
-        solve_lower(lower, tuple(m_columns[j][i] for j in range(p))) for i in range(p)
-    ]
+    m_columns = solve_lower_many(lower, between)
+    c_columns = solve_lower_many(lower, transpose(m_columns))
     symmetric = tuple(
         tuple(0.5 * (c_columns[j][i] + c_columns[i][j]) for j in range(p))
         for i in range(p)
     )
     values, vectors = get_backend().symmetric_eigen(symmetric)
     order = list(range(p - 1, -1, -1))[: min(k - 1, p)]
-    upper = transpose(lower)
+    eigenvectors = [tuple(vectors[r][index] for r in range(p)) for index in order]
     directions: list[Vector] = []
-    for index in order:
-        eigenvector = tuple(vectors[r][index] for r in range(p))
-        direction = solve_upper(upper, eigenvector)
+    for direction in solve_upper_many(transpose(lower), eigenvectors):
         pivot = max(range(p), key=lambda j: abs(direction[j]))
         sign = -1.0 if direction[pivot] < 0.0 else 1.0
         directions.append(tuple(sign * v for v in direction))

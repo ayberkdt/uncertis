@@ -32,12 +32,12 @@ import math
 import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from statistics import NormalDist
 from typing import cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_seed, seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.numerics.linalg import Vector
 from uncertis.numerics.tensor import (
     DensityApproximation,
@@ -125,7 +125,7 @@ class _PriorLayer:
             [EQ-INV-TEN-001].
 
         """
-        normal = NormalDist()
+        normal = STANDARD_NORMAL
         return tuple(normal.cdf(z) for z in self.prior.to_standard_normal(x))
 
 

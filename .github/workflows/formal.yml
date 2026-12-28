@@ -23,6 +23,7 @@ jobs:
       PROOFS: >-
         formal/StatsLabFormal/TensorErrors.lean
         formal/StatsLabFormal/SetsAndGroups.lean
+        formal/StatsLabFormal/RoundedSums.lean
     steps:
       - uses: actions/checkout@v7
       - name: Install Lean

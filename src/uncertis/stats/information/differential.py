@@ -25,9 +25,11 @@ from uncertis.numerics.linalg import (
     as_matrix,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     solve_lower,
+    solve_lower_many,
     symmetric_eigen,
+    transpose,
 )
 from uncertis.numerics.special.polygamma import EULER_GAMMA
 from uncertis.stats.distributions import (
@@ -599,10 +601,8 @@ def kl_multivariate_normal(
     if all(abs(value) <= _SERIES_RATIO for value in eigenvalues):
         covariance_term = -math.fsum(log1pmx(value) for value in eigenvalues)
         return max(0.5 * (covariance_term + mahalanobis), 0.0) * factor
-    trace = math.fsum(
-        cholesky_solve(lower1, tuple(s0[i][j] for i in range(size)))[j]
-        for j in range(size)
-    )
+    solved = cholesky_solve_many(lower1, transpose(s0))
+    trace = math.fsum(column[j] for j, column in enumerate(solved))
     value = 0.5 * (
         trace
         + mahalanobis
@@ -645,13 +645,8 @@ def _whitened_difference_eigenvalues(
         for i in range(size)
     ]
     # Columns of X = L1^-1 D; then W = L1^-1 X' because D is symmetric.
-    left = [
-        solve_lower(lower1, tuple(difference[i][j] for i in range(size)))
-        for j in range(size)
-    ]
-    columns = [
-        solve_lower(lower1, tuple(left[i][j] for i in range(size))) for j in range(size)
-    ]
+    left = solve_lower_many(lower1, tuple(zip(*difference, strict=True)))
+    columns = solve_lower_many(lower1, transpose(left))
     matrix = tuple(
         tuple(0.5 * (columns[j][i] + columns[i][j]) for j in range(size))
         for i in range(size)

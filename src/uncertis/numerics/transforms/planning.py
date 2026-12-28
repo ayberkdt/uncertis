@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import confirm
 from uncertis.core.validation import require_finite_complex, require_finite_real
 from uncertis.numerics.transforms._kernels import (
     BluesteinKernel,
@@ -763,11 +764,24 @@ class TransformPlan:
 
         """
         _check_choice(norm, NORMS, "norm")
+        divisor = _divisor(norm, self.length, inverse=False)
+        loop = self._kernel.loop()
+        found = None if loop is None else loop.fft(x, divisor, False)
+        if found is None:
+            return self._fft(x, divisor)
+        return confirm("transform", found, self._fft, x, divisor)
+
+    @_equation("EQ-NUM-FFT-007")
+    def _fft(self, x: Sequence[complex], divisor: float | None) -> tuple[complex, ...]:
+        """Return the coefficients of :meth:`fft`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-007].
+
+        """
         n = self.length
         data, shift = _scaled_complex(_complex_samples(x, n, "x"), n)
-        return _finish_complex(
-            self._kernel.run(data), _divisor(norm, n, inverse=False), shift
-        )
+        return _finish_complex(self._kernel.run(data), divisor, shift)
 
     @_equation("EQ-NUM-FFT-001")
     @_equation("EQ-NUM-FFT-007")
@@ -802,14 +816,27 @@ class TransformPlan:
 
         """
         _check_choice(norm, NORMS, "norm")
+        divisor = _divisor(norm, self.length, inverse=True)
+        loop = self._kernel.loop()
+        found = None if loop is None else loop.fft(spectrum, divisor, True)
+        if found is None:
+            return self._ifft(spectrum, divisor)
+        return confirm("transform", found, self._ifft, spectrum, divisor)
+
+    @_equation("EQ-NUM-FFT-007")
+    def _ifft(
+        self, spectrum: Sequence[complex], divisor: float | None
+    ) -> tuple[complex, ...]:
+        """Return the samples of :meth:`ifft`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-007].
+
+        """
         n = self.length
         data, shift = _scaled_complex(_complex_samples(spectrum, n, "spectrum"), n)
         summed = self._kernel.run([value.conjugate() for value in data])
-        return _finish_complex(
-            [value.conjugate() for value in summed],
-            _divisor(norm, n, inverse=True),
-            shift,
-        )
+        return _finish_complex([value.conjugate() for value in summed], divisor, shift)
 
 
 @dataclass(frozen=True)
@@ -875,14 +902,28 @@ class RealTransformPlan:
 
         """
         _check_choice(norm, NORMS, "norm")
+        divisor = _divisor(norm, self.length, inverse=False)
+        loop = self._kernel.loop()
+        found = None if loop is None else loop.rfft(x, divisor)
+        if found is None:
+            return self._rfft(x, divisor)
+        return confirm("transform", found, self._rfft, x, divisor)
+
+    @_equation("EQ-NUM-FFT-006")
+    @_equation("EQ-NUM-FFT-007")
+    def _rfft(self, x: Sequence[float], divisor: float | None) -> tuple[complex, ...]:
+        """Return the bins of :meth:`rfft`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-006], [EQ-NUM-FFT-007].
+
+        """
         n = self.length
         data = _real_samples(x, n, "x")
         shift = _shift(max(map(abs, data)), n)
         if shift:
             data = [math.ldexp(value, -shift) for value in data]
-        return _finish_complex(
-            self._kernel.forward(data), _divisor(norm, n, inverse=False), shift
-        )
+        return _finish_complex(self._kernel.forward(data), divisor, shift)
 
     @_equation("EQ-NUM-FFT-001")
     @_equation("EQ-NUM-FFT-006")
@@ -919,6 +960,24 @@ class RealTransformPlan:
 
         """
         _check_choice(norm, NORMS, "norm")
+        divisor = _divisor(norm, self.length, inverse=True)
+        loop = self._kernel.loop()
+        found = None if loop is None else loop.irfft(spectrum, divisor)
+        if found is None:
+            return self._irfft(spectrum, divisor)
+        return confirm("transform", found, self._irfft, spectrum, divisor)
+
+    @_equation("EQ-NUM-FFT-006")
+    @_equation("EQ-NUM-FFT-007")
+    def _irfft(
+        self, spectrum: Sequence[complex], divisor: float | None
+    ) -> tuple[float, ...]:
+        """Return the samples of :meth:`irfft`, formed in Python.
+
+        References:
+            [EQ-NUM-FFT-006], [EQ-NUM-FFT-007].
+
+        """
         n = self.length
         data = _complex_samples(spectrum, n // 2 + 1, "spectrum")
         if data[0].imag != 0.0:
@@ -926,9 +985,7 @@ class RealTransformPlan:
         if n % 2 == 0 and data[-1].imag != 0.0:
             raise ValueError("bin N/2 of the spectrum of a real signal must be real")
         data, shift = _scaled_complex(data, n)
-        return _finish_real(
-            self._kernel.inverse_sum(data), _divisor(norm, n, inverse=True), shift
-        )
+        return _finish_real(self._kernel.inverse_sum(data), divisor, shift)
 
 
 @_source("REF-NUMPY-FFT", where=None, relation="background")

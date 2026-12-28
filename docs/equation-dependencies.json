@@ -4534,20 +4534,6 @@
         "relation": "uses_result"
       }
     ],
-    "EQ-EVA-PROF-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.hazard.extremes._profile_maximum.<locals>.objective",
-            "via": "engineering.risk.hazard.extremes._gev_negative_log_likelihood"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-DIST-GEV-001",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-EVA-RL-002": [
       {
         "certain": false,
@@ -4809,7 +4795,7 @@
         "code": [
           {
             "symbol": "inverse.filtering.kalman.linear_gaussian_update",
-            "via": "inverse.filtering.kalman.gaussian_log_density"
+            "via": "inverse.filtering.kalman._log_density"
           }
         ],
         "code_witnesses": 1,
@@ -4831,7 +4817,7 @@
         "code": [
           {
             "symbol": "inverse.filtering.kalman.linear_gaussian_update",
-            "via": "inverse.filtering.kalman.gaussian_log_density"
+            "via": "inverse.filtering.kalman._log_density"
           }
         ],
         "code_witnesses": 1,
@@ -7266,6 +7252,32 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-INV-EKI-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "inverse.ensemble.kalman._whitened_gain",
+            "via": "numerics.linalg.dense.cholesky_solve_many"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-002",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "inverse.ensemble.kalman._whitened_gain",
+            "via": "numerics.linalg.dense.cholesky_solve_many"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-003",
+        "relation": "uses_result"
+      }
+    ],
     "EQ-INV-ENX-002": [
       {
         "certain": true,
@@ -9438,8 +9450,8 @@
         "certain": true,
         "code": [
           {
-            "symbol": "numerics.linalg.dense._lu_solve_with_floor",
-            "via": "numerics.linalg.dense.solve_upper"
+            "symbol": "numerics.linalg.dense._lu_solve_many_with_floor",
+            "via": "numerics.linalg.dense.solve_upper_many"
           }
         ],
         "code_witnesses": 1,
@@ -23863,18 +23875,6 @@
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-LINALG-003",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "methodlab.combinators.extrapolation_weights",
-            "via": "numerics.linalg.dense.lu_solve"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-LINALG-004",
         "relation": "uses_result"
       }
@@ -24627,30 +24627,11 @@
     "EQ-NUM-FFT-006": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.transforms.planning.RealTransformPlan.irfft",
-            "via": "numerics.transforms.planning._divisor"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-NUM-FFT-001",
         "register": [
           "Source"
         ],
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "numerics.transforms.planning.RealTransformPlan.irfft",
-            "via": "numerics.transforms.planning._finish_real"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-NUM-FFT-007",
-        "relation": "uses_result"
+        "relation": "registry_reference"
       }
     ],
     "EQ-NUM-FFT-007": [
@@ -24937,19 +24918,7 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-NUM-ODE-001",
-        "register": [
-          "Source",
-          "formula"
-        ],
         "relation": "uses_result"
-      },
-      {
-        "certain": false,
-        "equation": "EQ-NUM-ODE-004",
-        "register": [
-          "Meaning"
-        ],
-        "relation": "registry_mention"
       }
     ],
     "EQ-NUM-ODE-008": [
@@ -25531,18 +25500,6 @@
       }
     ],
     "EQ-OPER-SET-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "dynamics.operators.partitions._stationary",
-            "via": "numerics.linalg.dense.lu_solve"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-LINALG-003",
-        "relation": "uses_result"
-      },
       {
         "certain": true,
         "code": [
@@ -28817,18 +28774,6 @@
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-LINALG-003",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.sequential.markov_decision.policy_evaluation",
-            "via": "numerics.linalg.dense.lu_solve_probability_scale"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-LINALG-004",
         "relation": "uses_result"
       }
@@ -29207,34 +29152,6 @@
           "Source"
         ],
         "relation": "registry_reference"
-      }
-    ],
-    "EQ-SDE-VEC-002": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "dynamics.stochastic.process._expanded",
-            "via": "numerics.autodiff.graph.trace_program"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-GRAPH-001",
-        "relation": "uses_result"
-      }
-    ],
-    "EQ-SDE-VEC-003": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "dynamics.stochastic.process._expanded",
-            "via": "numerics.autodiff.graph.trace_program"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-GRAPH-001",
-        "relation": "uses_result"
       }
     ],
     "EQ-SENS-ACTIVE-002": [
@@ -30565,7 +30482,7 @@
         "code": [
           {
             "symbol": "uq.surrogates.gaussian_process.gaussian_process_log_marginal_likelihood",
-            "via": "uq.surrogates.gaussian_process._inverse_factor_columns"
+            "via": "uq.surrogates.gaussian_process._likelihood_parts"
           }
         ],
         "code_witnesses": 1,

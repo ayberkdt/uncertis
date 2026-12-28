@@ -52,11 +52,11 @@ from typing import Any, Final, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.numerics.autodiff._straight import StraightRun, by_list
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     Dual,
     _TapeOperand,
-    admath,
 )
 
 __all__ = ["Expression", "ExpressionGraph", "Program", "trace_program"]
@@ -890,32 +890,6 @@ def _same(value: Any) -> Any:
 
 
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
-def _sign(value: Any) -> Any:
-    """Return the sign of an operand; an operand type may define its own.
-
-    References:
-        [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
-
-    """
-    own = getattr(value, "sign", None)
-    if own is not None:
-        return own()
-    return (value > 0) - (value < 0)
-
-
-@_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
-def _square(value: Any) -> Any:
-    """Return the square of an operand; an operand type may define its own.
-
-    References:
-        [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
-
-    """
-    own = getattr(value, "square", None)
-    return value * value if own is None else own()
-
-
-@_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
 def _check_positions(wrt: Sequence[int] | None, size: int) -> None:
     """Refuse a position that is no input of a program.
 
@@ -954,6 +928,9 @@ class Program:
     scalar: bool
     _tape: tuple[tuple[tuple[str, int, Any], ...], tuple[int, ...]] | None = field(
         default=None, init=False, repr=False, compare=False
+    )
+    _straight: StraightRun = field(
+        default_factory=StraightRun, init=False, repr=False, compare=False
     )
 
     @property
@@ -997,38 +974,11 @@ class Program:
         if len(point) != self.dimension:
             raise ValueError(f"point must have length {self.dimension}")
         tape, places = self._tape if self._tape is not None else self._compiled()
-        values: list[Any] = []
-        put = values.append
-        for name, a, b in tape:
-            if name == "mul":
-                put(values[a] * values[b])
-            elif name == "add":
-                put(values[a] + values[b])
-            elif name == "sub":
-                put(values[a] - values[b])
-            elif name == "div":
-                put(values[a] / values[b])
-            elif name == "input":
-                put(point[a])
-            elif name == "constant":
-                put(constant(b))
-            elif name == "neg":
-                put(-values[a])
-            elif name == "sqr":
-                put(_square(values[a]))
-            elif name == "pow":
-                put(values[a] ** b)
-            elif name == "polygamma":
-                put(admath.polygamma(b, values[a]))
-            elif name == "abs":
-                put(abs(values[a]))
-            elif name == "sign":
-                put(_sign(values[a]))
-            elif name == "atan2":
-                put(admath.atan2(values[a], values[b]))
-            else:
-                put(getattr(admath, name)(values[a]))
-        return tuple([values[i] for i in places])
+        if constant is _midpoint:
+            found = self._straight.evaluate(tape, places, constant, point)
+            if found is not None:
+                return found
+        return by_list(tape, places, constant, point)
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def _compiled(self) -> tuple[tuple[tuple[str, int, Any], ...], tuple[int, ...]]:

@@ -150,7 +150,6 @@ at `p_n` proportional to `sqrt(m_n / c_n)`, where `m_n = E[Delta_n^2]`.
 - Source: [REF-ROACHE-1998, Chapters 4-5].
   - [REF-ROACHE-1998](../references.md#ref-roache-1998): Patrick J. Roache. *Verification and Validation in Computational Science and Engineering*. Hermosa Publishers, 1998. ISBN 978-0-913478-08-0.
 - Builds on:
-  - [EQ-LINALG-003](numerics.linalg.md#eq-linalg-003--back-substitution) Back substitution (code `methodlab.combinators.extrapolation_weights` via `numerics.linalg.dense.lu_solve`)
   - [EQ-LINALG-004](numerics.linalg.md#eq-linalg-004--gaussian-elimination-with-partial-pivoting) Gaussian elimination with partial pivoting (code `methodlab.combinators.extrapolation_weights` via `numerics.linalg.dense.lu_solve`)
 - Registry: [EQ-MLAB-RICH-001](../equation-registry.md#eq-mlab-rich-001--extrapolation-weights-for-a-known-bias-expansion)
 

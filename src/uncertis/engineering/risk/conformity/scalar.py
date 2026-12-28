@@ -30,13 +30,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import finite_real
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.numerics import integrate
 from uncertis.numerics.optimize import brent_root
 from uncertis.stats.distributions._continuous import (
@@ -44,7 +44,7 @@ from uncertis.stats.distributions._continuous import (
     log_standard_normal_cdf,
 )
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 
 
 @_equation("EQ-MEAS-CONF-001")
@@ -843,9 +843,7 @@ def _direct_global_risks(
             [EQ-MEAS-CONF-002].
 
         """
-        p_hi = 1.0 if math.isinf(ahi) else _STANDARD.cdf((ahi - q) / um)
-        p_lo = 0.0 if math.isinf(alo) else _STANDARD.cdf((alo - q) / um)
-        return max(p_hi - p_lo, 0.0)
+        return max(_STANDARD.between((alo - q) / um, (ahi - q) / um), 0.0)
 
     def density(q: float) -> float:
         """Return the normal process density at ``q``.
@@ -880,9 +878,7 @@ def _direct_global_risks(
 
     consumer = joint(-math.inf, lo, False) + joint(hi, math.inf, False)
     producer = joint(lo, hi, True)
-    p_conf = (1.0 if math.isinf(hi) else _STANDARD.cdf((hi - mu) / sp)) - (
-        0.0 if math.isinf(lo) else _STANDARD.cdf((lo - mu) / sp)
-    )
+    p_conf = _STANDARD.between((lo - mu) / sp, (hi - mu) / sp)
     p_acc = consumer + (p_conf - producer)
     conditional = consumer / p_acc if p_acc > 0.0 else math.nan
     return GlobalConformityRisks(consumer, producer, p_acc, p_conf, conditional)

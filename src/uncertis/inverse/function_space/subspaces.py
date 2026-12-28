@@ -79,6 +79,7 @@ from uncertis.core._checks import integer_at_least as _positive_int
 from uncertis.core._checks import positive_real as _positive_real
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import unit_vector as _unit
+from uncertis.core._keeping import kept
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.inverse.function_space.representation import (
@@ -98,7 +99,7 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     inverse_spd,
     log_det_spd,
     materialize,
@@ -580,7 +581,7 @@ def nonlinear_lis(
     if not pts:
         raise ValueError("points must be non-empty")
     return likelihood_informed_subspace(
-        [jacobian(p) for p in pts],
+        [kept(jacobian(p)) for p in pts],
         noise=noise,
         prior_factor=prior_factor,
         threshold=threshold,
@@ -1120,9 +1121,7 @@ def resolution_operator(
         for i in range(m)
     )
     lower = cholesky(s_dense)
-    columns = [
-        cholesky_solve(lower, tuple(g[i][j] for i in range(m))) for j in range(n)
-    ]
+    columns = cholesky_solve_many(lower, transpose(g))
     solved = transpose(tuple(columns))
     r_matrix = matmul(p, matmul(gpt, solved))
     count = (

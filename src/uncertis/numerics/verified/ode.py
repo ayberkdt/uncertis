@@ -55,6 +55,7 @@ from typing import Any, Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number, positive_real
+from uncertis.core.arithmetic import require_arithmetic
 from uncertis.numerics.autodiff.forward import admath
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.autodiff.recurrences import SolutionSeries
@@ -975,6 +976,7 @@ def verified_flow(
         The final set, the derivatives and the boxes of all steps.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the enclosure cannot be continued to the final
             time. The solution may end, or the set has become too wide.
         ValueError: If an argument is out of range.
@@ -987,6 +989,7 @@ def verified_flow(
         [REF-NEDIALKOV-JACKSON-CORLISS-1999].
 
     """
+    require_arithmetic()
     span, backward = _checked_span(duration)
     integrator = _Integrator(
         rhs, initial, start, order, tolerance, derivative, backward
@@ -1264,6 +1267,7 @@ def verified_flow_map(
         The models of the final states in variables scaled to ``[-1, 1]``.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the enclosure cannot be continued to the final
             time.
         ValueError: If no side of the initial set has a positive width, or an
@@ -1276,6 +1280,7 @@ def verified_flow_map(
         [EQ-VER-ODE-001], [EQ-VER-ODE-005], [REF-MAKINO-BERZ-1999].
 
     """
+    require_arithmetic()
     integer_at_least(degree, "degree", 0)
     models, variables = _initial_models(initial, degree)
     span, backward = _checked_span(duration)
@@ -1733,6 +1738,7 @@ def verified_crossing(
         Time, crossing points and derivative.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the crossing is not reached, or not proved to be
             transversal.
         ValueError: If an argument is out of range.
@@ -1745,6 +1751,7 @@ def verified_crossing(
         [REF-TUCKER-2011].
 
     """
+    require_arithmetic()
     if direction not in (-1, 0, 1):
         raise ValueError("direction must be -1, 0 or 1")
     if horizon == 0.0 or not math.isfinite(horizon):
@@ -1837,6 +1844,7 @@ def verify_shooting(
         Enclosures of the unknowns, the initial state and the time span.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the proof fails.
         ValueError: If the shapes do not agree.
 
@@ -1848,6 +1856,7 @@ def verify_shooting(
         [REF-TUCKER-2011].
 
     """
+    require_arithmetic()
     known_number(start, "start")
     m = len(guess)
     first = trace_program(lambda p: tuple(initial(p)), m)
@@ -2076,6 +2085,7 @@ def verify_periodic_orbit(
         Enclosures of the orbit, its period and its Floquet multipliers.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the proof fails.
         ValueError: If the right-hand side depends on time.
 
@@ -2086,6 +2096,7 @@ def verify_periodic_orbit(
         [EQ-VER-ODE-004], [EQ-VER-LIN-003], [REF-TUCKER-2011].
 
     """
+    require_arithmetic()
     n = len(state)
     program = trace_program(lambda z: rhs(z[0], z[1:]), n + 1)
     graph = program.graph

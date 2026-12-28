@@ -931,7 +931,7 @@ def sn_density(x: float, sd: float, alpha: float) -> float:
         alpha: Shape.
 
     Returns:
-        ``(2 / omega) phi(z) Phi(alpha z)``, with ``Phi`` from ``math.erf``.
+        ``(2 / omega) phi(z) Phi(alpha z)``, with ``Phi`` from ``math.erfc``.
 
     References:
         [EQ-MEAS-CONF-033].
@@ -942,7 +942,7 @@ def sn_density(x: float, sd: float, alpha: float) -> float:
     xi = -omega * delta * math.sqrt(2.0 / math.pi)
     z = (x - xi) / omega
     phi = math.exp(-0.5 * z * z) / math.sqrt(2.0 * math.pi)
-    big_phi = 0.5 * (1.0 + math.erf(alpha * z / math.sqrt(2.0)))
+    big_phi = 0.5 * math.erfc(-alpha * z / math.sqrt(2.0))
     return 2.0 * phi * big_phi / omega
 
 

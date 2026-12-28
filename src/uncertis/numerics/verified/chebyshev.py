@@ -37,6 +37,7 @@ from typing import Any, Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core.arithmetic import require_arithmetic
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.autodiff.recurrences import univariate_coefficients
 from uncertis.numerics.verified.interval import (
@@ -133,6 +134,7 @@ def verified_series(
         The sum and its bounds.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         ArithmeticError: If the function cannot be bounded on the interval.
         ValueError: If the interval is empty or a setting is out of range.
 
@@ -143,6 +145,7 @@ def verified_series(
         [EQ-VER-CHEB-001], [REF-BRISEBARRE-JOLDES-2010].
 
     """
+    require_arithmetic()
     low, high = float(lower), float(upper)
     if not (math.isfinite(low) and math.isfinite(high) and low < high):
         raise ValueError("the interval needs two finite ends in ascending order")
@@ -378,6 +381,7 @@ def smallest_value(
         smallest one first. The pairs are not proved.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         ValueError: If the interval is not part of the one from -1 to 1, or a
             coefficient is not finite.
 
@@ -389,6 +393,7 @@ def smallest_value(
         are parabolas up to a small rest.
 
     """
+    require_arithmetic()
     if not -1.0 <= lower <= upper <= 1.0:
         raise ValueError("the interval must lie between -1 and 1")
     finite_entries(coefficients, "coefficients")

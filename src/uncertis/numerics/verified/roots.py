@@ -44,6 +44,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core.arithmetic import require_arithmetic
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.verified.compiled import compiled_enclosure
 from uncertis.numerics.verified.interval import (
@@ -317,6 +318,7 @@ def verify_zero(
         Enclosures of the zero and of a region without a second one.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the proof fails.
         ValueError: If the numbers of values and variables differ.
 
@@ -327,6 +329,7 @@ def verify_zero(
         [EQ-VER-ZERO-001], [REF-KRAWCZYK-1969], [REF-RUMP-2010, Section 13].
 
     """
+    require_arithmetic()
     point = [float(v) for v in guess]
     system = IntervalSystem(function, len(point))
     if system.rows != system.columns:
@@ -448,6 +451,7 @@ def find_all_zeros(
         proved to hold all of them.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         ValueError: If the numbers of values and variables differ, or the box is
             unbounded.
 
@@ -459,6 +463,7 @@ def find_all_zeros(
         [REF-MOORE-KEARFOTT-CLOUD-2009].
 
     """
+    require_arithmetic()
     whole = as_box(box)
     if any(math.isinf(v.lo) or math.isinf(v.hi) for v in whole):
         raise ValueError("the search box must be bounded")

@@ -42,6 +42,8 @@ from operator import add, mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._elementwise import Elementwise
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
@@ -63,6 +65,8 @@ from uncertis.uq.surrogates.adapter import ProbabilisticSurrogate
 KERNELS = ("squared_exponential", "matern52", "matern32")
 _SQRT5 = math.sqrt(5.0)
 _SQRT3 = math.sqrt(3.0)
+# The squared distance along each input, in units of its length scale.
+_SQUARES = Elementwise("((a - b) / ell) ** 2", vectors=("a", "b", "ell"))
 _LOG_TWO_PI = math.log(2.0 * math.pi)
 _LOG_PARAMETER_BOUND = 25.0
 _BOUND_TOLERANCE = 0.01
@@ -345,7 +349,8 @@ def kernel_value(
         Covariance ``k(x, x')``.
 
     Raises:
-        ValueError: If the kernel name is unknown.
+        ValueError: If the kernel name is unknown, or the points and the length
+            scales do not have the same length.
 
     Equation:
         [EQ-SUR-GP-001], [EQ-SUR-GP-002], [EQ-SUR-GP-008].
@@ -354,11 +359,10 @@ def kernel_value(
         [REF-RASMUSSEN-WILLIAMS-2006, Section 4.2].
 
     """
-    squared = math.fsum(
-        ((a - b) / ell) ** 2
-        for a, b, ell in zip(left, right, length_scales, strict=True)
-    )
-    return signal_variance * _correlation(kernel, squared)
+    if not len(left) == len(right) == len(length_scales):
+        raise ValueError("both points and length_scales must have the same length")
+    squares = _SQUARES.of(len(left))(left, right, length_scales)
+    return signal_variance * _correlation(kernel, math.fsum(squares))
 
 
 @_equation("EQ-SUR-GP-001")
@@ -426,6 +430,7 @@ def _length_scale_factor(kernel: str, squared: float) -> float:
     return (5.0 / 3.0) * (1.0 + _SQRT5 * r) * math.exp(-_SQRT5 * r)
 
 
+@_compiled("gp_covariances")
 @_equation("EQ-SUR-GP-001")
 @_equation("EQ-SUR-GP-002")
 @_equation("EQ-SUR-GP-008")
@@ -573,6 +578,7 @@ def _require_length_scale_start(ranges: Sequence[float]) -> None:
             )
 
 
+@_compiled("gp_factor")
 @_equation("EQ-LINALG-001")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
 def _fast_cholesky(matrix: list[list[float]]) -> list[list[float]]:
@@ -617,6 +623,7 @@ def _fast_cholesky(matrix: list[list[float]]) -> list[list[float]]:
     return lower
 
 
+@_compiled("gp_inverse_columns")
 @_equation("EQ-SUR-GP-007")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
 def _inverse_factor_columns(lower: Sequence[Sequence[float]]) -> list[list[float]]:
@@ -990,6 +997,106 @@ def _assemble(
     return matrix, parts, correlation, factors
 
 
+@_compiled("gp_matrix")
+@_equation("EQ-SUR-GP-004")
+def _kernel_rows(
+    points: Sequence[Vector],
+    scales: Vector,
+    signal: float,
+    noise: float,
+    kernel: str,
+) -> list[list[float]]:
+    """Return the lower triangle of the kernel matrix, row by row.
+
+    Args:
+        points: Training inputs.
+        scales: Length scale of every input.
+        signal: Signal variance.
+        noise: Variance on the diagonal.
+        kernel: Name of the kernel.
+
+    References:
+        [EQ-SUR-GP-004]. The matrix ``K`` of the likelihood.
+
+    """
+    return _assemble(points, scales, signal, noise, kernel, derivatives=False)[0]
+
+
+@_compiled("gp_likelihood")
+@_equation("EQ-SUR-GP-004")
+@_equation("EQ-SUR-GP-007")
+def _likelihood_parts(
+    points: Sequence[Vector],
+    targets: Vector,
+    scales: Vector,
+    signal: float,
+    noise: float,
+    kernel: str,
+) -> tuple[float, float, float, list[float]]:
+    """Return the likelihood and the sums of its gradient, without a backend.
+
+    Args:
+        points: Training inputs.
+        targets: Training targets.
+        scales: Length scale of every input.
+        signal: Signal variance.
+        noise: Variance on the diagonal.
+        kernel: Name of the kernel.
+
+    Returns:
+        Value, trace of ``alpha alpha' - K^-1``, and the sums over all pairs for the
+        signal variance and for every length scale.
+
+    Raises:
+        ValueError: If the kernel matrix is not positive definite.
+
+    Equation:
+        [EQ-SUR-GP-004], [EQ-SUR-GP-007].
+
+    References:
+        [EQ-SUR-GP-004], [EQ-SUR-GP-007], [REF-RASMUSSEN-WILLIAMS-2006, Section 5.4].
+
+    """
+    count, dimension = len(points), len(scales)
+    matrix, parts, correlation, factors = _assemble(
+        points, scales, signal, noise, kernel
+    )
+    try:
+        lower = _fast_cholesky(matrix)
+    except ValueError as error:
+        raise ValueError(
+            "kernel matrix is not positive definite; increase the nugget"
+        ) from error
+    alpha = _triangular_solve(lower, targets)
+    log_det = 2.0 * math.fsum(math.log(lower[i][i]) for i in range(count))
+    value = -0.5 * _sumprod(targets, alpha)
+    value += -0.5 * log_det - 0.5 * count * _LOG_TWO_PI
+    columns = _inverse_factor_columns(lower)
+    sumprod = _sumprod
+    diagonal_weight = [
+        alpha[a] * alpha[a] - _sumprod(columns[a], columns[a]) for a in range(count)
+    ]
+    trace_weight = math.fsum(diagonal_weight)
+    signal_sum = 0.0
+    axis_sums = [0.0] * dimension
+    for b in range(1, count):
+        alpha_b = alpha[b]
+        column_b = columns[b]
+        weights = [
+            alpha_a * alpha_b - sumprod(columns[a][b - a :], column_b)
+            for a, alpha_a in enumerate(alpha[:b])
+        ]
+        # ``reduce(add, ...)`` adds term by term in the order of the former
+        # scalar loop, so every accumulator sees the same rounding sequence.
+        signal_sum = reduce(add, map(mul, weights, correlation[b]), signal_sum)
+        scaled = list(map(mul, weights, factors[b]))
+        for axis, differences in enumerate(zip(*parts[b], strict=True)):
+            axis_sums[axis] = reduce(
+                add, map(mul, scaled, differences), axis_sums[axis]
+            )
+    return value, trace_weight, signal_sum, axis_sums
+
+
 @_equation("EQ-SUR-GP-004")
 @_equation("EQ-SUR-GP-007")
 @_source(
@@ -1063,60 +1170,29 @@ def gaussian_process_log_marginal_likelihood(
         raise ValueError("relative_nugget must be non-negative")
     if kernel not in KERNELS:
         raise ValueError(f"kernel must be one of {KERNELS}")
-    count = len(x)
     noise = nugget + extra
     if tau > 0.0:
         noise += tau * signal
-    matrix, parts, correlation, factors = _assemble(x, scales, signal, noise, kernel)
     backend = _accelerated_backend()
-    if backend is not None:
+    if backend is None:
+        value, trace_weight, signal_sum, sums = _likelihood_parts(
+            x, y, scales, signal, noise, kernel
+        )
+    else:
+        matrix, parts, correlation, factors = _assemble(
+            x, scales, signal, noise, kernel
+        )
         try:
             factor = _factorize_dense(backend, matrix)
         except ValueError as error:
             raise ValueError(
                 "kernel matrix is not positive definite; increase the nugget"
             ) from error
-        value, trace_weight, signal_sum, dense_sums = _dense_likelihood(
+        value, trace_weight, signal_sum, sums = _dense_likelihood(
             factor, y, parts, correlation, factors, dimension
         )
-        return value, _gradient(
-            signal, trace_weight, signal_sum, dense_sums, tau, extra, estimate_noise
-        )
-    try:
-        lower = _fast_cholesky(matrix)
-    except ValueError as error:
-        raise ValueError(
-            "kernel matrix is not positive definite; increase the nugget"
-        ) from error
-    alpha = _triangular_solve(lower, y)
-    log_det = 2.0 * math.fsum(math.log(lower[i][i]) for i in range(count))
-    value = -0.5 * _sumprod(y, alpha)
-    value += -0.5 * log_det - 0.5 * count * _LOG_TWO_PI
-    columns = _inverse_factor_columns(lower)
-    sumprod = _sumprod
-    diagonal_weight = [
-        alpha[a] * alpha[a] - _sumprod(columns[a], columns[a]) for a in range(count)
-    ]
-    trace_weight = math.fsum(diagonal_weight)
-    signal_sum = 0.0
-    axis_sums = [0.0] * dimension
-    for b in range(1, count):
-        alpha_b = alpha[b]
-        column_b = columns[b]
-        weights = [
-            alpha_a * alpha_b - sumprod(columns[a][b - a :], column_b)
-            for a, alpha_a in enumerate(alpha[:b])
-        ]
-        # ``reduce(add, ...)`` adds term by term in the order of the former
-        # scalar loop, so every accumulator sees the same rounding sequence.
-        signal_sum = reduce(add, map(mul, weights, correlation[b]), signal_sum)
-        scaled = list(map(mul, weights, factors[b]))
-        for axis, differences in enumerate(zip(*parts[b], strict=True)):
-            axis_sums[axis] = reduce(
-                add, map(mul, scaled, differences), axis_sums[axis]
-            )
     return value, _gradient(
-        signal, trace_weight, signal_sum, axis_sums, tau, extra, estimate_noise
+        signal, trace_weight, signal_sum, sums, tau, extra, estimate_noise
     )
 
 
@@ -1234,9 +1310,7 @@ class GaussianProcessRegression:
         object.__setattr__(self, "_factorization", factorization)
         object.__setattr__(self, "_dense_factor", dense_factor)
         signal, scales, noise, lower, _ = factorization
-        rows, _, _, _ = _assemble(
-            self.points, scales, signal, noise, self.kernel, derivatives=False
-        )
+        rows = _kernel_rows(self.points, scales, signal, noise, self.kernel)
         if dense_factor is None:
             condition = _condition_number(rows, lower)
         else:
@@ -1272,9 +1346,7 @@ class GaussianProcessRegression:
         if self.relative_nugget > 0.0:
             noise += self.relative_nugget * signal
         count = len(self.points)
-        rows, _, _, _ = _assemble(
-            self.points, scales, signal, noise, self.kernel, derivatives=False
-        )
+        rows = _kernel_rows(self.points, scales, signal, noise, self.kernel)
         targets = tuple(
             (value - self.output_mean) / self.output_scale for value in self.values
         )
@@ -1576,13 +1648,12 @@ def _objective_noise(
     floor = 1e-9 * max(1.0, abs(value))
     try:
         signal, scales, extra = _split_parameters(theta, dimension, estimate_noise)
-        rows, _, _, _ = _assemble(
+        rows = _kernel_rows(
             points,
             scales,
             signal,
             nugget + extra + tau * signal,
             kernel,
-            derivatives=False,
         )
         backend = _accelerated_backend()
         if backend is None:
@@ -1622,6 +1693,7 @@ def _condition_number_from_precision(
     return norm_k * norm_inverse
 
 
+@_compiled("gp_condition")
 @_equation("EQ-SUR-GP-007")
 @_source("REF-GOLUB-VANLOAN-2013", where="Sections 2.6 and 3.1", relation="background")
 def _condition_number(

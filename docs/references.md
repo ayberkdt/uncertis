@@ -12597,3 +12597,38 @@ DOI: [10.1080/01621459.1988.10478560](https://doi.org/10.1080/01621459.1988.1047
 Jorge J. Moré and Stefan M. Wild. "Estimating Computational Noise." *SIAM Journal on
 Scientific Computing* 33(3), 2011. DOI:
 [10.1137/100786125](https://doi.org/10.1137/100786125).
+
+## REF-KARLIN-ETAL-1988
+
+Anna R. Karlin, Mark S. Manasse, Larry Rudolph, and Daniel D. Sleator. "Competitive
+snoopy caching." *Algorithmica* 3, 79-119, 1988. DOI:
+[10.1007/BF01762111](https://doi.org/10.1007/BF01762111).
+
+## REF-DINECHIN-ETAL-2013
+
+Florent de Dinechin, Christoph Lauter, Jean-Michel Muller, and Serge Torres. "On Ziv's
+Rounding Test." *ACM Transactions on Mathematical Software* 39(4), 1-19, 2013. DOI:
+[10.1145/2491491.2491495](https://doi.org/10.1145/2491491.2491495).
+
+## REF-OGITA-RUMP-OISHI-2005
+
+Takeshi Ogita, Siegfried M. Rump, and Shin'ichi Oishi. "Accurate Sum and Dot Product."
+*SIAM Journal on Scientific Computing* 26(6), 1955-1988, 2005. DOI:
+[10.1137/030601818](https://doi.org/10.1137/030601818).
+
+## REF-SHEWCHUK-1997
+
+Jonathan Richard Shewchuk. "Adaptive Precision Floating-Point Arithmetic and Fast Robust
+Geometric Predicates." *Discrete & Computational Geometry* 18(3), 305-363, 1997. DOI:
+[10.1007/PL00009321](https://doi.org/10.1007/PL00009321).
+
+## REF-DEMMEL-NGUYEN-2015
+
+James Demmel and Hong Diep Nguyen. "Parallel Reproducible Summation." *IEEE Transactions
+on Computers* 64(7), 2060-2070, 2015. DOI:
+[10.1109/TC.2014.2345391](https://doi.org/10.1109/TC.2014.2345391).
+
+## REF-NEAL-2015
+
+Radford M. Neal. "Fast Exact Summation Using Small and Large Superaccumulators."
+Preprint, 2015. [arXiv:1505.05571](https://arxiv.org/abs/1505.05571).

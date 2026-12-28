@@ -31,6 +31,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._keeping import kept
 
 __all__ = ["SimplexMesh", "interval_mesh", "rectangle_mesh"]
 
@@ -190,7 +191,7 @@ class SimplexMesh:
 
         """
         return SimplexMesh(
-            [function(x) for x in self.points],
+            [kept(function(x)) for x in self.points],
             self.cells,
             self.labels,
             curves={**self.curves, **(curves or {})},

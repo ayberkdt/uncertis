@@ -96,17 +96,15 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.measurement.inference._shared import (
-    solve_upper_transpose as _solve_upper_transpose,
-)
 from uncertis.measurement.inference.likelihood_subspace import _square
 from uncertis.numerics.linalg import (
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     matmul,
     matvec,
     singular_value_decomposition,
-    solve_lower,
+    solve_lower_many,
+    solve_upper_many,
     symmetrize,
     transpose,
 )
@@ -420,10 +418,7 @@ class LowRankMeanBasis:
         cross = matmul(g, gamma)
         k = _data_covariance(g, gamma, self.noise_covariance)
         lower = cholesky(k)
-        solved = tuple(
-            cholesky_solve(lower, tuple(cross[i][j] for i in range(len(g))))
-            for j in range(self.dimension)
-        )
+        solved = cholesky_solve_many(lower, transpose(cross))
         # Row j of ``solved`` is column j of K^-1 (G Gamma), so the rows are
         # the rows of Gamma G' K^-1.
         return solved
@@ -554,10 +549,7 @@ class LowRankMeanBasis:
         if any(not math.isfinite(v) for row in a for v in row):
             raise ValueError("matrix must be finite")
         b_mat = self.whitened_forward
-        n_cols = [
-            solve_lower(self.prior_factor, tuple(a[i][j] for i in range(n)))
-            for j in range(m)
-        ]
+        n_cols = solve_lower_many(self.prior_factor, transpose(a))
         left = tuple(tuple(n_cols[j][i] for j in range(m)) for i in range(n))
         a_w = matmul(left, self.noise_factor)
         prod = matmul(a_w, b_mat)
@@ -708,25 +700,18 @@ def posterior_mean_low_rank(
     lower_noise = cholesky(sigma)
     lower = cholesky(gamma)
     gl = matmul(g, lower)
-    cols = [
-        solve_lower(lower_noise, tuple(gl[i][j] for i in range(m))) for j in range(n)
-    ]
+    cols = solve_lower_many(lower_noise, transpose(gl))
     b_mat = tuple(tuple(cols[j][a] for j in range(n)) for a in range(m))
     svd = singular_value_decomposition(b_mat)
     deltas = list(svd.singular_values)
-    w_list: list[Vector] = []
-    v_list: list[Vector] = []
-    for i in range(len(deltas)):
-        z = tuple(svd.v[k][i] for k in range(n))
-        u = tuple(svd.u[k][i] for k in range(m))
-        w_list.append(matvec(lower, z))
-        v_list.append(_solve_upper_transpose(lower_noise, u))
+    w_list = [matvec(lower, z) for z in transpose(svd.v)]
+    v_list = solve_upper_many(transpose(lower_noise), transpose(svd.u))
     deltas.extend([0.0] * (n - len(deltas)))
     info = _information_gain(g, lower_noise)
     return LowRankMeanBasis(
         tuple(deltas),
         tuple(w_list),
-        tuple(v_list),
+        v_list,
         g,
         sigma,
         m0,
@@ -755,7 +740,5 @@ def _information_gain(g: Matrix, lower_noise: Matrix) -> Matrix:
 
     """
     m, n = len(g), len(g[0])
-    columns = [
-        cholesky_solve(lower_noise, tuple(g[i][j] for i in range(m))) for j in range(n)
-    ]
+    columns = cholesky_solve_many(lower_noise, transpose(g))
     return tuple(tuple(columns[a][b] for b in range(m)) for a in range(n))

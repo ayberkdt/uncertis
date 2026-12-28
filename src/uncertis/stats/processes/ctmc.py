@@ -38,6 +38,7 @@ import bisect
 import math
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from operator import mul
 from types import MappingProxyType
 
 from uncertis._scimeta import equation as _equation
@@ -1717,23 +1718,18 @@ class ContinuousTimeMarkovChain:
         current = step
         for _ in range(squarings):
             if occupancy:
+                columns = list(zip(*rows_m, strict=True))
                 rows_m = [
                     [
-                        rows_m[i][j]
-                        + sum(rows_e[i][k] * rows_m[k][j] for k in range(size))
-                        for j in range(size)
+                        value + sum(map(mul, power, column))
+                        for value, column in zip(row, columns, strict=True)
                     ]
-                    for i in range(size)
+                    for row, power in zip(rows_m, rows_e, strict=True)
                 ]
                 d_m = 2.0 * d_m + d_e * current + d_e * d_m
                 rho_m = rho_e + rho_m + (size + 1) * _UNIT_ROUNDOFF
-            rows_e = [
-                [
-                    sum(rows_e[i][k] * rows_e[k][j] for k in range(size))
-                    for j in range(size)
-                ]
-                for i in range(size)
-            ]
+            columns = list(zip(*rows_e, strict=True))
+            rows_e = [[sum(map(mul, row, c)) for c in columns] for row in rows_e]
             # The truncated E is exactly row-stochastic in real arithmetic
             # (normalized Poisson weights), and so is every power of it, so
             # rescaling rows to sum one removes rounding drift only.

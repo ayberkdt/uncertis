@@ -50,7 +50,7 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_semidefinite,
-    solve_lower,
+    solve_lower_many,
 )
 from uncertis.numerics.optimize import minimize_nelder_mead
 from uncertis.stats.distributions import Normal
@@ -696,16 +696,14 @@ def gaussian_process_joint_posterior(
         row[i] += hyper.noise_variance
         rows.append(tuple(row))
     lower = cholesky(tuple(rows))
-    whitened = [
-        solve_lower(
-            lower,
-            tuple(
-                kernel_value(model.kernel, point, train, scales, signal)
-                for train in model.points
-            ),
+    sides = [
+        tuple(
+            kernel_value(model.kernel, point, train, scales, signal)
+            for train in model.points
         )
         for point in x
     ]
+    whitened = solve_lower_many(lower, sides)
     count = len(x)
     covariance = [[0.0] * count for _ in range(count)]
     for i in range(count):

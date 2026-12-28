@@ -52,6 +52,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     inverse_spd,
     solve_lower,
+    solve_lower_many,
     solve_spd,
     transpose,
 )
@@ -245,9 +246,7 @@ def _prepare(
         if any(not math.isfinite(v) for row in a for v in row):
             raise ValueError("designs must be finite")
         lower = cholesky(cov)
-        cols = tuple(
-            solve_lower(lower, tuple(a[i][j] for i in range(n))) for j in range(p)
-        )
+        cols = solve_lower_many(lower, transpose(a))
         blocks.append(
             _Block(
                 solve_lower(lower, z),

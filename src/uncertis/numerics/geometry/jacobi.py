@@ -44,7 +44,7 @@ from uncertis.core._checks import finite_real, positive_real
 from uncertis.numerics.geometry.charts import Point
 from uncertis.numerics.geometry.geodesics import GeodesicFlow
 from uncertis.numerics.geometry.tensors import UP, Tensor, tensor
-from uncertis.numerics.linalg import cholesky, lu_solve, symmetric_eigen
+from uncertis.numerics.linalg import cholesky, lu_solve_many, symmetric_eigen
 
 __all__ = ["ConjugatePoint", "GeodesicSpread"]
 
@@ -334,7 +334,7 @@ class GeodesicSpread:
         # Eigenvalues of rates / fields are cotangents of the angles.
         turned = tuple(zip(*fields, strict=True))
         try:
-            ratio = [lu_solve(turned, row) for row in rates]
+            ratio = lu_solve_many(turned, rates)
         except (ValueError, ArithmeticError):
             # Exactly at a conjugate point; a tiny step does not change the count.
             return self._turns(time * (1.0 + 1e-14), unit)

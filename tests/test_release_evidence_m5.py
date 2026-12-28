@@ -486,6 +486,8 @@ class PackagingContentTests(unittest.TestCase):
         for path in base.rglob("*"):
             if path.is_dir() or "__pycache__" in path.parts:
                 continue
+            if path.stem.startswith("_compiled") and path.suffix in {".so", ".pyd"}:
+                continue  # built in place by UNCERTIS_COMPILED=1 and ignored by Git
             if path.suffix not in {".py", ".pyc"}:
                 extra.append(path.relative_to(ROOT / "src").as_posix())
         self.assertEqual(extra, ["uncertis/py.typed"])

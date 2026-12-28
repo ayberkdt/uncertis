@@ -414,7 +414,7 @@ def _gev_negative_log_likelihood(
     """
     try:
         law = GeneralizedExtremeValue(mu, sigma, xi)
-        total = math.fsum(law.log_pdf(x) for x in sample)
+        total = math.fsum(map(law.log_pdf, sample))
     except (ValueError, ArithmeticError):
         return math.inf
     if math.isnan(total) or total == math.inf:

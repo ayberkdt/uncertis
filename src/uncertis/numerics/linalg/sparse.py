@@ -77,6 +77,7 @@ from typing import Any, Literal, Self, SupportsIndex, TypeAlias, TypeVar
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled
 from uncertis.numerics.linalg.dense import Matrix, Vector
 from uncertis.numerics.linalg.operators import _vector
 
@@ -141,6 +142,8 @@ def _index(value: object, name: str) -> int:
         evaluated.
 
     """
+    if type(value) is int:
+        return value
     if isinstance(value, bool) or not isinstance(value, SupportsIndex):
         raise TypeError(f"{name} must be an integer")
     return operator.index(value)
@@ -335,6 +338,73 @@ def _compress(
 
 
 @_equation("EQ-LINALG-SPARSE-002")
+@compiled("sparse_gather")
+def _slice_sums(
+    pointer: Sequence[int],
+    index: Sequence[int],
+    data: Sequence[float],
+    vector: Sequence[float],
+) -> list[float]:
+    """Return one sequential sum per slice: ``sum_k d_k v[i_k]``.
+
+    Args:
+        pointer: Where the slices begin; one more than there are slices.
+        index: Index of every entry in the vector.
+        data: Values of the entries.
+        vector: Finite numbers.
+
+    Returns:
+        One value per slice; its terms are added in the order of the entries, starting
+        from ``0.0``.
+
+    References:
+        [EQ-LINALG-SPARSE-002].
+
+    """
+    out = [0.0] * (len(pointer) - 1)
+    for major in range(len(out)):
+        total = 0.0
+        for position in range(pointer[major], pointer[major + 1]):
+            total += data[position] * vector[index[position]]
+        out[major] = total
+    return out
+
+
+@_equation("EQ-LINALG-SPARSE-002")
+@compiled("sparse_scatter")
+def _spread_sums(
+    pointer: Sequence[int],
+    index: Sequence[int],
+    data: Sequence[float],
+    vector: Sequence[float],
+    size: int,
+) -> list[float]:
+    """Return the sums ``out[i_k] += d_k v[slice]`` over all slices.
+
+    Args:
+        pointer: Where the slices begin; one more than there are slices.
+        index: Index of every entry in the result.
+        data: Values of the entries.
+        vector: One finite number per slice.
+        size: Length of the result.
+
+    Returns:
+        The sums; terms are added in the order of the slices, starting from ``0.0``.
+
+    References:
+        [EQ-LINALG-SPARSE-002].
+
+    """
+    out = [0.0] * size
+    for major in range(len(pointer) - 1):
+        weight = vector[major]
+        for position in range(pointer[major], pointer[major + 1]):
+            out[index[position]] += data[position] * weight
+    return out
+
+
+@_equation("EQ-LINALG-SPARSE-002")
+@compiled("sparse_flip")
 def _flip(
     indptr: Sequence[int],
     indices: Sequence[int],
@@ -731,14 +801,7 @@ class _CompressedMatrix:
             [EQ-LINALG-SPARSE-002].
 
         """
-        pointer, index, data = self._indptr, self._indices, self._data
-        out = [0.0] * self._major_size
-        for major in range(len(out)):
-            total = 0.0
-            for position in range(pointer[major], pointer[major + 1]):
-                total += data[position] * vector[index[position]]
-            out[major] = total
-        return out
+        return _slice_sums(self._indptr, self._indices, self._data, vector)
 
     @_equation("EQ-LINALG-SPARSE-002")
     def _scatter(self, vector: Vector) -> list[float]:
@@ -755,13 +818,9 @@ class _CompressedMatrix:
             [EQ-LINALG-SPARSE-002].
 
         """
-        pointer, index, data = self._indptr, self._indices, self._data
-        out = [0.0] * self._minor_size
-        for major in range(self._major_size):
-            weight = vector[major]
-            for position in range(pointer[major], pointer[major + 1]):
-                out[index[position]] += data[position] * weight
-        return out
+        return _spread_sums(
+            self._indptr, self._indices, self._data, vector, self._minor_size
+        )
 
     @_equation("EQ-LINALG-OP-001")
     @_equation("EQ-LINALG-SPARSE-002")
@@ -1251,7 +1310,9 @@ class _CompressedMatrix:
         pattern = True
         worst = 0.0
         position_of_worst: tuple[int, int] | None = None
-        for major in range(self._major_size):
+        # Two equal matrices need no comparison entry by entry.
+        same = mirror._indptr == self._indptr and mirror._indices == self._indices
+        for major in range(0 if same and mirror._data == self._data else rows):
             p, p_end = self._indptr[major], self._indptr[major + 1]
             q, q_end = mirror._indptr[major], mirror._indptr[major + 1]
             while p < p_end or q < q_end:
@@ -1365,8 +1426,9 @@ def _selection(values: Sequence[int], size: int, name: str) -> list[int]:
         [EQ-LINALG-SPARSE-003]. No equation is evaluated.
 
     """
-    chosen = [_index(v, f"{name} entry") for v in values]
-    for v in chosen:
+    chosen = [v if type(v) is int else _index(v, f"{name} entry") for v in values]
+    outside = chosen and (min(chosen) < 0 or max(chosen) >= size)
+    for v in chosen if outside else ():
         if not 0 <= v < size:
             raise ValueError(f"{name} entry {v} is outside [0, {size})")
     if len(set(chosen)) != len(chosen):

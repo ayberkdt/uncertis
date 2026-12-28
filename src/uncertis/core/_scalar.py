@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from fractions import Fraction
+from statistics import NormalDist
+from typing import Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -260,6 +262,63 @@ def normal_cdf(z: float) -> float:
             value -= _TWO_OVER_SQRT_PI * math.exp(-product * product) * offset
         return 0.5 * value
     return 0.5 * math.erfc(product)
+
+
+class StandardNormal(NormalDist):
+    """The standard normal law, right in both tails (ADR-0711).
+
+    ``statistics.NormalDist`` forms the distribution function as ``(1 + erf(z / sqrt
+    2)) / 2`` before Python 3.14. The error of that sum is about ``1e-17`` for every
+    ``z``. So two digits are right at ``z = -8``, and from ``z = -8.3`` on the
+    probability is zero.
+
+    References:
+        [EQ-MEAS-QC-012].
+
+    """
+
+    __slots__ = ()
+
+    @_equation("EQ-MEAS-QC-012")
+    def __init__(self) -> None:
+        """Create the law with mean 0 and standard deviation 1.
+
+        References:
+            [EQ-MEAS-QC-012].
+
+        """
+        super().__init__(0.0, 1.0)
+
+    @_equation("EQ-MEAS-QC-012")
+    def cdf(self, x: float) -> float:
+        """Return ``Phi(x)`` with full relative accuracy in the lower tail.
+
+        For the upper tail ask for ``cdf(-x)``.
+
+        References:
+            [EQ-MEAS-QC-012].
+
+        """
+        return normal_cdf(x)
+
+    @_equation("EQ-MEAS-QC-012")
+    def between(self, low: float, high: float) -> float:
+        """Return ``Phi(high) - Phi(low)`` without cancellation in either tail.
+
+        Args:
+            low: Lower limit, possibly infinite.
+            high: Upper limit, not below ``low``, possibly infinite.
+
+        References:
+            [EQ-MEAS-QC-012].
+
+        """
+        if low > 0.0:
+            return normal_cdf(-low) - normal_cdf(-high)
+        return normal_cdf(high) - normal_cdf(low)
+
+
+STANDARD_NORMAL: Final = StandardNormal()
 
 
 @_equation("EQ-INV-OBSLAW-003")

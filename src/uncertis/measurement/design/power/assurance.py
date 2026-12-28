@@ -32,7 +32,6 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -42,6 +41,7 @@ from uncertis.core._checks import count_at_least as _count
 from uncertis.core._checks import open_level as _open_level
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._checks import seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.stats.distributions._special import regularized_gamma_p
 from uncertis.stats.inference import student_t_quantile
 
@@ -63,7 +63,7 @@ __all__ = [
     "width_sample_size",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 _MAX_REPLICATIONS = 2_000_000
 _MAX_SCAN = 1_000_000
 _LOSS_RANGE = 30.0

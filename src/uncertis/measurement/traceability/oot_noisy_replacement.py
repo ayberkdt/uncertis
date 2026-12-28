@@ -77,7 +77,6 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -85,6 +84,7 @@ from uncertis.core import require_finite_real
 from uncertis.core._checks import non_negative_real as _non_negative
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._checks import seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.measurement.traceability.drift_nonlinear import DriftHistory
 from uncertis.measurement.traceability.oot_interval_brownian import (
     brownian_stay_probability,
@@ -676,9 +676,8 @@ def filtered_stay_probability(
             return 0.0
         return brownian_stay_probability(h, mu, sig, lo, hi, m)
     sd = math.sqrt(var)
-    norm = NormalDist(m, sd)
     if h == 0.0:
-        return norm.cdf(hi) - norm.cdf(lo)
+        return STANDARD_NORMAL.between((lo - m) / sd, (hi - m) / sd)
     w = hi - lo
     cuts = {lo, hi}
     for j in range(1, 16):

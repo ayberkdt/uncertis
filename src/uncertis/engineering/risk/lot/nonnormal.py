@@ -47,19 +47,19 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.risk.conformity.nonnormal import MeasurementErrorLaw
 from uncertis.engineering.risk.conformity.scalar import _legendre_rule
 
 __all__ = ["NonNormalLotRisks", "lot_risks_nonnormal"]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 _INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)
 _RANGE = 12.0
 _FACTOR_RANGE = 8.5
@@ -259,10 +259,8 @@ def lot_risks_nonnormal(
             a += g
             if ok:
                 b += g
-        t_hi = 1.0 if math.isinf(hi) else _STANDARD.cdf((hi - m) / s_w)
-        t_lo = 0.0 if math.isinf(lo) else _STANDARD.cdf((lo - m) / s_w)
         p_acc += weight * a**items
-        p_conf += weight * (t_hi - t_lo) ** items
+        p_conf += weight * _STANDARD.between((lo - m) / s_w, (hi - m) / s_w) ** items
         p_joint += weight * b**items
     consumer = p_acc - p_joint
     return NonNormalLotRisks(

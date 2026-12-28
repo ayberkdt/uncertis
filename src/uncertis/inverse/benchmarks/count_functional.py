@@ -107,6 +107,8 @@ from uncertis.numerics.linalg import (
     materialize,
     require_operator,
     solve_lower,
+    solve_lower_many,
+    transpose,
 )
 from uncertis.stats.distributions import ChiSquare, Normal, Poisson
 
@@ -1186,7 +1188,7 @@ def gaussian_conditional_reference(
         prior_precision = inverse_spd(p0)
     except ValueError as error:
         raise ValueError("covariances must be positive definite") from error
-    h_columns = [solve_lower(lower, tuple(h[i][j] for i in range(n))) for j in range(p)]
+    h_columns = solve_lower_many(lower, transpose(h))
     y_white = solve_lower(lower, y)
     precision = tuple(
         tuple(

@@ -54,7 +54,13 @@ from uncertis.core.validation import (
     require_non_negative_integer,
 )
 from uncertis.inverse.nonlinear.calibration import CalibrationProblem
-from uncertis.numerics.linalg import Matrix, Vector, cholesky, cholesky_solve
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    cholesky,
+    cholesky_solve_many,
+    transpose,
+)
 
 _STOPPING_RULES = ("iterations", "discrepancy")
 _INFLATION_TOLERANCE = 1e-9
@@ -656,7 +662,7 @@ def _whitened_gain(
             for p in range(size)
         )
         lower = cholesky(system)
-        cross = (
+        cross = tuple(
             tuple(
                 math.fsum(
                     a[k] * b[p] for a, b in zip(deviations_u, deviations_g, strict=True)
@@ -666,7 +672,7 @@ def _whitened_gain(
             for k in range(dimension)
         )
         # The system is symmetric, so row k of P S^-1 is S^-1 applied to row k of P.
-        return tuple(cholesky_solve(lower, row) for row in cross)
+        return cholesky_solve_many(lower, cross)
     system = tuple(
         tuple(
             math.fsum(
@@ -679,8 +685,7 @@ def _whitened_gain(
     )
     lower = cholesky(system)
     rows: list[Vector] = []
-    for k in range(dimension):
-        weights = cholesky_solve(lower, tuple(a[k] for a in deviations_u))
+    for weights in cholesky_solve_many(lower, transpose(tuple(deviations_u))):
         rows.append(
             tuple(
                 math.fsum(w * b[p] for w, b in zip(weights, deviations_g, strict=True))

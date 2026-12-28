@@ -41,6 +41,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core.arithmetic import require_arithmetic
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.verified.compiled import (
     CompiledEnclosure,
@@ -250,6 +251,7 @@ def certify_minimum(
         The bounds, the best point and the boxes that hold all minimizers.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If no box is left, which proves that no feasible point
             exists, or if no feasible point was found.
         ValueError: If the box is unbounded.
@@ -262,6 +264,7 @@ def certify_minimum(
         [REF-HANSEN-WALSTER-2003].
 
     """
+    require_arithmetic()
     whole = as_box(box)
     if any(math.isinf(v.lo) or math.isinf(v.hi) for v in whole):
         raise ValueError("the search box must be bounded")

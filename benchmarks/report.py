@@ -110,8 +110,13 @@ def count(value: float | None) -> str:
     return DASH if value is None else f"{round(value):,}"
 
 
-def _z(value: float) -> str:
-    """Format one ``|z|`` value, capping absurd magnitudes."""
+def _z(value: float | None) -> str:
+    """Format one ``|z|`` value, capping absurd magnitudes.
+
+    A method that states an interval and no standard error has none.
+    """
+    if value is None:
+        return DASH
     return "> 1000" if value > 1000.0 else f"{value:.2f}"
 
 

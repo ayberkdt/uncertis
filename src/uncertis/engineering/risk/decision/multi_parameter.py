@@ -37,13 +37,13 @@ import itertools
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_seed, seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.reliability import bivariate_normal_cdf
 from uncertis.engineering.risk.conformity.scalar import _expected_positive_part
 from uncertis.engineering.risk.decision.analysis import (
@@ -69,7 +69,7 @@ __all__ = [
     "regression_evsi",
 ]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 
 
 # ------------------------------------------------------ regression basis

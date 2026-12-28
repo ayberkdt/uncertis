@@ -50,6 +50,9 @@ from typing import Any, Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core.arithmetic import constants_are_right, require_arithmetic
+from uncertis.core.kernels import compiled as _compiled
+from uncertis.core.kernels import compiled_module
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError, _TapeOperand
 from uncertis.numerics.verified import _elementary as elementary
 
@@ -63,6 +66,13 @@ __all__ = [
 
 _INF: Final = math.inf
 _LARGEST: Final = elementary._LARGEST
+#: Numbers for a short test of the arithmetic: one, half of the distance to the next
+#: float, three quarters of it, the next float, and a number with a tiny square. They
+#: are exact in every state of the processor. If the constants of this package cannot
+#: be trusted, the first one is no number and the test always fails.
+_ONE = 1.0 if constants_are_right() else math.nan
+_HALF, _ABOVE = math.ldexp(1.0, -53), math.ldexp(3.0, -54)
+_NEXT, _SMALL = 1.0 + math.ldexp(1.0, -52), math.ldexp(1.0, -530)
 
 
 class UndecidedComparisonError(ValueError):
@@ -222,10 +232,20 @@ class Interval(_TapeOperand):
     def __init__(self, lo: object, hi: object = None) -> None:
         """Validate the bounds and round them outward to doubles.
 
+        Raises:
+            TypeError: If a bound is not a real number.
+            ValueError: If the bounds are in the wrong order or not a number.
+            UnsoundArithmeticError: If the processor does not round to nearest or
+                replaces very small numbers by zero.
+
         References:
             [REF-MOORE-KEARFOTT-CLOUD-2009]. No equation is evaluated.
 
         """
+        if not (
+            _ONE + _HALF == _ONE and _ONE + _ABOVE == _NEXT and _SMALL * _SMALL > 0.0
+        ):
+            require_arithmetic()
         low = _number_bounds(lo)
         high = low if hi is None else _number_bounds(hi)
         if low is None or high is None:
@@ -434,6 +454,7 @@ class Interval(_TapeOperand):
 
     # -- arithmetic -----------------------------------------------------------
 
+    @_compiled("interval_add")
     @_equation("EQ-VER-INT-001")
     def __add__(self, other: object) -> Interval:
         """Return the set of all sums.
@@ -451,6 +472,7 @@ class Interval(_TapeOperand):
 
     __radd__ = __add__
 
+    @_compiled("interval_neg")
     @_equation("EQ-VER-INT-001")
     def __neg__(self) -> Interval:
         """Return the set of all negatives.
@@ -471,6 +493,7 @@ class Interval(_TapeOperand):
         """
         return self
 
+    @_compiled("interval_sub")
     @_equation("EQ-VER-INT-001")
     def __sub__(self, other: object) -> Interval:
         """Return the set of all differences.
@@ -486,6 +509,7 @@ class Interval(_TapeOperand):
         right = other
         return _make(_add_down(self.lo, -right.hi), _add_up(self.hi, -right.lo))
 
+    @_compiled("interval_rsub")
     @_equation("EQ-VER-INT-001")
     def __rsub__(self, other: object) -> Interval:
         """Return the set of all differences ``other - self``.
@@ -497,6 +521,7 @@ class Interval(_TapeOperand):
         left = _coerce(other)
         return NotImplemented if left is None else left - self
 
+    @_compiled("interval_mul")
     @_equation("EQ-VER-INT-001")
     def __mul__(self, other: object) -> Interval:
         """Return the set of all products.
@@ -537,6 +562,7 @@ class Interval(_TapeOperand):
 
     __rmul__ = __mul__
 
+    @_compiled("interval_div")
     @_equation("EQ-VER-INT-001")
     def __truediv__(self, other: object) -> Interval:
         """Return the set of all quotients.
@@ -565,6 +591,7 @@ class Interval(_TapeOperand):
             hi = 0.0 if b < 0.0 else _INF
         return _make(lo, hi)
 
+    @_compiled("interval_rdiv")
     @_equation("EQ-VER-INT-001")
     def __rtruediv__(self, other: object) -> Interval:
         """Return the set of all quotients ``other / self``.
@@ -576,6 +603,7 @@ class Interval(_TapeOperand):
         left = _coerce(other)
         return NotImplemented if left is None else left / self
 
+    @_compiled("interval_square")
     @_equation("EQ-VER-INT-001")
     def square(self) -> Interval:
         """Return the set of all squares, which is never negative.
@@ -629,6 +657,7 @@ class Interval(_TapeOperand):
             return NotImplemented
         return _exponential(self * _logarithm(left))
 
+    @_compiled("interval_abs")
     @_equation("EQ-VER-INT-001")
     def __abs__(self) -> Interval:
         """Return the set of all absolute values.
@@ -819,6 +848,12 @@ class Interval(_TapeOperand):
 
         """
         return f"[{self.lo!r}, {self.hi!r}]"
+
+
+# The kernels read and make intervals once they know the class.
+_kernels = compiled_module("intervals")
+if _kernels is not None:
+    _kernels.use_intervals(Interval)
 
 
 # ---------------------------------------------------------------------------
@@ -1240,6 +1275,7 @@ def evaluate_enclosure(
         What the function returns, with intervals in place of numbers.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         TypeError: If an entry of the box is not an interval or a number.
         ValueError: If the box leaves the domain of an operation.
 
@@ -1250,6 +1286,7 @@ def evaluate_enclosure(
         [EQ-VER-INT-001], [REF-MOORE-KEARFOTT-CLOUD-2009].
 
     """
+    require_arithmetic()
     result = function(as_box(box))
     if isinstance(result, Sequence):
         return tuple(_coerce(v) or v for v in result)

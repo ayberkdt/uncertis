@@ -52,6 +52,7 @@ from typing import Any, Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core.arithmetic import require_arithmetic
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     _TapeOperand,
@@ -866,6 +867,7 @@ def linear_reachable_sets(
         solutions during each of the ``count`` steps.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         ValueError: If the shapes do not agree or the step is too long.
 
     Equation:
@@ -875,6 +877,7 @@ def linear_reachable_sets(
         [EQ-VER-ZON-001], [EQ-VER-ZON-002], [REF-GIRARD-2005].
 
     """
+    require_arithmetic()
     a = interval_matrix(matrix, "matrix")
     n = len(a)
     h = Interval(positive_real(step, "step"))

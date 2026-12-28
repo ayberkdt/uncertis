@@ -14,6 +14,79 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Fixed (tails of the normal distribution function, ADR-0711)
+
+`statistics.NormalDist.cdf` has no lower tail before Python 3.14: at -8 it is wrong by 2 %, and
+below -8.3 it is zero. 33 modules used it, among them `linear_normal_form`, the conformity risks,
+the spending functions of sequential trials, the power of equivalence tests and several p-values.
+32 of them use one accurate law now, on every version of Python; the other one asks for two
+values in the middle only. A linear limit state with the reliability index 9 has the
+probability of failure 1.1e-19 and not 0. Differences and upper tails are formed without
+cancellation. Results in the middle change in the last digit at most.
+
+### Fixed (functions that return the same list every time, ADR-0709)
+
+A function of the user may write its result into one list and return it at every call. Several
+functions of the library kept that list, so all kept results became the last one, and the
+answer was wrong without any sign. They copy the results now: `integrate_fixed_step` and
+`integrate_to_event` with the methods of order two and four, `runge_kutta_step`,
+`magnus_propagator`, `koopman_operator`, `nonlinear_lis`, `run_blocks`, `run_named_tasks`,
+`merge_tree`, `batch_from_pointwise`, `run_procedure`, `ScenarioProvider`,
+`streaming_objective`, `solve_chance_constrained` and the choice of parameters in
+`dynamics.reduction`. `SimplexMesh.mapped`, `TriangleSurface.grid` and `TriangleSurface.refined`
+refused such functions. Functions that return a new list or a tuple are not affected.
+
+`integrate_gauss` and `monotonicity_violations` changed a list after they had handed it to the
+function of the user. They hand over a copy now.
+
+### Added (many right-hand sides, ADR-0710)
+
+- `solve_lower_many`, `solve_upper_many`, `cholesky_solve_many` and `lu_solve_many` in
+  `numerics.linalg` solve with one matrix and several right-hand sides. Every solution has the
+  bits of the function for one vector; the matrix is eliminated once, so an inverse of 30 rows
+  takes a tenth of the time, and with the kernels a sixth of the time of separate calls. 66
+  modules use them. `solve_many` and `whitened_squared_norms` of a retained factor do too.
+
+### Changed (computing core, ADR-0699 to ADR-0710)
+
+The same results in less time. No result changed in any bit by this; 106 benchmark cases with
+digests show it on Python 3.11, 3.12 and 3.13. Targets were fixed before the code, and the ones
+that were missed are named in `docs/research/computing-core/`.
+
+- Products of matrices, triangular solves, checks of vectors, integration up to an event,
+  ensemble and particle filters, random fields and several laws need less Python (ADR-0699).
+- A recorded program that is evaluated often becomes one Python function: 14 times as fast for
+  178 operations (ADR-0700).
+- `integrate_to_event` writes its loop for the method and the length of the state: a step with
+  four states takes 1.4 instead of 5.7 microseconds with the method of Euler, 2.4 instead of 8.2
+  with the one of Runge and Kutta (ADR-0708).
+- Optional compiled kernels (experimental): `core.kernels.kernel_report`,
+  `core.kernels.use_kernels`. A kernel returns the bits of the Python function or steps aside.
+  The default installation stays free of compiled code; `UNCERTIS_COMPILED=1` builds the kernels
+  (ADR-0701). The likelihood of a Gaussian process is one kernel, 16 to 32 times as fast
+  (ADR-0702). Fourier transforms run in compiled loops, 20 to 70 times as fast (ADR-0706), and
+  so do products, orderings, factors and solves of sparse matrices, 7 to 18 times (ADR-0707).
+  `core.kernels.use_kernels("check")` compares every bit with the Python function. In a checkout
+  a module that is older than its C files is not used, and options such as `-Ofast` in `CFLAGS`
+  change neither a result nor the arithmetic of the process. Ctrl-C ends a long kernel. Tested on
+  x86-64 with Python 3.11 to 3.14, and in an emulator on ARM and s390x.
+- `tools/kernel_checks.py`: errors planted into the C files, checks of addresses, of undefined
+  behaviour and of memory that is read before it is written, two compilers at all levels of
+  optimization, and a search for a sum with a wrong last digit. The rule for the last digit is
+  proved in Lean.
+- `tools/same_results.py` makes the same random calls with two versions of the library and
+  compares results and errors bit by bit.
+- `core.run_blocks`: from 32 blocks on, a finished block is one line in a journal, and the
+  manifest is rewritten when the number of blocks has doubled. 4,000 blocks need 1.5 instead of
+  49 s of bookkeeping. `CheckpointStatus.journaled` is new (ADR-0703).
+- `stats.descriptive.ExactMoments` (experimental): sum, mean and variance with the same digits for
+  every order and every division of the data (ADR-0704).
+- Convolutions remember the search for a good length, and a matrix that equals its transpose is
+  symmetric without a comparison entry by entry.
+- `core.check_arithmetic` and `core.require_arithmetic` (experimental): whether the processor rounds
+  as the proofs of the library assume. A compiled library can change that for a whole thread when
+  it is loaded. The functions of `numerics.verified` refuse to return a proof then (ADR-0705).
+
 ### Added (information, geometry and gaps of the core, ADR-0674 to ADR-0693, experimental)
 
 Limits that no method can pass, what curvature changes, and tools that were missing in the

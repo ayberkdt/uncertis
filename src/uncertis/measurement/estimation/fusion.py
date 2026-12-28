@@ -40,7 +40,7 @@ from uncertis.numerics.linalg import (
     matmul,
     matvec,
     singular_value_decomposition,
-    solve_lower,
+    solve_lower_many,
     transpose,
 )
 from uncertis.numerics.linalg.dense import Matrix, Vector
@@ -646,10 +646,7 @@ def _whiten(jacobian: Matrix, covariance: Matrix | None) -> Matrix:
     if len(covariance) != len(jacobian):
         raise ValueError("covariance must match the number of observations")
     lower = cholesky(covariance)
-    cols = [
-        solve_lower(lower, tuple(row[j] for row in jacobian))
-        for j in range(len(jacobian[0]))
-    ]
+    cols = solve_lower_many(lower, transpose(jacobian))
     return tuple(
         tuple(cols[j][i] for j in range(len(cols))) for i in range(len(jacobian))
     )

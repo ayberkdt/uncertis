@@ -16,6 +16,7 @@ import math
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
+from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -34,7 +35,8 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_semidefinite,
-    solve_lower,
+    matvec,
+    solve_lower_many,
 )
 
 _LOG_TWO_PI = math.log(2.0 * math.pi)
@@ -249,19 +251,15 @@ def _weighted_moments(
         [REF-DOUCET-JOHANSEN-2011]. No named equation is needed.
 
     """
-    size = len(particles[0])
-    mean = tuple(
-        math.fsum(w * x[j] for w, x in zip(weights, particles, strict=True))
-        for j in range(size)
-    )
+    columns = list(zip(*particles, strict=True))
+    size = len(columns)
+    mean = matvec(tuple(columns), tuple(weights))
+    centered = [
+        [x - m for x in column] for column, m in zip(columns, mean, strict=True)
+    ]
+    weighted = [list(map(mul, weights, column)) for column in centered]
     covariance = tuple(
-        tuple(
-            math.fsum(
-                w * (x[i] - mean[i]) * (x[j] - mean[j])
-                for w, x in zip(weights, particles, strict=True)
-            )
-            for j in range(size)
-        )
+        tuple(math.fsum(map(mul, weighted[i], centered[j])) for j in range(size))
         for i in range(size)
     )
     return mean, covariance
@@ -392,13 +390,15 @@ def bootstrap_particle_filter(
             terms.append(0.0)
         else:
             y = _observation_vector(observation, model.observation_dimension)
+            residuals = [
+                tuple([a - b for a, b in zip(y, model._measure(x), strict=True)])
+                for x in cloud
+            ]
             log_terms: list[float] = []
-            for weight, x in zip(weights, cloud, strict=True):
-                residual = tuple(
-                    a - b for a, b in zip(y, model._measure(x), strict=True)
-                )
-                whitened = solve_lower(noise_factor, residual)
-                log_g = -0.5 * math.fsum(v * v for v in whitened) - log_normalizer
+            for weight, whitened in zip(
+                weights, solve_lower_many(noise_factor, residuals), strict=True
+            ):
+                log_g = -0.5 * math.fsum(map(mul, whitened, whitened)) - log_normalizer
                 log_terms.append(
                     math.log(weight) + log_g if weight > 0.0 else -math.inf
                 )

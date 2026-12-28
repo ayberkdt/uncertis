@@ -58,7 +58,7 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     matvec,
     symmetrize,
 )
@@ -494,7 +494,7 @@ def _right_solve(numerator: Matrix, denominator: Matrix, name: str) -> Matrix:
         raise ValueError(
             f"the smoothed second moment for the {name} update is not positive definite"
         ) from error
-    return tuple(cholesky_solve(lower, row) for row in numerator)
+    return cholesky_solve_many(lower, numerator)
 
 
 @_equation("EQ-FILT-EM-001")

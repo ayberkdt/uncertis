@@ -197,7 +197,7 @@ exponential) or `(5/3) sigma_f^2 (Delta_i/ell_i)^2 (1 + sqrt(5) r) exp(-sqrt(5) 
 - Source: [REF-RASMUSSEN-WILLIAMS-2006, Section 5.4].
   - [REF-RASMUSSEN-WILLIAMS-2006](../references.md#ref-rasmussen-williams-2006): Carl Edward Rasmussen and Christopher K. I. Williams. *Gaussian Processes for Machine Learning*. MIT Press, 2006. DOI: [10.7551/mitpress/3206.001.0001](https://doi.org/10.7551/mitpress/3206.001.0001). The authors' electronic edition: <https://gaussianprocess.org/gpml/chapters/RW.pdf>.
 - Builds on:
-  - [EQ-SUR-GP-007](uq.surrogates.md#eq-sur-gp-007--precision-entries-from-the-inverse-cholesky-factor) Precision entries from the inverse Cholesky factor (code `uq.surrogates.gaussian_process.gaussian_process_log_marginal_likelihood` via `uq.surrogates.gaussian_process._inverse_factor_columns`)
+  - [EQ-SUR-GP-007](uq.surrogates.md#eq-sur-gp-007--precision-entries-from-the-inverse-cholesky-factor) Precision entries from the inverse Cholesky factor (code `uq.surrogates.gaussian_process.gaussian_process_log_marginal_likelihood` via `uq.surrogates.gaussian_process._likelihood_parts`)
 - Used by:
   - [EQ-REL-AKSS-001](engineering.reliability.md#eq-rel-akss-001--ak-ss-active-learning-on-surrogate-subset-levels) AK-SS: active learning on surrogate subset levels (code `engineering.reliability.ak_subset.ak_ss` via `engineering.reliability.ak_subset.ak_ss.<locals>.fit`; uncertain)
 - See also:
@@ -267,7 +267,7 @@ number is `||K||_1 ||K^-1||_1`.
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
   - [REF-RASMUSSEN-WILLIAMS-2006](../references.md#ref-rasmussen-williams-2006): Carl Edward Rasmussen and Christopher K. I. Williams. *Gaussian Processes for Machine Learning*. MIT Press, 2006. DOI: [10.7551/mitpress/3206.001.0001](https://doi.org/10.7551/mitpress/3206.001.0001). The authors' electronic edition: <https://gaussianprocess.org/gpml/chapters/RW.pdf>.
 - Used by:
-  - [EQ-SUR-GP-004](uq.surrogates.md#eq-sur-gp-004--gp-log-marginal-likelihood-and-gradient) GP log marginal likelihood and gradient (code `uq.surrogates.gaussian_process.gaussian_process_log_marginal_likelihood` via `uq.surrogates.gaussian_process._inverse_factor_columns`)
+  - [EQ-SUR-GP-004](uq.surrogates.md#eq-sur-gp-004--gp-log-marginal-likelihood-and-gradient) GP log marginal likelihood and gradient (code `uq.surrogates.gaussian_process.gaussian_process_log_marginal_likelihood` via `uq.surrogates.gaussian_process._likelihood_parts`)
   - [EQ-SUR-UK-001](uq.surrogates.md#eq-sur-uk-001--universal-kriging-trend-and-process-variance) Universal kriging trend and process variance (code `uq.surrogates.pc_kriging._fit` via `uq.surrogates.pc_kriging.UniversalKriging.__post_init__`)
   - [EQ-SUR-UK-002](uq.surrogates.md#eq-sur-uk-002--concentrated-kriging-likelihood-and-gradient) Concentrated kriging likelihood and gradient (code `uq.surrogates.pc_kriging._fit` via `uq.surrogates.pc_kriging.UniversalKriging.__post_init__`; code `uq.surrogates.pc_kriging._objective` via `uq.surrogates.gaussian_process._inverse_factor_columns`)
 - Registry: [EQ-SUR-GP-007](../equation-registry.md#eq-sur-gp-007--precision-entries-from-the-inverse-cholesky-factor)

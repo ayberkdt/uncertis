@@ -42,6 +42,8 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core.arithmetic import require_arithmetic
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.verified.interval import Interval, _coerce, _make
 
 __all__ = [
@@ -107,6 +109,7 @@ def interval_matrix(rows: Sequence[Sequence[object]], name: str) -> IntervalMatr
     return matrix
 
 
+@_compiled("interval_dot")
 @_equation("EQ-VER-INT-001")
 def interval_dot(left: Sequence[object], right: Sequence[Interval]) -> Interval:
     """Return an enclosure of an inner product; exact zeros are skipped.
@@ -123,6 +126,7 @@ def interval_dot(left: Sequence[object], right: Sequence[Interval]) -> Interval:
     return total
 
 
+@_compiled("interval_product")
 @_equation("EQ-VER-INT-001")
 def interval_product(
     left: Sequence[Sequence[object]], right: Sequence[Sequence[Interval]]
@@ -263,6 +267,7 @@ def verified_solve(
         the box.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the matrix cannot be proved nonsingular.
         ValueError: If the shapes do not agree.
         TypeError: If an entry is not a number or an interval.
@@ -274,6 +279,7 @@ def verified_solve(
         [EQ-VER-LIN-001], [REF-RUMP-2010, Section 10].
 
     """
+    require_arithmetic()
     a = interval_matrix(matrix, "matrix")
     b = _interval_vector(right_hand_side, "right_hand_side")
     if len(a) != len(a[0]) or len(b) != len(a):
@@ -310,6 +316,7 @@ def verified_inverse(matrix: Sequence[Sequence[object]]) -> IntervalMatrix:
         A matrix of intervals.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the matrix cannot be proved nonsingular.
         ValueError: If the matrix is not square.
 
@@ -320,6 +327,7 @@ def verified_inverse(matrix: Sequence[Sequence[object]]) -> IntervalMatrix:
         [EQ-VER-LIN-001], [REF-RUMP-2010, Section 10].
 
     """
+    require_arithmetic()
     a = interval_matrix(matrix, "matrix")
     if len(a) != len(a[0]):
         raise ValueError("verified_inverse needs a square matrix")
@@ -402,6 +410,7 @@ def smallest_eigenvalue_bound(
         definite; a negative one proves nothing about the sign.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         ValueError: If the matrix is not square.
 
     Equation:
@@ -411,6 +420,7 @@ def smallest_eigenvalue_bound(
         [EQ-VER-LIN-002], [REF-HIGHAM-2002, Theorem 10.3], [REF-RUMP-2010].
 
     """
+    require_arithmetic()
     if estimate is not None:
         known_number(estimate, "estimate")
     a = interval_matrix(matrix, "matrix")
@@ -521,6 +531,7 @@ def verified_eigenpair(
         eigenpair there, with the fixed component equal to one.
 
     Raises:
+        UnsoundArithmeticError: If the processor does not round as assumed.
         VerificationError: If the proof fails, for example for a multiple
             eigenvalue.
         ValueError: If the shapes do not agree.
@@ -532,6 +543,7 @@ def verified_eigenpair(
         [EQ-VER-LIN-003], [REF-RUMP-2010, Section 13.2].
 
     """
+    require_arithmetic()
     a = interval_matrix(matrix, "matrix")
     n = len(a)
     if n != len(a[0]) or len(vector) != n:

@@ -45,12 +45,12 @@ import random
 from abc import abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from statistics import NormalDist
 from typing import ClassVar, Literal
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
@@ -79,7 +79,7 @@ from uncertis.uq.modeling.fitting import (
 )
 
 VineStructure = Literal["c", "d"]
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 _PAIR_BASES = (
     IndependenceCopula,
     GaussianCopula,

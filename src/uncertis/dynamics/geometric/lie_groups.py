@@ -41,6 +41,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core._keeping import kept
 from uncertis.dynamics.geometric.hamiltonian import SYMPLECTIC_METHODS
 from uncertis.numerics.linalg import matrix_exponential
 
@@ -325,7 +326,7 @@ def magnus_propagator(
         middle = start + (k + 0.5) * h
         if order == 4:
             away = math.sqrt(3.0) / 6.0 * h
-            a, b = matrix(middle - away), matrix(middle + away)
+            a, b = kept(matrix(middle - away)), kept(matrix(middle + away))
             exponent = _blend(
                 (0.5 * h, a),
                 (0.5 * h, b),
@@ -333,7 +334,8 @@ def magnus_propagator(
             )
         else:
             away = root / 10.0 * h
-            a1, a2, a3 = matrix(middle - away), matrix(middle), matrix(middle + away)
+            a1 = kept(matrix(middle - away))
+            a2, a3 = kept(matrix(middle)), kept(matrix(middle + away))
             first = _blend((h, a2))
             second = _blend((root / 3.0 * h, a3), (-root / 3.0 * h, a1))
             third = _blend(

@@ -20,6 +20,10 @@ Main entry points:
         ``EvaluationRequest`` objects) with batch models owned by the caller.
     ``AskTellSession``: the same procedure driven by hand, for simulators
         that run outside the Python process.
+    ``check_arithmetic``: whether floats behave as the proofs of the library assume
+        (experimental, unreleased; ADR-0705).
+    ``kernel_report`` / ``use_kernels``: whether optional compiled kernels are used,
+        and how to switch or check them (experimental, unreleased; ADR-0701).
 
 Assumptions:
     Seeds and integer stream keys are non-negative Python integers and text
@@ -56,6 +60,12 @@ References:
 
 """
 
+from uncertis.core.arithmetic import (
+    ArithmeticReport,
+    UnsoundArithmeticError,
+    check_arithmetic,
+    require_arithmetic,
+)
 from uncertis.core.batch import (
     AskTellSession,
     BatchModel,
@@ -89,6 +99,12 @@ from uncertis.core.evidence_records import (
     ResultEvidence,
     canonical_json,
     sha256_digest,
+)
+from uncertis.core.kernels import (
+    KernelMismatchError,
+    KernelReport,
+    kernel_report,
+    use_kernels,
 )
 from uncertis.core.observation_protocols import (
     CapabilityDeclaring,
@@ -381,4 +397,12 @@ __all__ = [
     "is_status",
     "is_success",
     "map_external_status",
+    "ArithmeticReport",
+    "UnsoundArithmeticError",
+    "check_arithmetic",
+    "require_arithmetic",
+    "KernelMismatchError",
+    "KernelReport",
+    "kernel_report",
+    "use_kernels",
 ]

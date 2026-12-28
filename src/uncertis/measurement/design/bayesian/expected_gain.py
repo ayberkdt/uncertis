@@ -58,7 +58,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     log_det_spd,
     matmul,
-    solve_lower,
+    solve_lower_many,
     transpose,
 )
 from uncertis.numerics.optimize import central_jacobian
@@ -204,9 +204,7 @@ def linear_gaussian_information_gain(
             raise ValueError("noise_covariance must be m by m")
         _require_symmetric(noise, name="noise_covariance")
         lower_noise = cholesky(noise)
-        columns = tuple(
-            solve_lower(lower_noise, tuple(row[j] for row in mapped)) for j in range(d)
-        )
+        columns = solve_lower_many(lower_noise, transpose(mapped))
         whitened = transpose(columns)
     return _half_log_det_identity_plus(matmul(transpose(whitened), whitened))
 

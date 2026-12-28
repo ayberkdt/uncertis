@@ -113,6 +113,7 @@ from uncertis.numerics.linalg import (
     as_matrix,
     as_vector,
     cholesky_solve,
+    cholesky_solve_many,
     sandwich,
     symmetric_eigen,
 )
@@ -840,7 +841,7 @@ def filter_coefficient_uncertainty(
             raise ValueError("parameter_covariance must be positive semi-definite")
     lower = _factor(design.normal_matrix)
     taps = design.order + 1
-    columns: list[Vector] = []
+    sides: list[Vector] = []
     for j in range(width):
         drhs = tuple(
             -math.fsum(
@@ -855,7 +856,8 @@ def filter_coefficient_uncertainty(
             )
             for k in range(taps)
         )
-        columns.append(cholesky_solve(lower, drhs))
+        sides.append(drhs)
+    columns = cholesky_solve_many(lower, sides)
     jac = tuple(tuple(columns[j][k] for j in range(width)) for k in range(taps))
     return FilterCoefficientUncertainty(jac, sandwich(jac, cov))
 

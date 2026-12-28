@@ -40,6 +40,7 @@ from functools import cached_property
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core._keeping import kept
 
 __all__ = ["TriangleSurface"]
 
@@ -471,7 +472,7 @@ class TriangleSurface:
             )
             middles[a, b] = len(points)
             points.append(
-                project((middle[0], middle[1], middle[2])) if project else middle
+                kept(project((middle[0], middle[1], middle[2]))) if project else middle
             )
         triangles = []
         for a, b, c in self.triangles:
@@ -550,7 +551,7 @@ class TriangleSurface:
 
         """
         m, n = len(first), len(second)
-        points = [function(float(u), float(v)) for u in first for v in second]
+        points = [kept(function(float(u), float(v))) for u in first for v in second]
         triangles = []
         for i in range(m if closed[0] else m - 1):
             for j in range(n if closed[1] else n - 1):

@@ -15,6 +15,7 @@ from fractions import Fraction
 from pathlib import Path
 from unittest import mock
 
+from uncertis.core.kernels import use_kernels
 from uncertis.numerics.verified import Interval, interval, ode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +58,8 @@ class CampaignTests(unittest.TestCase):
 
     def test_a_sum_to_nearest_is_noticed(self) -> None:
         """Negative control: the bounds of a sum are not rounded outward."""
-        with mock.patch.object(interval, "_add_down", lambda a, b: a + b):
+        wrong = mock.patch.object(interval, "_add_down", lambda a, b: a + b)
+        with use_kernels("off"), wrong:
             tally = self.tool.arithmetic(random.Random(1), 200)
         self.assertGreater(len(tally.violations), 10)
 

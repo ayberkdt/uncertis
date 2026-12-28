@@ -13255,7 +13255,7 @@
       "kind": "hand_derivation",
       "revision": "tests.test_design_sequential_ext.ConfidenceSequenceTests::test_one_look_miscoverage_is_the_normal_tail"
     },
-    "basis": "self.assertAlmostEqual(exact / (2.0 * (1.0 - N01.cdf(c1))), 1.0, delta=1e-12)",
+    "basis": "self.assertAlmostEqual(exact / math.erfc(c1 / math.sqrt(2.0)), 1.0, delta=1e-12)",
     "x_oracle": "closed_form"
   },
   {

@@ -43,8 +43,11 @@ from uncertis.numerics.linalg import (
     Vector,
     as_vector,
     cholesky,
+    matmul,
+    matvec,
     symmetric_eigen,
     symmetrize,
+    transpose,
 )
 
 
@@ -241,17 +244,13 @@ class _Weights:
         if self.dense is not None:
             square = [list(row) for row in self.dense]
         else:
+            scaled = tuple(
+                tuple([b * c for b, c in zip(row, self.corrections, strict=True)])
+                for row in self.basis
+            )
+            products = matmul(scaled, transpose(self.basis))
             square = [
-                [
-                    (1.0 if i == j else 0.0)
-                    + math.fsum(
-                        b * c * d
-                        for b, c, d in zip(
-                            self.basis[i], self.corrections, self.basis[j], strict=True
-                        )
-                    )
-                    for j in range(count)
-                ]
+                [(1.0 if i == j else 0.0) + products[i][j] for j in range(count)]
                 for i in range(count)
             ]
         combined = [
@@ -369,27 +368,17 @@ def _transform_weights(
             for i in range(count)
         )
         return _Weights(mean, dense, (), ())
-    gram = tuple(
-        tuple(
-            math.fsum(u * v for u, v in zip(whitened[i], whitened[j], strict=True))
-            for j in range(p)
-        )
-        for i in range(p)
-    )
+    lines = tuple([tuple(row) for row in whitened])
+    members = transpose(lines)
+    gram = matmul(lines, members)
     values, vectors = symmetric_eigen(gram)
     shifted = [a + value for value in values]
     if any(value <= 0.0 for value in shifted):
         raise ValueError("the ETKF analysis matrix is not positive definite")
-    basis = tuple(
-        tuple(
-            math.fsum(whitened[row][i] * vectors[row][k] for row in range(p))
-            for k in range(p)
-        )
-        for i in range(count)
-    )
+    basis = matmul(members, vectors)
     coefficients = [
-        math.fsum(vectors[row][k] * innovation[row] for row in range(p)) / shifted[k]
-        for k in range(p)
+        value / shifted[k]
+        for k, value in enumerate(matvec(transpose(vectors), tuple(innovation)))
     ]
     mean = tuple(
         math.fsum(basis[i][k] * coefficients[k] for k in range(p)) for i in range(count)

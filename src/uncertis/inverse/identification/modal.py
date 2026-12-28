@@ -95,8 +95,8 @@ from uncertis.numerics.linalg import (
     dot,
     inverse_spd,
     log_det_spd,
-    solve_lower,
-    solve_upper,
+    solve_lower_many,
+    solve_upper_many,
     symmetric_eigen,
     transpose,
 )
@@ -140,7 +140,7 @@ def _lower_solve_columns(lower: Matrix, matrix: Matrix) -> Matrix:
         [EQ-INV-MODAL-001]. No new equation is introduced.
 
     """
-    columns = [solve_lower(lower, column) for column in transpose(matrix)]
+    columns = solve_lower_many(lower, transpose(matrix))
     return transpose(tuple(columns))
 
 
@@ -192,10 +192,8 @@ def generalized_eigen(stiffness: Matrix, mass: Matrix) -> tuple[Vector, Matrix]:
         for i in range(len(k))
     )
     values, vectors = symmetric_eigen(sym)
-    upper = transpose(lower)
     shapes: list[Vector] = []
-    for column in transpose(vectors):
-        phi = solve_upper(upper, column)
+    for phi in solve_upper_many(transpose(lower), transpose(vectors)):
         pivot = max(phi, key=abs)
         shapes.append(tuple(-v for v in phi) if pivot < 0.0 else phi)
     return values, transpose(tuple(shapes))

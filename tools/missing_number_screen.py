@@ -178,6 +178,16 @@ def places(value: object, path: tuple[Any, ...] = ()) -> Iterator[tuple[Any, str
         yield path, "function"
 
 
+def _is_function(value: object) -> bool:
+    """Whether a value is a function, perhaps with a compiled kernel in front of it.
+
+    References:
+        [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
+
+    """
+    return isinstance(inspect.unwrap(value), types.FunctionType)  # type: ignore[arg-type]
+
+
 def _is_array(value: object) -> bool:
     """Whether a value is a NumPy array of floats that is not a single number.
 
@@ -662,7 +672,7 @@ class Recorder:
                     continue
                 known.add(id(item))
                 label = f"{module.__name__}.{name}"
-                if isinstance(item, types.FunctionType):
+                if _is_function(item):
                     new = self._function(label, item, 0)
                     for other in list(sys.modules.values()):
                         if (
@@ -682,7 +692,7 @@ class Recorder:
         """
         for name, item in list(vars(cls).items()):
             inner = getattr(item, "__func__", item)
-            if not isinstance(inner, types.FunctionType):
+            if not _is_function(inner):
                 continue
             if name == "__init__":
                 self._set(cls, name, self._beginning(label, cls, inner), item)

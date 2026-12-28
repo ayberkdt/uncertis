@@ -36,7 +36,6 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import product
-from statistics import NormalDist
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
@@ -50,8 +49,13 @@ from uncertis.core import (
 )
 from uncertis.core._checks import known_number
 from uncertis.core._checks import positive_integer as _positive_integer
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.numerics import integrate
-from uncertis.numerics.linalg import cholesky, cholesky_semidefinite, cholesky_solve
+from uncertis.numerics.linalg import (
+    cholesky,
+    cholesky_semidefinite,
+    cholesky_solve_many,
+)
 from uncertis.stats.distributions import StudentT
 from uncertis.stats.inference.testing.rank_tests import signed_rank_distribution
 from uncertis.uq.gum.budget import numerical_tolerance, sample_coverage_intervals
@@ -89,7 +93,7 @@ __all__ = [
     "uniform_sum_quantile",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 Matrix = tuple[tuple[float, ...], ...]
 MIN_SAMPLE = 20
 
@@ -1290,11 +1294,13 @@ def _mahalanobis_squared(
         lower = cholesky(cov)
     except ValueError as error:
         raise ValueError("the sample covariance is singular") from error
-    d2 = []
-    for t in range(size):
-        vector = tuple(dev[a][t] for a in range(m))
-        solved = cholesky_solve(lower, vector)
-        d2.append(math.fsum(vector[a] * solved[a] for a in range(m)))
+    vectors = tuple(zip(*dev, strict=True))
+    d2 = [
+        math.fsum(a * b for a, b in zip(vector, solved, strict=True))
+        for vector, solved in zip(
+            vectors, cholesky_solve_many(lower, vectors), strict=True
+        )
+    ]
     return d2, cov, means
 
 
@@ -1465,9 +1471,7 @@ def bivariate_normal_box_probability(halfwidth: float, correlation: float) -> fl
             [EQ-MEAS-GUM-009].
 
         """
-        return _NORMAL.pdf(x) * (
-            _NORMAL.cdf((k - r * x) / s) - _NORMAL.cdf((-k - r * x) / s)
-        )
+        return _NORMAL.pdf(x) * _NORMAL.between((-k - r * x) / s, (k - r * x) / s)
 
     return float(integrate(integrand, -k, k, rel_tol=1e-13).value)
 

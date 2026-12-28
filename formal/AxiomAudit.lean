@@ -52,6 +52,7 @@ import StatsLabFormal.StationKeepingCertificate
 import StatsLabFormal.StationKeepingImpulse
 import StatsLabFormal.TensorErrors
 import StatsLabFormal.SetsAndGroups
+import StatsLabFormal.RoundedSums
 
 #print axioms StatsLab.Cubature.plane21_exact
 #print axioms StatsLab.Cubature.T6.exact
@@ -426,3 +427,10 @@ import StatsLabFormal.SetsAndGroups
 #print axioms StatsLab.SetsAndGroups.turn_of_product
 #print axioms StatsLab.SetsAndGroups.jacobi_turns
 #print axioms StatsLab.SetsAndGroups.jacobi_motions
+#print axioms StatsLab.RoundedSums.same_rounding
+#print axioms StatsLab.RoundedSums.growth_le
+#print axioms StatsLab.RoundedSums.error_of_sum
+#print axioms StatsLab.RoundedSums.accepted_is_right
+#print axioms StatsLab.RoundedSums.accepted_without_error
+#print axioms StatsLab.RoundedSums.called_small_is_small
+#print axioms StatsLab.RoundedSums.called_small_without_error

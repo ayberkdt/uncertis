@@ -63,7 +63,7 @@ from uncertis.numerics.linalg import (
     log_det_spd,
     matmul,
     matvec,
-    solve_lower,
+    solve_lower_many,
     symmetric_eigen,
     transpose,
 )
@@ -282,9 +282,7 @@ def _whiten_rows(
             for row, v in zip(rows, variances, strict=True)
         )
     lower = cholesky(covariance)
-    columns = tuple(
-        solve_lower(lower, tuple(row[j] for row in rows)) for j in range(len(rows[0]))
-    )
+    columns = solve_lower_many(lower, transpose(rows))
     return transpose(columns)
 
 

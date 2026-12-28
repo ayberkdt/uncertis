@@ -41,10 +41,12 @@ from uncertis.measurement.estimation._shared import vec as _vec
 from uncertis.numerics.linalg import (
     as_covariance_like,
     cholesky,
+    identity,
     inverse_spd,
     matmul,
     matvec,
     solve_lower,
+    solve_lower_many,
     solve_spd,
     symmetric_eigen,
     transpose,
@@ -241,10 +243,7 @@ def _gls_core(z: Vector, a: Matrix, s: Matrix) -> tuple[Vector, Matrix, Matrix]:
     """
     n, p = len(a), len(a[0])
     lower = cholesky(s)
-    inv_cols = [
-        solve_lower(lower, tuple(1.0 if i == j else 0.0 for i in range(n)))
-        for j in range(n)
-    ]
+    inv_cols = solve_lower_many(lower, identity(n))
     linv = transpose(tuple(inv_cols))
     aw = matmul(linv, a)
     info = matmul(transpose(aw), aw)

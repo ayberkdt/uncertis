@@ -477,7 +477,7 @@ def run(
             for attribute, function in vars(module).items():
                 if (
                     attribute.startswith("_")
-                    or not inspect.isfunction(function)
+                    or not inspect.isfunction(inspect.unwrap(function))
                     or function.__module__ != module.__name__
                     or id(function) in seen
                 ):

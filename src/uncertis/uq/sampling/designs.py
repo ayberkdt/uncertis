@@ -30,7 +30,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
-from uncertis.numerics.linalg import cholesky, solve_lower
+from uncertis.numerics.linalg import cholesky, solve_lower_many
 from uncertis.stats.distributions.location_scale.normal import Normal
 from uncertis.uq.sampling._joe_kuo import JOE_KUO_MAX_DIMENSION, joe_kuo_table
 
@@ -942,9 +942,8 @@ def iman_conover(
     )
     q_factor = cholesky(empirical)
     transformed_columns: list[list[float]] = [[0.0] * size for _ in range(dimension)]
-    for k in range(size):
-        row = tuple(columns[a][k] for a in range(dimension))
-        whitened = solve_lower(q_factor, row)
+    drawn = tuple(zip(*columns, strict=True))
+    for k, whitened in enumerate(solve_lower_many(q_factor, drawn)):
         for a in range(dimension):
             transformed_columns[a][k] = math.fsum(
                 p_factor[a][b] * whitened[b] for b in range(a + 1)

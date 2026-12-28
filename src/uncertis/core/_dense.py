@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
 
 Matrix = tuple[tuple[float, ...], ...]
 Vector = tuple[float, ...]
@@ -18,6 +19,7 @@ Vector = tuple[float, ...]
 _SQUARES_REPRESENTABLE = 2.0**-960
 
 
+@_compiled("dot")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 1.1.5, Algorithm 1.1.1",
@@ -34,6 +36,7 @@ def dot(left: Sequence[float], right: Sequence[float]) -> float:
     return math.fsum(a * b for a, b in zip(left, right, strict=True))
 
 
+@_compiled("dot_unchecked")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 1.1", relation="background")
 def dot_unchecked(left: Sequence[float], right: Sequence[float]) -> float:
     """Return the inner product of two equal-length sequences, summed exactly.
@@ -63,6 +66,7 @@ def dot_unchecked(left: Sequence[float], right: Sequence[float]) -> float:
     return math.fsum(map(operator.mul, left, right))
 
 
+@_compiled("euclidean_norm")
 @_equation("EQ-INV-PDE2-005")
 def euclidean_norm(values: Sequence[float]) -> float:
     """Return the Euclidean norm.
@@ -164,6 +168,7 @@ def log_det_from_lower(lower: Matrix) -> float:
     return 2.0 * math.fsum(math.log(lower[i][i]) for i in range(len(lower)))
 
 
+@_compiled("plain_dot")
 @_equation("EQ-INV-TMAP-001")
 def plain_dot(left: Sequence[float], right: Sequence[float]) -> float:
     """Return the Euclidean inner product.

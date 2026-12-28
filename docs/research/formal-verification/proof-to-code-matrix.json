@@ -3,10 +3,10 @@
   "command": "python tools/build_proof_matrix.py --write",
   "sha256_note": "SHA-256 of the Lean file with LF line endings",
   "summary": {
-    "records": 148,
+    "records": 149,
     "by_relation": {
       "same formula evaluated in floating point": 35,
-      "algebraic identity behind the implementation": 74,
+      "algebraic identity behind the implementation": 75,
       "property of the stored constants": 4,
       "bound used in documentation only": 7,
       "no consumer": 28
@@ -16,7 +16,7 @@
       "approximation or truncation not covered": 16,
       "algorithm convergence not covered": 3,
       "model validity not covered": 27,
-      "hypothesis not checked at run time": 9,
+      "hypothesis not checked at run time": 10,
       "statement narrower than the documented claim": 39,
       "none identified": 2
     },
@@ -212,6 +212,11 @@
       "sha256": "adab8e6bc925d850ac49641ef4cca0c5304f4b1e507f87be4a7bd3cc71f2ef04",
       "lean_has_sorry_or_admit": false,
       "records": 4
+    },
+    "formal/StatsLabFormal/RoundedSums.lean": {
+      "sha256": "429ba4a88e0dae9f3c35783ed76364fe854ab9c618b230405be5b75522277ec4",
+      "lean_has_sorry_or_admit": false,
+      "records": 1
     },
     "formal/StatsLabFormal/SamplingTrig.lean": {
       "sha256": "8327613d13a7c3e2b62d9f8e21ceb2304d79978eb70eae38db6a42f7256aa098",
@@ -3615,6 +3620,59 @@
       "listed_in_axiom_audit": [
         "StatsLab.Rocket.oberth",
         "StatsLab.Rocket.energy_gain"
+      ],
+      "not_in_axiom_audit": []
+    },
+    {
+      "theorem": "StatsLab.RoundedSums.accepted_is_right",
+      "also": [
+        "StatsLab.RoundedSums.same_rounding",
+        "StatsLab.RoundedSums.error_of_sum",
+        "StatsLab.RoundedSums.growth_le",
+        "StatsLab.RoundedSums.accepted_without_error",
+        "StatsLab.RoundedSums.called_small_is_small",
+        "StatsLab.RoundedSums.called_small_without_error"
+      ],
+      "lean_file": "formal/StatsLabFormal/RoundedSums.lean",
+      "lean_sha256": "429ba4a88e0dae9f3c35783ed76364fe854ab9c618b230405be5b75522277ec4",
+      "lean_has_sorry_or_admit": false,
+      "claim": "If the test accepts the last digit of a sum whose terms were added in any order, the result is the exact sum, rounded once.",
+      "hypotheses": [
+        "rounding is monotone, keeps floats and returns a nearest float",
+        "the sum of two floats has a relative error of at most u",
+        "8 (d + 1) u is at most 1 for d additions in a row"
+      ],
+      "adr": [
+        "ADR-0701"
+      ],
+      "equation": "EQ-LINALG-EXACT-001",
+      "consumer": {
+        "file": "src/uncertis/core/kernels.py",
+        "name": "_unfit"
+      },
+      "relation": "algebraic identity behind the implementation",
+      "tests": [
+        {
+          "file": "tests/test_kernels.py",
+          "name": "RoundedOnce.test_against_fsum"
+        },
+        {
+          "file": "tests/test_kernels.py",
+          "name": "SameResults.test_large_products_in_several_threads"
+        }
+      ],
+      "gap": [
+        "hypothesis not checked at run time"
+      ],
+      "note": "The operations of the theorems are those of settled(), dot_unless_small() and long_sum() in native/exact.h and native/exact.c. The properties of rounding are tested on a few numbers when the kernels are loaded.",
+      "listed_in_axiom_audit": [
+        "StatsLab.RoundedSums.accepted_is_right",
+        "StatsLab.RoundedSums.same_rounding",
+        "StatsLab.RoundedSums.error_of_sum",
+        "StatsLab.RoundedSums.growth_le",
+        "StatsLab.RoundedSums.accepted_without_error",
+        "StatsLab.RoundedSums.called_small_is_small",
+        "StatsLab.RoundedSums.called_small_without_error"
       ],
       "not_in_axiom_audit": []
     },

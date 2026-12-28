@@ -41,7 +41,15 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real, require_probability
-from uncertis.numerics.linalg import Matrix, Vector, as_vector, householder_qr, lu_solve
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    as_vector,
+    householder_qr,
+    identity,
+    lu_solve,
+    lu_solve_many,
+)
 from uncertis.stats.descriptive import quantile as sample_quantile
 from uncertis.stats.inference.regression.linear_models import (
     DesignMatrix,
@@ -162,10 +170,7 @@ def _inverse(matrix: Matrix) -> Matrix:
 
     """
     size = len(matrix)
-    columns = [
-        lu_solve(matrix, tuple(1.0 if i == j else 0.0 for i in range(size)))
-        for j in range(size)
-    ]
+    columns = lu_solve_many(matrix, identity(size))
     return tuple(tuple(columns[j][i] for j in range(size)) for i in range(size))
 
 

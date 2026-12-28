@@ -99,7 +99,15 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
-from uncertis.numerics.linalg import Matrix, Vector, as_vector, cholesky, solve_lower
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    as_vector,
+    cholesky,
+    dot,
+    solve_lower,
+    solve_lower_many,
+)
 from uncertis.stats.inference import (
     MCMCResult,
     bulk_effective_sample_size,
@@ -958,24 +966,21 @@ class KOHEmulatorCalibration:
         cached = self._cache
         if cached is not None and cached[0] == theta:
             return cached[1], cached[2]
-        columns: list[Vector] = []
-        means: list[float] = []
-        for i in range(self._count):
-            point = self._theta_point(i, theta)
-            cross = tuple(self._eta(point, run) for run in self._joint_points)
-            white = solve_lower(self._lower_a, cross)
-            columns.append(white)
-            means.append(
-                self._m
-                + math.fsum(a * b for a, b in zip(white, self._whitened_z, strict=True))
+        sides = [
+            tuple(
+                self._eta(self._theta_point(i, theta), run)
+                for run in self._joint_points
             )
+            for i in range(self._count)
+        ]
+        columns = solve_lower_many(self._lower_a, sides)
+        means = [self._m + dot(white, self._whitened_z) for white in columns]
         rows: list[list[float]] = [[0.0] * self._count for _ in range(self._count)]
         for i in range(self._count):
             point_i = self._theta_point(i, theta)
             for j in range(i + 1):
-                value = self._eta(point_i, self._theta_point(j, theta)) - math.fsum(
-                    a * b for a, b in zip(columns[i], columns[j], strict=True)
-                )
+                covariance = self._eta(point_i, self._theta_point(j, theta))
+                value = covariance - dot(columns[i], columns[j])
                 rows[i][j] = value
                 rows[j][i] = value
         mean = tuple(means)
@@ -1523,8 +1528,7 @@ class KOHEmulatorCalibration:
                     self._delta(x, self._field_x[i], sigma, ells)
                     for i in range(self._count)
                 )
-                w_eta = solve_lower(lower, c_eta)
-                w_delta = solve_lower(lower, c_delta)
+                w_eta, w_delta = solve_lower_many(lower, (c_eta, c_delta))
                 mean = self._m + math.fsum(
                     (a + b) * r
                     for a, b, r in zip(w_eta, w_delta, residual, strict=True)

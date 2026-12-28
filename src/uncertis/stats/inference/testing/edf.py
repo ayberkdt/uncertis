@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from fractions import Fraction
 from numbers import Real
+from operator import mul
 from typing import cast
 
 from uncertis._scimeta import equation as _equation
@@ -474,10 +475,9 @@ def _kolmogorov_noe_cdf(count: int, statistic: float) -> float:
         updated = [0.0] * (n + 1)
         peak = 0.0
         for target in range(new_low, new_high + 1):
-            value = math.fsum(
-                weights[source] * poisson[target - source]
-                for source in range(low, min(high, target) + 1)
-            )
+            stop = min(high, target) + 1
+            steps = poisson[target - stop + 1 : target - low + 1]
+            value = math.fsum(map(mul, weights[low:stop], reversed(steps)))
             updated[target] = value
             peak = max(peak, value)
         if peak == 0.0:

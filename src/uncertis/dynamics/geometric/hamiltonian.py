@@ -512,7 +512,8 @@ def integrate_gauss(
     n = len(y.value)
     gap = integer_at_least(every, "every")
     times, states = [start], [tuple(y.value)]
-    slopes = [list(map(float, rhs(start, y.value))) for _ in range(stages)]
+    # The state changes in place, so the function gets a list of its own.
+    slopes = [list(map(float, rhs(start, y.value.copy())))] * stages
     peaks = [0.0] * n
     for k in range(1, integer_at_least(count, "count") + 1):
         time = start + (k - 1) * step

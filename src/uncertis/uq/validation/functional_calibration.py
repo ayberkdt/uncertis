@@ -116,10 +116,12 @@ from uncertis.numerics.linalg import (
     as_vector,
     cholesky,
     cholesky_solve,
+    cholesky_solve_many,
     inverse_spd,
     matmul,
     singular_value_decomposition,
     solve_lower,
+    solve_lower_many,
     symmetric_eigen,
     transpose,
 )
@@ -599,16 +601,14 @@ class _WeightProcess:
             [EQ-VAL-FUNCEM-002].
 
         """
-        columns = [
-            solve_lower(
-                self.lower,
-                tuple(
-                    kernel_value(self.kernel, point, run, self.scales, self.signal)
-                    for run in self.points
-                ),
+        sides = [
+            tuple(
+                kernel_value(self.kernel, point, run, self.scales, self.signal)
+                for run in self.points
             )
             for point in points
         ]
+        columns = solve_lower_many(self.lower, sides)
         means = tuple(
             self.mean
             + math.fsum(a * b for a, b in zip(col, self.whitened, strict=True))
@@ -2168,7 +2168,7 @@ class FunctionalCalibration:
             for j in range(p)
         )
         alpha = cholesky_solve(lower, residual)
-        solved = [cholesky_solve(lower, tuple(cross[r])) for r in range(size)]
+        solved = cholesky_solve_many(lower, tuple(map(tuple, cross[:size])))
         out: list[tuple[tuple[float, float, float, float], ...]] = []
         grid = len(self.field_locations)
         scale = self._scale

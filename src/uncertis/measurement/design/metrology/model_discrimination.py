@@ -56,13 +56,13 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import combinations_with_replacement
-from statistics import NormalDist
 from typing import Literal
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number, seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
@@ -770,7 +770,7 @@ def gaussian_selection_probability(
     diff = tuple(a - b for a, b in zip(ma, mb, strict=True))
     z = solve_lower(cholesky(cov), diff)
     distance = math.sqrt(math.fsum(v * v for v in z))
-    return NormalDist().cdf(0.5 * distance)
+    return STANDARD_NORMAL.cdf(0.5 * distance)
 
 
 @dataclass(frozen=True)
@@ -1053,6 +1053,6 @@ def quantized_discrimination(
         quantized_kl_ab=quantized_ab,
         quantized_kl_ba=max(math.fsum(kl_ba), 0.0),
         retained_fraction=quantized_ab / analog if analog > 0.0 else 1.0,
-        analog_correct_selection=NormalDist().cdf(abs(ma - mb) / (2.0 * s)),
+        analog_correct_selection=STANDARD_NORMAL.cdf(abs(ma - mb) / (2.0 * s)),
         quantized_correct_selection=0.5 * math.fsum(best),
     )

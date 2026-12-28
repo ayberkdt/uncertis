@@ -932,7 +932,7 @@ def _negative_log_likelihood(
     """
     try:
         law = family.build(parameters)
-        total = math.fsum(law.log_pdf(x) for x in sample)
+        total = math.fsum(map(law.log_pdf, sample))
     except _FIT_FAILURES:
         return math.inf
     if math.isnan(total) or total == math.inf:

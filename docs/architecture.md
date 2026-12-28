@@ -299,6 +299,31 @@ pure-Python kernels under the reference backend. Other packages call
 `numerics.linalg.dense` directly. Selection is process-wide state owned by
 `numerics.linalg`; no other package stores or switches it.
 
+## Compiled kernels
+
+The inner loops of the library can run in compiled code (ADR-0701). This is not a backend:
+nobody selects it, and no result changes in any bit.
+
+- A function with a kernel is marked by `@compiled("name")` from `core.kernels`. The kernel sees
+  the arguments first. It returns what the Python function would return, or it steps aside and
+  the function runs. So the Python function stays the definition, raises all errors and can be
+  read and changed.
+- Work that is repeated with the same tables gets a compiled object: recorded programs, Taylor
+  series, programs on boxes and Fourier transforms. The Python object makes it at the first call
+  and keeps its own code for everything that the compiled one passes on.
+- Inner products that are formed with `math.fsum` may be added in any order, because the sum is
+  exact before it is rounded [EQ-LINALG-EXACT-001]. All other operations keep the order of the
+  Python code.
+- The module `uncertis.core._compiled` is built on request from the C files in `native/`. The
+  default wheel does not contain it, and nothing asks for it. When it is loaded it tests the
+  arithmetic of the machine and is not used if that does not fit.
+- `core.kernels.use_kernels("check")` runs both versions of every function and compares them.
+- `core.kernels` is process-wide state like the choice of the backend. Everything below
+  `core._compiled` is private.
+
+`PythonBackend` uses the kernels because it calls `numerics.linalg.dense`. `NumPyBackend` stays a
+separate choice with other last digits.
+
 ## Magnitude of the data
 
 A statistic has a definite behaviour when the unit of its data changes and

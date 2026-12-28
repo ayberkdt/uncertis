@@ -6,8 +6,6 @@ import math
 from collections.abc import Sequence
 
 from uncertis._scimeta import equation as _equation
-from uncertis._scimeta import source as _source
-from uncertis.numerics.linalg.dense import Matrix, Vector
 
 
 @_equation("EQ-MEAS-INT-090")
@@ -34,26 +32,3 @@ def check_grid(grid: Sequence[float] | None, m: int) -> tuple[float, ...]:
     if len(pts) != m or any(not math.isfinite(g) for g in pts):
         raise ValueError("grid must be finite with one value per grid point")
     return pts
-
-
-@_source("REF-GOLUB-VANLOAN-2013", where=None, relation="background")
-def solve_upper_transpose(lower: Matrix, rhs: Vector) -> Vector:
-    """Solve ``L' w = rhs`` for a lower triangular ``L``.
-
-    Args:
-        lower: Lower triangular matrix with a positive diagonal.
-        rhs: Right-hand side.
-
-    Returns:
-        The vector ``w``.
-
-    References:
-        [REF-GOLUB-VANLOAN-2013]. Back substitution is evaluated.
-
-    """
-    n = len(rhs)
-    w = [0.0] * n
-    for i in range(n - 1, -1, -1):
-        total = rhs[i] - math.fsum(lower[k][i] * w[k] for k in range(i + 1, n))
-        w[i] = total / lower[i][i]
-    return tuple(w)

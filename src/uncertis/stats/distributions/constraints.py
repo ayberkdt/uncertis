@@ -86,17 +86,24 @@ class RealIntervalConstraint:
             numeric = require_finite_real(value, name="value")
         except (TypeError, ValueError):
             return False
-        if self.lower is not None:
-            if numeric < self.lower or (
-                numeric == self.lower and not self.lower_closed
-            ):
-                return False
-        if self.upper is not None:
-            if numeric > self.upper or (
-                numeric == self.upper and not self.upper_closed
-            ):
-                return False
-        return True
+        return self._holds(numeric)
+
+    @_source("REF-CASELLA-BERGER-2002", where="Chapter 3", relation="background")
+    def _holds(self, numeric: float) -> bool:
+        """Return whether a finite number lies in the interval.
+
+        References:
+            [REF-CASELLA-BERGER-2002, Chapter 3]. No equation is evaluated.
+
+        """
+        lower, upper = self.lower, self.upper
+        if lower is not None and (
+            numeric < lower or (numeric == lower and not self.lower_closed)
+        ):
+            return False
+        return upper is None or not (
+            numeric > upper or (numeric == upper and not self.upper_closed)
+        )
 
     @_source("REF-CASELLA-BERGER-2002", where="Chapter 3", relation="background")
     def validate(self, value: object, *, name: str) -> float:
@@ -117,8 +124,16 @@ class RealIntervalConstraint:
             [REF-CASELLA-BERGER-2002, Chapter 3]. No equation is evaluated.
 
         """
+        lower, upper = self.lower, self.upper
+        if (
+            type(value) is float
+            and value - value == 0.0  # false for infinite and missing numbers
+            and (lower is None or value > lower)
+            and (upper is None or value < upper)
+        ):
+            return value
         numeric = require_finite_real(value, name=name)
-        if not self.contains(numeric):
+        if not self._holds(numeric):
             raise ValueError(f"{name} lies outside {self!r}")
         return numeric
 
@@ -149,6 +164,14 @@ class RealIntervalConstraint:
             [REF-GRIEWANK-WALTHER-2008, Chapter 3]. No equation is evaluated.
 
         """
+        lower, upper = self.lower, self.upper
+        if (  # the usual case first, as in ``validate``
+            type(value) is float
+            and value - value == 0.0
+            and (lower is None or value > lower)
+            and (upper is None or value < upper)
+        ):
+            return value
         if is_variable(value):
             self.validate(primal(value), name=name)
             return cast(float, value)

@@ -10,18 +10,24 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence, Sized
 from dataclasses import dataclass
+from itertools import chain, repeat
 from operator import mul
+from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number, non_negative_real
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import require_finite_real
 
 Vector = tuple[float, ...]
 Matrix = tuple[tuple[float, ...], ...]
 
+_FLOAT = frozenset({float})
 
+
+@_compiled("as_vector")
 @_source(
     "REF-UNCERTIS-VALIDATION",
     where="docs/references.md#ref-uncertis-validation",
@@ -47,15 +53,18 @@ def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
 
     """
     try:
-        materialized = tuple(values)
+        materialized: tuple[Any, ...] = tuple(values)
     except TypeError as error:
         raise TypeError(f"{name} must be iterable") from error
+    if _FLOAT.issuperset(map(type, materialized)) and math.isfinite(sum(materialized)):
+        return materialized
     return tuple(
         require_finite_real(value, name=f"{name}[{index}]")
         for index, value in enumerate(materialized)
     )
 
 
+@_compiled("as_matrix")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Chapter 1",
@@ -108,6 +117,7 @@ def as_matrix(
     return rows
 
 
+@_compiled("symmetrize")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 4.2, p. 159",
@@ -188,10 +198,9 @@ def identity(size: int) -> Matrix:
     """
     if isinstance(size, bool) or not isinstance(size, int) or size < 1:
         raise ValueError("size must be a positive integer")
-    return tuple(
-        tuple(1.0 if row == column else 0.0 for column in range(size))
-        for row in range(size)
-    )
+    zeros = (0.0,) * (size - 1)
+    line = (*zeros, 1.0, *zeros)  # Every row is a part of it.
+    return tuple([line[k : k + size] for k in range(size - 1, -1, -1)])
 
 
 @_source(
@@ -220,6 +229,7 @@ def transpose(matrix: Matrix) -> Matrix:
     return tuple(zip(*matrix, strict=True))
 
 
+@_compiled("dot")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 1.1.1, Algorithm 1.1.1",
@@ -328,6 +338,7 @@ def norm(vector: Vector) -> float:
     return math.hypot(*vector)
 
 
+@_compiled("matvec")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 1.1, Algorithms 1.1.3-1.1.4",
@@ -353,9 +364,21 @@ def matvec(matrix: Matrix, vector: Vector) -> Vector:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
+    size, product = len(vector), []
+    try:
+        for row in matrix:
+            if len(row) != size:
+                break
+            product.append(math.fsum(map(mul, row, vector)))
+        else:
+            if math.isfinite(sum(product)):
+                return tuple(product)
+    except (OverflowError, ValueError):
+        pass  # A term or a sum left the double range; ``dot`` scales it.
     return tuple(dot(row, vector) for row in matrix)
 
 
+@_compiled("matmul")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 1.1, pp. 2-13",
@@ -386,7 +409,20 @@ def matmul(left: Matrix, right: Matrix) -> Matrix:
     """
     if len(left[0]) != len(right):
         raise ValueError("inner matrix dimensions must agree")
-    columns = transpose(right)
+    size, columns = len(right), transpose(right)
+    product = []
+    try:
+        for row in left:
+            if len(row) != size:
+                break
+            line = [math.fsum(map(mul, row, column)) for column in columns]
+            if not math.isfinite(sum(line)):
+                break
+            product.append(tuple(line))
+        else:
+            return tuple(product)
+    except (OverflowError, ValueError):
+        pass  # A term or a sum left the double range; ``dot`` scales it.
     return tuple(tuple(dot(row, column) for column in columns) for row in left)
 
 
@@ -414,7 +450,7 @@ def outer(left: Vector, right: Vector) -> Matrix:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
-    return tuple(tuple(a * b for b in right) for a in left)
+    return tuple([tuple([a * b for b in right]) for a in left])
 
 
 @_source(
@@ -445,13 +481,13 @@ def add(left: Matrix, right: Matrix, *, scale: float = 1.0) -> Matrix:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
-    if len(left) != len(right) or any(
-        len(a) != len(b) for a, b in zip(left, right, strict=True)
-    ):
+    if len(left) != len(right) or list(map(len, left)) != list(map(len, right)):
         raise ValueError("matrix shapes must agree")
     return tuple(
-        tuple(a + scale * b for a, b in zip(row_a, row_b, strict=True))
-        for row_a, row_b in zip(left, right, strict=True)
+        [
+            tuple([a + scale * b for a, b in zip(row_a, row_b, strict=True)])
+            for row_a, row_b in zip(left, right, strict=True)
+        ]
     )
 
 
@@ -479,9 +515,10 @@ def scale_matrix(matrix: Matrix, factor: float) -> Matrix:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
-    return tuple(tuple(factor * value for value in row) for row in matrix)
+    return tuple([tuple([factor * value for value in row]) for row in matrix])
 
 
+@_compiled("sandwich")
 @_equation("EQ-LINALG-007")
 @_source("REF-BISHOP-2006", where="Section 3.3", relation="background")
 @_source(
@@ -515,10 +552,11 @@ def sandwich(design: Matrix, covariance: Matrix) -> Matrix:
 
     """
     product = matmul(matmul(design, covariance), transpose(design))
-    size = len(product)
     return tuple(
-        tuple(0.5 * (product[i][j] + product[j][i]) for j in range(size))
-        for i in range(size)
+        [
+            tuple([0.5 * (a + b) for a, b in zip(row, column, strict=True)])
+            for row, column in zip(product, zip(*product, strict=True), strict=True)
+        ]
     )
 
 
@@ -781,6 +819,7 @@ def _require_vector_length(vector: Sized, size: int, name: str) -> None:
         raise ValueError(f"{name} must have length {size}")
 
 
+@_compiled("cholesky")
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-FACT-002")
 @_source(
@@ -836,11 +875,14 @@ def cholesky(matrix: Matrix, *, symmetry_tolerance: float | None = None) -> Matr
     for row in range(size):
         source = matrix[row]
         current: list[float] = []
-        for column in range(row):
-            other = rows[column]
-            remainder = source[column] - math.fsum(map(mul, current, other))
-            current.append(remainder / other[column])
-        remainder = source[row] - math.fsum(map(mul, current, current))
+        remainder = source[0] - 0.0  # The first entry has nothing to subtract.
+        if row:
+            current.append(remainder / rows[0][0])
+            for column in range(1, row):
+                other = rows[column]
+                remainder = source[column] - math.fsum(map(mul, current, other))
+                current.append(remainder / other[column])
+            remainder = source[row] - math.fsum(map(mul, current, current))
         if remainder <= 0.0 or not math.isfinite(remainder):
             raise ValueError("matrix must be positive definite")
         current.append(math.sqrt(remainder))
@@ -969,36 +1011,6 @@ def cholesky_semidefinite(matrix: Matrix, *, tolerance: float = 1e-12) -> Matrix
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
-def _product_sum(coefficients: Sequence[float], values: Sequence[float]) -> float:
-    """Return the exactly rounded sum of ``c_j v_j`` for a triangular solve.
-
-    A finite sum of the products is returned as ``math.fsum`` gives it. When
-    that sum is not finite or cannot be formed, the row is evaluated term by
-    term (see ``_product_sum_at_the_range_edge``), so that a row of finite
-    coefficients never raises.
-
-    Args:
-        coefficients: Matrix entries of one row; entries beyond the length of
-            ``values`` are ignored.
-        values: Components of the solution already found.
-
-    Returns:
-        The sum of the products, an infinity, or ``nan``.
-
-    References:
-        [REF-GOLUB-VANLOAN-2013, Section 3.1]. No equation is evaluated.
-
-    """
-    try:
-        total = math.fsum(map(mul, coefficients, values))
-    except (OverflowError, ValueError):
-        total = math.nan
-    if math.isfinite(total):
-        return total
-    return _product_sum_at_the_range_edge(coefficients, values)
-
-
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
 def _product_sum_at_the_range_edge(
     coefficients: Sequence[float], values: Sequence[float]
 ) -> float:
@@ -1044,6 +1056,12 @@ def _product_sum_at_the_range_edge(
     return dot(tuple(finite_coefficients), tuple(finite_values))
 
 
+#: What a sum of products raises near the end of the range of floats, a zero pivot, and
+#: arguments that are no matrices of numbers. The careful loop then says what is wrong.
+_LEFT_THE_RANGE: Final = (ArithmeticError, LookupError, TypeError, ValueError)
+
+
+@_compiled("solve_lower")
 @_equation("EQ-LINALG-002")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -1082,19 +1100,35 @@ def solve_lower(lower: Matrix, right_hand_side: Vector) -> Vector:
     """
     size = len(lower)
     _require_vector_length(right_hand_side, size, "right_hand_side")
-    solution: list[float] = []
+    # ``solution`` holds exactly ``row`` entries and ``lower[row]`` at least
+    # ``row + 1``, so ``map`` pairs ``lower[row][:row]`` with ``solution``.
+    try:
+        solution = [(right_hand_side[0] - 0.0) / lower[0][0]]
+        for row in range(1, size):
+            lower_row = lower[row]
+            total = math.fsum(map(mul, lower_row, solution))
+            solution.append((right_hand_side[row] - total) / lower_row[row])
+        if math.isfinite(sum(solution)):
+            return tuple(solution)
+    except _LEFT_THE_RANGE:
+        pass
+    solution = []
     for row, target in enumerate(right_hand_side):
         lower_row = lower[row]
         pivot = lower_row[row]
         if pivot == 0.0:
             raise ValueError("triangular matrix is singular")
-        # ``solution`` holds exactly ``row`` entries and ``lower_row`` at least
-        # ``row + 1``, so ``map`` pairs ``lower[row][:row]`` with ``solution``.
-        residual = target - _product_sum(lower_row, solution)
-        solution.append(residual / pivot)
+        try:
+            total = math.fsum(map(mul, lower_row, solution))
+        except (OverflowError, ValueError):
+            total = math.nan
+        if not math.isfinite(total):
+            total = _product_sum_at_the_range_edge(lower_row, solution)
+        solution.append((target - total) / pivot)
     return tuple(solution)
 
 
+@_compiled("solve_upper")
 @_equation("EQ-LINALG-003")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -1133,24 +1167,43 @@ def solve_upper(upper: Matrix, right_hand_side: Vector) -> Vector:
     """
     size = len(upper)
     _require_vector_length(right_hand_side, size, "right_hand_side")
-    solution = [0.0] * size
+    # The components are found from the last one on. The sums are rounded once,
+    # so the order of their terms does not matter.
+    row = size - 1
+    try:
+        found = [(right_hand_side[row] - 0.0) / upper[row][row]]
+        while row:
+            row -= 1
+            upper_row = upper[row]
+            if len(upper_row) != size:
+                break
+            total = math.fsum(map(mul, upper_row[:row:-1], found))
+            found.append((right_hand_side[row] - total) / upper_row[row])
+        if len(found) == size and math.isfinite(sum(found)):
+            found.reverse()
+            return tuple(found)
+    except _LEFT_THE_RANGE:
+        pass
+    found = []
     for row in range(size - 1, -1, -1):
         upper_row = upper[row]
         pivot = upper_row[row]
         if pivot == 0.0:
             raise ValueError("triangular matrix is singular")
-        tail = upper_row[row + 1 : size]
-        if len(tail) != size - row - 1:
-            # A short row: reproduce the reference IndexError exactly.
-            residual = right_hand_side[row] - math.fsum(
-                upper[row][column] * solution[column] for column in range(row + 1, size)
-            )
-        else:
-            residual = right_hand_side[row] - _product_sum(tail, solution[row + 1 :])
-        solution[row] = residual / pivot
-    return tuple(solution)
+        if len(upper_row) < size:
+            raise IndexError(f"row {row} has fewer than {size} entries")
+        tail = upper_row[size - 1 : row : -1]
+        try:
+            total = math.fsum(map(mul, tail, found))
+        except (OverflowError, ValueError):
+            total = math.nan
+        if not math.isfinite(total):
+            total = _product_sum_at_the_range_edge(tail, found)
+        found.append((right_hand_side[row] - total) / pivot)
+    return tuple(reversed(found))
 
 
+@_compiled("cholesky_solve")
 @_equation("EQ-LINALG-002")
 @_equation("EQ-LINALG-003")
 @_source(
@@ -1182,6 +1235,168 @@ def cholesky_solve(lower: Matrix, right_hand_side: Vector) -> Vector:
 
     """
     return solve_upper(transpose(lower), solve_lower(lower, right_hand_side))
+
+
+@_compiled("solve_lower_many")
+@_equation("EQ-LINALG-002")
+@_source(
+    "REF-GOLUB-VANLOAN-2013",
+    where="Section 3.1, Algorithm 3.1.1",
+    review="equation_read",
+    relation="background",
+    note="Gives row-oriented forward substitution for a lower triangular system.",
+)
+def solve_lower_many(
+    lower: Matrix, right_hand_sides: Sequence[Vector]
+) -> tuple[Vector, ...]:
+    """Solve ``L x = b`` for several right-hand sides ``b``.
+
+    Args:
+        lower: Non-singular lower-triangular matrix.
+        right_hand_sides: Vectors of matching length; there may be none.
+
+    Returns:
+        One solution per vector, with the bits of :func:`solve_lower`.
+
+    Raises:
+        ValueError: As :func:`solve_lower`.
+
+    Equation:
+        [EQ-LINALG-002].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 3.1].
+
+    """
+    sides = tuple(right_hand_sides)
+    if sides and len(lower) < _FEW_ROWS and len(sides) > 3 * len(lower):
+        found = _row_after_row(lower, sides)
+        if found is not None:
+            return found
+    return tuple([solve_lower(lower, side) for side in sides])
+
+
+#: Many vectors in fewer dimensions than this are solved row after row. For 60 vectors,
+#: a call for each takes 3 times as long in one dimension, 1.4 times in three and 1.1
+#: times in seven. The two ways are equally fast for about three vectors per dimension.
+_FEW_ROWS: Final = 8
+
+
+@_equation("EQ-LINALG-002")
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
+def _row_after_row(
+    lower: Matrix, sides: tuple[Vector, ...]
+) -> tuple[Vector, ...] | None:
+    """Find the first component of all solutions, then the second one, and so on.
+
+    The operations for a vector are those of :func:`solve_lower`.
+
+    Args:
+        lower: Non-singular lower-triangular matrix.
+        sides: Right-hand sides.
+
+    Returns:
+        The solutions, or ``None`` if a number left the range of floats or if something
+        is wrong with the arguments.
+
+    Equation:
+        [EQ-LINALG-002].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 3.1].
+
+    """
+    solved: list[list[float]] = []
+    try:
+        for row, targets in zip(lower, zip(*sides, strict=True), strict=True):
+            pivot = row[len(solved)]
+            if solved:
+                known = zip(targets, zip(*solved, strict=True), strict=True)
+                line = [(b - math.fsum(map(mul, row, x))) / pivot for b, x in known]
+            else:
+                line = [(b - 0.0) / pivot for b in targets]
+            solved.append(line)
+        if math.isfinite(sum(map(sum, solved))):
+            return tuple(zip(*solved, strict=True))
+    except _LEFT_THE_RANGE:
+        pass
+    return None
+
+
+@_compiled("solve_upper_many")
+@_equation("EQ-LINALG-003")
+@_source(
+    "REF-GOLUB-VANLOAN-2013",
+    where="Section 3.1, Algorithm 3.1.2",
+    review="equation_read",
+    relation="background",
+    note="Gives row-oriented back substitution for an upper triangular system.",
+)
+def solve_upper_many(
+    upper: Matrix, right_hand_sides: Sequence[Vector]
+) -> tuple[Vector, ...]:
+    """Solve ``U x = b`` for several right-hand sides ``b``.
+
+    Args:
+        upper: Non-singular upper-triangular matrix.
+        right_hand_sides: Vectors of matching length; there may be none.
+
+    Returns:
+        One solution per vector, with the bits of :func:`solve_upper`.
+
+    Raises:
+        ValueError: As :func:`solve_upper`.
+
+    Equation:
+        [EQ-LINALG-003].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 3.1].
+
+    """
+    return tuple([solve_upper(upper, side) for side in right_hand_sides])
+
+
+@_compiled("cholesky_solve_many")
+@_equation("EQ-LINALG-002")
+@_equation("EQ-LINALG-003")
+@_source(
+    "REF-GOLUB-VANLOAN-2013",
+    where="Section 4.2, Theorem 4.2.7; Section 3.1, Algorithms 3.1.1-3.1.2",
+    review="equation_read",
+    relation="background",
+    note=(
+        "Gives factorization and substitution steps for solving via the lower "
+        "factor and its transpose."
+    ),
+)
+def cholesky_solve_many(
+    lower: Matrix, right_hand_sides: Sequence[Vector]
+) -> tuple[Vector, ...]:
+    """Solve ``L L' x = b`` for several right-hand sides ``b``.
+
+    Args:
+        lower: Lower Cholesky factor.
+        right_hand_sides: Vectors of matching length; there may be none.
+
+    Returns:
+        One solution per vector, with the bits of :func:`cholesky_solve`.
+
+    Raises:
+        ValueError: As :func:`cholesky_solve`.
+
+    Equation:
+        [EQ-LINALG-002], [EQ-LINALG-003].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Sections 3.1 and 4.2].
+
+    """
+    sides = tuple(right_hand_sides)
+    if not sides:
+        return ()
+    upper = transpose(lower)
+    return tuple([solve_upper(upper, solve_lower(lower, side)) for side in sides])
 
 
 @_equation("EQ-LINALG-001")
@@ -1232,6 +1447,7 @@ def solve_spd(
     )
 
 
+@_compiled("inverse_spd")
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-002")
 @_equation("EQ-LINALG-003")
@@ -1269,6 +1485,7 @@ def inverse_spd(matrix: Matrix) -> Matrix:
     return _inverse_from_cholesky(cholesky(matrix))
 
 
+@_compiled("inverse_from_cholesky")
 @_equation("EQ-LINALG-002")
 @_equation("EQ-LINALG-003")
 @_equation("EQ-LINALG-011")
@@ -1309,8 +1526,10 @@ def _inverse_from_cholesky(lower: Matrix) -> Matrix:
             forward.append(residual / lower_row[i])
         columns.append(solve_upper(upper, (0.0,) * j + tuple(forward)))
     return tuple(
-        tuple(0.5 * (columns[j][i] + columns[i][j]) for j in range(size))
-        for i in range(size)
+        [
+            tuple([0.5 * (a + b) for a, b in zip(row, column, strict=True)])
+            for row, column in zip(zip(*columns, strict=True), columns, strict=True)
+        ]
     )
 
 
@@ -1372,8 +1591,10 @@ def _inverse_from_cholesky_reference(lower: Matrix) -> Matrix:
         for j in range(size)
     )
     return tuple(
-        tuple(0.5 * (columns[j][i] + columns[i][j]) for j in range(size))
-        for i in range(size)
+        [
+            tuple([0.5 * (a + b) for a, b in zip(row, column, strict=True)])
+            for row, column in zip(zip(*columns, strict=True), columns, strict=True)
+        ]
     )
 
 
@@ -1455,6 +1676,40 @@ def lu_solve(matrix: Matrix, right_hand_side: Vector) -> Vector:
 
 
 @_equation("EQ-LINALG-004")
+@_source(
+    "REF-GOLUB-VANLOAN-2013",
+    where="Sections 3.2.1 and 3.4, Algorithm 3.4.1",
+    relation="background",
+)
+def lu_solve_many(
+    matrix: Matrix, right_hand_sides: Sequence[Vector]
+) -> tuple[Vector, ...]:
+    """Solve a general square system for several right-hand sides.
+
+    The matrix is eliminated once. With the unit vectors as right-hand sides the
+    solutions are the columns of the inverse.
+
+    Args:
+        matrix: Square finite matrix.
+        right_hand_sides: Vectors of matching length; there may be none.
+
+    Returns:
+        One solution per vector, with the bits of :func:`lu_solve`.
+
+    Raises:
+        ValueError: As :func:`lu_solve`.
+
+    Equation:
+        [EQ-LINALG-004].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Sections 3.2.1 and 3.4].
+
+    """
+    return _lu_solve_many_with_floor(matrix, tuple(right_hand_sides), 0.0)
+
+
+@_equation("EQ-LINALG-004")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.4", relation="background")
 @_scientific_method(
     "uncertis.lu_solve_probability_scale", operation="numerics.linear_system.solve"
@@ -1501,6 +1756,34 @@ def lu_solve_probability_scale(matrix: Matrix, right_hand_side: Vector) -> Vecto
 
 @_equation("EQ-LINALG-004")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.4", relation="background")
+def lu_solve_probability_scale_many(
+    matrix: Matrix, right_hand_sides: Sequence[Vector]
+) -> tuple[Vector, ...]:
+    """Solve a system built from probabilities for several right-hand sides.
+
+    Args:
+        matrix: Square finite matrix of probability scale.
+        right_hand_sides: Vectors of matching length; there may be none.
+
+    Returns:
+        One solution per vector, with the bits of :func:`lu_solve_probability_scale`.
+
+    Raises:
+        ValueError: As :func:`lu_solve_probability_scale`.
+
+    Equation:
+        [EQ-LINALG-004].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 3.4].
+
+    """
+    return _lu_solve_many_with_floor(matrix, tuple(right_hand_sides), 1.0)
+
+
+@_compiled("lu_solve")
+@_equation("EQ-LINALG-004")
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 3.4", relation="background")
 def _lu_solve_with_floor(
     matrix: Matrix, right_hand_side: Vector, floor: float
 ) -> Vector:
@@ -1525,33 +1808,73 @@ def _lu_solve_with_floor(
         [REF-GOLUB-VANLOAN-2013, Section 3.4].
 
     """
+    return _lu_solve_many_with_floor(matrix, (right_hand_side,), floor)[0]
+
+
+@_compiled("lu_solve_many")
+@_equation("EQ-LINALG-004")
+@_source(
+    "REF-GOLUB-VANLOAN-2013",
+    where="Sections 3.2.1 and 3.4, Algorithm 3.4.1",
+    relation="background",
+)
+def _lu_solve_many_with_floor(
+    matrix: Matrix, right_hand_sides: tuple[Vector, ...], floor: float
+) -> tuple[Vector, ...]:
+    """Solve ``A x = b`` for several ``b`` by one pivoted elimination.
+
+    Args:
+        matrix: Square finite matrix.
+        right_hand_sides: Vectors of matching length.
+        floor: Lower bound of the scale in the pivot threshold; ``0.0`` gives
+            the scale-free rule and ``1.0`` the absolute floor.
+
+    Returns:
+        One solution per vector.
+
+    Raises:
+        ValueError: If shapes disagree or a pivot is singular.
+
+    Equation:
+        [EQ-LINALG-004].
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Sections 3.2.1 and 3.4].
+
+    """
+    if not right_hand_sides:
+        return ()
     size = len(matrix)
-    if len(right_hand_side) != size or any(len(row) != size for row in matrix):
+    if any(len(line) != size for line in chain(right_hand_sides, matrix)):
         raise ValueError("matrix must be square and match the right-hand side")
     work = [
-        list(row) + [value] for row, value in zip(matrix, right_hand_side, strict=True)
+        [*row, *values]
+        for row, values in zip(matrix, zip(*right_hand_sides, strict=True), strict=True)
     ]
     largest = max(max(abs(v) for v in row) for row in matrix)
     threshold = 1e-14 * max(floor, largest)
     for column in range(size):
-        pivot_row = max(range(column, size), key=lambda r: abs(work[r][column]))
-        if abs(work[pivot_row][column]) <= threshold:
+        sizes = [abs(row[column]) for row in work[column:]]
+        best = max(sizes)
+        if best <= threshold:
             raise ValueError("matrix is singular to working precision")
-        work[column], work[pivot_row] = work[pivot_row], work[column]
-        pivot = work[column][column]
-        pivot_values = work[column][column:]
-        for row in range(column + 1, size):
-            target = work[row]
+        chosen = column + sizes.index(best)
+        work[column], work[chosen] = work[chosen], work[column]
+        # The entries below the pivot are not read again and keep their values.
+        pivot, *others = work[column][column:]
+        for target in work[column + 1 :]:
             factor = target[column] / pivot
             if factor != 0.0:
-                target[column:] = [
+                target[column + 1 :] = [
                     a - factor * b
-                    for a, b in zip(target[column:], pivot_values, strict=True)
+                    for a, b in zip(target[column + 1 :], others, strict=True)
                 ]
-    upper = tuple(tuple(row[:size]) for row in work)
-    return solve_upper(upper, tuple(row[size] for row in work))
+    upper = tuple([tuple(row[:size]) for row in work])
+    sides = zip(*[row[size:] for row in work], strict=True)
+    return solve_upper_many(upper, tuple(sides))
 
 
+@_compiled("lu_diagonal")
 @_equation("EQ-LINALG-004")
 @_equation("EQ-LINALG-008")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.4", relation="background")
@@ -1706,10 +2029,11 @@ def _scale_exponent(matrix: Matrix) -> int:
         [REF-GOLUB-VANLOAN-2013, Section 8.6]. No equation is evaluated.
 
     """
-    largest = max(abs(value) for row in matrix for value in row)
+    largest = max(map(abs, chain.from_iterable(matrix)))
     return math.frexp(largest)[1] if largest > 0.0 else 0
 
 
+@_compiled("symmetric_eigen")
 @_equation("EQ-LINALG-005")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -1764,7 +2088,8 @@ def symmetric_eigen(
     if not all(math.isfinite(value) for row in matrix for value in row):
         raise ValueError("matrix must be finite")
     exponent = _scale_exponent(matrix) if size else 0
-    a = [[math.ldexp(value, -exponent) for value in row] for row in matrix]
+    a = [list(map(math.ldexp, row, repeat(-exponent))) for row in matrix]
+    # A list of ``v`` holds one eigenvector, that is a column of the result.
     v = [[1.0 if i == j else 0.0 for j in range(size)] for i in range(size)]
     scale = math.sqrt(math.fsum(value * value for row in a for value in row))
     for _ in range(max_sweeps):
@@ -1783,18 +2108,15 @@ def symmetric_eigen(
                 )
                 c = 1.0 / math.sqrt(t * t + 1.0)
                 s = t * c
-                for k in range(size):
-                    akp, akq = a[k][p], a[k][q]
-                    a[k][p] = c * akp - s * akq
-                    a[k][q] = s * akp + c * akq
-                for k in range(size):
-                    apk, aqk = a[p][k], a[q][k]
-                    a[p][k] = c * apk - s * aqk
-                    a[q][k] = s * apk + c * aqk
-                for k in range(size):
-                    vkp, vkq = v[k][p], v[k][q]
-                    v[k][p] = c * vkp - s * vkq
-                    v[k][q] = s * vkp + c * vkq
+                for row in a:
+                    x, y = row[p], row[q]
+                    row[p] = c * x - s * y
+                    row[q] = s * x + c * y
+                for first, second in ((a[p], a[q]), (v[p], v[q])):
+                    for k in range(size):
+                        x, y = first[k], second[k]
+                        first[k] = c * x - s * y
+                        second[k] = s * x + c * y
     else:
         raise ValueError("Jacobi eigenvalue iteration did not converge")
     order = sorted(range(size), key=lambda i: a[i][i])
@@ -1805,10 +2127,10 @@ def symmetric_eigen(
             "an eigenvalue overflows the double range: the spectral radius "
             "exceeds the largest finite double"
         ) from None
-    vectors = tuple(tuple(v[row][i] for i in order) for row in range(size))
-    return values, vectors
+    return values, tuple(zip(*(v[i] for i in order), strict=True))
 
 
+@_compiled("quadratic_form")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 4.2, p. 159; Section 1.1, Algorithms 1.1.1 and 1.1.3",

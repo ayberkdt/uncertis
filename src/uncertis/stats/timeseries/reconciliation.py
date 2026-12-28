@@ -48,7 +48,7 @@ from uncertis.numerics.linalg import (
     as_matrix,
     as_vector,
     cholesky,
-    cholesky_solve,
+    cholesky_solve_many,
     inverse_spd,
     matmul,
     matvec,
@@ -530,7 +530,7 @@ def _generalized_mapping(summing: Matrix, weights: Matrix | None) -> Matrix:
             raise ValueError(
                 "the base-error covariance must be symmetric positive definite"
             ) from error
-        whitened = tuple(cholesky_solve(factor, column) for column in columns)
+        whitened = cholesky_solve_many(factor, columns)
     try:
         inverse = inverse_spd(matmul(whitened, summing))
     except ValueError as error:

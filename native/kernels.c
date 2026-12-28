@@ -1,0 +1,576 @@
+/* The extension module uncertis.core._compiled.
+ *
+ * ``wrap(name, function)`` puts a kernel in front of a Python function. A call goes to the
+ * kernel first; if the kernel steps aside, the function runs with the same arguments. The
+ * mode decides whether kernels are used at all, and whether every result is compared with
+ * the function, bit by bit. */
+#include "kernels.h"
+#include "exact.h"
+#include "structmember.h"
+
+#if defined(__SSE2__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
+/* A number that setup.py forms from all C files. The Python side compares it with the files
+ * of its checkout, so a module that is older than they are is not used. */
+#ifndef UNCERTIS_SOURCES
+#define UNCERTIS_SOURCES 0
+#endif
+
+int add_programs(PyObject *module);
+int add_intervals(PyObject *module);
+int add_transforms(PyObject *module);
+
+#if defined(_MSC_VER)
+#define ONE_PER_THREAD __declspec(thread)
+#else
+#define ONE_PER_THREAD _Thread_local
+#endif
+
+static enum mode mode = ON;
+/* Set while a thread runs the Python function of a comparison, which works without kernels.
+ * It is not a part of the mode: the other threads go on comparing. */
+static ONE_PER_THREAD int comparing;
+static PyObject *mismatch; /* the exception for a result that differs, set by Python */
+static PyObject *wrappers; /* a list of all wrapped functions */
+
+typedef struct {
+    PyObject_HEAD
+    vectorcallfunc vectorcall;
+    PyObject *function, *attributes, *references;
+    Kernel run;
+    const char *name;
+    unsigned long long taken, declined;
+} Wrapper;
+
+static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interval_kernels,
+                                            surrogate_kernels, sparse_kernels, moment_kernels,
+                                            NULL};
+
+static Kernel find_kernel(const char *name, const char **own)
+{
+    for (int t = 0; tables[t] != NULL; t++)
+        for (const KernelEntry *entry = tables[t]; entry->name != NULL; entry++)
+            if (strcmp(entry->name, name) == 0) {
+                *own = entry->name;
+                return entry->run;
+            }
+    PyErr_Format(PyExc_ValueError, "there is no kernel named %s", name);
+    return NULL;
+}
+
+/* Whether two results have the same types and bits. -1 with an exception on failure. */
+static int same_bits(PyObject *a, PyObject *b)
+{
+    if (a == b)
+        return 1;
+    if (Py_TYPE(a) != Py_TYPE(b))
+        return 0;
+    if (PyFloat_CheckExact(a)) {
+        const double x = PyFloat_AS_DOUBLE(a), y = PyFloat_AS_DOUBLE(b);
+        return memcmp(&x, &y, sizeof x) == 0 || (x != x && y != y);
+    }
+    const Py_ssize_t size = length_of(a);
+    if (size < 0) {
+        const int same = same_intervals(a, b);
+        return same >= 0 ? same : PyObject_RichCompareBool(a, b, Py_EQ);
+    }
+    if (length_of(b) != size)
+        return 0;
+    for (Py_ssize_t k = 0; k < size; k++) {
+        const int same = same_bits(items_of(a)[k], items_of(b)[k]);
+        if (same != 1)
+            return same;
+    }
+    return 1;
+}
+
+enum mode kernel_mode(void)
+{
+    return mode == CHECK && comparing ? OFF : mode;
+}
+
+/* Raise the error for two results that differ: the first place, such as [2][0], and what
+ * is there. */
+static void report_difference(const char *name, PyObject *found, PyObject *expected)
+{
+    char place[80] = "";
+    size_t used = 0;
+    while (Py_TYPE(found) == Py_TYPE(expected) && used < sizeof place - 24) {
+        const Py_ssize_t size = length_of(found);
+        Py_ssize_t k = 0;
+        if (size < 0 || length_of(expected) != size)
+            break;
+        while (k < size && same_bits(items_of(found)[k], items_of(expected)[k]) == 1)
+            k++;
+        PyErr_Clear(); /* two values that cannot be compared are a difference */
+        if (k == size)
+            break;
+        used += (size_t)snprintf(place + used, sizeof place - used, "[%zd]", k);
+        found = items_of(found)[k];
+        expected = items_of(expected)[k];
+    }
+    const char *at = used > 0 ? " at " : "";
+    if (Py_TYPE(found) != Py_TYPE(expected))
+        PyErr_Format(mismatch,
+                     "the kernel %s returned the type %s%s%s, the Python function the type %s",
+                     name, Py_TYPE(found)->tp_name, at, place, Py_TYPE(expected)->tp_name);
+    else
+        PyErr_Format(mismatch, "the kernel %s returned %.200R%s%s, the Python function %.200R",
+                     name, found, at, place, expected);
+}
+
+/* Run the Python function without kernels and compare. 0 with an exception if it fails. */
+int confirmed(const char *name, PyObject *function, PyObject *const *args, size_t flags,
+              PyObject *names, PyObject *found)
+{
+    comparing = 1;
+    PyObject *expected = PyObject_Vectorcall(function, args, flags, names);
+    comparing = 0;
+    if (expected == NULL) {
+        PyObject *type, *value, *trace;
+        /* An interrupt or a lack of memory says nothing about the kernel. */
+        if (!PyErr_ExceptionMatches(PyExc_Exception) ||
+            PyErr_ExceptionMatches(PyExc_MemoryError) ||
+            PyErr_ExceptionMatches(PyExc_RecursionError))
+            return 0;
+        PyErr_Fetch(&type, &value, &trace);
+        PyErr_NormalizeException(&type, &value, &trace);
+        PyErr_Format(mismatch, "the kernel %s returned %.200R, the Python function raised %R",
+                     name, found, value == NULL ? Py_None : value);
+        Py_XDECREF(type);
+        Py_XDECREF(value);
+        Py_XDECREF(trace);
+        return 0;
+    }
+    const int same = same_bits(found, expected);
+    if (same == 0)
+        report_difference(name, found, expected);
+    Py_DECREF(expected);
+    return same == 1;
+}
+
+static PyObject *call_wrapper(Wrapper *self, PyObject *const *args, size_t flags,
+                              PyObject *names)
+{
+    const enum mode now = kernel_mode();
+    if (now != OFF) {
+        if (names != NULL && PyTuple_GET_SIZE(names) == 0)
+            names = NULL;
+        PyObject *found = self->run(args, PyVectorcall_NARGS(flags), names);
+        if (found != NULL) {
+            if (now == CHECK &&
+                !confirmed(self->name, self->function, args, flags, names, found)) {
+                Py_DECREF(found);
+                return NULL;
+            }
+            self->taken++;
+            return found;
+        }
+        if (PyErr_Occurred())
+            return NULL;
+        self->declined++;
+    }
+    return PyObject_Vectorcall(self->function, args, flags, names);
+}
+
+static PyObject *show_wrapper(Wrapper *self)
+{
+    return PyUnicode_FromFormat("<compiled %R>", self->function);
+}
+
+/* In a class the callable is a method, as a function is. */
+static PyObject *bind_wrapper(PyObject *self, PyObject *object, PyObject *type)
+{
+    (void)type;
+    return object == NULL || object == Py_None ? Py_NewRef(self) : PyMethod_New(self, object);
+}
+
+/* Pickled by its name, as a function is. */
+static PyObject *reduce_wrapper(PyObject *self, PyObject *unused)
+{
+    (void)unused;
+    return PyObject_GetAttrString(self, "__qualname__");
+}
+
+static int visit_wrapper(Wrapper *self, visitproc visit, void *arg)
+{
+    Py_VISIT(Py_TYPE(self));
+    Py_VISIT(self->function);
+    Py_VISIT(self->attributes);
+    return 0;
+}
+
+static int clear_wrapper(Wrapper *self)
+{
+    Py_CLEAR(self->function);
+    Py_CLEAR(self->attributes);
+    return 0;
+}
+
+static void free_wrapper(Wrapper *self)
+{
+    PyTypeObject *type = Py_TYPE(self);
+    PyObject_GC_UnTrack(self);
+    if (self->references != NULL)
+        PyObject_ClearWeakRefs((PyObject *)self);
+    clear_wrapper(self);
+    type->tp_free((PyObject *)self);
+    Py_DECREF(type);
+}
+
+static PyMemberDef wrapper_members[] = {
+    {"__vectorcalloffset__", T_PYSSIZET, offsetof(Wrapper, vectorcall), READONLY, NULL},
+    {"__dictoffset__", T_PYSSIZET, offsetof(Wrapper, attributes), READONLY, NULL},
+    {"__weaklistoffset__", T_PYSSIZET, offsetof(Wrapper, references), READONLY, NULL},
+    {"kernel", T_STRING, offsetof(Wrapper, name), READONLY, "name of the kernel"},
+    {"taken", T_ULONGLONG, offsetof(Wrapper, taken), READONLY, "calls the kernel answered"},
+    {"declined", T_ULONGLONG, offsetof(Wrapper, declined), READONLY,
+     "calls the kernel passed on"},
+    {NULL},
+};
+
+static PyGetSetDef wrapper_attributes[] = {
+    {"__dict__", PyObject_GenericGetDict, PyObject_GenericSetDict, NULL, NULL},
+    {NULL},
+};
+
+static PyMethodDef wrapper_methods[] = {
+    {"__reduce__", reduce_wrapper, METH_NOARGS, NULL},
+    {NULL},
+};
+
+static PyType_Slot wrapper_slots[] = {
+    {Py_tp_dealloc, free_wrapper},     {Py_tp_traverse, visit_wrapper},
+    {Py_tp_clear, clear_wrapper},      {Py_tp_call, PyVectorcall_Call},
+    {Py_tp_repr, show_wrapper},        {Py_tp_members, wrapper_members},
+    {Py_tp_getset, wrapper_attributes}, {Py_tp_methods, wrapper_methods},
+    {Py_tp_descr_get, bind_wrapper},
+    {0, NULL},
+};
+
+static PyType_Spec wrapper_spec = {
+    .name = "uncertis.core._compiled.CompiledFunction",
+    .basicsize = sizeof(Wrapper),
+    .flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_HAVE_VECTORCALL | Py_TPFLAGS_HAVE_GC |
+             Py_TPFLAGS_METHOD_DESCRIPTOR | Py_TPFLAGS_DISALLOW_INSTANTIATION,
+    .slots = wrapper_slots,
+};
+
+static PyTypeObject *wrapper_type;
+
+static PyObject *wrap(PyObject *module, PyObject *args)
+{
+    const char *name, *own;
+    PyObject *function;
+    (void)module;
+    if (!PyArg_ParseTuple(args, "sO", &name, &function))
+        return NULL;
+    const Kernel run = find_kernel(name, &own);
+    if (run == NULL)
+        return NULL;
+    Wrapper *self = (Wrapper *)wrapper_type->tp_alloc(wrapper_type, 0);
+    if (self == NULL)
+        return NULL;
+    self->vectorcall = (vectorcallfunc)call_wrapper;
+    self->function = Py_NewRef(function);
+    self->run = run;
+    self->name = own;
+    if (PyList_Append(wrappers, (PyObject *)self) < 0)
+        Py_CLEAR(self);
+    return (PyObject *)self;
+}
+
+/* attempt(name, *args): the result of a kernel, or NotImplemented if it steps aside */
+static PyObject *attempt(PyObject *module, PyObject *const *args, Py_ssize_t count,
+                         PyObject *names)
+{
+    const char *own, *name = count > 0 ? PyUnicode_AsUTF8(args[0]) : NULL;
+    (void)module;
+    if (name == NULL) {
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_TypeError, "attempt needs the name of a kernel");
+        return NULL;
+    }
+    const Kernel run = find_kernel(name, &own);
+    if (run == NULL)
+        return NULL;
+    PyObject *found = run(args + 1, count - 1, names);
+    if (found == NULL && !PyErr_Occurred())
+        return Py_NewRef(Py_NotImplemented);
+    return found;
+}
+
+/* confirm(name, found, function, *args): the result of a loop, in the checked mode only if
+ * the function returns the same */
+static PyObject *confirm(PyObject *module, PyObject *const *args, Py_ssize_t count)
+{
+    (void)module;
+    if (count < 3) {
+        PyErr_SetString(PyExc_TypeError, "confirm needs a name, a result and a function");
+        return NULL;
+    }
+    if (kernel_mode() == CHECK) {
+        const char *name = PyUnicode_AsUTF8(args[0]);
+        if (name == NULL ||
+            !confirmed(name, args[2], args + 3, (size_t)(count - 3), NULL, args[1]))
+            return NULL;
+    }
+    return Py_NewRef(args[1]);
+}
+
+static PyObject *set_mode(PyObject *module, PyObject *value)
+{
+    const long given = PyLong_AsLong(value);
+    const enum mode before = mode;
+    (void)module;
+    if (given == -1 && PyErr_Occurred())
+        return NULL;
+    if (given < OFF || given > CHECK) {
+        PyErr_SetString(PyExc_ValueError, "the mode is 0, 1 or 2");
+        return NULL;
+    }
+    mode = (enum mode)given;
+    return PyLong_FromLong((long)before);
+}
+
+static PyObject *set_error(PyObject *module, PyObject *type)
+{
+    (void)module;
+    if (!PyExceptionClass_Check(type)) {
+        PyErr_SetString(PyExc_TypeError, "an exception class is needed");
+        return NULL;
+    }
+    Py_XSETREF(mismatch, Py_NewRef(type));
+    Py_RETURN_NONE;
+}
+
+/* sum_products(x, y, way): (sum, whether the rounding test decided). way 0: as the
+ * kernels do it; 1: the exact sum alone; 2: the test alone, one lane.
+ * sum_products(x, y, 3, limit): (sum, False), or (0.0, True) if the sum is certain to be
+ * at most ``limit`` in size. */
+static PyObject *sum_products(PyObject *module, PyObject *args)
+{
+    PyObject *x, *y;
+    int way;
+    double limit = -1.0;
+    (void)module;
+    if (!PyArg_ParseTuple(args, "OOi|d", &x, &y, &way, &limit))
+        return NULL;
+    const Py_ssize_t size = length_of(x);
+    double *room = size < 0 ? NULL : doubles(2 * size);
+    if (room == NULL || size > MOST_TERMS || !load_vector(x, size, room, 1) ||
+        !load_vector(y, size, room + size, 1)) {
+        PyMem_Free(room);
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_ValueError, "two vectors of moderate floats are needed");
+        return NULL;
+    }
+    double value = 0.0, s = 0.0, c = 0.0, a = 0.0;
+    int decided = 0;
+    for (Py_ssize_t k = 0; k < size; k++) {
+        const double p = room[k] * room[size + k];
+        double error;
+        TWO_SUM(s, p, error);
+        c += error;
+        a += fabs(error);
+    }
+    decided = settled(s, c, a, (double)size, &value);
+    int fine = 1;
+    if (way == 0)
+        fine = dot_rounded_once(room, room + size, size, &value);
+    else if (way == 1)
+        fine = exact_sum(room, 1, room + size, size, &value);
+    else if (way == 3) {
+        fine = dot_unless_small(room, room + size, size, limit, &value);
+        decided = fine == 2;
+        if (decided)
+            value = 0.0;
+    }
+    PyMem_Free(room);
+    if (!fine)
+        return PyErr_NoMemory();
+    return Py_BuildValue("(dO)", value, decided ? Py_True : Py_False);
+}
+
+/* python_sum(x, y): the sum of products as math.sumprod or math.fsum forms it */
+static PyObject *python_sum(PyObject *module, PyObject *args)
+{
+    PyObject *x, *y;
+    (void)module;
+    if (!PyArg_ParseTuple(args, "OO", &x, &y))
+        return NULL;
+    const Py_ssize_t size = length_of(x);
+    double value, *room = size < 0 ? NULL : doubles(2 * size);
+    const int fine = room != NULL && load_vector(x, size, room, 1) &&
+                     load_vector(y, size, room + size, 1) &&
+                     product_sum(room, room + size, size, &value);
+    PyMem_Free(room);
+    if (!fine && !PyErr_Occurred())
+        PyErr_SetString(PyExc_ValueError, "two vectors of moderate floats are needed");
+    return fine ? PyFloat_FromDouble(value) : NULL;
+}
+
+static PyObject *square_of(PyObject *module, PyObject *number)
+{
+    const double x = PyFloat_AsDouble(number);
+    (void)module;
+    return x == -1.0 && PyErr_Occurred() ? NULL : PyFloat_FromDouble(square(x));
+}
+
+/* What the kernels take for granted about the arithmetic; the first violated statement,
+ * or None. The numbers are read through volatile, so that the compiler cannot do the
+ * operations itself. */
+static PyObject *arithmetic(PyObject *module, PyObject *unused)
+{
+    volatile double one = 1.0, tiny = 0x1p-53, a = 1.0 + 0x1p-30, b = 1.0 - 0x1p-30,
+                    minus = -1.0, small = 0x1p-530, least = 0x1p-1060, third = 3.0;
+    (void)module;
+    (void)unused;
+    const double x = a, y = b, z = minus;
+    if (x * y + z != 0.0)
+        return PyUnicode_FromString("a product and a sum are fused into one operation");
+    if (one + tiny != 1.0 || one + tiny * 1.5 != 1.0 + DBL_EPSILON ||
+        minus - tiny != -1.0 || minus - tiny * 1.5 != -1.0 - DBL_EPSILON)
+        return PyUnicode_FromString("sums are not rounded to the nearest double");
+    if (small * small == 0.0)
+        return PyUnicode_FromString("results below the normal range become zero");
+    if (least + least == 0.0)
+        return PyUnicode_FromString("operands below the normal range count as zero");
+    if (one / third != 0x1.5555555555555p-2)
+        return PyUnicode_FromString("quotients are not rounded to the nearest double");
+    if (sqrt(one + one) != 0x1.6a09e667f3bcdp+0)
+        return PyUnicode_FromString("square roots are not rounded to the nearest double");
+    Py_RETURN_NONE;
+}
+
+/* Options such as -Ofast can add code to a module that lets the processor replace small
+ * numbers by zero, in the whole thread and as soon as the module is loaded. This takes it
+ * back. Return whether that is possible here. */
+static PyObject *keep_small_numbers(PyObject *module, PyObject *unused)
+{
+    (void)module;
+    (void)unused;
+#if defined(__SSE2__) || defined(_M_X64)
+    _mm_setcsr(_mm_getcsr() & ~0x8040u);
+    Py_RETURN_TRUE;
+#else
+    Py_RETURN_FALSE;
+#endif
+}
+
+double between_looks = 2e8;
+
+/* The thread may have given the lock of the interpreter away. Only the main thread sees
+ * signals; for the others this does nothing. */
+int look(double *work)
+{
+    *work = 0.0;
+    const PyGILState_STATE state = PyGILState_Ensure();
+    const int stopped = PyErr_CheckSignals() < 0;
+    PyGILState_Release(state);
+    return !stopped;
+}
+
+static PyObject *look_after(PyObject *module, PyObject *number)
+{
+    const double given = PyFloat_AsDouble(number), before = between_looks;
+    (void)module;
+    if (given == -1.0 && PyErr_Occurred())
+        return NULL;
+    between_looks = given;
+    return PyFloat_FromDouble(before);
+}
+
+/* The names of all kernels */
+static PyObject *kernel_names(PyObject *module, PyObject *unused)
+{
+    PyObject *found = PyList_New(0);
+    (void)module;
+    (void)unused;
+    for (int t = 0; found != NULL && tables[t] != NULL; t++)
+        for (const KernelEntry *entry = tables[t]; found != NULL && entry->name != NULL; entry++) {
+            PyObject *name = PyUnicode_FromString(entry->name);
+            if (name == NULL || PyList_Append(found, name) < 0)
+                Py_CLEAR(found);
+            Py_XDECREF(name);
+        }
+    return found;
+}
+
+static PyMethodDef functions_of_module[] = {
+    {"wrap", wrap, METH_VARARGS,
+     "wrap(name, function)\n--\n\nReturn a callable that asks a kernel before the function."},
+    {"attempt", (PyCFunction)(void (*)(void))attempt, METH_FASTCALL | METH_KEYWORDS,
+     "attempt(name, *args, **kwargs)\n--\n\nReturn the result of a kernel, or "
+     "NotImplemented."},
+    {"confirm", (PyCFunction)(void (*)(void))confirm, METH_FASTCALL,
+     "confirm(name, found, function, *args)\n--\n\nReturn found; in the checked mode, only "
+     "if the function returns the same."},
+    {"kernel_names", kernel_names, METH_NOARGS,
+     "kernel_names()\n--\n\nReturn the names of all kernels."},
+    {"set_mode", set_mode, METH_O,
+     "set_mode(mode)\n--\n\nSet 0 (off), 1 (on) or 2 (check) and return the mode before."},
+    {"set_error", set_error, METH_O,
+     "set_error(cls)\n--\n\nSet the exception for a result that differs."},
+    {"look_after", look_after, METH_O,
+     "look_after(operations)\n--\n\nSet how often long loops look for signals; return the "
+     "number before."},
+    {"sum_products", sum_products, METH_VARARGS,
+     "sum_products(x, y, way)\n--\n\nReturn the sum and whether the rounding test decided."},
+    {"python_sum", python_sum, METH_VARARGS,
+     "python_sum(x, y)\n--\n\nReturn a sum of products as the interpreter forms it."},
+    {"square", square_of, METH_O, "square(x)\n--\n\nReturn x ** 2 as the kernels form it."},
+    {"arithmetic", arithmetic, METH_NOARGS,
+     "arithmetic()\n--\n\nReturn the first violated assumption about arithmetic, or None."},
+    {"keep_small_numbers", keep_small_numbers, METH_NOARGS,
+     "keep_small_numbers()\n--\n\nLet the processor keep numbers below the normal range."},
+    {NULL},
+};
+
+static struct PyModuleDef definition = {
+    PyModuleDef_HEAD_INIT,
+    .m_name = "uncertis.core._compiled",
+    .m_doc = "Kernels with the bits of the Python functions they stand in for.",
+    .m_size = -1,
+    .m_methods = functions_of_module,
+};
+
+#if defined(__clang__)
+#define COMPILER "Clang " __clang_version__
+#elif defined(__GNUC__)
+#define COMPILER "GCC " __VERSION__
+#elif defined(_MSC_VER)
+#define TEXT_OF(x) #x
+#define TEXT(x) TEXT_OF(x)
+#define COMPILER "MSVC " TEXT(_MSC_VER)
+#else
+#define COMPILER "unknown"
+#endif
+
+static int add_sources(PyObject *module)
+{
+    PyObject *number = PyLong_FromUnsignedLongLong(UNCERTIS_SOURCES);
+    const int status = number == NULL ? -1 : PyModule_AddObjectRef(module, "SOURCES", number);
+    Py_XDECREF(number);
+    return status;
+}
+
+PyMODINIT_FUNC PyInit__compiled(void)
+{
+    PyObject *module = PyModule_Create(&definition);
+    if (module == NULL)
+        return NULL;
+    wrapper_type = (PyTypeObject *)PyType_FromModuleAndSpec(module, &wrapper_spec, NULL);
+    mismatch = Py_NewRef(PyExc_RuntimeError);
+    wrappers = PyList_New(0);
+    if (wrapper_type == NULL || wrappers == NULL ||
+        PyModule_AddObjectRef(module, "wrappers", wrappers) < 0 ||
+        PyModule_AddStringConstant(module, "COMPILER", COMPILER) < 0 ||
+        PyModule_AddIntConstant(module, "LANES", LANES) < 0 || add_programs(module) < 0 ||
+        add_intervals(module) < 0 || add_transforms(module) < 0 || add_sources(module) < 0) {
+        Py_DECREF(module);
+        return NULL;
+    }
+    return module;
+}

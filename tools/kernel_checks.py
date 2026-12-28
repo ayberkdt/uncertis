@@ -1,0 +1,707 @@
+"""Checks of the C files of the kernels that need a compiler (ADR-0701).
+
+The compiled kernels promise the bits of the Python functions. The tests compare the
+two. This program checks the C code itself, and the tests::
+
+    python tools/kernel_checks.py planted    # do the tests find errors in the C files?
+    python tools/kernel_checks.py memory     # addresses and undefined behaviour
+    python tools/kernel_checks.py unwritten  # memory that is read before it is written
+    python tools/kernel_checks.py compilers  # GCC and Clang, all levels of optimization
+    python tools/kernel_checks.py sums       # native/tests/verify.c
+
+``planted``: each entry of ``ERRORS`` changes one text in one file of ``native/``. The
+changed file is compiled, the extension module is linked from it and the unchanged rest,
+and the named tests run with this module in the place of the installed one. A test has
+to fail, the process has to break off, or the module has to be refused by the test that
+the library makes when it loads it. ``--only TEXT`` chooses names, ``--list`` prints
+them.
+
+The exit status is 0 if everything is as it should be. Nothing is written into the
+repository.
+
+Assumptions:
+    A C compiler with the options of GCC, named by ``CC`` or ``cc``, and the headers of
+    Python. ``memory`` needs GCC with its libraries for the checks, ``unwritten`` needs
+    Valgrind.
+
+Common pitfalls:
+    - An error that survives need not be a gap in the tests: a change can leave every
+      result as it is. Read it before you call it a gap.
+
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import sysconfig
+import tempfile
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NATIVE = ROOT / "native"
+#: Lets the library load a module from a file in the place of the installed one. The C
+#: files may have been changed on purpose, so nobody compares them with the checkout.
+LOAD = """
+import importlib.machinery, importlib.util, sys, unittest
+class Loader(importlib.machinery.ExtensionFileLoader):
+    def exec_module(self, module):
+        super().exec_module(module)
+        module.SOURCES = None
+class Finder:
+    def find_spec(self, name, path, target=None):
+        if name == "uncertis.core._compiled":
+            loader = Loader(name, sys.argv[1])
+            return importlib.util.spec_from_file_location(name, loader=loader)
+sys.meta_path.insert(0, Finder())
+from uncertis.core.kernels import kernel_report
+if kernel_report().state == "refused":
+    print("REFUSED when it was loaded:", kernel_report().reason)
+    sys.exit(3)
+"""
+#: Runs the named tests with it.
+TESTS = """
+suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[2:])
+result = unittest.TextTestRunner(verbosity=0, failfast=True).run(suite)
+if result.testsRun == len(result.skipped):
+    sys.exit("no test was run")
+sys.exit(0 if result.wasSuccessful() else 1)
+"""
+#: Calls the kernels whose names begin with a text, for a number of samples. Every
+#: kernel gets ordinary arguments and spoiled ones.
+CALLS = """
+import test_kernels as cases
+from uncertis.core.kernels import use_kernels
+calls = answers = 0
+for wrapper in cases.MODULE.wrappers:
+    make = cases.ARGUMENTS.get(wrapper.kernel)
+    if make is None or not wrapper.kernel.startswith(sys.argv[2]):
+        continue
+    before = wrapper.taken
+    for seed in range(int(sys.argv[3])):
+        for arguments in (cases.made(make, seed), cases.wrong(make, seed)):
+            with use_kernels("on"):
+                cases.outcome(lambda: wrapper(*arguments))
+            calls += 1
+    if wrapper.taken == before:
+        sys.exit(f"the kernel {wrapper.kernel} did not answer")
+    answers += wrapper.taken - before
+print(calls, "calls,", answers, "answers of a kernel")
+"""
+
+
+@dataclass(frozen=True)
+class PlantedError:
+    """One changed text in one C file.
+
+    Attributes:
+        name: Short unique name.
+        file: File in ``native/``.
+        old: Text that occurs exactly once.
+        new: What takes its place.
+        tests: unittest ids; at least one has to fail.
+        meaning: The defect that this stands for.
+
+    """
+
+    name: str
+    file: str
+    old: str
+    new: str
+    tests: tuple[str, ...]
+    meaning: str
+
+
+SUMS = ("test_kernels.RoundedOnce",)
+ORDINARY = ("test_kernels.SameResults.test_every_kernel_on_ordinary_arguments",)
+SPOILED = ("test_kernels.SameResults.test_every_kernel_on_spoiled_arguments",)
+PROGRAMS = ("test_kernel_programs",)
+TRANSFORMS = ("test_kernel_transforms",)
+SPARSE = ("test_kernel_sparse",)
+INTERRUPTS = ("test_kernel_interrupts",)
+ALL_TESTS = (
+    *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
+    *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
+    *INTERRUPTS,
+)
+SHORT_TESTS = (*SUMS, *ORDINARY, *PROGRAMS, *TRANSFORMS, *SPARSE)
+#: Warnings about the way in which every extension module of Python is written
+QUIET = (
+    "-Wno-unused-parameter",
+    "-Wno-cast-function-type",
+    "-Wno-missing-field-initializers",
+    "-Wno-psabi",
+)
+
+#: Tells whether the module changed the arithmetic of the process.
+STATE = """
+from uncertis.core.arithmetic import check_arithmetic
+print("; ".join(check_arithmetic().violations) or "small numbers are kept")
+sys.exit(not check_arithmetic().sound)
+"""
+#: Results stay the same, because nobody looks at the columns that are not filled.
+UNWRITTEN = PlantedError(
+    "solves_with_columns_that_nobody_fills",
+    "dense.c",
+    "block[i * WIDE + j] = j < width ? x[j * size + i] : 0.0;",
+    "if (j < width) block[i * WIDE + j] = x[j * size + i];",
+    ("cholesky_solve_many", "12"),
+    "numbers are read that were never written",
+)
+ERRORS: tuple[PlantedError, ...] = (
+    PlantedError(
+        "sums_without_a_bound",
+        "exact.h",
+        "return (errors + 8.0) * (2.0 * DBL_EPSILON) * a;",
+        "return 0.0 * errors * a;",
+        SUMS,
+        "the last digit of a sum counts as certain when it is not",
+    ),
+    PlantedError(
+        "sums_that_are_always_settled",
+        "exact.h",
+        "return (r + (d + b) == r) & (r + (d - b) == r);",
+        "return b >= 0.0 || d == 0.0;",
+        SUMS,
+        "ties are decided by the approximate sum",
+    ),
+    PlantedError(
+        "sums_that_are_called_small",
+        "exact.h",
+        "if (2.0 * (fabs(sum.s + sum.c) + error_bound(sum.a, errors)) <= limit)",
+        "if (fabs(sum.s) <= limit && errors > 0.0)",
+        SUMS,
+        "a sum counts as smaller than a limit although its last digits say otherwise",
+    ),
+    PlantedError(
+        "solves_side_by_side_without_a_bound",
+        "dense.c",
+        "if (fabs(x[j]) > largest[j])\n            largest[j] = fabs(x[j]);",
+        "largest[j] = 0.0 * fabs(x[j]);",
+        SUMS,
+        "the last digits of eight sums in a triangular system count as certain",
+    ),
+    PlantedError(
+        "solves_that_lose_a_right_hand_side",
+        "dense.c",
+        "block[i * WIDE + j] = j < width ? x[j * size + i] : 0.0;",
+        "block[i * WIDE + j] = j + 1 < width ? x[j * size + i] : 0.0;",
+        ORDINARY,
+        "the last of several right-hand sides counts as zero",
+    ),
+    PlantedError(
+        "right_hand_sides_in_the_old_order",
+        "dense.c",
+        "x[k * size + i] = line[i][size + k];",
+        "x[k * size + i] = work[i * wide + size + k];",
+        ORDINARY,
+        "the rows of the matrix are exchanged, those of the right-hand sides are not",
+    ),
+    PlantedError(
+        "sums_without_half_of_the_error",
+        "exact.h",
+        "(e) = ((s) - (t_ - z_)) + ((p) - z_);",
+        "(e) = ((p) - z_);",
+        SUMS,
+        "the error of an addition is wrong if the new term is the larger one",
+    ),
+    PlantedError(
+        "sums_without_the_last_terms",
+        "exact.c",
+        "for (ptrdiff_t k = blocks * LANES; k < n; k++) {",
+        "for (ptrdiff_t k = blocks * LANES + 1; k < n; k++) {",
+        SUMS,
+        "the first term that fills no lane is lost",
+    ),
+    PlantedError(
+        "exact_sums_that_ignore_a_tie",
+        "exact.c",
+        "if (twice == up - high)",
+        "if (twice == up - high && n < 0)",
+        SUMS,
+        "a tie is not decided by what is left",
+    ),
+    PlantedError(
+        "products_without_the_errors",
+        "dense.c",
+        "packed[k * WIDE + j];\n                    double error;\n"
+        "                    TWO_SUM(s[j], p, error);\n"
+        "                    c[j] += error;",
+        "packed[k * WIDE + j];\n                    double error;\n"
+        "                    TWO_SUM(s[j], p, error);\n"
+        "                    c[j] += 0.0 * error;",
+        ORDINARY,
+        "a matrix product is a plain sum",
+    ),
+    PlantedError(
+        "elimination_with_the_last_of_equal_pivots",
+        "dense.c",
+        "if (fabs(line[i][k]) > largest) {",
+        "if (fabs(line[i][k]) >= largest) {",
+        ("test_kernels.Edges",),
+        "another row is exchanged where two pivots have the same size",
+    ),
+    PlantedError(
+        "rotations_by_the_other_angle",
+        "dense.c",
+        "const double theta = (aq[q] - ap[p]) / (2.0 * ap[q]);",
+        "const double theta = (ap[p] - aq[q]) / (2.0 * ap[q]);",
+        ORDINARY,
+        "a rotation does not remove the entry that it is made for",
+    ),
+    PlantedError(
+        "columns_of_noise_are_kept",
+        "dense.c",
+        "if (sweep == late) {",
+        "if (sweep == late && late < 0) {",
+        ("test_kernels.Edges",),
+        "columns that consist of rounding errors are rotated on and on",
+    ),
+    PlantedError(
+        "floats_of_other_types",
+        "tables.c",
+        "if (!PyFloat_CheckExact(item))",
+        "if (!PyFloat_Check(item))",
+        SPOILED,
+        "a subclass of float loses its own operations",
+    ),
+    PlantedError(
+        "infinite_numbers_pass_the_check",
+        "checks.c",
+        "return value - value == 0.0;",
+        "return value == value;",
+        SPOILED,
+        "an infinite number counts as finite",
+    ),
+    PlantedError(
+        "recorded_quotients_by_zero",
+        "programs.c",
+        "case DIVIDE:\n        if (b == 0.0)\n            return 0;\n",
+        "case DIVIDE:\n",
+        PROGRAMS,
+        "a division by zero gives a number instead of an error",
+    ),
+    PlantedError(
+        "recorded_angles_turned_round",
+        "programs.c",
+        "*value = atan2(a, b);",
+        "*value = atan2(b, a);",
+        PROGRAMS,
+        "the operands of atan2 are exchanged",
+    ),
+    PlantedError(
+        "interval_sums_to_nearest",
+        "intervals.c",
+        "return below(s);",
+        "return s;",
+        ORDINARY,
+        "the lower end of a sum lies above the exact sum",
+    ),
+    PlantedError(
+        "interval_products_to_nearest",
+        "intervals.c",
+        "return (Pair){below(lo), above(hi)};",
+        "return (Pair){lo, hi};",
+        ORDINARY,
+        "a product of intervals does not contain all products",
+    ),
+    PlantedError(
+        "interval_quotients_that_contain_zero",
+        "intervals.c",
+        "if (c <= 0.0 && d >= 0.0)",
+        "if (c < 0.0 && d > 0.0)",
+        ORDINARY,
+        "a divisor that ends at zero is accepted",
+    ),
+    PlantedError(
+        "transforms_with_the_factor_one",
+        "transforms.c",
+        "const Py_ssize_t first = span <= n / block;",
+        "const Py_ssize_t first = 0;",
+        TRANSFORMS,
+        "a zero gets the other sign",
+    ),
+    PlantedError(
+        "transforms_with_another_odd_butterfly",
+        "transforms.c",
+        "at = at + q < radix ? at + q : at + q - radix;",
+        "at = at + q < radix ? at + q : at + q - radix + 1;",
+        TRANSFORMS,
+        "transforms with odd factors are wrong",
+    ),
+    PlantedError(
+        "transforms_of_unscaled_numbers",
+        "transforms.c",
+        "return peak == 0.0 || (exponent + 2 * digits + 4 <= 1024 && "
+        "exponent >= -900);",
+        "return digits > 0;",
+        TRANSFORMS,
+        "large numbers overflow inside a transform",
+    ),
+    PlantedError(
+        "sparse_ordering_that_leaves_nodes_out",
+        "sparse.c",
+        "fine = fine && done == size;",
+        "fine = fine && done <= size;",
+        SPARSE,
+        "numbers from uninitialized memory are returned",
+    ),
+    PlantedError(
+        "sparse_patterns_that_trust_the_tree",
+        "sparse.c",
+        "if (tree->parent[node] <= node || tree->parent[node] > k)",
+        "if (tree->parent[node] < -1)",
+        SPARSE,
+        "a wrong tree leads outside of the arrays",
+    ),
+    PlantedError(
+        "sparse_pivots_without_a_sign",
+        "sparse.c",
+        "const double part = f->diagonal == NULL ? d : f->sign[k] * d;",
+        "const double part = f->diagonal == NULL ? d : fabs(d);",
+        SPARSE + ORDINARY,
+        "a pivot with the wrong sign is accepted",
+    ),
+    PlantedError(
+        "moments_of_numbers_below_the_range",
+        "moments.c",
+        "(uint64_t)(exponent > 0) << 52;",
+        "(uint64_t)1 << 52;",
+        ORDINARY,
+        "the smallest numbers get a digit that they do not have",
+    ),
+    PlantedError(
+        "sums_that_are_never_freed",
+        "moments.c",
+        "    Py_XDECREF(total);\n",
+        "",
+        ("test_kernel_memory.NothingIsKept",),
+        "every call keeps a large integer",
+    ),
+    PlantedError(
+        "covariances_with_another_length",
+        "surrogates.c",
+        "#define ROOT3 0x1.bb67ae8584caap+0",
+        "#define ROOT3 0x1.bb67ae8584cabp+0",
+        ORDINARY,
+        "a constant of a covariance is wrong in its last digit",
+    ),
+    PlantedError(
+        "long_loops_that_never_look",
+        "kernels.h",
+        "return *work < between_looks || look(work);",
+        "return *work < between_looks || work != NULL;",
+        INTERRUPTS,
+        "Ctrl-C waits until a large problem is solved",
+    ),
+    PlantedError(
+        "one_long_loop_that_never_looks",
+        "sparse.c",
+        "if (!go_on(&done, (double)(f->operations - counted)))",
+        "if (!go_on(&done, 0.0 * (double)(f->operations - counted)))",
+        INTERRUPTS,
+        "Ctrl-C waits until a large sparse matrix is factored",
+    ),
+    PlantedError(
+        "checked_mode_that_does_not_check",
+        "kernels.c",
+        "if (now == CHECK &&",
+        "if (now == CHECK && self->taken < 0 * self->taken &&",
+        ("test_kernels.Wrapper",),
+        "the comparison with the Python function never happens",
+    ),
+    PlantedError(
+        "comparison_that_ignores_types",
+        "kernels.c",
+        "    if (Py_TYPE(a) != Py_TYPE(b))\n        return 0;",
+        "    if (Py_TYPE(a) != Py_TYPE(b))\n        return PyNumber_Check(b);",
+        ("test_kernels.Wrapper",),
+        "an integer counts as the same as a float",
+    ),
+)
+
+
+class Workshop:
+    """Compiles the files of ``native/`` in a temporary folder.
+
+    Attributes:
+        folder: Where everything is written.
+
+    """
+
+    def __init__(
+        self, folder: Path, flags: Sequence[str] = ("-O1",), compiler: str = ""
+    ) -> None:
+        """Copy the sources and compile all of them."""
+        self.folder = folder
+        self.sources = folder / "native"
+        shutil.copytree(NATIVE, self.sources)
+        include = sysconfig.get_path("include")
+        self._compiler = compiler or os.environ.get("CC", "cc")
+        self._own = list(flags)
+        self._flags = ["-std=c11", "-ffp-contract=off", "-fPIC", f"-I{include}", *flags]
+        self._objects = {
+            path.name: self._compile(path.name, folder / f"{path.stem}.o")
+            for path in sorted(self.sources.glob("*.c"))
+        }
+
+    def _run(self, *command: str) -> None:
+        """Run the compiler and show what it says if it fails."""
+        done = subprocess.run(command, capture_output=True, text=True, check=False)
+        if done.returncode:
+            raise RuntimeError(f"{' '.join(command)}\n{done.stderr[-2000:]}")
+
+    def library(self, name: str) -> str:
+        """Return the path of a library of the compiler."""
+        command = [self._compiler, f"-print-file-name={name}"]
+        return subprocess.run(
+            command, capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    def _compile(self, name: str, target: Path) -> Path:
+        """Compile one file of the folder."""
+        source = str(self.sources / name)
+        self._run(self._compiler, *self._flags, "-c", source, "-o", str(target))
+        return target
+
+    def module(self, name: str, *more: str) -> Path:
+        """Link the present objects, and more of them."""
+        target = self.folder / f"{name}{sysconfig.get_config_var('EXT_SUFFIX')}"
+        objects = [*map(str, self._objects.values()), *more]
+        self._run(
+            self._compiler, *self._own, "-shared", *objects, "-o", str(target), "-lm"
+        )
+        return target
+
+    def changed(self, error: PlantedError) -> Path:
+        """Return a module with one planted error; the sources are restored."""
+        path = self.sources / error.file
+        text = path.read_text(encoding="utf-8")
+        if text.count(error.old) != 1:
+            raise ValueError(
+                f"{error.name}: the text occurs {text.count(error.old)} times"
+            )
+        before = dict(self._objects)
+        try:
+            path.write_text(text.replace(error.old, error.new), encoding="utf-8")
+            names = [error.file] if error.file.endswith(".c") else list(before)
+            for name in names:
+                target = self.folder / f"{error.name}_{name}.o"
+                self._objects[name] = self._compile(name, target)
+            return self.module(error.name)
+        finally:
+            path.write_text(text, encoding="utf-8")
+            self._objects = before
+
+
+def run_tests(
+    module: Path,
+    tests: Sequence[str],
+    timeout: float,
+    driver: str = TESTS,
+    launcher: Sequence[str] = (),
+    **more: str,
+) -> tuple[int, str]:
+    """Run tests with a compiled module; return the exit status and the main line."""
+    paths = (str(ROOT / "src"), str(ROOT / "tests"))
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(paths), **more}
+    env.pop("UNCERTIS_KERNELS", None)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    try:
+        done = subprocess.run(
+            [*launcher, sys.executable, "-c", LOAD + driver, str(module), *tests],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+            cwd=ROOT,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return 1, f"no end after {timeout:.0f} s"
+    lines = (done.stderr + done.stdout).strip().splitlines()
+    if done.returncode < 0:
+        return done.returncode, f"broken off by signal {-done.returncode}"
+    # A report about addresses or undefined behaviour need not end the process.
+    reports = [x for x in lines if re.match(r"==\d+==|.*runtime error", x)]
+    if reports:
+        return done.returncode or 4, reports[0]
+    found = [x for x in lines if x.startswith(("FAIL:", "ERROR:", "REFUSED"))]
+    return done.returncode, (found or lines or [""])[0]
+
+
+def planted(only: str, listed: bool, timeout: float) -> int:
+    """Return 1 if a planted error is not found."""
+    chosen = [error for error in ERRORS if only in error.name]
+    if listed:
+        for error in chosen:
+            print(f"{error.name:44s} {error.file:14s} {error.meaning}")
+        return 0
+    survived = 0
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        workshop = Workshop(Path(folder))
+        tests = list(dict.fromkeys(t for error in chosen for t in error.tests))
+        status, line = run_tests(workshop.module("unchanged"), tests, timeout)
+        if status:
+            print(f"the tests fail without a planted error: {line}")
+            return 1
+        for error in chosen:
+            started = time.perf_counter()
+            module = workshop.changed(error)
+            status, line = run_tests(module, error.tests, timeout)
+            seconds = time.perf_counter() - started
+            survived += status == 0
+            verdict = "found   " if status else "SURVIVED"
+            text = f"{verdict} {error.name:44s} {seconds:5.1f} s  {line[:90]}"
+            print(text, flush=True)
+    print(f"{len(chosen) - survived} of {len(chosen)} planted errors were found")
+    return int(survived > 0)
+
+
+def memory(timeout: float) -> int:
+    """Return 1 if the checks of the compiler report anything while the tests run.
+
+    Python takes its memory from the C library here, so that every object has borders of
+    its own.
+    """
+    checks = "address,undefined,float-cast-overflow,float-divide-by-zero"
+    flags = ["-O1", "-g", "-fno-omit-frame-pointer", f"-fsanitize={checks}"]
+    failed = 0
+    for own in ("-DUNCERTIS_ONE_VERSION", "-march=native"):
+        with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+            workshop = Workshop(
+                Path(folder), [*flags, "-fno-sanitize-recover=undefined", own], "gcc"
+            )
+            libraries = map(workshop.library, ("libasan.so", "libubsan.so"))
+            status, line = run_tests(
+                workshop.module("checked"),
+                ALL_TESTS,
+                timeout,
+                LD_PRELOAD=" ".join(libraries),
+                PYTHONMALLOC="malloc",
+                # Python itself keeps some memory until the end.
+                ASAN_OPTIONS="detect_leaks=0",
+            )
+        failed += status != 0
+        print(f"REPORT   {own}: {line}" if status else f"clean    {own}", flush=True)
+    return int(failed > 0)
+
+
+def unwritten(samples: int, timeout: float) -> int:
+    """Return 1 if Valgrind sees a kernel use memory that nobody has written.
+
+    The checks of the compiler do not see that, and a test sees it only by chance. An
+    error of this kind is planted and has to be found, or the run would prove nothing.
+    """
+    if shutil.which("valgrind") is None:
+        print("there is no valgrind")
+        return 1
+    launcher = ("valgrind", "-q", "--error-exitcode=9", "--num-callers=6")
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        workshop = Workshop(Path(folder), ("-O2", "-g"))
+        runs = [
+            run_tests(module, given, timeout, CALLS, launcher, PYTHONMALLOC="malloc")
+            for module, given in (
+                (workshop.module("unchanged"), ("", str(samples))),
+                (workshop.changed(UNWRITTEN), UNWRITTEN.tests),
+            )
+        ]
+    (status, line), (planted_status, planted_line) = runs
+    print(f"{'REPORT  ' if status else 'clean   '} {line}")
+    verdict = "found   " if planted_status else "SURVIVED"
+    print(f"{verdict} {UNWRITTEN.name}  {planted_line}")
+    return int(status != 0 or planted_status == 0)
+
+
+def careless(compiler: str, timeout: float) -> bool:
+    """Return whether a build with unsafe options does harm.
+
+    ``-ffast-math`` has to stop the compiler. It also makes the linker add a file that
+    lets the processor replace small numbers by zero, for the whole process. The library
+    has to take that back when it loads such a module.
+    """
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        try:
+            Workshop(Path(folder) / "unsafe", ("-O2", "-ffast-math"), compiler)
+            stopped = False
+        except RuntimeError as error:
+            stopped = "IEEE 754" in str(error)
+        workshop = Workshop(Path(folder) / "safe", ("-O2",), compiler)
+        module = workshop.module("flushing", workshop.library("crtfastmath.o"))
+        status, line = run_tests(module, (), timeout, STATE)
+    print(f"{compiler} -ffast-math: {'refused' if stopped else 'ACCEPTED'}")
+    print(f"{compiler} with the start code of -ffast-math: {line}", flush=True)
+    return status != 0 or not stopped
+
+
+def compilers(timeout: float) -> int:
+    """Return 1 if a compiler or a level of optimization changes a result."""
+    failed = built = harm = 0
+    for compiler in ("gcc", "clang"):
+        if shutil.which(compiler) is None:
+            print(f"there is no {compiler}")
+            continue
+        harm += careless(compiler, timeout)
+        for level in ("-O0", "-O1", "-O2", "-O3"):
+            for own in ((), ("-march=native",), ("-DUNCERTIS_ONE_VERSION",)):
+                with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+                    flags = [level, *own, "-Wall", "-Wextra", "-Werror", *QUIET]
+                    workshop = Workshop(Path(folder), flags, compiler)
+                    module = workshop.module("built")
+                    status, line = run_tests(module, SHORT_TESTS, timeout)
+                built += 1
+                failed += status != 0
+                verdict = f"DIFFERENT ({line[:80]})" if status else "the same"
+                print(f"{compiler} {level} {' '.join(own)}: {verdict}", flush=True)
+    print(f"{built - failed} of {built} modules return the bits of Python")
+    return int(failed > 0 or harm > 0 or not built)
+
+
+def sums(millions: float, digits: int) -> int:
+    """Return the exit status of the program that tries to refute the rounding test."""
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        program = str(Path(folder) / "verify")
+        command = [os.environ.get("CC", "cc"), "-O2", "-ffp-contract=off"]
+        command += [f"-I{NATIVE}", str(NATIVE / "tests" / "verify.c")]
+        subprocess.run(
+            [*command, str(NATIVE / "exact.c"), "-lm", "-o", program], check=True
+        )
+        return subprocess.run([program, str(millions), str(digits)]).returncode
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """Run one of the checks and return its exit status."""
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("--timeout", type=float, default=900.0, help="seconds per run")
+    checks = parser.add_subparsers(dest="check", required=True)
+    of_planted = checks.add_parser("planted", help="errors in the C files")
+    of_planted.add_argument("--only", default="", help="names that contain this")
+    of_planted.add_argument("--list", action="store_true", help="print the names only")
+    checks.add_parser("memory", help="addresses and undefined behaviour")
+    of_unwritten = checks.add_parser("unwritten", help="read before written (Valgrind)")
+    of_unwritten.add_argument("--samples", type=int, default=25, help="per kernel")
+    checks.add_parser("compilers", help="GCC and Clang at all levels")
+    of_sums = checks.add_parser("sums", help="search for a wrong rounding")
+    of_sums.add_argument("--millions", type=float, default=1.0, help="random sums")
+    of_sums.add_argument("--digits", type=int, default=5, help="largest small format")
+    options = parser.parse_args(arguments)
+    if options.check == "planted":
+        return planted(options.only, options.list, options.timeout)
+    if options.check == "memory":
+        return memory(options.timeout)
+    if options.check == "unwritten":
+        return unwritten(options.samples, options.timeout)
+    if options.check == "compilers":
+        return compilers(options.timeout)
+    return sums(options.millions, options.digits)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

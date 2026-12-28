@@ -12,6 +12,9 @@ Main entry points:
     ``solve_spd``: solve ``A x = b`` for a symmetric positive-definite ``A``.
     ``log_det_spd``: ``log det A`` from the Cholesky factor.
     ``lu_solve``: solve a general square system by pivoted LU.
+    ``lu_solve_many``, ``cholesky_solve_many``, ``solve_lower_many`` and
+        ``solve_upper_many``: the same solutions for several right-hand sides, with
+        one elimination and one look at the matrix (ADR-0710).
     ``symmetric_eigen``: eigenvalues and eigenvectors of a symmetric matrix
         by Jacobi rotations.
     ``householder_qr``: thin QR of a tall matrix that flags numerically
@@ -185,6 +188,7 @@ from uncertis.numerics.linalg.dense import (
     cholesky_of_covariance,
     cholesky_semidefinite,
     cholesky_solve,
+    cholesky_solve_many,
     determinant,
     dot,
     identity,
@@ -192,6 +196,7 @@ from uncertis.numerics.linalg.dense import (
     log_abs_determinant,
     log_det_spd,
     lu_solve,
+    lu_solve_many,
     matmul,
     matvec,
     norm,
@@ -201,8 +206,10 @@ from uncertis.numerics.linalg.dense import (
     scale_matrix,
     scaled_residual,
     solve_lower,
+    solve_lower_many,
     solve_spd,
     solve_upper,
+    solve_upper_many,
     symmetric_eigen,
     symmetrize,
     transpose,
@@ -545,6 +552,7 @@ __all__ = [
     "cholesky_of_covariance",
     "cholesky_semidefinite",
     "cholesky_solve",
+    "cholesky_solve_many",
     "determinant",
     "dot",
     "get_backend",
@@ -554,6 +562,7 @@ __all__ = [
     "log_abs_determinant",
     "log_det_spd",
     "lu_solve",
+    "lu_solve_many",
     "matmul",
     "matvec",
     "norm",
@@ -569,8 +578,10 @@ __all__ = [
     "eigen_nonsymmetric",
     "singular_value_decomposition",
     "solve_lower",
+    "solve_lower_many",
     "solve_spd",
     "solve_upper",
+    "solve_upper_many",
     "symmetric_eigen",
     "symmetrize",
     "transpose",

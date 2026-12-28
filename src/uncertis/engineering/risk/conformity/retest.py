@@ -43,12 +43,12 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.risk.conformity.scalar import _legendre_rule
 from uncertis.numerics.optimize import brent_root
 
@@ -62,7 +62,7 @@ __all__ = [
     "retest_value",
 ]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 _CDF = _STANDARD.cdf
 _REACH = 12.0
 _ORDER = 16

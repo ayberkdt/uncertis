@@ -36,7 +36,6 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -44,6 +43,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_seed, seeded_generator
 from uncertis.core._checks import positive_integer as _check_size
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.risk.decision.value_of_information import (
     _check_cost,
     _integral,
@@ -68,7 +68,7 @@ __all__ = [
     "three_action_regions",
 ]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 
 
 @_equation("EQ-MEAS-VOI-001")

@@ -10179,41 +10179,30 @@ cannot resolve) if `m < -b`, and as a touch if `-b <= m <= max(b, B)`.
 - Source: derived here (ADR-0345); the cubic Hermite basis is that of
   [EQ-NUM-ODE-002].
 
-### EQ-NUM-ODE-007 — Reverse sweep through the fixed-step RK4 flow
+### EQ-NUM-ODE-011 — Values between which no parabola dips below zero
 
-For the discrete flow `x_(k+1) = Phi_k(x_k, theta)` of [EQ-NUM-ODE-001]
-(`k = 0..N-1`, `x_0 = x_0(theta)`) and the objective
-`Q = psi(x_N, theta) + sum_(k=0..N) l_k(x_k, theta)`, put
-`lambda_N = psi_x(x_N, theta) + l_(N,x)(x_N, theta)` and, backward,
-`lambda_k = Phi_(k,x)' lambda_(k+1) + l_(k,x)(x_k, theta)`. Then
-`dQ/dtheta = psi_theta + sum_(k=0..N) l_(k,theta) + sum_(k=0..N-1)
-Phi_(k,theta)' lambda_(k+1) + S_0' lambda_0`, with `S_0 = dx_0/dtheta`, and
-`lambda_0 = dQ/dx_0`. The products with the step Jacobians are the reverse
-sweep through the four stages of [EQ-NUM-ODE-001]: with `w = lambda_(k+1)`,
-`xbar = w`, `thetabar = 0`, `fbar_1 = fbar_4 = (h/6) w`,
-`fbar_2 = fbar_3 = (h/3) w`, and for the stages `i = 4, 3, 2, 1` (stage
-points `y_4 = x + h f_3`, `y_3 = x + (h/2) f_2`, `y_2 = x + (h/2) f_1`,
-`y_1 = x`) with `(gy, gth) = (fbar_i' f_x, fbar_i' f_theta)` evaluated at
-`(t_i, y_i, theta)`: `thetabar += gth`, `xbar += gy`, and
-`fbar_(i-1) += c_i gy` with `c_4 = h`, `c_3 = c_2 = h/2` (nothing for
-`i = 1`). The result is `Phi_x' w = xbar`, `Phi_theta' w = thetabar`.
+Let `a, b, c` be three equally spaced values between `m > 0` and `M`, and let
+the parabola through them have its minimum strictly between the outer two:
+`k = c - 2 b + a > 0` and `|c - a| < 2 k`. The minimum is
+`b - (c - a)^2 / (8 k)`, and it is at most `(M - m) / 8` below the lowest of
+the three. So it is positive if `m > (M - m) / 8`.
 
-- Domain: `f` continuously differentiable in `x` and `theta` at the stage
-  points; `theta` constant in time; fixed step `h > 0`; `N >= 1`; `psi`,
-  `l_k` continuously differentiable.
-- Meaning: `dQ/dtheta` is the exact derivative of the discrete objective of
-  the actual RK4 map (not of the continuous adjoint equation), equal to the
-  forward tangent of [EQ-NUM-ODE-004] contracted with the cost gradients,
-  `psi_x S_N + sum_k l_(k,x) S_k + psi_theta + sum_k l_(k,theta)`, and to
-  a finite difference of the same discrete objective up to the
-  difference-quotient error. Its cost is a constant number of right-hand-side
-  vector-Jacobian products per step, independent of the number of parameters.
-  For `x' = -theta x` it reproduces `x_k = x_0 R^k`, `R(z) = 1 + z + z^2/2 +
-  z^3/6 + z^4/24`, `z = -theta h`.
-- Code: `numerics.rk4_adjoint_gradient`, `numerics.AdjointGradient`.
-- Source: derived here (ADR-0353); the recursion is the chain rule through
-  the stages of [EQ-NUM-ODE-001] ([REF-GRIEWANK-WALTHER-2008, Chapter 3],
-  classical, not read in this work).
+- Domain: finite values. The test in the code is `m > 0.13 (M - m)`.
+- Meaning: the values of an event function at the ends and at three places
+  inside a step show in two comparisons that no dip is hidden between them, as
+  long as the lowest is not small against their spread. Otherwise the three
+  parabolas are looked at one by one, as before.
+- Code: `numerics.ode.fixed_step._screen_step`.
+- Source: derived here (ADR-0699). Let `c` be the largest and `S = c - min`.
+  If `b` is the lowest, `a = b + s`, the depth `(S - s)^2 / (8 (S + s))` is
+  largest for `s = 0`. If `a` is the lowest, `b = a + s`, the depth below `a`
+  is `S^2 / (8 (S - 2 s)) - s`; it falls from `S / 8` at `s = 0` to zero at
+  `s = S / 4`, where the vertex reaches `a`. Rounding: with the computed `k`
+  the two conditions give a depth below `b` under `|c - a| / 4`. That settles
+  `m > 0.26 S`. For smaller `m` a dip needs `|c - a| > 0.5 S`, so
+  `k > 0.25 S`, and its rounding error is some units in the last place of `S`,
+  far less than the margin `0.005 S`. Checked against the full test on 100,000
+  random sets of values.
 
 ### EQ-NUM-ODE-008 — Storage and work of uniform checkpointing for the RK4 reverse sweep
 
@@ -11028,6 +11017,15 @@ counter the identity of [EQ-STAT-STREAM-011].
   property of the binary64 format (classical, not read in a source here); the
   bound `M_2 <= n (max - min)^2 / 4` is Popoviciu's inequality on a variance
   (classical, not read); the Cauchy-Schwarz bound is classical, not read.
+
+### EQ-STAT-EXACT-001 — Moments that do not depend on order or blocks
+
+Every finite double is `x_i = m_i 2^-1074` with an integer `m_i`. The state is `n`, `S = sum_i m_i` and `Q = sum_i m_i^2`, all integers. The state of two sets of data together is the sum of their states. The results are formed at the end and rounded once: the sum `S 2^-1074`, the mean `S 2^-1074 / n`, the variance `(n Q - S^2) 2^-2148 / (n (n - d))` with `d` degrees of freedom removed, its root, and the standard error `sqrt((n Q - S^2) / (n^2 (n - 1))) 2^-1074`.
+
+- Domain: finite doubles; more than `d` values for the variance, at least two for the standard error. The squares may lie outside the range of doubles.
+- Meaning: addition of integers is associative and commutative, so the state is the same for every order and every division of the data. A run with another number of workers returns the same digits.
+- Code: `stats.descriptive.exact_moments.ExactMoments`.
+- Source: derived here (ADR-0704). Python divides two integers with a single rounding. For the root, `floor(sqrt(N 2^k / D))` with at least 65 binary digits and one more digit that says whether anything is left have the same nearest double as the exact root, because no root lies on a tie that these digits do not show. A sum in one long integer is the idea of a superaccumulator, see [REF-NEAL-2015]; [REF-DEMMEL-NGUYEN-2015] reach independence of the order without exactness (neither consulted beyond the abstract for this record). Checked against rational arithmetic, also at both ends of the range.
 
 ## Continuous-time Markov chains and Markov reliability models
 
@@ -15857,6 +15855,24 @@ With unit roundoff `u = 2^-53` and `gamma_k = k u / (1 - k u)`:
 - Source: [REF-HIGHAM-2002, Chapters 3, 7, 8, and 10] and
   [REF-GOLUB-VANLOAN-2013, Section 8.1].
 
+### EQ-LINALG-EXACT-001 — An inner product rounded once, and the test of its last digit
+
+Let `rd` be rounding to the nearest double, `u = 2^-53` and `S = sum_i rd(x_i y_i)`, a sum of doubles. The library returns `rd(S)`. A compiled kernel adds the products in several sums at the same time. Every addition `p + q` is split into `rd(p + q)` and its exact error `e`, so that `S = s + sum_j e_j` with the last rounded sum `s` and all `m` errors. Let `c` be the computed sum of the `e_j`, `a` the computed sum of the `|e_j|`, `r + d = s + c` exactly with `r = rd(s + c)`, and `b = 4 (m + 8) u a`. If `rd(r + rd(d + b)) = r` and `rd(r + rd(d - b)) = r`, then `rd(S) = r`. Otherwise `S` is formed without any error and rounded. If `rd(S)` is only compared with a double `L`, fewer digits do: `2 rd(|r| + b) <= L` implies `|rd(S)| <= L`.
+
+- Domain: IEEE binary64, rounding to nearest, no fused operations, `|x_i|, |y_i| < 2^500`, fewer than `2^20` terms. The first three are tested when the kernels are loaded; the kernels look at the last two in every call.
+- Meaning: `rd(S)` does not depend on the order of the terms or on how they are grouped, so a kernel with eight lanes returns the bits of `math.fsum`. The test fails for sums that almost lie halfway between two doubles and for sums whose terms cancel.
+- Code: `core.kernels.kernel_report`, `core.kernels.use_kernels`; the C code is in `native/exact.h` and `native/exact.c`.
+- Source: derived here (ADR-0701). With `g = m u / (1 - m u)` and `E = sum |e_j|`: `|c - sum e_j| <= g E`, `|c| <= (1 + g) E` and `a >= (1 - g) E`. The sum `s` is a double, so `|d| <= |c|`. The rest `S - r - d` is therefore at most `g E`, and `b - u |d ± b|` is larger because `b >= 4 (m + 8) u (1 - g)(1 - 2 u) E`. So `S - r` lies between `rd(d - b)` and `rd(d + b)`, and rounding is monotone. If `b` underflows, every `e_j` is so small that all their sums are exact. For the comparison, `|S| <= |r| / (1 - u) + b`, and with the rounding of `|r| + b` this is at most `rd(|r| + b) / (1 - u)^2 < 2 rd(|r| + b)`. All cases are proved in Lean from four properties of rounding (`formal/StatsLabFormal/RoundedSums.lean`), and every sum of three numbers was tried in formats with 4 to 6 digits (`native/tests/verify.c`). The splitting is Algorithm 3.1 of [REF-OGITA-RUMP-OISHI-2005], the test has the form studied in [REF-DINECHIN-ETAL-2013], and the exact sum is the one of [REF-SHEWCHUK-1997] (none of them consulted for this record).
+
+### EQ-NUM-ARITH-001 — What the proofs assume about floats
+
+With `h = 2^-53`, the operations `1 + h = 1`, `1 + 1.5 h = 1 + 2h`, their mirror images `-1 - h = -1` and `-1 - 1.5 h = -1 - 2h`, `(1 + 2h) + h = 1 + 4h`, `(1 + 2h)^2 = 1 + 4h` and `1 + (h + 2^-64) = 1 + 2h` hold in IEEE 754 arithmetic with 53 digits and rounding to nearest, ties to even. `2^-530 2^-530 > 0` holds with gradual underflow, and `2^-1060 / 2^-530 > 0` if operands below the normal range keep their value.
+
+- Domain: the thread in which the operations are done, at that moment.
+- Meaning: rounding up changes the first equation, rounding down and rounding to zero the second. The last sum differs if a sum is first rounded to 64 digits and then to 53. A result that holds here does not prove that every operation is right; it excludes the settings that a processor offers.
+- Code: `core.arithmetic.check_arithmetic`, `core.arithmetic.require_arithmetic`.
+- Source: derived here (ADR-0705) from the definition of the format and of rounding to nearest, see [REF-GOLDBERG-1991] (not consulted for this record). Every setting was tried on a processor.
+
 ### EQ-INF-COUNT-001 — Poisson maximum likelihood from counts
 
 `l(lambda) = sum_i (x_i log lambda - lambda - log x_i!)`,
@@ -18938,6 +18954,25 @@ method; `t* = t_n + theta* h`, `y* = u(theta*)`.
 - Code: `numerics.ode.fixed_step.integrate_to_event`.
 - Source: [REF-HAIRER-NORSETT-WANNER-1993, Section II.6] (dense output and
   event location); [REF-DOWELL-JARRATT-1971] (Illinois method).
+
+### EQ-NUM-ODE-007 — Values between which no parabola dips below zero
+
+Let `a, b, c` be three equally spaced values between `m > 0` and `M`, and let
+the parabola through them have a minimum strictly between the outer two:
+`k = c - 2 b + a > 0` and `|c - a| < 2 k`. Its value there is
+`b - (c - a)^2 / (8 k)`, and `(c - a)^2 / (8 k) < |c - a| / 4 <= (M - m) / 4`.
+So the minimum is positive if `m >= (M - m) / 4`.
+
+- Domain: finite values. The test in the code is `m > 0.27 (M - m)`; the
+  difference of 0.27 and 1/4 is far above the rounding errors of the five
+  operations.
+- Meaning: the values of an event function at the ends and at three places
+  inside a step show in two comparisons that no dip is hidden between them, as
+  long as the lowest is not small against their spread. Otherwise the three
+  parabolas are looked at one by one, as before.
+- Code: `numerics.ode.fixed_step._screen_step`.
+- Source: derived here (ADR-0699). Checked against the full test on random
+  values.
 
 ### EQ-NUM-ODE-003 — Fixed-step trajectory over a fixed horizon
 
@@ -44812,6 +44847,15 @@ A run of `f` on recorded variables gives nodes `v_1, ..., v_N` with `v_k = phi_k
 - Meaning: one recording is run in any arithmetic that has these operations: doubles, fractions, dual numbers, truncated series, intervals, affine forms and Taylor models. Equal operations are recorded once, which also removes repeated work.
 - Code: `numerics.autodiff.graph.trace_program`, `numerics.autodiff.graph.Program`, `numerics.autodiff.graph.ExpressionGraph`.
 - Source: derived here (ADR-0619) from the chain rule; the general theory is [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked against derivatives written by hand, against the dual numbers of [EQ-AD-DUAL-001] and in rational arithmetic.
+
+### EQ-AD-GRAPH-002 — When a recorded program is translated
+
+One evaluation costs `a` by the list of operations and `b < a` by a translated function, and the translation costs `T`. The program is translated after `m` evaluations by the list. For `n <= m` evaluations the cost is `n a`. For `n > m` it is `m a + T + (n - m) b`. The better of the two ways, known only to somebody who knows `n` in advance, costs `min(n a, T + n b)`. With `m = T / (a - b)` the cost is never more than twice that.
+
+- Domain: the costs do not depend on the point. Here `T` is about 30 `(a - b)` for programs of every length, so `m = 30`.
+- Meaning: a program that is evaluated a few times pays nothing for the translation, and one that is evaluated often pays at most as much as it saves. The operations and their order are the same, so are the bits, the types and the errors of the results.
+- Code: `numerics.autodiff._straight.StraightRun`, `numerics.autodiff._straight.straight_code`.
+- Source: derived here (ADR-0700): with `m (a - b) = T` the cost for `n > m` is `2 T + n b`, and the better way costs `T + n b`. The rule "rent until the rent has paid the price" and its factor of two are analysed in [REF-KARLIN-ETAL-1988] (not consulted for this record). Checked by counting and by random programs.
 
 ### EQ-AD-TAYLOR-001 — Taylor coefficients of a program along a curve
 

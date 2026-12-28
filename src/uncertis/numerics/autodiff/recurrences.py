@@ -38,19 +38,21 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled_module
+from uncertis.numerics.autodiff._straight import Step as LoopStep
+from uncertis.numerics.autodiff._straight import sign_of, square_of, step_of
 from uncertis.numerics.autodiff.forward import admath
 from uncertis.numerics.autodiff.graph import (
     UNARY_FUNCTIONS,
     ExpressionGraph,
     Program,
     _midpoint,
-    _sign,
-    _square,
 )
 
 __all__ = ["SolutionSeries", "TaylorRecurrence", "univariate_coefficients"]
@@ -79,6 +81,31 @@ def _expand_powers(graph: ExpressionGraph, a: int, n: int) -> int:
     return square if n % 2 == 0 else graph.mul(square, a)
 
 
+@dataclass(frozen=True, slots=True)
+class _Plan:
+    """What the recurrences of a program consist of.
+
+    Attributes:
+        program: The recorded program.
+        order: The operations in the order of their evaluation.
+        static: Operations that do not depend on ``t``.
+        replaced: Powers that are formed by products, and the last product of each.
+        slopes: Operations that give the slopes of a function.
+        changes: Operations whose coefficients ``k u_k`` are needed.
+
+    References:
+        [EQ-AD-TAYLOR-001].
+
+    """
+
+    program: Program
+    order: list[int]
+    static: set[int]
+    replaced: dict[int, int]
+    slopes: dict[int, tuple[int, ...]]
+    changes: list[int]
+
+
 class TaylorRecurrence:
     """The series of all operations of a program, extended order by order.
 
@@ -101,6 +128,7 @@ class TaylorRecurrence:
 
     __slots__ = (
         "_moving",
+        "_plan",
         "_series",
         "_start",
         "_static",
@@ -177,7 +205,9 @@ class TaylorRecurrence:
             if name in ("log", "pow") and node not in replaced:
                 needs.add(node)
         derivatives: dict[int, Series] = {n: [] for n in needs if n not in static}
-        for node in self._ordered(graph, live, replaced):
+        order = self._ordered(graph, live, replaced)
+        self._plan = _Plan(program, order, static, replaced, slopes, list(derivatives))
+        for node in order:
             series = self._series[node]
             if graph.names[node] != "input":
                 self._start.append(
@@ -274,9 +304,9 @@ class TaylorRecurrence:
             return lambda: admath.polygamma(order, u[0])
         rules = {
             "neg": lambda: -u[0],
-            "sqr": lambda: _square(u[0]),
+            "sqr": lambda: square_of(u[0]),
             "abs": lambda: abs(u[0]),
-            "sign": lambda: _sign(u[0]),
+            "sign": lambda: sign_of(u[0]),
         }
         if name in rules:
             return rules[name]
@@ -353,7 +383,7 @@ class TaylorRecurrence:
         if name == "sqr":
             return lambda k: w.append(
                 2 * sum(map(mul, u[: (k + 1) // 2], u[k : k // 2 : -1]))
-                + (0 if k % 2 else _square(u[k // 2]))
+                + (0 if k % 2 else square_of(u[k // 2]))
                 if k > 1
                 else 2 * (u[0] * u[1])
             )
@@ -492,7 +522,7 @@ class SolutionSeries:
 
     """
 
-    __slots__ = ("_recurrence", "_states", "_time")
+    __slots__ = ("_compiled", "_constant", "_recurrence", "_states", "_time")
 
     @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
     def __init__(
@@ -519,6 +549,8 @@ class SolutionSeries:
         self._recurrence = TaylorRecurrence(program, fixed=fixed, constant=constant)
         self._states = tuple(states)
         self._time = time
+        self._constant = constant
+        self._compiled: Any = None
 
     @_equation("EQ-AD-TAYLOR-001")
     @_source("REF-JORBA-ZOU-2005", where="Section 2", relation="background")
@@ -540,6 +572,22 @@ class SolutionSeries:
             [EQ-AD-TAYLOR-001], [REF-JORBA-ZOU-2005, Section 2].
 
         """
+        if self._compiled is None:
+            self._compiled = _compiled_series(self) or False
+        if self._compiled:
+            found: list[Series] | None = self._compiled.expand(values, order)
+            if found is not None:
+                return found
+        return self._in_python(values, order)
+
+    @_equation("EQ-AD-TAYLOR-001")
+    def _in_python(self, values: Sequence[Any], order: int) -> list[Series]:
+        """Return the coefficients of every state from the recurrences in Python.
+
+        References:
+            [EQ-AD-TAYLOR-001].
+
+        """
         recurrence = self._recurrence
         recurrence.start(values)
         states = [recurrence.inputs[i] for i in self._states]
@@ -555,6 +603,106 @@ class SolutionSeries:
             if clock is not None:
                 clock.append(1 if k == 0 else 0)
         return states
+
+
+@_equation("EQ-AD-TAYLOR-001")
+def _compiled_series(solution: SolutionSeries) -> Any | None:
+    """Return the compiled loop over the recurrences of a solution, if there is one.
+
+    The recurrences stay in Python if the right-hand side depends on the time, whose
+    coefficients are integers, and for functions whose slopes never close.
+
+    References:
+        [EQ-AD-TAYLOR-001], [EQ-LINALG-EXACT-001].
+
+    """
+    module, plan = compiled_module("series"), solution._recurrence._plan
+    if module is None or solution._constant is not _midpoint:
+        return None
+    graph, codes = plan.program.graph, module.OPERATIONS
+    place = {node: k for k, node in enumerate(plan.order)}
+    change = {node: len(place) + k for k, node in enumerate(plan.changes)}
+    numbers = [0.0] * (len(place) + len(change))
+    inputs = [-1] * plan.program.dimension
+    starts: list[LoopStep] = []
+    steps: list[LoopStep] = []
+    called: list[Any] = []
+    for node in plan.order:
+        name, k = graph.names[node], place[node]
+        own = graph.arguments[node]
+        a = place[own[0]] if own else 0
+        b = place[own[1]] if len(own) > 1 else 0
+        fixed = sum(1 << j for j, c in enumerate(own[:2]) if c in plan.static)
+        step: LoopStep | None = None
+        if name == "input":
+            inputs[graph.data[node]] = k
+            if graph.data[node] == solution._time:
+                return None
+        elif name == "constant":
+            value = solution._constant(graph.data[node])
+            if type(value) not in (int, float) or abs(value) > 2.0**53:
+                return None
+            numbers[k] = float(value)
+        elif node in plan.replaced:
+            step = (codes["copy"], k, place[plan.replaced[node]], 0, 0, 0, 0, 0.0)
+            starts.append(step)
+        else:
+            first = step_of(name, k, a, b, graph.data[node], called, codes)
+            if first is None:
+                return None
+            starts.append(first)
+            changes = [change.get(c, 0) for c in own]
+            if name in ("add", "sub", "mul", "div", "neg", "sqr", "abs", "sign"):
+                step = (codes[name], k, a, b, 0, 0, fixed, 0.0)
+            elif name == "atan2":
+                first_slope, second_slope = (place[s] for s in plan.slopes[node])
+                missing = sum(1 << j for j, c in enumerate(own) if c not in change)
+                step = (
+                    codes[name],
+                    k,
+                    changes[0],
+                    changes[1],
+                    first_slope,
+                    second_slope,
+                    missing,
+                    0.0,
+                )
+            elif name == "sqrt":
+                step = (codes[name], k, a, 0, 0, 0, 0, 0.0)
+            elif name == "log":
+                step = (codes[name], k, a, 0, change.get(node, 0), 0, 0, 0.0)
+            elif name == "exp":
+                step = (codes[name], k, a, 0, changes[0], 0, 0, 0.0)
+            elif name == "pow":
+                power, itself = float(graph.data[node]), change.get(node, 0)
+                step = (codes[name], k, a, 0, changes[0], itself, 0, power)
+            elif node in plan.slopes:
+                slope = plan.slopes[node][0]
+                still, b = 2 if slope in plan.static else 0, place[slope]
+                step = (codes["composed"], k, a, b, changes[0], 0, still, 0.0)
+        if step is not None and node not in plan.static:
+            steps.append(step)
+        elif name not in ("input", "constant") and node not in plan.static:
+            return None
+        if node in change:
+            steps.append((codes["change"], change[node], k, 0, 0, 0, 0, 0.0))
+    # A state that the right-hand side does not contain still has a series.
+    for position in solution._states:
+        if inputs[position] < 0:
+            inputs[position] = len(numbers)
+            numbers.append(0.0)
+    moving = [place[n] for n in plan.order if n not in plan.static]
+    return module.Series(
+        numbers=numbers,
+        starts=starts,
+        steps=steps,
+        inputs=inputs,
+        states=[inputs[position] for position in solution._states],
+        slopes=[place[node] for node in plan.program.outputs],
+        moving=[*moving, *change.values()],
+        called=tuple(called),
+        reference=solution._in_python,
+    )
 
 
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")

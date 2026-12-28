@@ -25,7 +25,7 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.numerics.linalg import Matrix, Vector, lu_solve, sandwich
+from uncertis.numerics.linalg import Matrix, Vector, identity, lu_solve_many, sandwich
 from uncertis.numerics.optimize import brent_root, central_jacobian
 from uncertis.numerics.special.polygamma import EULER_GAMMA
 from uncertis.stats.distributions import GeneralizedExtremeValue
@@ -1068,10 +1068,7 @@ def _delta_covariance(
             estimates,
             typical_scale=scales,
         )
-        columns = [
-            lu_solve(jacobian, tuple(1.0 if i == j else 0.0 for i in range(k)))
-            for j in range(k)
-        ]
+        columns = lu_solve_many(jacobian, identity(k))
     except (ValueError, ArithmeticError) as error:
         return undefined, None, f"standard errors unavailable: {error}"
     inverse = tuple(tuple(columns[j][i] for j in range(k)) for i in range(k))

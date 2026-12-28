@@ -51,7 +51,9 @@ from uncertis.numerics.linalg import (
     cholesky_of_covariance,
     inverse_spd,
     solve_lower,
+    solve_lower_many,
     symmetric_eigen,
+    transpose,
 )
 
 __all__ = ["NormalGeodesic", "normal_geodesic"]
@@ -329,8 +331,8 @@ def normal_geodesic(
     cholesky_of_covariance(tables[1])
     # In units of the first law it has the mean zero and the unit matrix.
     mean = solve_lower(half, tuple(b - a for a, b in zip(start, end, strict=True)))
-    columns = [solve_lower(half, column) for column in zip(*tables[1], strict=True)]
-    rows = [solve_lower(half, row) for row in zip(*columns, strict=True)]
+    columns = solve_lower_many(half, transpose(tables[1]))
+    rows = solve_lower_many(half, transpose(columns))
     spread = tuple(
         tuple(0.5 * (rows[i][j] + rows[j][i]) for j in range(n)) for i in range(n)
     )

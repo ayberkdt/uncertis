@@ -25,6 +25,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -630,10 +631,9 @@ class KarhunenLoeveExpansion:
         scaled = tuple(
             math.sqrt(lam) * c for lam, c in zip(self.eigenvalues, xi, strict=True)
         )
+        columns = zip(*self.eigenvectors[: len(scaled)], strict=True)
         return tuple(
-            self.mean
-            + math.fsum(s * self.eigenvectors[k][i] for k, s in enumerate(scaled))
-            for i in range(len(self.points))
+            [self.mean + math.fsum(map(mul, scaled, column)) for column in columns]
         )
 
     @_equation("EQ-PROC-KL-001")

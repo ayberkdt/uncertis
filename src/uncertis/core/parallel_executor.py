@@ -18,7 +18,10 @@ recorded in a JSON manifest that is rewritten through a temporary file in the
 same directory (``fsync``, then ``os.replace``; the replace is atomic on POSIX,
 is not documented as atomic on Windows, and the directory is not ``fsync``-ed);
 a later call with the same settings reruns only the blocks that are missing.
-One checkpoint file must not be used by two concurrent runs.
+From 32 blocks on, the manifest is rewritten when the number of blocks has doubled
+and at the end; in between, each block is one line in ``<manifest>.journal``, forced
+to the disk as well (ADR-0703). The time for the bookkeeping then grows in proportion
+to the number of blocks. One checkpoint file must not be used by two concurrent runs.
 
 Four opt-in additions leave a default call unchanged, except that a manifest
 which lists a block id twice is now refused (ADR-0359). With
@@ -40,8 +43,7 @@ the run fails with :class:`BlockExecutionError`. Thread and serial runs refuse
 Limits stated here and not hidden: results must be plain JSON data when a
 checkpoint is used (``NaN`` and infinity are refused) and are then returned in
 their JSON-decoded form, tuples becoming lists, for computed and resumed blocks
-alike; the manifest is rewritten in full for every block, so the total cost of
-a checkpointed run grows quadratically with the number of blocks; a retry or a
+alike; a manifest that is copied during a run needs its journal beside it; a retry or a
 cancellation never interrupts a running block (only ``timeout`` stops a block,
 and only by killing its worker process), and there is no delay between retries;
 cluster templates and remote schedulers are not provided; the process mode
@@ -49,7 +51,7 @@ needs a picklable callable that a spawned worker can import (a function defined
 in ``__main__`` under ``-c``, a REPL or a notebook is pickled but cannot be
 imported, and then the pool breaks) and never falls back to another executor.
 
-Experimental (unreleased; ADR-0350, ADR-0359, ADR-0374).
+Experimental (unreleased; ADR-0350, ADR-0359, ADR-0374, ADR-0703).
 
 References:
     [REF-STEELE-LEA-FLOOD-2014], [EQ-RNG-SPLITMIX-001], [EQ-RNG-BLOCK-001].
@@ -87,6 +89,8 @@ from typing import Any, TypeVar
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._journal import Journal, JournalError, read_journal
+from uncertis.core._keeping import kept
 from uncertis.core.evidence_records import canonical_json, sha256_digest
 from uncertis.core.random_streams import RandomStream, derive_seed
 
@@ -118,6 +122,17 @@ _EXECUTORS = ("serial", "thread", "process")
 _REPLACE_ATTEMPTS = 6
 _REPLACE_BACKOFF = 0.02
 _MESSAGE_LIMIT = 500
+#: A manifest with fewer blocks is rewritten for every block.
+_JOURNAL_FROM = 32
+_HEADER_FIELDS = (
+    "schema_version",
+    "rng_rule",
+    "root_seed",
+    "n_blocks",
+    "block_size",
+    "n_samples",
+    "config_digest",
+)
 THREAD_CAP_VARIABLES = (
     "OMP_NUM_THREADS",
     "OPENBLAS_NUM_THREADS",
@@ -422,15 +437,19 @@ class CheckpointStatus:
     Attributes:
         path: The manifest path.
         n_blocks: Number of logical blocks the manifest was written for.
-        finished: Block indices with a result in the manifest, ascending.
+        finished: Block indices with a result in the manifest or in its journal,
+            ascending.
         gaps: Indices in ``range(n_blocks)`` with no result, ascending.
-        attempts: Attempts stored in the manifest, oldest first.
+        attempts: Attempts stored in the manifest, oldest first, then those of the
+            journal.
         thread_caps: Thread-cap variables stored in the manifest, as
             ``(name, value)`` pairs sorted by name.
         temp_files: Names of the temporary files that a write of this manifest
             creates (``<manifest>.<random>.tmp``, the random part without a
             dot) and left behind, sorted. A file of a sibling manifest such as
             ``<manifest>.v2`` is not listed.
+        journaled: Blocks among the finished ones that only the journal holds,
+            ascending. The manifest has them after the run or its next start.
 
     References:
         No mathematical equation is evaluated. See [EQ-RNG-BLOCK-001].
@@ -444,6 +463,7 @@ class CheckpointStatus:
     attempts: tuple[BlockAttempt, ...]
     thread_caps: tuple[tuple[str, str], ...]
     temp_files: tuple[str, ...]
+    journaled: tuple[int, ...] = ()
 
 
 @_source(
@@ -593,7 +613,8 @@ def merge_tree(items: Sequence[T], combine: Callable[[T, T], T]) -> T:
         raise ValueError("merge_tree needs at least one item")
     level = list(items)
     while len(level) > 1:
-        merged = [combine(level[i], level[i + 1]) for i in range(0, len(level) - 1, 2)]
+        pairs = zip(level[::2], level[1::2], strict=False)
+        merged = [kept(combine(left, right)) for left, right in pairs]
         if len(level) % 2:
             merged.append(level[-1])
         level = merged
@@ -616,7 +637,7 @@ def _call_block(task: Callable[[int, RandomStream], Any], index: int, root: int)
         [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
 
     """
-    return task(index, block_stream(root, index))
+    return kept(task(index, block_stream(root, index)))
 
 
 class _RemoteError(RuntimeError):
@@ -1012,6 +1033,26 @@ def _manifest_text(
     return canonical_json(body)
 
 
+@_equation("EQ-RNG-BLOCK-001")
+def _plain_attempts(attempts: Sequence[BlockAttempt]) -> list[dict[str, Any]]:
+    """Return attempt records as JSON data.
+
+    References:
+        [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
+
+    """
+    return [
+        {
+            "block": a.block,
+            "attempt": a.attempt,
+            "outcome": a.outcome,
+            "error_type": a.error_type,
+            "message": a.message,
+        }
+        for a in attempts
+    ]
+
+
 class _Obj(dict[str, Any]):
     """A decoded JSON object that remembers the keys it repeated.
 
@@ -1143,6 +1184,67 @@ def _doc_blocks(
             raise CheckpointError(f"checkpoint block {index} fails its digest")
         blocks[index] = (entry["digest"], entry["result"])
     return blocks
+
+
+@_equation("EQ-RNG-BLOCK-001")
+def _run_digest(header: dict[str, Any]) -> str:
+    """Return the digest of the settings by which a journal names its run.
+
+    References:
+        [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
+
+    """
+    return sha256_digest(canonical_json({k: header.get(k) for k in _HEADER_FIELDS}))
+
+
+@_equation("EQ-RNG-BLOCK-001")
+def _with_journal(
+    path: Path,
+    header: dict[str, Any],
+    n_blocks: int,
+    blocks: dict[int, tuple[str, Any]],
+) -> tuple[tuple[int, ...], tuple[BlockAttempt, ...]]:
+    """Add the blocks of the journal to those of the manifest.
+
+    Args:
+        path: Manifest file.
+        header: Settings of the run, from the manifest or from the present call.
+        n_blocks: Number of logical blocks.
+        blocks: Blocks of the manifest; those of the journal are added.
+
+    Returns:
+        The blocks that only the journal holds, ascending, and its attempts.
+
+    Raises:
+        CheckpointError: If the journal is damaged or malformed, belongs to another
+            run, or has another result for a block of the manifest.
+
+    References:
+        [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
+
+    """
+    try:
+        entries = read_journal(path, _run_digest(header))
+    except JournalError as error:
+        raise CheckpointError(str(error)) from error
+    added: list[int] = []
+    attempts: list[BlockAttempt] = []
+    for entry in entries:
+        index = entry.pop("block", None)
+        raw = entry.pop("attempts", [])
+        if type(index) is not int:
+            raise CheckpointError(f"the journal of {path} has a malformed entry")
+        table = {"blocks": {str(index): entry}, "attempts": raw}
+        found = _doc_blocks(path, table, n_blocks)[index]
+        if index not in blocks:
+            blocks[index] = found
+            added.append(index)
+            attempts.extend(_doc_extras(path, table)[0])
+        elif blocks[index][0] != found[0]:
+            raise CheckpointError(
+                f"block {index} differs between checkpoint {path} and its journal"
+            )
+    return tuple(sorted(added)), tuple(attempts)
 
 
 @_equation("EQ-RNG-BLOCK-001")
@@ -1327,8 +1429,9 @@ def checkpoint_status(path: str | os.PathLike[str]) -> CheckpointStatus:
     """Report what a checkpoint holds, without running or changing anything.
 
     Every block is checked against its digest, the manifest against its own
-    digest, and the table against duplicate ids and out-of-range ids. The gaps
-    are the indices of ``range(n_blocks)`` that have no result.
+    digest, and the table against duplicate ids and out-of-range ids. The blocks of the
+    journal beside the manifest are included. The gaps are the indices of
+    ``range(n_blocks)`` that have no result.
 
     Args:
         path: Manifest file.
@@ -1356,15 +1459,17 @@ def checkpoint_status(path: str | os.PathLike[str]) -> CheckpointStatus:
         raise CheckpointError(f"checkpoint {target} has no valid block count")
     blocks = _doc_blocks(target, doc, n_blocks)
     attempts, caps = _doc_extras(target, doc)
+    journaled, later = _with_journal(target, doc, n_blocks, blocks)
     finished = tuple(sorted(blocks))
     return CheckpointStatus(
         path=str(target),
         n_blocks=n_blocks,
         finished=finished,
         gaps=tuple(i for i in range(n_blocks) if i not in blocks),
-        attempts=attempts,
+        attempts=attempts + later,
         thread_caps=tuple(sorted(caps.items())),
         temp_files=tuple(f.name for f in _temp_files(target)),
+        journaled=journaled,
     )
 
 
@@ -1785,6 +1890,8 @@ def run_blocks(
     attempts: list[BlockAttempt] = []
     prior_attempts: tuple[BlockAttempt, ...] = ()
     recovered: str | None = None
+    journal: Journal | None = None
+    journaled: tuple[int, ...] = ()
     caps = _thread_caps()
     if checkpoint is not None:
         if not isinstance(config_digest, str) or not config_digest:
@@ -1803,8 +1910,14 @@ def run_blocks(
         }
         if recover_temp and not path.exists():
             recovered = _adopt_temp(path, header, n_blocks)
+        journal = Journal(path, _run_digest(header))
         if path.exists():
             stored, prior_attempts, _ = _read_manifest(path, header, n_blocks)
+            journaled, later = _with_journal(path, header, n_blocks, stored)
+            prior_attempts += later
+        else:
+            # Without its manifest a journal belongs to a run that was given up.
+            journal.clear()
     resumed = tuple(sorted(stored))
     results: dict[int, Any] = {i: stored[i][1] for i in stored}
     pending = [i for i in range(n_blocks) if i not in stored]
@@ -1812,7 +1925,7 @@ def run_blocks(
     track = retries > 0 or limit is not None
     keep_caps = track or cancel is not None
     tries: dict[int, int] = {}
-    unsaved = False
+    unsaved, saved_attempts, in_manifest = False, 0, len(stored)
 
     def all_attempts() -> tuple[BlockAttempt, ...]:
         """Return the stored attempts, then this call's sorted by block and number.
@@ -1841,16 +1954,7 @@ def run_blocks(
         out: dict[str, Any] = {}
         every = all_attempts()
         if every:
-            out["attempts"] = [
-                {
-                    "block": a.block,
-                    "attempt": a.attempt,
-                    "outcome": a.outcome,
-                    "error_type": a.error_type,
-                    "message": a.message,
-                }
-                for a in every
-            ]
+            out["attempts"] = _plain_attempts(every)
         if keep_caps and caps:
             out["thread_caps"] = caps
         return out or None
@@ -1886,20 +1990,57 @@ def run_blocks(
             )
         unsaved = True
 
-    def persist() -> None:
-        """Write attempts that no manifest write has stored yet (best effort).
+    def save(newest: int | None = None) -> None:
+        """Write the manifest, or one line of the journal for the newest block.
+
+        Args:
+            newest: The block that was added last; without it the manifest is
+                written.
+
+        Raises:
+            CheckpointError: If the file cannot be written.
 
         References:
             [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
 
         """
-        if path is None or not unsaved:
+        nonlocal in_manifest, saved_attempts, unsaved
+        assert path is not None and journal is not None
+        if newest is None or not (
+            _JOURNAL_FROM <= in_manifest <= len(stored) < min(2 * in_manifest, n_blocks)
+        ):
+            _write_atomic(path, _manifest_text(header, stored, extras()))
+            journal.clear()
+            in_manifest = len(stored)
+        else:
+            digest, result = stored[newest]
+            entry = {"block": newest, "digest": digest, "result": result}
+            if len(attempts) > saved_attempts:
+                entry["attempts"] = _plain_attempts(attempts[saved_attempts:])
+            try:
+                journal.append(entry)
+            except OSError as exc:
+                raise CheckpointError(
+                    f"cannot write journal {journal.path}: {type(exc).__name__}: {exc}"
+                ) from exc
+        saved_attempts, unsaved = len(attempts), False
+
+    def persist() -> None:
+        """Write what the manifest does not have yet (best effort).
+
+        If this fails, the blocks of the journal are still there.
+
+        References:
+            [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
+
+        """
+        if journal is None or not (unsaved or journal.entries):
             return
         with contextlib.suppress(CheckpointError):
-            _write_atomic(path, _manifest_text(header, stored, extras()))
+            save()
 
     def record(index: int, value: Any, ok_attempt: int | None = None) -> None:
-        """Store one finished block, and write the manifest if checkpointed.
+        """Store one finished block, and write it to the disk if checkpointed.
 
         Args:
             index: Block index.
@@ -1911,7 +2052,6 @@ def run_blocks(
             [EQ-RNG-BLOCK-001]. No mathematical equation is evaluated.
 
         """
-        nonlocal unsaved
         if index in results:
             raise RuntimeError(f"block {index} finished twice")
         if path is not None:
@@ -1923,14 +2063,13 @@ def run_blocks(
             if ok_attempt is not None:
                 note(index, ok_attempt, None)
             try:
-                _write_atomic(path, _manifest_text(header, stored, extras()))
+                save(index)
             except CheckpointError as exc:
                 del stored[index]
                 if ok_attempt is not None:
                     attempts.pop()
                 exc.completed = dict(sorted(results.items()))
                 raise
-            unsaved = False
             results[index] = plain
             computed.append(index)
             return
@@ -2190,6 +2329,9 @@ def run_blocks(
                 slot.stop(graceful=slot.index is None)
         return failures, write_error, stopped
 
+    if journaled:
+        # The next line would start a new journal, so the manifest takes the old one.
+        save()
     try:
         if executor == "serial":
             for index in pending:

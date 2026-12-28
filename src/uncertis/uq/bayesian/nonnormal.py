@@ -38,7 +38,7 @@ import random
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from statistics import NormalDist, median, stdev
+from statistics import median, stdev
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -48,6 +48,7 @@ from uncertis.core import (
     resolve_stream,
 )
 from uncertis.core._checks import known_number
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.uq.bayesian.scale_priors import ScalePrior, gauss_legendre_rule
 
 __all__ = [
@@ -1297,12 +1298,7 @@ def _phi_mass(zl: float, zu: float) -> float:
         [EQ-MEAS-GUM-072].
 
     """
-    root = math.sqrt(2.0)
-    if zl > 0.0:
-        return 0.5 * (math.erfc(zl / root) - math.erfc(zu / root))
-    if zu < 0.0:
-        return 0.5 * (math.erfc(-zu / root) - math.erfc(-zl / root))
-    return NormalDist().cdf(zu) - NormalDist().cdf(zl)
+    return STANDARD_NORMAL.between(zl, zu)
 
 
 @dataclass(frozen=True)
