@@ -60,6 +60,7 @@ import importlib.util
 import inspect
 import json
 import sys
+import types
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import ModuleType
@@ -217,7 +218,9 @@ def describe(value: object, kind: str) -> dict[str, Any]:
         except (TypeError, ValueError):
             entry["signature"] = "unavailable"
     elif kind == "constant":
-        entry["type"] = type(value).__name__
+        # Python 3.14 calls the type of ``int | str`` Union.
+        union = isinstance(value, types.UnionType)
+        entry["type"] = "UnionType" if union else type(value).__name__
     return entry
 
 
