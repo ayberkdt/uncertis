@@ -72,6 +72,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
+from uncertis.measurement.dynamics.timing_uncertainty import periodic_shift
 from uncertis.measurement.signal.signal import dft
 from uncertis.numerics.linalg import (
     Matrix,
@@ -866,7 +867,7 @@ def _check_records(
 @_equation("EQ-MEAS-SIG-112")
 def _coefficients(
     reference: Vector, copy: Vector, dt: float
-) -> tuple[list[float], list[complex], float, float, float]:
+) -> tuple[list[float], list[complex], float, float]:
     """Return the spectral terms of the cross-correlation and the energies.
 
     Args:
@@ -875,7 +876,7 @@ def _coefficients(
         dt: Sample spacing.
 
     Returns:
-        ``(omega_k, c_k, sum x^2, sum x'^2, sum y^2)`` with ``c_k =
+        ``(omega_k, c_k, sum x^2, sum x'^2)`` with ``c_k =
         conj(Y_k) X_k / N`` so that ``C(D) = Re sum_k c_k exp(-i omega_k D)``.
 
     Raises:
@@ -901,8 +902,7 @@ def _coefficients(
     if ex <= 0.0:
         raise ValueError("the reference record is zero")
     e1 = math.fsum(w * w * abs(spec_x[k]) ** 2 for k, w in zip(ks, om, strict=True)) / n
-    ey = math.fsum(v * v for v in copy)
-    return om, c, ex, e1, ey
+    return om, c, ex, e1
 
 
 @_equation("EQ-MEAS-SIG-112")
@@ -972,7 +972,7 @@ def band_limited_correlation(
     if derivative not in (0, 1, 2):
         raise ValueError("derivative must be 0, 1 or 2")
     x, y, h = _check_records(reference, copy, dt)
-    om, c, _, _, _ = _coefficients(x, y, h)
+    om, c, _, _ = _coefficients(x, y, h)
     return _eval(om, c, require_finite_real(delay, name="delay"), derivative)
 
 
@@ -1134,7 +1134,7 @@ def estimate_delay(
         or oversample < 2
     ):
         raise ValueError("oversample must be an integer of at least 2")
-    om, c, ex, e1, ey = _coefficients(x, y, h)
+    om, c, ex, e1 = _coefficients(x, y, h)
     n = len(x)
     period = n * h
     m = oversample * n
@@ -1149,7 +1149,9 @@ def estimate_delay(
     if cmax <= 0.0 or curvature >= 0.0:
         raise ValueError("the correlation has no positive maximum (gain not positive)")
     gain = cmax / ex
-    rss = max(ey - cmax * cmax / ex, 0.0)
+    # The same number is sum y^2 - C^2 / sum x^2, whose digits cancel for little noise.
+    moved = periodic_shift(x, -d_hat / h)
+    rss = math.fsum((b - gain * a) ** 2 for a, b in zip(moved, y, strict=True))
     resid = math.sqrt(rss / (n - 2))
     if noise_sd is None:
         sigma = resid
@@ -1205,7 +1207,7 @@ def fitted_gain(
 
     """
     x, y, h = _check_records(reference, copy, dt)
-    om, c, ex, _, _ = _coefficients(x, y, h)
+    om, c, ex, _ = _coefficients(x, y, h)
     return _eval(om, c, require_finite_real(delay, name="delay"), 0) / ex
 
 
@@ -1265,7 +1267,7 @@ def delay_gain_effect(
         )
     if len(x) < 4:
         raise ValueError("at least four samples are required")
-    om, c, ex, e1, _ = _coefficients(x, x, h)
+    om, c, ex, e1 = _coefficients(x, x, h)
     power = [v.real for v in c]
     total = math.fsum(power)
     loss = (

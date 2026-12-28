@@ -309,48 +309,50 @@ class StepTimingEffectTests(unittest.TestCase):
                 )
 
     def test_bias_equals_dense_second_differences_of_the_refit(self) -> None:
-        """The order-two bias equals ``(1/2) sum Sigma_nm d2 theta / de_n de_m``."""
+        """The order-two bias equals ``(1/2) sum Sigma_nm d2 theta / de_n de_m``.
+
+        A fit stops with an error of its own, which a small step ``h`` divides by
+        ``h^2``. Two larger steps are combined so that their error of the order
+        ``h^2`` cancels.
+        """
+        sd, sj = 0.002, 0.0015
         for (kind, th, u), times in ((FIRST, T1_SMALL), (SECOND, T2_SMALL)):
-            sd, sj = 0.002, 0.0015
             eff = step_timing_effect(
                 kind, times, th, sd_delay=sd, sd_jitter=sj, step=u, order=2
             )
-            n, p = len(times), len(th)
-            h = 1e-4
-            zero = [0.0] * n
-            f0 = refit(kind, times, th, u, zero)
-            exact = [0.0] * p
-            for a in range(n):
-                for b in range(a, n):
-                    if a == b:
-                        up = list(zero)
-                        dn = list(zero)
-                        up[a], dn[a] = h, -h
-                        d2 = [
-                            (x - 2.0 * z + y) / (h * h)
-                            for x, z, y in zip(
-                                refit(kind, times, th, u, up),
-                                f0,
-                                refit(kind, times, th, u, dn),
-                                strict=True,
-                            )
-                        ]
-                        weight = 0.5 * (sd * sd + sj * sj)
-                    else:
-                        pts = []
-                        for sa, sb in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-                            e = list(zero)
-                            e[a], e[b] = sa * h, sb * h
-                            pts.append(refit(kind, times, th, u, e))
-                        d2 = [
-                            (p1 - p2 - p3 + p4) / (4.0 * h * h)
-                            for p1, p2, p3, p4 in zip(*pts, strict=True)
-                        ]
-                        weight = sd * sd  # (1/2) * 2 * Sigma_ab
-                    for i in range(p):
-                        exact[i] += weight * d2[i]
-            for got, want in zip(eff.bias, exact, strict=True):
-                self.assertAlmostEqual(got, want, delta=2e-4 * abs(want))
+            n = len(times)
+
+            def moved(
+                errors: dict[int, float],
+                kind: str = kind,
+                th: tuple[float, ...] = th,
+                u: float = u,
+                times: tuple[float, ...] = times,
+            ) -> tuple[float, ...]:
+                """Return the fitted parameters for errors of a few times."""
+                return refit(
+                    kind, times, th, u, [errors.get(k, 0.0) for k in range(len(times))]
+                )
+
+            still = moved({})
+            sums = []
+            for h in (1e-3, 2e-3):
+                total = [0.0] * len(th)
+                for a in range(n):
+                    up, down = moved({a: h}), moved({a: -h})
+                    weight = 0.5 * (sd * sd + sj * sj) / (h * h)
+                    for i, (x, z, y) in enumerate(zip(up, still, down, strict=True)):
+                        total[i] += weight * (x - 2.0 * z + y)
+                    for b in range(a + 1, n):
+                        for sa, sb in ((h, h), (h, -h), (-h, h), (-h, -h)):
+                            # (1/2) * 2 * Sigma_ab, over 4 h^2
+                            weight = math.copysign(sd * sd / (4.0 * h * h), sa * sb)
+                            for i, x in enumerate(moved({a: sa, b: sb})):
+                                total[i] += weight * x
+                sums.append(total)
+            for got, fine, coarse in zip(eff.bias, *sums, strict=True):
+                want = (4.0 * fine - coarse) / 3.0
+                self.assertAlmostEqual(got, want, delta=1e-4 * abs(want))
 
     def test_delay_bias_against_gauss_hermite_quadrature_and_scaling(self) -> None:
         """The bias equals ``E theta_hat(d) - theta`` up to ``O(s^4)``."""
@@ -470,6 +472,17 @@ class DelayEstimationTests(unittest.TestCase):
             self.assertAlmostEqual(est.delay, wrapped, delta=1e-12)
             self.assertAlmostEqual(est.gain, GAIN, delta=1e-12)
             self.assertLess(est.residual_sd, 1e-12)
+
+    def test_little_noise_is_not_lost(self) -> None:
+        """The residual is right for noise of ``1e-10`` of the signal."""
+        rng = random.Random(5)
+        for size in (1e-3, 1e-7, 1e-10):
+            noise = [rng.gauss(0.0, size) for _ in range(N_REC)]
+            copy = [v + e for v, e in zip(delayed_copy(0.0137), noise, strict=True)]
+            found = estimate_delay(REFERENCE, copy, DT).residual_sd
+            spread = math.sqrt(math.fsum(e * e for e in noise) / N_REC)
+            with self.subTest(size=size):
+                self.assertAlmostEqual(found, spread, delta=0.1 * spread)
 
     def test_exact_shift_route_agrees(self) -> None:
         """A copy made with the exact Fourier shift gives the same delay."""

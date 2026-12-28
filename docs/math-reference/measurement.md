@@ -3171,7 +3171,7 @@ The record is `y_n = f(t_n + d + j_n; theta)` with a common delay `d` (standard 
 
 ### EQ-MEAS-SIG-112 — Delay of a noisy copy from the band-limited cross-correlation
 
-For a periodic band-limited reference `x` (spectrum `X_k`, `N` samples, spacing `dt`, `omega_k = 2 pi m_k / (N dt)`) and a copy `y_n = a x(t_n - D) + w_n`, the sum of squares `sum (y - a x(t - D))^2 = sum y^2 - 2 a C(D) + a^2 sum x^2` has `sum x(t - D)^2 = sum x^2` for every `D` (Fourier shift), so for `a > 0` the least-squares delay maximizes `C(D) = sum_n y_n x(t_n - D) = (1/N) Re sum_k conj(Y_k) X_k e^(-i omega_k D)`; `C'(D) = (1/N) Re sum conj(Y_k) X_k (-i omega_k) e^(-i omega_k D)`, `C'' = -(1/N) Re sum omega_k^2 conj(Y_k) X_k e^(-i omega_k D)`; the gain is `a_hat = C(D_hat) / sum x^2` and the residual variance `(sum y^2 - C(D_hat)^2 / sum x^2) / (N - 2)`.
+For a periodic band-limited reference `x` (spectrum `X_k`, `N` samples, spacing `dt`, `omega_k = 2 pi m_k / (N dt)`) and a copy `y_n = a x(t_n - D) + w_n`, the sum of squares `sum (y - a x(t - D))^2 = sum y^2 - 2 a C(D) + a^2 sum x^2` has `sum x(t - D)^2 = sum x^2` for every `D` (Fourier shift), so for `a > 0` the least-squares delay maximizes `C(D) = sum_n y_n x(t_n - D) = (1/N) Re sum_k conj(Y_k) X_k e^(-i omega_k D)`; `C'(D) = (1/N) Re sum conj(Y_k) X_k (-i omega_k) e^(-i omega_k D)`, `C'' = -(1/N) Re sum omega_k^2 conj(Y_k) X_k e^(-i omega_k D)`; the gain is `a_hat = C(D_hat) / sum x^2` and the residual variance `(sum y^2 - C(D_hat)^2 / sum x^2) / (N - 2)`. This difference cancels for little noise, so the sum of the squares `(y_n - a_hat x(t_n - D_hat))^2` is formed, which is the same number.
 
 - Domain: a whole number of cycles in the record, no content at the Nyquist bin of the reference (the Nyquist bin is left out of the sums), a reference without noise, white noise of one variance, `a > 0`; the delay is defined modulo `N dt` and returned in `[-N dt / 2, N dt / 2)`; a start from `oversample * N` lags over one period (a table of angles `2 pi k j / M`) and Newton iteration on `C'` in the bracket of the best lag (bisection when the step leaves the bracket, golden-section search when `C'` does not change sign), which assumes one dominant maximum.
 - Meaning: for `N = 64` samples at 10 ms with harmonics 3, 7 and 12 (amplitudes 1, 0.6, 0.3) and gain 1.7, noise-free copies delayed by 0.0137, -0.2, 0.31, -0.3, 0, 0.0049 and 0.4 s are recovered with a largest delay error `5.6e-17` (after reduction modulo the 0.64 s record) and a largest gain error `1.6e-15`, in one to three Newton iterations; `C` at the integer lags equals the brute-force circular sum to `5.0e-14` absolute (the values are of order 80); `C'` and `C''` equal central differences (step 1e-6 s) to a relative `1.1e-9` and `1.0e-9`; a copy built by the exact Fourier shift of [EQ-MEAS-SIG-084] gives the same delay to `1.7e-18`.
@@ -3193,9 +3193,8 @@ The information matrix of `(D, a)` for `y = a x(t - D) + w` is diagonal, `diag(a
 - Code: `measurement.dynamics.timing_transient.estimate_delay`, `measurement.dynamics.timing_transient.delay_gain_effect`.
 - Source: derived here (Fisher information of a delay in white noise, Parseval identity of the Fourier shift, second-order expansion of the profile objective); checked by exact identities and by seeded simulation.
 - Builds on:
+  - [EQ-MEAS-SIG-084](measurement.md#eq-meas-sig-084--spectral-derivative-and-exact-fractional-shift-of-a-periodic-band-limited-record) Spectral derivative and exact fractional shift of a periodic band-limited record (register Meaning; code `measurement.dynamics.timing_transient.estimate_delay` via `measurement.dynamics.timing_uncertainty.periodic_shift`)
   - [EQ-MEAS-SIG-112](measurement.md#eq-meas-sig-112--delay-of-a-noisy-copy-from-the-band-limited-cross-correlation) Delay of a noisy copy from the band-limited cross-correlation (register Domain, Meaning; code `measurement.dynamics.timing_transient.estimate_delay` via `measurement.dynamics.timing_transient._coefficients`)
-- See also:
-  - [EQ-MEAS-SIG-084](measurement.md#eq-meas-sig-084--spectral-derivative-and-exact-fractional-shift-of-a-periodic-band-limited-record) Spectral derivative and exact fractional shift of a periodic band-limited record (register Meaning)
 - Registry: [EQ-MEAS-SIG-113](../equation-registry.md#eq-meas-sig-113--standard-uncertainty-of-the-estimated-delay)
 
 ### EQ-MEAS-SIG-114 — Effect of the estimated delay on the fitted gain
@@ -3258,8 +3257,7 @@ For `N` samples with discrete Fourier transform `X_k` (bin `k` at signed index `
   - [EQ-MEAS-SIG-001](measurement.md#eq-meas-sig-001--discrete-fourier-transform-inverse-and-parseval) Discrete Fourier transform, inverse and Parseval (register Source)
 - Used by:
   - [EQ-MEAS-SIG-112](measurement.md#eq-meas-sig-112--delay-of-a-noisy-copy-from-the-band-limited-cross-correlation) Delay of a noisy copy from the band-limited cross-correlation (register Meaning, Source)
-- See also:
-  - [EQ-MEAS-SIG-113](measurement.md#eq-meas-sig-113--standard-uncertainty-of-the-estimated-delay) Standard uncertainty of the estimated delay (register Meaning)
+  - [EQ-MEAS-SIG-113](measurement.md#eq-meas-sig-113--standard-uncertainty-of-the-estimated-delay) Standard uncertainty of the estimated delay (register Meaning; code `measurement.dynamics.timing_transient.estimate_delay` via `measurement.dynamics.timing_uncertainty.periodic_shift`)
 - Registry: [EQ-MEAS-SIG-084](../equation-registry.md#eq-meas-sig-084--spectral-derivative-and-exact-fractional-shift-of-a-periodic-band-limited-record)
 
 ## `uncertis.measurement.dynamics.tv_reconstruction`

@@ -126,3 +126,8 @@ the tests; 20 tests, about 17 s):
   `3.66e-4` against the joint bias `3.96e-4` (`-0.92` standard errors,
   `11.3` standard errors above zero) and the gain variance is `0.843` times
   `sigma^2 / sum x^2` (`-2.27` standard errors).
+- Little noise (2026-12-29): the residual was formed as a difference of two
+  energies, whose digits cancel. A noise below `1e-8` of the signal came out as
+  zero or as `2e-8`, depending on the C library. The sum of the squared
+  residuals takes its place; noise of `1e-10` of the signal is found within
+  10 %.

@@ -21222,12 +21222,19 @@
     ],
     "EQ-MEAS-SIG-113": [
       {
-        "certain": false,
+        "certain": true,
+        "code": [
+          {
+            "symbol": "measurement.dynamics.timing_transient.estimate_delay",
+            "via": "measurement.dynamics.timing_uncertainty.periodic_shift"
+          }
+        ],
+        "code_witnesses": 1,
         "equation": "EQ-MEAS-SIG-084",
         "register": [
           "Meaning"
         ],
-        "relation": "registry_mention"
+        "relation": "uses_result"
       },
       {
         "certain": true,

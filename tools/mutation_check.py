@@ -18338,6 +18338,20 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The simpler model keeps the old parameters.",
     ),
     Mutant(
+        name="residuals_from_a_difference",
+        path="uncertis/measurement/dynamics/timing_transient.py",
+        old=(
+            "    rss = math.fsum((b - gain * a) ** 2 for a, b in zip(moved, y, "
+            "strict=True))\n"
+        ),
+        new="    rss = max(math.fsum(b * b for b in y) - cmax * cmax / ex, 0.0)\n",
+        tests=(
+            "test_timing_transient.DelayEstimationTests.test_little_noise_is_not_lost",
+        ),
+        origin="negative control of EQ-MEAS-SIG-112",
+        meaning="A noise of 1e-10 of the signal is reported as zero or as 1e-8.",
+    ),
+    Mutant(
         name="last_digits_choose_the_diagonal",
         path="uncertis/numerics/surfaces/mesh.py",
         old="_EQUAL: Final = 1.0 + 1e-9\n",
