@@ -12640,3 +12640,11 @@ Proposals, 2017.
 [https://peps.python.org/pep-0562/](https://peps.python.org/pep-0562/). Cited
 for the function `__getattr__` of a module, which Python calls when a name is
 missing. With it a package loads the module of a name at its first use.
+
+## REF-GLIBC-POW
+
+Free Software Foundation. "GNU C Library, sysdeps/ieee754/dbl-64/e_pow.c."
+Source code, versions 2.29 to 2.42, 2018.
+[https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c).
+Cited for the comment at the head of the file: the largest error of the function
+`pow` is 0.54 units in the last place.

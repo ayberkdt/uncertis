@@ -50,6 +50,7 @@ build ends with an error.
 | `tables.c` | From Python sequences to arrays of doubles and back |
 | `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
 | `checks.c` | Checks of numbers, vectors and matrices |
+| `powers.h`, `powers.c` | Squares and cubes that `pow` certainly returns, and all other powers |
 | `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
 | `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
@@ -57,7 +58,7 @@ build ends with an error.
 | `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
 | `moments.c` | The exact sums of numbers and of their squares, as integers |
 | `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
-| `tests/verify.c` | A program of its own that tries to refute `exact.h` |
+| `tests/verify.c`, `tests/powers.c` | Programs of their own that try to refute `exact.h` and `powers.h` |
 
 `exact.h` decides with a bound whether the last digit of a sum is certain, and whether a sum that
 only has to be compared with a limit is certain to be smaller. That both are right is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
@@ -70,6 +71,7 @@ with an exit code other than 0.
 
 ```bash
 python tools/kernel_checks.py sums        # the search for a counterexample
+python tools/kernel_checks.py powers      # the same for squares and cubes
 python tools/kernel_checks.py memory      # addresses and undefined behaviour (GCC)
 python tools/kernel_checks.py unwritten   # memory that is read before it is written (Valgrind)
 python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors, -ffast-math

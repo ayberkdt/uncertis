@@ -478,7 +478,11 @@ def step_of(
     if name == "pow":
         if type(data) not in (int, float) or abs(data) > 2.0**53:
             return None
+        if compiled_module("pow") is None:
+            return None
         return codes["pow"], out, a, 0, 0, 0, 0, float(data)
+    if name == "atan2" and compiled_module(name) is None:
+        return None
     known = codes.get(name)
     if known is not None and name not in ("log", "exp", "sqrt"):
         return known, out, a, b, 0, 0, 0, 0.0

@@ -55,33 +55,6 @@ static int is_finite(double value)
     return value - value == 0.0;
 }
 
-/* base ** exponent as float.__pow__ forms it; 0 for all special cases */
-static int power(double base, double exponent, double *value)
-{
-    if (exponent == 0.0) {
-        *value = 1.0;
-        return 1;
-    }
-    if (!is_finite(base) || !is_finite(exponent) || base == 0.0)
-        return 0;
-    int negative = 0;
-    if (base < 0.0) {
-        if (exponent != floor(exponent))
-            return 0;
-        negative = fmod(fabs(exponent), 2.0) == 1.0;
-        base = -base;
-    }
-    double found = 1.0;
-    if (base != 1.0) {
-        found = pow(base, exponent);
-        /* Underflow and overflow set errno, which Python looks at. */
-        if (!(found >= DBL_MIN && found <= DBL_MAX))
-            return 0;
-    }
-    *value = negative ? -found : found;
-    return 1;
-}
-
 /* Call a Python function of one float. 0 if it fails or returns something else. */
 static int call_python(PyObject *function, double argument, double *value)
 {
@@ -113,7 +86,7 @@ static int perform(const Step *step, double a, double b, PyObject *called, doubl
     case SQUARE: *value = a * a; return 1;
     case SIZE: *value = fabs(a); return 1;
     case SIGN: *value = (double)((a > 0.0) - (a < 0.0)); return 1;
-    case POWER: return power(a, step->number, value);
+    case POWER: return python_power(a, step->number, value);
     case ANGLE:
         *value = atan2(a, b);
         return is_finite(a) && is_finite(b);

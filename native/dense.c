@@ -292,13 +292,7 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
     return swaps;
 }
 
-/* -- Norms and powers as Python forms them ------------------------------------------ */
-
-double square(double x)
-{
-    static volatile const double two = 2.0;
-    return pow(x, two);
-}
+/* -- Norms as Python forms them ----------------------------------------------------- */
 
 /* math.hypot(x[0], x[step], ...). The algorithm of the interpreter this file is compiled
  * for (vector_norm in mathmodule.c); the module compares it with math.hypot when it is

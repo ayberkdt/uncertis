@@ -80,8 +80,12 @@ int factor(const double *a, Py_ssize_t size, double *lower);
  * 0 if there is no memory */
 int product_sum(const double *x, const double *y, Py_ssize_t n, double *value);
 
-/* x ** 2 calls the power function, which need not return the rounded product. */
+/* x ** 2; the power function need not return the rounded product */
 double square(double x);
+
+/* base ** exponent as float.__pow__ and math.pow form it; 0 for infinite and missing numbers
+ * and for everything that is an error */
+int python_power(double base, double exponent, double *value);
 
 /* Work of this size is done without the lock of the interpreter. */
 #define LONG_WORK 200000.0

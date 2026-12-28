@@ -112,6 +112,9 @@ jobs:
       - name: Search for a sum with a wrong last digit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/kernel_checks.py sums --millions 20 --digits 6
+      - name: Search for a square or a cube that pow does not return
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python tools/kernel_checks.py powers --millions 100
       - name: Addresses and undefined behaviour
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.compiler == 'gcc' }}
         run: python tools/kernel_checks.py memory

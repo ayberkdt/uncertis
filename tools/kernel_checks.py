@@ -8,6 +8,7 @@ two. This program checks the C code itself, and the tests::
     python tools/kernel_checks.py unwritten  # memory that is read before it is written
     python tools/kernel_checks.py compilers  # GCC and Clang, all levels of optimization
     python tools/kernel_checks.py sums       # native/tests/verify.c
+    python tools/kernel_checks.py powers     # native/tests/powers.c
 
 ``planted``: each entry of ``ERRORS`` changes one text in one file of ``native/``. The
 changed file is compiled, the extension module is linked from it and the unchanged rest,
@@ -127,12 +128,13 @@ PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
 INTERRUPTS = ("test_kernel_interrupts",)
+POWERS = ("test_kernel_powers",)
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *INTERRUPTS,
+    *(*INTERRUPTS, *POWERS),
 )
-SHORT_TESTS = (*SUMS, *ORDINARY, *PROGRAMS, *TRANSFORMS, *SPARSE)
+SHORT_TESTS = (*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *TRANSFORMS, *SPARSE)
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
     "-Wno-unused-parameter",
@@ -240,6 +242,30 @@ ERRORS: tuple[PlantedError, ...] = (
         "                    c[j] += 0.0 * error;",
         ORDINARY,
         "a matrix product is a plain sum",
+    ),
+    PlantedError(
+        "squares_and_cubes_close_to_a_tie",
+        "powers.h",
+        "rest <= 0.45 * unit;",
+        "rest <= 0.6 * unit;",
+        POWERS,
+        "the power function may return the other neighbour",
+    ),
+    PlantedError(
+        "cubes_without_the_rest_of_the_square",
+        "powers.h",
+        "left = rest_of_product(product, near, x) + left * x;",
+        "left = rest_of_product(product, near, x);",
+        POWERS,
+        "a cube is rounded twice",
+    ),
+    PlantedError(
+        "cubes_without_a_sign",
+        "powers.c",
+        "if (cube && base < 0.0)",
+        "if (cube && base < -DBL_MAX)",
+        POWERS,
+        "the cube of a negative number is positive",
     ),
     PlantedError(
         "elimination_with_the_last_of_equal_pivots",
@@ -665,16 +691,15 @@ def compilers(timeout: float) -> int:
     return int(failed > 0 or harm > 0 or not built)
 
 
-def sums(millions: float, digits: int) -> int:
-    """Return the exit status of the program that tries to refute the rounding test."""
+def search(name: str, sources: tuple[str, ...], *options: float) -> int:
+    """Return the exit status of a program that tries to refute a rule."""
     with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
-        program = str(Path(folder) / "verify")
+        program = str(Path(folder) / name)
+        files = [NATIVE / "tests" / f"{name}.c", *(NATIVE / s for s in sources)]
         command = [os.environ.get("CC", "cc"), "-O2", "-ffp-contract=off"]
-        command += [f"-I{NATIVE}", str(NATIVE / "tests" / "verify.c")]
-        subprocess.run(
-            [*command, str(NATIVE / "exact.c"), "-lm", "-o", program], check=True
-        )
-        return subprocess.run([program, str(millions), str(digits)]).returncode
+        command += [f"-I{NATIVE}", *map(str, files), "-lm", "-o", program]
+        subprocess.run(command, check=True)
+        return subprocess.run([program, *map(str, options)]).returncode
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -692,6 +717,8 @@ def main(arguments: list[str] | None = None) -> int:
     of_sums = checks.add_parser("sums", help="search for a wrong rounding")
     of_sums.add_argument("--millions", type=float, default=1.0, help="random sums")
     of_sums.add_argument("--digits", type=int, default=5, help="largest small format")
+    of_powers = checks.add_parser("powers", help="search for a wrong square or cube")
+    of_powers.add_argument("--millions", type=float, default=20.0, help="numbers")
     options = parser.parse_args(arguments)
     if options.check == "planted":
         return planted(options.only, options.list, options.timeout)
@@ -701,7 +728,9 @@ def main(arguments: list[str] | None = None) -> int:
         return unwritten(options.samples, options.timeout)
     if options.check == "compilers":
         return compilers(options.timeout)
-    return sums(options.millions, options.digits)
+    if options.check == "powers":
+        return search("powers", (), options.millions)
+    return search("verify", ("exact.c",), options.millions, options.digits)
 
 
 if __name__ == "__main__":

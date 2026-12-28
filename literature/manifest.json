@@ -9914,6 +9914,21 @@
       "title": "Monte Carlo Methods in Financial Engineering",
       "year": 2003
     },
+    "REF-GLIBC-POW": {
+      "authors": "Free Software Foundation",
+      "bibliographic_check": {
+        "checked_at": "2026-12-28",
+        "source": "file in the GitHub mirror bminor/glibc of the source repository, read at the tags 2.29, 2.31, 2.35, 2.39 and 2.42",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12644,
+      "identifiers": {
+        "url": "https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c"
+      },
+      "kind": "article",
+      "title": "GNU C Library, sysdeps/ieee754/dbl-64/e_pow.c",
+      "year": 2018
+    },
     "REF-GLOROT-BENGIO-2010": {
       "authors": "Xavier Glorot and Yoshua Bengio",
       "bibliographic_check": {

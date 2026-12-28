@@ -168,8 +168,15 @@ class _Layer:
             self.excluded |= _WITH_PRODUCTS
         if not _same_complex(module):
             self.excluded |= {"transform"}
-        if any(module.square(0.173 * k) != (0.173 * k) ** 2 for k in range(40)):
+        if not _same_powers(module, (2.0, 3.0)):
+            module.quick_powers(False)
+        if not _same_powers(module, (2.0,)):
             self.excluded |= _WITH_SQUARES
+        if not _same_powers(module, (2.0, 3.0, 0.5, -1.0, -1.5, 2.7, -7.0)):
+            self.excluded |= {"pow"}
+        pairs = [(0.173 * k, 0.31 * k - 5.0) for k in range(1, 40)]
+        if any(module.angle(y, x) != math.atan2(y, x) for x, y in pairs):
+            self.excluded |= {"atan2"}
         self.module = module
 
 
@@ -241,6 +248,21 @@ def _other_functions(module: Any) -> frozenset[str]:
                 found.add(name)
                 break
     return frozenset(found)
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _same_powers(module: Any, exponents: tuple[float, ...]) -> bool:
+    """Return whether powers of a sample of numbers agree with ``**``.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    return all(
+        module.power(0.173 * k, y) == (0.173 * k) ** y
+        for y in exponents
+        for k in range(1, 40)
+    )
 
 
 @_source("REF-PYTHON-MATH", where=None, relation="background")
@@ -386,7 +408,8 @@ def compiled_module(part: str) -> Any | None:
 
     Args:
         part: ``"program"``, ``"series"``, ``"intervals"``, ``"boxes"`` or
-            ``"transform"``.
+            ``"transform"``, or an operation that depends on the mathematical library:
+            ``"norm"``, ``"pow"``, ``"atan2"``.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
