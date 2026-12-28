@@ -9,6 +9,7 @@ from fractions import Fraction
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_non_negative_integer,
@@ -228,7 +229,7 @@ class StudentT(ContinuousDistribution):
             log_term = admath.log1p(ratio * ratio)
         if 0.5 * self.nu >= LARGE_SHAPE:
             # lgamma((nu+1)/2) - lgamma(nu/2) from Stirling differences.
-            log_ratio = log_gamma_ratio(0.5 * primal(self.nu), 0.5)
+            log_ratio = on_floats(log_gamma_ratio, 0.5 * primal(self.nu), 0.5)
             if is_variable(self.nu):
                 # Value from the Stirling form, derivatives from the
                 # log-gamma difference ([EQ-DIST-AD-001]).

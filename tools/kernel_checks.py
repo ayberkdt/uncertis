@@ -130,12 +130,15 @@ SPARSE = ("test_kernel_sparse",)
 INTERRUPTS = ("test_kernel_interrupts",)
 POWERS = ("test_kernel_powers",)
 FLOWS = ("test_kernel_flow",)
+RECORDS = ("test_recorded_functions",)
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *(*INTERRUPTS, *POWERS, *FLOWS),
+    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS),
 )
-SHORT_TESTS = (*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *TRANSFORMS, *SPARSE)
+SHORT_TESTS = (
+    *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
+)
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
     "-Wno-unused-parameter",
@@ -315,6 +318,95 @@ ERRORS: tuple[PlantedError, ...] = (
         "p->states - n, lane->peaks);",
         FLOWS,
         "the tangents are measured with the largest values of the states",
+    ),
+    PlantedError(
+        "arguments_that_lie_on_each_other",
+        "replay.c",
+        "into += length < 0 ? 1 : length;",
+        "into += 1;",
+        RECORDS,
+        "the numbers of the next argument take the places of a vector",
+    ),
+    PlantedError(
+        "records_that_do_not_look_at_a_comparison",
+        "replay.c",
+        "case IF_LESS: if (!(x < y)) return 0; break;",
+        "case IF_LESS: break;",
+        RECORDS,
+        "the path of another point is followed",
+    ),
+    PlantedError(
+        "records_that_divide_by_zero",
+        "replay.c",
+        "if (y == 0.0)\n                return 0;\n            v[o->out] = x / y;",
+        "v[o->out] = x / y;",
+        RECORDS,
+        "an infinite number instead of an error",
+    ),
+    PlantedError(
+        "records_of_functions_outside_of_their_domain",
+        "replay.c",
+        "if (!is_finite(x) || !is_finite(value))\n                return 0;\n"
+        "            v[o->out] = value;",
+        "if (!is_finite(x))\n                return 0;\n            v[o->out] = value;",
+        RECORDS,
+        "the logarithm of a negative number is a missing number and no error",
+    ),
+    PlantedError(
+        "sweeps_that_visit_nodes_without_an_adjoint",
+        "replay.c",
+        "y == 0.0 ? x : x + y * v[o->third];",
+        "x + y * v[o->third];",
+        RECORDS,
+        "zero times an infinite slope is a missing number",
+    ),
+    PlantedError(
+        "recorded_sums_with_two_roundings",
+        "replay.c",
+        "if (count <= 2 || settled(s, c, a, (double)count, &rounded)) {",
+        "if (count <= 6 || settled(s, c, a, (double)count, &rounded)) {",
+        RECORDS,
+        "the errors of the additions are lost",
+    ),
+    PlantedError(
+        "records_that_are_never_compared",
+        "replay.c",
+        "if (self->uses + 1 >= self->check_at ||",
+        "if (self->uses + 1 >= self->check_at + 100 ||",
+        RECORDS,
+        "a function that depends on something else is not found",
+    ),
+    PlantedError(
+        "steps_whose_times_are_added_up",
+        "replay.c",
+        "const double after = start + (double)index * h;",
+        "const double after = t + h;",
+        RECORDS,
+        "the rounding errors of the times add up",
+    ),
+    PlantedError(
+        "events_without_a_look_inside_of_a_step",
+        "replay.c",
+        "dips(seen, (int)samples + 2))",
+        "dips(seen, 0))",
+        RECORDS,
+        "a dip to zero and back is not seen",
+    ),
+    PlantedError(
+        "events_with_slopes_of_the_step_before",
+        "replay.c",
+        "memcpy(k, l, sizeof(double) * (size_t)n);",
+        "memcpy(k, k, sizeof(double) * (size_t)n);",
+        RECORDS,
+        "the slope at the end of a step is not the one at the start of the next",
+    ),
+    PlantedError(
+        "steps_of_the_method_of_heun_with_one_slope",
+        "replay.c",
+        "new[i] = y[i] + half * (k[i] + q[i]);",
+        "new[i] = y[i] + h * k[i];",
+        RECORDS,
+        "the method of Euler under another name",
     ),
     PlantedError(
         "elimination_with_the_last_of_equal_pivots",

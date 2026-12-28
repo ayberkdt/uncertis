@@ -21085,6 +21085,121 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="Two probabilities close to one are subtracted.",
     ),
     Mutant(
+        name="records_share_differences",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "alike = tuple(sorted(operands)) if name in (\"add\", \"mul\") else "
+            "operands"
+        ),
+        new="alike = tuple(sorted(operands))",
+        tests=("test_recorded_functions.RandomFunctions",),
+        origin="negative control of ADR-0715",
+        meaning="a - b counts as the same operation as b - a.",
+    ),
+    Mutant(
+        name="records_merge_the_two_zeros",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="        key = struct.pack(\"d\", value)\n",
+        new="        key = struct.pack(\"d\", value + 0.0)\n",
+        tests=("test_recorded_functions.Paths",),
+        origin="negative control of ADR-0715",
+        meaning="A constant -0.0 takes the place of 0.0.",
+    ),
+    Mutant(
+        name="records_drop_operations_that_fail",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "_SAFE: Final = frozenset({\"input\", \"constant\", \"add\", \"sub\", "
+            "\"mul\", \"neg\", \"abs\"})"
+        ),
+        new=(
+            "_SAFE: Final = frozenset(\n    {\"input\", \"constant\", \"add\", "
+            "\"sub\", \"mul\", \"neg\", \"abs\", \"div\"}\n)"
+        ),
+        tests=("test_recorded_functions.Refusals",),
+        origin="negative control of ADR-0715",
+        meaning="A division whose result is not used is left out, with its error.",
+    ),
+    Mutant(
+        name="records_are_not_compared_again",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "        if self.answered >= self._next_check:\n            "
+            "self._next_check = 2 * self.answered\n"
+        ),
+        new=(
+            "        if self.answered < 0:\n            self._next_check = 2 * "
+            "self.answered\n"
+        ),
+        tests=("test_recorded_functions.Dishonest",),
+        origin="negative control of ADR-0715",
+        meaning="A function that depends on something else is never found.",
+    ),
+    Mutant(
+        name="uses_inside_of_loops_do_not_count",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="            self.quick.uses += count\n",
+        new="            self.quick.uses += 0 * count\n",
+        tests=("test_recorded_functions.Integrators",),
+        origin="negative control of ADR-0715",
+        meaning=(
+            "A right-hand side is compared once for every run and not for its uses."
+        ),
+    ),
+    Mutant(
+        name="records_without_a_gradient_are_kept",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="                if len(places) == self.width:\n",
+        new="                if places:\n",
+        tests=("test_recorded_functions.Paths",),
+        origin="negative control of ADR-0715",
+        meaning="A point outside of the support is kept as a path.",
+    ),
+    Mutant(
+        name="several_results_become_the_first",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="        return results[0] if self._values.scalar else tuple(results)\n",
+        new="        return results[0]\n",
+        tests=("test_recorded_functions.RandomFunctions",),
+        origin="negative control of ADR-0715",
+        meaning="Only the first of several results comes back.",
+    ),
+    Mutant(
+        name="strict_kinks_use_the_usual_records",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "        plain = tuple(map(float, self._flat((point,))))\n        paths = "
+            "self._strict if strict_kinks_active() else self._derivatives\n"
+        ),
+        new=(
+            "        plain = tuple(map(float, self._flat((point,))))\n        paths = "
+            "self._derivatives\n"
+        ),
+        tests=("test_recorded_functions.InsideOfOthers",),
+        origin="negative control of ADR-0715",
+        meaning="The strict policy does not see a kink that was recorded before.",
+    ),
+    Mutant(
+        name="slopes_of_a_unit_in_another_order",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="found[count + i * n + k]",
+        new="found[count + i * n + n - 1 - k]",
+        tests=("test_recorded_functions.InsideOfOthers",),
+        origin="negative control of ADR-0715",
+        meaning="The derivatives of a recorded part belong to other arguments.",
+    ),
+    Mutant(
+        name="followed_numbers_pass_every_check",
+        path="uncertis/core/validation.py",
+        old="        if not value.is_finite():\n",
+        new="        if value is None:\n",
+        tests=("test_recorded_functions.Laws",),
+        origin="negative control of ADR-0715",
+        meaning=(
+            "A parameter that is infinite is accepted while a function is recorded."
+        ),
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

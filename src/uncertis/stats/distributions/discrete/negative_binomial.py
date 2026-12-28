@@ -5,10 +5,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import partial
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -123,10 +125,7 @@ class NegativeBinomial(DiscreteDistribution):
             return -math.inf
         if self.p == 1.0:
             return 0.0 if k == 0 else -math.inf
-        numerator, denominator = primal(self.p).as_integer_ratio()
-        accurate = math.log(self.r / (self.r + k)) + binomial_log_mass(
-            self.r, self.r + k, numerator, denominator
-        )
+        accurate = on_floats(partial(_log_mass_at, k, self.r), primal(self.p))
         if not is_variable(self.p):
             return accurate
 
@@ -463,3 +462,16 @@ class NegativeBinomial(DiscreteDistribution):
             )
             for _ in range(checked_size)
         )
+
+
+@_equation("EQ-DIST-NBIN-001")
+@_source("REF-ROSS-2019", where="Section 4.5", relation="background")
+def _log_mass_at(k: int, r: int, p: float) -> float:
+    """Return the log mass at a plain float ``p``.
+
+    References:
+        [EQ-DIST-NBIN-001], [REF-ROSS-2019, Section 4.5].
+
+    """
+    numerator, denominator = p.as_integer_ratio()
+    return math.log(r / (r + k)) + binomial_log_mass(r, r + k, numerator, denominator)

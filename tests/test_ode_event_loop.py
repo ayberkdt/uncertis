@@ -191,13 +191,13 @@ class SameResults(unittest.TestCase):
                 slope, value = rhs(0.0, start), event(0.0, start)
                 try:
                     answer: Any = run(
-                        *(rhs, event, 0.0, 0.0, h, 200),
-                        *(start, slope, value, places, path),
+                        *(rhs, event, 0.0, 0, 0.0),
+                        *(start, slope, value, h, 200, places, path),
                     )
                 except UnresolvedEventError as error:
                     answer = str(error)
                 answers.append(repr((answer, path)))
-                events += isinstance(answer, tuple)
+                events += isinstance(answer, tuple) and answer[2] is not None
             self.assertEqual(answers[0], answers[1])
         self.assertGreater(events, 200)
 

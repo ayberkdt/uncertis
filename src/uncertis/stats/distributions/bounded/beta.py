@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -140,8 +141,10 @@ class Beta(ContinuousDistribution):
 
         """
         point = real_argument(x, name="x")
-        if any_variable(self.alpha, self.beta, point):
-            return self._variable_log_pdf(point)
+        if not type(self.alpha) is type(self.beta) is type(point) is float:
+            if any_variable(self.alpha, self.beta, point):
+                return self._variable_log_pdf(point)
+            return on_floats(_log_density, self.alpha, self.beta, point)
         if point < 0.0 or point > 1.0:
             return -math.inf
         normalizer = self._log_beta_function()
@@ -181,7 +184,7 @@ class Beta(ContinuousDistribution):
 
         """
         a, b = self.alpha, self.beta
-        accurate = Beta(primal(a), primal(b)).log_pdf(primal(point))
+        accurate = on_floats(_log_density, primal(a), primal(b), primal(point))
 
         def closed_form() -> float:
             """Return the log-density written with ``admath``.
@@ -682,3 +685,15 @@ class Beta(ContinuousDistribution):
             second = log_standard_gamma_variate(self.beta, generator)
             observations.append(expit(first - second))
         return tuple(observations)
+
+
+@_equation("EQ-DIST-BETA-001")
+@_source("REF-JKB-1995", where="Chapter 25", relation="background")
+def _log_density(alpha: float, beta: float, x: float) -> float:
+    """Return the log-density at plain floats.
+
+    References:
+        [EQ-DIST-BETA-001], [REF-JKB-1995, Chapter 25].
+
+    """
+    return Beta(alpha, beta).log_pdf(x)

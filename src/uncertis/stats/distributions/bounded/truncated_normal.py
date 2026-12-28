@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -235,10 +236,11 @@ class TruncatedNormal(ContinuousDistribution):
         alpha = -math.inf if lower0 is None else (lower0 - mu0) / sigma0
         beta = math.inf if upper0 is None else (upper0 - mu0) / sigma0
         if lower0 is not None and upper0 is not None:
-            log_mass = _log_mass_from(alpha, (upper0 - lower0) / sigma0, beta)
+            width = (upper0 - lower0) / sigma0
+            log_mass = on_floats(_log_mass_from, alpha, width, beta)
         else:
-            log_mass = log_normal_interval_mass(alpha, beta)
-        if not math.isfinite(log_mass):
+            log_mass = on_floats(log_normal_interval_mass, alpha, beta)
+        if not admath.isfinite(log_mass):
             raise ValueError("truncation interval has numerically zero mass")
         if any_variable(mu, sigma, lower, upper):
             alpha = alpha if lower is None else (lower - mu) / sigma

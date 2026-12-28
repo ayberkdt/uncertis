@@ -66,7 +66,7 @@ int confirmed(const char *name, PyObject *function, PyObject *const *args, size_
               PyObject *names, PyObject *found);
 
 /* Calls of all objects of one type: answered, passed on to Python */
-enum loop { PROGRAM, SERIES, FLOW, BOXES, TRANSFORM, LOOPS };
+enum loop { PROGRAM, SERIES, FLOW, RECORD, STEPS, BOXES, TRANSFORM, LOOPS };
 extern unsigned long long answered[LOOPS], passed_on[LOOPS];
 
 /* 1 or 0 for two intervals with the same bits or not; -1 if they are something else */
@@ -86,6 +86,14 @@ double square(double x);
 /* base ** exponent as float.__pow__ and math.pow form it; 0 for infinite and missing numbers
  * and for everything that is an error */
 int python_power(double base, double exponent, double *value);
+
+
+/* math.hypot of finite numbers, or -1 if Python has to form it */
+double python_length(const double *x, Py_ssize_t size);
+
+/* The functions of one number, in the order of ``FUNCTIONS`` of the module */
+int python_functions(void);
+double python_function(int index, double x);
 
 /* Work of this size is done without the lock of the interpreter. */
 #define LONG_WORK 200000.0

@@ -407,9 +407,9 @@ def compiled_module(part: str) -> Any | None:
     """Return the compiled module if one of its parts is used on this machine.
 
     Args:
-        part: ``"program"``, ``"series"``, ``"intervals"``, ``"boxes"`` or
-            ``"transform"``, or an operation that depends on the mathematical library:
-            ``"norm"``, ``"pow"``, ``"atan2"``.
+        part: ``"program"``, ``"series"``, ``"record"``, ``"intervals"``, ``"boxes"``
+            or ``"transform"``, or an operation that depends on the mathematical
+            library: ``"norm"``, ``"pow"``, ``"atan2"``.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
@@ -485,8 +485,9 @@ class KernelReport:
         excluded: Kernels and mathematical functions that differ on this machine from
             Python and are therefore not used.
         calls: For every function with a kernel, for recorded programs (``"program"``,
-            on intervals ``"boxes"``), for Taylor series (``"series"``), for solutions
-            of differential equations (``"flow"``) and for Fourier transforms
+            on intervals ``"boxes"``) and functions (``"record"``), for Taylor series
+            (``"series"``), for solutions of differential equations (``"flow"``, with
+            recorded functions ``"steps"``) and for Fourier transforms
             (``"transform"``): how many calls the kernel answered and how many it passed
             on.
 

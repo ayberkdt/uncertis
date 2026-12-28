@@ -5,10 +5,12 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass
+from functools import partial
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -116,7 +118,7 @@ class Poisson(DiscreteDistribution):
             return -math.inf
         if self.lam == 0.0:
             return 0.0 if k == 0 else -math.inf
-        accurate = poisson_log_mass(k, primal(self.lam))
+        accurate = on_floats(partial(poisson_log_mass, k), primal(self.lam))
         if not is_variable(self.lam):
             return accurate
         return transfer_derivatives(

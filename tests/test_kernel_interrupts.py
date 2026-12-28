@@ -47,6 +47,24 @@ def stop(number: int, frame: FrameType | None) -> None:
     raise StopError
 
 
+def stopped_inside(case: unittest.TestCase, work: Callable[[], Any]) -> bool:
+    """Return whether a pending signal ends some work before it returns."""
+    ended: list[int] = []
+    steps = [partial(_thread.interrupt_main), work, partial(ended.append, 1)]
+    in_turn: Any = call
+    with case.assertRaises(StopError):
+        list(map(in_turn, steps))
+        time.sleep(0.0)
+    return not ended
+
+
+def watch(case: unittest.TestCase, operations: float) -> None:
+    """Handle the signal of Ctrl-C with ``stop``, and look for it so often."""
+    case.addCleanup(MODULE.look_after, MODULE.look_after(operations))
+    case.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
+    signal.signal(signal.SIGINT, stop)
+
+
 def symmetric(size: int) -> tuple[tuple[float, ...], ...]:
     """Return a symmetric matrix of random numbers."""
     stream = random.Random(size)
@@ -72,19 +90,7 @@ class Interrupts(unittest.TestCase):
 
     def setUp(self) -> None:
         """Look for signals after every step, and handle them with ``stop``."""
-        self.addCleanup(MODULE.look_after, MODULE.look_after(1.0))
-        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
-        signal.signal(signal.SIGINT, stop)
-
-    def stopped_inside(self, work: Callable[[], Any]) -> bool:
-        """Return whether a pending signal ends the work before it returns."""
-        ended: list[int] = []
-        steps = [partial(_thread.interrupt_main), work, partial(ended.append, 1)]
-        in_turn: Any = call
-        with self.assertRaises(StopError):
-            list(map(in_turn, steps))
-            time.sleep(0.0)
-        return not ended
+        watch(self, 1.0)
 
     def test_the_looks_change_no_result(self) -> None:
         """The same bits with a look after every step."""
@@ -106,7 +112,7 @@ class Interrupts(unittest.TestCase):
             name
             for name in names
             if any(
-                self.stopped_inside(partial(MODULE.attempt, name, *a))
+                stopped_inside(self, partial(MODULE.attempt, name, *a))
                 for a in answered(name)[:12]
             )
         }
@@ -117,7 +123,7 @@ class Interrupts(unittest.TestCase):
         for name in sorted(LONG):
             for arguments in answered(name)[:2]:
                 kernel = partial(MODULE.attempt, name, *arguments)
-                work = partial(self.stopped_inside, kernel)
+                work = partial(stopped_inside, self, kernel)
                 with self.subTest(kernel=name):
                     self.assertFalse(loses_memory(work, 50))
 
@@ -126,7 +132,7 @@ class Interrupts(unittest.TestCase):
         matrix = symmetric(12)
         for mode in ("on", "check"):
             with use_kernels(mode):
-                self.assertTrue(self.stopped_inside(partial(symmetric_eigen, matrix)))
+                self.assertTrue(stopped_inside(self, partial(symmetric_eigen, matrix)))
 
     @unittest.skipUnless(hasattr(signal, "setitimer"), "there is no timer")
     def test_a_large_problem_ends_early(self) -> None:

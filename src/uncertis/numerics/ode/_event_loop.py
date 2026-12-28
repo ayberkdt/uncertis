@@ -299,11 +299,13 @@ def loop_text(method: str, size: int, samples: int, *, longest: int = _LONGEST) 
     ]
     return "\n".join(
         [
-            "def run(rhs, event, start, t, h, most, state, slope, g, places, path):",
+            "def run(rhs, event, start, done, t, state, slope, g, h, last, "
+            "places, path):",
             *(f"    {line}" for line in head),
-            "    for count in range(1, most + 1):",
+            "    for count in range(done + 1, last + 1):",
             *(f"        {line}" for line in body),
-            "    return None",
+            f"    state, slope = [{_open(vectors, 'y')}], [{_open(vectors, 'k')}]",
+            "    return last, (t, state, slope, g), None",
         ]
     )
 
@@ -337,11 +339,12 @@ def written_loop(
     """Return the loop over the steps for one method, length and number of samples.
 
     The function that is returned takes the right-hand side, the event function, the
-    start as it was given and as a float, the step, the largest number of steps, the
-    state, its slope, the value of the event function, the weights of the samples, and
-    a list for the path or ``None``. It returns ``None`` if no event was found, or the
-    number of steps, the time, state, slope and value before the event, and the time,
-    state and value after it. Errors are raised as
+    start, the number of steps that are done, the time, the state, its slope and the
+    value of the event function after them, the step, the number of the last step, the
+    weights of the samples, and a list for the path or ``None``. It returns the number
+    of steps, the time, state, slope and value before the last one, and the time, state
+    and value after it if there was an event. Without an event it returns those after
+    the last step, and ``None``. Errors are raised as
     :func:`~uncertis.numerics.integrate_to_event` describes them.
 
     Args:

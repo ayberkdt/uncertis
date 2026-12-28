@@ -19,8 +19,9 @@ from test_kernels import ARGUMENTS, MODULE, bits, made, needs_kernels, wrong
 
 from uncertis.core.kernels import use_kernels
 from uncertis.numerics import admath
-from uncertis.numerics.autodiff import _straight, recurrences
+from uncertis.numerics.autodiff import _straight, recording, recurrences
 from uncertis.numerics.autodiff.graph import trace_program
+from uncertis.numerics.autodiff.recording import recorded
 from uncertis.numerics.ode.taylor_series import TaylorFlow
 from uncertis.numerics.transforms import RealTransformPlan, plan_fft, plan_rfft
 from uncertis.numerics.verified import Interval, compiled_enclosure
@@ -85,7 +86,7 @@ class Recorder:
     def __getattr__(self, name: str) -> Any:
         """Return an attribute of the module, or a maker that is watched."""
         value = getattr(MODULE, name)
-        if name not in ("Program", "Series", "Boxes"):
+        if name not in ("Program", "Series", "Boxes", "Record", "Paths"):
             return value
 
         def make(**known: Any) -> Any:
@@ -93,6 +94,52 @@ class Recorder:
             return value(**known)
 
         return make
+
+
+def steps_of_recorded_functions(ready: Call) -> Iterator[tuple[str, Call, Call]]:
+    """Yield records, a function inside of another one, and the loops over steps."""
+
+    def drag(u: Any, v: Any) -> Any:
+        return admath.hypot(u, v) * 0.1 + admath.fsum([u, v, 0.5, u * v, 1.0, v])
+
+    recorder = Recorder()
+    before = recording.compiled_module
+    recording.compiled_module = lambda part: recorder
+    try:
+        inner = recorded(drag, (None, None))
+        fall = recorded(
+            lambda t, y: (y[1], -9.81 - inner(y[0], y[1]) * y[1]), (None, 2)
+        )
+        height = recorded(lambda t, y: y[0] + admath.lgamma(3.0 + t), (None, 2))
+        for _ in range(3):
+            fall(0.0, (10.0, 1.0))
+            height(0.0, (10.0, 1.0))
+    finally:
+        recording.compiled_module = before
+    for kind, known in recorder.seen:
+        make = lambda kind=kind, known=known: type(kind(**known)).__name__  # noqa: E731
+        size = known.get("inputs", 0)
+        name = f"{kind.__name__}/{size}"
+        if kind is MODULE.Record:
+            paths = MODULE.Paths(
+                shape=(size,),
+                outputs=len(known["outputs"]),
+                scalar=False,
+                reference=None,
+            )
+            paths.add(kind(**known))
+            point = (0.5, 1.5, 0.25)[:size]
+            yield name, make, lambda paths=paths, point=point: paths.run(point)
+        else:
+            yield name, make, ready
+    rates, event = fall.compiled, height.compiled
+    start, places = (10.0, 1.0), [(0.05, 0.5, 0.0125, 0.5, -0.0125)]
+    # The arguments are put together before: Python itself loses memory there.
+    steps = (rates, 2, 0.0, 0, 0.0, start, 0.1, 9)
+    yield "fixed_steps", ready, lambda: MODULE.fixed_steps(*steps)
+    event_loop = (rates, event, 2, 0.0, 0, 0.0, start, (1.0, -9.0), 10.0, 0.1)
+    event_loop += (90, places, 0.13, True)
+    yield "steps_to_event", ready, lambda: MODULE.steps_to_event(*event_loop)
 
 
 def loops() -> Iterator[tuple[str, Call, Call]]:
@@ -138,10 +185,11 @@ def loops() -> Iterator[tuple[str, Call, Call]]:
     flow = TaylorFlow(lambda t, x: [x[1], -admath.sin(x[0]) + 0.1 * t], 2)
     series, more = flow._plain.compiled, (((),), 0.0, 1.5, 2, 0, 12, 1e-12, 100)
     start, starts = [0.1, 0.2], [[0.1 * k, 0.2] for k in range(6)]
-    ready: Call = partial(list, "methods of Series, which was made above")
+    ready: Call = partial(list, "what was made above")
     yield "flow", ready, lambda: series.flow(start, *more, False)
     yield "flow/dense", ready, lambda: series.flow(start, *more, True)
     yield "flows", ready, lambda: series.flows(starts, *more)
+    yield from steps_of_recorded_functions(ready)
     for n, method in ((60, "mixed_radix"), (11, "bluestein"), (7, "direct")):
         for plan in (plan_fft(n, method=method), plan_rfft(n, method=method)):
             data = [0.1 * k for k in range(n)]

@@ -75,7 +75,7 @@ class VariationalResult:
         log_density: Target ``log p`` at each draw.
         seed: Seed of the stream that drove the optimization.
         gradient_method: ``"autodiff"`` (forward mode), ``"reverse"``,
-            ``"finite-difference"``, or ``"analytic"``.
+            ``"recorded"``, ``"finite-difference"``, or ``"analytic"``.
         gradient_fallback_reason: Why ``gradient="auto"`` fell back to finite
             differences (``None`` when it did not).
 
@@ -462,6 +462,8 @@ def advi(
             extra calls or more when ``log p`` rejects dual numbers; ``None`` means
             the same), ``"auto-reverse"`` (reverse mode with the same
             fallback), ``"autodiff"``/``"forward"``, ``"reverse"``,
+            ``"recorded"`` (the same bits as reverse mode, repeated without
+            Python; ``log p`` must depend on ``x`` alone),
             ``"finite-difference"``/``"finite"``, or an analytic
             ``grad log p(x)``.
         gradient_samples: Monte Carlo draws per gradient estimate.

@@ -172,12 +172,18 @@ def _tape_owner(arguments: Iterable[object]) -> _TapeOperand | None:
 def _primal(value: object) -> object:
     """Return the innermost real value of a possibly nested dual or tape operand.
 
+    A number that writes down what happens to it
+    (:mod:`uncertis.numerics.autodiff.recording`) is its own value.
+
     References:
         [REF-GRIEWANK-WALTHER-2008, Chapter 3]. No equation is evaluated.
 
     """
     while isinstance(value, Dual | _TapeOperand):
-        value = value.value
+        inner = value.value
+        if inner is value:
+            break
+        value = inner
     return value
 
 
@@ -233,8 +239,13 @@ def _real_pow(base: float | Dual, exponent: float | Dual) -> float | Dual:
         [REF-PYTHON-MATH]. No equation is evaluated.
 
     """
+    if type(base) is float and type(exponent) is float:
+        return math.pow(base, exponent)
     if isinstance(base, Dual) or isinstance(exponent, Dual):
         return base**exponent
+    owner = _tape_owner((base, exponent))
+    if owner is not None:
+        return owner._admath("math.pow", (base, exponent))
     return math.pow(base, exponent)
 
 
@@ -1761,6 +1772,23 @@ def _fabs(x: float | Dual) -> float | Dual:
     return math.fabs(x)
 
 
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _tested(name: str, test: Callable[[float], bool], x: float | Dual) -> bool:
+    """Return the outcome of a test on the innermost value.
+
+    References:
+        [REF-PYTHON-MATH]. No equation is evaluated.
+
+    """
+    if type(x) is float:
+        return test(x)
+    inner = _primal(x)
+    if isinstance(inner, _TapeOperand):
+        return cast(bool, inner._admath(name, (inner,)))
+    return test(cast(float, inner))
+
+
+
 @_source(
     "REF-PYTHON-MATH",
     where="Python 3.12 math: math.isfinite",
@@ -1775,7 +1803,7 @@ def _isfinite(x: float | Dual) -> bool:
         [REF-PYTHON-MATH]. No equation is evaluated.
 
     """
-    return math.isfinite(x if type(x) is float else cast(float, _primal(x)))
+    return _tested("isfinite", math.isfinite, x)
 
 
 @_source(
@@ -1792,7 +1820,7 @@ def _isnan(x: float | Dual) -> bool:
         [REF-PYTHON-MATH]. No equation is evaluated.
 
     """
-    return math.isnan(x if type(x) is float else cast(float, _primal(x)))
+    return _tested("isnan", math.isnan, x)
 
 
 @_source(
@@ -1809,7 +1837,7 @@ def _isinf(x: float | Dual) -> bool:
         [REF-PYTHON-MATH]. No equation is evaluated.
 
     """
-    return math.isinf(x if type(x) is float else cast(float, _primal(x)))
+    return _tested("isinf", math.isinf, x)
 
 
 class admath:

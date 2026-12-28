@@ -2746,6 +2746,9 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "DerivativeProduct jacobian_vector_product strict_kinks value_and_hvp "
             "value_and_vjp"
         ),
+        "uncertis.numerics.autodiff.recording": (
+            "RecordedFunction RecordingError RecordingReport recorded"
+        ),
         "uncertis.numerics.autodiff.reverse": (
             "NonDifferentiableError ReverseVariable hessian_vector_product "
             "reverse_gradient reverse_hessian reverse_jacobian "

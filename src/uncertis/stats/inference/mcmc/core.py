@@ -2382,6 +2382,8 @@ def laplace_approximation(
             + ", ".join(map(repr, GRADIENT_OPTIONS))
             + ", a callable, or None"
         )
+    if option == "recorded":
+        option = "reverse"  # The same bits; there are too few gradients for a record.
     if option == "forward":
         option = "autodiff"
     elif option == "finite":

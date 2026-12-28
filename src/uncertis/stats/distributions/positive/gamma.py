@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -211,7 +212,7 @@ class Gamma(ContinuousDistribution):
         # lgamma(k) (size k log k) against k log(lambda x); variables take
         # their derivatives from the closed form ([EQ-DIST-AD-001]).
         shape, rate, value = primal(self.shape), primal(self.rate), primal(point)
-        accurate = log_gamma_kernel(shape, value, rate) - math.log(value)
+        accurate = on_floats(_accurate_log_density, shape, rate, value)
         return with_value(accurate, log_density)
 
     @_equation("EQ-DIST-GAM-001")
@@ -550,3 +551,15 @@ class Gamma(ContinuousDistribution):
                 raise OverflowError("gamma sample exceeds float range")
             observations.append(math.exp(logarithm) if logarithm > -745.2 else 0.0)
         return tuple(observations)
+
+
+@_equation("EQ-DIST-GAM-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.11", relation="background")
+def _accurate_log_density(shape: float, rate: float, x: float) -> float:
+    """Return the log-density for a large shape, without a difference of large terms.
+
+    References:
+        [EQ-DIST-GAM-001], [REF-NIST-DLMF-GAMMA, Section 5.11].
+
+    """
+    return log_gamma_kernel(shape, x, rate) - math.log(x)

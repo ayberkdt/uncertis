@@ -10,6 +10,7 @@ from fractions import Fraction
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -184,7 +185,7 @@ class FisherF(ContinuousDistribution):
 
         """
         nu1, nu2 = self.nu1, self.nu2
-        accurate = FisherF(primal(nu1), primal(nu2)).log_pdf(primal(point))
+        accurate = on_floats(_log_density, primal(nu1), primal(nu2), primal(point))
 
         def closed_form() -> float:
             """Return the log-density written with ``admath``.
@@ -236,8 +237,10 @@ class FisherF(ContinuousDistribution):
 
         """
         point = real_argument(x, name="x")
-        if any_variable(self.nu1, self.nu2, point):
-            return self._variable_log_pdf(point)
+        if not type(self.nu1) is type(self.nu2) is type(point) is float:
+            if any_variable(self.nu1, self.nu2, point):
+                return self._variable_log_pdf(point)
+            return on_floats(_log_density, self.nu1, self.nu2, point)
         if point < 0.0:
             return -math.inf
         half1, half2 = 0.5 * self.nu1, 0.5 * self.nu2
@@ -803,3 +806,15 @@ class FisherF(ContinuousDistribution):
                 raise OverflowError("F sample exceeds float range")
             observations.append(math.exp(logarithm) if logarithm > -745.2 else 0.0)
         return tuple(observations)
+
+
+@_equation("EQ-DIST-F-001")
+@_source("REF-JKB-1995", where="Chapter 27", relation="background")
+def _log_density(nu1: float, nu2: float, x: float) -> float:
+    """Return the log-density at plain floats.
+
+    References:
+        [EQ-DIST-F-001], [REF-JKB-1995, Chapter 27].
+
+    """
+    return FisherF(nu1, nu2).log_pdf(x)

@@ -23,6 +23,9 @@ Main entry points:
         (experimental; ADR-0343).
     ``GradientEvaluator``: value-and-gradient oracle that chooses between
         the differentiation modes.
+    ``recorded``: a function that is run once and then repeated from the list of
+        its operations, with the same bits: values, gradients, and right-hand sides
+        for the integrators with fixed steps (ADR-0715).
     ``GradientProvider``: one typed protocol for a value and gradient with
         the method that ran, its exactness and counts, with adapters for the
         evaluator, the derivative products and the RK4 adjoint sweeps, an
@@ -201,6 +204,12 @@ if TYPE_CHECKING:
         strict_kinks,
         value_and_hvp,
         value_and_vjp,
+    )
+    from uncertis.numerics.autodiff.recording import (
+        RecordedFunction,
+        RecordingError,
+        RecordingReport,
+        recorded,
     )
     from uncertis.numerics.autodiff.reverse import (
         NonDifferentiableError,
@@ -443,12 +452,16 @@ else:
 __all__ = [
     "EnsembleSolution",
     "Program",
+    "RecordedFunction",
+    "RecordingError",
+    "RecordingReport",
     "SectionCrossing",
     "TaylorFlow",
     "TaylorSolution",
     "TaylorStep",
     "integrate_ensemble",
     "polynomial_roots_on_unit",
+    "recorded",
     "trace_program",
     "IMPLICIT_RESIDUAL_TOLERANCE",
     "IMPLICIT_U_FLOOR",

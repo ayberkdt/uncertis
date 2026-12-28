@@ -25,6 +25,16 @@ static const struct {
 };
 #define FUNCTIONS ((int)(sizeof functions / sizeof functions[0]))
 
+int python_functions(void)
+{
+    return FUNCTIONS;
+}
+
+double python_function(int index, double x)
+{
+    return functions[index].call(x);
+}
+
 static const struct {
     const char *name;
     enum operation code;
@@ -566,7 +576,8 @@ static PyObject *program_calls(PyObject *module, PyObject *unused)
 {
     (void)module;
     (void)unused;
-    static const char *const names[LOOPS] = {"program", "series", "flow", "boxes", "transform"};
+    static const char *const names[LOOPS] = {"program", "series", "flow",  "record",
+                                             "steps",   "boxes",  "transform"};
     PyObject *calls = PyDict_New();
     for (int k = 0; calls != NULL && k < LOOPS; k++) {
         PyObject *pair = Py_BuildValue("(KK)", answered[k], passed_on[k]);

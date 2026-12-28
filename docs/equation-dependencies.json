@@ -165,6 +165,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-AD-REPLAY-001": [
+      {
+        "certain": false,
+        "equation": "EQ-AD-REVERSE-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-AD-REVERSE-001": [
       {
         "certain": true,
@@ -3520,18 +3530,6 @@
         "code_witnesses": 1,
         "equation": "EQ-DIST-AD-001",
         "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions.positive.gamma.Gamma.log_pdf",
-            "via": "stats.distributions._special.log_gamma_kernel"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-NUM-STIRLING-001",
-        "relation": "uses_result"
       }
     ],
     "EQ-DIST-GAM-003": [
@@ -3889,20 +3887,6 @@
         "relation": "registry_reference"
       }
     ],
-    "EQ-DIST-NBIN-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions.discrete.negative_binomial.NegativeBinomial.log_pmf",
-            "via": "stats.distributions._autodiff.transfer_derivatives"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-DIST-AD-001",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-DIST-NBIN-002": [
       {
         "certain": true,
@@ -4069,18 +4053,6 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-DIST-AD-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions.location_scale.student_t.StudentT.log_pdf",
-            "via": "stats.distributions._special.log_gamma_ratio"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
       }
     ],
@@ -24829,7 +24801,7 @@
         "code": [
           {
             "symbol": "numerics.ode.fixed_step.integrate_fixed_step",
-            "via": "numerics.ode.fixed_step._advance"
+            "via": "numerics.ode.fixed_step._steps"
           }
         ],
         "code_witnesses": 1,
@@ -25186,6 +25158,24 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-NUM-STIRLING-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.location_scale.student_t.StudentT.log_pdf",
+            "via": "stats.distributions._autodiff.with_value"
+          },
+          {
+            "symbol": "stats.distributions.positive.gamma.Gamma.log_pdf",
+            "via": "stats.distributions._autodiff.with_value"
+          }
+        ],
+        "code_witnesses": 2,
+        "equation": "EQ-DIST-AD-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-NUM-SURFACE-002": [

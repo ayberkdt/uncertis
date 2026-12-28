@@ -4825,6 +4825,9 @@
    "Program": {"kind": "class", "signature": "(graph, dimension, outputs, scalar)", "stability": "experimental"},
    "QuadratureResult": {"kind": "class", "signature": "(value, evaluations, method, lower, upper, intervals)", "stability": "stable"},
    "REGULARIZED_LABEL": {"kind": "constant", "stability": "experimental", "type": "str"},
+   "RecordedFunction": {"kind": "class", "signature": "(function, shape, *, patience=0)", "stability": "stable"},
+   "RecordingError": {"kind": "class", "signature": "unavailable", "stability": "stable"},
+   "RecordingReport": {"kind": "class", "signature": "(paths, operations, answered, called, refusals)", "stability": "stable"},
    "ReferenceComparison": {"kind": "class", "signature": "(points, values, references, ulp_errors, relative_errors, digits)", "stability": "stable"},
    "RegularizedAdjoint": {"kind": "class", "signature": "(solve_status, reason, gradient, exact_gradient, exact_difference, certificate)", "stability": "experimental"},
    "RegularizedDerivativeCertificate": {"kind": "class", "signature": "(regularization, weak_rows, active, weakly_active, solve_status, reason='', exact_status='not run', exact_reason='', normal_residual=None, solves=0, certified=False, label='uncertified_regularized_approximation', derivative_source=\"Tikhonov-regularized KKT map: dz = -(K'K + alpha I)^-1 K' R_theta d, an approximation of the derivative of the solution map, not that derivative\", assumptions=('an approximation: the unregularized derivative may not exist', 'weakly active rows are assigned to one side by the stated policy', 'no second-order, rank or complementarity certificate is attached', 'for a nonsingular K the error against the exact derivative is at most alpha |K^-1|_2^3 |R_theta d|_2, a bound that is not evaluated here (|K^-1| is not computed); where the exact derivative does not exist nothing bounds the error, and it can be O(1)'))", "stability": "experimental"},
@@ -4908,6 +4911,7 @@
    "point_bytes": {"kind": "function", "signature": "(values)", "stability": "experimental"},
    "polygamma": {"kind": "function", "signature": "(order, x)", "stability": "stable"},
    "polynomial_roots_on_unit": {"kind": "function", "signature": "(coefficients)", "stability": "experimental"},
+   "recorded": {"kind": "function", "signature": "(function, shape)", "stability": "stable"},
    "reference_erf": {"kind": "function", "signature": "(x, *, digits=None)", "stability": "stable"},
    "reference_erfc": {"kind": "function", "signature": "(x, *, digits=None)", "stability": "stable"},
    "reference_exp": {"kind": "function", "signature": "(x, *, digits=None)", "stability": "stable"},
@@ -8027,6 +8031,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7894,
+ "public_names": 7898,
  "schema": 1
 }

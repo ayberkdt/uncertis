@@ -598,6 +598,7 @@ class GradientEvaluatorTests(unittest.TestCase):
                 "autodiff",
                 "forward",
                 "reverse",
+                "recorded",
                 "finite-difference",
                 "finite",
             ),
@@ -606,6 +607,12 @@ class GradientEvaluatorTests(unittest.TestCase):
         for a, b in zip(strict.gradient(point), expected, strict=True):
             close(self, a, b, TIGHT, 1.0)
         self.assertEqual((strict.method, strict.gradient_evaluations), ("reverse", 1))
+        repeated = GradientEvaluator(f, "recorded")
+        for _ in range(30):  # by the reverse mode at first, then from the record
+            self.assertEqual(
+                repeated.value_and_gradient(point), strict.value_and_gradient(point)
+            )
+        self.assertEqual(repeated.method, "recorded")
         forward = GradientEvaluator(f, "forward")
         self.assertEqual((forward.requested, forward.method), ("autodiff", "autodiff"))
         auto = GradientEvaluator(f, "auto-reverse", finite_difference=self.central)

@@ -35,6 +35,11 @@ EXPECTED = {
     "models/kalman_filter": {"sandwich", "cholesky", "cholesky_solve_many"},
     "ode/taylor": {"flow"},
     "recorded/many_orbits": {"flow"},
+    "recorded/orbit_fixed_steps": {"steps"},
+    "recorded/fall": {"steps"},
+    "recorded/regression_gradient": {"record"},
+    "recorded/schools_gradient": {"record"},
+    "recorded/schools_sampling": {"record"},
     "sparse/cholesky_1600": {"_cholesky_values", "_triangular_solve", "_patterns"},
     "sparse/ldl_300": {"_ldl_values"},
     "sparse/matvec_3600": {"_slice_sums", "_spread_sums"},
@@ -90,6 +95,9 @@ class Cases(unittest.TestCase):
                     for kernel, counts in after.items()
                 }
                 aside = [kernel for kernel, (_, passed) in changed.items() if passed]
+                if name == "recorded/schools_sampling":
+                    # The numbers that write down what happens to them are no floats.
+                    aside.remove("uncertis.core.validation.require_finite_real")
                 if name != "models/gaussian_process_fit":
                     # Its optimizer tries parameters whose matrix is not definite. That
                     # is an error, and errors belong to Python.

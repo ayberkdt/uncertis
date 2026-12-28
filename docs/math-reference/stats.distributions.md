@@ -75,8 +75,8 @@ order the variables carry.
   - [EQ-DIST-BETA-001](stats.distributions.md#eq-dist-beta-001--beta-density) Beta density (code `stats.distributions.bounded.beta.Beta.log_pdf` via `stats.distributions.bounded.beta.Beta._variable_log_pdf`)
   - [EQ-DIST-F-001](stats.distributions.md#eq-dist-f-001--f-density) F density (code `stats.distributions.positive.fisher_f.FisherF.log_pdf` via `stats.distributions.positive.fisher_f.FisherF._variable_log_pdf`)
   - [EQ-DIST-GAM-001](stats.distributions.md#eq-dist-gam-001--gamma-density-shape-rate) Gamma density (shape-rate) (code `stats.distributions.positive.gamma.Gamma.log_pdf` via `stats.distributions._autodiff.with_value`)
-  - [EQ-DIST-NBIN-001](stats.distributions.md#eq-dist-nbin-001--negative-binomial-pmf-and-log-pmf) Negative binomial PMF and log-PMF (code `stats.distributions.discrete.negative_binomial.NegativeBinomial.log_pmf` via `stats.distributions._autodiff.transfer_derivatives`)
   - [EQ-DIST-STT-001](stats.distributions.md#eq-dist-stt-001--location-scale-student-t-density) Location-scale Student-t density (code `stats.distributions.location_scale.student_t.StudentT.log_pdf` via `stats.distributions._autodiff.with_value`)
+  - [EQ-NUM-STIRLING-001](stats.distributions.md#eq-num-stirling-001--stirling-difference-prefactors-for-large-parameters) Stirling-difference prefactors for large parameters (code `stats.distributions.location_scale.student_t.StudentT.log_pdf` via `stats.distributions._autodiff.with_value`; code `stats.distributions.positive.gamma.Gamma.log_pdf` via `stats.distributions._autodiff.with_value`)
 - Registry: [EQ-DIST-AD-001](../equation-registry.md#eq-dist-ad-001--accurate-value-with-closed-form-derivatives)
 
 ## `uncertis.stats.distributions._base`
@@ -502,6 +502,8 @@ counts failures `k` before the `r`-th success, mass `C(k+r-1, k) p^r (1-p)^k`).
   - [REF-NIST-DLMF-GAMMA](../references.md#ref-nist-dlmf-gamma): NIST Digital Library of Mathematical Functions, Chapters 5 and 8, "Gamma Function" and "Incomplete Gamma and Related Functions." National Institute of Standards and Technology. [Chapter 5](https://dlmf.nist.gov/5) and [Chapter 8](https://dlmf.nist.gov/8).
   - [REF-DIDONATO-MORRIS-1992](../references.md#ref-didonato-morris-1992): Armido R. DiDonato and Alfred H. Morris, Jr. "Algorithm 708: Significant Digit Computation of the Incomplete Beta Function Ratios." *ACM Transactions on Mathematical Software* 18(3), 360-373, 1992. The functions `rlog1` (`x - log(1 + x)`), `bcorr`, and `algdiv` motivate the Stirling-difference prefactors used here. DOI: [10.1145/131766.131776](https://doi.org/10.1145/131766.131776).
 - Also names: [`stats.inference`](stats.inference.md)
+- Builds on:
+  - [EQ-DIST-AD-001](stats.distributions.md#eq-dist-ad-001--accurate-value-with-closed-form-derivatives) Accurate value with closed-form derivatives (code `stats.distributions.location_scale.student_t.StudentT.log_pdf` via `stats.distributions._autodiff.with_value`; code `stats.distributions.positive.gamma.Gamma.log_pdf` via `stats.distributions._autodiff.with_value`)
 - Used by:
   - [EQ-CONJ-DIR-001](stats.multivariate.md#eq-conj-dir-001--dirichlet-categorical-posterior-and-evidence) Dirichlet-categorical posterior and evidence (register Domain; code `stats.multivariate.conjugate.dirichlet_posterior` via `stats.distributions._special.log_gamma_ratio`)
   - [EQ-DIST-BETA-001](stats.distributions.md#eq-dist-beta-001--beta-density) Beta density (code `stats.distributions.bounded.beta.Beta.log_pdf` via `stats.distributions._special.log_beta_kernel`)
@@ -509,10 +511,8 @@ counts failures `k` before the `r`-th success, mass `C(k+r-1, k) p^r (1-p)^k`).
   - [EQ-DIST-DIR-007](stats.multivariate.md#eq-dist-dir-007--stirling-form-of-the-dirichlet-normalizer-and-entropy) Stirling form of the Dirichlet normalizer and entropy (register Domain)
   - [EQ-DIST-DIRMULT-001](stats.multivariate.md#eq-dist-dirmult-001--dirichlet-multinomial-mass-function) Dirichlet-multinomial mass function (register Domain; code `stats.multivariate.multinomial.DirichletMultinomial.log_pmf` via `stats.distributions._special.log_gamma_ratio`)
   - [EQ-DIST-F-001](stats.distributions.md#eq-dist-f-001--f-density) F density (code `stats.distributions.positive.fisher_f.FisherF.log_pdf` via `stats.distributions._special.log_beta_function`)
-  - [EQ-DIST-GAM-001](stats.distributions.md#eq-dist-gam-001--gamma-density-shape-rate) Gamma density (shape-rate) (code `stats.distributions.positive.gamma.Gamma.log_pdf` via `stats.distributions._special.log_gamma_kernel`)
   - [EQ-DIST-MVT-001](stats.multivariate.md#eq-dist-mvt-001--multivariate-student-t-density) Multivariate Student-t density (register Domain)
   - [EQ-DIST-NBIN-002](stats.distributions.md#eq-dist-nbin-002--negative-binomial-cdf-and-survival-function) Negative binomial CDF and survival function (code `stats.distributions.discrete.negative_binomial.NegativeBinomial.cdf` via `stats.distributions._special.regularized_beta`)
-  - [EQ-DIST-STT-001](stats.distributions.md#eq-dist-stt-001--location-scale-student-t-density) Location-scale Student-t density (code `stats.distributions.location_scale.student_t.StudentT.log_pdf` via `stats.distributions._special.log_gamma_ratio`)
   - [EQ-DIV-ALPHA-001](stats.information.md#eq-div-alpha-001--alpha-divergence) Alpha-divergence (code `stats.information.divergences.alpha_divergence_gaussian` via `stats.information.differential.kl_multivariate_normal`)
   - [EQ-INF-DIST-F-001](stats.inference.md#eq-inf-dist-f-001--f-upper-tail) F upper tail (code `stats.inference.testing.sampling_distributions.f_sf` via `stats.distributions._special.regularized_beta_pair`)
   - [EQ-INFO-DH-003](stats.information.md#eq-info-dh-003--gamma-and-beta-differential-entropy) Gamma and beta differential entropy (code `stats.distributions._special.beta_entropy_nats` via `stats.distributions._special.stirling_error`; code `stats.information.differential.gamma_entropy` via `stats.distributions._special.stirling_error`)
@@ -1478,8 +1478,6 @@ Mean `n K / N`, variance `n K (N-K)(N-n) / (N^2 (N-1))`.
   waiting-count PMF plot.
 - Source: [REF-ROSS-2019, Section 4.5].
   - [REF-ROSS-2019](../references.md#ref-ross-2019): Sheldon M. Ross. *A First Course in Probability*. 10th edition. Pearson, 2019.
-- Builds on:
-  - [EQ-DIST-AD-001](stats.distributions.md#eq-dist-ad-001--accurate-value-with-closed-form-derivatives) Accurate value with closed-form derivatives (code `stats.distributions.discrete.negative_binomial.NegativeBinomial.log_pmf` via `stats.distributions._autodiff.transfer_derivatives`)
 - Used by:
   - [EQ-DIST-NBIN-002](stats.distributions.md#eq-dist-nbin-002--negative-binomial-cdf-and-survival-function) Negative binomial CDF and survival function (register Domain)
   - [EQ-DIST-NBIN-005](stats.distributions.md#eq-dist-nbin-005--negative-binomial-quantile) Negative binomial quantile (register Domain)
@@ -2003,7 +2001,6 @@ ratio continued fraction `R` and `z^2` formed exactly.
   - [REF-NIST-DISTRIBUTIONS](../references.md#ref-nist-distributions): NIST/SEMATECH. *e-Handbook of Statistical Methods*, Section 1.3.6, "Probability Distributions." National Institute of Standards and Technology. [https://www.itl.nist.gov/div898/handbook/eda/section3/eda36.htm](https://www.itl.nist.gov/div898/handbook/eda/section3/eda36.htm).
 - Builds on:
   - [EQ-DIST-AD-001](stats.distributions.md#eq-dist-ad-001--accurate-value-with-closed-form-derivatives) Accurate value with closed-form derivatives (code `stats.distributions.location_scale.student_t.StudentT.log_pdf` via `stats.distributions._autodiff.with_value`)
-  - [EQ-NUM-STIRLING-001](stats.distributions.md#eq-num-stirling-001--stirling-difference-prefactors-for-large-parameters) Stirling-difference prefactors for large parameters (code `stats.distributions.location_scale.student_t.StudentT.log_pdf` via `stats.distributions._special.log_gamma_ratio`)
 - Registry: [EQ-DIST-STT-001](../equation-registry.md#eq-dist-stt-001--location-scale-student-t-density)
 
 ### EQ-DIST-STT-002 — Student-t tails through the incomplete beta function
@@ -2250,7 +2247,6 @@ Skewness `0` (`nu > 3`), excess kurtosis `6/(nu - 4)` (`nu > 4`; `inf` for
   - [REF-NIST-DISTRIBUTIONS](../references.md#ref-nist-distributions): NIST/SEMATECH. *e-Handbook of Statistical Methods*, Section 1.3.6, "Probability Distributions." National Institute of Standards and Technology. [https://www.itl.nist.gov/div898/handbook/eda/section3/eda36.htm](https://www.itl.nist.gov/div898/handbook/eda/section3/eda36.htm).
 - Builds on:
   - [EQ-DIST-AD-001](stats.distributions.md#eq-dist-ad-001--accurate-value-with-closed-form-derivatives) Accurate value with closed-form derivatives (code `stats.distributions.positive.gamma.Gamma.log_pdf` via `stats.distributions._autodiff.with_value`)
-  - [EQ-NUM-STIRLING-001](stats.distributions.md#eq-num-stirling-001--stirling-difference-prefactors-for-large-parameters) Stirling-difference prefactors for large parameters (code `stats.distributions.positive.gamma.Gamma.log_pdf` via `stats.distributions._special.log_gamma_kernel`)
 - Registry: [EQ-DIST-GAM-001](../equation-registry.md#eq-dist-gam-001--gamma-density-shape-rate)
 
 ### EQ-DIST-GAM-002 — Gamma CDF and survival function

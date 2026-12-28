@@ -76,8 +76,8 @@ class SVGDResult:
             the iteration budget.
         gradient_evaluations: Score evaluations (one per particle and
             iteration, plus the final check).
-        gradient_method: ``"analytic"``, ``"autodiff"``, ``"reverse"``, or
-            ``"finite-difference"``.
+        gradient_method: ``"analytic"``, ``"autodiff"``, ``"reverse"``,
+            ``"recorded"``, or ``"finite-difference"``.
 
     References:
         [EQ-INF-SVGD-001], [REF-LIU-WANG-2016].

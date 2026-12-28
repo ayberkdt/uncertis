@@ -44857,6 +44857,15 @@ One evaluation costs `a` by the list of operations and `b < a` by a translated f
 - Code: `numerics.autodiff._straight.StraightRun`, `numerics.autodiff._straight.straight_code`.
 - Source: derived here (ADR-0700): with `m (a - b) = T` the cost for `n > m` is `2 T + n b`, and the better way costs `T + n b`. The rule "rent until the rent has paid the price" and its factor of two are analysed in [REF-KARLIN-ETAL-1988] (not consulted for this record). Checked by counting and by random programs.
 
+### EQ-AD-REPLAY-001 — A recorded path of a function returns its bits
+
+A run of a function at a point `x0` performs the operations `z_n = o_n(z_i, z_j)` on floats, one after the other, and comparisons `c_m(z_i, z_j)` with the outcomes `b_m`. The record holds both. At another point `x` the same operations are performed in the same order. If every comparison again has the outcome `b_m`, then `record(x) = f(x)`, bit by bit. At the first comparison with another outcome the record says nothing.
+
+- Domain: the function depends on its arguments alone, and all its decisions are comparisons of its numbers. It is called again at the uses 1, 2, 4, 8, ... of a record, so a function that depends on something else is found after at most as many uses again as there were before, provided that it shows at that point.
+- Meaning: Python runs the function once for every path, and compiled code repeats it. The reverse mode is such a run too: its record gives the value and the gradient with the bits of [EQ-AD-REVERSE-001]. A node whose adjoint is zero is skipped there, which the record decides anew at every point. An operation that was performed before on the same operands is left out, since its result is the same.
+- Code: `numerics.autodiff.recording.recorded`, `numerics.autodiff.recording.RecordedFunction`.
+- Source: derived here (ADR-0715): by induction over the operations, the operands of `o_n` at `x` are those of the function, because up to there no decision was different. Tapes that are run again at other points, and the comparisons that limit this, are described in [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked with random functions: values and gradients against the function and the reverse mode.
+
 ### EQ-AD-TAYLOR-001 — Taylor coefficients of a program along a curve
 
 With `u(t) = sum_k u_k t^k`: `(u v)_k = sum_(i=0..k) u_i v_(k-i)`, `(u / v)_k = (u_k - sum_(i=1..k) v_i w_(k-i)) / v_0` for `w = u/v`, and for `w = g(u)` with the slope `s = g'(u)`: `k w_k = sum_(i=1..k) i u_i s_(k-i)`. Special cases are `exp` (`s = w`), `log`, `sqrt` and a real power, whose recurrence contains `w` itself. For `y' = f(t, y)`: `(k + 1) y_(k+1) = f(t, y)_k`.

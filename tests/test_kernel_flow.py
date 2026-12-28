@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
-import _thread
 import math
 import random
-import signal
 import threading
-import time
 import unittest
 from collections.abc import Callable
 from functools import partial
-from operator import call
-from types import FrameType
 from typing import Any
 
-from test_kernels import MODULE, bits, needs_kernels
+from test_kernel_interrupts import stopped_inside, watch
+from test_kernels import bits, needs_kernels
 
 from uncertis.core import kernels
 from uncertis.core.kernels import use_kernels
@@ -234,15 +230,6 @@ class ManySolutions(unittest.TestCase):
         self.assertEqual(flow.final_states([], 1.0, parameters=[1.0]), ())
 
 
-class StopError(BaseException):
-    """What the handler raises."""
-
-
-def stop(number: int, frame: FrameType | None) -> None:
-    """Handle a signal."""
-    raise StopError
-
-
 @needs_kernels
 @unittest.skipUnless(
     threading.current_thread() is threading.main_thread(),
@@ -252,41 +239,19 @@ class Interrupts(unittest.TestCase):
     """The loops end when the user wants to stop."""
 
     def test_a_pending_signal(self) -> None:
-        """The error of the handler comes out of the loop."""
-        self.addCleanup(MODULE.look_after, MODULE.look_after(1.0))
-        self.addCleanup(signal.signal, signal.SIGINT, signal.getsignal(signal.SIGINT))
-        signal.signal(signal.SIGINT, stop)
+        """The error of the handler comes out of the loop. Looking changes no bit."""
         flow = TaylorFlow(random_field(random.Random(4), 2, 0), 2)
         starts = [[0.1, 0.2]] * 6
         with use_kernels("on"):
-            often = bits(flow.final_states(starts, 3.0))
-            MODULE.look_after(1e9)
-            self.assertEqual(bits(flow.final_states(starts, 3.0)), often)
-            MODULE.look_after(1.0)
+            expected = bits(flow.final_states(starts, 3.0))
+            watch(self, 1.0)
+            self.assertEqual(bits(flow.final_states(starts, 3.0)), expected)
+            series, more = flow._plain.compiled, (((),), 0.0, 3.0, 2, 0, 20, 1e-16, 100)
             for work in (
-                partial(flow.integrate, starts[0], 3.0),
-                partial(flow.final_states, starts, 3.0),
+                partial(series.flow, starts[0], *more, False),
+                partial(series.flows, starts, *more),
             ):
-                ended: list[int] = []
-                series = flow._plain.compiled
-                quick: Any = (
-                    partial(series.flow, starts[0], ((),), 0.0, 3.0, 2, 0, 20)
-                    if work.func == flow.integrate
-                    else partial(series.flows, starts, ((),), 0.0, 3.0, 2, 0, 20)
-                )
-                more = (
-                    (1e-16, 100, False) if work.func == flow.integrate else (1e-16, 100)
-                )
-                steps = [
-                    partial(_thread.interrupt_main),
-                    partial(quick, *more),
-                    partial(ended.append, 1),
-                ]
-                in_turn: Any = call
-                with self.assertRaises(StopError):
-                    list(map(in_turn, steps))
-                    time.sleep(0.0)
-                self.assertEqual(ended, [])
+                self.assertTrue(stopped_inside(self, work))
 
 
 if __name__ == "__main__":

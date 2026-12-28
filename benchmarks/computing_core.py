@@ -725,6 +725,11 @@ def _regression() -> Callable[[Any], Any]:
     """Return a log density: a logistic regression with 200 observations."""
     from uncertis.numerics import admath
 
+    try:
+        from uncertis.numerics.autodiff.recording import recorded
+    except ImportError:  # an older version, for the comparison
+        pass
+
     stream = random.Random(5)
     rows = [
         (1.0, stream.gauss(0, 1), stream.gauss(0, 1), stream.gauss(0, 1))
@@ -735,6 +740,16 @@ def _regression() -> Callable[[Any], Any]:
         for _, a, b, c in rows
     ]
 
+    def terms(eta: Any, seen: Any) -> Any:
+        if eta > 0.0:
+            return (seen - 1.0) * eta, admath.log1p(admath.exp(-eta))
+        return seen * eta, admath.log1p(admath.exp(eta))
+
+    # The comparison comes out in another way for some datum at almost every point. As a
+    # recorded function of its own the term has two paths.
+    if _gradients() == "recorded":
+        terms = recorded(terms, (None, None))
+
     def log_density(slopes: Any) -> Any:
         total = 0.0
         for slope in slopes:
@@ -743,10 +758,8 @@ def _regression() -> Callable[[Any], Any]:
             eta = 0.0
             for slope, entry in zip(slopes, row, strict=True):
                 eta = eta + slope * entry
-            if eta > 0.0:
-                total = total + (seen - 1.0) * eta - admath.log1p(admath.exp(-eta))
-            else:
-                total = total + seen * eta - admath.log1p(admath.exp(eta))
+            gain, loss = terms(eta, seen)
+            total = total + gain - loss
         return total
 
     return log_density
@@ -799,12 +812,21 @@ def _schools_sampling() -> Callable[[], Any]:
     return lambda: ppl.sample(_schools, gradient=_gradients(), **options).draws()
 
 
+def _repeated(function: Callable[..., Any], size: int) -> Callable[..., Any]:
+    """Record a function of the time and a state, if this version can do it."""
+    try:
+        from uncertis.numerics.autodiff.recording import recorded
+    except ImportError:
+        return function
+    return recorded(function, (None, size))
+
+
 @case("recorded/orbit_fixed_steps")
 def _fixed_steps() -> Callable[[], Any]:
     """Prepare 500 steps of the classical method for three bodies."""
     from uncertis.numerics.ode import fixed_step
 
-    rates = getattr(fixed_step, "recorded_rates", lambda f, n: f)(_three_bodies, 4)
+    rates = _repeated(_three_bodies, 4)
     start, steps = (0.8369, 0.0, 0.0, -0.0559), {"step": 0.0054, "steps": 500}
     return lambda: fixed_step.integrate_fixed_step(rates, 0.0, start, **steps).states
 
@@ -822,8 +844,7 @@ def _recorded_fall() -> Callable[[], Any]:
     def height(t: Any, y: Any) -> Any:
         return y[1]
 
-    record = getattr(fixed_step, "recorded_rates", lambda f, n: f)
-    fall, ground = record(rates, 4), record(height, 4)
+    fall, ground = _repeated(rates, 4), _repeated(height, 4)
     start = (0.0, 100.0, 30.0, 20.0)
     return lambda: fixed_step.integrate_to_event(fall, start, ground, step=0.01)
 

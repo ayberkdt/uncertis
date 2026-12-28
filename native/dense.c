@@ -1179,6 +1179,11 @@ static PyObject *run_reflected_columns(PyObject *const *args, Py_ssize_t count,
     return result;
 }
 
+double python_length(const double *x, Py_ssize_t size)
+{
+    return norm(x, 1, size);
+}
+
 /* (values): math.hypot(*values), only to compare this file with the interpreter */
 static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
