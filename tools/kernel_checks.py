@@ -965,7 +965,13 @@ def planted(only: str, group: bool, listed: bool, timeout: float) -> int:
         for error in chosen:
             started = time.perf_counter()
             module = workshop.changed(error)
-            status, line = run_tests(module, error.tests, timeout, LEFT_TO_PYTHON=left)
+            # Two threads do not meet every time, and seldom on a busy machine.
+            for _ in range(4 if error in ERRORS_WITHOUT_LOCK else 1):
+                status, line = run_tests(
+                    module, error.tests, timeout, LEFT_TO_PYTHON=left
+                )
+                if status:
+                    break
             seconds = time.perf_counter() - started
             survived += status == 0
             verdict = "found   " if status else "SURVIVED"

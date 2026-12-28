@@ -1722,7 +1722,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0482_poisson_log_pmf_lgamma_difference",
         path="uncertis/stats/distributions/discrete/poisson.py",
-        old="        accurate = poisson_log_mass(k, primal(self.lam))\n",
+        old=(
+            "        accurate = on_floats(partial(poisson_log_mass, k), "
+            "primal(self.lam))\n"
+        ),
         new=(
             "        accurate = (\n"
             "            k * math.log(primal(self.lam)) - primal(self.lam) - "
@@ -1739,7 +1742,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0482_binomial_log_pmf_lgamma_difference",
         path="uncertis/stats/distributions/discrete/binomial.py",
-        old="        accurate = binomial_log_mass(k, self.n, numerator, denominator)\n",
+        old=(
+            "        accurate = on_floats(partial(_log_mass_at, k, self.n), "
+            "primal(self.p))\n"
+        ),
         new=(
             "        accurate = (\n"
             "            math.lgamma(self.n + 1.0)\n"
@@ -1760,9 +1766,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="adr0482_negative_binomial_log_pmf_lgamma_difference",
         path="uncertis/stats/distributions/discrete/negative_binomial.py",
         old=(
-            "        accurate = math.log(self.r / (self.r + k)) + binomial_log_mass(\n"
-            "            self.r, self.r + k, numerator, denominator\n"
-            "        )\n"
+            "        accurate = on_floats(partial(_log_mass_at, k, self.r), "
+            "primal(self.p))\n"
         ),
         new=(
             "        accurate = (\n"
@@ -7710,7 +7715,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0501_mcmc_chains_not_rescaled_before_squaring",
         path="uncertis/stats/inference/mcmc/core.py",
-        old="shift = _binary_exponent(max(abs(v) for chain in chains for v in chain))",
+        old="shift = _binary_exponent(max([max(map(abs, chain)) for chain in chains]))",
         new="shift = 0",
         tests=(
             "test_assurance_guard_mcmc_diagnostics.StandardErrorCarriesTheUnit.test_error_is_returned_when_only_the_deviation_overflows",
@@ -7817,8 +7822,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0501_mcmc_between_chain_term_dropped_from_ess",
         path="uncertis/stats/inference/mcmc/core.py",
-        old="        pooled += math.fsum(o**2 for o in offsets) / (m - 1)",
-        new="        pooled += 0.0",
+        old=(
+            "    between = math.fsum(o**2 for o in offsets) / (m - 1) if m > 1 "
+            "else 0.0\n"
+        ),
+        new="    between = 0.0\n",
         tests=(
             "test_assurance_guard_mcmc_diagnostics.RatioDiagnosticsAreScaleFree.test_reference_values_at_unit_scale",
         ),
@@ -20339,8 +20347,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="a_cosine_that_underflows",
         path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
-        old="    return abs(dot(way, tuple(v / fnorm for v in residuals)))\n",
-        new="    return abs(dot(column, residuals)) / (size * fnorm)\n",
+        old="            largest = max(largest, _cosine(column, size, direction))\n",
+        new=(
+            "            both = size * fnorm\n"
+            "            largest = max(largest, abs(dot(column, residuals)) / both)\n"
+        ),
         tests=(
             "test_units_of_least_squares.DenseFitTests.test_numbers_at_the_end_of_the_range",
         ),
@@ -21141,7 +21152,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="            self.quick.uses += count\n",
         new="            self.quick.uses += 0 * count\n",
         tests=("test_recorded_functions.Integrators",),
-        origin="negative control of ADR-0715",
+        origin="negative control of ADR-0715 (needs the compiled kernels)",
         meaning=(
             "A right-hand side is compared once for every run and not for its uses."
         ),
@@ -21152,7 +21163,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="                if len(places) == self.width:\n",
         new="                if places:\n",
         tests=("test_recorded_functions.Paths",),
-        origin="negative control of ADR-0715",
+        origin="negative control of ADR-0715 (needs the compiled kernels)",
         meaning="A point outside of the support is kept as a path.",
     ),
     Mutant(
@@ -21223,7 +21234,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="own = kind.__module__.startswith(__package__ or \"-\")",
         new="own = bool(kind.__module__)",
         tests=("test_kernel_loops.Laws.test_likelihoods_of_other_laws",),
-        origin="negative control of ADR-0716",
+        origin="negative control of ADR-0716 (needs the compiled kernels)",
         meaning="A law of the user that has the same name is replaced.",
     ),
     Mutant(
@@ -21232,7 +21243,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="last[len(found) :] if found else last",
         new="last",
         tests=("test_kernel_loops.Laws.test_likelihoods_of_samples",),
-        origin="negative control of ADR-0716",
+        origin="negative control of ADR-0716 (needs the compiled kernels)",
         meaning=(
             "Behind a value that Python has to look at the sample starts from the "
             "beginning."

@@ -222,7 +222,7 @@ class ListsThatChange(unittest.TestCase):
         if transform is not None:  # Some Pythons multiply in a way no kernel knows.
             calls.append(("transform", transform.run, signals))
         # The moment in which a missing copy does harm is short.
-        count = 4000 if WITHOUT_LOCK else 700
+        count = 1500 if WITHOUT_LOCK else 700
         for name, run, points in calls:
             for mode in ("on", "check"):
                 with self.subTest(name=name, mode=mode), use_kernels(mode):

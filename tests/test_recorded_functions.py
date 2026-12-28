@@ -947,6 +947,7 @@ class Objects(Quiet):
                 ),
             )
 
+        self.enterContext(use_kernels("on"))  # There is no function to compare with.
         good = make([codes["add"], 3, 0, 2, 0], [])
         paths = module.Paths((2,), 1, True, lambda point: None)
         paths.add(good)
