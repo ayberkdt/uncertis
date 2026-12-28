@@ -231,8 +231,12 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "products_without_the_errors",
         "dense.c",
-        "c[j] += error;",
-        "c[j] += 0.0 * error;",
+        "packed[k * WIDE + j];\n                    double error;\n"
+        "                    TWO_SUM(s[j], p, error);\n"
+        "                    c[j] += error;",
+        "packed[k * WIDE + j];\n                    double error;\n"
+        "                    TWO_SUM(s[j], p, error);\n"
+        "                    c[j] += 0.0 * error;",
         ORDINARY,
         "a matrix product is a plain sum",
     ),

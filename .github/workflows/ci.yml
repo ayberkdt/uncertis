@@ -69,6 +69,8 @@ jobs:
           - { python-version: "3.11", compiler: gcc, options: "-Ofast -march=native" }
           - { python-version: "3.12", compiler: clang }
           - { python-version: "3.13", compiler: gcc }
+          # Complex numbers are multiplied and added in another way from 3.14 on.
+          - { python-version: "3.14", compiler: gcc }
     env:
       CC: ${{ matrix.compiler }}
     steps:

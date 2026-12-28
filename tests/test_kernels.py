@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import gc
 import hashlib
+import importlib.util
 import inspect
 import math
 import os
@@ -944,6 +945,26 @@ class Loops(unittest.TestCase):
                 self.assertRaises((TypeError, ValueError)),
             ):
                 boxes(**changed)
+
+
+class PlantedErrors(unittest.TestCase):
+    """The errors that ``tools/kernel_checks.py`` plants into the C files."""
+
+    def test_every_text_occurs_once(self) -> None:
+        """A text that has changed or occurs twice cannot be replaced."""
+        path = ROOT / "tools" / "kernel_checks.py"
+        spec = importlib.util.spec_from_file_location("kernel_checks", path)
+        assert spec is not None and spec.loader is not None
+        checks: Any = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(sys.modules, {"kernel_checks": checks}):
+            spec.loader.exec_module(checks)
+        errors = (*checks.ERRORS, checks.UNWRITTEN)
+        self.assertEqual(len({error.name for error in errors}), len(errors))
+        for error in errors:
+            with self.subTest(error=error.name):
+                text = (checks.NATIVE / error.file).read_text(encoding="utf-8")
+                self.assertEqual(text.count(error.old), 1)
+                self.assertNotEqual(error.old, error.new)
 
 
 class Layer(unittest.TestCase):
