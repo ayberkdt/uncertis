@@ -227,12 +227,12 @@ static PyObject *run_gaussian_rows(PyObject *const *args, Py_ssize_t count, PyOb
         for (Py_ssize_t j = 0; j < size; j++) {
             const double exponent = -0.5 * (q[j] - nearest) * inverse;
             fine = fine && exponent <= 0.0;
-            w[j] = exp(exponent);
+            w[j] = library_exp(exponent);
             u[j] = q[j] * inverse;
         }
         fine = fine && sum_once(w, ones, size, &mass) && dot_rounded_once(u, w, size, &moment);
         if (fine) {
-            logs[k] = log(mass / (double)size) - 0.5 * nearest * inverse;
+            logs[k] = library_log(mass / (double)size) - 0.5 * nearest * inverse;
             slopes[k] = moment / mass;
             fine = moderate(logs[k]) && moderate(slopes[k]);
         }
@@ -269,9 +269,9 @@ static PyObject *validation_sums(PyObject *const *args, int unbiased)
         if (s >= farthest)
             continue;
         fine = s >= 0.0;
-        const double quarter = exp(-0.25 * s);
+        const double quarter = library_exp(-0.25 * s);
         if (unbiased) {
-            const double half = exp(-0.5 * s);
+            const double half = library_exp(-0.5 * s);
             values[used] = quarter - root * half;
             slopes[used] = quarter * (0.5 * s - 1.0) + root * half * (1.0 - s);
         } else {
@@ -334,7 +334,8 @@ static PyObject *run_gaussian_gram(PyObject *const *args, Py_ssize_t count, PyOb
     for (Py_ssize_t a = 0; fine && a < n; a++) {
         for (Py_ssize_t b = 0; b <= a; b++) {
             /* The same product for (a, b) and for (b, a): both signs cancel. */
-            const double d = x[a] - x[b], exponent = scale * d * d, value = exp(exponent);
+            const double d = x[a] - x[b], exponent = scale * d * d;
+            const double value = library_exp(exponent);
             fine = fine && exponent <= 0.0;
             memcpy(line[a] + b, &value, sizeof value);
             memcpy(line[b] + a, &value, sizeof value);
@@ -456,12 +457,12 @@ static PyObject *run_normal_tail(PyObject *const *args, Py_ssize_t count, PyObje
     }
     /* erfc(z / sqrt(2)) / 2; the second part enters through the derivative */
     const double argument = high * INV_SQRT_TWO;
-    double value = erfc(argument);
+    double value = library_erfc(argument);
     if (!(fabs(argument) < FROM_HERE_ON * INV_SQRT_TWO)) {
         const double error = error_of_product(argument, high, INV_SQRT_TWO);
         const double second = error + high * INV_SQRT_TWO_REST + low * INV_SQRT_TWO;
         if (second != 0.0 && fabs(argument) <= 27.5)
-            value -= TWO_OVER_SQRT_PI * exp(-argument * argument) * second;
+            value -= TWO_OVER_SQRT_PI * library_exp(-argument * argument) * second;
     }
     return PyFloat_FromDouble(0.5 * value);
 }

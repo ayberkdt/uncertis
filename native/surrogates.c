@@ -138,14 +138,14 @@ static enum family family_of(PyObject *name)
 static inline double correlation(enum family family, double squared, double *slope)
 {
     if (family == SQUARED_EXPONENTIAL)
-        return *slope = exp(-0.5 * squared);
+        return *slope = library_exp(-0.5 * squared);
     const double r = sqrt(squared);
     if (family == MATERN32) {
-        const double decay = exp(-ROOT3 * r);
+        const double decay = library_exp(-ROOT3 * r);
         *slope = 3.0 * decay;
         return (1.0 + ROOT3 * r) * decay;
     }
-    const double decay = exp(-ROOT5 * r);
+    const double decay = library_exp(-ROOT5 * r);
     *slope = 5.0 / 3.0 * (1.0 + ROOT5 * r) * decay;
     return (1.0 + ROOT5 * r + 5.0 * squared / 3.0) * decay;
 }
@@ -293,7 +293,7 @@ static int likelihood(const Model *model, const double *y, double *work, double 
         !solve_factored(lower, n, y, half, alpha))
         return 0;
     for (Py_ssize_t i = 0; i < n; i++)
-        line[i] = log(lower[i * n + i]);
+        line[i] = library_log(lower[i * n + i]);
     if (!plain_sum(line, model->ones, n, &total))
         return 0;
     const double log_determinant = 2.0 * total;

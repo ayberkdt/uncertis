@@ -593,9 +593,10 @@ static struct PyModuleDef definition = {
 #endif
 
 /* Whether exp, log and the like come from a library that only this module uses. MinGW puts
- * its own versions into the module, while Python for Windows calls those of Microsoft. */
+ * its own versions into the module, while Python for Windows calls those of Microsoft. For
+ * processors with 32 bits their compiler has two versions of each, and Python uses both. */
 #ifndef OWN_FUNCTIONS
-#ifdef __MINGW32__
+#if defined(__MINGW32__) || defined(_M_IX86)
 #define OWN_FUNCTIONS 1
 #else
 #define OWN_FUNCTIONS 0

@@ -51,8 +51,14 @@
 #endif
 #if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__) ||                           \
     defined(__NO_SIGNED_ZEROS__) ||                                                      \
-    (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0)
+    (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0) || defined(_M_FP_FAST)
 #error "the kernels need the rules of IEEE 754; build them without -ffast-math and the like"
+#endif
+/* No fused operations; for the other compilers the option is in setup.py. */
+#if defined(_MSC_VER) && defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#elif defined(_MSC_VER)
+#pragma fp_contract(off)
 #endif
 
 #define MOST_TERMS ((ptrdiff_t)1 << 20)

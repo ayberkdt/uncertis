@@ -606,6 +606,14 @@ ERRORS: tuple[PlantedError, ...] = (
         "a division by zero gives a number instead of an error",
     ),
     PlantedError(
+        "eigenvalues_below_the_normal_range",
+        "kernels.h",
+        "return x == 0.0 || fabs(*value) >= DBL_MIN;",
+        "return 1;",
+        ("test_kernels.Edges",),
+        "some libraries of Windows do not round these numbers",
+    ),
+    PlantedError(
         "recorded_angles_turned_round",
         "programs.c",
         "*value = atan2(a, b);",

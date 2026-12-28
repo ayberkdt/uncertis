@@ -17,6 +17,7 @@ import os
 import pickle
 import platform
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -589,6 +590,16 @@ class Edges(unittest.TestCase):
                 self.same(lambda a=a: dense.determinant(a))
                 self.same(lambda a=a: dense.matmul(a, a))
 
+    def test_eigenvalues_below_the_normal_range(self) -> None:
+        """Some libraries do not round these products as Python does."""
+        ordinary = ((1.0, 0.5), (0.5, 2.0))
+        small = ((1e-310, 2e-311), (2e-311, 3e-310))
+        for a in (ordinary, ((1e300, 1e-12), (1e-12, 3e-12)), small):
+            with self.subTest(matrix=a):
+                self.same(lambda a=a: dense.symmetric_eigen(a))
+                answer = MODULE.attempt("symmetric_eigen", a)
+                self.assertEqual(answer is NotImplemented, a is not ordinary)
+
     def test_columns_that_are_rounding_errors(self) -> None:
         """Their rotations would go on for ever; from a certain sweep they are zero."""
         stream = random.Random(3)
@@ -975,6 +986,25 @@ class Loops(unittest.TestCase):
                 self.assertRaises((TypeError, ValueError)),
             ):
                 boxes(**changed)
+
+
+class Sources(unittest.TestCase):
+    """Rules for the text of the C files that no result shows on this machine."""
+
+    def test_functions_of_the_library_have_no_name(self) -> None:
+        """A compiler that sees the name may call another function in a loop."""
+        functions = "exp expm1 log log1p log2 log10 sin cos tan asin acos atan atan2"
+        functions += " sinh cosh tanh erf erfc pow hypot cbrt lgamma tgamma"
+        calls = re.compile(rf"\b({'|'.join(functions.split())})\s*\(")
+        found = []
+        for path in sorted((ROOT / "native").glob("*.[ch]")):
+            text = path.read_text(encoding="utf-8")
+            text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+            text = re.sub(r'"(\\.|[^"\\\n])*"', '""', text)
+            found += [f"{path.name}: {call[0]}" for call in calls.finditer(text)]
+        # In the table of functions, and where every turn of a loop does something else
+        allowed = {"powers.c: atan2(", "programs.c: log1p(", "programs.c: atan2("}
+        self.assertEqual({*found}, {*allowed, "replay.c: atan2("})
 
 
 class PlantedErrors(unittest.TestCase):

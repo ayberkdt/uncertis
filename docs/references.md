@@ -12648,3 +12648,12 @@ Source code, versions 2.29 to 2.42, 2018.
 [https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c).
 Cited for the comment at the head of the file: the largest error of the function
 `pow` is 0.54 units in the last place.
+
+## REF-MSVC-VECTORIZER
+
+Jim Hogg. "Auto-Vectorizer in Visual Studio 2012 – Rules for Loop Body."
+Microsoft, blog Parallel Programming in Native Code, 8 May 2012.
+[https://learn.microsoft.com/en-us/archive/blogs/nativeconcurrency/auto-vectorizer-in-visual-studio-2012-rules-for-loop-body](https://learn.microsoft.com/en-us/archive/blogs/nativeconcurrency/auto-vectorizer-in-visual-studio-2012-rules-for-loop-body).
+Cited for a loop that calls the sine: the compiler takes a function that returns
+several values at once. In a comment the author says that their last bit can
+differ, and that the option `/fp:fast` is not needed for it.

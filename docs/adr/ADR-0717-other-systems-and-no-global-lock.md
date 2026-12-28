@@ -6,7 +6,7 @@
 
 ## Context
 
-The kernels were built and tested on Linux with processors of Intel and AMD. Their C code has parts for
+The kernels were built and tested on Linux with processors for x86-64. Their C code has parts for
 the compiler of Microsoft and for processors of ARM, and nobody had run them. A user without a compiler
 could not get kernels at all. Python 3.14 was not among the supported versions.
 
@@ -43,6 +43,16 @@ list while another thread was free to change it.
    processors, macOS and Windows, for Python 3.11 to 3.14 and 3.14t. Each wheel is installed and has to pass
    the tests of the kernels before it is kept. The workflow publishes nothing. The wheel without compiled
    code stays the default.
+8. **Processors with half precision are accepted.** For them GCC announces that expressions are evaluated in
+   half precision or in their own type (`FLT_EVAL_METHOD` 16). The kernels took every value but 0 for a loss of
+   digits, so `-march=native` failed on a recent Xeon. Doubles are evaluated as doubles there.
+9. **Loops call functions of the library through pointers that no compiler can look through.** In a loop with
+   `exp` the compiler of Microsoft takes another function that returns several values at once. Its
+   last digits differ, and it does so without an option that allows it [REF-MSVC-VECTORIZER]. The comparison at
+   the start would not notice, because it calls each function alone. A test looks for direct calls in the C files.
+10. **Two functions are used as Python uses them.** Python rounds results of `ldexp` below the normal range
+   itself on Windows, because older versions of the library there cut them off. The kernel for eigenvalues leaves
+   matrices with such numbers to Python. And `log1p` keeps the sign of a zero.
 
 ## Evidence
 
@@ -50,11 +60,11 @@ What was run here, and how:
 
 | System | How | Result |
 |---|---|---|
-| Linux, Intel and AMD, Python 3.11 to 3.14 and a beta of 3.15 | natively | all tests of the kernels pass |
+| Linux on x86-64 (Xeon), Python 3.11 to 3.14 and a beta of 3.15 | natively | all tests of the kernels pass |
 | Linux, Python 3.14 without the lock | natively | the same, and `tests/test_kernel_threads.py`; the lock stays off |
-| Linux on ARM, Python 3.13 | emulated by QEMU | all tests of the kernels pass, except one that starts a second Python, which this emulation cannot; nothing is left to Python |
-| Windows, Python 3.13 of python-build-standalone | in Wine; the module was built by MinGW and linked to the C library of Microsoft | all tests of the kernels pass, nothing is left to Python |
-| the same with the functions of MinGW | in Wine | all pass; 30 kernels and functions are left to Python |
+| Linux on ARM and on s390x, which stores the highest byte first, Python 3.13 | emulated by QEMU | all tests of the kernels pass, except one that starts a second Python, which this emulation cannot; on ARM nothing is left to Python |
+| Windows, Python 3.13 of python-build-standalone | in Wine; the module was built by MinGW, and uses the same C library as Python. This is the one of Wine, not the one of Microsoft | all tests of the kernels pass, nothing is left to Python |
+| the same with the functions of MinGW | in Wine | all pass; 32 kernels and functions are left to Python |
 | Linux, a Python 3.13 that Clang built for newer processors (x86-64-v3) | natively | all pass; four kernels for complex numbers are left to Python, which fuses products there |
 | macOS | compiled for both kinds of processors, not run | no warning |
 | the compiler of Microsoft | its choices of the preprocessor were read by Clang, not compiled by itself | no warning |
@@ -83,7 +93,11 @@ place. Six errors that only show without the lock are planted by `tools/kernel_c
 of lists, of rows and of signals, a counter that loses calls, records that two threads move, and a module that
 brings the lock back. The tests find all of them.
 
-**Tests that knew only one C library.** 25 test files of the callers ran in Wine as well, with every result compared.
+**Several values at once.** Clang can be told to do in loops what the compiler of Microsoft does by itself
+(`-fveclib=libmvec -fno-math-errno`). In a loop over a million numbers `exp` then has other last digits at 435,248 of
+them. Called through the pointer it has none. In the loops of the kernels Clang did not do this in the first place.
+
+**Tests that knew only one C library.** 26 test files of the callers ran in Wine as well, with every result compared.
 Two tests failed because of the C library, not of a kernel. One expected two sums of logarithms in different orders to be
 equal in the last digit. The other one expected an optimizer to confirm its result where the last digits
 of the exponential function decide. Both were changed and say why.

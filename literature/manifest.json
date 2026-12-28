@@ -19191,6 +19191,21 @@
       "title": "Guidelines on Modeling Common-Cause Failures in Probabilistic Risk Assessment",
       "year": 1998
     },
+    "REF-MSVC-VECTORIZER": {
+      "authors": "Jim Hogg",
+      "bibliographic_check": {
+        "checked_at": "2026-12-29",
+        "source": "learn.microsoft.com, archive of the blog, page and comments as extracted by a web tool",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12652,
+      "identifiers": {
+        "url": "https://learn.microsoft.com/en-us/archive/blogs/nativeconcurrency/auto-vectorizer-in-visual-studio-2012-rules-for-loop-body"
+      },
+      "kind": "article",
+      "title": "Auto-Vectorizer in Visual Studio 2012 – Rules for Loop Body",
+      "year": 2012
+    },
     "REF-MULLAHY-1986": {
       "authors": "John Mullahy",
       "bibliographic_check": {

@@ -4,6 +4,8 @@
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#include <float.h>
+#include <math.h>
 
 /* A kernel gets the arguments of a Python function as they were passed. It returns a new
  * reference to the result, or NULL. NULL without an exception means that the kernel steps
@@ -118,6 +120,23 @@ double square(double x);
  * and for everything that is an error */
 int python_power(double base, double exponent, double *value);
 
+/* Functions of the mathematical library that Python calls as well. The pointers are volatile,
+ * so that no compiler can know what stands behind them. If it knows, it may take other
+ * functions in a loop, which return several values at once and have other last digits. The
+ * compiler of Microsoft does so also with /fp:precise. A loop over operations is safe: every
+ * turn does something else, and atan2 is called by its name there. */
+extern double (*volatile const library_exp)(double);
+extern double (*volatile const library_log)(double);
+extern double (*volatile const library_erfc)(double);
+extern double (*volatile const library_pow)(double, double);
+
+/* math.ldexp(x, shift), or 0 for a result below the normal range: some libraries of Windows
+ * do not round it, and newer versions of Python do. */
+static inline int shifted(double x, int shift, double *value)
+{
+    *value = ldexp(x, shift);
+    return x == 0.0 || fabs(*value) >= DBL_MIN;
+}
 
 /* math.hypot of finite numbers, or -1 if Python has to form it */
 double python_length(const double *x, Py_ssize_t size);

@@ -13,6 +13,11 @@
 #include <gnu/libc-version.h>
 #endif
 
+double (*volatile const library_exp)(double) = exp;
+double (*volatile const library_log)(double) = log;
+double (*volatile const library_erfc)(double) = erfc;
+double (*volatile const library_pow)(double, double) = pow;
+
 /* Whether the largest error of pow is known: the version of the library at run time */
 static int known_error = 0;
 
@@ -23,9 +28,8 @@ static int is_finite(double value)
 
 double square(double x)
 {
-    static volatile const double two = 2.0;
     double value;
-    return known_error && certain_power(fabs(x), 0, &value) ? value : pow(x, two);
+    return known_error && certain_power(fabs(x), 0, &value) ? value : library_pow(x, 2.0);
 }
 
 int python_power(double base, double exponent, double *value)
@@ -56,7 +60,7 @@ int python_power(double base, double exponent, double *value)
     }
     double found = 1.0;
     if (base != 1.0) {
-        found = pow(base, exponent);
+        found = library_pow(base, exponent);
         /* Underflow and overflow set errno, which Python looks at. */
         if (!(found >= DBL_MIN && found <= DBL_MAX))
             return 0;

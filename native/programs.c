@@ -14,11 +14,17 @@
 
 typedef double (*Function)(double);
 
+/* Python keeps the sign of a zero itself, because some libraries lose it. */
+static double log1p_of(double x)
+{
+    return x == 0.0 ? x : log1p(x);
+}
+
 static const struct {
     const char *name;
     Function call;
 } functions[] = {
-    {"sqrt", sqrt},   {"exp", exp},     {"expm1", expm1}, {"log", log},   {"log1p", log1p},
+    {"sqrt", sqrt},   {"exp", exp},     {"expm1", expm1}, {"log", log},   {"log1p", log1p_of},
     {"log2", log2},   {"log10", log10}, {"sin", sin},     {"cos", cos},   {"tan", tan},
     {"asin", asin},   {"acos", acos},   {"atan", atan},   {"sinh", sinh}, {"cosh", cosh},
     {"tanh", tanh},   {"erf", erf},     {"erfc", erfc},

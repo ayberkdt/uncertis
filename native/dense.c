@@ -1048,16 +1048,17 @@ static PyObject *run_symmetric_eigen(PyObject *const *args, Py_ssize_t count, Py
     if (v != NULL) {
         double *list = v + cells, *ones = list + cells, *values = ones + cells;
         double largest = 0.0;
-        int exponent = 0, fine;
+        int exponent = 0, fine = 1;
         for (Py_ssize_t k = 0; k < cells; k++)
             if (fabs(a.at[k]) > largest)
                 largest = fabs(a.at[k]);
         if (largest > 0.0)
             frexp(largest, &exponent);
         for (Py_ssize_t k = 0; k < cells; k++)
-            a.at[k] = ldexp(a.at[k], -exponent);
-        UNLOCKED_IF((double)cells * (double)n > LONG_WORK / 20,
-                    fine = rotate_symmetric(a.at, v, n, tolerance, sweeps, list, ones));
+            fine &= shifted(a.at[k], -exponent, a.at + k);
+        if (fine)
+            UNLOCKED_IF((double)cells * (double)n > LONG_WORK / 20,
+                        fine = rotate_symmetric(a.at, v, n, tolerance, sweeps, list, ones));
         /* Sorting by insertion keeps equal values in their order. */
         Py_ssize_t *order = fine ? PyMem_Malloc(sizeof(Py_ssize_t) * (size_t)n) : NULL;
         if (fine && order == NULL)
@@ -1073,8 +1074,8 @@ static PyObject *run_symmetric_eigen(PyObject *const *args, Py_ssize_t count, Py
                 order[k] = i;
             }
             for (Py_ssize_t k = 0; fine && k < n; k++) {
-                values[k] = ldexp(a.at[order[k] * n + order[k]], exponent);
-                fine = fabs(values[k]) <= DBL_MAX;
+                const double own = a.at[order[k] * n + order[k]];
+                fine = shifted(own, exponent, values + k) && fabs(values[k]) <= DBL_MAX;
                 for (Py_ssize_t i = 0; i < n; i++)
                     list[i * n + k] = v[order[k] * n + i];
             }
