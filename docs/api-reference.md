@@ -58,7 +58,7 @@ Dependency-free validation and numerical foundation utilities.
 | `checkpoint_status` | function | *experimental.* Report what a checkpoint holds, without running or changing anything. |
 | `CheckpointError` | class | *experimental.* A checkpoint is damaged, belongs to another run, or cannot be written. |
 | `CheckpointStatus` | class | *experimental.* What a checkpoint file contains, read without running anything. |
-| `coerce_finite_sample` | constant | Materialize a non-empty iterable of finite real observations. |
+| `coerce_finite_sample` | function | Materialize a non-empty iterable of finite real observations. |
 | `ContinuousProbabilityLaw` | class | A continuous univariate law with PDF, CDF, mean, and variance. |
 | `CONVERGED` | constant | *experimental.* |
 | `conversion_map` | function | Return ``(a, b)`` such that a value converts as ``x_target = a x + b``. |
@@ -130,7 +130,7 @@ Dependency-free validation and numerical foundation utilities.
 | `request` | function | Build a validated :class:`EvaluationRequest` from any nested iterable. |
 | `require_arithmetic` | function | Refuse to go on if the arithmetic of the thread is not as assumed. |
 | `require_finite_complex` | function | Validate and return a finite complex number. |
-| `require_finite_real` | constant | Validate and return a finite real number. |
+| `require_finite_real` | function | Validate and return a finite real number. |
 | `require_non_negative_finite_real` | function | Validate and return a finite non-negative real number. |
 | `require_probability` | function | Validate and return a finite probability in the closed unit interval. |
 | `resolve_stream` | function | Normalize ``None``, an integer seed, or a stream into a stream. |
@@ -509,8 +509,8 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `apply` | function | Return ``A x`` for any :class:`LinearOperator`, validating the result. |
 | `apply_transpose` | function | Return ``A'y`` for any :class:`LinearOperator`, validating the result. |
 | `as_covariance_like` | function | Return a ``CovarianceLike`` object for ``value``. |
-| `as_matrix` | constant | Materialize and validate a non-empty rectangular finite matrix. |
-| `as_vector` | constant | Materialize and validate a finite real vector. |
+| `as_matrix` | function | Materialize and validate a non-empty rectangular finite matrix. |
+| `as_vector` | function | Materialize and validate a finite real vector. |
 | `assemble_bar_stiffness` | function | *experimental.* Assemble ``K = sum_e k_e [[1, -1], [-1, 1]]`` and eliminate fixed nodes. |
 | `assemble_kkt_matrix` | function | *experimental.* Return the dense matrix ``[H + delta I, A'; A, -gamma I]``. |
 | `attach_backward_error` | function | *experimental.* Attach the normwise backward error of a solver result, leaving it intact. |
@@ -526,11 +526,11 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `cgls` | function | Solve ``min \|\|b - A x\|\|^2 + damp^2 \|\|x\|\|^2`` by CGLS. |
 | `check_operator_symmetry` | function | *experimental.* Refuse an operator whose probes show ``u'Aw != w'Au``. |
 | `check_symmetric` | function | Refuse a matrix whose mirror entries differ by more than a tolerance. |
-| `cholesky` | constant | Return the lower Cholesky factor of a positive-definite matrix. |
+| `cholesky` | function | Return the lower Cholesky factor of a positive-definite matrix. |
 | `cholesky_of_covariance` | function | Return the lower Cholesky factor of a covariance whose variables have own units. |
 | `cholesky_semidefinite` | function | Return a lower square root of a positive-semidefinite matrix. |
-| `cholesky_solve` | constant | Solve ``L L' x = b`` from a precomputed Cholesky factor. |
-| `cholesky_solve_many` | constant | Solve ``L L' x = b`` for several right-hand sides ``b``. |
+| `cholesky_solve` | function | Solve ``L L' x = b`` from a precomputed Cholesky factor. |
+| `cholesky_solve_many` | function | Solve ``L L' x = b`` for several right-hand sides ``b``. |
 | `CholeskyFactorization` | class | A retained factorization ``A + delta I = L L'`` and its solves. |
 | `ComposedOperator` | class | The product ``A_1 A_2 ... A_k`` (``A_k`` applied first). |
 | `conjugate_gradient` | function | Solve ``M x = b`` for a symmetric positive-definite operator ``M`` by CG. |
@@ -556,7 +556,7 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `DiagonalOperator` | class | Square diagonal operator ``diag(d)``. |
 | `discretize_linear_sde` | function | *experimental.* Return the transition matrix and the noise covariance over one step. |
 | `DominantFactor` | class | *experimental.* The factors ``L U`` of a sparse diagonally dominant matrix. |
-| `dot` | constant | Return the compensated Euclidean inner product. |
+| `dot` | function | Return the compensated Euclidean inner product. |
 | `eigen_nonsymmetric` | function | *experimental.* Return eigenvalues and unit eigenvectors of a real square matrix. |
 | `elimination_tree` | function | *experimental.* Return the elimination tree of ``P A P'`` (``-1`` marks a root). |
 | `FirstDifferenceOperator` | class | Scaled first difference ``(D x)_i = (x_(i+1) - x_i) / h`` in one dimension. |
@@ -582,7 +582,7 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `IncompleteFactorizationError` | class | *experimental.* An IC(0) factorization failed for every shift that was allowed. |
 | `IncompleteSetupCost` | class | *experimental.* Operation counts of building and applying an incomplete preconditioner. |
 | `IndefiniteSolve` | class | *experimental.* Solution of a symmetric indefinite system with its diagnostics. |
-| `inverse_spd` | constant | Invert a symmetric positive-definite matrix by Cholesky solves. |
+| `inverse_spd` | function | Invert a symmetric positive-definite matrix by Cholesky solves. |
 | `is_covariance_factor` | function | Return whether ``value`` is one of this module's covariance factors. |
 | `jacobi_preconditioner` | function | *experimental.* Build ``P = diag(d)^-1`` from a diagonal or from an operator. |
 | `JacobiPreconditioner` | class | *experimental.* Operator ``P = diag(d)^-1`` for a positive diagonal ``d``. |
@@ -601,11 +601,11 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `lu_solve_many` | function | Solve a general square system for several right-hand sides. |
 | `lyapunov_residual` | function | *experimental.* Return the largest absolute entry of ``F P + P F' + Q_c``. |
 | `materialize` | function | Return the dense matrix of an operator by applying it to unit vectors. |
-| `matmul` | constant | Multiply two compatible matrices. |
+| `matmul` | function | Multiply two compatible matrices. |
 | `Matrix` | constant |  |
 | `matrix_bandwidth` | function | *experimental.* Return the half bandwidth ``max \|i - j\|`` over the nonzero entries. |
 | `matrix_exponential` | function | *experimental.* Return ``exp(M)`` of a small square matrix. |
-| `matvec` | constant | Multiply a matrix by a compatible vector. |
+| `matvec` | function | Multiply a matrix by a compatible vector. |
 | `minimum_degree_ordering` | function | *experimental.* Return a minimum-degree ordering by explicit graph elimination. |
 | `minres` | function | *experimental.* Solve ``A x = b`` for a symmetric operator ``A`` by MINRES. |
 | `minres_qlp` | function | *experimental.* Solve ``A x ~= b`` for a symmetric, possibly singular ``A`` by MINRES-QLP. |
@@ -633,7 +633,7 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `PriorPreconditioner` | class | *experimental.* The operator ``P = C`` (left prior preconditioner), applied as ``C v``. |
 | `pseudo_inverse` | function | Return the Moore-Penrose pseudo-inverse with a relative cut-off. |
 | `PythonBackend` | class | Dependency-free reference backend (the default). |
-| `quadratic_form` | constant | Return ``x' A x``. |
+| `quadratic_form` | function | Return ``x' A x``. |
 | `randomized_svd` | function | Return a rank-``k`` approximate SVD by the randomized range finder. |
 | `RandomizedSVD` | class | Approximate truncated SVD ``A ~= U diag(sigma) V'`` from a random range. |
 | `require_operator` | function | Return ``operator`` after checking that it is a linear operator. |
@@ -641,7 +641,7 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `reverse_cuthill_mckee` | function | *experimental.* Return the reverse Cuthill-McKee ordering of a symmetric pattern. |
 | `SaddlePointOperator` | class | *experimental.* The symmetric operator ``K = [H + delta I, A'; A, -gamma I]``. |
 | `SaddleSolveResult` | class | *experimental.* Result of :func:`solve_saddle_point_minres`. |
-| `sandwich` | constant | Return the congruence ``H S H'`` used for linear covariance propagation. |
+| `sandwich` | function | Return the congruence ``H S H'`` used for linear covariance propagation. |
 | `scale_matrix` | function | Multiply every matrix entry by a finite scalar. |
 | `scaled_residual` | function | Return the normwise backward error of ``x`` for ``(A + delta I) x = b``. |
 | `ScaledIdentityCovariance` | class | Isotropic covariance ``s^2 I_m``. |
@@ -659,14 +659,14 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `SingularValueDecomposition` | class | Immutable thin singular value decomposition ``A = U diag(sigma) V'``. |
 | `smoothed_aggregation_amg` | function | *experimental.* Build the smoothed-aggregation AMG preconditioner of an SPD CSR matrix. |
 | `solve_continuous_lyapunov` | function | *experimental.* Return the symmetric solution ``P`` of ``F P + P F' + Q_c = 0``. |
-| `solve_lower` | constant | Solve ``L x = b`` by forward substitution. |
-| `solve_lower_many` | constant | Solve ``L x = b`` for several right-hand sides ``b``. |
+| `solve_lower` | function | Solve ``L x = b`` by forward substitution. |
+| `solve_lower_many` | function | Solve ``L x = b`` for several right-hand sides ``b``. |
 | `solve_prior_preconditioned` | function | *experimental.* Solve ``H x = b`` by conjugate gradients with a prior preconditioner. |
 | `solve_saddle_point_minres` | function | *experimental.* Solve ``K z = rhs`` by MINRES, optionally with a symmetric split preconditioner. |
 | `solve_spd` | function | Solve a symmetric positive-definite system through Cholesky factors. |
 | `solve_symmetric_indefinite` | function | *experimental.* Solve a symmetric (possibly indefinite) system with refinement. |
-| `solve_upper` | constant | Solve ``U x = b`` by back substitution. |
-| `solve_upper_many` | constant | Solve ``U x = b`` for several right-hand sides ``b``. |
+| `solve_upper` | function | Solve ``U x = b`` by back substitution. |
+| `solve_upper_many` | function | Solve ``U x = b`` for several right-hand sides ``b``. |
 | `sparse_add` | function | *experimental.* Return ``alpha A + beta B`` for two matrices of one format and shape. |
 | `sparse_cholesky` | function | *experimental.* Factor a symmetric positive definite sparse matrix, ``P A P' = L L'``. |
 | `sparse_convection_diffusion_2d` | function | *experimental.* Return the five-point central-difference convection-diffusion matrix. |
@@ -695,12 +695,12 @@ Dependency-free dense linear algebra shared by every higher layer.
 | `SumOperator` | class | The sum ``A_1 + ... + A_k`` of operators of equal shape. |
 | `symbolic_cholesky` | function | *experimental.* Return the symbolic factorization of a symmetric sparse matrix. |
 | `SymbolicFactorization` | class | *experimental.* Ordering, elimination tree and fill pattern of a Cholesky factor. |
-| `symmetric_eigen` | constant | Diagonalize a real symmetric matrix by cyclic Jacobi rotations. |
+| `symmetric_eigen` | function | Diagonalize a real symmetric matrix by cyclic Jacobi rotations. |
 | `symmetric_indefinite_factorization` | function | *experimental.* Factor a symmetric matrix as ``P A P' = L D L'`` with 1x1 and 2x2 pivots. |
 | `SymmetricIndefiniteFactorization` | class | *experimental.* Factorization ``P A P' = L D L'`` of a symmetric matrix. |
 | `SymmetricPositiveDefinite` | class | Structural protocol of an SPD metric ``M`` with apply and solve actions. |
 | `SymmetricSemiseparable` | class | *experimental.* A symmetric matrix given by a diagonal and low-rank generators. |
-| `symmetrize` | constant | Validate approximate symmetry and return the averaged symmetric matrix. |
+| `symmetrize` | function | Validate approximate symmetry and return the averaged symmetric matrix. |
 | `SymmetryGuardedBackend` | class | A :class:`DenseBackend` whose factorizations accept ``symmetry_tolerance``. |
 | `to_csc` | function | *experimental.* Return ``source`` as a :class:`CSCMatrix`. |
 | `to_csr` | function | *experimental.* Return ``source`` as a :class:`CSRMatrix`. |
@@ -1098,7 +1098,7 @@ Lie algebras and Lie groups: brackets, rotations, poses, curves, means, densitie
 
 | Name | Kind | Summary |
 |---|---|---|
-| `baker_campbell_hausdorff` | constant | Return ``log(exp(X) exp(Y))`` as a series of brackets of ``X`` and ``Y``. |
+| `baker_campbell_hausdorff` | function | Return ``log(exp(X) exp(Y))`` as a series of brackets of ``X`` and ``Y``. |
 | `bracket_bound` | function | Return a proved ``m`` with ``\|[x, y]\| <= m \|x\| \|y\|`` for Euclidean norms. |
 | `cartan_subalgebra` | function | Return a nilpotent subalgebra that is its own normalizer. |
 | `Classification` | class | The parts of a Lie algebra. |
@@ -1124,7 +1124,7 @@ Lie algebras and Lie groups: brackets, rotations, poses, curves, means, densitie
 | `named_algebra` | function | Return a Lie algebra of the table of this module. |
 | `PlanarMotions` | class | Rotations of the plane together with ``vectors`` vectors that turn with them. |
 | `product_series` | function | Return ``log(exp(c_1 L_1) exp(c_2 L_2) ...)`` as a series of brackets. |
-| `representation_generators` | constant | Return ``U_x, U_y, U_z`` with ``D_l(exp(v)) = exp(v_x U_x + v_y U_y + v_z U_z)``. |
+| `representation_generators` | function | Return ``U_x, U_y, U_z`` with ``D_l(exp(v)) = exp(v_x U_x + v_y U_y + v_z U_z)``. |
 | `root_system` | function | Return the roots of a semisimple Lie algebra. |
 | `RootSystem` | class | The roots of a semisimple Lie algebra. |
 | `rotation_representation` | function | Return the orthogonal matrices ``D_0(g), ..., D_degree(g)`` of one rotation. |
@@ -2947,9 +2947,9 @@ Verification and uncertainty-quantification foundations.
 | `FunctionalComparison` | class | First-order propagation against Monte Carlo for one curve. |
 | `FunctionalPropagation` | class | Estimate and full covariance of a curve on a grid. |
 | `GammaPosterior` | class | A gamma posterior ``Gamma(shape, scale)`` of one positive input. |
-| `gauss_hermite_rule` | constant | Return the Gauss-Hermite rule for the standard normal weight. |
+| `gauss_hermite_rule` | function | Return the Gauss-Hermite rule for the standard normal weight. |
 | `gauss_laguerre_rule` | function | Return the Gauss rule of the ``Gamma(shape, 1)`` law (probability weights). |
-| `gauss_legendre_rule` | constant | Return Gauss-Legendre nodes and weights on ``[-1, 1]``. |
+| `gauss_legendre_rule` | function | Return Gauss-Legendre nodes and weights on ``[-1, 1]``. |
 | `gaussian_band` | function | Build the simultaneous band of a Gaussian curve from its covariance. |
 | `gaussian_joint_posterior` | function | Return a Gaussian joint posterior from a covariance or from ``u`` and ``r``. |
 | `gaussian_quadratic_moments` | function | Return the exact moments of a quadratic form of a normal vector. |
@@ -5974,7 +5974,7 @@ Physical measurement: calibration, inverse prediction and measurement records.
 | `SeparateCovarianceBootstrap` | class | Bootstrap covariance of the stacked gain and offset. |
 | `SeparateCovarianceCoverageStudy` | class | Seeded coverage of the stated covariances of a separate-covariance fit. |
 | `SeparateCovarianceFit` | class | Gain and offset fitted with a covariance for each standard. |
-| `seventh_degree_rule` | constant | Return the degree-seven rule for the standard normal in ``n`` dimensions. |
+| `seventh_degree_rule` | function | Return the degree-seven rule for the standard normal in ``n`` dimensions. |
 | `SeventhDegreeRule` | class | Unit points and weights of the degree-seven rule for ``N(0, I_n)``. |
 | `sha256_file` | function | Return the byte size and SHA-256 hex digest of a file, read in chunks. |
 | `shape_covariate_weibull_information` | function | Return the observed information at a parameter point. |

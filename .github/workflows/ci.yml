@@ -103,6 +103,7 @@ jobs:
           tests/test_kalman_score.py tests/test_interior_point_sparse.py
           tests/test_measurement_spectral.py tests/test_hot_path_equivalence.py
           tests/test_many_right_hand_sides.py tests/test_same_bits.py
+          tests/test_api_reference.py tests/test_missing_number_screen.py
       - name: Search for a sum with a wrong last digit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/kernel_checks.py sums --millions 20 --digits 6

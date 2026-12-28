@@ -148,13 +148,15 @@ GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 def _kind(value: object) -> str:
     """Return a short kind label for a public object.
 
+    A function with a compiled kernel in front of it is a function (ADR-0701).
+
     References:
         Project documentation tooling. No equation is evaluated.
 
     """
     if inspect.isclass(value):
         return "class"
-    if inspect.isfunction(value) or inspect.isbuiltin(value):
+    if inspect.isfunction(inspect.unwrap(value)) or inspect.isbuiltin(value):  # type: ignore[arg-type]
         return "function"
     if isinstance(value, ModuleType):
         return "module"
