@@ -1,0 +1,121 @@
+{
+ "schema": "computing_core/1",
+ "environment": {
+  "python": "3.11.18",
+  "implementation": "CPython",
+  "machine": "x86_64",
+  "system": "Linux",
+  "kernels": "absent"
+ },
+ "repeats": 9,
+ "cases": {
+  "loops/bandwidth": {
+   "best": 0.09969287300009455,
+   "median": 0.10055975999989641,
+   "calls": 1,
+   "digest": "fcc468579cb32d19"
+  },
+  "loops/chaos_predict": {
+   "best": 0.002455039285710622,
+   "median": 0.0024829127142831048,
+   "calls": 7,
+   "digest": "419a80aa35dcccb1"
+  },
+  "loops/curve_fit": {
+   "best": 0.002503866857133679,
+   "median": 0.0025319249999873655,
+   "calls": 7,
+   "digest": "7398d3a870671d92"
+  },
+  "loops/dependence": {
+   "best": 0.0040193030000068575,
+   "median": 0.004066806749960961,
+   "calls": 4,
+   "digest": "6c9a2af7b65a4caa"
+  },
+  "loops/effective_sample_size": {
+   "best": 0.007344819499962796,
+   "median": 0.007770149500061052,
+   "calls": 2,
+   "digest": "c35323b5735f0ab9"
+  },
+  "loops/optimal_particles": {
+   "best": 0.006134181666614798,
+   "median": 0.006328208333343355,
+   "calls": 3,
+   "digest": "70f1bc9df5938f9d"
+  },
+  "recorded/fall": {
+   "best": 0.004818729666643169,
+   "median": 0.004938176999985444,
+   "calls": 3,
+   "digest": "beb58f10c443dcff"
+  },
+  "recorded/many_orbits": {
+   "best": 0.3124551749999682,
+   "median": 0.3221885159998692,
+   "calls": 1,
+   "digest": "a92800535d4835ef"
+  },
+  "recorded/orbit_fixed_steps": {
+   "best": 0.004409895749972748,
+   "median": 0.005267487000025994,
+   "calls": 4,
+   "digest": "eb896d2d942cff2a"
+  },
+  "recorded/regression_gradient": {
+   "best": 0.1421003309999378,
+   "median": 0.14993030900018312,
+   "calls": 1,
+   "digest": "b175a1825b83eac8"
+  },
+  "recorded/schools_gradient": {
+   "best": 0.00856494650008699,
+   "median": 0.009974939000017002,
+   "calls": 2,
+   "digest": "16dbbca7c70f581a"
+  },
+  "recorded/schools_sampling": {
+   "best": 0.7652501780000875,
+   "median": 0.7983404799999789,
+   "calls": 1,
+   "digest": "5b7e6bf2dc4a32a6"
+  },
+  "start/filter": {
+   "best": 2.0187029520000124,
+   "median": 2.079399842999919,
+   "calls": 1,
+   "digest": "5feceb66ffc86f38"
+  },
+  "start/matmul": {
+   "best": 0.20039236999991772,
+   "median": 0.21560119900004793,
+   "calls": 1,
+   "digest": "5feceb66ffc86f38"
+  },
+  "start/model": {
+   "best": 0.8445817679998981,
+   "median": 0.956914697000002,
+   "calls": 1,
+   "digest": "5feceb66ffc86f38"
+  },
+  "start/normal": {
+   "best": 0.366814346999945,
+   "median": 0.4022293110001556,
+   "calls": 1,
+   "digest": "5feceb66ffc86f38"
+  },
+  "start/python": {
+   "best": 0.012539372999981424,
+   "median": 0.012980444000049829,
+   "calls": 1,
+   "digest": "5feceb66ffc86f38"
+  },
+  "start/sampler": {
+   "best": 0.622694969000122,
+   "median": 0.653879452999945,
+   "calls": 1,
+   "digest": "5feceb66ffc86f38"
+  }
+ }
+}

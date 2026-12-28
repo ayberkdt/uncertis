@@ -32,6 +32,7 @@ import math
 import platform
 import random
 import statistics
+import subprocess
 import sys
 import time
 import warnings
@@ -687,6 +688,263 @@ CASES["many/points_4_500"] = _solutions("solve_lower", 4, 500)
 for _size in (6, 30):
     CASES[f"many/positive_{_size}"] = _solutions("cholesky_solve", _size, _size)
     CASES[f"many/inverse_{_size}"] = _solutions("lu_solve", _size)
+
+
+# -- Start of a process ------------------------------------------------------------
+
+
+def _start(statement: str) -> Case:
+    """Return a case that starts Python and runs one import statement."""
+
+    def prepare() -> Callable[[], Any]:
+        command = [sys.executable, "-c", statement]
+        return lambda: subprocess.run(command, check=True).returncode
+
+    return prepare
+
+
+CASES["start/python"] = _start("pass")
+CASES["start/matmul"] = _start("from uncertis.numerics.linalg import matmul")
+CASES["start/normal"] = _start("from uncertis.stats.distributions import Normal")
+CASES["start/sampler"] = _start("from uncertis.stats.inference import ppl")
+CASES["start/model"] = _start("from uncertis.uq.modeling import ProbabilisticModel")
+CASES["start/filter"] = _start("from uncertis.inverse.filtering import kalman_filter")
+
+
+# -- Functions of the user ---------------------------------------------------------
+
+
+def _gradients() -> str:
+    """Return the fastest way to a gradient that this version of the library has."""
+    from uncertis.numerics.autodiff.oracle import GRADIENT_OPTIONS
+
+    return "recorded" if "recorded" in GRADIENT_OPTIONS else "reverse"
+
+
+def _regression() -> Callable[[Any], Any]:
+    """Return a log density: a logistic regression with 200 observations."""
+    from uncertis.numerics import admath
+
+    stream = random.Random(5)
+    rows = [
+        (1.0, stream.gauss(0, 1), stream.gauss(0, 1), stream.gauss(0, 1))
+        for _ in range(200)
+    ]
+    found = [
+        float(stream.random() < 1 / (1 + math.exp(-0.3 + a - 0.5 * b - 0.8 * c)))
+        for _, a, b, c in rows
+    ]
+
+    def log_density(slopes: Any) -> Any:
+        total = 0.0
+        for slope in slopes:
+            total = total - 0.02 * slope * slope
+        for row, seen in zip(rows, found, strict=True):
+            eta = 0.0
+            for slope, entry in zip(slopes, row, strict=True):
+                eta = eta + slope * entry
+            if eta > 0.0:
+                total = total + (seen - 1.0) * eta - admath.log1p(admath.exp(-eta))
+            else:
+                total = total + seen * eta - admath.log1p(admath.exp(eta))
+        return total
+
+    return log_density
+
+
+@case("recorded/regression_gradient")
+def _regression_gradient() -> Callable[[], Any]:
+    """Prepare the value and the gradient of a log density with a branch."""
+    from uncertis.numerics.autodiff.oracle import GradientEvaluator
+
+    evaluator = GradientEvaluator(_regression(), _gradients())
+    points = [vector(4, seed) for seed in range(40)]
+    for point in points:
+        evaluator.value_and_gradient(point)
+    return lambda: [evaluator.value_and_gradient(point) for point in points]
+
+
+def _schools(m: Any) -> None:
+    """Declare the model of the eight schools."""
+    from uncertis.stats.distributions import Gamma, Normal
+    from uncertis.stats.inference import ppl
+
+    effects = (28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0)
+    errors = (15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0)
+    mean = m.sample("mean", Normal(0.0, 5.0))
+    spread = m.sample("spread", Gamma(2.0, 0.2))
+    school = m.sample("school", Normal(mean, spread), shape=8, reparam="noncentered")
+    m.observe("effect", ppl.elementwise(Normal, school, errors), effects)
+
+
+@case("recorded/schools_gradient")
+def _schools_gradient() -> Callable[[], Any]:
+    """Prepare the gradient of a probabilistic program."""
+    from uncertis.stats.inference import ppl
+
+    program = ppl.trace(_schools)
+    evaluator = program.gradient_evaluator(_gradients())
+    points = [vector(program.dimension, seed) for seed in range(40)]
+    for point in points:
+        evaluator.value_and_gradient(point)
+    return lambda: [evaluator.value_and_gradient(point) for point in points]
+
+
+@case("recorded/schools_sampling")
+def _schools_sampling() -> Callable[[], Any]:
+    """Prepare 200 transitions of a sampler that uses the gradient."""
+    from uncertis.stats.inference import ppl
+
+    options = {"draws": 100, "warmup": 100, "chains": 2, "seed": 4}
+    return lambda: ppl.sample(_schools, gradient=_gradients(), **options).draws
+
+
+@case("recorded/orbit_fixed_steps")
+def _fixed_steps() -> Callable[[], Any]:
+    """Prepare 500 steps of the classical method for three bodies."""
+    from uncertis.numerics.ode import fixed_step
+
+    rates = getattr(fixed_step, "recorded_rates", lambda f, n: f)(_three_bodies, 4)
+    start, steps = (0.8369, 0.0, 0.0, -0.0559), {"step": 0.0054, "steps": 500}
+    return lambda: fixed_step.integrate_fixed_step(rates, 0.0, start, **steps).states
+
+
+@case("recorded/fall")
+def _recorded_fall() -> Callable[[], Any]:
+    """Prepare a fall with drag in air that thins out, until the ground."""
+    from uncertis.numerics import admath
+    from uncertis.numerics.ode import fixed_step
+
+    def rates(t: Any, y: Any) -> tuple[Any, ...]:
+        drag = 0.01 * admath.exp(-y[1] / 8500.0) * admath.hypot(y[2], y[3])
+        return (y[2], y[3], -drag * y[2], -9.81 - drag * y[3])
+
+    def height(t: Any, y: Any) -> Any:
+        return y[1]
+
+    record = getattr(fixed_step, "recorded_rates", lambda f, n: f)
+    fall, ground = record(rates, 4), record(height, 4)
+    start = (0.0, 100.0, 30.0, 20.0)
+    return lambda: fixed_step.integrate_to_event(fall, start, ground, step=0.01)
+
+
+@case("recorded/many_orbits")
+def _many_orbits() -> Callable[[], Any]:
+    """Prepare 50 neighbouring orbits by the Taylor method."""
+    from uncertis.numerics.ode.taylor_series import TaylorFlow
+
+    flow = TaylorFlow(_three_bodies, 4)
+    starts = [
+        tuple(a + 1e-5 * b for a, b in zip((0.8369, 0.0, 0.0, -0.0559), v, strict=True))
+        for v in matrix(50, 4)
+    ]
+    if hasattr(flow, "final_states"):
+        return lambda: flow.final_states(starts, 2.7)
+    return lambda: [flow.integrate(s, 2.7, dense=False).final for s in starts]
+
+
+# -- Loops that were left ----------------------------------------------------------
+
+
+@case("loops/effective_sample_size")
+def _sample_size() -> Callable[[], Any]:
+    """Prepare the effective size of four chains of 500 draws."""
+    from uncertis.stats.inference.mcmc.core import bulk_effective_sample_size
+
+    chains = []
+    for seed in range(4):
+        stream, state, chain = random.Random(seed), 0.0, []
+        for _ in range(500):
+            state = 0.95 * state + stream.gauss(0.0, 1.0)
+            chain.append(state)
+        chains.append(chain)
+    return lambda: bulk_effective_sample_size(chains)
+
+
+@case("loops/curve_fit")
+def _curve_fit() -> Callable[[], Any]:
+    """Prepare a fit with 60 residuals and four unknowns."""
+    from uncertis.numerics.optimize.least_squares.nonlinear_least_squares import (
+        least_squares,
+    )
+
+    times = [0.1 * k for k in range(60)]
+    noise = vector(60, 9)
+    seen = [
+        2.0 * math.exp(-0.7 * t) + 0.5 * math.cos(1.3 * t) + 0.01 * e
+        for t, e in zip(times, noise, strict=True)
+    ]
+
+    def residual(p: Any) -> list[float]:
+        return [
+            p[0] * math.exp(-p[1] * t) + p[2] * math.cos(p[3] * t) - y
+            for t, y in zip(times, seen, strict=True)
+        ]
+
+    return lambda: least_squares(residual, (1.0, 1.0, 1.0, 1.0)).x
+
+
+@case("loops/optimal_particles")
+def _optimal_particles() -> Callable[[], Any]:
+    """Prepare a particle filter whose proposal looks at the observation."""
+    from uncertis.inverse.filtering.particle_proposals import (
+        optimal_proposal_particle_filter,
+    )
+    from uncertis.inverse.filtering.state_space import (
+        LinearGaussianStateSpace,
+        simulate,
+    )
+
+    model = LinearGaussianStateSpace(
+        ((1.0, 0.1), (0.0, 1.0)),
+        ((0.01, 0.0), (0.0, 0.01)),
+        ((1.0, 0.0),),
+        ((0.1,),),
+        (0.0, 0.0),
+        ((0.1, 0.0), (0.0, 0.1)),
+    )
+    data = simulate(model, 10, seed=1).observations
+    return lambda: optimal_proposal_particle_filter(model, data, particles=100, seed=2)
+
+
+@case("loops/bandwidth")
+def _bandwidth() -> Callable[[], Any]:
+    """Prepare the choice of a bandwidth for 100 values."""
+    from uncertis.stats.descriptive.bandwidth_selection import select_kde_bandwidth
+
+    values = vector(100)
+    return lambda: select_kde_bandwidth(values, method="likelihood").bandwidth
+
+
+@case("loops/dependence")
+def _dependence() -> Callable[[], Any]:
+    """Prepare a dependence index of two inputs from 80 runs."""
+    from uncertis.uq.sensitivity.hsic import hsic_indices
+
+    runs = matrix(80, 2)
+    output = [a + b * b for a, b in runs]
+    return lambda: hsic_indices(runs, output, test="gamma")
+
+
+@case("loops/chaos_predict")
+def _chaos() -> Callable[[], Any]:
+    """Prepare 100 predictions of a polynomial surrogate of three inputs."""
+    from uncertis.stats.distributions import Normal
+    from uncertis.uq import QuantityOfInterest
+    from uncertis.uq.modeling import JointInput, ProbabilisticModel, RandomInput
+    from uncertis.uq.surrogates.polynomial_chaos import fit_polynomial_chaos
+
+    inputs = JointInput.independent(
+        *(RandomInput(name, Normal(0.0, 1.0)) for name in "abc")
+    )
+
+    def product(x: Any) -> dict[str, float]:
+        return {"y": x["a"] + x["b"] * x["c"]}
+
+    model = ProbabilisticModel(inputs, product, (QuantityOfInterest("y", "output"),))
+    expansion = fit_polynomial_chaos(model, "y", degree=4, seed=1)
+    points = matrix(100, 3)
+    return lambda: [expansion.predict(point) for point in points]
 
 
 # -- Measurement -------------------------------------------------------------------

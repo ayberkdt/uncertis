@@ -207,3 +207,100 @@ Functions for all right-hand sides at once are to return the bits of the calls o
 The Kalman filter of section 4 misses its target after part A (1.17 instead of 1.4). It solves
 with several right-hand sides, forms a product twice for a symmetric covariance, and
 factorizes one matrix twice. Its target stays 1.4.
+
+## 8. Fourth part, written on 2026-12-28 after the third part and before its own code
+
+### What was measured
+
+A sampling profile of the 58 examples with the kernels takes 497 s, without the drawing of
+figures.
+
+| Where | Time |
+|---|---:|
+| Loading the modules of the library | 89 s |
+| of this, making data classes | 61 s |
+| One sum in `bulk_effective_sample_size` | 14 s |
+| The written-out loop of the integration up to an event | 14 s |
+| Least squares: factorization, norms, substitution | 12 s |
+| All else; no function above 1.3 % | 368 s |
+
+Loading is the largest item, and the one that everybody meets first. The library has 1,377
+modules and 3,038 data classes. `from uncertis.inverse.filtering import kalman_filter` loads 965
+modules, and 21 of them are needed.
+
+The second item is what the kernels do not reach: functions of the user. Right-hand sides,
+residuals and log densities are called from Python, and every operation in them makes a new
+object. [verification.md](verification.md) lists the cases in which the kernels gain nothing.
+Almost all of them have this reason.
+
+The times below are those of the code before this part, on CPython 3.13
+(`benchmarks/results/computing_core_fourth_before_py313.json` and
+`..._fourth_before_kernels_py313.json`).
+
+### F. Start of a process
+
+A package loads the module of a name when somebody asks for the name. `from package import name`,
+`package.name`, `dir`, star imports, type checkers and editors work as before.
+
+| A new process that runs | Now | At most |
+|---|---:|---:|
+| `from uncertis.numerics.linalg import matmul` | 224 ms | 65 ms |
+| `from uncertis.stats.distributions import Normal` | 380 ms | 95 ms |
+| `from uncertis.stats.inference import ppl` | 650 ms | 260 ms |
+| `from uncertis.uq.modeling import ProbabilisticModel` | 857 ms | 210 ms |
+| `from uncertis.inverse.filtering import kalman_filter` | 2,123 ms | 140 ms |
+
+| Target | Limit |
+|---|---|
+| Loading in all examples together | 25 s instead of 89 s |
+| Every public name | the same object as before, by every way to reach it |
+| Every module | can be imported first in a new process |
+
+### G. Functions of the user
+
+A function that is written with the operators and with `admath` is run once on numbers that write
+down what happens to them. The record is repeated without Python objects. It holds the comparisons
+too: if one of them comes out in another way, the record does not hold for that point and the
+function itself is called. The result has the bits that the function returns when every operation
+is performed on its own; the gradient has the bits of the reverse mode. A record cannot know
+whether a function reads the clock, a random number or a variable that changes. So the function is
+called again after 1, 2, 4, 8, … uses and has to return the bits of the record.
+
+| Case | Python now | without kernels, at least | with kernels, at least |
+|---|---:|---:|---:|
+| `recorded/regression_gradient` | 75.6 ms | 4 times faster | 40 |
+| `recorded/schools_gradient` | 5.7 ms | 4 | 30 |
+| `recorded/schools_sampling` | 709 ms | 1.5 | 4 |
+| `recorded/orbit_fixed_steps` | 2.8 ms | 1 | 8 |
+| `recorded/fall` | 4.0 ms | 1 | 8 |
+| `recorded/many_orbits` | 27 ms with kernels | | 4 |
+
+### H. Loops that were left
+
+Same bits, against the code before this part with the kernels.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `loops/effective_sample_size` | 7.4 ms | 10 times faster |
+| `loops/bandwidth` | 84 ms | 8 |
+| `loops/dependence` | 3.1 ms | 4 |
+| `loops/chaos_predict` | 2.2 ms | 4 |
+| `loops/optimal_particles` | 5.1 ms | 2 |
+| `loops/curve_fit` | 2.3 ms | 1.5 |
+| `ode/stiff` | 22 ms | 2 |
+
+### I. Other systems
+
+| Target | Limit |
+|---|---|
+| Installation with kernels and without a compiler | wheels for Linux on x86-64 and ARM, macOS and Windows, built and tested by the continuous integration |
+| Windows, here in Wine | the tests of the kernels and of the core pass, with and without kernels |
+| Python 3.14 | supported: whole suite, continuous integration, package data |
+| Python 3.14 without the global lock | the module does not switch the lock on; four threads that use all kernels get the bits of one; no data race is found |
+
+### All examples
+
+Unchanged, with the kernels, under the same profiler: at most 380 s instead of 497 s.
+
+The rules of section 2 and the limits for every change in section 4 hold here as well. Cases
+that this part does not improve may become 5 % slower at most.
