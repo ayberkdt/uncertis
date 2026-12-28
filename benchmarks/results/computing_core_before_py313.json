@@ -559,7 +559,7 @@
    "best": 0.10795152300011068,
    "median": 0.10852666699997826,
    "calls": 1,
-   "digest": "5b7e6bf2dc4a32a6"
+   "digest": "ed4011e5af32be61"
   },
   "transforms/fft_1000": {
    "best": 0.0016745140908989758,

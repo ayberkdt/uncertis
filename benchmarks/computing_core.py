@@ -77,7 +77,7 @@ def numbers(value: Any) -> Iterator[str]:
         for item in value:
             yield from numbers(item)
     else:
-        yield type(value).__name__
+        raise TypeError(f"a result holds a {type(value).__name__}, which has no digits")
 
 
 def digest(value: Any) -> str:
@@ -376,7 +376,7 @@ def _program() -> Callable[[], Any]:
         theta = m.sample("theta", Normal(mu, tau), shape=8, reparam="noncentered")
         m.observe("y", ppl.elementwise(Normal, theta, (1.0,) * 8), data)
 
-    return lambda: ppl.sample(model, draws=20, warmup=30, chains=1, seed=4).draws
+    return lambda: ppl.sample(model, draws=20, warmup=30, chains=1, seed=4).draws()
 
 
 # -- Filters and processes ---------------------------------------------------------
@@ -796,7 +796,7 @@ def _schools_sampling() -> Callable[[], Any]:
     from uncertis.stats.inference import ppl
 
     options = {"draws": 100, "warmup": 100, "chains": 2, "seed": 4}
-    return lambda: ppl.sample(_schools, gradient=_gradients(), **options).draws
+    return lambda: ppl.sample(_schools, gradient=_gradients(), **options).draws()
 
 
 @case("recorded/orbit_fixed_steps")
