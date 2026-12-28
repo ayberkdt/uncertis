@@ -81,55 +81,62 @@ References:
 
 """
 
-from uncertis.stats.generative.diagnostics import (
-    NormalizingConstant,
-    SampleMean,
-    importance_normalizing_constant,
-    kl_divergence_estimate,
-    mean_log_likelihood,
-    quadrature_normalizing_constant,
-)
-from uncertis.stats.generative.energy import (
-    EnergyFit,
-    EnergyModel,
-    denoising_score_matching_objective,
-    fit_denoising_score_matching,
-    fit_score_matching,
-    score_matching_objective,
-)
-from uncertis.stats.generative.flow_matching import (
-    FlowMatchingFit,
-    GaussianMarginalVelocity,
-    VelocityNetwork,
-    conditional_flow_path,
-    fit_flow_matching,
-    flow_log_density,
-    flow_matching_loss_and_gradient,
-    integrate_flow,
-)
-from uncertis.stats.generative.flows import (
-    ActNorm,
-    AffineCoupling,
-    FlowFit,
-    FlowLayer,
-    NormalizingFlow,
-    Permutation,
-    PlanarFlow,
-    RadialFlow,
-    fit_flow,
-    real_nvp_flow,
-)
-from uncertis.stats.generative.langevin import LangevinResult, sample_langevin
-from uncertis.stats.generative.posterior_estimation import (
-    FlowMatchingPosterior,
-    fit_flow_matching_posterior,
-)
-from uncertis.stats.generative.ratio_estimation import (
-    GridPosterior,
-    RatioEstimator,
-    fit_ratio_estimator,
-    ratio_loss_and_gradient,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.generative.diagnostics import (
+        NormalizingConstant,
+        SampleMean,
+        importance_normalizing_constant,
+        kl_divergence_estimate,
+        mean_log_likelihood,
+        quadrature_normalizing_constant,
+    )
+    from uncertis.stats.generative.energy import (
+        EnergyFit,
+        EnergyModel,
+        denoising_score_matching_objective,
+        fit_denoising_score_matching,
+        fit_score_matching,
+        score_matching_objective,
+    )
+    from uncertis.stats.generative.flow_matching import (
+        FlowMatchingFit,
+        GaussianMarginalVelocity,
+        VelocityNetwork,
+        conditional_flow_path,
+        fit_flow_matching,
+        flow_log_density,
+        flow_matching_loss_and_gradient,
+        integrate_flow,
+    )
+    from uncertis.stats.generative.flows import (
+        ActNorm,
+        AffineCoupling,
+        FlowFit,
+        FlowLayer,
+        NormalizingFlow,
+        Permutation,
+        PlanarFlow,
+        RadialFlow,
+        fit_flow,
+        real_nvp_flow,
+    )
+    from uncertis.stats.generative.langevin import LangevinResult, sample_langevin
+    from uncertis.stats.generative.posterior_estimation import (
+        FlowMatchingPosterior,
+        fit_flow_matching_posterior,
+    )
+    from uncertis.stats.generative.ratio_estimation import (
+        GridPosterior,
+        RatioEstimator,
+        fit_ratio_estimator,
+        ratio_loss_and_gradient,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ActNorm",

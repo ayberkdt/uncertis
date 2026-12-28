@@ -21505,6 +21505,21 @@
       "title": "PEP 342 – Coroutines via Enhanced Generators",
       "year": 2005
     },
+    "REF-PEP-562": {
+      "authors": "Ivan Levkivskyi",
+      "bibliographic_check": {
+        "checked_at": "2026-12-28",
+        "source": "peps.python.org",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12636,
+      "identifiers": {
+        "url": "https://peps.python.org/pep-0562/"
+      },
+      "kind": "article",
+      "title": "PEP 562 – Module __getattr__ and __dir__",
+      "year": 2017
+    },
     "REF-PERCIVAL-WALDEN-1993": {
       "authors": "D. B. Percival and A. T. Walden",
       "bibliographic_check": {

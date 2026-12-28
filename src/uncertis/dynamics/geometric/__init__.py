@@ -39,36 +39,43 @@ References:
 
 """
 
-from uncertis.dynamics.geometric.backward_error import modified_hamiltonian
-from uncertis.dynamics.geometric.hamiltonian import (
-    SYMPLECTIC_METHODS,
-    HamiltonianSystem,
-    PhaseTrajectory,
-    integrate_gauss,
-    integrate_symplectic,
-)
-from uncertis.dynamics.geometric.lie_groups import (
-    RigidBody,
-    RigidBodyTrajectory,
-    integrate_on_group,
-    magnus_propagator,
-    rotation_exponential,
-    rotation_logarithm,
-)
-from uncertis.dynamics.geometric.normal_form import (
-    BirkhoffNormalForm,
-    birkhoff_normal_form,
-)
-from uncertis.dynamics.geometric.reorientation import (
-    BodyPart,
-    JointedBody,
-    TurningPlan,
-)
-from uncertis.dynamics.geometric.taylor_map import symplectic_defect, symplectic_map
-from uncertis.dynamics.geometric.variational import (
-    VariationalIntegrator,
-    VariationalTrajectory,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.geometric.backward_error import modified_hamiltonian
+    from uncertis.dynamics.geometric.hamiltonian import (
+        SYMPLECTIC_METHODS,
+        HamiltonianSystem,
+        PhaseTrajectory,
+        integrate_gauss,
+        integrate_symplectic,
+    )
+    from uncertis.dynamics.geometric.lie_groups import (
+        RigidBody,
+        RigidBodyTrajectory,
+        integrate_on_group,
+        magnus_propagator,
+        rotation_exponential,
+        rotation_logarithm,
+    )
+    from uncertis.dynamics.geometric.normal_form import (
+        BirkhoffNormalForm,
+        birkhoff_normal_form,
+    )
+    from uncertis.dynamics.geometric.reorientation import (
+        BodyPart,
+        JointedBody,
+        TurningPlan,
+    )
+    from uncertis.dynamics.geometric.taylor_map import symplectic_defect, symplectic_map
+    from uncertis.dynamics.geometric.variational import (
+        VariationalIntegrator,
+        VariationalTrajectory,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "SYMPLECTIC_METHODS",

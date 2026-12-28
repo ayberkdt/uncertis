@@ -25,21 +25,28 @@ References:
 
 """
 
-from uncertis.numerics.topology.parts import (
-    SetPart,
-    SetParts,
-    SetShape,
-    set_parts,
-    set_shape,
-)
-from uncertis.numerics.topology.persistence import (
-    PersistenceDiagram,
-    TopologicalFeature,
-    bottleneck_distance,
-    function_persistence,
-    grid_persistence,
-    point_persistence,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.topology.parts import (
+        SetPart,
+        SetParts,
+        SetShape,
+        set_parts,
+        set_shape,
+    )
+    from uncertis.numerics.topology.persistence import (
+        PersistenceDiagram,
+        TopologicalFeature,
+        bottleneck_distance,
+        function_persistence,
+        grid_persistence,
+        point_persistence,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "PersistenceDiagram",

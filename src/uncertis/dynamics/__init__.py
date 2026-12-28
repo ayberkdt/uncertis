@@ -41,55 +41,62 @@ References:
 
 """
 
-from uncertis.dynamics.barriers import (
-    BarrierCertificate,
-    ReachProbabilityBound,
-    bound_reach_probability,
-    find_barrier,
-)
-from uncertis.dynamics.continuation import (
-    ContinuationError,
-    Curve,
-    CurveEvent,
-    CurvePoint,
-    trace_curve,
-)
-from uncertis.dynamics.equilibria import (
-    Bifurcation,
-    Equilibrium,
-    EquilibriumBranch,
-    continue_equilibria,
-    find_equilibrium,
-    fold_coefficient,
-    hopf_coefficient,
-)
-from uncertis.dynamics.exponents import (
-    LyapunovSpectrum,
-    lyapunov_spectrum,
-    map_lyapunov_spectrum,
-)
-from uncertis.dynamics.manifolds import (
-    ManifoldChart,
-    orbit_manifold_seeds,
-    parameterize_manifold,
-)
-from uncertis.dynamics.orbits import (
-    OrbitBifurcation,
-    OrbitFamily,
-    PeriodicOrbit,
-    continue_periodic_orbits,
-    continue_symmetric_orbits,
-    find_periodic_orbit,
-    find_symmetric_orbit,
-    orbit_from_hopf,
-)
-from uncertis.dynamics.stability import (
-    AttractionRegion,
-    LyapunovCertificate,
-    find_lyapunov_function,
-    region_of_attraction,
-)
-from uncertis.dynamics.transport import FtleField, PoincareMap, ftle_field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.barriers import (
+        BarrierCertificate,
+        ReachProbabilityBound,
+        bound_reach_probability,
+        find_barrier,
+    )
+    from uncertis.dynamics.continuation import (
+        ContinuationError,
+        Curve,
+        CurveEvent,
+        CurvePoint,
+        trace_curve,
+    )
+    from uncertis.dynamics.equilibria import (
+        Bifurcation,
+        Equilibrium,
+        EquilibriumBranch,
+        continue_equilibria,
+        find_equilibrium,
+        fold_coefficient,
+        hopf_coefficient,
+    )
+    from uncertis.dynamics.exponents import (
+        LyapunovSpectrum,
+        lyapunov_spectrum,
+        map_lyapunov_spectrum,
+    )
+    from uncertis.dynamics.manifolds import (
+        ManifoldChart,
+        orbit_manifold_seeds,
+        parameterize_manifold,
+    )
+    from uncertis.dynamics.orbits import (
+        OrbitBifurcation,
+        OrbitFamily,
+        PeriodicOrbit,
+        continue_periodic_orbits,
+        continue_symmetric_orbits,
+        find_periodic_orbit,
+        find_symmetric_orbit,
+        orbit_from_hopf,
+    )
+    from uncertis.dynamics.stability import (
+        AttractionRegion,
+        LyapunovCertificate,
+        find_lyapunov_function,
+        region_of_attraction,
+    )
+    from uncertis.dynamics.transport import FtleField, PoincareMap, ftle_field
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "AttractionRegion",

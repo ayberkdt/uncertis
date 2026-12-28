@@ -34,6 +34,11 @@ jobs:
       - name: Test
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/ci_test_report.py
+      - name: Every module can be the first one
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        # A package loads a module when a name of it is used (ADR-0712), so any module may
+        # be the first one of a program.
+        run: python tools/generate_name_table.py --alone
       - name: YKN pilot tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         # science/ykn lies outside tests/. The checks that need YKN skip

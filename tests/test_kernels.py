@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import gc
 import hashlib
+import importlib
 import importlib.util
 import inspect
 import math
@@ -55,6 +56,19 @@ MODULE: Any = kernels.compiled_module("wrap")
 needs_kernels = unittest.skipIf(MODULE is None, "the compiled kernels are not built")
 
 Make = Callable[[random.Random], tuple[Any, ...]]
+
+
+def load_users() -> None:
+    """Import all modules with a compiled function.
+
+    A package loads its modules when they are used (ADR-0712), and a kernel is known
+    only after its function is.
+    """
+    source = ROOT / "src"
+    for path in sorted(source.rglob("*.py")):
+        if "core.kernels import" in path.read_text(encoding="utf-8"):
+            names = path.relative_to(source).with_suffix("").parts
+            importlib.import_module(".".join(names).removesuffix(".__init__"))
 
 
 class Heavy(float):
@@ -401,6 +415,11 @@ def wrong(make: Make, seed: int) -> tuple[Any, ...]:
 @needs_kernels
 class SameResults(unittest.TestCase):
     """Every wrapped function with its kernel, without it, and checked."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Import the functions first."""
+        load_users()
 
     def compare(self, wrapper: Any, make: Callable[[], tuple[Any, ...]]) -> Any:
         """Call a function in all three modes with arguments of their own."""

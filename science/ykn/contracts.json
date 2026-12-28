@@ -85857,7 +85857,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.dimension_within_primes": "if dimension > len(_PRIMES):",
+        "C.dimension_within_primes": "if dimension > HALTON_MAX_DIMENSION:",
         "C.size_dimension_valid": "_check_size_dimension(size, dimension)",
         "C.skip_nonnegative_integer": "if isinstance(skip, bool) or not isinstance(skip, int) or skip < 0:"
       },

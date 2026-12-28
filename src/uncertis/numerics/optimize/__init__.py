@@ -127,255 +127,264 @@ References:
 
 """
 
-from uncertis.numerics.optimize.constrained.filter_line_search import (
-    FeasibilityFilter,
-    FilterNLPResult,
-    FilterOptions,
-    FilterStatistics,
-    RestorationOutcome,
-    restore_feasibility,
-)
-from uncertis.numerics.optimize.constrained.interior_point import (
-    InteriorPointResult,
-    SecondOrderStatistics,
-    VariableScalingReport,
-    minimize_interior_point,
-)
-from uncertis.numerics.optimize.constrained.interior_point_sparse import (
-    SparseConstraintBlock,
-    SparseInteriorPointResult,
-    SparseNonlinearProblem,
-    StepSolveRecord,
-    minimize_interior_point_sparse,
-)
-from uncertis.numerics.optimize.constrained.nlp import (
-    BarrierRecord,
-    ConstraintBlock,
-    DerivativeCheck,
-    EvaluationCounts,
-    InfeasibilityCertificate,
-    NLPDiagnostics,
-    NLPEvaluationError,
-    NLPKKTResidual,
-    NLPResult,
-    NonlinearProblem,
-    check_problem_derivatives,
-    nlp_kkt_residual,
-)
-from uncertis.numerics.optimize.constrained.sqp import (
-    SQPRecord,
-    SQPResult,
-    minimize_sqp,
-)
-from uncertis.numerics.optimize.convex.cones import (
-    Cone,
-    matrix_to_vector,
-    vector_to_matrix,
-)
-from uncertis.numerics.optimize.convex.conic import (
-    ConicResult,
-    solve_conic,
-    solve_linear_program,
-    solve_semidefinite_program,
-)
-from uncertis.numerics.optimize.convex.equality_qp import (
-    EqualityQPResult,
-    KKTResidual,
-    kkt_residual,
-    solve_equality_qp,
-)
-from uncertis.numerics.optimize.convex.geometric import (
-    GeometricSolution,
-    OptimalDesign,
-    Posynomial,
-    PosynomialLimit,
-    minimize_posynomial,
-    positive_variables,
-    solve_geometric,
-)
-from uncertis.numerics.optimize.convex.inequality_qp import (
-    ConvexQPResult,
-    InequalityKKTResidual,
-    QPInfeasibilityCertificate,
-    RecessionCertificate,
-    box_constraint_rows,
-    solve_convex_qp,
-    verify_infeasibility_certificate,
-    verify_recession_direction,
-)
-from uncertis.numerics.optimize.convex.proximal import (
-    ADMMResult,
-    PDHGResult,
-    ProximalGradientResult,
-    ProxMap,
-    admm,
-    fista,
-    ista,
-    primal_dual_hybrid_gradient,
-    project_box,
-    project_l2_ball,
-    project_linf_ball,
-    project_pointwise_l2_ball,
-    prox_elastic_net,
-    prox_group_l2,
-    prox_l1,
-    prox_nonnegative_l1,
-    prox_pointwise_l2,
-    soft_threshold,
-)
-from uncertis.numerics.optimize.evolution import EvolutionResult, evolve
-from uncertis.numerics.optimize.finite_differences import (
-    JACOBIAN_CHECK_STATUSES,
-    CheckedJacobian,
-    central_gradient,
-    central_hessian,
-    central_jacobian,
-    checked_central_jacobian,
-    forward_gradient,
-)
-from uncertis.numerics.optimize.integer import (
-    IntegerSolution,
-    solve_integer_program,
-)
-from uncertis.numerics.optimize.least_squares.checked import (
-    CheckedLeastSquares,
-    least_squares_checked,
-)
-from uncertis.numerics.optimize.least_squares.nonlinear_least_squares import (
-    gauss_newton_covariance,
-    least_squares,
-)
-from uncertis.numerics.optimize.least_squares.operator_least_squares import (
-    OperatorLeastSquaresResult,
-    OperatorLMIteration,
-    derivative_product_callbacks,
-    jacobian_operator,
-    operator_least_squares,
-)
-from uncertis.numerics.optimize.manifold.embedded import (
-    EuclideanSpace,
-    HessianManifold,
-    Manifold,
-    PolarStiefel,
-    ProductManifold,
-    RetractionCheck,
-    SpecialOrthogonal3,
-    Sphere,
-    Stiefel,
-    TransportManifold,
-    check_retraction,
-    require_manifold,
-)
-from uncertis.numerics.optimize.manifold.first_order import (
-    GradientCheck,
-    RiemannianResult,
-    check_gradient,
-    riemannian_conjugate_gradient,
-    riemannian_hessian_eigenvalues,
-    riemannian_steepest_descent,
-)
-from uncertis.numerics.optimize.manifold.fixed_rank import FixedRankMatrices
-from uncertis.numerics.optimize.manifold.grassmann import Grassmann
-from uncertis.numerics.optimize.manifold.lbfgs import (
-    RiemannianLBFGSResult,
-    VectorTransportCheck,
-    check_vector_transport,
-    riemannian_lbfgs,
-)
-from uncertis.numerics.optimize.manifold.spd import SymmetricPositiveDefinite
-from uncertis.numerics.optimize.manifold.trust_region import (
-    RiemannianTrustRegionIteration,
-    RiemannianTrustRegionResult,
-    SecondOrderCheck,
-    check_second_order,
-    riemannian_trust_region,
-)
-from uncertis.numerics.optimize.results import (
-    LeastSquaresResult,
-    MultiStartResult,
-    OptimizationResult,
-    RootResult,
-)
-from uncertis.numerics.optimize.root_finding import brent_root
-from uncertis.numerics.optimize.settled_differences import (
-    HessianEstimate,
-    estimate_hessian,
-    settled_directional_derivative,
-    settled_gradient,
-    settled_hessian,
-    settled_jacobian,
-    settled_matrix_derivatives,
-)
-from uncertis.numerics.optimize.several_goals import (
-    GoalFront,
-    dominated_volume,
-    front,
-    minimize_goals,
-)
-from uncertis.numerics.optimize.sparse_derivatives import (
-    SparseDerivativeProblem,
-    SparseHessianProvider,
-    SparseJacobianProvider,
-    SparseLeastSquaresResult,
-    SparseWeightedHessianProvider,
-    sparse_derivative_problem,
-    sparse_least_squares,
-)
-from uncertis.numerics.optimize.stochastic.adam import AdamResult, adam_minimize
-from uncertis.numerics.optimize.stochastic.sample_average import (
-    SAAResult,
-    SAAValidationReport,
-    SampleAverageObjective,
-    SampleFailureError,
-    Scenario,
-    ScenarioProvider,
-    ScenarioSet,
-    finite_sum_objective,
-    replicated_saa,
-    solve_saa,
-    streaming_objective,
-)
-from uncertis.numerics.optimize.stochastic.sgd import (
-    PowerDecayStep,
-    SGDResult,
-    box_gradient_mapping,
-    sgd_minimize,
-)
-from uncertis.numerics.optimize.stochastic.variance_reduced import (
-    ConvergenceTheoremCheck,
-    TheoremHypothesis,
-    VarianceReducedResult,
-    saga_initial_quantity,
-    saga_minimize,
-    saga_theorem_check,
-    sample_ids,
-    svrg_minimize,
-    svrg_theorem_check,
-    uniform_component_objective,
-)
-from uncertis.numerics.optimize.unconstrained.bfgs import minimize_bfgs
-from uncertis.numerics.optimize.unconstrained.bounds import BoxTransform
-from uncertis.numerics.optimize.unconstrained.box_projected import (
-    BoxKKTReport,
-    BoxResult,
-    box_kkt_report,
-    minimize_box_projected,
-    projected_gradient_residual,
-)
-from uncertis.numerics.optimize.unconstrained.lbfgs import (
-    LBFGSResult,
-    minimize_lbfgs,
-    two_loop_direction,
-)
-from uncertis.numerics.optimize.unconstrained.multistart import multi_start
-from uncertis.numerics.optimize.unconstrained.nelder_mead import minimize_nelder_mead
-from uncertis.numerics.optimize.unconstrained.trust_region import (
-    SteihaugResult,
-    TrustRegionIteration,
-    TrustRegionResult,
-    steihaug_cg,
-    trust_region_newton_cg,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.optimize.constrained.filter_line_search import (
+        FeasibilityFilter,
+        FilterNLPResult,
+        FilterOptions,
+        FilterStatistics,
+        RestorationOutcome,
+        restore_feasibility,
+    )
+    from uncertis.numerics.optimize.constrained.interior_point import (
+        InteriorPointResult,
+        SecondOrderStatistics,
+        VariableScalingReport,
+        minimize_interior_point,
+    )
+    from uncertis.numerics.optimize.constrained.interior_point_sparse import (
+        SparseConstraintBlock,
+        SparseInteriorPointResult,
+        SparseNonlinearProblem,
+        StepSolveRecord,
+        minimize_interior_point_sparse,
+    )
+    from uncertis.numerics.optimize.constrained.nlp import (
+        BarrierRecord,
+        ConstraintBlock,
+        DerivativeCheck,
+        EvaluationCounts,
+        InfeasibilityCertificate,
+        NLPDiagnostics,
+        NLPEvaluationError,
+        NLPKKTResidual,
+        NLPResult,
+        NonlinearProblem,
+        check_problem_derivatives,
+        nlp_kkt_residual,
+    )
+    from uncertis.numerics.optimize.constrained.sqp import (
+        SQPRecord,
+        SQPResult,
+        minimize_sqp,
+    )
+    from uncertis.numerics.optimize.convex.cones import (
+        Cone,
+        matrix_to_vector,
+        vector_to_matrix,
+    )
+    from uncertis.numerics.optimize.convex.conic import (
+        ConicResult,
+        solve_conic,
+        solve_linear_program,
+        solve_semidefinite_program,
+    )
+    from uncertis.numerics.optimize.convex.equality_qp import (
+        EqualityQPResult,
+        KKTResidual,
+        kkt_residual,
+        solve_equality_qp,
+    )
+    from uncertis.numerics.optimize.convex.geometric import (
+        GeometricSolution,
+        OptimalDesign,
+        Posynomial,
+        PosynomialLimit,
+        minimize_posynomial,
+        positive_variables,
+        solve_geometric,
+    )
+    from uncertis.numerics.optimize.convex.inequality_qp import (
+        ConvexQPResult,
+        InequalityKKTResidual,
+        QPInfeasibilityCertificate,
+        RecessionCertificate,
+        box_constraint_rows,
+        solve_convex_qp,
+        verify_infeasibility_certificate,
+        verify_recession_direction,
+    )
+    from uncertis.numerics.optimize.convex.proximal import (
+        ADMMResult,
+        PDHGResult,
+        ProximalGradientResult,
+        ProxMap,
+        admm,
+        fista,
+        ista,
+        primal_dual_hybrid_gradient,
+        project_box,
+        project_l2_ball,
+        project_linf_ball,
+        project_pointwise_l2_ball,
+        prox_elastic_net,
+        prox_group_l2,
+        prox_l1,
+        prox_nonnegative_l1,
+        prox_pointwise_l2,
+        soft_threshold,
+    )
+    from uncertis.numerics.optimize.evolution import EvolutionResult, evolve
+    from uncertis.numerics.optimize.finite_differences import (
+        JACOBIAN_CHECK_STATUSES,
+        CheckedJacobian,
+        central_gradient,
+        central_hessian,
+        central_jacobian,
+        checked_central_jacobian,
+        forward_gradient,
+    )
+    from uncertis.numerics.optimize.integer import (
+        IntegerSolution,
+        solve_integer_program,
+    )
+    from uncertis.numerics.optimize.least_squares.checked import (
+        CheckedLeastSquares,
+        least_squares_checked,
+    )
+    from uncertis.numerics.optimize.least_squares.nonlinear_least_squares import (
+        gauss_newton_covariance,
+        least_squares,
+    )
+    from uncertis.numerics.optimize.least_squares.operator_least_squares import (
+        OperatorLeastSquaresResult,
+        OperatorLMIteration,
+        derivative_product_callbacks,
+        jacobian_operator,
+        operator_least_squares,
+    )
+    from uncertis.numerics.optimize.manifold.embedded import (
+        EuclideanSpace,
+        HessianManifold,
+        Manifold,
+        PolarStiefel,
+        ProductManifold,
+        RetractionCheck,
+        SpecialOrthogonal3,
+        Sphere,
+        Stiefel,
+        TransportManifold,
+        check_retraction,
+        require_manifold,
+    )
+    from uncertis.numerics.optimize.manifold.first_order import (
+        GradientCheck,
+        RiemannianResult,
+        check_gradient,
+        riemannian_conjugate_gradient,
+        riemannian_hessian_eigenvalues,
+        riemannian_steepest_descent,
+    )
+    from uncertis.numerics.optimize.manifold.fixed_rank import FixedRankMatrices
+    from uncertis.numerics.optimize.manifold.grassmann import Grassmann
+    from uncertis.numerics.optimize.manifold.lbfgs import (
+        RiemannianLBFGSResult,
+        VectorTransportCheck,
+        check_vector_transport,
+        riemannian_lbfgs,
+    )
+    from uncertis.numerics.optimize.manifold.spd import SymmetricPositiveDefinite
+    from uncertis.numerics.optimize.manifold.trust_region import (
+        RiemannianTrustRegionIteration,
+        RiemannianTrustRegionResult,
+        SecondOrderCheck,
+        check_second_order,
+        riemannian_trust_region,
+    )
+    from uncertis.numerics.optimize.results import (
+        LeastSquaresResult,
+        MultiStartResult,
+        OptimizationResult,
+        RootResult,
+    )
+    from uncertis.numerics.optimize.root_finding import brent_root
+    from uncertis.numerics.optimize.settled_differences import (
+        HessianEstimate,
+        estimate_hessian,
+        settled_directional_derivative,
+        settled_gradient,
+        settled_hessian,
+        settled_jacobian,
+        settled_matrix_derivatives,
+    )
+    from uncertis.numerics.optimize.several_goals import (
+        GoalFront,
+        dominated_volume,
+        front,
+        minimize_goals,
+    )
+    from uncertis.numerics.optimize.sparse_derivatives import (
+        SparseDerivativeProblem,
+        SparseHessianProvider,
+        SparseJacobianProvider,
+        SparseLeastSquaresResult,
+        SparseWeightedHessianProvider,
+        sparse_derivative_problem,
+        sparse_least_squares,
+    )
+    from uncertis.numerics.optimize.stochastic.adam import AdamResult, adam_minimize
+    from uncertis.numerics.optimize.stochastic.sample_average import (
+        SAAResult,
+        SAAValidationReport,
+        SampleAverageObjective,
+        SampleFailureError,
+        Scenario,
+        ScenarioProvider,
+        ScenarioSet,
+        finite_sum_objective,
+        replicated_saa,
+        solve_saa,
+        streaming_objective,
+    )
+    from uncertis.numerics.optimize.stochastic.sgd import (
+        PowerDecayStep,
+        SGDResult,
+        box_gradient_mapping,
+        sgd_minimize,
+    )
+    from uncertis.numerics.optimize.stochastic.variance_reduced import (
+        ConvergenceTheoremCheck,
+        TheoremHypothesis,
+        VarianceReducedResult,
+        saga_initial_quantity,
+        saga_minimize,
+        saga_theorem_check,
+        sample_ids,
+        svrg_minimize,
+        svrg_theorem_check,
+        uniform_component_objective,
+    )
+    from uncertis.numerics.optimize.unconstrained.bfgs import minimize_bfgs
+    from uncertis.numerics.optimize.unconstrained.bounds import BoxTransform
+    from uncertis.numerics.optimize.unconstrained.box_projected import (
+        BoxKKTReport,
+        BoxResult,
+        box_kkt_report,
+        minimize_box_projected,
+        projected_gradient_residual,
+    )
+    from uncertis.numerics.optimize.unconstrained.lbfgs import (
+        LBFGSResult,
+        minimize_lbfgs,
+        two_loop_direction,
+    )
+    from uncertis.numerics.optimize.unconstrained.multistart import multi_start
+    from uncertis.numerics.optimize.unconstrained.nelder_mead import (
+        minimize_nelder_mead,
+    )
+    from uncertis.numerics.optimize.unconstrained.trust_region import (
+        SteihaugResult,
+        TrustRegionIteration,
+        TrustRegionResult,
+        steihaug_cg,
+        trust_region_newton_cg,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "SparseDerivativeProblem",

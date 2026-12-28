@@ -42,63 +42,73 @@ References:
 
 """
 
-from uncertis.numerics.verified.affine import (
-    AffineForm,
-    Zonotope,
-    linear_reachable_sets,
-)
-from uncertis.numerics.verified.chebyshev import (
-    VerifiedSeries,
-    smallest_value,
-    verified_series,
-)
-from uncertis.numerics.verified.compiled import (
-    CompiledEnclosure,
-    compiled_enclosure,
-)
-from uncertis.numerics.verified.global_minimum import (
-    CertifiedMinimum,
-    certify_minimum,
-)
-from uncertis.numerics.verified.interval import (
-    Interval,
-    UndecidedComparisonError,
-    evaluate_enclosure,
-)
-from uncertis.numerics.verified.matrix import (
-    VerificationError,
-    VerifiedEigenpair,
-    smallest_eigenvalue_bound,
-    verified_eigenpair,
-    verified_inverse,
-    verified_solve,
-)
-from uncertis.numerics.verified.ode import (
-    FlowSegment,
-    FlowSet,
-    PeriodicOrbitCertificate,
-    ShootingCertificate,
-    VerifiedCrossing,
-    VerifiedFlow,
-    VerifiedFlowMap,
-    verified_crossing,
-    verified_flow,
-    verified_flow_map,
-    verify_periodic_orbit,
-    verify_shooting,
-)
-from uncertis.numerics.verified.quadrature import VerifiedIntegral, verified_integral
-from uncertis.numerics.verified.roots import (
-    ZeroCertificate,
-    ZeroSearch,
-    find_all_zeros,
-    verify_zero,
-)
-from uncertis.numerics.verified.taylor_model import (
-    TaylorModel,
-    taylor_model,
-    taylor_model_variables,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.verified.affine import (
+        AffineForm,
+        Zonotope,
+        linear_reachable_sets,
+    )
+    from uncertis.numerics.verified.chebyshev import (
+        VerifiedSeries,
+        smallest_value,
+        verified_series,
+    )
+    from uncertis.numerics.verified.compiled import (
+        CompiledEnclosure,
+        compiled_enclosure,
+    )
+    from uncertis.numerics.verified.global_minimum import (
+        CertifiedMinimum,
+        certify_minimum,
+    )
+    from uncertis.numerics.verified.interval import (
+        Interval,
+        UndecidedComparisonError,
+        evaluate_enclosure,
+    )
+    from uncertis.numerics.verified.matrix import (
+        VerificationError,
+        VerifiedEigenpair,
+        smallest_eigenvalue_bound,
+        verified_eigenpair,
+        verified_inverse,
+        verified_solve,
+    )
+    from uncertis.numerics.verified.ode import (
+        FlowSegment,
+        FlowSet,
+        PeriodicOrbitCertificate,
+        ShootingCertificate,
+        VerifiedCrossing,
+        VerifiedFlow,
+        VerifiedFlowMap,
+        verified_crossing,
+        verified_flow,
+        verified_flow_map,
+        verify_periodic_orbit,
+        verify_shooting,
+    )
+    from uncertis.numerics.verified.quadrature import (
+        VerifiedIntegral,
+        verified_integral,
+    )
+    from uncertis.numerics.verified.roots import (
+        ZeroCertificate,
+        ZeroSearch,
+        find_all_zeros,
+        verify_zero,
+    )
+    from uncertis.numerics.verified.taylor_model import (
+        TaylorModel,
+        taylor_model,
+        taylor_model_variables,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "AffineForm",

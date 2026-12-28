@@ -95,110 +95,117 @@ References:
 
 """
 
-from uncertis.stats.timeseries.arma import (
-    ARIMAFit,
-    ARIMAForecast,
-    ARMAStateSpace,
-    ResidualDiagnostics,
-    YuleWalkerResult,
-    arma_autocovariance,
-    arma_log_likelihood,
-    arma_state_space,
-    fit_arima,
-    forecast_arima,
-    simulate_arima,
-    simulate_arma,
-    yule_walker,
-)
-from uncertis.stats.timeseries.changepoint import (
-    ChangePointResult,
-    CUSUMResult,
-    Segment,
-    cusum_test,
-    kolmogorov_sf,
-    pelt,
-    robust_noise_variance,
-)
-from uncertis.stats.timeseries.descriptive import (
-    ClassicalDecomposition,
-    DurbinLevinsonResult,
-    LjungBoxResult,
-    acf,
-    autocovariance,
-    bartlett_band,
-    centered_moving_average,
-    classical_decomposition,
-    difference,
-    durbin_levinson,
-    ljung_box,
-    pacf,
-    seasonal_difference,
-    undifference,
-    white_noise_band,
-)
-from uncertis.stats.timeseries.garch import (
-    ARCHTestResult,
-    GARCHDiagnostics,
-    GARCHFit,
-    GARCHForecast,
-    GARCHSimulation,
-    arch_lm_test,
-    fit_garch,
-    garch_log_likelihood,
-    garch_variances,
-    simulate_garch,
-)
-from uncertis.stats.timeseries.online_changepoint import (
-    GammaPoissonPrior,
-    NormalInverseGammaPrior,
-    OnlineChangePointResult,
-    bayesian_online_changepoint,
-)
-from uncertis.stats.timeseries.polynomials import (
-    RootCheck,
-    ar_root_check,
-    coefficients_to_pacf,
-    is_invertible,
-    is_stationary,
-    ma_root_check,
-    pacf_to_coefficients,
-    polynomial_roots,
-    psi_weights,
-)
-from uncertis.stats.timeseries.reconciliation import (
-    HierarchyStructure,
-    ReconciliationResult,
-    ShrunkCovariance,
-    hierarchy_summing_matrix,
-    reconcile_forecasts,
-    shrink_covariance,
-)
-from uncertis.stats.timeseries.smoothing import (
-    ExponentialSmoothingFit,
-    holt_linear,
-    simple_exponential_smoothing,
-)
-from uncertis.stats.timeseries.unit_root import (
-    ADFResult,
-    KPSSResult,
-    adf_critical_values,
-    adf_simulated_p_value,
-    adf_test,
-    kpss_asymptotic_sf,
-    kpss_critical_values,
-    kpss_test,
-    newey_west_variance,
-)
-from uncertis.stats.timeseries.var import (
-    GrangerCausalityResult,
-    ImpulseResponseBands,
-    VARFit,
-    VARForecast,
-    VAROrderSelection,
-    fit_var,
-    select_var_order,
-    simulate_var,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.timeseries.arma import (
+        ARIMAFit,
+        ARIMAForecast,
+        ARMAStateSpace,
+        ResidualDiagnostics,
+        YuleWalkerResult,
+        arma_autocovariance,
+        arma_log_likelihood,
+        arma_state_space,
+        fit_arima,
+        forecast_arima,
+        simulate_arima,
+        simulate_arma,
+        yule_walker,
+    )
+    from uncertis.stats.timeseries.changepoint import (
+        ChangePointResult,
+        CUSUMResult,
+        Segment,
+        cusum_test,
+        kolmogorov_sf,
+        pelt,
+        robust_noise_variance,
+    )
+    from uncertis.stats.timeseries.descriptive import (
+        ClassicalDecomposition,
+        DurbinLevinsonResult,
+        LjungBoxResult,
+        acf,
+        autocovariance,
+        bartlett_band,
+        centered_moving_average,
+        classical_decomposition,
+        difference,
+        durbin_levinson,
+        ljung_box,
+        pacf,
+        seasonal_difference,
+        undifference,
+        white_noise_band,
+    )
+    from uncertis.stats.timeseries.garch import (
+        ARCHTestResult,
+        GARCHDiagnostics,
+        GARCHFit,
+        GARCHForecast,
+        GARCHSimulation,
+        arch_lm_test,
+        fit_garch,
+        garch_log_likelihood,
+        garch_variances,
+        simulate_garch,
+    )
+    from uncertis.stats.timeseries.online_changepoint import (
+        GammaPoissonPrior,
+        NormalInverseGammaPrior,
+        OnlineChangePointResult,
+        bayesian_online_changepoint,
+    )
+    from uncertis.stats.timeseries.polynomials import (
+        RootCheck,
+        ar_root_check,
+        coefficients_to_pacf,
+        is_invertible,
+        is_stationary,
+        ma_root_check,
+        pacf_to_coefficients,
+        polynomial_roots,
+        psi_weights,
+    )
+    from uncertis.stats.timeseries.reconciliation import (
+        HierarchyStructure,
+        ReconciliationResult,
+        ShrunkCovariance,
+        hierarchy_summing_matrix,
+        reconcile_forecasts,
+        shrink_covariance,
+    )
+    from uncertis.stats.timeseries.smoothing import (
+        ExponentialSmoothingFit,
+        holt_linear,
+        simple_exponential_smoothing,
+    )
+    from uncertis.stats.timeseries.unit_root import (
+        ADFResult,
+        KPSSResult,
+        adf_critical_values,
+        adf_simulated_p_value,
+        adf_test,
+        kpss_asymptotic_sf,
+        kpss_critical_values,
+        kpss_test,
+        newey_west_variance,
+    )
+    from uncertis.stats.timeseries.var import (
+        GrangerCausalityResult,
+        ImpulseResponseBands,
+        VARFit,
+        VARForecast,
+        VAROrderSelection,
+        fit_var,
+        select_var_order,
+        simulate_var,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ARIMAFit",

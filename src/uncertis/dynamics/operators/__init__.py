@@ -41,45 +41,55 @@ References:
 
 """
 
-from uncertis.dynamics.operators.carleman import (
-    CarlemanMoments,
-    CarlemanSolution,
-    CarlemanSystem,
-    carleman_system,
-)
-from uncertis.dynamics.operators.compression import (
-    CompressedOperator,
-    Forecast,
-    OperatorMode,
-    ResidualCheck,
-    SpectralDensity,
-    check_mode,
-    delay_vectors,
-    generator_operator,
-    koopman_operator,
-)
-from uncertis.dynamics.operators.expanding import ExpandingMap
-from uncertis.dynamics.operators.feedback import (
-    LiftedAction,
-    LiftedController,
-    LiftedPlan,
-)
-from uncertis.dynamics.operators.invariant import InvariantDensity, invariant_density
-from uncertis.dynamics.operators.partitions import (
-    BoxTransitions,
-    CoherentSets,
-    MetastableSets,
-    box_transitions,
-    coherent_sets,
-    metastable_sets,
-)
-from uncertis.dynamics.operators.predictor import (
-    LiftedPredictor,
-    PredictedTube,
-    lifted_predictor,
-)
-from uncertis.dynamics.operators.rates import RateBound, rate_bounds
-from uncertis.dynamics.operators.relaxation import RelaxationRate, relaxation_rate
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.operators.carleman import (
+        CarlemanMoments,
+        CarlemanSolution,
+        CarlemanSystem,
+        carleman_system,
+    )
+    from uncertis.dynamics.operators.compression import (
+        CompressedOperator,
+        Forecast,
+        OperatorMode,
+        ResidualCheck,
+        SpectralDensity,
+        check_mode,
+        delay_vectors,
+        generator_operator,
+        koopman_operator,
+    )
+    from uncertis.dynamics.operators.expanding import ExpandingMap
+    from uncertis.dynamics.operators.feedback import (
+        LiftedAction,
+        LiftedController,
+        LiftedPlan,
+    )
+    from uncertis.dynamics.operators.invariant import (
+        InvariantDensity,
+        invariant_density,
+    )
+    from uncertis.dynamics.operators.partitions import (
+        BoxTransitions,
+        CoherentSets,
+        MetastableSets,
+        box_transitions,
+        coherent_sets,
+        metastable_sets,
+    )
+    from uncertis.dynamics.operators.predictor import (
+        LiftedPredictor,
+        PredictedTube,
+        lifted_predictor,
+    )
+    from uncertis.dynamics.operators.rates import RateBound, rate_bounds
+    from uncertis.dynamics.operators.relaxation import RelaxationRate, relaxation_rate
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "BoxTransitions",

@@ -27,14 +27,24 @@ References:
 
 """
 
-from uncertis.numerics.fractional.derivatives import (
-    SampledDerivative,
-    fractional_derivative,
-    fractional_integral,
-    sampled_derivative,
-)
-from uncertis.numerics.fractional.equations import FractionalSolution, solve_fractional
-from uncertis.numerics.fractional.mittag_leffler import mittag_leffler
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.fractional.derivatives import (
+        SampledDerivative,
+        fractional_derivative,
+        fractional_integral,
+        sampled_derivative,
+    )
+    from uncertis.numerics.fractional.equations import (
+        FractionalSolution,
+        solve_fractional,
+    )
+    from uncertis.numerics.fractional.mittag_leffler import mittag_leffler
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "FractionalSolution",

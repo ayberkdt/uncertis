@@ -86,56 +86,63 @@ References:
 
 """
 
-from uncertis.inverse.assimilation.enkf import (
-    AdditiveGaussianModel,
-    Ensemble,
-    EnsembleAnalysis,
-    ensemble_analysis,
-    ensemble_forecast,
-    inflate,
-    initial_ensemble,
-)
-from uncertis.inverse.assimilation.ensemble_filter import (
-    ANALYSIS_METHODS,
-    EnsembleKalmanResult,
-    ensemble_kalman_filter,
-)
-from uncertis.inverse.assimilation.fourdvar import (
-    VARIATIONAL_FORMULATIONS,
-    VARIATIONAL_GRADIENTS,
-    FourDimensionalVariationalCost,
-    FourDimensionalVariationalResult,
-    four_dimensional_variational,
-    four_dimensional_variational_cost,
-    incremental_four_dimensional_variational,
-    weak_constraint_four_dimensional_variational,
-)
-from uncertis.inverse.assimilation.localization import (
-    Localization,
-    gaspari_cohn,
-    letkf_analysis,
-    localization_matrix,
-    localized_ensemble_analysis,
-)
-from uncertis.inverse.assimilation.relaxation import (
-    RELAXATION_METHODS,
-    Relaxation,
-    relax_to_prior_perturbations,
-    relax_to_prior_spread,
-)
-from uncertis.inverse.assimilation.smoother import (
-    EnsembleSmootherResult,
-    ensemble_kalman_smoother,
-)
-from uncertis.inverse.assimilation.square_root import (
-    EnsembleTransformAnalysis,
-    eakf_analysis,
-    etkf_analysis,
-)
-from uncertis.inverse.assimilation.variational import (
-    VariationalAnalysis,
-    three_dimensional_variational,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.inverse.assimilation.enkf import (
+        AdditiveGaussianModel,
+        Ensemble,
+        EnsembleAnalysis,
+        ensemble_analysis,
+        ensemble_forecast,
+        inflate,
+        initial_ensemble,
+    )
+    from uncertis.inverse.assimilation.ensemble_filter import (
+        ANALYSIS_METHODS,
+        EnsembleKalmanResult,
+        ensemble_kalman_filter,
+    )
+    from uncertis.inverse.assimilation.fourdvar import (
+        VARIATIONAL_FORMULATIONS,
+        VARIATIONAL_GRADIENTS,
+        FourDimensionalVariationalCost,
+        FourDimensionalVariationalResult,
+        four_dimensional_variational,
+        four_dimensional_variational_cost,
+        incremental_four_dimensional_variational,
+        weak_constraint_four_dimensional_variational,
+    )
+    from uncertis.inverse.assimilation.localization import (
+        Localization,
+        gaspari_cohn,
+        letkf_analysis,
+        localization_matrix,
+        localized_ensemble_analysis,
+    )
+    from uncertis.inverse.assimilation.relaxation import (
+        RELAXATION_METHODS,
+        Relaxation,
+        relax_to_prior_perturbations,
+        relax_to_prior_spread,
+    )
+    from uncertis.inverse.assimilation.smoother import (
+        EnsembleSmootherResult,
+        ensemble_kalman_smoother,
+    )
+    from uncertis.inverse.assimilation.square_root import (
+        EnsembleTransformAnalysis,
+        eakf_analysis,
+        etkf_analysis,
+    )
+    from uncertis.inverse.assimilation.variational import (
+        VariationalAnalysis,
+        three_dimensional_variational,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ANALYSIS_METHODS",

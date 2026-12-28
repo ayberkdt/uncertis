@@ -11,41 +11,48 @@ with a delta-method variance; ``restricted_mean`` provides the restricted
 mean survival time as a function and its two-sample difference and ratio.
 """
 
-from uncertis.stats.inference.survival.competing_risks import (
-    CumulativeIncidenceEstimate,
-    cumulative_incidence,
-    cumulative_incidence_curves,
-)
-from uncertis.stats.inference.survival.cox import (
-    CoxModelResult,
-    PartialLikelihood,
-    cox_partial_likelihood,
-    fit_cox_model,
-)
-from uncertis.stats.inference.survival.data import (
-    RiskSetRow,
-    SurvivalData,
-    survival_data,
-)
-from uncertis.stats.inference.survival.nonparametric import (
-    KaplanMeierEstimate,
-    LogRankResult,
-    NelsonAalenEstimate,
-    RestrictedMeanSurvival,
-    SurvivalQuantile,
-    kaplan_meier,
-    log_rank_test,
-    nelson_aalen,
-)
-from uncertis.stats.inference.survival.parametric import (
-    ParametricSurvivalFit,
-    fit_parametric_survival,
-)
-from uncertis.stats.inference.survival.restricted_mean import (
-    RestrictedMeanComparison,
-    compare_restricted_means,
-    restricted_mean_survival,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.inference.survival.competing_risks import (
+        CumulativeIncidenceEstimate,
+        cumulative_incidence,
+        cumulative_incidence_curves,
+    )
+    from uncertis.stats.inference.survival.cox import (
+        CoxModelResult,
+        PartialLikelihood,
+        cox_partial_likelihood,
+        fit_cox_model,
+    )
+    from uncertis.stats.inference.survival.data import (
+        RiskSetRow,
+        SurvivalData,
+        survival_data,
+    )
+    from uncertis.stats.inference.survival.nonparametric import (
+        KaplanMeierEstimate,
+        LogRankResult,
+        NelsonAalenEstimate,
+        RestrictedMeanSurvival,
+        SurvivalQuantile,
+        kaplan_meier,
+        log_rank_test,
+        nelson_aalen,
+    )
+    from uncertis.stats.inference.survival.parametric import (
+        ParametricSurvivalFit,
+        fit_parametric_survival,
+    )
+    from uncertis.stats.inference.survival.restricted_mean import (
+        RestrictedMeanComparison,
+        compare_restricted_means,
+        restricted_mean_survival,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "CoxModelResult",

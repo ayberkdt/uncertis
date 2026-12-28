@@ -67,104 +67,111 @@ References:
 
 """
 
-from uncertis.engineering.cost.cost_risk import (
-    DEFAULT_LEVELS,
-    FAMILIES,
-    ConfidenceLevelRow,
-    CostRiskResult,
-    JointConfidenceLevel,
-    cost_for_joint_confidence,
-    cost_risk_analysis,
-    fit_total_distribution,
-    joint_confidence_level,
-    life_cycle_cost_risk,
-)
-from uncertis.engineering.cost.discounting import (
-    COMPOUNDING,
-    annuity_factor,
-    capital_recovery_factor,
-    continuous_rate,
-    discount_factor,
-    equivalent_annual_cost,
-    escalate,
-    net_present_value,
-    nominal_rate,
-    present_value,
-    real_rate,
-)
-from uncertis.engineering.cost.learning import (
-    THEORIES,
-    LearningCurve,
-    LotApproximation,
-    learning_exponent,
-)
-from uncertis.engineering.cost.life_cycle import (
-    COST_CATEGORIES,
-    CostBreakdown,
-    CostElement,
-    LifeCycleCostModel,
-)
-from uncertis.engineering.cost.maintenance import (
-    CorrectiveCost,
-    LifetimeLaw,
-    RenewalFunction,
-    ReplacementPolicyResult,
-    age_replacement_cost_rate,
-    expected_corrective_cost,
-    minimal_repair_overhaul,
-    optimize_age_replacement,
-    optimize_block_replacement,
-    optimize_periodic_overhaul,
-    periodic_overhaul_cost_rate,
-    renewal_function,
-)
-from uncertis.engineering.cost.moments import MomentTotal, method_of_moments_total
-from uncertis.engineering.cost.schedule_risk import (
-    CORRELATION_KINDS,
-    RELATION_KINDS,
-    Activity,
-    ActivityNetwork,
-    ActivityRisk,
-    ActivityTiming,
-    CriticalPathResult,
-    DeadlineProbability,
-    FrontierPoint,
-    IsoConfidenceFrontier,
-    PertEstimate,
-    Precedence,
-    ScheduleCostSamples,
-    ScheduleRiskEvent,
-    ScheduleRiskResult,
-    cost_schedule_frontier,
-    cost_schedule_samples,
-    critical_path,
-    joint_cost_schedule_confidence,
-    pert_estimate,
-    pert_three_point,
-    simulate_schedule,
-)
-from uncertis.engineering.cost.spares import (
-    SparePlan,
-    expected_backorders,
-    minimum_spares,
-    optimal_spares,
-    protection_level,
-    spare_demand_mean,
-    spare_plan_cost,
-)
-from uncertis.engineering.cost.unreliability import (
-    AlternativeEvaluation,
-    DesignAlternative,
-    FailureCostItem,
-    UnreliabilityCost,
-    compare_alternatives,
-    cost_effectiveness_ratio,
-    cost_of_unreliability,
-    discounted_rate_factor,
-    expected_failure_cost,
-    incremental_cost_effectiveness,
-    reliability_decision_problem,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.engineering.cost.cost_risk import (
+        DEFAULT_LEVELS,
+        FAMILIES,
+        ConfidenceLevelRow,
+        CostRiskResult,
+        JointConfidenceLevel,
+        cost_for_joint_confidence,
+        cost_risk_analysis,
+        fit_total_distribution,
+        joint_confidence_level,
+        life_cycle_cost_risk,
+    )
+    from uncertis.engineering.cost.discounting import (
+        COMPOUNDING,
+        annuity_factor,
+        capital_recovery_factor,
+        continuous_rate,
+        discount_factor,
+        equivalent_annual_cost,
+        escalate,
+        net_present_value,
+        nominal_rate,
+        present_value,
+        real_rate,
+    )
+    from uncertis.engineering.cost.learning import (
+        THEORIES,
+        LearningCurve,
+        LotApproximation,
+        learning_exponent,
+    )
+    from uncertis.engineering.cost.life_cycle import (
+        COST_CATEGORIES,
+        CostBreakdown,
+        CostElement,
+        LifeCycleCostModel,
+    )
+    from uncertis.engineering.cost.maintenance import (
+        CorrectiveCost,
+        LifetimeLaw,
+        RenewalFunction,
+        ReplacementPolicyResult,
+        age_replacement_cost_rate,
+        expected_corrective_cost,
+        minimal_repair_overhaul,
+        optimize_age_replacement,
+        optimize_block_replacement,
+        optimize_periodic_overhaul,
+        periodic_overhaul_cost_rate,
+        renewal_function,
+    )
+    from uncertis.engineering.cost.moments import MomentTotal, method_of_moments_total
+    from uncertis.engineering.cost.schedule_risk import (
+        CORRELATION_KINDS,
+        RELATION_KINDS,
+        Activity,
+        ActivityNetwork,
+        ActivityRisk,
+        ActivityTiming,
+        CriticalPathResult,
+        DeadlineProbability,
+        FrontierPoint,
+        IsoConfidenceFrontier,
+        PertEstimate,
+        Precedence,
+        ScheduleCostSamples,
+        ScheduleRiskEvent,
+        ScheduleRiskResult,
+        cost_schedule_frontier,
+        cost_schedule_samples,
+        critical_path,
+        joint_cost_schedule_confidence,
+        pert_estimate,
+        pert_three_point,
+        simulate_schedule,
+    )
+    from uncertis.engineering.cost.spares import (
+        SparePlan,
+        expected_backorders,
+        minimum_spares,
+        optimal_spares,
+        protection_level,
+        spare_demand_mean,
+        spare_plan_cost,
+    )
+    from uncertis.engineering.cost.unreliability import (
+        AlternativeEvaluation,
+        DesignAlternative,
+        FailureCostItem,
+        UnreliabilityCost,
+        compare_alternatives,
+        cost_effectiveness_ratio,
+        cost_of_unreliability,
+        discounted_rate_factor,
+        expected_failure_cost,
+        incremental_cost_effectiveness,
+        reliability_decision_problem,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "COMPOUNDING",

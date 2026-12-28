@@ -29,10 +29,23 @@ References:
 
 """
 
-from uncertis.numerics.integral_equations.kernels import EnclosedSolution, SmoothKernel
-from uncertis.numerics.integral_equations.memory import MemoryKernel
-from uncertis.numerics.integral_equations.sampled import SampledKernel, SampledSolution
-from uncertis.numerics.integral_equations.volterra import solve_volterra
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.integral_equations.kernels import (
+        EnclosedSolution,
+        SmoothKernel,
+    )
+    from uncertis.numerics.integral_equations.memory import MemoryKernel
+    from uncertis.numerics.integral_equations.sampled import (
+        SampledKernel,
+        SampledSolution,
+    )
+    from uncertis.numerics.integral_equations.volterra import solve_volterra
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "EnclosedSolution",

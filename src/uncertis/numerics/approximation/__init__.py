@@ -26,15 +26,22 @@ References:
 
 """
 
-from uncertis.numerics.approximation.boundary_value import (
-    BoundaryValueSolution,
-    solve_boundary_value_problem,
-)
-from uncertis.numerics.approximation.chebyshev import (
-    ApproximationError,
-    ChebyshevSeries,
-    approximate,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.approximation.boundary_value import (
+        BoundaryValueSolution,
+        solve_boundary_value_problem,
+    )
+    from uncertis.numerics.approximation.chebyshev import (
+        ApproximationError,
+        ChebyshevSeries,
+        approximate,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ApproximationError",

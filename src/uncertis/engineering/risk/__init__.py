@@ -85,426 +85,436 @@ References:
 
 """
 
-from uncertis.engineering.risk.conformity.nonnormal import (
-    AllConformance,
-    GaussianItems,
-    LookaheadDecision,
-    MeasurementErrorLaw,
-    NonNormalSpecificRisks,
-    SequentialConformityPlan,
-    SimulatedProbability,
-    VectorDecision,
-    VectorRetestChoice,
-    VectorRetestValue,
-    VectorSpec,
-    all_conform_probability,
-    equicorrelated_all_conform_probability,
-    global_risks_nonnormal,
-    items_common_correlation,
-    items_posterior,
-    lookahead_decision,
-    normal_error,
-    scale_mixture_error,
-    sequential_conformity_plan,
-    simulate_all_conform_probability,
-    specific_risks_nonnormal,
-    student_t_error,
-    uniform_error,
-    vector_best_retest,
-    vector_decision,
-    vector_retest_gain,
-    vector_retest_value,
-)
-from uncertis.engineering.risk.conformity.retest import (
-    RetestCosts,
-    RetestProblem,
-    RetestRegion,
-    RetestValue,
-    retest_costs,
-    retest_region,
-    retest_value,
-)
-from uncertis.engineering.risk.conformity.scalar import (
-    ConformityDecision,
-    ConformityResult,
-    NormalValueOfInformation,
-    PriorConformityRisks,
-    PriorSpecificRisks,
-    acceptance_limit_for_producer_risk,
-    conformance_probability,
-    decide_conformity,
-    effective_noise_variance,
-    global_conformity_risks,
-    global_conformity_risks_relative_noise,
-    normal_value_of_information,
-    specific_conformity_risks_relative_noise,
-)
-from uncertis.engineering.risk.conformity.stopping import (
-    DiscreteConformityProblem,
-    DiscreteStoppingPlan,
-    NormalInverseGamma,
-    SimulatedCost,
-    SkewNormalError,
-    UnknownVarianceStopping,
-    concentrated_prior,
-    evaluate_discrete_policy,
-    global_risks_skew_normal,
-    optimal_stopping_discrete,
-    simulate_discrete_policy,
-    simulate_unknown_variance_policy,
-    specific_risks_skew_normal,
-    unknown_variance_stopping,
-)
-from uncertis.engineering.risk.conformity.two_sided import (
-    InspectionOutcomes,
-    PairConformance,
-    PairGlobalRisks,
-    PairModel,
-    PairPosterior,
-    PriorDensityRisks,
-    TwoSidedDecision,
-    TwoSidedRetestValue,
-    TwoSidedSpec,
-    acceptance_upper_for_consumer_risk,
-    capability_conformance_probability,
-    central_fraction_for_conformance,
-    global_risks_for_prior_density,
-    inspection_outcomes,
-    measurement_capability_index,
-    pair_conformance_probabilities,
-    pair_global_risks,
-    pair_posterior,
-    two_sided_decision,
-    two_sided_retest_gain,
-    two_sided_retest_value,
-)
-from uncertis.engineering.risk.decision.analysis import (
-    DecisionProblem,
-    PreposteriorAnalysis,
-    RiskMatrix,
-)
-from uncertis.engineering.risk.decision.multi_parameter import (
-    ConformityRetestValue,
-    RegressionValue,
-    conformity_decision_problem,
-    conformity_retest_value,
-    linear_gaussian_evsi,
-    linear_gaussian_partial_evpi,
-    multi_parameter_partial_evpi,
-    regression_evsi,
-)
-from uncertis.engineering.risk.decision.partial_evpi import (
-    ActionRegion,
-    NestedEvsi,
-    NestedEvsiBiasRow,
-    NestedEvsiExpectation,
-    RegressionEvpi,
-    ThreeActionDecision,
-    ThreeActionRegions,
-    ThreeActionSpec,
-    nested_evsi_bias_study,
-    nested_evsi_expectation,
-    nested_monte_carlo_evsi,
-    regression_partial_evpi,
-    three_action_decision,
-    three_action_regions,
-)
-from uncertis.engineering.risk.decision.value_of_information import (
-    SampleSizeRow,
-    SampleSizeSearch,
-    ValueOfInformation,
-    beta_binomial_optimal_sample_size,
-    beta_binomial_pmf,
-    beta_binomial_value_of_information,
-    lognormal_optimal_sample_size,
-    lognormal_value_of_information,
-    normal_prior_value_of_information,
-    optimal_sample_size,
-)
-from uncertis.engineering.risk.hazard.extremes import (
-    GPD_FAMILY,
-    DeclusteredExceedances,
-    ExceedanceRate,
-    GEVFit,
-    GPDFit,
-    MeanResidualLifePoint,
-    PeaksOverThresholdFit,
-    ReturnLevel,
-    ThresholdStabilityPoint,
-    block_maxima,
-    decluster_runs,
-    exceedance_rate,
-    fit_gev,
-    fit_gpd,
-    fit_pot,
-    gev_return_level,
-    gev_return_level_gradient,
-    mean_residual_life,
-    pot_return_level,
-    sample_l_moments,
-    threshold_excesses,
-    threshold_stability,
-)
-from uncertis.engineering.risk.hazard.fragility import (
-    FragilityFit,
-    HazardConvolution,
-    LognormalFragility,
-    annual_failure_frequency,
-    fit_lognormal_fragility,
-    power_law_failure_frequency,
-)
-from uncertis.engineering.risk.lot.common_error import (
-    CommonErrorLotRisks,
-    lot_risks_common_error,
-)
-from uncertis.engineering.risk.lot.correlated import (
-    BoxProbability,
-    LotGlobalRisks,
-    LotModel,
-    lot_global_risks,
-    normal_box_probability,
-)
-from uncertis.engineering.risk.lot.nonnormal import (
-    NonNormalLotRisks,
-    lot_risks_nonnormal,
-)
-from uncertis.engineering.risk.lot.report import RequirementReport, requirement_report
-from uncertis.engineering.risk.lot.sequential import (
-    LotInspectionModel,
-    LotStoppingOutcome,
-    LotStoppingPlan,
-    LotStoppingTable,
-    lot_conformance_probability,
-    lot_stopping_analysis,
-    lot_stopping_operating_characteristic,
-    lot_stopping_table,
-)
-from uncertis.engineering.risk.measures.consequences import (
-    LOSS_KINDS,
-    LossFunction,
-    RiskAssessment,
-    assess_risk,
-    custom_loss,
-    linear_loss,
-    piecewise_linear_loss,
-    step_loss,
-)
-from uncertis.engineering.risk.measures.cvar_optimization import (
-    VARIANCE_CONVENTIONS,
-    CVaRRepresentation,
-    MeanVarianceObjective,
-    SmoothedCVaR,
-    combine_scenario_gradients,
-    cvar_representation,
-    cvar_ru_derivative_interval,
-    cvar_ru_objective,
-    mean_variance_objective,
-    smoothed_cvar,
-    smoothed_cvar_objective,
-)
-from uncertis.engineering.risk.measures.dro import (
-    TV_CONVENTIONS,
-    ZERO_WEIGHT_POLICIES,
-    KLWorstCase,
-    SimplexProjection,
-    TotalVariationWorstCase,
-    kl_dual_objective,
-    project_onto_simplex,
-    worst_case_expectation_kl,
-    worst_case_expectation_tv,
-)
-from uncertis.engineering.risk.measures.loss_measures import (
-    MEASURES,
-    BootstrapInterval,
-    bootstrap_risk_interval,
-    conditional_value_at_risk,
-    exceedance_probability,
-    expected_loss,
-    expected_shortfall,
-    lognormal_conditional_value_at_risk,
-    lognormal_value_at_risk,
-    loss_exceedance_curve,
-    normal_conditional_value_at_risk,
-    normal_value_at_risk,
-    poisson_exceedance_probability,
-    return_period,
-    value_at_risk,
-)
-from uncertis.engineering.risk.measures.wasserstein_dro import (
-    LIPSCHITZ_NORMS,
-    MAX_WASSERSTEIN_ORDER,
-    WASSERSTEIN_METRICS,
-    LipschitzWorstCase,
-    WassersteinWorstCase,
-    ground_distance_matrix,
-    wasserstein_dual_bound,
-    worst_case_expectation_wasserstein,
-    worst_case_expectation_wasserstein_lipschitz,
-    worst_case_expectation_wasserstein_points,
-)
-from uncertis.engineering.risk.regions.bivariate import (
-    ConvexPolygon,
-    Ellipse,
-    GuardBandedRegion,
-    RegionGlobalRisks,
-    RegionSpecificRisk,
-    guard_banded_region,
-    region_global_risks,
-    region_probability,
-    region_specific_risk,
-)
-from uncertis.engineering.risk.regions.ellipsoid import (
-    Ellipsoid,
-    EllipsoidProbability,
-    EllipsoidSpecificRisk,
-    ellipsoid_probability,
-    ellipsoid_specific_risk,
-)
-from uncertis.engineering.risk.regions.ellipsoid_global import (
-    EllipsoidGlobalRisks,
-    EllipsoidGuardBand,
-    ellipsoid_global_risks,
-    ellipsoid_guard_band,
-    scale_ellipsoid,
-)
-from uncertis.engineering.risk.regions.ellipsoid_lot import (
-    EllipsoidLotGuardBand,
-    EllipsoidLotRisks,
-    LotEllipsoidItem,
-    ellipsoid_lot_guard_band,
-    ellipsoid_lot_risks,
-)
-from uncertis.engineering.risk.regions.polyhedron import (
-    Polyhedron,
-    PolyhedronGlobalRisks,
-    PolyhedronProbability,
-    PolyhedronSpecificRisk,
-    polyhedron_global_risks,
-    polyhedron_probability,
-    polyhedron_specific_risk,
-)
-from uncertis.engineering.risk.regions.polyhedron_guard import (
-    PolyhedronGuardBand,
-    PolyhedronSpecificGuardBand,
-    inset_polyhedron,
-    polyhedron_guard_band,
-    polyhedron_specific_guard_band,
-    polyhedron_vertices,
-)
-from uncertis.engineering.risk.regions.polytope_lot import (
-    PolytopeLotItem,
-    PolytopeLotRisks,
-    polytope_lot_risks,
-)
-from uncertis.engineering.risk.regions.polytope_lot_exchangeable import (
-    ExchangeablePolytopeLotRisks,
-    polytope_lot_risks_exchangeable,
-)
-from uncertis.engineering.risk.regions.polytope_lot_shared import (
-    SharedErrorPolytopeLotRisks,
-    polytope_lot_risks_shared_error,
-)
-from uncertis.engineering.risk.regions.retest_stopping import (
-    ReadingErrorLaw,
-    RegionRetestRisks,
-    SimulatedRegionRetest,
-    SimulatedStopping,
-    StoppingAtTrueValue,
-    StoppingOutcome,
-    laplace_reading_error,
-    normal_reading_error,
-    region_retest_risks,
-    simulate_region_retest,
-    simulate_stopping_rule,
-    stopping_operating_characteristic,
-    stopping_rule_risks,
-    student_t_reading_error,
-)
-from uncertis.engineering.risk.safety.event_tree import (
-    Branch,
-    EventSequence,
-    EventTree,
-    Heading,
-    Outcome,
-    binary_heading,
-)
-from uncertis.engineering.risk.safety.fault_tree import (
-    GATE_KINDS,
-    BasicEvent,
-    FaultTree,
-    Gate,
-    ImportanceMeasures,
-    and_gate,
-    k_of_n_gate,
-    or_gate,
-)
-from uncertis.engineering.risk.safety.fmeca import (
-    SEVERITY_CLASSES,
-    CriticalityMatrix,
-    FailureMode,
-    Fmeca,
-    ItemCriticality,
-    risk_priority_number,
-)
-from uncertis.engineering.risk.safety.fn_curves import (
-    FNCriterion,
-    FNCurve,
-    FNPoint,
-    fn_curve,
-    fn_curve_from_event_trees,
-)
-from uncertis.engineering.risk.safety.hazard_matrix import (
-    MIL_STD_882E_TABLE,
-    PROBABILITY_LEVELS,
-    RISK_LEVELS,
-    SEVERITY_CATEGORIES,
-    hazard_risk_level,
-    mil_std_882e_risk_matrix,
-    risk_assessment_code,
-)
-from uncertis.engineering.risk.safety.register import (
-    RANKING_KEYS,
-    DiscreteImpact,
-    ExposureDistribution,
-    ImpactLaw,
-    Risk,
-    RiskRegister,
-    WaterfallStep,
-    register_from_rows,
-)
-from uncertis.engineering.risk.sequential.bandits import BanditRun, bernoulli_bandit
-from uncertis.engineering.risk.sequential.best_arm import (
-    HalvingRound,
-    SequentialHalvingResult,
-    sequential_halving,
-)
-from uncertis.engineering.risk.sequential.contextual_bandits import (
-    LinearBanditRun,
-    LinearThompsonSampling,
-    LinUCB,
-    simulate_linear_bandit,
-)
-from uncertis.engineering.risk.sequential.markov_decision import (
-    FiniteHorizonSolution,
-    FiniteMDP,
-    MDPSolution,
-    action_values,
-    backward_induction,
-    bellman_residual,
-    greedy_policy,
-    policy_evaluation,
-    policy_iteration,
-    value_iteration,
-)
-from uncertis.engineering.risk.sequential.off_policy import (
-    LoggedBanditData,
-    OffPolicyEstimate,
-    direct_method,
-    doubly_robust,
-    inverse_propensity_score,
-    logged_bandit_data,
-    self_normalized_ips,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.engineering.risk.conformity.nonnormal import (
+        AllConformance,
+        GaussianItems,
+        LookaheadDecision,
+        MeasurementErrorLaw,
+        NonNormalSpecificRisks,
+        SequentialConformityPlan,
+        SimulatedProbability,
+        VectorDecision,
+        VectorRetestChoice,
+        VectorRetestValue,
+        VectorSpec,
+        all_conform_probability,
+        equicorrelated_all_conform_probability,
+        global_risks_nonnormal,
+        items_common_correlation,
+        items_posterior,
+        lookahead_decision,
+        normal_error,
+        scale_mixture_error,
+        sequential_conformity_plan,
+        simulate_all_conform_probability,
+        specific_risks_nonnormal,
+        student_t_error,
+        uniform_error,
+        vector_best_retest,
+        vector_decision,
+        vector_retest_gain,
+        vector_retest_value,
+    )
+    from uncertis.engineering.risk.conformity.retest import (
+        RetestCosts,
+        RetestProblem,
+        RetestRegion,
+        RetestValue,
+        retest_costs,
+        retest_region,
+        retest_value,
+    )
+    from uncertis.engineering.risk.conformity.scalar import (
+        ConformityDecision,
+        ConformityResult,
+        NormalValueOfInformation,
+        PriorConformityRisks,
+        PriorSpecificRisks,
+        acceptance_limit_for_producer_risk,
+        conformance_probability,
+        decide_conformity,
+        effective_noise_variance,
+        global_conformity_risks,
+        global_conformity_risks_relative_noise,
+        normal_value_of_information,
+        specific_conformity_risks_relative_noise,
+    )
+    from uncertis.engineering.risk.conformity.stopping import (
+        DiscreteConformityProblem,
+        DiscreteStoppingPlan,
+        NormalInverseGamma,
+        SimulatedCost,
+        SkewNormalError,
+        UnknownVarianceStopping,
+        concentrated_prior,
+        evaluate_discrete_policy,
+        global_risks_skew_normal,
+        optimal_stopping_discrete,
+        simulate_discrete_policy,
+        simulate_unknown_variance_policy,
+        specific_risks_skew_normal,
+        unknown_variance_stopping,
+    )
+    from uncertis.engineering.risk.conformity.two_sided import (
+        InspectionOutcomes,
+        PairConformance,
+        PairGlobalRisks,
+        PairModel,
+        PairPosterior,
+        PriorDensityRisks,
+        TwoSidedDecision,
+        TwoSidedRetestValue,
+        TwoSidedSpec,
+        acceptance_upper_for_consumer_risk,
+        capability_conformance_probability,
+        central_fraction_for_conformance,
+        global_risks_for_prior_density,
+        inspection_outcomes,
+        measurement_capability_index,
+        pair_conformance_probabilities,
+        pair_global_risks,
+        pair_posterior,
+        two_sided_decision,
+        two_sided_retest_gain,
+        two_sided_retest_value,
+    )
+    from uncertis.engineering.risk.decision.analysis import (
+        DecisionProblem,
+        PreposteriorAnalysis,
+        RiskMatrix,
+    )
+    from uncertis.engineering.risk.decision.multi_parameter import (
+        ConformityRetestValue,
+        RegressionValue,
+        conformity_decision_problem,
+        conformity_retest_value,
+        linear_gaussian_evsi,
+        linear_gaussian_partial_evpi,
+        multi_parameter_partial_evpi,
+        regression_evsi,
+    )
+    from uncertis.engineering.risk.decision.partial_evpi import (
+        ActionRegion,
+        NestedEvsi,
+        NestedEvsiBiasRow,
+        NestedEvsiExpectation,
+        RegressionEvpi,
+        ThreeActionDecision,
+        ThreeActionRegions,
+        ThreeActionSpec,
+        nested_evsi_bias_study,
+        nested_evsi_expectation,
+        nested_monte_carlo_evsi,
+        regression_partial_evpi,
+        three_action_decision,
+        three_action_regions,
+    )
+    from uncertis.engineering.risk.decision.value_of_information import (
+        SampleSizeRow,
+        SampleSizeSearch,
+        ValueOfInformation,
+        beta_binomial_optimal_sample_size,
+        beta_binomial_pmf,
+        beta_binomial_value_of_information,
+        lognormal_optimal_sample_size,
+        lognormal_value_of_information,
+        normal_prior_value_of_information,
+        optimal_sample_size,
+    )
+    from uncertis.engineering.risk.hazard.extremes import (
+        GPD_FAMILY,
+        DeclusteredExceedances,
+        ExceedanceRate,
+        GEVFit,
+        GPDFit,
+        MeanResidualLifePoint,
+        PeaksOverThresholdFit,
+        ReturnLevel,
+        ThresholdStabilityPoint,
+        block_maxima,
+        decluster_runs,
+        exceedance_rate,
+        fit_gev,
+        fit_gpd,
+        fit_pot,
+        gev_return_level,
+        gev_return_level_gradient,
+        mean_residual_life,
+        pot_return_level,
+        sample_l_moments,
+        threshold_excesses,
+        threshold_stability,
+    )
+    from uncertis.engineering.risk.hazard.fragility import (
+        FragilityFit,
+        HazardConvolution,
+        LognormalFragility,
+        annual_failure_frequency,
+        fit_lognormal_fragility,
+        power_law_failure_frequency,
+    )
+    from uncertis.engineering.risk.lot.common_error import (
+        CommonErrorLotRisks,
+        lot_risks_common_error,
+    )
+    from uncertis.engineering.risk.lot.correlated import (
+        BoxProbability,
+        LotGlobalRisks,
+        LotModel,
+        lot_global_risks,
+        normal_box_probability,
+    )
+    from uncertis.engineering.risk.lot.nonnormal import (
+        NonNormalLotRisks,
+        lot_risks_nonnormal,
+    )
+    from uncertis.engineering.risk.lot.report import (
+        RequirementReport,
+        requirement_report,
+    )
+    from uncertis.engineering.risk.lot.sequential import (
+        LotInspectionModel,
+        LotStoppingOutcome,
+        LotStoppingPlan,
+        LotStoppingTable,
+        lot_conformance_probability,
+        lot_stopping_analysis,
+        lot_stopping_operating_characteristic,
+        lot_stopping_table,
+    )
+    from uncertis.engineering.risk.measures.consequences import (
+        LOSS_KINDS,
+        LossFunction,
+        RiskAssessment,
+        assess_risk,
+        custom_loss,
+        linear_loss,
+        piecewise_linear_loss,
+        step_loss,
+    )
+    from uncertis.engineering.risk.measures.cvar_optimization import (
+        VARIANCE_CONVENTIONS,
+        CVaRRepresentation,
+        MeanVarianceObjective,
+        SmoothedCVaR,
+        combine_scenario_gradients,
+        cvar_representation,
+        cvar_ru_derivative_interval,
+        cvar_ru_objective,
+        mean_variance_objective,
+        smoothed_cvar,
+        smoothed_cvar_objective,
+    )
+    from uncertis.engineering.risk.measures.dro import (
+        TV_CONVENTIONS,
+        ZERO_WEIGHT_POLICIES,
+        KLWorstCase,
+        SimplexProjection,
+        TotalVariationWorstCase,
+        kl_dual_objective,
+        project_onto_simplex,
+        worst_case_expectation_kl,
+        worst_case_expectation_tv,
+    )
+    from uncertis.engineering.risk.measures.loss_measures import (
+        MEASURES,
+        BootstrapInterval,
+        bootstrap_risk_interval,
+        conditional_value_at_risk,
+        exceedance_probability,
+        expected_loss,
+        expected_shortfall,
+        lognormal_conditional_value_at_risk,
+        lognormal_value_at_risk,
+        loss_exceedance_curve,
+        normal_conditional_value_at_risk,
+        normal_value_at_risk,
+        poisson_exceedance_probability,
+        return_period,
+        value_at_risk,
+    )
+    from uncertis.engineering.risk.measures.wasserstein_dro import (
+        LIPSCHITZ_NORMS,
+        MAX_WASSERSTEIN_ORDER,
+        WASSERSTEIN_METRICS,
+        LipschitzWorstCase,
+        WassersteinWorstCase,
+        ground_distance_matrix,
+        wasserstein_dual_bound,
+        worst_case_expectation_wasserstein,
+        worst_case_expectation_wasserstein_lipschitz,
+        worst_case_expectation_wasserstein_points,
+    )
+    from uncertis.engineering.risk.regions.bivariate import (
+        ConvexPolygon,
+        Ellipse,
+        GuardBandedRegion,
+        RegionGlobalRisks,
+        RegionSpecificRisk,
+        guard_banded_region,
+        region_global_risks,
+        region_probability,
+        region_specific_risk,
+    )
+    from uncertis.engineering.risk.regions.ellipsoid import (
+        Ellipsoid,
+        EllipsoidProbability,
+        EllipsoidSpecificRisk,
+        ellipsoid_probability,
+        ellipsoid_specific_risk,
+    )
+    from uncertis.engineering.risk.regions.ellipsoid_global import (
+        EllipsoidGlobalRisks,
+        EllipsoidGuardBand,
+        ellipsoid_global_risks,
+        ellipsoid_guard_band,
+        scale_ellipsoid,
+    )
+    from uncertis.engineering.risk.regions.ellipsoid_lot import (
+        EllipsoidLotGuardBand,
+        EllipsoidLotRisks,
+        LotEllipsoidItem,
+        ellipsoid_lot_guard_band,
+        ellipsoid_lot_risks,
+    )
+    from uncertis.engineering.risk.regions.polyhedron import (
+        Polyhedron,
+        PolyhedronGlobalRisks,
+        PolyhedronProbability,
+        PolyhedronSpecificRisk,
+        polyhedron_global_risks,
+        polyhedron_probability,
+        polyhedron_specific_risk,
+    )
+    from uncertis.engineering.risk.regions.polyhedron_guard import (
+        PolyhedronGuardBand,
+        PolyhedronSpecificGuardBand,
+        inset_polyhedron,
+        polyhedron_guard_band,
+        polyhedron_specific_guard_band,
+        polyhedron_vertices,
+    )
+    from uncertis.engineering.risk.regions.polytope_lot import (
+        PolytopeLotItem,
+        PolytopeLotRisks,
+        polytope_lot_risks,
+    )
+    from uncertis.engineering.risk.regions.polytope_lot_exchangeable import (
+        ExchangeablePolytopeLotRisks,
+        polytope_lot_risks_exchangeable,
+    )
+    from uncertis.engineering.risk.regions.polytope_lot_shared import (
+        SharedErrorPolytopeLotRisks,
+        polytope_lot_risks_shared_error,
+    )
+    from uncertis.engineering.risk.regions.retest_stopping import (
+        ReadingErrorLaw,
+        RegionRetestRisks,
+        SimulatedRegionRetest,
+        SimulatedStopping,
+        StoppingAtTrueValue,
+        StoppingOutcome,
+        laplace_reading_error,
+        normal_reading_error,
+        region_retest_risks,
+        simulate_region_retest,
+        simulate_stopping_rule,
+        stopping_operating_characteristic,
+        stopping_rule_risks,
+        student_t_reading_error,
+    )
+    from uncertis.engineering.risk.safety.event_tree import (
+        Branch,
+        EventSequence,
+        EventTree,
+        Heading,
+        Outcome,
+        binary_heading,
+    )
+    from uncertis.engineering.risk.safety.fault_tree import (
+        GATE_KINDS,
+        BasicEvent,
+        FaultTree,
+        Gate,
+        ImportanceMeasures,
+        and_gate,
+        k_of_n_gate,
+        or_gate,
+    )
+    from uncertis.engineering.risk.safety.fmeca import (
+        SEVERITY_CLASSES,
+        CriticalityMatrix,
+        FailureMode,
+        Fmeca,
+        ItemCriticality,
+        risk_priority_number,
+    )
+    from uncertis.engineering.risk.safety.fn_curves import (
+        FNCriterion,
+        FNCurve,
+        FNPoint,
+        fn_curve,
+        fn_curve_from_event_trees,
+    )
+    from uncertis.engineering.risk.safety.hazard_matrix import (
+        MIL_STD_882E_TABLE,
+        PROBABILITY_LEVELS,
+        RISK_LEVELS,
+        SEVERITY_CATEGORIES,
+        hazard_risk_level,
+        mil_std_882e_risk_matrix,
+        risk_assessment_code,
+    )
+    from uncertis.engineering.risk.safety.register import (
+        RANKING_KEYS,
+        DiscreteImpact,
+        ExposureDistribution,
+        ImpactLaw,
+        Risk,
+        RiskRegister,
+        WaterfallStep,
+        register_from_rows,
+    )
+    from uncertis.engineering.risk.sequential.bandits import BanditRun, bernoulli_bandit
+    from uncertis.engineering.risk.sequential.best_arm import (
+        HalvingRound,
+        SequentialHalvingResult,
+        sequential_halving,
+    )
+    from uncertis.engineering.risk.sequential.contextual_bandits import (
+        LinearBanditRun,
+        LinearThompsonSampling,
+        LinUCB,
+        simulate_linear_bandit,
+    )
+    from uncertis.engineering.risk.sequential.markov_decision import (
+        FiniteHorizonSolution,
+        FiniteMDP,
+        MDPSolution,
+        action_values,
+        backward_induction,
+        bellman_residual,
+        greedy_policy,
+        policy_evaluation,
+        policy_iteration,
+        value_iteration,
+    )
+    from uncertis.engineering.risk.sequential.off_policy import (
+        LoggedBanditData,
+        OffPolicyEstimate,
+        direct_method,
+        doubly_robust,
+        inverse_propensity_score,
+        logged_bandit_data,
+        self_normalized_ips,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "LotInspectionModel",

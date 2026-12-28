@@ -74,57 +74,64 @@ References:
 
 """
 
-from uncertis.stats.distributions._base import (
-    ContinuousDistribution,
-    DiscreteDistribution,
-)
-from uncertis.stats.distributions.bounded.beta import Beta
-from uncertis.stats.distributions.bounded.pert import PERT
-from uncertis.stats.distributions.bounded.triangular import Triangular
-from uncertis.stats.distributions.bounded.truncated_normal import TruncatedNormal
-from uncertis.stats.distributions.bounded.uniform import Uniform
-from uncertis.stats.distributions.derived.affine import Affine
-from uncertis.stats.distributions.derived.empirical import Empirical
-from uncertis.stats.distributions.derived.maximum_entropy import (
-    MaximumEntropy,
-    MaximumEntropyDiagnostics,
-    maximum_entropy,
-)
-from uncertis.stats.distributions.derived.mixture import Mixture
-from uncertis.stats.distributions.derived.truncated import Truncated
-from uncertis.stats.distributions.discrete.bernoulli import Bernoulli
-from uncertis.stats.distributions.discrete.binomial import Binomial
-from uncertis.stats.distributions.discrete.categorical import Categorical
-from uncertis.stats.distributions.discrete.discrete_uniform import DiscreteUniform
-from uncertis.stats.distributions.discrete.geometric import Geometric
-from uncertis.stats.distributions.discrete.hypergeometric import Hypergeometric
-from uncertis.stats.distributions.discrete.negative_binomial import NegativeBinomial
-from uncertis.stats.distributions.discrete.poisson import Poisson
-from uncertis.stats.distributions.extreme.gev import GeneralizedExtremeValue
-from uncertis.stats.distributions.extreme.gpd import GeneralizedPareto
-from uncertis.stats.distributions.extreme.gumbel import Gumbel
-from uncertis.stats.distributions.location_scale._checked_tail import (
-    CheckedTail,
-    normal_upper_tail_checked,
-)
-from uncertis.stats.distributions.location_scale.cauchy import Cauchy
-from uncertis.stats.distributions.location_scale.laplace import Laplace
-from uncertis.stats.distributions.location_scale.logistic import Logistic
-from uncertis.stats.distributions.location_scale.normal import Normal
-from uncertis.stats.distributions.location_scale.student_t import StudentT
-from uncertis.stats.distributions.positive.chi_square import ChiSquare
-from uncertis.stats.distributions.positive.exponential import Exponential
-from uncertis.stats.distributions.positive.fisher_f import FisherF
-from uncertis.stats.distributions.positive.gamma import Gamma
-from uncertis.stats.distributions.positive.lognormal import LogNormal
-from uncertis.stats.distributions.positive.pareto import Pareto
-from uncertis.stats.distributions.positive.rayleigh import Rayleigh
-from uncertis.stats.distributions.positive.weibull import Weibull
-from uncertis.stats.distributions.support import (
-    FiniteSupport,
-    IntegerSupport,
-    RealSupport,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.distributions._base import (
+        ContinuousDistribution,
+        DiscreteDistribution,
+    )
+    from uncertis.stats.distributions.bounded.beta import Beta
+    from uncertis.stats.distributions.bounded.pert import PERT
+    from uncertis.stats.distributions.bounded.triangular import Triangular
+    from uncertis.stats.distributions.bounded.truncated_normal import TruncatedNormal
+    from uncertis.stats.distributions.bounded.uniform import Uniform
+    from uncertis.stats.distributions.derived.affine import Affine
+    from uncertis.stats.distributions.derived.empirical import Empirical
+    from uncertis.stats.distributions.derived.maximum_entropy import (
+        MaximumEntropy,
+        MaximumEntropyDiagnostics,
+        maximum_entropy,
+    )
+    from uncertis.stats.distributions.derived.mixture import Mixture
+    from uncertis.stats.distributions.derived.truncated import Truncated
+    from uncertis.stats.distributions.discrete.bernoulli import Bernoulli
+    from uncertis.stats.distributions.discrete.binomial import Binomial
+    from uncertis.stats.distributions.discrete.categorical import Categorical
+    from uncertis.stats.distributions.discrete.discrete_uniform import DiscreteUniform
+    from uncertis.stats.distributions.discrete.geometric import Geometric
+    from uncertis.stats.distributions.discrete.hypergeometric import Hypergeometric
+    from uncertis.stats.distributions.discrete.negative_binomial import NegativeBinomial
+    from uncertis.stats.distributions.discrete.poisson import Poisson
+    from uncertis.stats.distributions.extreme.gev import GeneralizedExtremeValue
+    from uncertis.stats.distributions.extreme.gpd import GeneralizedPareto
+    from uncertis.stats.distributions.extreme.gumbel import Gumbel
+    from uncertis.stats.distributions.location_scale._checked_tail import (
+        CheckedTail,
+        normal_upper_tail_checked,
+    )
+    from uncertis.stats.distributions.location_scale.cauchy import Cauchy
+    from uncertis.stats.distributions.location_scale.laplace import Laplace
+    from uncertis.stats.distributions.location_scale.logistic import Logistic
+    from uncertis.stats.distributions.location_scale.normal import Normal
+    from uncertis.stats.distributions.location_scale.student_t import StudentT
+    from uncertis.stats.distributions.positive.chi_square import ChiSquare
+    from uncertis.stats.distributions.positive.exponential import Exponential
+    from uncertis.stats.distributions.positive.fisher_f import FisherF
+    from uncertis.stats.distributions.positive.gamma import Gamma
+    from uncertis.stats.distributions.positive.lognormal import LogNormal
+    from uncertis.stats.distributions.positive.pareto import Pareto
+    from uncertis.stats.distributions.positive.rayleigh import Rayleigh
+    from uncertis.stats.distributions.positive.weibull import Weibull
+    from uncertis.stats.distributions.support import (
+        FiniteSupport,
+        IntegerSupport,
+        RealSupport,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "Affine",

@@ -64,117 +64,124 @@ References:
 
 """
 
-from uncertis.workflow.campaign import (
-    SCHEMA_VERSION,
-    TRANSITIONS,
-    CampaignBudget,
-    CampaignBudgetError,
-    CampaignError,
-    CampaignEvent,
-    CampaignInputError,
-    CampaignIntegrityError,
-    CampaignLedger,
-    CampaignState,
-    CampaignTransitionError,
-    ExperimentCampaign,
-    ModelReference,
-    ModelRegistry,
-    Observation,
-    QCPolicy,
-)
-from uncertis.workflow.campaign_data import (
-    CAMPAIGN_DATA_REPORT_SCHEMA,
-    DataClaimError,
-    ManifestIngestError,
-    campaign_data_report,
-    campaign_data_report_json,
-    campaign_data_report_markdown,
-)
-from uncertis.workflow.chain_holdout import (
-    ChainHoldout,
-    NoiseParameterCoverage,
-    chain_holdout,
-    noise_parameter_coverage,
-)
-from uncertis.workflow.chain_inverse import (
-    ChainForwardModel,
-    ChainInverseProblem,
-    chain_inverse_problem,
-    chain_noise_covariance,
-)
-from uncertis.workflow.chain_inverse_inputs import (
-    ChainInputInverse,
-    InputMonteCarlo,
-    InputPropagation,
-    InputReplicationStudy,
-    UncertainInput,
-    chain_input_inverse,
-    input_noise_covariance,
-    input_sensitivities,
-)
-from uncertis.workflow.chaining import (
-    POSTERIOR_METHODS,
-    EmpiricalMarginal,
-    input_law_hash,
-    posterior_joint_input,
-)
-from uncertis.workflow.inverse_study import (
-    InverseStageRecord,
-    InverseStudy,
-    ReportTable,
-    ResolutionResult,
-    SampleSummary,
-    SpectrumResult,
-    StudyComparison,
-)
-from uncertis.workflow.laboratory_runs import (
-    LABORATORIES,
-    LaboratorySpec,
-    LaboratoryWorkflow,
-)
-from uncertis.workflow.likelihood_adapter import (
-    CoverageStudy,
-    LikelihoodAdapter,
-    NoiseInferenceProblem,
-    NoiseMapEstimate,
-    coverage_study,
-)
-from uncertis.workflow.measurement_report import (
-    CalibrationReport,
-    calibration_report,
-    round_to_uncertainty,
-)
-from uncertis.workflow.mission import (
-    MissionAssessment,
-    MissionAssessmentResult,
-    MissionCost,
-    MissionReliability,
-    MissionUncertainty,
-    render_mission_report,
-)
-from uncertis.workflow.source_inverse import (
-    SourceForwardModel,
-    SourceInverseProblem,
-    SourceInverseRun,
-    source_inverse_problem,
-)
-from uncertis.workflow.studies import (
-    ExperimentalDesign,
-    ExperimentalStudy,
-    MeasurementStudy,
-)
-from uncertis.workflow.study import (
-    STAGE_STATUSES,
-    DesignPointAnalysis,
-    DesignRecommendation,
-    DiscrepancyAnalysis,
-    DiscrepancyStudyPrediction,
-    InformationSensitivity,
-    StageRecord,
-    TailAnalysis,
-    TargetedPropagation,
-    UQStudy,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.workflow.campaign import (
+        SCHEMA_VERSION,
+        TRANSITIONS,
+        CampaignBudget,
+        CampaignBudgetError,
+        CampaignError,
+        CampaignEvent,
+        CampaignInputError,
+        CampaignIntegrityError,
+        CampaignLedger,
+        CampaignState,
+        CampaignTransitionError,
+        ExperimentCampaign,
+        ModelReference,
+        ModelRegistry,
+        Observation,
+        QCPolicy,
+    )
+    from uncertis.workflow.campaign_data import (
+        CAMPAIGN_DATA_REPORT_SCHEMA,
+        DataClaimError,
+        ManifestIngestError,
+        campaign_data_report,
+        campaign_data_report_json,
+        campaign_data_report_markdown,
+    )
+    from uncertis.workflow.chain_holdout import (
+        ChainHoldout,
+        NoiseParameterCoverage,
+        chain_holdout,
+        noise_parameter_coverage,
+    )
+    from uncertis.workflow.chain_inverse import (
+        ChainForwardModel,
+        ChainInverseProblem,
+        chain_inverse_problem,
+        chain_noise_covariance,
+    )
+    from uncertis.workflow.chain_inverse_inputs import (
+        ChainInputInverse,
+        InputMonteCarlo,
+        InputPropagation,
+        InputReplicationStudy,
+        UncertainInput,
+        chain_input_inverse,
+        input_noise_covariance,
+        input_sensitivities,
+    )
+    from uncertis.workflow.chaining import (
+        POSTERIOR_METHODS,
+        EmpiricalMarginal,
+        input_law_hash,
+        posterior_joint_input,
+    )
+    from uncertis.workflow.inverse_study import (
+        InverseStageRecord,
+        InverseStudy,
+        ReportTable,
+        ResolutionResult,
+        SampleSummary,
+        SpectrumResult,
+        StudyComparison,
+    )
+    from uncertis.workflow.laboratory_runs import (
+        LABORATORIES,
+        LaboratorySpec,
+        LaboratoryWorkflow,
+    )
+    from uncertis.workflow.likelihood_adapter import (
+        CoverageStudy,
+        LikelihoodAdapter,
+        NoiseInferenceProblem,
+        NoiseMapEstimate,
+        coverage_study,
+    )
+    from uncertis.workflow.measurement_report import (
+        CalibrationReport,
+        calibration_report,
+        round_to_uncertainty,
+    )
+    from uncertis.workflow.mission import (
+        MissionAssessment,
+        MissionAssessmentResult,
+        MissionCost,
+        MissionReliability,
+        MissionUncertainty,
+        render_mission_report,
+    )
+    from uncertis.workflow.source_inverse import (
+        SourceForwardModel,
+        SourceInverseProblem,
+        SourceInverseRun,
+        source_inverse_problem,
+    )
+    from uncertis.workflow.studies import (
+        ExperimentalDesign,
+        ExperimentalStudy,
+        MeasurementStudy,
+    )
+    from uncertis.workflow.study import (
+        STAGE_STATUSES,
+        DesignPointAnalysis,
+        DesignRecommendation,
+        DiscrepancyAnalysis,
+        DiscrepancyStudyPrediction,
+        InformationSensitivity,
+        StageRecord,
+        TailAnalysis,
+        TargetedPropagation,
+        UQStudy,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "CAMPAIGN_DATA_REPORT_SCHEMA",

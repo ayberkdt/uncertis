@@ -94,93 +94,100 @@ References:
 
 """
 
-from uncertis.stats.descriptive.accumulator_state import AccumulatorStateError
-from uncertis.stats.descriptive.bandwidth_selection import (
-    BandwidthSelection,
-    kde_bcv,
-    kde_loo_log_likelihood,
-    kde_ucv,
-    oversmoothed_bandwidth,
-    select_kde_bandwidth,
-)
-from uncertis.stats.descriptive.datasets import (
-    BORTKIEWICZ_HORSE_KICKS,
-    DATASETS,
-    LIEBLEIN_ZELEN_BALL_BEARINGS,
-    NEWCOMB_PASSAGE_TIMES,
-    RUTHERFORD_GEIGER_SCINTILLATIONS,
-    STUDENT_SLEEP,
-    DataColumn,
-    DataSet,
-    dataset_by_key,
-)
-from uncertis.stats.descriptive.density import (
-    KernelDensity,
-    gaussian_kde,
-    kde_bandwidth,
-)
-from uncertis.stats.descriptive.dependence import (
-    ChatterjeeResult,
-    DistanceCorrelationResult,
-    chatterjee_correlation,
-    distance_correlation,
-    distance_correlation_bivariate_normal,
-)
-from uncertis.stats.descriptive.descriptive import (
-    covariance,
-    empirical_cdf,
-    mean,
-    pearson_correlation,
-    standard_deviation,
-    variance,
-    z_scores,
-)
-from uncertis.stats.descriptive.exact_moments import ExactMoments
-from uncertis.stats.descriptive.log_weights import LogWeightAccumulator
-from uncertis.stats.descriptive.modality import ModeCount, count_modes
-from uncertis.stats.descriptive.model_calls import ModelCallCounter
-from uncertis.stats.descriptive.multivariate_density import (
-    MultivariateKernelDensity,
-    gaussian_kde_multivariate,
-    multivariate_kde_factor,
-    multivariate_kde_loo_log_likelihood,
-)
-from uncertis.stats.descriptive.order import (
-    excess_kurtosis,
-    interquartile_range,
-    median,
-    median_absolute_deviation,
-    quantile,
-    quantiles,
-    ranks,
-    skewness,
-    spearman_correlation,
-    trimmed_mean,
-)
-from uncertis.stats.descriptive.robust_mean import (
-    CatoniMeanResult,
-    MedianOfMeansResult,
-    catoni_influence,
-    catoni_mean,
-    catoni_scale,
-    median_of_means,
-    median_of_means_block_count,
-)
-from uncertis.stats.descriptive.shrinkage import (
-    LedoitWolfResult,
-    ledoit_wolf_covariance,
-)
-from uncertis.stats.descriptive.streaming import (
-    ExceedanceCounter,
-    NonFiniteCounts,
-    P2Quantile,
-    ReservoirSampler,
-    RunningCovariance,
-    RunningMoments,
-    StreamingRunResult,
-    WeightedRunningMoments,
-    run_until,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.descriptive.accumulator_state import AccumulatorStateError
+    from uncertis.stats.descriptive.bandwidth_selection import (
+        BandwidthSelection,
+        kde_bcv,
+        kde_loo_log_likelihood,
+        kde_ucv,
+        oversmoothed_bandwidth,
+        select_kde_bandwidth,
+    )
+    from uncertis.stats.descriptive.datasets import (
+        BORTKIEWICZ_HORSE_KICKS,
+        DATASETS,
+        LIEBLEIN_ZELEN_BALL_BEARINGS,
+        NEWCOMB_PASSAGE_TIMES,
+        RUTHERFORD_GEIGER_SCINTILLATIONS,
+        STUDENT_SLEEP,
+        DataColumn,
+        DataSet,
+        dataset_by_key,
+    )
+    from uncertis.stats.descriptive.density import (
+        KernelDensity,
+        gaussian_kde,
+        kde_bandwidth,
+    )
+    from uncertis.stats.descriptive.dependence import (
+        ChatterjeeResult,
+        DistanceCorrelationResult,
+        chatterjee_correlation,
+        distance_correlation,
+        distance_correlation_bivariate_normal,
+    )
+    from uncertis.stats.descriptive.descriptive import (
+        covariance,
+        empirical_cdf,
+        mean,
+        pearson_correlation,
+        standard_deviation,
+        variance,
+        z_scores,
+    )
+    from uncertis.stats.descriptive.exact_moments import ExactMoments
+    from uncertis.stats.descriptive.log_weights import LogWeightAccumulator
+    from uncertis.stats.descriptive.modality import ModeCount, count_modes
+    from uncertis.stats.descriptive.model_calls import ModelCallCounter
+    from uncertis.stats.descriptive.multivariate_density import (
+        MultivariateKernelDensity,
+        gaussian_kde_multivariate,
+        multivariate_kde_factor,
+        multivariate_kde_loo_log_likelihood,
+    )
+    from uncertis.stats.descriptive.order import (
+        excess_kurtosis,
+        interquartile_range,
+        median,
+        median_absolute_deviation,
+        quantile,
+        quantiles,
+        ranks,
+        skewness,
+        spearman_correlation,
+        trimmed_mean,
+    )
+    from uncertis.stats.descriptive.robust_mean import (
+        CatoniMeanResult,
+        MedianOfMeansResult,
+        catoni_influence,
+        catoni_mean,
+        catoni_scale,
+        median_of_means,
+        median_of_means_block_count,
+    )
+    from uncertis.stats.descriptive.shrinkage import (
+        LedoitWolfResult,
+        ledoit_wolf_covariance,
+    )
+    from uncertis.stats.descriptive.streaming import (
+        ExceedanceCounter,
+        NonFiniteCounts,
+        P2Quantile,
+        ReservoirSampler,
+        RunningCovariance,
+        RunningMoments,
+        StreamingRunResult,
+        WeightedRunningMoments,
+        run_until,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ModeCount",

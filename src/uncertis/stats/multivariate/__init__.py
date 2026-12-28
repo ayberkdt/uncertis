@@ -71,50 +71,60 @@ References:
 
 """
 
-from uncertis.numerics.linalg import Matrix, Vector
-from uncertis.stats.multivariate.ball_probability import (
-    BallProbability,
-    MaximumBallProbability,
-    gaussian_ball_probability,
-    gaussian_disc_probability,
-    isotropic_gaussian_ball_probability,
-    maximum_disc_probability,
-    noncentral_chi_square_cdf,
-    small_disc_probability,
-)
-from uncertis.stats.multivariate.batch_normal import BatchLogDensity, batch_log_pdf
-from uncertis.stats.multivariate.conjugate import (
-    DirichletPosterior,
-    NormalInverseWishart,
-    NormalInverseWishartPosterior,
-    dirichlet_posterior,
-    normal_inverse_wishart_posterior,
-)
-from uncertis.stats.multivariate.dirichlet import Dirichlet
-from uncertis.stats.multivariate.lkj import (
-    LKJCholesky,
-    LKJCorrelation,
-    lkj_log_normalizer,
-)
-from uncertis.stats.multivariate.multinomial import DirichletMultinomial, Multinomial
-from uncertis.stats.multivariate.normal import MultivariateNormal
-from uncertis.stats.multivariate.student_t import MultivariateStudentT
-from uncertis.stats.multivariate.tracy_widom import (
-    LargestEigenvalueTest,
-    TracyWidom,
-    largest_eigenvalue_test,
-)
-from uncertis.stats.multivariate.transforms import (
-    DeltaMethodResult,
-    TransformedDensity,
-    delta_method,
-    transformed_density,
-)
-from uncertis.stats.multivariate.wishart import (
-    InverseWishart,
-    Wishart,
-    multivariate_log_gamma,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.linalg import Matrix, Vector
+    from uncertis.stats.multivariate.ball_probability import (
+        BallProbability,
+        MaximumBallProbability,
+        gaussian_ball_probability,
+        gaussian_disc_probability,
+        isotropic_gaussian_ball_probability,
+        maximum_disc_probability,
+        noncentral_chi_square_cdf,
+        small_disc_probability,
+    )
+    from uncertis.stats.multivariate.batch_normal import BatchLogDensity, batch_log_pdf
+    from uncertis.stats.multivariate.conjugate import (
+        DirichletPosterior,
+        NormalInverseWishart,
+        NormalInverseWishartPosterior,
+        dirichlet_posterior,
+        normal_inverse_wishart_posterior,
+    )
+    from uncertis.stats.multivariate.dirichlet import Dirichlet
+    from uncertis.stats.multivariate.lkj import (
+        LKJCholesky,
+        LKJCorrelation,
+        lkj_log_normalizer,
+    )
+    from uncertis.stats.multivariate.multinomial import (
+        DirichletMultinomial,
+        Multinomial,
+    )
+    from uncertis.stats.multivariate.normal import MultivariateNormal
+    from uncertis.stats.multivariate.student_t import MultivariateStudentT
+    from uncertis.stats.multivariate.tracy_widom import (
+        LargestEigenvalueTest,
+        TracyWidom,
+        largest_eigenvalue_test,
+    )
+    from uncertis.stats.multivariate.transforms import (
+        DeltaMethodResult,
+        TransformedDensity,
+        delta_method,
+        transformed_density,
+    )
+    from uncertis.stats.multivariate.wishart import (
+        InverseWishart,
+        Wishart,
+        multivariate_log_gamma,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "BallProbability",

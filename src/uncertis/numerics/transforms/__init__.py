@@ -90,49 +90,56 @@ References:
 
 from __future__ import annotations
 
-from uncertis.numerics.transforms.circulant import (
-    CirculantCovariance,
-    CirculantOperator,
-)
-from uncertis.numerics.transforms.convolution import (
-    CIRCULAR_METHODS,
-    CONVOLUTION_METHODS,
-    CONVOLUTION_MODES,
-    ConvolutionPlan,
-    circular_convolve,
-    circular_method,
-    convolve,
-    plan_convolution,
-)
-from uncertis.numerics.transforms.correlation import (
-    CORRELATION_METHODS,
-    CORRELATION_NORMALIZATIONS,
-    autocorrelation,
-    autocovariance,
-    correlation_lags,
-    correlation_method,
-    cross_correlation,
-    cross_covariance,
-)
-from uncertis.numerics.transforms.fourier import fft, ifft, irfft, rfft
-from uncertis.numerics.transforms.planning import (
-    ACCURACIES,
-    BACKENDS,
-    METHODS,
-    NORMS,
-    PlanCacheInfo,
-    RealTransformPlan,
-    TransformPlan,
-    clear_plan_cache,
-    plan_cache_info,
-    plan_fft,
-    plan_rfft,
-)
-from uncertis.numerics.transforms.toeplitz import (
-    ToeplitzOperator,
-    chan_circulant,
-    strang_circulant,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.transforms.circulant import (
+        CirculantCovariance,
+        CirculantOperator,
+    )
+    from uncertis.numerics.transforms.convolution import (
+        CIRCULAR_METHODS,
+        CONVOLUTION_METHODS,
+        CONVOLUTION_MODES,
+        ConvolutionPlan,
+        circular_convolve,
+        circular_method,
+        convolve,
+        plan_convolution,
+    )
+    from uncertis.numerics.transforms.correlation import (
+        CORRELATION_METHODS,
+        CORRELATION_NORMALIZATIONS,
+        autocorrelation,
+        autocovariance,
+        correlation_lags,
+        correlation_method,
+        cross_correlation,
+        cross_covariance,
+    )
+    from uncertis.numerics.transforms.fourier import fft, ifft, irfft, rfft
+    from uncertis.numerics.transforms.planning import (
+        ACCURACIES,
+        BACKENDS,
+        METHODS,
+        NORMS,
+        PlanCacheInfo,
+        RealTransformPlan,
+        TransformPlan,
+        clear_plan_cache,
+        plan_cache_info,
+        plan_fft,
+        plan_rfft,
+    )
+    from uncertis.numerics.transforms.toeplitz import (
+        ToeplitzOperator,
+        chan_circulant,
+        strang_circulant,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ACCURACIES",

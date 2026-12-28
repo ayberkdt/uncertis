@@ -36,37 +36,44 @@ References:
 
 """
 
-from uncertis.dynamics.symmetry.brackets import (
-    PoissonBracket,
-    canonical_bracket,
-    conserved_algebra,
-    lie_poisson_bracket,
-    poisson_bracket,
-)
-from uncertis.dynamics.symmetry.conserved import (
-    ConservedQuantities,
-    ConservedQuantity,
-    conserved_quantities,
-)
-from uncertis.dynamics.symmetry.fields import (
-    SignSymmetry,
-    SymmetryAlgebra,
-    sign_symmetries,
-    symmetries,
-)
-from uncertis.dynamics.symmetry.observables import (
-    ClosedObservables,
-    Eigenfunction,
-    ExactValue,
-    closed_observables,
-    independent_start,
-    normal_start,
-)
-from uncertis.dynamics.symmetry.systems import (
-    Definition,
-    PolynomialSystem,
-    polynomial_system,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.symmetry.brackets import (
+        PoissonBracket,
+        canonical_bracket,
+        conserved_algebra,
+        lie_poisson_bracket,
+        poisson_bracket,
+    )
+    from uncertis.dynamics.symmetry.conserved import (
+        ConservedQuantities,
+        ConservedQuantity,
+        conserved_quantities,
+    )
+    from uncertis.dynamics.symmetry.fields import (
+        SignSymmetry,
+        SymmetryAlgebra,
+        sign_symmetries,
+        symmetries,
+    )
+    from uncertis.dynamics.symmetry.observables import (
+        ClosedObservables,
+        Eigenfunction,
+        ExactValue,
+        closed_observables,
+        independent_start,
+        normal_start,
+    )
+    from uncertis.dynamics.symmetry.systems import (
+        Definition,
+        PolynomialSystem,
+        polynomial_system,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ClosedObservables",

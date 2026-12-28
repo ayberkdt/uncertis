@@ -82,61 +82,68 @@ References:
 
 """
 
-from uncertis.stats.conformal.adaptive import (
-    AdaptiveConformalPredictor,
-    AdaptiveConformalResult,
-    adaptive_conformal_intervals,
-)
-from uncertis.stats.conformal.coverage import CoverageReport, empirical_coverage
-from uncertis.stats.conformal.cross import CVPlusRegressor, cv_plus_regression
-from uncertis.stats.conformal.grouped import (
-    MondrianConformalRegressor,
-    MondrianGroup,
-    mondrian_conformal_regression,
-)
-from uncertis.stats.conformal.online import (
-    OnlineQuantileResult,
-    OnlineQuantileTracker,
-    online_quantile_intervals,
-)
-from uncertis.stats.conformal.pvalues import (
-    ConformalOutlierResult,
-    conformal_outlier_detection,
-    conformal_p_values,
-)
-from uncertis.stats.conformal.quantile import (
-    conformal_quantile,
-    conformal_rank,
-    lower_conformal_rank,
-    split_conformal_coverage,
-)
-from uncertis.stats.conformal.regression import (
-    ConformalizedQuantileRegressor,
-    JackknifePlusRegressor,
-    PredictionInterval,
-    SplitConformalRegressor,
-    as_predictor,
-    conformalized_quantile_regression,
-    jackknife_plus_regression,
-    split_conformal_regression,
-)
-from uncertis.stats.conformal.risk_control import (
-    ConformalRiskControlResult,
-    conformal_risk_control,
-)
-from uncertis.stats.conformal.surrogate import (
-    SurrogateConformalResult,
-    VarianceSurrogate,
-    conformalize_surrogate,
-)
-from uncertis.stats.conformal.weighted import (
-    WeightedConformalRegressor,
-    nonexchangeable_conformal_quantile,
-    nonexchangeable_coverage_gap,
-    nonexchangeable_split_conformal_regression,
-    weighted_conformal_quantile,
-    weighted_split_conformal_regression,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.conformal.adaptive import (
+        AdaptiveConformalPredictor,
+        AdaptiveConformalResult,
+        adaptive_conformal_intervals,
+    )
+    from uncertis.stats.conformal.coverage import CoverageReport, empirical_coverage
+    from uncertis.stats.conformal.cross import CVPlusRegressor, cv_plus_regression
+    from uncertis.stats.conformal.grouped import (
+        MondrianConformalRegressor,
+        MondrianGroup,
+        mondrian_conformal_regression,
+    )
+    from uncertis.stats.conformal.online import (
+        OnlineQuantileResult,
+        OnlineQuantileTracker,
+        online_quantile_intervals,
+    )
+    from uncertis.stats.conformal.pvalues import (
+        ConformalOutlierResult,
+        conformal_outlier_detection,
+        conformal_p_values,
+    )
+    from uncertis.stats.conformal.quantile import (
+        conformal_quantile,
+        conformal_rank,
+        lower_conformal_rank,
+        split_conformal_coverage,
+    )
+    from uncertis.stats.conformal.regression import (
+        ConformalizedQuantileRegressor,
+        JackknifePlusRegressor,
+        PredictionInterval,
+        SplitConformalRegressor,
+        as_predictor,
+        conformalized_quantile_regression,
+        jackknife_plus_regression,
+        split_conformal_regression,
+    )
+    from uncertis.stats.conformal.risk_control import (
+        ConformalRiskControlResult,
+        conformal_risk_control,
+    )
+    from uncertis.stats.conformal.surrogate import (
+        SurrogateConformalResult,
+        VarianceSurrogate,
+        conformalize_surrogate,
+    )
+    from uncertis.stats.conformal.weighted import (
+        WeightedConformalRegressor,
+        nonexchangeable_conformal_quantile,
+        nonexchangeable_coverage_gap,
+        nonexchangeable_split_conformal_regression,
+        weighted_conformal_quantile,
+        weighted_split_conformal_regression,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "AdaptiveConformalPredictor",

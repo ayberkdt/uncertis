@@ -29,20 +29,27 @@ References:
 
 """
 
-from uncertis.dynamics.reduction.affine import SystemFamily
-from uncertis.dynamics.reduction.balancing import ReducedModel, balanced_truncation
-from uncertis.dynamics.reduction.memory import (
-    MemoryStates,
-    memory_states,
-    with_memory,
-)
-from uncertis.dynamics.reduction.parametric import (
-    ModelFamily,
-    SpaceFamily,
-    reduce_family,
-)
-from uncertis.dynamics.reduction.projection import Projection, project
-from uncertis.dynamics.reduction.systems import LinearSystem
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.reduction.affine import SystemFamily
+    from uncertis.dynamics.reduction.balancing import ReducedModel, balanced_truncation
+    from uncertis.dynamics.reduction.memory import (
+        MemoryStates,
+        memory_states,
+        with_memory,
+    )
+    from uncertis.dynamics.reduction.parametric import (
+        ModelFamily,
+        SpaceFamily,
+        reduce_family,
+    )
+    from uncertis.dynamics.reduction.projection import Projection, project
+    from uncertis.dynamics.reduction.systems import LinearSystem
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "LinearSystem",

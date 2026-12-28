@@ -22,16 +22,23 @@ References:
 
 """
 
-from uncertis.inverse.pose_graphs.certified import (
-    RelativePose,
-    SynchronizedPoses,
-    synchronize,
-)
-from uncertis.inverse.pose_graphs.least_squares import (
-    AdjustedPoses,
-    GroupLink,
-    adjust_poses,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.inverse.pose_graphs.certified import (
+        RelativePose,
+        SynchronizedPoses,
+        synchronize,
+    )
+    from uncertis.inverse.pose_graphs.least_squares import (
+        AdjustedPoses,
+        GroupLink,
+        adjust_poses,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "AdjustedPoses",

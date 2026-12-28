@@ -135,579 +135,598 @@ References:
 
 """
 
-from uncertis.stats.inference.approximate.abc import (
-    ABCResult,
-    abc_rejection,
-    abc_smc,
-    euclidean_distance,
-)
-from uncertis.stats.inference.approximate.amortized import (
-    AmortizedGaussianPosterior,
-    fit_amortized_gaussian_posterior,
-)
-from uncertis.stats.inference.approximate.gaussian_vi import VariationalResult, advi
-from uncertis.stats.inference.approximate.svgd import (
-    SVGDResult,
-    median_bandwidth,
-    stein_variational_gradient_descent,
-    svgd_direction,
-)
-from uncertis.stats.inference.bayesian.conjugate import (
-    GaussianLinearPosterior,
-    NormalInverseGamma,
-    PosteriorPredictive,
-    PosteriorPredictiveCheck,
-    StudentTPredictive,
-    condition_linear_gaussian,
-    condition_linear_normal_inverse_gamma,
-    gaussian_log_likelihood,
-    posterior_predictive,
-    posterior_predictive_check,
-    student_t_cdf,
-    student_t_quantile,
-)
-from uncertis.stats.inference.bayesian.elicitation import (
-    CalibrationScore,
-    CookeResult,
-    CutoffCandidate,
-    DecisionMakerScore,
-    ElicitedFitComparison,
-    ExpertAssessment,
-    InformationScore,
-    LogarithmicPool,
-    QuantileFit,
-    ThreePointFit,
-    VincentizedLaw,
-    compare_elicited_fits,
-    cooke_bin_probabilities,
-    cooke_calibration,
-    cooke_classical_model,
-    cooke_decision_maker_law,
-    cooke_information,
-    cooke_intrinsic_ranges,
-    cooke_weights,
-    fit_from_quantiles,
-    linear_opinion_pool,
-    logarithmic_opinion_pool,
-    pert_from_quantiles,
-    pert_from_three_points,
-    quantile_average,
-    triangular_from_quantiles,
-    triangular_from_three_points,
-)
-from uncertis.stats.inference.bayesian.psis import (
-    GeneralizedParetoFit,
-    ImportanceEstimate,
-    PSISLOOResult,
-    PSISResult,
-    fit_generalized_pareto,
-    pareto_k_threshold,
-    pareto_smooth,
-    psis_expectation,
-    psis_loo,
-    psis_tail_size,
-)
-from uncertis.stats.inference.bayesian.sbc import (
-    SBCResult,
-    rank_statistic,
-    simulation_based_calibration,
-)
-from uncertis.stats.inference.estimation.continuous_mle import (
-    fit_gamma_mle,
-    fit_lognormal_mle,
-    fit_multivariate_normal_mle,
-    fit_normal_mle,
-    fit_weibull_mle,
-)
-from uncertis.stats.inference.estimation.count_distributions import (
-    CountFit,
-    CountGoodnessOfFit,
-    count_goodness_of_fit,
-    fit_negative_binomial_counts,
-    fit_poisson_counts,
-    poisson_mean_interval,
-)
-from uncertis.stats.inference.estimation.estimator_properties import (
-    ConsistencyRow,
-    EstimatorEvaluation,
-    EstimatorRisk,
-    MLEEfficiency,
-    RaoBlackwellComparison,
-    SufficiencyCheck,
-    check_sufficiency,
-    consistency_profile,
-    cramer_rao_bound,
-    evaluate_estimator,
-    minimum_mse_variance_divisor,
-    mle_efficiency,
-    normal_variance_estimator_risk,
-    poisson_zero_indicator,
-    poisson_zero_probability_risks,
-    poisson_zero_rao_blackwell,
-    uniform_maximum_risks,
-)
-from uncertis.stats.inference.estimation.fitting import (
-    BETA_FAMILY,
-    EXPONENTIAL_FAMILY,
-    GAMMA_FAMILY,
-    GEV_FAMILY,
-    GUMBEL_FAMILY,
-    LOGISTIC_FAMILY,
-    LOGNORMAL_FAMILY,
-    NORMAL_FAMILY,
-    STANDARD_FAMILIES,
-    STUDENT_T_FAMILY,
-    UNIFORM_FAMILY,
-    WEIBULL_FAMILY,
-    BootstrapGoodnessOfFit,
-    CandidateAssessment,
-    DistributionFamily,
-    FitResult,
-    FittableDistribution,
-    ModelSelectionResult,
-    ModelSelectionWarning,
-    akaike_weights,
-    bootstrap_goodness_of_fit,
-    family_by_name,
-    fit_distribution,
-    information_criteria,
-    pp_points,
-    qq_points,
-    select_distribution,
-)
-from uncertis.stats.inference.estimation.moments import (
-    MOMENT_FAMILIES,
-    MomentFitResult,
-    fit_distribution_moments,
-)
-from uncertis.stats.inference.estimation.parameter_bands import (
-    ParameterUncertaintyBand,
-    parameter_uncertainty_band,
-)
-from uncertis.stats.inference.mcmc.core import (
-    ConvergenceWarning,
-    LaplaceApproximation,
-    LogDensity,
-    MarkovChain,
-    MCMCResult,
-    ParameterSummary,
-    adaptive_metropolis,
-    bulk_effective_sample_size,
-    convergence_warnings,
-    effective_sample_size,
-    laplace_approximation,
-    mcse_quantile,
-    monte_carlo_standard_error,
-    quantile_effective_sample_size,
-    random_walk_metropolis,
-    rank_normalized_rhat,
-    split_rhat,
-    summarize_draws,
-    tail_effective_sample_size,
-)
-from uncertis.stats.inference.mcmc.delayed_acceptance import (
-    DelayedAcceptanceResult,
-    delayed_acceptance_metropolis,
-)
-from uncertis.stats.inference.mcmc.ensemble import (
-    EnsembleResult,
-    LocalKernel,
-    ParallelTemperingResult,
-    parallel_tempering,
-    stretch_move_sampler,
-)
-from uncertis.stats.inference.mcmc.hamiltonian import (
-    GradientFunction,
-    HamiltonianChainStatistics,
-    HamiltonianResult,
-    adaptation_windows,
-    hamiltonian_energy,
-    hamiltonian_monte_carlo,
-    hamiltonian_warnings,
-    leapfrog,
-    no_u_turn_sampler,
-)
-from uncertis.stats.inference.mcmc.hierarchical import (
-    BetaBinomialEmpiricalBayes,
-    HierarchicalNormalPosterior,
-    HierarchicalNormalSamples,
-    beta_binomial_log_likelihood,
-    fit_beta_binomial,
-    half_cauchy_log_prior,
-    hierarchical_normal_posterior,
-    non_centered_log_density,
-    sample_hierarchical_normal,
-    shrinkage_factors,
-)
-from uncertis.stats.inference.mcmc.langevin import (
-    mala_log_acceptance_ratio,
-    metropolis_adjusted_langevin,
-)
-from uncertis.stats.inference.mcmc.nested_rhat import NestedRhat, nested_rhat
-from uncertis.stats.inference.mcmc.pcn import preconditioned_crank_nicolson
-from uncertis.stats.inference.mcmc.predictive_checks import (
-    PosteriorPredictivePValues,
-    PredictiveStatisticCheck,
-    pit_uniformity,
-    pit_values,
-    posterior_predictive_pvalues,
-)
-from uncertis.stats.inference.mcmc.slice import elliptical_slice_sampler, slice_sampler
-from uncertis.stats.inference.mcmc.smc import SMCResult, sequential_monte_carlo
-from uncertis.stats.inference.mcmc.transitional import (
-    EvidenceDecomposition,
-    HierarchicalCalibrationResult,
-    ModelAveragedPredictive,
-    ModelSelection,
-    TMCMCResult,
-    decompose_log_evidence,
-    hierarchical_calibration,
-    model_averaged_predictive,
-    model_class_selection,
-    transitional_mcmc,
-)
-from uncertis.stats.inference.multivariate.clustering import (
-    KMeansResult,
-    kmeans,
-    silhouette_samples,
-    silhouette_score,
-)
-from uncertis.stats.inference.multivariate.components import (
-    FactorAnalysisResult,
-    PrincipalComponents,
-    VarimaxResult,
-    factor_analysis,
-    principal_components,
-    varimax,
-)
-from uncertis.stats.inference.multivariate.discriminant import (
-    LinearDiscriminant,
-    QuadraticDiscriminant,
-    fit_linear_discriminant,
-    fit_quadratic_discriminant,
-)
-from uncertis.stats.inference.multivariate.em import (
-    CensoredNormalFit,
-    EMMonotonicityWarning,
-    EMResult,
-    censored_normal_log_likelihood,
-    expectation_maximization,
-    fit_censored_normal,
-)
-from uncertis.stats.inference.multivariate.missing import (
-    IncompleteNormalFit,
-    LittleMCARResult,
-    MissingPattern,
-    MultipleImputation,
-    NormalInverseWishartPrior,
-    PooledEstimate,
-    complete_cases,
-    fit_incomplete_multivariate_normal,
-    impute_multivariate_normal,
-    incomplete_normal_log_likelihood,
-    little_mcar_test,
-    mean_impute,
-    missing_pattern,
-    pool_estimates,
-    sample_inverse_wishart,
-)
-from uncertis.stats.inference.multivariate.mixtures import (
-    GaussianMixture,
-    GaussianMixtureFit,
-    MixtureSelection,
-    fit_gaussian_mixture,
-    kmeans_plus_plus,
-    select_gaussian_mixture,
-)
-from uncertis.stats.inference.regression._ml_tools import MarginalEffects
-from uncertis.stats.inference.regression.categorical import (
-    BrantTest,
-    MultinomialLogitResult,
-    OrdinalRegressionResult,
-    brant_test,
-    fit_multinomial_logit,
-    fit_ordinal_logistic,
-)
-from uncertis.stats.inference.regression.count import (
-    CountRegressionResult,
-    OverdispersionTest,
-    fit_negative_binomial_regression,
-    fit_poisson_regression,
-    poisson_overdispersion_test,
-)
-from uncertis.stats.inference.regression.curve_bands import CurveBand, regression_band
-from uncertis.stats.inference.regression.glm import (
-    GLMConvergenceWarning,
-    GLMFamily,
-    GLMResult,
-    SeparationError,
-    SeparationWarning,
-    fit_glm,
-    glm_family,
-)
-from uncertis.stats.inference.regression.least_squares import (
-    LinearRegressionResult,
-    fit_simple_linear_regression,
-)
-from uncertis.stats.inference.regression.linear_models import (
-    ColumnEncoding,
-    DesignMatrix,
-    LinearModelResult,
-    LinearPrediction,
-    RankDeficientDesignError,
-    design_matrix,
-    fit_linear_model,
-    variance_inflation_factors,
-)
-from uncertis.stats.inference.regression.marginal_means import (
-    MarginalContrast,
-    MarginalMean,
-    MarginalMeans,
-    marginal_means,
-)
-from uncertis.stats.inference.regression.mixed_models import (
-    ContrastTest,
-    GeneralizedLinearMixedModelResult,
-    KenwardRogerTest,
-    LinearMixedModelResult,
-    MixedModelConvergenceWarning,
-    MixedModelLikelihoodRatioTest,
-    RandomEffectEstimates,
-    RandomEffectTerm,
-    VarianceComponent,
-    fit_generalized_linear_mixed_model,
-    fit_linear_mixed_model,
-    glmm_deviance,
-    kenward_roger_covariance,
-    kenward_roger_test,
-    mixed_model_likelihood_ratio_test,
-    random_effect,
-)
-from uncertis.stats.inference.regression.model_comparison import (
-    AnovaRow,
-    AnovaTable,
-    BreuschPaganTest,
-    NestedFTest,
-    breusch_pagan_test,
-    durbin_watson,
-    factorial_design,
-    linear_model_anova,
-    nested_f_test,
-)
-from uncertis.stats.inference.regression.model_limits import ModelLimit, model_limits
-from uncertis.stats.inference.regression.nonlinearity import Nonlinearity, nonlinearity
-from uncertis.stats.inference.regression.quantile import (
-    QuantileRegressionResult,
-    check_loss,
-    fit_quantile_regression,
-)
-from uncertis.stats.inference.regression.regularization import (
-    CrossValidationResult,
-    ElasticNetResult,
-    RidgeResult,
-    cross_validate_elastic_net,
-    elastic_net_path,
-    fit_elastic_net,
-    fit_ridge,
-    kfold_assignment,
-)
-from uncertis.stats.inference.regression.robust import (
-    BISQUARE_TUNING,
-    HUBER_TUNING,
-    RobustLocationResult,
-    RobustRegressionResult,
-    TheilSenResult,
-    fit_robust_linear_model,
-    psi_function,
-    robust_location,
-    theil_sen_slope,
-)
-from uncertis.stats.inference.regression.zero_count import (
-    VuongTest,
-    ZeroCountResult,
-    fit_hurdle,
-    fit_zero_inflated,
-    vuong_test,
-)
-from uncertis.stats.inference.smoothing.additive_models import (
-    AdditiveModelFit,
-    AdditiveTerm,
-    PartialDependence,
-    backfit_additive_model,
-    fit_additive_model,
-    partial_dependence,
-)
-from uncertis.stats.inference.smoothing.smoothing import (
-    IsotonicBlock,
-    IsotonicFit,
-    KernelRegressionFit,
-    LoessFit,
-    isotonic_regression,
-    kernel_regression,
-    loess,
-)
-from uncertis.stats.inference.smoothing.splines import (
-    PSplineFit,
-    SmoothBand,
-    SmoothingSplineFit,
-    bspline_basis,
-    bspline_design_matrix,
-    difference_penalty,
-    fit_pspline,
-    fit_smoothing_spline,
-    uniform_knots,
-)
-from uncertis.stats.inference.testing.anderson_darling import (
-    anderson_darling_asymptotic_cdf,
-    anderson_darling_cdf,
-)
-from uncertis.stats.inference.testing.anytime_valid import (
-    BettingTestResult,
-    ConfidenceSequence,
-    EBenjaminiHochbergResult,
-    SplitLikelihoodRatioResult,
-    betting_confidence_sequence,
-    betting_mean_test,
-    calibrate_p_value,
-    e_benjamini_hochberg,
-    e_to_p_value,
-    merge_e_values,
-    paired_betting_test,
-    split_likelihood_ratio_test,
-)
-from uncertis.stats.inference.testing.confidence import (
-    ConfidenceInterval,
-    clopper_pearson_bound,
-    clopper_pearson_interval,
-    normal_mean_confidence_interval,
-    student_t_mean_confidence_interval,
-    wilson_score_interval,
-    zero_failure_sample_size,
-)
-from uncertis.stats.inference.testing.contingency import (
-    ContingencyResiduals,
-    McNemarResult,
-    TwoByTwoMeasures,
-    contingency_residuals,
-    mcnemar_test,
-    two_by_two_measures,
-)
-from uncertis.stats.inference.testing.cramer_von_mises import (
-    cramer_von_mises_asymptotic_cdf,
-    cramer_von_mises_asymptotic_sf,
-    cramer_von_mises_cdf,
-    cramer_von_mises_sf,
-)
-from uncertis.stats.inference.testing.edf import (
-    AndersonDarlingResult,
-    CramerVonMisesResult,
-    KolmogorovSmirnovResult,
-    TwoSampleKolmogorovSmirnovResult,
-    anderson_darling_test,
-    cramer_von_mises_test,
-    kolmogorov_smirnov_test,
-    kolmogorov_smirnov_two_sample_test,
-)
-from uncertis.stats.inference.testing.fisher_exact import (
-    FisherExactRxCResult,
-    fisher_exact_rxc_test,
-)
-from uncertis.stats.inference.testing.ksample import (
-    ClassicalTestResult,
-    PairwiseComparison,
-    PairwiseComparisonResult,
-    bartlett_test,
-    brown_forsythe_test,
-    cochran_q_test,
-    dunn_test,
-    fligner_killeen_test,
-    friedman_test,
-    kruskal_wallis_test,
-    levene_test,
-    shapiro_wilk_coefficients,
-    shapiro_wilk_test,
-    sign_test,
-    tukey_hsd_test,
-    welch_anova,
-)
-from uncertis.stats.inference.testing.multiple_testing import (
-    MultipleTestingResult,
-    adjust_p_values,
-)
-from uncertis.stats.inference.testing.normality import (
-    EDFNormalityTest,
-    NormalityTests,
-    cramer_von_mises_statistic,
-    lilliefors_p_value,
-    normality_tests,
-)
-from uncertis.stats.inference.testing.parametric import (
-    AnovaResult,
-    BinomialTestResult,
-    ChiSquareTestResult,
-    EquivalenceTestResult,
-    FisherExactResult,
-    InputRoundingWarning,
-    SmallExpectedCountWarning,
-    TTestResult,
-    binomial_test,
-    chi_square_goodness_of_fit,
-    chi_square_independence_test,
-    fisher_exact_test,
-    one_sample_t_test,
-    one_way_anova,
-    paired_t_test,
-    tost_equivalence_test,
-    two_sample_t_test,
-    welch_satterthwaite_df,
-)
-from uncertis.stats.inference.testing.power import (
-    SampleSizeResult,
-    cohens_d,
-    hedges_correction,
-    hedges_g,
-    pooled_standard_deviation,
-    required_sample_size,
-    t_test_power,
-    z_test_power,
-)
-from uncertis.stats.inference.testing.prediction_powered import (
-    PredictionPoweredMean,
-    prediction_powered_mean,
-    prediction_powered_variance,
-    prediction_powered_weight,
-)
-from uncertis.stats.inference.testing.rank_tests import (
-    RankTestResult,
-    mann_whitney_u_distribution,
-    mann_whitney_u_test,
-    signed_rank_distribution,
-    wilcoxon_signed_rank_test,
-)
-from uncertis.stats.inference.testing.resampling import (
-    BootstrapInterval,
-    BootstrapResult,
-    JackknifeResult,
-    PermutationTestResult,
-    bootstrap,
-    bootstrap_confidence_interval,
-    jackknife,
-    permutation_test,
-)
-from uncertis.stats.inference.testing.sampling_distributions import (
-    chi_square_sf,
-    f_sf,
-    noncentral_t_cdf,
-    standard_normal_cdf,
-    standard_normal_sf,
-    student_t_sf,
-    student_t_two_sided_p,
-)
-from uncertis.stats.inference.testing.studentized_range import (
-    studentized_range_cdf,
-    studentized_range_quantile,
-    studentized_range_sf,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.inference.approximate.abc import (
+        ABCResult,
+        abc_rejection,
+        abc_smc,
+        euclidean_distance,
+    )
+    from uncertis.stats.inference.approximate.amortized import (
+        AmortizedGaussianPosterior,
+        fit_amortized_gaussian_posterior,
+    )
+    from uncertis.stats.inference.approximate.gaussian_vi import VariationalResult, advi
+    from uncertis.stats.inference.approximate.svgd import (
+        SVGDResult,
+        median_bandwidth,
+        stein_variational_gradient_descent,
+        svgd_direction,
+    )
+    from uncertis.stats.inference.bayesian.conjugate import (
+        GaussianLinearPosterior,
+        NormalInverseGamma,
+        PosteriorPredictive,
+        PosteriorPredictiveCheck,
+        StudentTPredictive,
+        condition_linear_gaussian,
+        condition_linear_normal_inverse_gamma,
+        gaussian_log_likelihood,
+        posterior_predictive,
+        posterior_predictive_check,
+        student_t_cdf,
+        student_t_quantile,
+    )
+    from uncertis.stats.inference.bayesian.elicitation import (
+        CalibrationScore,
+        CookeResult,
+        CutoffCandidate,
+        DecisionMakerScore,
+        ElicitedFitComparison,
+        ExpertAssessment,
+        InformationScore,
+        LogarithmicPool,
+        QuantileFit,
+        ThreePointFit,
+        VincentizedLaw,
+        compare_elicited_fits,
+        cooke_bin_probabilities,
+        cooke_calibration,
+        cooke_classical_model,
+        cooke_decision_maker_law,
+        cooke_information,
+        cooke_intrinsic_ranges,
+        cooke_weights,
+        fit_from_quantiles,
+        linear_opinion_pool,
+        logarithmic_opinion_pool,
+        pert_from_quantiles,
+        pert_from_three_points,
+        quantile_average,
+        triangular_from_quantiles,
+        triangular_from_three_points,
+    )
+    from uncertis.stats.inference.bayesian.psis import (
+        GeneralizedParetoFit,
+        ImportanceEstimate,
+        PSISLOOResult,
+        PSISResult,
+        fit_generalized_pareto,
+        pareto_k_threshold,
+        pareto_smooth,
+        psis_expectation,
+        psis_loo,
+        psis_tail_size,
+    )
+    from uncertis.stats.inference.bayesian.sbc import (
+        SBCResult,
+        rank_statistic,
+        simulation_based_calibration,
+    )
+    from uncertis.stats.inference.estimation.continuous_mle import (
+        fit_gamma_mle,
+        fit_lognormal_mle,
+        fit_multivariate_normal_mle,
+        fit_normal_mle,
+        fit_weibull_mle,
+    )
+    from uncertis.stats.inference.estimation.count_distributions import (
+        CountFit,
+        CountGoodnessOfFit,
+        count_goodness_of_fit,
+        fit_negative_binomial_counts,
+        fit_poisson_counts,
+        poisson_mean_interval,
+    )
+    from uncertis.stats.inference.estimation.estimator_properties import (
+        ConsistencyRow,
+        EstimatorEvaluation,
+        EstimatorRisk,
+        MLEEfficiency,
+        RaoBlackwellComparison,
+        SufficiencyCheck,
+        check_sufficiency,
+        consistency_profile,
+        cramer_rao_bound,
+        evaluate_estimator,
+        minimum_mse_variance_divisor,
+        mle_efficiency,
+        normal_variance_estimator_risk,
+        poisson_zero_indicator,
+        poisson_zero_probability_risks,
+        poisson_zero_rao_blackwell,
+        uniform_maximum_risks,
+    )
+    from uncertis.stats.inference.estimation.fitting import (
+        BETA_FAMILY,
+        EXPONENTIAL_FAMILY,
+        GAMMA_FAMILY,
+        GEV_FAMILY,
+        GUMBEL_FAMILY,
+        LOGISTIC_FAMILY,
+        LOGNORMAL_FAMILY,
+        NORMAL_FAMILY,
+        STANDARD_FAMILIES,
+        STUDENT_T_FAMILY,
+        UNIFORM_FAMILY,
+        WEIBULL_FAMILY,
+        BootstrapGoodnessOfFit,
+        CandidateAssessment,
+        DistributionFamily,
+        FitResult,
+        FittableDistribution,
+        ModelSelectionResult,
+        ModelSelectionWarning,
+        akaike_weights,
+        bootstrap_goodness_of_fit,
+        family_by_name,
+        fit_distribution,
+        information_criteria,
+        pp_points,
+        qq_points,
+        select_distribution,
+    )
+    from uncertis.stats.inference.estimation.moments import (
+        MOMENT_FAMILIES,
+        MomentFitResult,
+        fit_distribution_moments,
+    )
+    from uncertis.stats.inference.estimation.parameter_bands import (
+        ParameterUncertaintyBand,
+        parameter_uncertainty_band,
+    )
+    from uncertis.stats.inference.mcmc.core import (
+        ConvergenceWarning,
+        LaplaceApproximation,
+        LogDensity,
+        MarkovChain,
+        MCMCResult,
+        ParameterSummary,
+        adaptive_metropolis,
+        bulk_effective_sample_size,
+        convergence_warnings,
+        effective_sample_size,
+        laplace_approximation,
+        mcse_quantile,
+        monte_carlo_standard_error,
+        quantile_effective_sample_size,
+        random_walk_metropolis,
+        rank_normalized_rhat,
+        split_rhat,
+        summarize_draws,
+        tail_effective_sample_size,
+    )
+    from uncertis.stats.inference.mcmc.delayed_acceptance import (
+        DelayedAcceptanceResult,
+        delayed_acceptance_metropolis,
+    )
+    from uncertis.stats.inference.mcmc.ensemble import (
+        EnsembleResult,
+        LocalKernel,
+        ParallelTemperingResult,
+        parallel_tempering,
+        stretch_move_sampler,
+    )
+    from uncertis.stats.inference.mcmc.hamiltonian import (
+        GradientFunction,
+        HamiltonianChainStatistics,
+        HamiltonianResult,
+        adaptation_windows,
+        hamiltonian_energy,
+        hamiltonian_monte_carlo,
+        hamiltonian_warnings,
+        leapfrog,
+        no_u_turn_sampler,
+    )
+    from uncertis.stats.inference.mcmc.hierarchical import (
+        BetaBinomialEmpiricalBayes,
+        HierarchicalNormalPosterior,
+        HierarchicalNormalSamples,
+        beta_binomial_log_likelihood,
+        fit_beta_binomial,
+        half_cauchy_log_prior,
+        hierarchical_normal_posterior,
+        non_centered_log_density,
+        sample_hierarchical_normal,
+        shrinkage_factors,
+    )
+    from uncertis.stats.inference.mcmc.langevin import (
+        mala_log_acceptance_ratio,
+        metropolis_adjusted_langevin,
+    )
+    from uncertis.stats.inference.mcmc.nested_rhat import NestedRhat, nested_rhat
+    from uncertis.stats.inference.mcmc.pcn import preconditioned_crank_nicolson
+    from uncertis.stats.inference.mcmc.predictive_checks import (
+        PosteriorPredictivePValues,
+        PredictiveStatisticCheck,
+        pit_uniformity,
+        pit_values,
+        posterior_predictive_pvalues,
+    )
+    from uncertis.stats.inference.mcmc.slice import (
+        elliptical_slice_sampler,
+        slice_sampler,
+    )
+    from uncertis.stats.inference.mcmc.smc import SMCResult, sequential_monte_carlo
+    from uncertis.stats.inference.mcmc.transitional import (
+        EvidenceDecomposition,
+        HierarchicalCalibrationResult,
+        ModelAveragedPredictive,
+        ModelSelection,
+        TMCMCResult,
+        decompose_log_evidence,
+        hierarchical_calibration,
+        model_averaged_predictive,
+        model_class_selection,
+        transitional_mcmc,
+    )
+    from uncertis.stats.inference.multivariate.clustering import (
+        KMeansResult,
+        kmeans,
+        silhouette_samples,
+        silhouette_score,
+    )
+    from uncertis.stats.inference.multivariate.components import (
+        FactorAnalysisResult,
+        PrincipalComponents,
+        VarimaxResult,
+        factor_analysis,
+        principal_components,
+        varimax,
+    )
+    from uncertis.stats.inference.multivariate.discriminant import (
+        LinearDiscriminant,
+        QuadraticDiscriminant,
+        fit_linear_discriminant,
+        fit_quadratic_discriminant,
+    )
+    from uncertis.stats.inference.multivariate.em import (
+        CensoredNormalFit,
+        EMMonotonicityWarning,
+        EMResult,
+        censored_normal_log_likelihood,
+        expectation_maximization,
+        fit_censored_normal,
+    )
+    from uncertis.stats.inference.multivariate.missing import (
+        IncompleteNormalFit,
+        LittleMCARResult,
+        MissingPattern,
+        MultipleImputation,
+        NormalInverseWishartPrior,
+        PooledEstimate,
+        complete_cases,
+        fit_incomplete_multivariate_normal,
+        impute_multivariate_normal,
+        incomplete_normal_log_likelihood,
+        little_mcar_test,
+        mean_impute,
+        missing_pattern,
+        pool_estimates,
+        sample_inverse_wishart,
+    )
+    from uncertis.stats.inference.multivariate.mixtures import (
+        GaussianMixture,
+        GaussianMixtureFit,
+        MixtureSelection,
+        fit_gaussian_mixture,
+        kmeans_plus_plus,
+        select_gaussian_mixture,
+    )
+    from uncertis.stats.inference.regression._ml_tools import MarginalEffects
+    from uncertis.stats.inference.regression.categorical import (
+        BrantTest,
+        MultinomialLogitResult,
+        OrdinalRegressionResult,
+        brant_test,
+        fit_multinomial_logit,
+        fit_ordinal_logistic,
+    )
+    from uncertis.stats.inference.regression.count import (
+        CountRegressionResult,
+        OverdispersionTest,
+        fit_negative_binomial_regression,
+        fit_poisson_regression,
+        poisson_overdispersion_test,
+    )
+    from uncertis.stats.inference.regression.curve_bands import (
+        CurveBand,
+        regression_band,
+    )
+    from uncertis.stats.inference.regression.glm import (
+        GLMConvergenceWarning,
+        GLMFamily,
+        GLMResult,
+        SeparationError,
+        SeparationWarning,
+        fit_glm,
+        glm_family,
+    )
+    from uncertis.stats.inference.regression.least_squares import (
+        LinearRegressionResult,
+        fit_simple_linear_regression,
+    )
+    from uncertis.stats.inference.regression.linear_models import (
+        ColumnEncoding,
+        DesignMatrix,
+        LinearModelResult,
+        LinearPrediction,
+        RankDeficientDesignError,
+        design_matrix,
+        fit_linear_model,
+        variance_inflation_factors,
+    )
+    from uncertis.stats.inference.regression.marginal_means import (
+        MarginalContrast,
+        MarginalMean,
+        MarginalMeans,
+        marginal_means,
+    )
+    from uncertis.stats.inference.regression.mixed_models import (
+        ContrastTest,
+        GeneralizedLinearMixedModelResult,
+        KenwardRogerTest,
+        LinearMixedModelResult,
+        MixedModelConvergenceWarning,
+        MixedModelLikelihoodRatioTest,
+        RandomEffectEstimates,
+        RandomEffectTerm,
+        VarianceComponent,
+        fit_generalized_linear_mixed_model,
+        fit_linear_mixed_model,
+        glmm_deviance,
+        kenward_roger_covariance,
+        kenward_roger_test,
+        mixed_model_likelihood_ratio_test,
+        random_effect,
+    )
+    from uncertis.stats.inference.regression.model_comparison import (
+        AnovaRow,
+        AnovaTable,
+        BreuschPaganTest,
+        NestedFTest,
+        breusch_pagan_test,
+        durbin_watson,
+        factorial_design,
+        linear_model_anova,
+        nested_f_test,
+    )
+    from uncertis.stats.inference.regression.model_limits import (
+        ModelLimit,
+        model_limits,
+    )
+    from uncertis.stats.inference.regression.nonlinearity import (
+        Nonlinearity,
+        nonlinearity,
+    )
+    from uncertis.stats.inference.regression.quantile import (
+        QuantileRegressionResult,
+        check_loss,
+        fit_quantile_regression,
+    )
+    from uncertis.stats.inference.regression.regularization import (
+        CrossValidationResult,
+        ElasticNetResult,
+        RidgeResult,
+        cross_validate_elastic_net,
+        elastic_net_path,
+        fit_elastic_net,
+        fit_ridge,
+        kfold_assignment,
+    )
+    from uncertis.stats.inference.regression.robust import (
+        BISQUARE_TUNING,
+        HUBER_TUNING,
+        RobustLocationResult,
+        RobustRegressionResult,
+        TheilSenResult,
+        fit_robust_linear_model,
+        psi_function,
+        robust_location,
+        theil_sen_slope,
+    )
+    from uncertis.stats.inference.regression.zero_count import (
+        VuongTest,
+        ZeroCountResult,
+        fit_hurdle,
+        fit_zero_inflated,
+        vuong_test,
+    )
+    from uncertis.stats.inference.smoothing.additive_models import (
+        AdditiveModelFit,
+        AdditiveTerm,
+        PartialDependence,
+        backfit_additive_model,
+        fit_additive_model,
+        partial_dependence,
+    )
+    from uncertis.stats.inference.smoothing.smoothing import (
+        IsotonicBlock,
+        IsotonicFit,
+        KernelRegressionFit,
+        LoessFit,
+        isotonic_regression,
+        kernel_regression,
+        loess,
+    )
+    from uncertis.stats.inference.smoothing.splines import (
+        PSplineFit,
+        SmoothBand,
+        SmoothingSplineFit,
+        bspline_basis,
+        bspline_design_matrix,
+        difference_penalty,
+        fit_pspline,
+        fit_smoothing_spline,
+        uniform_knots,
+    )
+    from uncertis.stats.inference.testing.anderson_darling import (
+        anderson_darling_asymptotic_cdf,
+        anderson_darling_cdf,
+    )
+    from uncertis.stats.inference.testing.anytime_valid import (
+        BettingTestResult,
+        ConfidenceSequence,
+        EBenjaminiHochbergResult,
+        SplitLikelihoodRatioResult,
+        betting_confidence_sequence,
+        betting_mean_test,
+        calibrate_p_value,
+        e_benjamini_hochberg,
+        e_to_p_value,
+        merge_e_values,
+        paired_betting_test,
+        split_likelihood_ratio_test,
+    )
+    from uncertis.stats.inference.testing.confidence import (
+        ConfidenceInterval,
+        clopper_pearson_bound,
+        clopper_pearson_interval,
+        normal_mean_confidence_interval,
+        student_t_mean_confidence_interval,
+        wilson_score_interval,
+        zero_failure_sample_size,
+    )
+    from uncertis.stats.inference.testing.contingency import (
+        ContingencyResiduals,
+        McNemarResult,
+        TwoByTwoMeasures,
+        contingency_residuals,
+        mcnemar_test,
+        two_by_two_measures,
+    )
+    from uncertis.stats.inference.testing.cramer_von_mises import (
+        cramer_von_mises_asymptotic_cdf,
+        cramer_von_mises_asymptotic_sf,
+        cramer_von_mises_cdf,
+        cramer_von_mises_sf,
+    )
+    from uncertis.stats.inference.testing.edf import (
+        AndersonDarlingResult,
+        CramerVonMisesResult,
+        KolmogorovSmirnovResult,
+        TwoSampleKolmogorovSmirnovResult,
+        anderson_darling_test,
+        cramer_von_mises_test,
+        kolmogorov_smirnov_test,
+        kolmogorov_smirnov_two_sample_test,
+    )
+    from uncertis.stats.inference.testing.fisher_exact import (
+        FisherExactRxCResult,
+        fisher_exact_rxc_test,
+    )
+    from uncertis.stats.inference.testing.ksample import (
+        ClassicalTestResult,
+        PairwiseComparison,
+        PairwiseComparisonResult,
+        bartlett_test,
+        brown_forsythe_test,
+        cochran_q_test,
+        dunn_test,
+        fligner_killeen_test,
+        friedman_test,
+        kruskal_wallis_test,
+        levene_test,
+        shapiro_wilk_coefficients,
+        shapiro_wilk_test,
+        sign_test,
+        tukey_hsd_test,
+        welch_anova,
+    )
+    from uncertis.stats.inference.testing.multiple_testing import (
+        MultipleTestingResult,
+        adjust_p_values,
+    )
+    from uncertis.stats.inference.testing.normality import (
+        EDFNormalityTest,
+        NormalityTests,
+        cramer_von_mises_statistic,
+        lilliefors_p_value,
+        normality_tests,
+    )
+    from uncertis.stats.inference.testing.parametric import (
+        AnovaResult,
+        BinomialTestResult,
+        ChiSquareTestResult,
+        EquivalenceTestResult,
+        FisherExactResult,
+        InputRoundingWarning,
+        SmallExpectedCountWarning,
+        TTestResult,
+        binomial_test,
+        chi_square_goodness_of_fit,
+        chi_square_independence_test,
+        fisher_exact_test,
+        one_sample_t_test,
+        one_way_anova,
+        paired_t_test,
+        tost_equivalence_test,
+        two_sample_t_test,
+        welch_satterthwaite_df,
+    )
+    from uncertis.stats.inference.testing.power import (
+        SampleSizeResult,
+        cohens_d,
+        hedges_correction,
+        hedges_g,
+        pooled_standard_deviation,
+        required_sample_size,
+        t_test_power,
+        z_test_power,
+    )
+    from uncertis.stats.inference.testing.prediction_powered import (
+        PredictionPoweredMean,
+        prediction_powered_mean,
+        prediction_powered_variance,
+        prediction_powered_weight,
+    )
+    from uncertis.stats.inference.testing.rank_tests import (
+        RankTestResult,
+        mann_whitney_u_distribution,
+        mann_whitney_u_test,
+        signed_rank_distribution,
+        wilcoxon_signed_rank_test,
+    )
+    from uncertis.stats.inference.testing.resampling import (
+        BootstrapInterval,
+        BootstrapResult,
+        JackknifeResult,
+        PermutationTestResult,
+        bootstrap,
+        bootstrap_confidence_interval,
+        jackknife,
+        permutation_test,
+    )
+    from uncertis.stats.inference.testing.sampling_distributions import (
+        chi_square_sf,
+        f_sf,
+        noncentral_t_cdf,
+        standard_normal_cdf,
+        standard_normal_sf,
+        student_t_sf,
+        student_t_two_sided_p,
+    )
+    from uncertis.stats.inference.testing.studentized_range import (
+        studentized_range_cdf,
+        studentized_range_quantile,
+        studentized_range_sf,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "transitional_mcmc",

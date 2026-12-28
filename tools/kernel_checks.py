@@ -79,6 +79,7 @@ sys.exit(0 if result.wasSuccessful() else 1)
 CALLS = """
 import test_kernels as cases
 from uncertis.core.kernels import use_kernels
+cases.load_users()
 calls = answers = 0
 for wrapper in cases.MODULE.wrappers:
     make = cases.ARGUMENTS.get(wrapper.kernel)

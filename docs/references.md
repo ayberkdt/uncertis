@@ -12632,3 +12632,11 @@ on Computers* 64(7), 2060-2070, 2015. DOI:
 
 Radford M. Neal. "Fast Exact Summation Using Small and Large Superaccumulators."
 Preprint, 2015. [arXiv:1505.05571](https://arxiv.org/abs/1505.05571).
+
+## REF-PEP-562
+
+Ivan Levkivskyi. "PEP 562 – Module __getattr__ and __dir__." Python Enhancement
+Proposals, 2017.
+[https://peps.python.org/pep-0562/](https://peps.python.org/pep-0562/). Cited
+for the function `__getattr__` of a module, which Python calls when a name is
+missing. With it a package loads the module of a name at its first use.

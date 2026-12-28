@@ -131,248 +131,255 @@ References:
 
 """
 
-from uncertis.engineering.reliability.active_learning import (
-    AKMCS_DESIGNS,
-    AKMCS_GP_REGULARIZATION,
-    AKMCSIteration,
-    AKMCSResult,
-    ak_mcs,
-)
-from uncertis.engineering.reliability.adaptive import (
-    CE_COVARIANCE_FLOOR,
-    CE_MAX_UNCOVERED_ELITE_FRACTION,
-    CE_MIN_FAILURE_ESS_FRACTION,
-    CE_MIN_MEAN_NORM,
-    CrossEntropyResult,
-    LineSamplingResult,
-    NoFailureObservedWarning,
-    cross_entropy_importance_sampling,
-    line_sampling,
-)
-from uncertis.engineering.reliability.ak_subset import (
-    AKSS_GP_REGULARIZATION,
-    AKSSResult,
-    AKSSRound,
-    ak_ss,
-)
-from uncertis.engineering.reliability.allocation import (
-    AllocationResult,
-    MettasCost,
-    agree_allocation,
-    arinc_allocation,
-    cost_optimal_allocation,
-    cost_optimal_series_allocation,
-    equal_apportionment,
-    feasibility_of_objectives,
-)
-from uncertis.engineering.reliability.analysis import (
-    DirectionalSamplingResult,
-    DirectReliabilityResult,
-    LimitState,
-    LinearNormalFORMResult,
-    WeightedFailureResult,
-    estimate_directional_failure_probability,
-    estimate_failure_probability,
-    estimate_weighted_failure_probability,
-    linear_normal_form,
-)
-from uncertis.engineering.reliability.bayesian_updating import (
-    BUS_MARGIN,
-    BUS_SAMPLERS,
-    BUS_SCALED_LIKELIHOOD,
-    BUS_VIOLATION_TOLERANCE,
-    BUSResult,
-    bus_limit_state,
-    bus_subset_simulation,
-)
-from uncertis.engineering.reliability.certification import (
-    CERTIFICATION_MAX_SIZE,
-    CERTIFICATION_RULES,
-    CERTIFICATION_SCAN_PLATEAUS,
-    CertificationProbability,
-    CertificationSampleSize,
-    MovingParticlesCertification,
-    certification_margin,
-    certification_probability,
-    certification_sample_size,
-    moving_particles_certification_probability,
-)
-from uncertis.engineering.reliability.chance_constraints import (
-    DISTRIBUTION_FREE_INEQUALITIES,
-    ChanceConstrainedResult,
-    ScenarioSampleSize,
-    ViolationCertificate,
-    certify_design,
-    certify_violation_frequency,
-    distribution_free_chance_margin,
-    normal_linear_chance_margin,
-    normal_linear_violation_probability,
-    scenario_confidence,
-    scenario_posterior_violation_bound,
-    scenario_sample_size,
-    scenario_violation_bound,
-    solve_chance_constrained,
-)
-from uncertis.engineering.reliability.data import (
-    SIDES,
-    TERMINATIONS,
-    CrowAMSAAFit,
-    DemandFailureEstimate,
-    FailureRateBounds,
-    FailureRateEstimate,
-    crow_amsaa_fit,
-    demand_failure_probability,
-    demonstration_test_time,
-    failure_rate_bounds,
-    failure_rate_estimate,
-    success_run_sample_size,
-)
-from uncertis.engineering.reliability.design_optimization import (
-    VERIFICATION_METHODS,
-    ConstrainedResult,
-    DesignVerification,
-    RBDOIteration,
-    RBDOResult,
-    minimize_constrained,
-    rbdo_double_loop,
-    rbdo_sora,
-    verify_design_reliability,
-)
-from uncertis.engineering.reliability.design_points import (
-    MixtureImportanceResult,
-    MultipleDesignPointsResult,
-    MultiPointFORMResult,
-    bulge_value,
-    find_design_points,
-    mixture_importance_sampling,
-    multi_point_form,
-)
-from uncertis.engineering.reliability.directional import (
-    RADIUS_TAIL_PROBABILITY,
-    DirectionalSimulationResult,
-    default_radius_max,
-    directional_simulation,
-)
-from uncertis.engineering.reliability.improved_cross_entropy import (
-    ICE_COVARIANCE_FLOOR,
-    ICE_FAMILIES,
-    ICE_TARGET_CV,
-    ImprovedCrossEntropyResult,
-    improved_cross_entropy,
-    smoothing_scale,
-)
-from uncertis.engineering.reliability.learning import (
-    BOUNDS_QUANTILE,
-    LEARNING_FUNCTIONS,
-    LEARNING_THRESHOLDS,
-    STOPPING_RULES,
-    bounds_satisfied,
-    learning_value,
-    probability_bounds,
-    select_learning_point,
-    stopping_satisfied,
-)
-from uncertis.engineering.reliability.model_based import (
-    DesignParameterResult,
-    FORMResult,
-    InverseFORMResult,
-    ModelLimitState,
-    SORMResult,
-    correlated_importance,
-    design_for_target_beta,
-    form_hlrf,
-    generalized_reliability_index,
-    inverse_form,
-    principal_curvatures,
-    second_order_probabilities,
-    sorm,
-)
-from uncertis.engineering.reliability.particles import (
-    MovingParticlesResult,
-    moving_particles,
-    moving_particles_interval,
-)
-from uncertis.engineering.reliability.population_posterior import (
-    GaussianProcessPopulationPosterior,
-    PopulationPosterior,
-    SurrogatePopulationPosterior,
-)
-from uncertis.engineering.reliability.reliability_sensitivity import (
-    FailureSobolResult,
-    FORMSensitivityResult,
-    ScoreSensitivityResult,
-    failure_indicator_sobol,
-    form_sensitivities,
-    form_sensitivities_finite_difference,
-    normal_input_limit_state,
-    normal_parameter_names,
-    normal_scores,
-    score_function_estimator,
-    score_function_monte_carlo,
-    score_function_subset,
-)
-from uncertis.engineering.reliability.robust import (
-    BoxUncertainty,
-    EllipsoidalUncertainty,
-    RobustSupport,
-    SampledWorstCase,
-    ScenarioMinimaxResult,
-    minimize_scenario_maximum,
-    robust_affine_constraint,
-    robust_affine_support,
-    sampled_worst_case,
-)
-from uncertis.engineering.reliability.sequential_importance import (
-    SequentialImportanceResult,
-    sequential_importance_sampling,
-)
-from uncertis.engineering.reliability.simulation import (
-    AVAILABLE_METHODS,
-    METHODS,
-    OPTIONAL_METHODS,
-    SUBSET_SAMPLERS,
-    DesignPointImportanceResult,
-    MethodComparison,
-    MethodComparisonRow,
-    ModelMonteCarloResult,
-    SubsetSimulationResult,
-    compare_reliability_methods,
-    design_point_importance_sampling,
-    model_monte_carlo,
-    subset_simulation,
-)
-from uncertis.engineering.reliability.splitting import (
-    OPTIMAL_LEVEL_EXPONENT,
-    OPTIMAL_LEVEL_PROBABILITY,
-    OPTIMAL_LEVELS_PER_LOG,
-    OptimalSplittingResult,
-    moving_particles_coefficient_of_variation,
-    optimal_splitting,
-    splitting_coefficient_of_variation,
-)
-from uncertis.engineering.reliability.systems import (
-    SeriesSystemBounds,
-    SystemReliabilityResult,
-    bivariate_normal_cdf,
-    gauss_legendre,
-    series_system_bounds,
-    system_failure_probability,
-)
-from uncertis.engineering.reliability.time_variant import (
-    FirstPassageResult,
-    FirstPassageRow,
-    GaussianProcessModel,
-    HarmonicProcess,
-    Matern32Process,
-    PHI2Result,
-    first_passage_comparison,
-    first_passage_monte_carlo,
-    first_passage_subset_simulation,
-    phi2_outcrossing_probability,
-    phi2_outcrossing_rate,
-    phi2_time_variant,
-    rice_upcrossing_rate,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.engineering.reliability.active_learning import (
+        AKMCS_DESIGNS,
+        AKMCS_GP_REGULARIZATION,
+        AKMCSIteration,
+        AKMCSResult,
+        ak_mcs,
+    )
+    from uncertis.engineering.reliability.adaptive import (
+        CE_COVARIANCE_FLOOR,
+        CE_MAX_UNCOVERED_ELITE_FRACTION,
+        CE_MIN_FAILURE_ESS_FRACTION,
+        CE_MIN_MEAN_NORM,
+        CrossEntropyResult,
+        LineSamplingResult,
+        NoFailureObservedWarning,
+        cross_entropy_importance_sampling,
+        line_sampling,
+    )
+    from uncertis.engineering.reliability.ak_subset import (
+        AKSS_GP_REGULARIZATION,
+        AKSSResult,
+        AKSSRound,
+        ak_ss,
+    )
+    from uncertis.engineering.reliability.allocation import (
+        AllocationResult,
+        MettasCost,
+        agree_allocation,
+        arinc_allocation,
+        cost_optimal_allocation,
+        cost_optimal_series_allocation,
+        equal_apportionment,
+        feasibility_of_objectives,
+    )
+    from uncertis.engineering.reliability.analysis import (
+        DirectionalSamplingResult,
+        DirectReliabilityResult,
+        LimitState,
+        LinearNormalFORMResult,
+        WeightedFailureResult,
+        estimate_directional_failure_probability,
+        estimate_failure_probability,
+        estimate_weighted_failure_probability,
+        linear_normal_form,
+    )
+    from uncertis.engineering.reliability.bayesian_updating import (
+        BUS_MARGIN,
+        BUS_SAMPLERS,
+        BUS_SCALED_LIKELIHOOD,
+        BUS_VIOLATION_TOLERANCE,
+        BUSResult,
+        bus_limit_state,
+        bus_subset_simulation,
+    )
+    from uncertis.engineering.reliability.certification import (
+        CERTIFICATION_MAX_SIZE,
+        CERTIFICATION_RULES,
+        CERTIFICATION_SCAN_PLATEAUS,
+        CertificationProbability,
+        CertificationSampleSize,
+        MovingParticlesCertification,
+        certification_margin,
+        certification_probability,
+        certification_sample_size,
+        moving_particles_certification_probability,
+    )
+    from uncertis.engineering.reliability.chance_constraints import (
+        DISTRIBUTION_FREE_INEQUALITIES,
+        ChanceConstrainedResult,
+        ScenarioSampleSize,
+        ViolationCertificate,
+        certify_design,
+        certify_violation_frequency,
+        distribution_free_chance_margin,
+        normal_linear_chance_margin,
+        normal_linear_violation_probability,
+        scenario_confidence,
+        scenario_posterior_violation_bound,
+        scenario_sample_size,
+        scenario_violation_bound,
+        solve_chance_constrained,
+    )
+    from uncertis.engineering.reliability.data import (
+        SIDES,
+        TERMINATIONS,
+        CrowAMSAAFit,
+        DemandFailureEstimate,
+        FailureRateBounds,
+        FailureRateEstimate,
+        crow_amsaa_fit,
+        demand_failure_probability,
+        demonstration_test_time,
+        failure_rate_bounds,
+        failure_rate_estimate,
+        success_run_sample_size,
+    )
+    from uncertis.engineering.reliability.design_optimization import (
+        VERIFICATION_METHODS,
+        ConstrainedResult,
+        DesignVerification,
+        RBDOIteration,
+        RBDOResult,
+        minimize_constrained,
+        rbdo_double_loop,
+        rbdo_sora,
+        verify_design_reliability,
+    )
+    from uncertis.engineering.reliability.design_points import (
+        MixtureImportanceResult,
+        MultipleDesignPointsResult,
+        MultiPointFORMResult,
+        bulge_value,
+        find_design_points,
+        mixture_importance_sampling,
+        multi_point_form,
+    )
+    from uncertis.engineering.reliability.directional import (
+        RADIUS_TAIL_PROBABILITY,
+        DirectionalSimulationResult,
+        default_radius_max,
+        directional_simulation,
+    )
+    from uncertis.engineering.reliability.improved_cross_entropy import (
+        ICE_COVARIANCE_FLOOR,
+        ICE_FAMILIES,
+        ICE_TARGET_CV,
+        ImprovedCrossEntropyResult,
+        improved_cross_entropy,
+        smoothing_scale,
+    )
+    from uncertis.engineering.reliability.learning import (
+        BOUNDS_QUANTILE,
+        LEARNING_FUNCTIONS,
+        LEARNING_THRESHOLDS,
+        STOPPING_RULES,
+        bounds_satisfied,
+        learning_value,
+        probability_bounds,
+        select_learning_point,
+        stopping_satisfied,
+    )
+    from uncertis.engineering.reliability.model_based import (
+        DesignParameterResult,
+        FORMResult,
+        InverseFORMResult,
+        ModelLimitState,
+        SORMResult,
+        correlated_importance,
+        design_for_target_beta,
+        form_hlrf,
+        generalized_reliability_index,
+        inverse_form,
+        principal_curvatures,
+        second_order_probabilities,
+        sorm,
+    )
+    from uncertis.engineering.reliability.particles import (
+        MovingParticlesResult,
+        moving_particles,
+        moving_particles_interval,
+    )
+    from uncertis.engineering.reliability.population_posterior import (
+        GaussianProcessPopulationPosterior,
+        PopulationPosterior,
+        SurrogatePopulationPosterior,
+    )
+    from uncertis.engineering.reliability.reliability_sensitivity import (
+        FailureSobolResult,
+        FORMSensitivityResult,
+        ScoreSensitivityResult,
+        failure_indicator_sobol,
+        form_sensitivities,
+        form_sensitivities_finite_difference,
+        normal_input_limit_state,
+        normal_parameter_names,
+        normal_scores,
+        score_function_estimator,
+        score_function_monte_carlo,
+        score_function_subset,
+    )
+    from uncertis.engineering.reliability.robust import (
+        BoxUncertainty,
+        EllipsoidalUncertainty,
+        RobustSupport,
+        SampledWorstCase,
+        ScenarioMinimaxResult,
+        minimize_scenario_maximum,
+        robust_affine_constraint,
+        robust_affine_support,
+        sampled_worst_case,
+    )
+    from uncertis.engineering.reliability.sequential_importance import (
+        SequentialImportanceResult,
+        sequential_importance_sampling,
+    )
+    from uncertis.engineering.reliability.simulation import (
+        AVAILABLE_METHODS,
+        METHODS,
+        OPTIONAL_METHODS,
+        SUBSET_SAMPLERS,
+        DesignPointImportanceResult,
+        MethodComparison,
+        MethodComparisonRow,
+        ModelMonteCarloResult,
+        SubsetSimulationResult,
+        compare_reliability_methods,
+        design_point_importance_sampling,
+        model_monte_carlo,
+        subset_simulation,
+    )
+    from uncertis.engineering.reliability.splitting import (
+        OPTIMAL_LEVEL_EXPONENT,
+        OPTIMAL_LEVEL_PROBABILITY,
+        OPTIMAL_LEVELS_PER_LOG,
+        OptimalSplittingResult,
+        moving_particles_coefficient_of_variation,
+        optimal_splitting,
+        splitting_coefficient_of_variation,
+    )
+    from uncertis.engineering.reliability.systems import (
+        SeriesSystemBounds,
+        SystemReliabilityResult,
+        bivariate_normal_cdf,
+        gauss_legendre,
+        series_system_bounds,
+        system_failure_probability,
+    )
+    from uncertis.engineering.reliability.time_variant import (
+        FirstPassageResult,
+        FirstPassageRow,
+        GaussianProcessModel,
+        HarmonicProcess,
+        Matern32Process,
+        PHI2Result,
+        first_passage_comparison,
+        first_passage_monte_carlo,
+        first_passage_subset_simulation,
+        phi2_outcrossing_probability,
+        phi2_outcrossing_rate,
+        phi2_time_variant,
+        rice_upcrossing_rate,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "rice_upcrossing_rate",

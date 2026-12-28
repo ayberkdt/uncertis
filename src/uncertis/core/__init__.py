@@ -60,193 +60,200 @@ References:
 
 """
 
-from uncertis.core.arithmetic import (
-    ArithmeticReport,
-    UnsoundArithmeticError,
-    check_arithmetic,
-    require_arithmetic,
-)
-from uncertis.core.batch import (
-    AskTellSession,
-    BatchModel,
-    EvaluationRequest,
-    batch_from_pointwise,
-    request,
-    run_procedure,
-    scalar_outputs,
-    vector_outputs,
-)
-from uncertis.core.campaign_report import (
-    CAMPAIGN_REPORT_KIND,
-    CAMPAIGN_REPORT_REQUIRED_SECTIONS,
-    CAMPAIGN_REPORT_VERSION,
-    SAMPLE_SIZE_RULE_KEY,
-    CampaignReport,
-    CampaignReportError,
-    Preregistration,
-    PreregistrationCheck,
-    PreregistrationError,
-    campaign_report_from_stored,
-    check_preregistration,
-    evaluate_sample_size_rule,
-    load_stored_campaign_report,
-    validate_campaign_report,
-)
-from uncertis.core.evidence_records import (
-    RECORD_SCHEMA_VERSION,
-    DesignCandidate,
-    ObservationBatch,
-    ResultEvidence,
-    canonical_json,
-    sha256_digest,
-)
-from uncertis.core.kernels import (
-    KernelMismatchError,
-    KernelReport,
-    kernel_report,
-    use_kernels,
-)
-from uncertis.core.observation_protocols import (
-    CapabilityDeclaring,
-    CovarianceLike,
-    CovarianceOperator,
-    ObservationIdentifiers,
-    ObservationLikelihood,
-    ObservationModel,
-    ObservationSimulator,
-    RestrictableObservation,
-    ScoredObservationModel,
-    SolvableCovariance,
-    SubsettableCovariance,
-    covariance_capabilities,
-    observation_capabilities,
-)
-from uncertis.core.parallel_executor import (
-    BLOCK_RNG_RULE,
-    CHECKPOINT_SCHEMA_VERSION,
-    THREAD_CAP_VARIABLES,
-    BlockAttempt,
-    BlockExecutionError,
-    BlockRun,
-    BlockRunCancelled,
-    BlockTimeout,
-    CancelToken,
-    CheckpointError,
-    CheckpointStatus,
-    block_ranges,
-    block_seed,
-    block_stream,
-    checkpoint_status,
-    merge_tree,
-    run_blocks,
-)
-from uncertis.core.protocols import (
-    ContinuousProbabilityLaw,
-    CumulativeDistribution,
-    DiscreteProbabilityLaw,
-    HasDimension,
-    HasMeanAndVariance,
-    HazardFunction,
-    LogProbabilityDensity,
-    LogProbabilityMassFunction,
-    MultivariateLogDensity,
-    MultivariateLogMass,
-    MultivariateMoments,
-    MultivariateSampler,
-    ProbabilityDensity,
-    ProbabilityMassFunction,
-    QuantileFunction,
-    SurvivalFunction,
-)
-from uncertis.core.random_streams import (
-    RandomStream,
-    derive_seed,
-    resolve_stream,
-    splitmix64,
-)
-from uncertis.core.resource_records import (
-    RESOURCE_RECORD_SCHEMA_VERSION,
-    ResourceRecord,
-    RssSnapshot,
-    measure_resources,
-    rss_snapshot,
-)
-from uncertis.core.scales import (
-    WEAKEST_SCALE,
-    Meaningfulness,
-    ScaleEvidence,
-    ScaleType,
-    is_admissible,
-    meaningfulness,
-)
-from uncertis.core.seed_lineage import SeedLineage, run_named_tasks
-from uncertis.core.solver_status import (
-    BREAKDOWN,
-    BUDGET_EXHAUSTED,
-    CANCELLED,
-    CERTIFIED_STATUSES,
-    CONVERGED,
-    INFEASIBLE_CERTIFIED,
-    INVALID_STRUCTURE,
-    MAX_ITERATIONS,
-    NONDIFFERENTIABLE,
-    NONFINITE,
-    SINGULAR,
-    STAGNATION,
-    STATUSES,
-    SUCCESS_STATUSES,
-    SUSPECTED_INFEASIBLE,
-    UNBOUNDED_CERTIFIED,
-    UNSUPPORTED,
-    StatusAudit,
-    StatusOccurrence,
-    audit_status_strings,
-    is_certified,
-    is_status,
-    is_success,
-    map_external_status,
-)
-from uncertis.core.stability import (
-    MODULE_STABILITY,
-    PACKAGE_STABILITY,
-    Stability,
-    deprecated,
-    package_stability,
-)
-from uncertis.core.timescales import (
-    TimeScale,
-    TimeStamp,
-    convert_timestamp,
-    elapsed_seconds,
-)
-from uncertis.core.units import (
-    BASE_DIMENSIONS,
-    SI_PREFIXES,
-    TEMPERATURE,
-    TEMPERATURE_DIFFERENCE,
-    UNIT_REGISTRY,
-    Dimension,
-    QuantityValue,
-    Unit,
-    amplitude_level_db,
-    check_compatible,
-    conversion_map,
-    convert_covariance,
-    convert_value,
-    difference_unit,
-    parse_unit,
-    power_level_db,
-    quantity_difference,
-    quantity_sum,
-    unit,
-)
-from uncertis.core.validation import (
-    coerce_finite_sample,
-    require_finite_complex,
-    require_finite_real,
-    require_non_negative_finite_real,
-    require_probability,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.core.arithmetic import (
+        ArithmeticReport,
+        UnsoundArithmeticError,
+        check_arithmetic,
+        require_arithmetic,
+    )
+    from uncertis.core.batch import (
+        AskTellSession,
+        BatchModel,
+        EvaluationRequest,
+        batch_from_pointwise,
+        request,
+        run_procedure,
+        scalar_outputs,
+        vector_outputs,
+    )
+    from uncertis.core.campaign_report import (
+        CAMPAIGN_REPORT_KIND,
+        CAMPAIGN_REPORT_REQUIRED_SECTIONS,
+        CAMPAIGN_REPORT_VERSION,
+        SAMPLE_SIZE_RULE_KEY,
+        CampaignReport,
+        CampaignReportError,
+        Preregistration,
+        PreregistrationCheck,
+        PreregistrationError,
+        campaign_report_from_stored,
+        check_preregistration,
+        evaluate_sample_size_rule,
+        load_stored_campaign_report,
+        validate_campaign_report,
+    )
+    from uncertis.core.evidence_records import (
+        RECORD_SCHEMA_VERSION,
+        DesignCandidate,
+        ObservationBatch,
+        ResultEvidence,
+        canonical_json,
+        sha256_digest,
+    )
+    from uncertis.core.kernels import (
+        KernelMismatchError,
+        KernelReport,
+        kernel_report,
+        use_kernels,
+    )
+    from uncertis.core.observation_protocols import (
+        CapabilityDeclaring,
+        CovarianceLike,
+        CovarianceOperator,
+        ObservationIdentifiers,
+        ObservationLikelihood,
+        ObservationModel,
+        ObservationSimulator,
+        RestrictableObservation,
+        ScoredObservationModel,
+        SolvableCovariance,
+        SubsettableCovariance,
+        covariance_capabilities,
+        observation_capabilities,
+    )
+    from uncertis.core.parallel_executor import (
+        BLOCK_RNG_RULE,
+        CHECKPOINT_SCHEMA_VERSION,
+        THREAD_CAP_VARIABLES,
+        BlockAttempt,
+        BlockExecutionError,
+        BlockRun,
+        BlockRunCancelled,
+        BlockTimeout,
+        CancelToken,
+        CheckpointError,
+        CheckpointStatus,
+        block_ranges,
+        block_seed,
+        block_stream,
+        checkpoint_status,
+        merge_tree,
+        run_blocks,
+    )
+    from uncertis.core.protocols import (
+        ContinuousProbabilityLaw,
+        CumulativeDistribution,
+        DiscreteProbabilityLaw,
+        HasDimension,
+        HasMeanAndVariance,
+        HazardFunction,
+        LogProbabilityDensity,
+        LogProbabilityMassFunction,
+        MultivariateLogDensity,
+        MultivariateLogMass,
+        MultivariateMoments,
+        MultivariateSampler,
+        ProbabilityDensity,
+        ProbabilityMassFunction,
+        QuantileFunction,
+        SurvivalFunction,
+    )
+    from uncertis.core.random_streams import (
+        RandomStream,
+        derive_seed,
+        resolve_stream,
+        splitmix64,
+    )
+    from uncertis.core.resource_records import (
+        RESOURCE_RECORD_SCHEMA_VERSION,
+        ResourceRecord,
+        RssSnapshot,
+        measure_resources,
+        rss_snapshot,
+    )
+    from uncertis.core.scales import (
+        WEAKEST_SCALE,
+        Meaningfulness,
+        ScaleEvidence,
+        ScaleType,
+        is_admissible,
+        meaningfulness,
+    )
+    from uncertis.core.seed_lineage import SeedLineage, run_named_tasks
+    from uncertis.core.solver_status import (
+        BREAKDOWN,
+        BUDGET_EXHAUSTED,
+        CANCELLED,
+        CERTIFIED_STATUSES,
+        CONVERGED,
+        INFEASIBLE_CERTIFIED,
+        INVALID_STRUCTURE,
+        MAX_ITERATIONS,
+        NONDIFFERENTIABLE,
+        NONFINITE,
+        SINGULAR,
+        STAGNATION,
+        STATUSES,
+        SUCCESS_STATUSES,
+        SUSPECTED_INFEASIBLE,
+        UNBOUNDED_CERTIFIED,
+        UNSUPPORTED,
+        StatusAudit,
+        StatusOccurrence,
+        audit_status_strings,
+        is_certified,
+        is_status,
+        is_success,
+        map_external_status,
+    )
+    from uncertis.core.stability import (
+        MODULE_STABILITY,
+        PACKAGE_STABILITY,
+        Stability,
+        deprecated,
+        package_stability,
+    )
+    from uncertis.core.timescales import (
+        TimeScale,
+        TimeStamp,
+        convert_timestamp,
+        elapsed_seconds,
+    )
+    from uncertis.core.units import (
+        BASE_DIMENSIONS,
+        SI_PREFIXES,
+        TEMPERATURE,
+        TEMPERATURE_DIFFERENCE,
+        UNIT_REGISTRY,
+        Dimension,
+        QuantityValue,
+        Unit,
+        amplitude_level_db,
+        check_compatible,
+        conversion_map,
+        convert_covariance,
+        convert_value,
+        difference_unit,
+        parse_unit,
+        power_level_db,
+        quantity_difference,
+        quantity_sum,
+        unit,
+    )
+    from uncertis.core.validation import (
+        coerce_finite_sample,
+        require_finite_complex,
+        require_finite_real,
+        require_non_negative_finite_real,
+        require_probability,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "AskTellSession",

@@ -23,6 +23,7 @@ import math
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cache
 from operator import xor
 
 from uncertis._scimeta import equation as _equation
@@ -37,6 +38,7 @@ from uncertis.uq.sampling._joe_kuo import JOE_KUO_MAX_DIMENSION, joe_kuo_table
 Point = tuple[float, ...]
 
 
+@cache
 @_source("REF-HALTON-1960", where=None, relation="background")
 def _first_primes(count: int) -> tuple[int, ...]:
     """Return the first ``count`` primes by trial division.
@@ -55,12 +57,6 @@ def _first_primes(count: int) -> tuple[int, ...]:
 
 
 HALTON_MAX_DIMENSION = 1024
-_PRIMES = _first_primes(HALTON_MAX_DIMENSION)
-
-# Primitive-polynomial degree s, inner-coefficient code a, and initial odd
-# direction integers m_1..m_s for Sobol dimensions 2..1024 (dimension 1 is the
-# van der Corput sequence in base two), from Joe and Kuo (2008).
-_SOBOL_TABLE: tuple[tuple[int, int, tuple[int, ...]], ...] = joe_kuo_table()
 SOBOL_MAX_DIMENSION = JOE_KUO_MAX_DIMENSION
 _SOBOL_BITS = 52
 SCRAMBLES = ("shift", "owen")
@@ -428,8 +424,8 @@ def halton(
     """
     check_seed(seed)
     _check_size_dimension(size, dimension)
-    if dimension > len(_PRIMES):
-        raise ValueError(f"halton supports at most {len(_PRIMES)} dimensions")
+    if dimension > HALTON_MAX_DIMENSION:
+        raise ValueError(f"halton supports at most {HALTON_MAX_DIMENSION} dimensions")
     if isinstance(skip, bool) or not isinstance(skip, int) or skip < 0:
         raise ValueError("skip must be a non-negative integer")
     randomized = scramble or shift
@@ -437,8 +433,9 @@ def halton(
     generator = stream.generator() if stream else None
     tables: list[list[list[int]] | None] = []
     shifts: list[float] = []
+    primes = _first_primes(HALTON_MAX_DIMENSION)
     for axis in range(dimension):
-        base = _PRIMES[axis]
+        base = primes[axis]
         if scramble and generator is not None:
             permutations: list[list[int]] = []
             for _ in range(_digit_count(base)):
@@ -453,7 +450,7 @@ def halton(
     for index in range(skip, skip + size):
         point: list[float] = []
         for axis in range(dimension):
-            base = _PRIMES[axis]
+            base = primes[axis]
             table = tables[axis]
             if table is None:
                 value = radical_inverse(index, base)
@@ -499,7 +496,8 @@ def _sobol_directions(dimension: int) -> list[list[int]]:
     directions: list[list[int]] = [
         [1 << (_SOBOL_BITS - 1 - k) for k in range(_SOBOL_BITS)]
     ]
-    for degree, code, initial in _SOBOL_TABLE[: dimension - 1]:
+    # Dimension 1 is the van der Corput sequence in base two and not in the table.
+    for degree, code, initial in joe_kuo_table()[: dimension - 1]:
         m = list(initial)
         for k in range(degree, _SOBOL_BITS):
             value = m[k - degree] ^ (m[k - degree] << degree)
