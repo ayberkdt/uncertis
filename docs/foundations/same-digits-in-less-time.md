@@ -10,6 +10,10 @@ A faster program is often a slightly different program: it adds in another order
 The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0710](../adr/ADR-0710-one-matrix-and-many-right-hand-sides.md), the measurements in
 [research/computing-core](../research/computing-core/README.md).
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/times-as-fast-dark.png"><img alt="For eleven kinds of work two marks on a logarithmic scale show how many times as fast it is than before, in Python alone and with compiled kernels" src="../images/guides/times-as-fast.png"></picture>
+
+*The present code against the code before this work, for the same digits. In Python alone a recorded formula is 14 times as fast, and an inverse that solves for all its right-hand sides together is 11 times as fast. With the compiled kernels of section 3 the inverse is 688 times as fast and a linear system with 30 unknowns 109 times. A derivative that is not recorded gains nothing.*
+
 ## 1. Where does the time go?
 
 A processor multiplies two numbers in less than a nanosecond. Python needs 30 to 50 nanoseconds to find the two numbers and to store the result. So the arithmetic is almost free, and what counts is how often Python has to do something.

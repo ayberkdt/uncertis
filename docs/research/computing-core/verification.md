@@ -139,7 +139,7 @@ this branch, and with the kernels of the first part.
 | Every request for memory fails, alone or with all later ones | 7,254 cases on Python 3.11 and 7,244 on 3.12 | an error or the right result; no crash, no wrong value, nothing left behind |
 | A signal such as Ctrl-C while a kernel works | every kernel, a look after every step; and a large problem with the usual distance | the 21 kernels with long loops end with the error of the handler, nothing is left behind, and looks change no result |
 | Errors planted into the C files | 33 | all found, four of them when the module was loaded |
-| The whole test suite without the module | 1,030 test files on Python 3.13 | passed |
+| The whole test suite without the module | 1,031 test files on Python 3.13 | passed, the test of the guide figures after the last guide had its figure |
 | Errors planted into the new Python code | 44 | all found |
 
 - The proof in Lean covers the rule for the last digit and the rule for sums that are only compared with a limit. It uses four properties

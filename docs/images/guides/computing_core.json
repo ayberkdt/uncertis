@@ -1,0 +1,13 @@
+{
+  "times-as-fast": {
+    "guide": "same-digits-in-less-time",
+    "alt": "For eleven kinds of work two marks on a logarithmic scale show how many times as fast it is than before, in Python alone and with compiled kernels",
+    "facts": {
+      "inverse in Python": "11 times",
+      "inverse with kernels": "688 times",
+      "formula in Python": "14 times",
+      "linear system": "109 times"
+    },
+    "audit": "skipped"
+  }
+}
