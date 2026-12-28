@@ -4,7 +4,7 @@ Run it with the interpreter of an environment into which the wheel was
 installed, from any directory, in isolated mode so that neither the working
 directory nor ``PYTHONPATH`` can put the source tree on the path::
 
-    python -I tools/smoke_test_wheel.py
+    python -I tools/smoke_test_wheel.py [--kernels]
 
 The script checks that ``uncertis`` is imported from the installed
 distribution and not from ``src/``; that ``uncertis.__version__`` equals the
@@ -15,6 +15,10 @@ analysis of a linear limit state in two normal variables reproduce the closed
 form. Modules that need an optional dependency that is not installed (for
 example Matplotlib) are reported and skipped. The exit status is non-zero
 when any check fails.
+
+With ``--kernels`` the compiled kernels have to be in the wheel and in use, and
+their tests in ``tests/`` have to pass against the installed package (ADR-0717).
+This needs pytest and mpmath.
 
 References:
     [REF-PYPA-CORE-METADATA], [REF-PYTHON-IMPORTLIB-METADATA], and
@@ -28,6 +32,7 @@ import importlib
 import importlib.metadata
 import math
 import pkgutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -153,6 +158,34 @@ def check_example() -> list[str]:
     return failures
 
 
+def check_kernels() -> list[str]:
+    """Look for the compiled kernels and run their tests.
+
+    Returns:
+        Failure messages; empty when the kernels are used and their tests pass.
+
+    References:
+        [EQ-LINALG-EXACT-001]. No equation is evaluated.
+
+    """
+    from uncertis.core.kernels import kernel_report
+
+    report = kernel_report()
+    print(f"kernels {report.state}, built by {report.compiler or 'nobody'}")
+    if report.state != "on":
+        return [f"the kernels are {report.state}: {report.reason}"]
+    if report.excluded:
+        print(f"left to Python on this machine: {', '.join(report.excluded)}")
+    tests = REPOSITORY_ROOT / "tests"
+    files = sorted(tests.glob("test_kernel*.py"))
+    files.append(tests / "test_recorded_functions.py")
+    done = subprocess.run(
+        [sys.executable, "-I", "-m", "pytest", "-q", "-rs", *map(str, files)],
+        check=False,
+    )
+    return ["the tests of the kernels failed"] if done.returncode else []
+
+
 def main() -> int:
     """Run every check and print the failures.
 
@@ -164,6 +197,8 @@ def main() -> int:
 
     """
     failures = check_installation() + check_imports() + check_example()
+    if "--kernels" in sys.argv[1:]:
+        failures += check_kernels()
     for failure in failures:
         print(f"FAIL: {failure}", file=sys.stderr)
     print("smoke test passed" if not failures else f"{len(failures)} failures")

@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -76,6 +76,8 @@ jobs:
           - { python-version: "3.13", compiler: gcc }
           # Complex numbers are multiplied and added in another way from 3.14 on.
           - { python-version: "3.14", compiler: gcc }
+          # Without the global lock of the interpreter (ADR-0717)
+          - { python-version: "3.14t", compiler: gcc }
     env:
       CC: ${{ matrix.compiler }}
     steps:
@@ -95,7 +97,8 @@ jobs:
       - name: Every kernel against its Python function
         run: >-
           python -m pytest -q -rs tests/test_kernel*.py tests/test_computing_core_cases.py
-          tests/test_exact_moments.py tests/test_arithmetic_check.py
+          tests/test_recorded_functions.py tests/test_exact_moments.py
+          tests/test_arithmetic_check.py
       - name: Tests of the callers, every result compared
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
@@ -124,6 +127,49 @@ jobs:
       - name: Do the tests find errors in the C files?
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python-version == '3.13' }}
         run: python tools/kernel_checks.py planted
+      - name: Do they find errors that only show without the global lock?
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python-version == '3.14t' }}
+        run: python tools/kernel_checks.py planted --without-lock
+
+  kernels-elsewhere:
+    # The same kernels on other systems (ADR-0717): the compiler of Microsoft, the one of
+    # Apple, and processors of ARM, where a product and a sum may become one operation.
+    # What differs there from Python has to be found when the module is loaded, and left
+    # to Python.
+    runs-on: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04-arm, macos-latest, windows-latest]
+        python-version: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install with the kernels
+        id: install
+        env:
+          UNCERTIS_COMPILED: "1"
+        run: |
+          python -m pip install -e ".[dev]"
+          python -c "from uncertis.core import kernel_report as r; print(r()); assert r().state == 'on'"
+      - name: Every kernel against its Python function
+        shell: bash
+        run: >-
+          python -m pytest -q -rs tests/test_kernel*.py tests/test_computing_core_cases.py
+          tests/test_recorded_functions.py tests/test_exact_moments.py
+          tests/test_arithmetic_check.py
+      - name: Tests of some callers, every result compared
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        env:
+          UNCERTIS_KERNELS: check
+        run: >-
+          python -m pytest -q -rs tests/test_linalg_*.py tests/test_sparse_*.py
+          tests/test_numerics_transforms.py tests/test_autodiff_graph.py
+          tests/test_ode_taylor_series.py tests/test_verified_*.py
+          tests/test_surrogates.py tests/test_same_bits.py
 
   ykn:
     runs-on: ubuntu-latest

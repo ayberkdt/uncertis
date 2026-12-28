@@ -14,7 +14,7 @@ tested evidence.
 - [x] Automated architecture and documentation checks.
 - [x] Architecture decision records (`docs/adr/`).
 - [x] Optional visualization layer separated from mathematics.
-- [x] Continuous integration across supported Python versions (3.11-3.13).
+- [x] Continuous integration across supported Python versions (3.11-3.14).
 - [x] API stability labels and deprecation policy (ADR-0048).
 
 ## Phase 1 — Probability foundations
