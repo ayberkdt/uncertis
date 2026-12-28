@@ -23,7 +23,7 @@ from uncertis.stats.distributions._continuous import (
     density_from_log,
     log_standard_normal_cdf,
     log_standard_normal_sf,
-    standard_normal_sf_dd,
+    normal_tail,
     standardized_double_double,
 )
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
@@ -156,10 +156,9 @@ class Normal(ContinuousDistribution):
 
         """
         point = require_finite_real(x, name="x")
-        high, low = standardized_double_double(point, self.mu, self.sigma)
         # erfc(-z/sqrt 2)/2 equals (1 + erf(z/sqrt 2))/2 but keeps full
         # relative accuracy in the lower tail, where 1 + erf cancels.
-        return standard_normal_sf_dd((-high, -low))
+        return normal_tail(point, self.mu, self.sigma, False)
 
     @_equation("EQ-DIST-NORM-007")
     @_equation("EQ-DIST-TN-004")
@@ -223,9 +222,7 @@ class Normal(ContinuousDistribution):
 
         """
         point = require_finite_real(x, name="x")
-        return standard_normal_sf_dd(
-            standardized_double_double(point, self.mu, self.sigma)
-        )
+        return normal_tail(point, self.mu, self.sigma, True)
 
     @_equation("EQ-DIST-NORM-006")
     @_source(

@@ -36,6 +36,7 @@ from uncertis.core import coerce_finite_sample, require_finite_real
 from uncertis.numerics.linalg import Matrix, Vector
 from uncertis.numerics.optimize import brent_root, minimize_nelder_mead
 from uncertis.stats.distributions import GeneralizedExtremeValue, GeneralizedPareto
+from uncertis.stats.distributions._likelihood import log_likelihood as _log_likelihood
 from uncertis.stats.inference import (
     GEV_FAMILY,
     DistributionFamily,
@@ -414,7 +415,7 @@ def _gev_negative_log_likelihood(
     """
     try:
         law = GeneralizedExtremeValue(mu, sigma, xi)
-        total = math.fsum(map(law.log_pdf, sample))
+        total = _log_likelihood(law, sample)
     except (ValueError, ArithmeticError):
         return math.inf
     if math.isnan(total) or total == math.inf:
@@ -1132,7 +1133,7 @@ def fit_gpd(
     if method == "pwm":
         sigma, xi = _gpd_pwm_parameters(sample)
         law = GeneralizedPareto(0.0, sigma, xi)
-        log_likelihood = math.fsum(law.log_pdf(x) for x in sample)
+        log_likelihood = _log_likelihood(law, sample)
         return GPDFit(
             location, sigma, xi, None, log_likelihood, len(sample), "pwm", True
         )

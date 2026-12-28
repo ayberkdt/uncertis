@@ -29,6 +29,7 @@ from uncertis.numerics.linalg import Matrix, Vector, identity, lu_solve_many, sa
 from uncertis.numerics.optimize import brent_root, central_jacobian
 from uncertis.numerics.special.polygamma import EULER_GAMMA
 from uncertis.stats.distributions import GeneralizedExtremeValue
+from uncertis.stats.distributions._likelihood import log_likelihood as _log_likelihood
 from uncertis.stats.inference.estimation.fitting import (
     BETA_FAMILY,
     EXPONENTIAL_FAMILY,
@@ -1179,7 +1180,7 @@ def fit_distribution_moments(
     estimates = tuple(float(value) for value in rule.inverse(moments))
     law = family.build(estimates)
     try:
-        log_likelihood = math.fsum(law.log_pdf(x) for x in sample)
+        log_likelihood = _log_likelihood(law, sample)
     except (ValueError, ArithmeticError):
         log_likelihood = -math.inf
     if math.isnan(log_likelihood):

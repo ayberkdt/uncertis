@@ -79,10 +79,29 @@ _MODES: Final = {"off": 0, "on": 1, "check": 2}
 _NATIVE: Final = Path(__file__).parent / "../../../native"
 _OUTDATED: Final = "it was built from other files than those in native/; build it again"
 #: Kernels that form lengths as ``math.hypot`` does.
-_WITH_LENGTHS: Final = frozenset({"norm", "rotated_columns", "reflected_columns"})
+_WITH_LENGTHS: Final = frozenset(
+    {"norm", "reduced_system", "rotated_columns", "reflected_columns"}
+)
+#: Kernels that form sums as the built-in ``sum`` does.
+_WITH_SUMS: Final = frozenset(
+    {
+        "affine_cloud",
+        "eliminated_solution",
+        "positive_sequence",
+        "series",
+        "stage_round",
+    }
+)
+#: Kernels that calculate with complex numbers.
+_WITH_COMPLEX: Final = frozenset(
+    {"eliminated", "eliminated_solution", "stage_round", "transform"}
+)
+#: Kernels that form powers as ``x ** 3`` does.
+_WITH_POWERS: Final = frozenset({"biased_sums", "pow"})
 #: Kernels that form squares as ``x ** 2`` does.
 _WITH_SQUARES: Final = frozenset(
     {
+        "centred_products",
         "gp_covariances",
         "gp_likelihood",
         "gp_matrix",
@@ -96,9 +115,14 @@ _WITH_PRODUCTS: Final = frozenset(
 )
 #: Kernels that call a function of the mathematical library themselves.
 _WITH_FUNCTIONS: Final = {
+    "biased_sums": {"exp"},
+    "gaussian_gram": {"exp"},
+    "gaussian_rows": {"exp", "log"},
     "gp_covariances": {"exp"},
     "gp_likelihood": {"exp", "log"},
     "gp_matrix": {"exp"},
+    "normal_tail": {"erfc", "exp"},
+    "unbiased_sums": {"exp"},
 }
 
 
@@ -163,17 +187,17 @@ class _Layer:
         if not _same_lengths(module):
             self.excluded |= _WITH_LENGTHS
         if not _same_sums(module):
-            self.excluded |= {"series"}
+            self.excluded |= _WITH_SUMS
         if not _same_products(module):
             self.excluded |= _WITH_PRODUCTS
         if not _same_complex(module):
-            self.excluded |= {"transform"}
+            self.excluded |= _WITH_COMPLEX
         if not _same_powers(module, (2.0, 3.0)):
             module.quick_powers(False)
         if not _same_powers(module, (2.0,)):
             self.excluded |= _WITH_SQUARES
         if not _same_powers(module, (2.0, 3.0, 0.5, -1.0, -1.5, 2.7, -7.0)):
-            self.excluded |= {"pow"}
+            self.excluded |= _WITH_POWERS
         pairs = [(0.173 * k, 0.31 * k - 5.0) for k in range(1, 40)]
         if any(module.angle(y, x) != math.atan2(y, x) for x, y in pairs):
             self.excluded |= {"atan2"}
@@ -361,8 +385,10 @@ def _complex_agrees(module: Any) -> bool:
         pairs.append((z, complex(math.cos(4.0 + 7 * k), math.sin(k)), 0.3 * k + 0.1))
     for z, w, x in pairs:
         total: Any = sum([z, w, -z])
-        expected = (z + w, z - w, z * w, x * z, z / x, total)
-        found = tuple(module.complex_operations(z, w, x))
+        expected = [z + w, z - w, z * w, x * z, z / x, total, z * x, x - w]
+        if w:
+            expected.append(x / w)
+        found = list(module.complex_operations(z, w, x)[: len(expected)])
         if found != expected or (z in special and repr(found) != repr(expected)):
             return False
     return True

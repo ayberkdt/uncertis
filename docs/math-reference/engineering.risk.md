@@ -743,9 +743,6 @@ is `{z : 2 (l_max - l_p(z)) <= chi2_1(1 - alpha)}`,
   - [REF-BALKEMA-DEHAAN-1974](../references.md#ref-balkema-dehaan-1974): A. A. Balkema and L. de Haan. "Residual Life Time at Great Age." *The Annals of Probability* 2(5), 792-804, 1974. DOI: [10.1214/aop/1176996548](https://doi.org/10.1214/aop/1176996548).
   - [REF-COLES-2001](../references.md#ref-coles-2001): Stuart Coles. *An Introduction to Statistical Modeling of Extreme Values*. Springer, 2001. DOI: [10.1007/978-1-4471-3675-0](https://doi.org/10.1007/978-1-4471-3675-0).
   - [REF-SMITH-1985](../references.md#ref-smith-1985): Richard L. Smith. "Maximum Likelihood Estimation in a Class of Nonregular Cases." *Biometrika* 72(1), 67-90, 1985. DOI: [10.1093/biomet/72.1.67](https://doi.org/10.1093/biomet/72.1.67).
-- Builds on:
-  - [EQ-EVA-PWM-001](engineering.risk.md#eq-eva-pwm-001--pwm--l-moment-estimator-of-the-gpd) PWM / L-moment estimator of the GPD (code `engineering.risk.hazard.extremes.fit_gpd` via `engineering.risk.hazard.extremes._gpd_pwm_parameters`)
-  - [EQ-INF-MLE-GEN-002](stats.inference.md#eq-inf-mle-gen-002--observed-information-covariance-by-the-delta-method) Observed-information covariance by the delta method (code `engineering.risk.hazard.extremes.fit_gpd` via `stats.inference.estimation.fitting.fit_distribution`)
 - See also:
   - [EQ-INF-MLE-GEN-001](stats.inference.md#eq-inf-mle-gen-001--generic-likelihood-maximization-in-unconstrained-coordinates) Generic likelihood maximization in unconstrained coordinates (register Meaning)
 - Registry: [EQ-EVA-GPD-001](../equation-registry.md#eq-eva-gpd-001--threshold-excesses-and-the-gpd-likelihood)
@@ -779,8 +776,6 @@ With `alpha_s = E[X (1 - F)^s] = sigma/((s+1)(s+1-xi))`:
 - Source: [REF-HOSKING-WALLIS-1987], [REF-HOSKING-1990].
   - [REF-HOSKING-WALLIS-1987](../references.md#ref-hosking-wallis-1987): J. R. M. Hosking and J. R. Wallis. "Parameter and Quantile Estimation for the Generalized Pareto Distribution." *Technometrics* 29(3), 339-349, 1987. DOI: [10.1080/00401706.1987.10488243](https://doi.org/10.1080/00401706.1987.10488243).
   - [REF-HOSKING-1990](../references.md#ref-hosking-1990): J. R. M. Hosking. "L-moments: Analysis and Estimation of Distributions Using Linear Combinations of Order Statistics." *Journal of the Royal Statistical Society: Series B* 52(1), 105-124, 1990. DOI: [10.1111/j.2517-6161.1990.tb01775.x](https://doi.org/10.1111/j.2517-6161.1990.tb01775.x).
-- Used by:
-  - [EQ-EVA-GPD-001](engineering.risk.md#eq-eva-gpd-001--threshold-excesses-and-the-gpd-likelihood) Threshold excesses and the GPD likelihood (code `engineering.risk.hazard.extremes.fit_gpd` via `engineering.risk.hazard.extremes._gpd_pwm_parameters`)
 - Registry: [EQ-EVA-PWM-001](../equation-registry.md#eq-eva-pwm-001--pwm--l-moment-estimator-of-the-gpd)
 
 ### EQ-EVA-MRL-001 — Mean residual life

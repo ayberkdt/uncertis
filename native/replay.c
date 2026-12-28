@@ -513,6 +513,41 @@ static PyObject *run_now(Paths *self, PyObject *point)
     return ask(self, NULL, point);
 }
 
+/* along(first, last): the results at (*first, x) for the numbers x one after the other, up to
+ * one for which Python has to call the function. The caller counts the uses. */
+static PyObject *run_along(Paths *self, PyObject *const *args, Py_ssize_t count)
+{
+    if (count != 2) {
+        PyErr_SetString(PyExc_TypeError, "the first numbers and the last ones are needed");
+        return NULL;
+    }
+    if (kernel_mode() == OFF)
+        Py_RETURN_NONE;
+    const Py_ssize_t shared = self->inputs - 1, most = length_of(args[1]);
+    if (!self->scalar || shared < 0 || most < 0)
+        return PyTuple_New(0);
+    double *room = doubles(self->inputs + self->outputs + most), work = 0.0;
+    if (room == NULL)
+        return NULL;
+    double *found = room + self->inputs + self->outputs;
+    int status = floats_of(args[0], shared, room);
+    Py_ssize_t done = 0;
+    /* A function that a record calls might change the list. */
+    while (status == 1 && done < most && done < length_of(args[1])) {
+        PyObject *next = items_of(args[1])[done];
+        if (!PyFloat_CheckExact(next))
+            break;
+        room[shared] = PyFloat_AS_DOUBLE(next);
+        status = go_on(&work, 50.0) ? run_paths(self, room, room + self->inputs, 0) : -1;
+        if (status == 1)
+            found[done++] = room[self->inputs];
+    }
+    PyObject *result = status < 0 ? NULL : vector_to_tuple(found, done);
+    answered[RECORD] += (unsigned long long)(result == NULL ? 0 : done);
+    PyMem_Free(room);
+    return result;
+}
+
 static PyObject *add_record(Paths *self, PyObject *given)
 {
     Record *record = (Record *)given;
@@ -614,6 +649,9 @@ static PyMethodDef paths_methods[] = {
      "add(record)\n--\n\nPut a record in front of the others."},
     {"run", (PyCFunction)(void (*)(void))run_now, METH_O,
      "run(point)\n--\n\nReturn the results also when a comparison is due."},
+    {"along", (PyCFunction)(void (*)(void))run_along, METH_FASTCALL,
+     "along(first, last)\n--\n\nReturn the results at (*first, x) for the numbers x in last, up "
+     "to one for\nwhich the function has to be called."},
     {NULL},
 };
 

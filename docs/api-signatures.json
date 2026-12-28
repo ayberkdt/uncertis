@@ -4825,7 +4825,7 @@
    "Program": {"kind": "class", "signature": "(graph, dimension, outputs, scalar)", "stability": "experimental"},
    "QuadratureResult": {"kind": "class", "signature": "(value, evaluations, method, lower, upper, intervals)", "stability": "stable"},
    "REGULARIZED_LABEL": {"kind": "constant", "stability": "experimental", "type": "str"},
-   "RecordedFunction": {"kind": "class", "signature": "(function, shape, *, patience=0)", "stability": "stable"},
+   "RecordedFunction": {"kind": "class", "signature": "(function, shape, *, patience=0, warn=True)", "stability": "stable"},
    "RecordingError": {"kind": "class", "signature": "unavailable", "stability": "stable"},
    "RecordingReport": {"kind": "class", "signature": "(paths, operations, answered, called, refusals)", "stability": "stable"},
    "ReferenceComparison": {"kind": "class", "signature": "(points, values, references, ulp_errors, relative_errors, digits)", "stability": "stable"},

@@ -516,25 +516,19 @@ static int reflect(const double *restrict vector, double *restrict column, Py_ss
     return 1;
 }
 
-/* Householder QR of the columns of a, stored as rows. ``basis`` gets the first columns of
- * Q, also as rows, ``vectors`` the reflections and ``norms`` the lengths of the columns. */
+/* Reflections of Householder that turn the first ``columns`` columns of a, stored as rows,
+ * into a triangle. They are applied to all columns, and ``vectors`` gets them. */
 FOR_THIS_PROCESSOR
-static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double *vectors,
-                          double *basis, double *norms)
+static int reduce_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, Py_ssize_t all,
+                          double *vectors)
 {
     double done = 0.0;
     memset(vectors, 0, sizeof(double) * (size_t)rows * (size_t)columns);
-    memset(basis, 0, sizeof(double) * (size_t)rows * (size_t)columns);
-    for (Py_ssize_t j = 0; j < columns; j++) {
-        norms[j] = norm(a + j * rows, 1, rows);
-        if (norms[j] < 0.0)
-            return 0;
-    }
     for (Py_ssize_t k = 0; k < columns; k++) {
         const Py_ssize_t size = rows - k;
         double *vector = vectors + k * rows + k;
         const double length = norm(a + k * rows + k, 1, size);
-        if (length < 0.0 || !go_on(&done, 2.0 * (double)size * (double)(columns - k)))
+        if (length < 0.0 || !go_on(&done, 2.0 * (double)size * (double)(all - k)))
             return 0;
         if (length == 0.0)
             continue;
@@ -545,10 +539,28 @@ static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double
             return 0;
         for (Py_ssize_t i = 0; i < size; i++)
             vector[i] = vector[i] / own;
-        for (Py_ssize_t j = k; j < columns; j++)
+        for (Py_ssize_t j = k; j < all; j++)
             if (!reflect(vector, a + j * rows + k, size))
                 return 0;
     }
+    return 1;
+}
+
+/* Householder QR of the columns of a, stored as rows. ``basis`` gets the first columns of
+ * Q, also as rows, ``vectors`` the reflections and ``norms`` the lengths of the columns. */
+FOR_THIS_PROCESSOR
+static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double *vectors,
+                          double *basis, double *norms)
+{
+    double done = 0.0;
+    memset(basis, 0, sizeof(double) * (size_t)rows * (size_t)columns);
+    for (Py_ssize_t j = 0; j < columns; j++) {
+        norms[j] = norm(a + j * rows, 1, rows);
+        if (norms[j] < 0.0)
+            return 0;
+    }
+    if (!reduce_columns(a, rows, columns, columns, vectors))
+        return 0;
     for (Py_ssize_t j = 0; j < columns; j++) {
         if (!go_on(&done, 2.0 * (double)rows * (double)j))
             return 0;
@@ -1179,6 +1191,39 @@ static PyObject *run_reflected_columns(PyObject *const *args, Py_ssize_t count,
     return result;
 }
 
+/* (rows, right): R, and the first entries of Q' right */
+static PyObject *run_reduced_system(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a = {0};
+    if (names != NULL || count != 2 || !load_table(args[0], &a, 1))
+        return NULL;
+    const Py_ssize_t m = a.rows, n = a.columns, cells = m * n;
+    PyObject *result = NULL;
+    double *work = m >= n && m <= MOST_TERMS ? doubles(2 * cells + m + n * n) : NULL;
+    if (work != NULL) {
+        double *right = work + cells, *vectors = right + m, *upper = vectors + cells;
+        int fine = load_vector(args[1], m, right, 1);
+        transpose_into(a.at, m, n, work);
+        if (fine)
+            UNLOCKED_IF((double)cells * (double)n > LONG_WORK,
+                        fine = reduce_columns(work, m, n, n + 1, vectors));
+        for (Py_ssize_t k = 0; fine && k < cells + m; k++)
+            fine = moderate(work[k]);
+        for (Py_ssize_t i = 0; fine && i < n; i++)
+            for (Py_ssize_t j = 0; j < n; j++)
+                upper[i * n + j] = j >= i ? work[j * m + i] : 0.0;
+        PyObject *triangle = fine ? table_to_tuple(upper, n, n) : NULL;
+        PyObject *projected = triangle != NULL ? vector_to_tuple(right, n) : NULL;
+        if (projected != NULL)
+            result = Py_BuildValue("(NN)", triangle, projected);
+        else
+            Py_XDECREF(triangle);
+    }
+    PyMem_Free(work);
+    PyMem_Free(a.at);
+    return result;
+}
+
 double python_length(const double *x, Py_ssize_t size)
 {
     return norm(x, 1, size);
@@ -1221,6 +1266,7 @@ const KernelEntry dense_kernels[] = {
     {"symmetric_eigen", run_symmetric_eigen},
     {"rotated_columns", run_rotated_columns},
     {"reflected_columns", run_reflected_columns},
+    {"reduced_system", run_reduced_system},
     {"norm", run_norm},
     {NULL, NULL},
 };

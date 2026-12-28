@@ -166,8 +166,8 @@ def _try_vector(function: VectorFunction, point: Vector) -> Vector | None:
         raw = function(point)
     except (ValueError, ArithmeticError):
         return None
-    values = tuple(float(v) for v in raw)
-    return values if all(math.isfinite(v) for v in values) else None
+    values = tuple(map(float, raw))
+    return values if all(map(math.isfinite, values)) else None
 
 
 @_source(
@@ -229,13 +229,15 @@ def _one_sided(
     if far is not None and len(far) == len(centre):
         return (
             tuple(
-                direction * (-3.0 * c + 4.0 * n - f) / (2.0 * h)
-                for c, n, f in zip(centre, near, far, strict=True)
+                [
+                    direction * (-3.0 * c + 4.0 * n - f) / (2.0 * h)
+                    for c, n, f in zip(centre, near, far, strict=True)
+                ]
             ),
             1,
         )
     return (
-        tuple(direction * (n - c) / h for c, n in zip(centre, near, strict=True)),
+        tuple([direction * (n - c) / h for c, n in zip(centre, near, strict=True)]),
         1,
     )
 
@@ -302,10 +304,9 @@ def _difference_columns(
             if upper is not None and lower is not None:
                 if len(upper) != len(lower):
                     raise ValueError("vector function changed output length")
+                both = 2.0 * h
                 columns.append(
-                    tuple(
-                        (u - v) / (2.0 * h) for u, v in zip(upper, lower, strict=True)
-                    )
+                    tuple([(u - v) / both for u, v in zip(upper, lower, strict=True)])
                 )
                 continue
         else:
@@ -315,7 +316,7 @@ def _difference_columns(
                 if len(upper) != len(value):
                     raise ValueError("vector function changed output length")
                 columns.append(
-                    tuple((u - c) / h for u, c in zip(upper, value, strict=True))
+                    tuple([(u - c) / h for u, c in zip(upper, value, strict=True)])
                 )
                 continue
             lower = evaluate(_moved(point, index, -h))

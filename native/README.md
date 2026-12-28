@@ -51,12 +51,15 @@ build ends with an error.
 | `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
 | `checks.c` | Checks of numbers, vectors and matrices |
 | `powers.h`, `powers.c` | Squares and cubes that `pow` certainly returns, and all other powers |
+| `sums.h`, `complexes.h` | The built-in `sum`, and complex numbers, as this version of Python has them |
 | `programs.h`, `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
 | `recurrence.h` | The recurrences, for one solution and for several at the same time |
 | `flow.c` | Taylor integration: the loop over the steps, for one solution and for many |
 | `replay.c` | Functions of the user, repeated from their records, and loops over fixed steps with them |
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
-| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
+| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process, and the basis of a polynomial chaos |
+| `statistics.c` | Ranks, autocorrelations, sums of Gaussian terms, the tails of the normal law, clouds of particles |
+| `elimination.c` | Narrow linear systems of floats and complex numbers, and a round of the iteration for implicit steps |
 | `transforms.c` | Discrete Fourier transforms of complex and real numbers |
 | `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
 | `moments.c` | The exact sums of numbers and of their squares, as integers |

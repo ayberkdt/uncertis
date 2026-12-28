@@ -69,7 +69,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._followed import Followed
-from uncertis.core.kernels import compiled_function, compiled_module
+from uncertis.core.kernels import compiled_function, compiled_module, confirm
 from uncertis.numerics.autodiff import forward, reverse
 from uncertis.numerics.autodiff._kink_policy import strict_kinks_active
 from uncertis.numerics.autodiff.forward import (
@@ -1159,6 +1159,7 @@ class _Paths:
         refusals: Why points were not recorded, and how often.
         width: Number of results; zero as long as it is not known.
         scalar: Whether the function returns one number and not a sequence.
+        warn: Whether to tell the user why a point was not recorded.
 
     References:
         [EQ-AD-REPLAY-001].
@@ -1179,6 +1180,7 @@ class _Paths:
         "records",
         "refusals",
         "scalar",
+        "warn",
         "width",
     )
 
@@ -1217,6 +1219,7 @@ class _Paths:
         self.refusals: dict[str, int] = {}
         self.width = 0
         self.scalar = True
+        self.warn = True
 
     @property
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
@@ -1414,7 +1417,7 @@ class _Paths:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        if reason not in self.refusals:
+        if self.warn and reason not in self.refusals:
             warnings.warn(
                 f"{_name_of(self._function)} is called without a record: {reason}",
                 RuntimeWarning,
@@ -1571,6 +1574,7 @@ class RecordedFunction:
         shape: int | Sequence[int | None],
         *,
         patience: int = 0,
+        warn: bool = True,
     ) -> None:
         """Wrap a function; nothing is called yet.
 
@@ -1580,6 +1584,8 @@ class RecordedFunction:
                 of a vector or ``None`` for a number.
             patience: Number of derivatives by the reverse mode before the function is
                 recorded for its derivatives. Values are recorded at the first call.
+            warn: Whether to warn, once for every reason, when the function is called
+                without a record.
 
         Raises:
             TypeError: If ``function`` cannot be called.
@@ -1609,6 +1615,8 @@ class RecordedFunction:
         self._derivatives = _Paths(flat, lengths, derivatives=True, patience=wait)
         # Under the strict policy for kinks the reverse mode takes other ways.
         self._strict = _Paths(flat, lengths, derivatives=True, patience=wait)
+        for paths in (self._values, self._derivatives, self._strict):
+            paths.warn = warn
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def __reduce__(self) -> tuple[Any, ...]:
@@ -1781,6 +1789,54 @@ class RecordedFunction:
         if len(slopes) != self.dimension:
             raise ValueError("value_and_gradient needs a function with one result")
         return value, tuple(slopes)
+
+    @_equation("EQ-AD-REPLAY-001")
+    def along(self, first: Sequence[float], last: Sequence[float]) -> list[float]:
+        """Return the values at the points ``(*first, x)`` for every ``x`` in ``last``.
+
+        This is for a function of one vector with one result, for example the log
+        density of a law as a function of its parameters and the point. The bits are
+        those of single calls.
+
+        Args:
+            first: The numbers that all points begin with.
+            last: The last number of every point.
+
+        Raises:
+            RecordingError: If the function does not depend on its argument alone.
+            TypeError: If the function has several arguments.
+            ValueError: If the length is wrong.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        if not self._one_vector:
+            raise TypeError("along needs a function of one vector")
+        found: list[float] = []
+        while len(found) < len(last):
+            quick, rest = self._values.quick, last[len(found) :] if found else last
+            more = None if quick is None else quick.along(first, rest)
+            if more:
+                confirm("record", more, self._one_by_one, first, rest[: len(more)])
+                self.used(len(more), (*first, rest[len(more) - 1]))
+                found += more
+            if len(found) < len(last):
+                found.append(self((*first, last[len(found)])))
+        return found
+
+    @_equation("EQ-AD-REPLAY-001")
+    def _one_by_one(
+        self, first: Sequence[float], last: Sequence[float]
+    ) -> tuple[float, ...]:
+        """Return what :meth:`along` has to return, for the mode ``"check"``.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        points = [tuple(map(float, (*first, x))) for x in last]
+        return tuple([self._values._reference(point) for point in points])
 
     @property
     @_source("REF-UNCERTIS-API", where=None, relation="background")

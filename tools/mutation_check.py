@@ -21200,6 +21200,45 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="scores_between_two_ranks_of_another_size",
+        path="uncertis/stats/inference/mcmc/core.py",
+        old="inv_cdf((rank - 0.375) / (self._size + 0.25))",
+        new="inv_cdf((rank - 0.375) / (self._size + 1.25))",
+        tests=("test_kernel_loops.Samples.test_normal_scores_are_kept_and_right",),
+        origin="negative control of ADR-0716",
+        meaning="Equal draws get the score of a longer chain.",
+    ),
+    Mutant(
+        name="noise_of_a_particle_turned_round",
+        path="uncertis/inverse/filtering/state_space.py",
+        old="points = [tuple(normals[k : k + size]) for k",
+        new="points = [tuple(normals[k : k + size][::-1]) for k",
+        tests=("test_kernel_loops.Filters.test_the_noise_of_a_particle_filter",),
+        origin="negative control of ADR-0716",
+        meaning="The entries of the noise are exchanged.",
+    ),
+    Mutant(
+        name="laws_of_the_user_are_taken_for_ours",
+        path="uncertis/stats/distributions/_likelihood.py",
+        old="own = kind.__module__.startswith(__package__ or \"-\")",
+        new="own = bool(kind.__module__)",
+        tests=("test_kernel_loops.Laws.test_likelihoods_of_other_laws",),
+        origin="negative control of ADR-0716",
+        meaning="A law of the user that has the same name is replaced.",
+    ),
+    Mutant(
+        name="samples_that_begin_again",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="last[len(found) :] if found else last",
+        new="last",
+        tests=("test_kernel_loops.Laws.test_likelihoods_of_samples",),
+        origin="negative control of ADR-0716",
+        meaning=(
+            "Behind a value that Python has to look at the sample starts from the "
+            "beginning."
+        ),
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

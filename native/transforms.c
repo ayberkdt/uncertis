@@ -4,108 +4,16 @@
  * products and additions on the same numbers. Python forms them with complex numbers; the
  * functions below do what its complex type does, down to the signs of zeros. */
 #include "kernels.h"
-#include "exact.h"
+#include "complexes.h"
 
-typedef struct {
-    double re, im;
-} Complex;
-
-static inline Complex plus(Complex a, Complex b)
-{
-    return (Complex){a.re + b.re, a.im + b.im};
-}
-
-static inline Complex minus(Complex a, Complex b)
-{
-    return (Complex){a.re - b.re, a.im - b.im};
-}
-
-/* Whether Python fuses the first product of a sum with the addition. Clang compiles it so for
- * processors that have such an operation, GCC does not. x86-64 has none in general. */
-#if defined(__x86_64__) || defined(_M_X64)
-enum { fused = 0 };
-#else
-static int fused = 0;
+#if !defined(__x86_64__) && !defined(_M_X64)
+int fused_products = 0;
 #endif
-
-static inline Complex times(Complex a, Complex b)
-{
-    if (fused)
-        return (Complex){fma(a.re, b.re, -(a.im * b.im)), fma(a.re, b.im, a.im * b.re)};
-    return (Complex){a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re};
-}
 
 static inline Complex conjugate(Complex a)
 {
     return (Complex){a.re, -a.im};
 }
-
-/* The built-in sum of complex numbers, term by term. It starts with the integer 0. */
-typedef struct {
-    Complex total, rest;
-} Sum;
-
-#if PY_VERSION_HEX < 0x030E0000
-/* A float in front of a complex number counts as one with the imaginary part 0.0. */
-static inline Complex scaled(double a, Complex b)
-{
-    return times((Complex){a, 0.0}, b);
-}
-
-/* a / b for a positive float b; Python divides by the complex number b + 0i. */
-static inline Complex divided(Complex a, double b)
-{
-    return (Complex){(a.re + a.im * 0.0) / b, (a.im - a.re * 0.0) / b};
-}
-
-static inline Sum first_term(Complex first)
-{
-    return (Sum){{0.0 + first.re, 0.0 + first.im}, {0.0, 0.0}};
-}
-
-static inline void next_term(Sum *sum, Complex next)
-{
-    sum->total = plus(sum->total, next);
-}
-
-static inline Complex end_of(const Sum *sum)
-{
-    return sum->total;
-}
-#else
-/* From Python 3.14 on a float has no imaginary part, and the sum keeps the errors. */
-static inline Complex scaled(double a, Complex b)
-{
-    return (Complex){a * b.re, a * b.im};
-}
-
-static inline Complex divided(Complex a, double b)
-{
-    return (Complex){a.re / b, a.im / b};
-}
-
-static inline Sum first_term(Complex first)
-{
-    return (Sum){{0.0 + first.re, first.im}, {0.0, 0.0}};
-}
-
-static inline void next_term(Sum *sum, Complex next)
-{
-    double error;
-    TWO_SUM(sum->total.re, next.re, error);
-    sum->rest.re += error;
-    TWO_SUM(sum->total.im, next.im, error);
-    sum->rest.im += error;
-}
-
-/* A correction of 0.0 is not added, because -0.0 would become 0.0. */
-static inline Complex end_of(const Sum *sum)
-{
-    const Complex a = sum->total, b = sum->rest;
-    return (Complex){b.re != 0.0 && b.re - b.re == 0.0 ? a.re + b.re : a.re,
-                     b.im != 0.0 && b.im - b.im == 0.0 ? a.im + b.im : a.im};
-}
-#endif
 
 /* One stage of a transform whose length is a product of small numbers */
 typedef struct {
@@ -714,8 +622,9 @@ static PyType_Spec transform_spec = {
     .slots = transform_slots,
 };
 
-/* complex_operations(z, w, x): what this file takes for the operations of Python: z + w,
- * z - w, z * w, x * z, z / x and sum([z, w, -z]), for the test when the module is loaded */
+/* complex_operations(z, w, x): what the module takes for the operations of Python: z + w,
+ * z - w, z * w, x * z, z / x, sum([z, w, -z]), z * x, x - w and x / w, for the test when it is
+ * loaded */
 static PyObject *complex_operations(PyObject *module, PyObject *args)
 {
     Py_complex a, b;
@@ -727,9 +636,10 @@ static PyObject *complex_operations(PyObject *module, PyObject *args)
     Sum sum = first_term(z);
     next_term(&sum, w);
     next_term(&sum, (Complex){-z.re, -z.im});
-    const Complex found[6] = {plus(z, w),   minus(z, w),   times(z, w),
-                              scaled(x, z), divided(z, x), end_of(&sum)};
-    return store(&found[0].re, 6, 1, 0);
+    const Complex found[9] = {plus(z, w),        minus(z, w),       times(z, w),
+                              scaled(x, z),      divided(z, x),     end_of(&sum),
+                              times_float(z, x), float_minus(x, w), float_over(x, w)};
+    return store(&found[0].re, 9, 1, 0);
 }
 
 /* fuse_products(flag): choose the way of ``times``; False if there is no choice */
@@ -740,9 +650,9 @@ static PyObject *fuse_products(PyObject *module, PyObject *flag)
     if (given < 0)
         return NULL;
 #if defined(__x86_64__) || defined(_M_X64)
-    return PyBool_FromLong(given == fused);
+    return PyBool_FromLong(given == fused_products);
 #else
-    fused = given;
+    fused_products = given;
     Py_RETURN_TRUE;
 #endif
 }
@@ -752,8 +662,8 @@ static PyMethodDef transform_functions[] = {
      "fuse_products(flag)\n--\n\nFuse one product of a complex product with the sum, or not; "
      "return whether that is possible here."},
     {"complex_operations", complex_operations, METH_VARARGS,
-     "complex_operations(z, w, x)\n--\n\nReturn z + w, z - w, z * w, x * z, z / x and "
-     "sum([z, w, -z])."},
+     "complex_operations(z, w, x)\n--\n\nReturn z + w, z - w, z * w, x * z, z / x, "
+     "sum([z, w, -z]), z * x, x - w and x / w."},
     {NULL},
 };
 

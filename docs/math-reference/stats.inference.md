@@ -1106,8 +1106,6 @@ the negative log-likelihood in `u` at the estimate and diagonal Jacobian
 - Code: `stats.inference.estimation.fitting._observed_information`, `stats.inference.fit_distribution`.
 - Source: [REF-CASELLA-BERGER-2002, Section 10.1].
   - [REF-CASELLA-BERGER-2002](../references.md#ref-casella-berger-2002): George Casella and Roger L. Berger. *Statistical Inference*. 2nd edition. Duxbury, 2002.
-- Used by:
-  - [EQ-EVA-GPD-001](engineering.risk.md#eq-eva-gpd-001--threshold-excesses-and-the-gpd-likelihood) Threshold excesses and the GPD likelihood (code `engineering.risk.hazard.extremes.fit_gpd` via `stats.inference.estimation.fitting.fit_distribution`)
 - Registry: [EQ-INF-MLE-GEN-002](../equation-registry.md#eq-inf-mle-gen-002--observed-information-covariance-by-the-delta-method)
 
 ### EQ-INF-IC-001 — Akaike information criterion

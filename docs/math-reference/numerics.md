@@ -1871,6 +1871,7 @@ is `(t_n, y_n)` for `n = 0..N`.
   - [REF-HAIRER-WANNER-1999](../references.md#ref-hairer-wanner-1999): Ernst Hairer and Gerhard Wanner. "Stiff differential equations solved by Radau methods." *Journal of Computational and Applied Mathematics* 111(1-2), 93-111, 1999. DOI: [10.1016/S0377-0427(99)00134-X](https://doi.org/10.1016/S0377-0427(99)00134-X).
 - Used by:
   - [EQ-ODE-DAE-001](numerics.md#eq-ode-dae-001--constraints-of-index-one) Constraints of index one (code `numerics.ode.stiff.integrate_stiff` via `numerics.ode._radau.Piece.at`)
+  - [EQ-ODE-RADAU-002](numerics.md#eq-ode-radau-002--error-of-a-step) Error of a step (code `numerics.ode._radau.Newton.error` via `numerics.ode._implicit_system.ImplicitSystem.solved`)
   - [EQ-ODE-RADAU-004](numerics.md#eq-ode-radau-004--derivatives-by-parameters) Derivatives by parameters (code `numerics.ode.stiff.integrate_stiff` via `numerics.ode._radau.Piece.at`)
 - Registry: [EQ-ODE-RADAU-001](../equation-registry.md#eq-ode-radau-001--method-of-radau-with-three-stages)
 
@@ -1883,6 +1884,8 @@ is `(t_n, y_n)` for `n = 0..N`.
 - Code: `numerics.integrate_stiff`.
 - Source: [REF-HAIRER-WANNER-1996]; the factor 0.01 comes from the campaign, see [ADR-0686](adr/ADR-0686-stiff-equations.md).
   - [REF-HAIRER-WANNER-1996](../references.md#ref-hairer-wanner-1996): Ernst Hairer and Gerhard Wanner. *Solving Ordinary Differential Equations II: Stiff and Differential-Algebraic Problems*. Second revised edition. Springer Series in Computational Mathematics 14. Springer, Berlin, Heidelberg, 1996. ISBN 978-3-540-60452-5. DOI: [10.1007/978-3-642-05221-7](https://doi.org/10.1007/978-3-642-05221-7). Section IV.2 gives the stability analysis of explicit Runge-Kutta methods, including the stability region `|1 + h lambda| <= 1` of explicit Euler.
+- Builds on:
+  - [EQ-ODE-RADAU-001](numerics.md#eq-ode-radau-001--method-of-radau-with-three-stages) Method of Radau with three stages (code `numerics.ode._radau.Newton.error` via `numerics.ode._implicit_system.ImplicitSystem.solved`)
 - Used by:
   - [EQ-ODE-DAE-001](numerics.md#eq-ode-dae-001--constraints-of-index-one) Constraints of index one (code `numerics.ode.stiff.integrate_stiff` via `numerics.ode.stiff._Walker.__init__`)
   - [EQ-ODE-RADAU-004](numerics.md#eq-ode-radau-004--derivatives-by-parameters) Derivatives by parameters (code `numerics.ode.stiff.integrate_stiff` via `numerics.ode.stiff._Walker.__init__`)

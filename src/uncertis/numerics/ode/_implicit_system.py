@@ -137,8 +137,7 @@ class ImplicitSystem:
         """
         self.evaluations += 1
         try:
-            raw = self.called(time, tuple(state), self.parameters)
-            found = [float(v) for v in raw]
+            found = list(map(float, self.called(time, tuple(state), self.parameters)))
         except (ArithmeticError, ValueError) as error:
             raise OutsideError(str(error)) from error
         if len(found) != self.size:

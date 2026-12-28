@@ -11,6 +11,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
     Matrix,
@@ -362,13 +363,13 @@ def _levenberg_marquardt(
         steps = []
         for matrix in (j, better):
             upper, projected = _qr_reduce(matrix, target)
-            column = [math.hypot(*(row[i] for row in matrix)) for i in range(n)]
+            column = _column_norms(matrix)
             if not all(
                 abs(upper[i][i]) > 10.0 * n * _EPS * column[i] for i in range(n)
             ):
                 return 0.0
             steps.append(_back_substitute(upper, projected))
-        scale = [math.hypot(*(row[i] for row in better)) for i in range(n)]
+        scale = _column_norms(better)
         size = _scaled_norm(scale, x) or math.hypot(*scale)
         difference = [b - a for a, b in zip(steps[0], steps[1], strict=True)]
         return _scaled_norm(scale, difference) / size
@@ -380,7 +381,7 @@ def _levenberg_marquardt(
             [EQ-OPT-FD-001]. No equation is evaluated.
 
         """
-        return not all(math.isfinite(v) for row in j for v in row)
+        return not all([all(map(math.isfinite, row)) for row in j])
 
     def finish(converged: bool, message: str) -> LeastSquaresResult:
         """Package the state, checking a claimed minimum before reporting it.
@@ -452,7 +453,7 @@ def _levenberg_marquardt(
     while True:
         if ends_the_range():
             return finish(False, "no step is possible"), seen
-        columns = [math.hypot(*(row[i] for row in j)) for i in range(n)]
+        columns = _column_norms(j)
         seen = [max(a, b) for a, b in zip(seen, columns, strict=True)]
         if not diag:
             diag = [value if value > 0.0 else 1.0 for value in columns]
@@ -577,17 +578,30 @@ def _triangular_norm(
 
 
 @_source("REF-MORE-1978", where=None, relation="background")
-def _cosine(
-    column: Sequence[float], size: float, residuals: Vector, fnorm: float
-) -> float:
-    """Return ``|a' r| / (||a|| ||r||)``, also where the product leaves the range.
+def _column_norms(rows: Sequence[Sequence[float]]) -> list[float]:
+    """Return the norm of every column.
 
     References:
         [REF-MORE-1978]. No equation is evaluated.
 
     """
-    way = tuple(v / size for v in column)
-    return abs(dot(way, tuple(v / fnorm for v in residuals)))
+    return [math.hypot(*column) for column in zip(*rows, strict=True)]
+
+
+@_source("REF-MORE-1978", where=None, relation="background")
+def _cosine(column: Sequence[float], size: float, direction: Vector) -> float:
+    """Return ``|a' r| / (||a|| ||r||)``, also where the product leaves the range.
+
+    Args:
+        column: The vector ``a``.
+        size: Its norm.
+        direction: ``r / ||r||``.
+
+    References:
+        [REF-MORE-1978]. No equation is evaluated.
+
+    """
+    return abs(dot(tuple([v / size for v in column]), direction))
 
 
 @_source("REF-MORE-1978", where=None, relation="background")
@@ -599,11 +613,11 @@ def _largest_cosine(j: Matrix, residuals: Vector, fnorm: float) -> float:
 
     """
     largest = 0.0
-    for i in range(len(j[0])):
-        column = tuple(row[i] for row in j)
+    direction = tuple([v / fnorm for v in residuals])
+    for column in zip(*j, strict=True):
         size = math.hypot(*column)
         if size > 0.0:
-            largest = max(largest, _cosine(column, size, residuals, fnorm))
+            largest = max(largest, _cosine(column, size, direction))
     return largest
 
 
@@ -618,20 +632,21 @@ def _worst_column(
 
     """
     best, index, ratio = -1.0, 0, 1.0
-    for i, scale in enumerate(diag):
-        column = tuple(row[i] for row in j)
+    direction = tuple([v / fnorm for v in residuals])
+    for i, (column, scale) in enumerate(zip(zip(*j, strict=True), diag, strict=True)):
         size = math.hypot(*column)
         if size > 0.0:
-            cosine = _cosine(column, size, residuals, fnorm)
+            cosine = _cosine(column, size, direction)
             if cosine > best:
                 best, index, ratio = cosine, i, size / max(scale, size)
     return index, ratio
 
 
+@_compiled("reduced_system")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 5.2", relation="background")
 def _qr_reduce(
     rows: Sequence[Sequence[float]], rhs: Sequence[float]
-) -> tuple[list[list[float]], list[float]]:
+) -> tuple[Matrix, Vector]:
     """Return ``R`` and the first ``n`` entries of ``Q' b`` for ``A = QR``.
 
     Householder reflections are applied to the columns of ``A`` and to ``b``
@@ -663,8 +678,13 @@ def _qr_reduce(
                 column[k:] = [
                     c - projection * v for c, v in zip(tail, vector, strict=True)
                 ]
-    upper = [[work[k][i] if k >= i else 0.0 for k in range(size)] for i in range(size)]
-    return upper, target[:size]
+    upper = tuple(
+        [
+            tuple([work[k][i] if k >= i else 0.0 for k in range(size)])
+            for i in range(size)
+        ]
+    )
+    return upper, tuple(target[:size])
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")

@@ -1,0 +1,203 @@
+"""Random arguments for the kernels of statistics, filters and integrators."""
+
+from __future__ import annotations
+
+import math
+import random
+from array import array
+from typing import Any
+
+from uncertis.numerics.ode import _elimination, _radau
+
+Rows = list[dict[int, Any]]
+
+
+def gaussian(stream: random.Random, size: int) -> tuple[float, ...]:
+    """Return a vector of ordinary numbers."""
+    return tuple([stream.gauss(0.0, 1.0) for _ in range(size)])
+
+
+def table(stream: random.Random, rows: int, columns: int) -> tuple[Any, ...]:
+    """Return a matrix of ordinary numbers."""
+    return tuple([gaussian(stream, columns) for _ in range(rows)])
+
+
+def with_equal_values(stream: random.Random) -> tuple[Any, ...]:
+    """Return a sample for ranks; many values may be equal."""
+    digits = stream.choice((0, 1, 17))
+    size = stream.choice((1, 2, 5, 15, 16, 17, 40, 130))
+    found = [round(v, digits) for v in gaussian(stream, size)]
+    if stream.random() < 0.2:
+        found[stream.randrange(size)] = stream.choice((-0.0, math.inf, 5e-324))
+    return (tuple(found) if stream.random() < 0.7 else found,)
+
+
+def deviations(stream: random.Random) -> tuple[Any, ...]:
+    """Return centred chains, slow and fast ones, and the variance of their means."""
+    chains, size = stream.randint(1, 4), stream.choice((2, 5, 8, 9, 12, 15, 40, 77))
+    keep = stream.choice((-0.9, 0.0, 0.5, 0.97))
+    scale = stream.choice((1.0, 1e-30, 0.0))
+    found = []
+    for _ in range(chains):
+        state, chain = 0.0, []
+        for _ in range(size):
+            state = keep * state + stream.gauss(0.0, 1.0)
+            chain.append(scale * state)
+        mean = math.fsum(chain) / size
+        found.append([v - mean for v in chain])
+    return found, stream.choice((0.0, 0.3 * scale * scale))
+
+
+def distances(stream: random.Random) -> tuple[Any, ...]:
+    """Return rows of squared distances, a factor, and whether to add a zero."""
+    own = stream.random() < 0.5
+    rows = [
+        [v * v for v in gaussian(stream, stream.randint(0 if own else 1, 40))]
+        for _ in range(stream.randint(1, 6))
+    ]
+    return rows, 10.0 ** stream.uniform(-3.0, 3.0), own
+
+
+def validation(stream: random.Random, *root: float) -> tuple[Any, ...]:
+    """Return squared distances, a factor and the largest number that counts."""
+    squares = [v * v for v in gaussian(stream, stream.choice((0, 1, 5, 60)))]
+    return squares, 10.0 ** stream.uniform(-2.0, 4.0), 1000.0, *root
+
+
+def centred(stream: random.Random) -> tuple[Any, ...]:
+    """Return two Gram matrices behind the diagonal, and the means of both."""
+    size = stream.randint(1, 20)
+    found = []
+    for _ in range(2):
+        rows = tuple(
+            [array("d", gaussian(stream, size - 1 - k)) for k in range(size - 1)]
+        )
+        found.append((rows, list(gaussian(stream, size)), stream.gauss(0.0, 1.0)))
+    (left, p, g), (right, q, h) = found
+    return left, right, p, q, g, h
+
+
+def tail(stream: random.Random) -> tuple[Any, ...]:
+    """Return a point, the parameters of a normal law, and the side."""
+    sigma = 10.0 ** stream.uniform(-3.0, 3.0)
+    mu = stream.choice((0.0, stream.gauss(0.0, 100.0)))
+    z = stream.choice((0.7, 1.0, 5.0, 40.0)) * stream.uniform(-1.0, 1.0)
+    return mu + z * sigma, mu, sigma, stream.random() < 0.5
+
+
+def cloud(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix, points, and a shift for every point or none."""
+    rows, columns, points = (stream.randint(1, 5) for _ in range(3))
+    shifts = table(stream, points, rows) if stream.random() < 0.7 else None
+    return table(stream, rows, columns), list(table(stream, points, columns)), shifts
+
+
+def polynomials(stream: random.Random) -> tuple[Any, ...]:
+    """Return a point, a family of polynomials, multi-indices and the largest degree."""
+    size, degree = stream.randint(1, 4), stream.randint(0, 6)
+    indices = tuple(
+        [
+            tuple([stream.randint(0, degree) for _ in range(size)])
+            for _ in range(stream.randint(0, 12))
+        ]
+    )
+    family = stream.choice(("hermite", "legendre"))
+    return gaussian(stream, size), family, indices, degree
+
+
+def least_squares(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix and a right-hand side; a column may be zero."""
+    columns = stream.randint(1, 6)
+    rows = [list(v) for v in table(stream, columns + stream.randint(0, 30), columns)]
+    if stream.random() < 0.1:
+        for row in rows:
+            row[-1] = 0.0
+    return rows, list(gaussian(stream, len(rows)))
+
+
+def system(stream: random.Random, *, kinds: tuple[str, ...], size: int) -> Rows:
+    """Return the rows of a matrix with a band; one in ten is singular."""
+    width = stream.randint(0, size - 1)
+    rows: Rows = []
+    for i in range(size):
+        row: dict[int, Any] = {}
+        for j in range(max(0, i - width), min(size, i + width + 1)):
+            if i != j and stream.random() < 0.3:
+                continue
+            value: Any = stream.gauss(0.0, 1.0)
+            if stream.choice(kinds) == "complex":
+                value = complex(value, stream.choice((0.0, -0.0, stream.gauss(0, 1))))
+            row[j] = value
+        rows.append(row)
+    if stream.random() < 0.1:
+        rows[-1] = {0: 0.0}
+    return rows
+
+
+def band(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix of floats, of complex numbers, or of both."""
+    kinds = stream.choice((("float",), ("complex",), ("float", "complex")))
+    return (system(stream, kinds=kinds, size=stream.randint(1, 9)),)
+
+
+def factored(stream: random.Random) -> tuple[Any, ...]:
+    """Return the factors of a matrix and a right-hand side."""
+    kinds: tuple[str, ...] = ("float",)
+    size = stream.randint(1, 9)
+    right: list[Any] = list(gaussian(stream, size))
+    if stream.random() < 0.6:
+        kinds = ("float", "complex")
+        right = [complex(v, stream.gauss(0.0, 1.0)) for v in right]
+    while True:
+        try:
+            rows = system(stream, kinds=kinds, size=size)
+            return _elimination._eliminated(rows)[0], right
+        except _elimination.SingularMatrixError:
+            continue
+
+
+def round_of_stages(stream: random.Random) -> tuple[Any, ...]:
+    """Return the arguments of a round of the iteration for implicit stages."""
+    size = stream.randint(1, 7)
+    order = stream.sample(range(size), size)
+    if stream.random() < 0.1:
+        order[0] = order[-1]  # No permutation; the function does not look.
+    parts = []
+    for kinds in (("float",), ("float", "complex")):
+        while len(parts) < (1 if len(kinds) == 1 else 2):
+            try:
+                rows = system(stream, kinds=kinds, size=size)
+                parts.append(_elimination._eliminated(rows)[0])
+            except _elimination.SingularMatrixError:
+                continue
+    return (
+        [list(gaussian(stream, size)) for _ in range(3)],
+        list(table(stream, 3, size)),
+        table(stream, 3, size),
+        tuple(parts),
+        (stream.gauss(0.0, 3.0), complex(*gaussian(stream, 2))),
+        (_radau._BACK, _radau._TURN),
+        [abs(v) + 1e-3 for v in gaussian(stream, size)],
+        order,
+    )
+
+
+MAKERS = {
+    "average_ranks": with_equal_values,
+    "positive_sequence": deviations,
+    "gaussian_rows": distances,
+    "unbiased_sums": lambda s: validation(s, math.sqrt(8.0)),
+    "biased_sums": validation,
+    "gaussian_gram": lambda s: (
+        gaussian(s, s.randint(0, 20)),
+        -(10.0 ** s.uniform(-2, 2)),
+    ),
+    "centred_products": centred,
+    "normal_tail": tail,
+    "affine_cloud": cloud,
+    "basis_row": polynomials,
+    "reduced_system": least_squares,
+    "eliminated": band,
+    "eliminated_solution": factored,
+    "stage_round": round_of_stages,
+}

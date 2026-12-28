@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import loop_helpers
 import sparse_helpers
 
 from uncertis.core import kernels
@@ -366,7 +367,11 @@ ARGUMENTS: dict[str, Make] = {
     "interval_product": interval_matrices,
     **{f"interval_{k}": WITH_FACTOR for k in "add sub rsub mul div rdiv".split()},
     **sparse_helpers.MAKERS,
+    **loop_helpers.MAKERS,
 }
+#: Number of the last arguments that are not spoiled. The largest degree of a polynomial
+#: is one: with 2**60 the Python function would not end.
+UNTOUCHED = {"basis_row": 1}
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (
     *(0.0, -0.0, math.inf, -math.inf, math.nan, 5e-324, 1e-310, 2.0**-537, 1e200),
@@ -401,11 +406,11 @@ def made(make: Make, seed: int) -> tuple[Any, ...]:
     return make(random.Random(seed))
 
 
-def wrong(make: Make, seed: int) -> tuple[Any, ...]:
-    """Return arguments of which one is spoiled."""
+def wrong(make: Make, seed: int, untouched: int = 0) -> tuple[Any, ...]:
+    """Return arguments of which one is spoiled, but none of the last ones."""
     stream = random.Random(seed)
     found = list(make(stream))
-    at = stream.randrange(len(found))
+    at = stream.randrange(len(found) - untouched)
     # The first operand of a method is an interval by definition.
     if at or not isinstance(found[0], Interval):
         found[at] = spoiled(stream, found[at])
@@ -458,8 +463,9 @@ class SameResults(unittest.TestCase):
             # Integers are places in arrays, and there are many ways to get them wrong.
             seeds = 2_000 if wrapper.kernel.startswith("sparse") else 300
             with self.subTest(kernel=wrapper.kernel, module=wrapper.__module__):
+                kept = UNTOUCHED.get(wrapper.kernel, 0)
                 for seed in range(seeds):
-                    self.compare(wrapper, partial(wrong, make, seed))
+                    self.compare(wrapper, partial(wrong, make, seed, kept))
 
     def test_the_check_of_one_number(self) -> None:
         """A float comes back as it is; everything else is decided in Python."""

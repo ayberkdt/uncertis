@@ -28,9 +28,9 @@
  *
  * Assumptions: IEEE binary64, rounding to nearest, no contraction of a * b + c into one
  * operation, no excess precision. The build refuses the last one, the module tests the
- * others when it is loaded. All |x|, |y| are below 2^500 and there are fewer than 2^20
- * terms, so nothing overflows; products that underflow round as they do in Python, and
- * additions are exact there.
+ * others when it is loaded. All products are below 2^1000 and there are at most 2^20 terms,
+ * or all are below 2^900 and there are at most 2^40, so nothing overflows; products that
+ * underflow round as they do in Python, and additions are exact there.
  */
 #ifndef UNCERTIS_EXACT_H
 #define UNCERTIS_EXACT_H
@@ -54,6 +54,7 @@
 #endif
 
 #define MOST_TERMS ((ptrdiff_t)1 << 20)
+#define MOST_SMALL_TERMS ((long long)1 << 40)
 
 /* s, e = the rounded sum of s and p, and its error */
 #define TWO_SUM(s, p, e)                                                         \

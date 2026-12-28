@@ -581,6 +581,74 @@ static PyObject *run_inverse_columns(PyObject *const *args, Py_ssize_t count, Py
     return result;
 }
 
+/* -- Polynomial chaos -------------------------------------------------------------------- */
+
+/* The orthonormal polynomials of the degrees 0 to ``degree`` at x */
+static void hermite(double x, Py_ssize_t degree, double *value)
+{
+    value[0] = 1.0;
+    if (degree >= 1)
+        value[1] = x;
+    for (Py_ssize_t n = 1; n < degree; n++)
+        value[n + 1] = (x * value[n] - sqrt((double)n) * value[n - 1]) / sqrt((double)(n + 1));
+}
+
+static void legendre(double x, Py_ssize_t degree, double *value)
+{
+    value[0] = 1.0;
+    if (degree >= 1)
+        value[1] = x;
+    for (Py_ssize_t n = 1; n < degree; n++)
+        value[n + 1] = ((double)(2 * n + 1) * x * value[n] - (double)n * value[n - 1]) /
+                       (double)(n + 1);
+    for (Py_ssize_t n = 0; n <= degree; n++)
+        value[n] = sqrt((double)(2 * n + 1)) * value[n];
+}
+
+/* (point, basis, indices, degree): for every multi-index the product of the polynomials of
+ * the single variables */
+static PyObject *run_basis_row(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    const Py_ssize_t d = names == NULL && count == 4 ? length_of(args[0]) : -1;
+    const Py_ssize_t terms = d < 1 ? -1 : length_of(args[2]);
+    if (terms < 0 || !PyUnicode_CheckExact(args[1]) || !PyLong_CheckExact(args[3]))
+        return NULL;
+    const long degree = PyLong_AsLong(args[3]);
+    if (degree < 0 || degree > 1000 || d > 100000) {
+        PyErr_Clear();
+        return NULL;
+    }
+    const int is_hermite = PyUnicode_CompareWithASCIIString(args[1], "hermite") == 0;
+    const Py_ssize_t wide = degree + 1;
+    double *point = doubles(d + d * wide + terms);
+    if (point == NULL)
+        return NULL;
+    double *table = point + d, *row = table + d * wide;
+    int fine = load_vector(args[0], d, point, 1);
+    for (Py_ssize_t i = 0; fine && i < d; i++)
+        (is_hermite ? hermite : legendre)(point[i], degree, table + i * wide);
+    for (Py_ssize_t k = 0; fine && k < d * wide; k++)
+        fine = moderate(table[k]);
+    for (Py_ssize_t t = 0; fine && t < terms; t++) {
+        PyObject *index = items_of(args[2])[t];
+        double product = 1.0;
+        fine = length_of(index) == d;
+        for (Py_ssize_t i = 0; fine && i < d; i++) {
+            PyObject *part = items_of(index)[i];
+            const long a = PyLong_CheckExact(part) ? PyLong_AsLong(part) : -1;
+            fine = a >= 0 && a <= degree;
+            if (fine && a > 0)
+                product *= table[i * wide + a];
+        }
+        row[t] = product;
+        fine = fine && moderate(product);
+    }
+    PyErr_Clear(); /* an integer that is too long */
+    PyObject *result = fine ? vector_to_tuple(row, terms) : NULL;
+    PyMem_Free(point);
+    return result;
+}
+
 const KernelEntry surrogate_kernels[] = {
     {"gp_likelihood", run_likelihood},
     {"gp_covariances", run_covariances},
@@ -588,5 +656,6 @@ const KernelEntry surrogate_kernels[] = {
     {"gp_factor", run_factor_rows},
     {"gp_inverse_columns", run_inverse_columns},
     {"gp_condition", run_condition},
+    {"basis_row", run_basis_row},
     {NULL, NULL},
 };

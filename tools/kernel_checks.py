@@ -124,6 +124,7 @@ class PlantedError:
 SUMS = ("test_kernels.RoundedOnce",)
 ORDINARY = ("test_kernels.SameResults.test_every_kernel_on_ordinary_arguments",)
 SPOILED = ("test_kernels.SameResults.test_every_kernel_on_spoiled_arguments",)
+USERS = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
 PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
@@ -131,13 +132,15 @@ INTERRUPTS = ("test_kernel_interrupts",)
 POWERS = ("test_kernel_powers",)
 FLOWS = ("test_kernel_flow",)
 RECORDS = ("test_recorded_functions",)
+LOOPS = ("test_kernel_loops",)
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS),
+    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS),
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
+    *LOOPS,
 )
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
@@ -273,7 +276,7 @@ ERRORS: tuple[PlantedError, ...] = (
     ),
     PlantedError(
         "series_whose_sums_lose_the_errors",
-        "recurrence.h",
+        "sums.h",
         "CHOOSE(((rest) != 0.0) & ((rest) - (rest) == 0.0), (total) + (rest), (total))",
         "((void)(rest), (total))",
         FLOWS,
@@ -318,6 +321,134 @@ ERRORS: tuple[PlantedError, ...] = (
         "p->states - n, lane->peaks);",
         FLOWS,
         "the tangents are measured with the largest values of the states",
+    ),
+    PlantedError(
+        "equal_values_with_the_rank_of_the_first",
+        "statistics.c",
+        "const double mean = 0.5 * (double)(start + stop) + 1.0;",
+        "const double mean = (double)start + 1.0;",
+        ORDINARY,
+        "equal values share the mean of their ranks",
+    ),
+    PlantedError(
+        "chains_without_their_last_product",
+        "statistics.c",
+        "i < size - lag; i++",
+        "i < size - lag - 1; i++",
+        ORDINARY,
+        "an autocovariance lacks a term",
+    ),
+    PlantedError(
+        "sequences_that_keep_the_last_pair",
+        "statistics.c",
+        "const int stored = kept == 0 || even + odd >= 0.0;",
+        "const int stored = 1;",
+        ORDINARY,
+        "a pair of autocorrelations with a negative sum counts",
+    ),
+    PlantedError(
+        "weights_that_vanish_together",
+        "statistics.c",
+        "-0.5 * (q[j] - nearest) * inverse",
+        "-0.5 * q[j] * inverse",
+        ORDINARY,
+        "the weights are not divided by the largest one",
+    ),
+    PlantedError(
+        "gram_matrices_without_a_mean",
+        "statistics.c",
+        "(v[j] - q[a] - q[a + 1 + j] + h)",
+        "(v[j] - q[a] - q[a + 1 + j])",
+        ORDINARY,
+        "the second matrix is not centred",
+    ),
+    PlantedError(
+        "tails_without_the_second_part",
+        "statistics.c",
+        "low = rest - (total - high);",
+        "low = 0.0 * rest;",
+        ORDINARY,
+        "far out the rounding of z changes many digits of the tail",
+    ),
+    PlantedError(
+        "tails_on_the_other_side",
+        "statistics.c",
+        "if (args[3] == Py_False) {",
+        "if (args[3] == Py_True) {",
+        ORDINARY,
+        "the probability above and below a point are exchanged",
+    ),
+    PlantedError(
+        "clouds_whose_sums_lose_the_errors",
+        "statistics.c",
+        "const double image = WITH_REST(total, rest);",
+        "const double image = total;",
+        ORDINARY,
+        "from Python 3.12 on the built-in sum keeps the errors of its additions",
+    ),
+    PlantedError(
+        "polynomials_that_are_not_normed",
+        "surrogates.c",
+        "value[n] = sqrt((double)(2 * n + 1)) * value[n];",
+        "value[n] = (double)(2 * n + 1) * value[n];",
+        ORDINARY,
+        "the polynomials of Legendre have the wrong length",
+    ),
+    PlantedError(
+        "right_hand_sides_that_are_not_turned",
+        "dense.c",
+        "fine = reduce_columns(work, m, n, n + 1, vectors));",
+        "fine = reduce_columns(work, m, n, n, vectors));",
+        ORDINARY,
+        "the reflections are not applied to the right-hand side",
+    ),
+    PlantedError(
+        "pivots_that_are_not_compared",
+        "elimination.c",
+        "if (share > top) {",
+        "if (share > 0.0 && best < 0) {",
+        ORDINARY,
+        "the first row is the pivot, however small its entry is",
+    ),
+    PlantedError(
+        "pivots_in_units_of_their_own",
+        "elimination.c",
+        "size_of(row->at[0]) / row->scale",
+        "size_of(row->at[0])",
+        ORDINARY,
+        "a row with large entries wins",
+    ),
+    PlantedError(
+        "floats_with_an_imaginary_part",
+        "complexes.h",
+        "return (Complex){a - b.re, 0.0 - b.im};",
+        "return (Complex){a - b.re, -b.im};",
+        USERS,
+        "Python before 3.14 returns 0.0 and not -0.0 there",
+    ),
+    PlantedError(
+        "changes_of_another_unknown",
+        "elimination.c",
+        "right[i] = one[k];",
+        "right[k] = one[k];",
+        ORDINARY,
+        "the solution stays in the order of the elimination",
+    ),
+    PlantedError(
+        "neighbours_that_are_gone_already",
+        "sparse.c",
+        "count += next != node && next != itself;",
+        "count += next != itself;",
+        ORDINARY,
+        "an eliminated node still counts as a neighbour",
+    ),
+    PlantedError(
+        "samples_that_consist_of_their_first_value",
+        "replay.c",
+        "room[shared] = PyFloat_AS_DOUBLE(next);",
+        "room[shared] = done == 0 ? PyFloat_AS_DOUBLE(next) : room[shared];",
+        LOOPS,
+        "a record is repeated at the same point",
     ),
     PlantedError(
         "arguments_that_lie_on_each_other",

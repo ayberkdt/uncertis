@@ -4445,36 +4445,12 @@
     ],
     "EQ-EVA-GPD-001": [
       {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.hazard.extremes.fit_gpd",
-            "via": "engineering.risk.hazard.extremes._gpd_pwm_parameters"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-EVA-PWM-001",
-        "relation": "uses_result"
-      },
-      {
         "certain": false,
         "equation": "EQ-INF-MLE-GEN-001",
         "register": [
           "Meaning"
         ],
         "relation": "registry_mention"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.hazard.extremes.fit_gpd",
-            "via": "stats.inference.estimation.fitting.fit_distribution"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-INF-MLE-GEN-002",
-        "relation": "uses_result"
       }
     ],
     "EQ-EVA-POT-002": [
@@ -25325,6 +25301,20 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-ODE-RADAU-002": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.ode._radau.Newton.error",
+            "via": "numerics.ode._implicit_system.ImplicitSystem.solved"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-ODE-RADAU-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-ODE-RADAU-004": [

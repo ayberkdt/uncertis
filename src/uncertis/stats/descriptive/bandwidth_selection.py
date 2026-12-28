@@ -44,6 +44,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.optimize import brent_root
 from uncertis.stats.descriptive.descriptive import standard_deviation
 
@@ -239,22 +240,44 @@ def _loo_terms(
         [EQ-STAT-KDE-004], [EQ-STAT-KDE-006], [REF-DUIN-1976].
 
     """
-    inverse = 1.0 / (h * h)
+    total, slope = _gaussian_rows(rows, 1.0 / (h * h), not leave_one_out)
+    count = len(rows)
+    value = math.fsum(total) - count * dimension * (math.log(h) + _LOG_SQRT_2PI)
+    return value, math.fsum(slope) - count * dimension
+
+
+@_compiled("gaussian_rows")
+@_equation("EQ-STAT-KDE-004")
+@_equation("EQ-STAT-KDE-006")
+@_source("REF-DUIN-1976", where=None, relation="background")
+def _gaussian_rows(
+    rows: Sequence[Sequence[float]], inverse: float, own: bool
+) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """Return the logarithm of the mean weight of every row, and its slope.
+
+    The weights are ``exp(-q / (2 h^2))``; they are divided by the largest of them. The
+    slope is the mean of ``q / h^2`` under the weights.
+
+    Args:
+        rows: Squared distances ``q``.
+        inverse: ``1 / h^2``.
+        own: Whether the distance zero of the point to itself is one of them.
+
+    References:
+        [EQ-STAT-KDE-004], [EQ-STAT-KDE-006], [REF-DUIN-1976].
+
+    """
     total: list[float] = []
     slope: list[float] = []
     for row in rows:
-        distances = list(row) + ([0.0] if not leave_one_out else [])
+        distances = [*row, 0.0] if own else row
         nearest = min(distances)
         weights = [math.exp(-0.5 * (q - nearest) * inverse) for q in distances]
         mass = math.fsum(weights)
         total.append(math.log(mass / len(distances)) - 0.5 * nearest * inverse)
-        slope.append(
-            math.fsum(q * inverse * w for q, w in zip(distances, weights, strict=True))
-            / mass
-        )
-    count = len(rows)
-    value = math.fsum(total) - count * dimension * (math.log(h) + _LOG_SQRT_2PI)
-    return value, math.fsum(slope) - count * dimension
+        terms = [q * inverse * w for q, w in zip(distances, weights, strict=True)]
+        slope.append(math.fsum(terms) / mass)
+    return tuple(total), tuple(slope)
 
 
 @_equation("EQ-STAT-KDE-004")
@@ -318,21 +341,40 @@ def _ucv_terms(squares: Sequence[float], n: int, h: float) -> tuple[float, float
         [EQ-STAT-KDE-005], [REF-SCOTT-TERRELL-1987].
 
     """
-    inverse = 1.0 / (h * h)
-    value_terms: list[float] = []
-    slope_terms: list[float] = []
+    values, slopes = _unbiased_sums(squares, 1.0 / (h * h), _DELMAX, _SQRT8)
+    scale = 1.0 / (n * h * _SQRT_PI)
+    return scale * (0.5 + values / n), scale * (-0.5 + slopes / n)
+
+
+@_compiled("unbiased_sums")
+@_equation("EQ-STAT-KDE-005")
+@_source("REF-SCOTT-TERRELL-1987", where=None, relation="background")
+def _unbiased_sums(
+    squares: Sequence[float], inverse: float, farthest: float, root: float
+) -> tuple[float, float]:
+    """Return the sums of ``T(s)`` and ``-T - 2 s T'`` over ``s = square * inverse``.
+
+    Args:
+        squares: Squared distances.
+        inverse: ``1 / h^2``.
+        farthest: Terms with ``s`` from here on are left out.
+        root: The square root of 8.
+
+    References:
+        [EQ-STAT-KDE-005], [REF-SCOTT-TERRELL-1987].
+
+    """
+    values: list[float] = []
+    slopes: list[float] = []
     for square in squares:
         s = square * inverse
-        if s >= _DELMAX:
+        if s >= farthest:
             continue
         quarter = math.exp(-0.25 * s)
         half = math.exp(-0.5 * s)
-        value_terms.append(quarter - _SQRT8 * half)
-        slope_terms.append(quarter * (0.5 * s - 1.0) + _SQRT8 * half * (1.0 - s))
-    scale = 1.0 / (n * h * _SQRT_PI)
-    value = scale * (0.5 + math.fsum(value_terms) / n)
-    slope = scale * (-0.5 + math.fsum(slope_terms) / n)
-    return value, slope
+        values.append(quarter - root * half)
+        slopes.append(quarter * (0.5 * s - 1.0) + root * half * (1.0 - s))
+    return math.fsum(values), math.fsum(slopes)
 
 
 @_equation("EQ-STAT-KDE-005")
@@ -347,20 +389,38 @@ def _bcv_terms(squares: Sequence[float], n: int, h: float) -> tuple[float, float
         [EQ-STAT-KDE-005], [REF-SCOTT-TERRELL-1987].
 
     """
-    inverse = 1.0 / (h * h)
-    value_terms: list[float] = []
-    slope_terms: list[float] = []
+    values, slopes = _biased_sums(squares, 1.0 / (h * h), _DELMAX)
+    scale = 1.0 / (2.0 * n * h * _SQRT_PI)
+    return scale * (1.0 + values / (32.0 * n)), scale * (-1.0 - slopes / (32.0 * n))
+
+
+@_compiled("biased_sums")
+@_equation("EQ-STAT-KDE-005")
+@_source("REF-SCOTT-TERRELL-1987", where=None, relation="background")
+def _biased_sums(
+    squares: Sequence[float], inverse: float, farthest: float
+) -> tuple[float, float]:
+    """Return the sums of ``B(s)`` and ``B + 2 s B'`` over ``s = square * inverse``.
+
+    Args:
+        squares: Squared distances.
+        inverse: ``1 / h^2``.
+        farthest: Terms with ``s`` from here on are left out.
+
+    References:
+        [EQ-STAT-KDE-005], [REF-SCOTT-TERRELL-1987].
+
+    """
+    values: list[float] = []
+    slopes: list[float] = []
     for square in squares:
         s = square * inverse
-        if s >= _DELMAX:
+        if s >= farthest:
             continue
         quarter = math.exp(-0.25 * s)
-        value_terms.append(quarter * (s * s - 12.0 * s + 12.0))
-        slope_terms.append(quarter * (-0.5 * s**3 + 11.0 * s * s - 42.0 * s + 12.0))
-    scale = 1.0 / (2.0 * n * h * _SQRT_PI)
-    value = scale * (1.0 + math.fsum(value_terms) / (32.0 * n))
-    slope = scale * (-1.0 - math.fsum(slope_terms) / (32.0 * n))
-    return value, slope
+        values.append(quarter * (s * s - 12.0 * s + 12.0))
+        slopes.append(quarter * (-0.5 * s**3 + 11.0 * s * s - 42.0 * s + 12.0))
+    return math.fsum(values), math.fsum(slopes)
 
 
 @_equation("EQ-STAT-KDE-005")

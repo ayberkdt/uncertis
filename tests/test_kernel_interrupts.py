@@ -29,11 +29,15 @@ from uncertis.numerics.linalg.dense import symmetric_eigen
 #: sparse factor. The others end within a fraction of a second.
 LONG = frozenset(
     {
+        *("affine_cloud", "average_ranks", "centred_products", "eliminated"),
+        *("biased_sums", "gaussian_gram", "gaussian_rows", "positive_sequence"),
+        *("reduced_system", "unbiased_sums"),
         *("cholesky", "cholesky_solve_many", "gp_condition", "gp_factor"),
         *("gp_inverse_columns", "gp_likelihood", "gp_matrix", "inverse_from_cholesky"),
         *("inverse_spd", "lu_diagonal", "lu_solve", "lu_solve_many", "matmul"),
         *("reflected_columns", "rotated_columns", "sandwich", "solve_lower_many"),
         *("solve_upper_many", "sparse_cholesky", "sparse_ldl", "symmetric_eigen"),
+        "sparse_minimum_degree",
     }
 )
 

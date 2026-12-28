@@ -27,12 +27,19 @@ EXPECTED = {
     "dense/householder_qr/6": {"_reflected_columns"},
     "filters/ensemble_transform": {"symmetric_eigen", "matmul"},
     "filters/particles": {"solve_lower_many"},
+    "loops/bandwidth": {"_gaussian_rows"},
+    "loops/chaos_predict": {"_basis_row", "normal_tail"},
+    "loops/curve_fit": {"_qr_reduce"},
+    "loops/dependence": {"_gaussian_gram", "_centred_products"},
+    "loops/effective_sample_size": {"_average_ranks", "_positive_sequence"},
+    "loops/optimal_particles": {"_affine_cloud"},
     "many/inverse_30": {"_lu_solve_many_with_floor"},
     "many/points_4_500": {"solve_lower_many"},
     "many/positive_30": {"cholesky_solve_many"},
     "models/gaussian_process_fit": {"_likelihood_parts", "_kernel_rows"},
     "models/gaussian_process_predict": {"_cross_covariance"},
     "models/kalman_filter": {"sandwich", "cholesky", "cholesky_solve_many"},
+    "ode/stiff": {"_eliminated", "_round", "_solution"},
     "ode/taylor": {"flow"},
     "recorded/many_orbits": {"flow"},
     "recorded/orbit_fixed_steps": {"steps"},
@@ -44,11 +51,19 @@ EXPECTED = {
     "sparse/ldl_300": {"_ldl_values"},
     "sparse/matvec_3600": {"_slice_sums", "_spread_sums"},
     "stats/exact_moments_10000": {"_exact_sums"},
+    "stats/gev_fit": {"record"},
     "transforms/fft_1000": {"transform"},
     "transforms/fft_prime_1009": {"transform"},
     "transforms/rfft_1024": {"transform"},
     "verified/flow": {"interval_dot", "interval_product"},
     "verified/solve": {"interval_dot", "interval_product"},
+}
+_ONE_NUMBER = "uncertis.core.validation.require_finite_real"
+#: Kernels that may step aside in a case. The numbers that write down what happens to
+#: them are no floats, and at a point that takes a new path the function is called.
+ASIDE = {
+    "recorded/schools_sampling": {_ONE_NUMBER},
+    "stats/gev_fit": {_ONE_NUMBER, "record"},
 }
 
 
@@ -95,9 +110,9 @@ class Cases(unittest.TestCase):
                     for kernel, counts in after.items()
                 }
                 aside = [kernel for kernel, (_, passed) in changed.items() if passed]
-                if name == "recorded/schools_sampling":
-                    # The numbers that write down what happens to them are no floats.
-                    aside.remove("uncertis.core.validation.require_finite_real")
+                aside = [
+                    kernel for kernel in aside if kernel not in ASIDE.get(name, ())
+                ]
                 if name != "models/gaussian_process_fit":
                     # Its optimizer tries parameters whose matrix is not definite. That
                     # is an error, and errors belong to Python.

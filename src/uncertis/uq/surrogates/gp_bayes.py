@@ -58,12 +58,12 @@ import math
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core._dense import dot_unchecked as _dot
 from uncertis.core._scalar import logistic as _sigmoid
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.numerics.linalg import Vector, as_vector
@@ -73,6 +73,7 @@ from uncertis.stats.inference import MCMCResult, slice_sampler
 from uncertis.uq.surrogates.gaussian_process import (
     KERNELS,
     GaussianProcessRegression,
+    _fast_cholesky,
     fit_gaussian_process,
     kernel_value,
 )
@@ -117,17 +118,6 @@ _SPREAD_RANGE = (1e-140, 1e140)
 # ---------------------------------------------------------------------------
 
 
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 2.1", relation="background")
-def _dot(left: Sequence[float], right: Sequence[float]) -> float:
-    """Return the compensated inner product of two equal-length sequences.
-
-    References:
-        [REF-GOLUB-VANLOAN-2013, Section 2.1]. No equation is evaluated.
-
-    """
-    return math.fsum(map(mul, left, right))
-
-
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
 def _cholesky(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
     """Return the lower Cholesky factor as ragged rows (row ``i`` has ``i+1``).
@@ -139,16 +129,12 @@ def _cholesky(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
         [REF-GOLUB-VANLOAN-2013, Section 4.2]. No equation is evaluated.
 
     """
-    lower: list[list[float]] = []
-    for i, source in enumerate(matrix):
-        row: list[float] = []
-        for j in range(i):
-            row.append((source[j] - _dot(row, lower[j][:j])) / lower[j][j])
-        pivot = source[i] - _dot(row, row)
-        if not math.isfinite(pivot) or pivot <= 0.0:
-            raise ValueError("matrix must be positive definite")
-        row.append(math.sqrt(pivot))
-        lower.append(row)
+    try:
+        lower = _fast_cholesky([list(row[: i + 1]) for i, row in enumerate(matrix)])
+    except ValueError:
+        raise ValueError("matrix must be positive definite") from None
+    if not all([math.isfinite(row[-1]) for row in lower]):
+        raise ValueError("matrix must be positive definite")
     return lower
 
 

@@ -9,21 +9,7 @@
  *
  * The operations and their order are the same in all versions, so every solution has the
  * bits that it would have alone. They are those of uncertis.numerics.autodiff.recurrences. */
-
-/* A sum as the built-in sum forms it: from Python 3.12 on it keeps the errors. */
-#if PY_VERSION_HEX >= 0x030C0000
-#define PLUS_TERM(total, rest, term)                                                   \
-    do {                                                                               \
-        const Real p_ = (term), t_ = (total) + p_, z_ = t_ - (total);                  \
-        (rest) += ((total) - (t_ - z_)) + (p_ - z_);                                   \
-        (total) = t_;                                                                  \
-    } while (0)
-#define WITH_REST(total, rest)                                                         \
-    CHOOSE(((rest) != 0.0) & ((rest) - (rest) == 0.0), (total) + (rest), (total))
-#else
-#define PLUS_TERM(total, rest, term) ((void)(rest), (total) += (term))
-#define WITH_REST(total, rest) (total)
-#endif
+#include "sums.h"
 
 /* sum(map(mul, u, reversed(v))) for n >= 1 terms, where ``v`` points at the last one. The
  * built-in sum starts with the integer 0. */
@@ -162,5 +148,3 @@ static ALWAYS_INLINE void NAME(grow)(const Series *self, Real *s, Py_ssize_t ord
     }
 }
 
-#undef PLUS_TERM
-#undef WITH_REST

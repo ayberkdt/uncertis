@@ -47,7 +47,7 @@ typedef struct {
 
 static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interval_kernels,
                                             surrogate_kernels, sparse_kernels, moment_kernels,
-                                            NULL};
+                                            statistics_kernels, elimination_kernels, NULL};
 
 static Kernel find_kernel(const char *name, const char **own)
 {

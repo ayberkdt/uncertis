@@ -26,8 +26,8 @@ from uncertis.core.validation import require_finite_real
 from uncertis.inverse.filtering.kalman import Observation, _observation_vector
 from uncertis.inverse.filtering.state_space import (
     StateSpaceModel,
-    _affine,
     _control_plan,
+    _gaussian_cloud,
 )
 from uncertis.numerics.linalg import (
     Matrix,
@@ -350,7 +350,6 @@ def bootstrap_particle_filter(
     initial_gauss = stream.child("initial").generator().gauss
     process_gauss = stream.child("propagation").generator().gauss
     resampling = stream.child("resampling").generator()
-    size = model.state_dimension
     initial_factor = cholesky_semidefinite(model.initial_covariance)
     process_factor = cholesky_semidefinite(model.process_covariance)
     noise_factor = cholesky(model.observation_covariance)
@@ -359,19 +358,9 @@ def bootstrap_particle_filter(
         + 0.5 * len(noise_factor) * _LOG_TWO_PI
     )
 
-    def draw(mean: Vector, lower: Matrix, gauss_source: str) -> Vector:
-        """Return ``mean + L z`` from the named noise generator.
-
-        References:
-            [EQ-FILT-SSM-002], [REF-DEVROYE-1986, Chapter XI].
-
-        """
-        gauss = initial_gauss if gauss_source == "initial" else process_gauss
-        return _affine(lower, tuple(gauss() for _ in range(size)), mean)
-
-    cloud: list[Vector] = [
-        draw(model.initial_mean, initial_factor, "initial") for _ in range(particles)
-    ]
+    cloud: Sequence[Vector] = _gaussian_cloud(
+        initial_gauss, (model.initial_mean,) * particles, initial_factor
+    )
     weights: tuple[float, ...] = tuple(1.0 / particles for _ in range(particles))
     mean, covariance = _weighted_moments(cloud, weights)
     means = [mean]
@@ -383,9 +372,9 @@ def bootstrap_particle_filter(
     terms: list[float] = []
     degenerate: list[int] = []
     for observation, control in zip(data, plan, strict=True):
-        cloud = [
-            draw(model._propagate(x, control), process_factor, "process") for x in cloud
-        ]
+        cloud = _gaussian_cloud(
+            process_gauss, model._propagate_cloud(cloud, control), process_factor
+        )
         if observation is None:
             terms.append(0.0)
         else:
