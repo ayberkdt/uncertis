@@ -514,9 +514,57 @@ static PyObject *run_stage_round(PyObject *const *args, Py_ssize_t count, PyObje
     return result;
 }
 
+/* The rows a p + b q + c r for the three rows p, q, r and every row a, b, c of the weights;
+ * with a state and a start the rows y + a p + b q + c r - s */
+static PyObject *combined_rows(PyObject *rows, PyObject *weights, PyObject *state,
+                               PyObject *start)
+{
+    Table given = {0}, share = {0};
+    double *room = NULL;
+    PyObject *result = NULL;
+    int fine = load_table(rows, &given, 1) && load_table(weights, &share, 1) &&
+               given.rows == 3 && share.columns == 3;
+    const Py_ssize_t n = fine ? given.columns : 0, m = fine ? share.rows : 0;
+    if (fine)
+        room = doubles((m + 2) * n);
+    double *const y = room, *const s = y + n, *const found = s + n;
+    if (state != NULL)
+        fine = room != NULL && load_vector(state, n, y, 1) && load_vector(start, n, s, 1);
+    if (room != NULL && fine) {
+        for (Py_ssize_t k = 0; k < m; k++) {
+            const double a = share.at[3 * k], b = share.at[3 * k + 1], c = share.at[3 * k + 2];
+            const double *p = given.at, *q = p + n, *r = q + n;
+            for (Py_ssize_t i = 0; i < n; i++)
+                found[k * n + i] = state == NULL
+                                       ? a * p[i] + b * q[i] + c * r[i]
+                                       : y[i] + a * p[i] + b * q[i] + c * r[i] - s[i];
+        }
+        result = table_to_tuple(found, m, n);
+    }
+    PyMem_Free(room);
+    PyMem_Free(given.at);
+    PyMem_Free(share.at);
+    return result;
+}
+
+/* (rows, weights) */
+static PyObject *run_mixed_rows(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return names != NULL || count != 2 ? NULL : combined_rows(args[0], args[1], NULL, NULL);
+}
+
+/* (state, rows, weights, start) */
+static PyObject *run_rows_ahead(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return names != NULL || count != 4 ? NULL
+                                       : combined_rows(args[1], args[2], args[0], args[3]);
+}
+
 const KernelEntry elimination_kernels[] = {
     {"eliminated", run_eliminated},
     {"eliminated_solution", run_eliminated_solution, 3},
     {"stage_round", run_stage_round, 4},
+    {"mixed_rows", run_mixed_rows},
+    {"rows_ahead", run_rows_ahead},
     {NULL, NULL},
 };

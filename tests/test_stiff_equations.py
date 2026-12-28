@@ -16,6 +16,7 @@ from uncertis.numerics import (
 )
 from uncertis.numerics.ode import _radau
 from uncertis.numerics.ode._elimination import PivotedFactor, SingularMatrixError
+from uncertis.numerics.ode._implicit_system import ImplicitSystem, OutsideError
 
 
 def robertson(t: Any, y: Any, k: Any = (0.04, 1e4, 3e7)) -> list[Any]:
@@ -208,6 +209,25 @@ class MethodTests(unittest.TestCase):
             integrate_stiff(lambda t, y: [y[0] * y[0]], (1.0,), (0.0, 2.0))
         with self.assertRaisesRegex(ArithmeticError, "not reached in 5 steps"):
             integrate_stiff(robertson, (1.0, 0.0, 0.0), (0.0, 40.0), max_steps=5)
+
+    def test_values_at_the_end_of_the_range(self) -> None:
+        """Infinite values are refused, large ones with an infinite sum are not."""
+        for values, fine in (
+            ((math.inf, 1.0), False),
+            ((math.inf, -math.inf), False),
+            ((math.nan, 1.0), False),
+            ((1.5e308, 1.5e308), True),
+            ((-0.0, 1e-320), True),
+        ):
+            system = ImplicitSystem(
+                lambda t, y, v=values: v, 2, None, None, None, (1.0, 1.0)
+            )
+            with self.subTest(values=values):
+                if fine:
+                    self.assertEqual(system.value(0.0, (0.0, 0.0)), list(values))
+                else:
+                    with self.assertRaises(OutsideError):
+                        system.value(0.0, (0.0, 0.0))
 
     def test_wrong_arguments(self) -> None:
         """Wrong numbers are refused before anything is computed."""

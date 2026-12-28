@@ -182,6 +182,19 @@ def round_of_stages(stream: random.Random) -> tuple[Any, ...]:
     )
 
 
+def rows_to_mix(stream: random.Random) -> tuple[Any, ...]:
+    """Return three rows and the weights of some sums of them."""
+    size = stream.randint(1, 9)
+    return table(stream, 3, size), table(stream, stream.randint(1, 4), 3)
+
+
+def rows_of_a_step(stream: random.Random) -> tuple[Any, ...]:
+    """Return a state, the changes of a step, weights and a new start."""
+    rows, weights = rows_to_mix(stream)
+    size = len(rows[0])
+    return gaussian(stream, size), rows, weights, list(gaussian(stream, size))
+
+
 MAKERS = {
     "average_ranks": with_equal_values,
     "positive_sequence": deviations,
@@ -200,4 +213,6 @@ MAKERS = {
     "eliminated": band,
     "eliminated_solution": factored,
     "stage_round": round_of_stages,
+    "mixed_rows": rows_to_mix,
+    "rows_ahead": rows_of_a_step,
 }

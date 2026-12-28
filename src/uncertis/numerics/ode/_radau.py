@@ -270,12 +270,7 @@ class Newton:
             return None
         size = system.size
         stages: Matrix = tuple([tuple(z) for z in guess])
-        turned: Matrix = tuple(
-            [
-                tuple([a * p + b * q + c * r for p, q, r in zip(*stages, strict=True)])
-                for a, b, c in _BACK
-            ]
-        )
+        turned = mixed_rows(stages, _BACK)
         self._trust = max(self._trust, 1e-16) ** 0.8
         self.rate, before, before_rate = 1e-3, 0.0, 0.0
         shares = _REAL / step, _PAIR / step
@@ -334,13 +329,59 @@ class Newton:
         real = self.real
         if real is None:
             raise RuntimeError("the matrices are not prepared")
-        a, b, c = (w / self.length for w in _WEIGHTS)
-        mixed = self.system.times_mass(
-            [a * p + b * q + c * r for p, q, r in zip(*stages, strict=True)]
-        )
-        return self.system.solved(
-            real, [f + m for f, m in zip(slope, mixed, strict=True)]
-        )
+        weights = tuple([w / self.length for w in _WEIGHTS])
+        mixed = self.system.times_mass(mixed_rows(stages, (weights,))[0])
+        return self.system.solved(real, list(map(add, slope, mixed)))
+
+
+@_compiled("mixed_rows")
+@_equation("EQ-ODE-RADAU-001")
+def mixed_rows(rows: Sequence[Sequence[float]], weights: Matrix) -> Matrix:
+    """Return sums of three rows with the weights ``a, b, c`` of every other row.
+
+    References:
+        [EQ-ODE-RADAU-001]. The stages in other coordinates.
+
+    """
+    return tuple(
+        [
+            tuple([a * p + b * q + c * r for p, q, r in zip(*rows, strict=True)])
+            for a, b, c in weights
+        ]
+    )
+
+
+@_compiled("rows_ahead")
+@_equation("EQ-ODE-RADAU-001")
+def rows_ahead(
+    state: Sequence[float],
+    rows: Sequence[Sequence[float]],
+    weights: Matrix,
+    start: Sequence[float],
+) -> Matrix:
+    """Return the polynomial of a step at several places, counted from a new start.
+
+    Args:
+        state: State at the begin of the step.
+        rows: Its changes at the three nodes.
+        weights: The weights of the three changes at every place.
+        start: The state from which the results are counted.
+
+    References:
+        [EQ-ODE-RADAU-001]. The guess for the stages of the next step.
+
+    """
+    return tuple(
+        [
+            tuple(
+                [
+                    y + a * p + b * q + c * r - s
+                    for y, p, q, r, s in zip(state, *rows, start, strict=True)
+                ]
+            )
+            for a, b, c in weights
+        ]
+    )
 
 
 @_compiled("stage_round")

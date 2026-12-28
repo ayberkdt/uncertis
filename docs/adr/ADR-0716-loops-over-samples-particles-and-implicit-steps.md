@@ -18,8 +18,8 @@ faster each has to become.
 1. **A kernel gets a whole loop.** An effective sample size needs hundreds of inner products of one chain
    with itself. A kernel for one product would be called 250 times and convert the chain every time. So the
    Python code is divided where a complete piece of work ends: Geyer's sequence of autocorrelations, all
-   rows of distances, all particles of a step, one round of the iteration for the stages. The 15 new
-   functions are private and have the bits of the code that they were taken from.
+   rows of distances, all particles of a step, one round of the iteration for the stages and the guess for
+   the next ones. The 17 new functions are private and have the bits of the code that they were taken from.
 2. **Particles move together.** The filters draw the noise of all particles first, in the order in which
    the single particles got it, and then move the cloud. The draws are the same.
 3. **Floats and complex numbers side by side.** The matrices of the implicit method have complex entries
@@ -52,16 +52,20 @@ Python 3.13; the times are those of `benchmarks/computing_core.py`. The last col
 | 100 predictions of a polynomial chaos | 2.19 ms | 0.37 ms | 6.0x | 4x | 1.20x |
 | Particle filter with 100 particles, 10 steps | 5.05 ms | 2.00 ms | 2.5x | 2x | 1.17x |
 | Fit of a curve with 4 parameters | 2.32 ms | 1.19 ms | 1.9x | 1.5x | 1.18x |
-| Stiff reaction, 194 steps | 22.3 ms | 10.6 ms | 2.1x | 2x | 1.11x |
+| Stiff reaction, 194 steps | 18.9 ms | 8.8 ms | 2.2x | 2x | 1.00x |
 
 The log likelihood of 100 values takes 11 instead of 81 microseconds for the generalized extreme value
 law and 7 instead of 33 for the normal law. The minimum degree ordering of a grid with 3600 nodes takes 22
 instead of 129 ms.
 
 `tests/test_kernels.py` compares every kernel with its function on random and on spoiled arguments,
-`tests/test_kernel_loops.py` compares the callers. 20 planted errors, 16 in the C files and 4 in Python, are all found. A comparison with
-spoiled arguments found one error while the kernels were written: an order of the unknowns that names a
-row twice, which no caller passes, gave another result than the Python function.
+`tests/test_kernel_loops.py` compares the callers. 23 planted errors, 17 in the C files and 6 in Python,
+are all found. A comparison with spoiled arguments found one error while the kernels were written: an order
+of the unknowns that names a row twice, which no caller passes, gave another result than the Python function.
+
+The stiff reaction was measured twice. At first the code before took 22.3 ms and the new one 10.6. After a
+restart of the virtual machine the code before took 18.9 ms, and the target was missed with 1.8x. The guess
+for the next step became a kernel then. 120 random stiff systems have the bits of the old code.
 
 ## What is left
 

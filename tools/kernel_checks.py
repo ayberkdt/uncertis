@@ -735,6 +735,14 @@ ERRORS: tuple[PlantedError, ...] = (
         "an integer counts as the same as a float",
     ),
     PlantedError(
+        "guess_that_is_counted_from_zero",
+        "elimination.c",
+        ": y[i] + a * p[i] + b * q[i] + c * r[i] - s[i];",
+        ": y[i] + a * p[i] + b * q[i] + c * r[i] - 0.0 * s[i];",
+        ORDINARY,
+        "the guess for the next step is a state and not a change",
+    ),
+    PlantedError(
         "comparison_with_a_list_that_has_changed",
         "kernels.c",
         "if (function == NULL)\n        return result_for(kernel, NULL, args",
