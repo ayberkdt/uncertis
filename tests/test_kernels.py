@@ -1154,6 +1154,7 @@ class Layer(unittest.TestCase):
             self.assertIsNone(kernels.compiled_module("series"))
             self.assertIn("cos", kernel_report().excluded)
 
+    @needs_kernels
     def test_a_module_with_functions_of_its_own(self) -> None:
         """A sample does not count then; MinGW builds such modules for Windows."""
 
