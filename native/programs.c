@@ -199,20 +199,16 @@ typedef struct {
 
 unsigned long long answered[LOOPS], passed_on[LOOPS];
 
-static PyObject *run_program(Program *self, PyObject *const *args, size_t flags, PyObject *names)
+static PyObject *results_at(Program *self, PyObject *given)
 {
-    if (PyVectorcall_NARGS(flags) != 1 || (names != NULL && PyTuple_GET_SIZE(names) > 0)) {
-        PyErr_SetString(PyExc_TypeError, "a program takes one point");
-        return NULL;
-    }
     double few[256];
-    if (length_of(args[0]) != self->inputs || kernel_mode() == OFF)
+    if (length_of(given) != self->inputs || kernel_mode() == OFF)
         Py_RETURN_NONE;
     double *v = self->places <= 256 ? few : doubles(self->places);
     if (v == NULL)
         return NULL;
     memcpy(v, self->numbers, sizeof(double) * (size_t)self->places);
-    PyObject *const *point = items_of(args[0]);
+    PyObject *const *point = items_of(given);
     int fine = 1;
     for (Py_ssize_t k = 0; fine && k < self->inputs; k++) {
         fine = PyFloat_CheckExact(point[k]);
@@ -239,12 +235,25 @@ static PyObject *run_program(Program *self, PyObject *const *args, size_t flags,
     if (v != few)
         PyMem_Free(v);
     if (fine && result != NULL && kernel_mode() == CHECK &&
-        !confirmed("program", self->reference, args, 1, NULL, result))
+        !confirmed("program", self->reference, &given, 1, NULL, result))
         Py_CLEAR(result);
     if (fine)
-        answered[PROGRAM]++;
+        COUNT_UP(answered[PROGRAM], 1);
     else
-        passed_on[PROGRAM]++;
+        COUNT_UP(passed_on[PROGRAM], 1);
+    return result;
+}
+
+static PyObject *run_program(Program *self, PyObject *const *args, size_t flags,
+                             PyObject *names)
+{
+    if (PyVectorcall_NARGS(flags) != 1 || (names != NULL && PyTuple_GET_SIZE(names) > 0)) {
+        PyErr_SetString(PyExc_TypeError, "a program takes one point");
+        return NULL;
+    }
+    PyObject *point = own_copy(args[0], 1);
+    PyObject *result = point == NULL ? NULL : results_at(self, point);
+    Py_XDECREF(point);
     return result;
 }
 
@@ -364,13 +373,8 @@ int begin_series(const Series *self, double *s, Py_ssize_t stride)
     return fine;
 }
 
-/* expand(values, order): the coefficients 0 ... order of every state, or None */
-static PyObject *expand(Series *self, PyObject *const *args, Py_ssize_t count)
+static PyObject *expanded(Series *self, PyObject *const *args)
 {
-    if (count != 2) {
-        PyErr_SetString(PyExc_TypeError, "expand takes the values and the order");
-        return NULL;
-    }
     const Py_ssize_t order = PyLong_AsSsize_t(args[1]);
     if (order == -1 && PyErr_Occurred())
         return NULL;
@@ -414,9 +418,22 @@ static PyObject *expand(Series *self, PyObject *const *args, Py_ssize_t count)
         !confirmed("series", self->reference, args, 2, NULL, result))
         Py_CLEAR(result);
     if (fine)
-        answered[SERIES]++;
+        COUNT_UP(answered[SERIES], 1);
     else
-        passed_on[SERIES]++;
+        COUNT_UP(passed_on[SERIES], 1);
+    return result;
+}
+
+/* expand(values, order): the coefficients 0 ... order of every state, or None */
+static PyObject *expand(Series *self, PyObject *const *args, Py_ssize_t count)
+{
+    if (count != 2) {
+        PyErr_SetString(PyExc_TypeError, "expand takes the values and the order");
+        return NULL;
+    }
+    PyObject *own[2] = {own_copy(args[0], 1), args[1]};
+    PyObject *result = own[0] == NULL ? NULL : expanded(self, own);
+    Py_XDECREF(own[0]);
     return result;
 }
 
@@ -580,7 +597,7 @@ static PyObject *program_calls(PyObject *module, PyObject *unused)
                                              "steps",   "boxes",  "transform"};
     PyObject *calls = PyDict_New();
     for (int k = 0; calls != NULL && k < LOOPS; k++) {
-        PyObject *pair = Py_BuildValue("(KK)", answered[k], passed_on[k]);
+        PyObject *pair = Py_BuildValue("(KK)", COUNT_OF(answered[k]), COUNT_OF(passed_on[k]));
         if (pair == NULL || PyDict_SetItemString(calls, names[k], pair) < 0)
             Py_CLEAR(calls);
         Py_XDECREF(pair);

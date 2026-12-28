@@ -293,7 +293,7 @@ static double *room_for(const Problem *p, Lane *lane, Py_ssize_t lanes, double *
 /* flow(values, others, start, duration, group, parameters, order, tolerance, most, dense):
  * the times of the steps, the coefficients of the states in every step if they are wanted,
  * and the final values; None if Python has to integrate. */
-PyObject *flow_of(PyObject *given, PyObject *args)
+static PyObject *solution(PyObject *given, PyObject *args)
 {
     const Series *self = (const Series *)given;
     PyObject *values, *others, *result = NULL, *times = NULL, *pieces = NULL;
@@ -368,10 +368,10 @@ PyObject *flow_of(PyObject *given, PyObject *args)
         if (final != NULL)
             result = PyTuple_Pack(3, times, pieces, final);
         Py_XDECREF(final);
-        answered[FLOW]++;
+        COUNT_UP(answered[FLOW], 1);
     } else if (status == 0) {
         result = Py_NewRef(Py_None);
-        passed_on[FLOW]++;
+        COUNT_UP(passed_on[FLOW], 1);
     }
     Py_XDECREF(times);
     Py_XDECREF(pieces);
@@ -447,7 +447,7 @@ static void run_lanes(const Problem *p, double *values, Py_ssize_t count, char *
 
 /* flows(starts, others, start, duration, group, parameters, order, tolerance, most): the
  * final values from every start, or None in its place if Python has to integrate it */
-PyObject *flows_of(PyObject *given, PyObject *args)
+static PyObject *solutions(PyObject *given, PyObject *args)
 {
     const Series *self = (const Series *)given;
     PyObject *starts, *others, *result = NULL;
@@ -501,9 +501,9 @@ PyObject *flows_of(PyObject *given, PyObject *args)
     else if (status == 1 && (result = PyTuple_New(count)) != NULL)
         for (Py_ssize_t k = 0; result != NULL && k < count; k++) {
             if (done[k])
-                answered[FLOW]++;
+                COUNT_UP(answered[FLOW], 1);
             else
-                passed_on[FLOW]++;
+                COUNT_UP(passed_on[FLOW], 1);
             PyObject *final =
                 done[k] ? vector_to_tuple(values + k * n, n) : Py_NewRef(Py_None);
             if (final == NULL)
@@ -515,5 +515,19 @@ PyObject *flows_of(PyObject *given, PyObject *args)
     PyMem_Free(values);
     PyMem_Free(done);
     PyMem_Free(p.others);
+    return result;
+}
+
+PyObject *flow_of(PyObject *self, PyObject *args)
+{
+    PyObject *own = own_copy(args, 3), *result = own == NULL ? NULL : solution(self, own);
+    Py_XDECREF(own);
+    return result;
+}
+
+PyObject *flows_of(PyObject *self, PyObject *args)
+{
+    PyObject *own = own_copy(args, 3), *result = own == NULL ? NULL : solutions(self, own);
+    Py_XDECREF(own);
     return result;
 }

@@ -47,9 +47,9 @@ typedef struct {
 typedef struct {
     PyObject_HEAD
     vectorcallfunc vectorcall;
-    Py_ssize_t inputs, outputs, count, room;
+    Py_ssize_t inputs, outputs;
     int scalar;
-    Record **record; /* the last one that held is in front */
+    PyObject *records; /* a tuple; the one that held last is in front */
     unsigned long long uses, check_at;
     PyObject *shape; /* the length of every argument, or -1 for a number */
     PyObject *reference;
@@ -235,12 +235,68 @@ static int run_record(const Record *record, double *v, int depth)
     return 1;
 }
 
+/* A new reference to the records. A search goes through the tuple that it got here, while a
+ * Python function or another thread may put another one in its place. */
+static PyObject *records_of(Paths *paths)
+{
+    PyObject *found;
+    Py_BEGIN_CRITICAL_SECTION(paths);
+    found = Py_NewRef(paths->records);
+    Py_END_CRITICAL_SECTION();
+    return found;
+}
+
+/* A new tuple with a record in front of all others but the one at a place */
+static PyObject *with_front(PyObject *records, PyObject *first, Py_ssize_t without)
+{
+    const Py_ssize_t count = PyTuple_GET_SIZE(records);
+    PyObject *made = PyTuple_New(count + (without < 0));
+    if (made == NULL)
+        return NULL;
+    PyTuple_SET_ITEM(made, 0, Py_NewRef(first));
+    for (Py_ssize_t k = 0, at = 1; k < count; k++)
+        if (k != without)
+            PyTuple_SET_ITEM(made, at++, Py_NewRef(PyTuple_GET_ITEM(records, k)));
+    return made;
+}
+
+/* Put another tuple in the place of the one that the caller knows and take over the
+ * reference to it. 0 if another thread was quicker, 1 if not, -1 without another tuple */
+static int replace_records(Paths *paths, PyObject *known, PyObject *other)
+{
+    int same;
+    if (other == NULL)
+        return -1;
+    Py_BEGIN_CRITICAL_SECTION(paths);
+    same = paths->records == known;
+    if (same)
+        paths->records = other;
+    Py_END_CRITICAL_SECTION();
+    Py_DECREF(same ? known : other);
+    return same;
+}
+
+/* Put the record at a place in front. -1 with an exception */
+static int to_front(Paths *paths, PyObject *known, Py_ssize_t k)
+{
+#ifndef Py_GIL_DISABLED
+    if (paths->records == known && Py_REFCNT(known) == 2) { /* nobody else reads it */
+        PyObject **item = &PyTuple_GET_ITEM(known, 0), *record = item[k];
+        memmove(item + 1, item, sizeof(*item) * (size_t)k);
+        item[0] = record;
+        return 1;
+    }
+#endif
+    return replace_records(paths, known, with_front(known, PyTuple_GET_ITEM(known, k), k));
+}
+
 /* Ask the records one after the other. 1 with the results, 0 if none holds, -1 with an
  * exception. */
-static int run_paths(Paths *paths, const double *point, double *found, int depth)
+static int ask_records(Paths *paths, PyObject *records, const double *point, double *found,
+                       int depth)
 {
-    for (Py_ssize_t k = 0; k < paths->count; k++) {
-        Record *record = paths->record[k];
+    for (Py_ssize_t k = 0; k < PyTuple_GET_SIZE(records); k++) {
+        const Record *record = (Record *)PyTuple_GET_ITEM(records, k);
         double few[ON_STACK];
         double *v = record->places <= ON_STACK ? few : doubles(record->places);
         if (v == NULL)
@@ -248,22 +304,26 @@ static int run_paths(Paths *paths, const double *point, double *found, int depth
         memcpy(v, point, sizeof(double) * (size_t)record->inputs);
         memcpy(v + record->inputs, record->constant,
                sizeof(double) * (size_t)record->constants);
-        Py_INCREF(record); /* a Python function that is called may change the list */
         const int status = run_record(record, v, depth);
         if (status == 1)
             for (Py_ssize_t j = 0; j < record->outputs; j++)
                 found[j] = v[record->output[j]];
         if (v != few)
             PyMem_Free(v);
-        if (status == 1 && k > 0 && k < paths->count && paths->record[k] == record) {
-            memmove(paths->record + 1, paths->record, sizeof(Record *) * (size_t)k);
-            paths->record[0] = record;
-        }
-        Py_DECREF(record);
+        if (status == 1 && k > 0 && to_front(paths, records, k) < 0)
+            return -1;
         if (status != 0)
             return status;
     }
     return 0;
+}
+
+static int run_paths(Paths *paths, const double *point, double *found, int depth)
+{
+    PyObject *records = records_of(paths);
+    const int status = ask_records(paths, records, point, found, depth);
+    Py_DECREF(records);
+    return status;
 }
 
 /* -- Record: a list of operations -------------------------------------------------------- */
@@ -474,10 +534,10 @@ static PyObject *ask(Paths *self, PyObject *const *args, PyObject *point)
     else if (status == 0)
         result = Py_NewRef(Py_False);
     if (status == 0)
-        passed_on[RECORD]++;
+        COUNT_UP(passed_on[RECORD], 1);
     if (status == 1 && result != NULL) {
-        answered[RECORD]++;
-        self->uses++;
+        COUNT_UP(answered[RECORD], 1);
+        COUNT_UP(self->uses, 1);
         if (kernel_mode() == CHECK) {
             PyObject *all = vector_to_tuple(room, self->inputs);
             if (all == NULL ||
@@ -499,10 +559,27 @@ static PyObject *call_paths(Paths *self, PyObject *const *args, size_t flags, Py
     }
     if (kernel_mode() == OFF)
         Py_RETURN_NONE;
-    if (self->uses + 1 >= self->check_at ||
+    if (COUNT_OF(self->uses) + 1 >= COUNT_OF(self->check_at) ||
         PyVectorcall_NARGS(flags) != PyTuple_GET_SIZE(self->shape))
         Py_RETURN_FALSE;
+#ifdef Py_GIL_DISABLED
+    PyObject *few[8] = {NULL}, **own = few, *found = NULL;
+    const Py_ssize_t count = PyTuple_GET_SIZE(self->shape);
+    Py_ssize_t made = 0;
+    if (count > 8 && (own = PyMem_Malloc(sizeof(*own) * (size_t)count)) == NULL)
+        return PyErr_NoMemory();
+    while (made < count && (own[made] = own_copy(args[made], 1)) != NULL)
+        made++;
+    if (made == count)
+        found = ask(self, own, NULL);
+    while (made > 0)
+        Py_DECREF(own[--made]);
+    if (own != few)
+        PyMem_Free(own);
+    return found;
+#else
     return ask(self, args, NULL);
+#endif
 }
 
 /* The same, also when the next comparison with the function is due */
@@ -510,17 +587,15 @@ static PyObject *run_now(Paths *self, PyObject *point)
 {
     if (kernel_mode() == OFF)
         Py_RETURN_NONE;
-    return ask(self, NULL, point);
+    PyObject *own = own_copy(point, 1), *found = own == NULL ? NULL : ask(self, NULL, own);
+    Py_XDECREF(own);
+    return found;
 }
 
 /* along(first, last): the results at (*first, x) for the numbers x one after the other, up to
  * one for which Python has to call the function. The caller counts the uses. */
-static PyObject *run_along(Paths *self, PyObject *const *args, Py_ssize_t count)
+static PyObject *results_along(Paths *self, PyObject *const *args)
 {
-    if (count != 2) {
-        PyErr_SetString(PyExc_TypeError, "the first numbers and the last ones are needed");
-        return NULL;
-    }
     if (kernel_mode() == OFF)
         Py_RETURN_NONE;
     const Py_ssize_t shared = self->inputs - 1, most = length_of(args[1]);
@@ -543,9 +618,22 @@ static PyObject *run_along(Paths *self, PyObject *const *args, Py_ssize_t count)
             found[done++] = room[self->inputs];
     }
     PyObject *result = status < 0 ? NULL : vector_to_tuple(found, done);
-    answered[RECORD] += (unsigned long long)(result == NULL ? 0 : done);
+    COUNT_UP(answered[RECORD], result == NULL ? 0 : done);
     PyMem_Free(room);
     return result;
+}
+
+static PyObject *run_along(Paths *self, PyObject *const *args, Py_ssize_t count)
+{
+    if (count != 2) {
+        PyErr_SetString(PyExc_TypeError, "the first numbers and the last ones are needed");
+        return NULL;
+    }
+    PyObject *own[2] = {own_copy(args[0], 1), own_copy(args[1], 1)};
+    PyObject *found = own[0] == NULL || own[1] == NULL ? NULL : results_along(self, own);
+    Py_XDECREF(own[0]);
+    Py_XDECREF(own[1]);
+    return found;
 }
 
 static PyObject *add_record(Paths *self, PyObject *given)
@@ -557,18 +645,13 @@ static PyObject *add_record(Paths *self, PyObject *given)
                                           "results is needed");
         return NULL;
     }
-    if (self->count == self->room) {
-        const Py_ssize_t room = self->room > 0 ? 2 * self->room : 4;
-        Record **more = PyMem_Realloc(self->record, sizeof(Record *) * (size_t)room);
-        if (more == NULL)
-            return PyErr_NoMemory();
-        self->record = more;
-        self->room = room;
+    int done = 0;
+    while (done == 0) {
+        PyObject *known = records_of(self);
+        done = replace_records(self, known, with_front(known, given, -1));
+        Py_DECREF(known);
     }
-    memmove(self->record + 1, self->record, sizeof(Record *) * (size_t)self->count);
-    self->record[0] = (Record *)Py_NewRef(given);
-    self->count++;
-    Py_RETURN_NONE;
+    return done < 0 ? NULL : Py_NewRef(Py_None);
 }
 
 static PyObject *new_paths(PyTypeObject *type, PyObject *args, PyObject *names)
@@ -604,6 +687,9 @@ static PyObject *new_paths(PyTypeObject *type, PyObject *args, PyObject *names)
     self->check_at = 1;
     self->shape = Py_NewRef(shape);
     self->reference = Py_NewRef(reference);
+    self->records = PyTuple_New(0);
+    if (self->records == NULL)
+        Py_CLEAR(self);
     return (PyObject *)self;
 }
 
@@ -612,16 +698,14 @@ static int visit_paths(Paths *self, visitproc visit, void *arg)
     Py_VISIT(Py_TYPE(self));
     Py_VISIT(self->shape);
     Py_VISIT(self->reference);
-    for (Py_ssize_t k = 0; k < self->count; k++)
-        Py_VISIT(self->record[k]);
+    Py_VISIT(self->records);
     return 0;
 }
 
 static int clear_paths(Paths *self)
 {
-    Py_CLEAR(self->reference);
-    while (self->count > 0)
-        Py_DECREF(self->record[--self->count]);
+    Py_SETREF(self->reference, Py_NewRef(Py_None));
+    Py_SETREF(self->records, PyTuple_New(0)); /* there is only one empty tuple */
     return 0;
 }
 
@@ -629,9 +713,9 @@ static void free_paths(Paths *self)
 {
     PyTypeObject *type = Py_TYPE(self);
     PyObject_GC_UnTrack(self);
-    clear_paths(self);
+    Py_XDECREF(self->reference);
+    Py_XDECREF(self->records);
     Py_XDECREF(self->shape);
-    PyMem_Free(self->record);
     type->tp_free((PyObject *)self);
     Py_DECREF(type);
 }
@@ -763,9 +847,11 @@ static double *prepare(System *system, Paths *rates, int method, double h, Py_ss
 /* The work of one step, for go_on */
 static double work_of(const System *system)
 {
+    PyObject *records = records_of(system->rates);
     double most = 1.0;
-    for (Py_ssize_t k = 0; k < system->rates->count; k++)
-        most = fmax(most, (double)system->rates->record[k]->operations);
+    for (Py_ssize_t k = 0; k < PyTuple_GET_SIZE(records); k++)
+        most = fmax(most, (double)((Record *)PyTuple_GET_ITEM(records, k))->operations);
+    Py_DECREF(records);
     return 4.0 * most + 20.0 * (double)system->size;
 }
 
@@ -790,7 +876,7 @@ static int keep(PyObject *times, PyObject *states, double t, const double *y, Py
 
 /* The steps after ``done`` of ``integrate_fixed_step``, until ``last`` or until a step that
  * Python has to look at. The times and the states after them, or None. */
-static PyObject *fixed_steps(PyObject *module, PyObject *args)
+static PyObject *steps_of(PyObject *module, PyObject *args)
 {
     PyObject *rates, *state;
     int method;
@@ -871,7 +957,7 @@ static PyObject *list_of(const double *v, Py_ssize_t n)
 /* The loop of ``integrate_to_event`` after ``count`` steps, until the event, until the last
  * step or until a step that Python has to look at. The result is that of the written-out
  * loop in uncertis.numerics.ode._event_loop with the points of the path, or None. */
-static PyObject *steps_to_event(PyObject *module, PyObject *args)
+static PyObject *steps_before(PyObject *module, PyObject *args)
 {
     PyObject *rates, *event, *state, *slope, *places, *path = NULL, *result = NULL;
     int method, with_path;
@@ -988,6 +1074,20 @@ static PyObject *steps_to_event(PyObject *module, PyObject *args)
 }
 
 /* -- The module ---------------------------------------------------------------------------- */
+
+static PyObject *fixed_steps(PyObject *module, PyObject *args)
+{
+    PyObject *own = own_copy(args, 2), *result = own == NULL ? NULL : steps_of(module, own);
+    Py_XDECREF(own);
+    return result;
+}
+
+static PyObject *steps_to_event(PyObject *module, PyObject *args)
+{
+    PyObject *own = own_copy(args, 2), *result = own == NULL ? NULL : steps_before(module, own);
+    Py_XDECREF(own);
+    return result;
+}
 
 static PyMethodDef replay_methods[] = {
     {"fixed_steps", fixed_steps, METH_VARARGS,

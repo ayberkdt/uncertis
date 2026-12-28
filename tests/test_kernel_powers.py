@@ -13,8 +13,10 @@ from typing import Any
 
 from uncertis.core import kernels
 
-MODULE: Any = kernels.compiled_module("wrap")
-needs_kernels = unittest.skipIf(MODULE is None, "the compiled kernels are not built")
+MODULE: Any = kernels.compiled_module("pow")
+needs_kernels = unittest.skipIf(
+    MODULE is None, "there is no module with the power function of Python"
+)
 
 
 def numbers(stream: random.Random, count: int) -> Iterator[float]:

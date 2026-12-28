@@ -51,6 +51,7 @@ import hashlib
 import importlib
 import math
 import os
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -97,7 +98,7 @@ _WITH_COMPLEX: Final = frozenset(
     {"eliminated", "eliminated_solution", "stage_round", "transform"}
 )
 #: Kernels that form powers as ``x ** 3`` does.
-_WITH_POWERS: Final = frozenset({"biased_sums", "pow"})
+_WITH_POWERS: Final = frozenset({"biased_sums", "flow", "pow"})
 #: Kernels that form squares as ``x ** 2`` does.
 _WITH_SQUARES: Final = frozenset(
     {
@@ -106,6 +107,7 @@ _WITH_SQUARES: Final = frozenset(
         "gp_likelihood",
         "gp_matrix",
         "rotated_columns",
+        "steps",
         "symmetric_eigen",
     }
 )
@@ -180,7 +182,8 @@ class _Layer:
             return
         module.set_mode(_MODES[self.mode])
         module.set_error(KernelMismatchError)
-        self.different = _other_functions(module)
+        own = _brings_functions(module)
+        self.different = _other_functions(module, own)
         self.excluded = frozenset(
             name for name, used in _WITH_FUNCTIONS.items() if used & self.different
         )
@@ -192,14 +195,14 @@ class _Layer:
             self.excluded |= _WITH_PRODUCTS
         if not _same_complex(module):
             self.excluded |= _WITH_COMPLEX
-        if not _same_powers(module, (2.0, 3.0)):
+        if own or not _same_powers(module, (2.0, 3.0)):
             module.quick_powers(False)
-        if not _same_powers(module, (2.0,)):
+        if own or not _same_powers(module, (2.0,)):
             self.excluded |= _WITH_SQUARES
-        if not _same_powers(module, (2.0, 3.0, 0.5, -1.0, -1.5, 2.7, -7.0)):
+        if own or not _same_powers(module, (2.0, 3.0, 0.5, -1.0, -1.5, 2.7, -7.0)):
             self.excluded |= _WITH_POWERS
         pairs = [(0.173 * k, 0.31 * k - 5.0) for k in range(1, 40)]
-        if any(module.angle(y, x) != math.atan2(y, x) for x, y in pairs):
+        if own or any(module.angle(y, x) != math.atan2(y, x) for x, y in pairs):
             self.excluded |= {"atan2"}
         self.module = module
 
@@ -252,17 +255,39 @@ def _unfit(module: Any) -> str:
 
 
 @_source("REF-PYTHON-MATH", where=None, relation="background")
-def _other_functions(module: Any) -> frozenset[str]:
-    """Return the functions whose values differ from those of ``math``.
+def _brings_functions(module: Any) -> bool:
+    """Return whether the module has a mathematical library that Python does not use.
 
-    Both come from the mathematical library of the system, unless Python was built with
-    another one. A sample of values cannot prove that they agree, but two libraries
-    differ in the last bit at many places.
+    This happens on Windows, if the module was built by MinGW and Python by the compiler
+    of Microsoft.
 
     References:
         [REF-PYTHON-MATH]. No mathematical equation is evaluated.
 
     """
+    return bool(module.OWN_FUNCTIONS) and "MSC" in sys.version
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _other_functions(module: Any, own: bool) -> frozenset[str]:
+    """Return the functions whose values may differ from those of ``math``.
+
+    Both come from the mathematical library of the system as a rule. Two good libraries
+    can agree at a thousand numbers and differ at the next one, so a sample proves
+    nothing. If the module is known to have a library of its own, only the square root
+    is used, which every library rounds correctly. Otherwise a sample is compared, in
+    case Python was built in an unusual way.
+
+    Args:
+        module: The compiled module.
+        own: Whether it has a library of its own.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    if own:
+        return frozenset(module.FUNCTIONS) - {"sqrt"}
     found = set()
     for index, name in enumerate(module.FUNCTIONS):
         function = getattr(math, name)
@@ -433,9 +458,9 @@ def compiled_module(part: str) -> Any | None:
     """Return the compiled module if one of its parts is used on this machine.
 
     Args:
-        part: ``"program"``, ``"series"``, ``"record"``, ``"intervals"``, ``"boxes"``
-            or ``"transform"``, or an operation that depends on the mathematical
-            library: ``"norm"``, ``"pow"``, ``"atan2"``.
+        part: ``"program"``, ``"series"``, ``"flow"``, ``"record"``, ``"steps"``,
+            ``"intervals"``, ``"boxes"`` or ``"transform"``, or an operation that
+            depends on the mathematical library: ``"norm"``, ``"pow"``, ``"atan2"``.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.

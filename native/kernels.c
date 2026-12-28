@@ -29,7 +29,14 @@ int add_transforms(PyObject *module);
 #define ONE_PER_THREAD _Thread_local
 #endif
 
-static enum mode mode = ON;
+static int mode = ON;
+#ifdef Py_GIL_DISABLED
+#define MODE_NOW ((enum mode)_Py_atomic_load_int_relaxed(&mode))
+#define SET_MODE(value) _Py_atomic_store_int_relaxed(&mode, (value))
+#else
+#define MODE_NOW ((enum mode)mode)
+#define SET_MODE(value) ((void)(mode = (value)))
+#endif
 /* Set while a thread runs the Python function of a comparison, which works without kernels.
  * It is not a part of the mode: the other threads go on comparing. */
 static ONE_PER_THREAD int comparing;
@@ -40,7 +47,7 @@ typedef struct {
     PyObject_HEAD
     vectorcallfunc vectorcall;
     PyObject *function, *attributes, *references;
-    Kernel run;
+    const KernelEntry *kernel;
     const char *name;
     unsigned long long taken, declined;
 } Wrapper;
@@ -49,14 +56,14 @@ static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interv
                                             surrogate_kernels, sparse_kernels, moment_kernels,
                                             statistics_kernels, elimination_kernels, NULL};
 
-static Kernel find_kernel(const char *name, const char **own)
+#define LEVELS_OF(kernel) ((kernel)->levels > 0 ? (kernel)->levels : 2)
+
+static const KernelEntry *find_kernel(const char *name)
 {
     for (int t = 0; tables[t] != NULL; t++)
         for (const KernelEntry *entry = tables[t]; entry->name != NULL; entry++)
-            if (strcmp(entry->name, name) == 0) {
-                *own = entry->name;
-                return entry->run;
-            }
+            if (strcmp(entry->name, name) == 0)
+                return entry;
     PyErr_Format(PyExc_ValueError, "there is no kernel named %s", name);
     return NULL;
 }
@@ -89,7 +96,8 @@ static int same_bits(PyObject *a, PyObject *b)
 
 enum mode kernel_mode(void)
 {
-    return mode == CHECK && comparing ? OFF : mode;
+    const enum mode now = MODE_NOW;
+    return now == CHECK && comparing ? OFF : now;
 }
 
 /* Raise the error for two results that differ: the first place, such as [2][0], and what
@@ -152,6 +160,43 @@ int confirmed(const char *name, PyObject *function, PyObject *const *args, size_
     return same == 1;
 }
 
+/* The result of a kernel, compared with the one of the function unless that is NULL */
+static PyObject *result_for(const KernelEntry *kernel, PyObject *function,
+                            PyObject *const *args, size_t flags, PyObject *names)
+{
+    PyObject *found = kernel->run(args, PyVectorcall_NARGS(flags), names);
+    if (found != NULL && function != NULL &&
+        !confirmed(kernel->name, function, args, flags, names, found))
+        Py_CLEAR(found);
+    return found;
+}
+
+/* The same from copies of the arguments, which no other thread can change, where another
+ * thread may run before the result is there (see ``own_copy``) */
+static PyObject *answer(const KernelEntry *kernel, PyObject *function, PyObject *const *args,
+                        size_t flags, PyObject *names)
+{
+#ifndef Py_GIL_DISABLED
+    if (function == NULL)
+        return result_for(kernel, NULL, args, flags, names);
+#endif
+    const Py_ssize_t all =
+        PyVectorcall_NARGS(flags) + (names == NULL ? 0 : PyTuple_GET_SIZE(names));
+    PyObject *few[16] = {NULL}, **own = few, *found = NULL;
+    Py_ssize_t made = 0;
+    if (all > 16 && (own = PyMem_Malloc(sizeof(*own) * (size_t)all)) == NULL)
+        return PyErr_NoMemory();
+    while (made < all && (own[made] = copied(args[made], LEVELS_OF(kernel))) != NULL)
+        made++;
+    if (made == all)
+        found = result_for(kernel, function, own, (size_t)PyVectorcall_NARGS(flags), names);
+    while (made > 0)
+        Py_DECREF(own[--made]);
+    if (own != few)
+        PyMem_Free(own);
+    return found;
+}
+
 static PyObject *call_wrapper(Wrapper *self, PyObject *const *args, size_t flags,
                               PyObject *names)
 {
@@ -159,19 +204,15 @@ static PyObject *call_wrapper(Wrapper *self, PyObject *const *args, size_t flags
     if (now != OFF) {
         if (names != NULL && PyTuple_GET_SIZE(names) == 0)
             names = NULL;
-        PyObject *found = self->run(args, PyVectorcall_NARGS(flags), names);
+        PyObject *found =
+            answer(self->kernel, now == CHECK ? self->function : NULL, args, flags, names);
         if (found != NULL) {
-            if (now == CHECK &&
-                !confirmed(self->name, self->function, args, flags, names, found)) {
-                Py_DECREF(found);
-                return NULL;
-            }
-            self->taken++;
+            COUNT_UP(self->taken, 1);
             return found;
         }
         if (PyErr_Occurred())
             return NULL;
-        self->declined++;
+        COUNT_UP(self->declined, 1);
     }
     return PyObject_Vectorcall(self->function, args, flags, names);
 }
@@ -263,21 +304,21 @@ static PyTypeObject *wrapper_type;
 
 static PyObject *wrap(PyObject *module, PyObject *args)
 {
-    const char *name, *own;
+    const char *name;
     PyObject *function;
     (void)module;
     if (!PyArg_ParseTuple(args, "sO", &name, &function))
         return NULL;
-    const Kernel run = find_kernel(name, &own);
-    if (run == NULL)
+    const KernelEntry *kernel = find_kernel(name);
+    if (kernel == NULL)
         return NULL;
     Wrapper *self = (Wrapper *)wrapper_type->tp_alloc(wrapper_type, 0);
     if (self == NULL)
         return NULL;
     self->vectorcall = (vectorcallfunc)call_wrapper;
     self->function = Py_NewRef(function);
-    self->run = run;
-    self->name = own;
+    self->kernel = kernel;
+    self->name = kernel->name;
     if (PyList_Append(wrappers, (PyObject *)self) < 0)
         Py_CLEAR(self);
     return (PyObject *)self;
@@ -287,17 +328,17 @@ static PyObject *wrap(PyObject *module, PyObject *args)
 static PyObject *attempt(PyObject *module, PyObject *const *args, Py_ssize_t count,
                          PyObject *names)
 {
-    const char *own, *name = count > 0 ? PyUnicode_AsUTF8(args[0]) : NULL;
+    const char *name = count > 0 ? PyUnicode_AsUTF8(args[0]) : NULL;
     (void)module;
     if (name == NULL) {
         if (!PyErr_Occurred())
             PyErr_SetString(PyExc_TypeError, "attempt needs the name of a kernel");
         return NULL;
     }
-    const Kernel run = find_kernel(name, &own);
-    if (run == NULL)
+    const KernelEntry *kernel = find_kernel(name);
+    if (kernel == NULL)
         return NULL;
-    PyObject *found = run(args + 1, count - 1, names);
+    PyObject *found = answer(kernel, NULL, args + 1, (size_t)(count - 1), names);
     if (found == NULL && !PyErr_Occurred())
         return Py_NewRef(Py_NotImplemented);
     return found;
@@ -324,7 +365,7 @@ static PyObject *confirm(PyObject *module, PyObject *const *args, Py_ssize_t cou
 static PyObject *set_mode(PyObject *module, PyObject *value)
 {
     const long given = PyLong_AsLong(value);
-    const enum mode before = mode;
+    const int before = MODE_NOW;
     (void)module;
     if (given == -1 && PyErr_Occurred())
         return NULL;
@@ -332,7 +373,7 @@ static PyObject *set_mode(PyObject *module, PyObject *value)
         PyErr_SetString(PyExc_ValueError, "the mode is 0, 1 or 2");
         return NULL;
     }
-    mode = (enum mode)given;
+    SET_MODE((int)given);
     return PyLong_FromLong((long)before);
 }
 
@@ -484,18 +525,18 @@ static PyObject *look_after(PyObject *module, PyObject *number)
     return PyFloat_FromDouble(before);
 }
 
-/* The names of all kernels */
+/* All kernels with their ``levels`` */
 static PyObject *kernel_names(PyObject *module, PyObject *unused)
 {
-    PyObject *found = PyList_New(0);
+    PyObject *found = PyDict_New();
     (void)module;
     (void)unused;
     for (int t = 0; found != NULL && tables[t] != NULL; t++)
         for (const KernelEntry *entry = tables[t]; found != NULL && entry->name != NULL; entry++) {
-            PyObject *name = PyUnicode_FromString(entry->name);
-            if (name == NULL || PyList_Append(found, name) < 0)
+            PyObject *levels = PyLong_FromLong(LEVELS_OF(entry));
+            if (levels == NULL || PyDict_SetItemString(found, entry->name, levels) < 0)
                 Py_CLEAR(found);
-            Py_XDECREF(name);
+            Py_XDECREF(levels);
         }
     return found;
 }
@@ -510,7 +551,8 @@ static PyMethodDef functions_of_module[] = {
      "confirm(name, found, function, *args)\n--\n\nReturn found; in the checked mode, only "
      "if the function returns the same."},
     {"kernel_names", kernel_names, METH_NOARGS,
-     "kernel_names()\n--\n\nReturn the names of all kernels."},
+     "kernel_names()\n--\n\nReturn the names of all kernels, and how many containers lie "
+     "inside of each other in their arguments."},
     {"set_mode", set_mode, METH_O,
      "set_mode(mode)\n--\n\nSet 0 (off), 1 (on) or 2 (check) and return the mode before."},
     {"set_error", set_error, METH_O,
@@ -539,15 +581,25 @@ static struct PyModuleDef definition = {
 };
 
 #if defined(__clang__)
-#define COMPILER "Clang " __clang_version__
+#define BUILT_BY "Clang " __clang_version__
 #elif defined(__GNUC__)
-#define COMPILER "GCC " __VERSION__
+#define BUILT_BY "GCC " __VERSION__
 #elif defined(_MSC_VER)
 #define TEXT_OF(x) #x
 #define TEXT(x) TEXT_OF(x)
-#define COMPILER "MSVC " TEXT(_MSC_VER)
+#define BUILT_BY "MSVC " TEXT(_MSC_VER)
 #else
-#define COMPILER "unknown"
+#define BUILT_BY "unknown"
+#endif
+
+/* Whether exp, log and the like come from a library that only this module uses. MinGW puts
+ * its own versions into the module, while Python for Windows calls those of Microsoft. */
+#ifndef OWN_FUNCTIONS
+#ifdef __MINGW32__
+#define OWN_FUNCTIONS 1
+#else
+#define OWN_FUNCTIONS 0
+#endif
 #endif
 
 static int add_sources(PyObject *module)
@@ -568,12 +620,17 @@ PyMODINIT_FUNC PyInit__compiled(void)
     wrappers = PyList_New(0);
     if (wrapper_type == NULL || wrappers == NULL ||
         PyModule_AddObjectRef(module, "wrappers", wrappers) < 0 ||
-        PyModule_AddStringConstant(module, "COMPILER", COMPILER) < 0 ||
+        PyModule_AddStringConstant(module, "COMPILER", BUILT_BY) < 0 ||
+        PyModule_AddIntConstant(module, "OWN_FUNCTIONS", OWN_FUNCTIONS) < 0 ||
         PyModule_AddIntConstant(module, "LANES", LANES) < 0 || add_programs(module) < 0 ||
         add_powers(module) < 0 || add_replay(module) < 0 || add_intervals(module) < 0 ||
         add_transforms(module) < 0 || add_sources(module) < 0) {
         Py_DECREF(module);
         return NULL;
     }
+#ifdef Py_GIL_DISABLED
+    if (PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED) < 0)
+        Py_CLEAR(module);
+#endif
     return module;
 }

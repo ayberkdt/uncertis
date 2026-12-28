@@ -17,6 +17,7 @@ from typing import Any
 import test_kernel_programs
 from test_kernels import ARGUMENTS, MODULE, bits, made, needs_kernels, wrong
 
+from uncertis.core import kernels
 from uncertis.core.kernels import use_kernels
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff import _straight, recording, recurrences
@@ -188,7 +189,8 @@ def loops() -> Iterator[tuple[str, Call, Call]]:
     ready: Call = partial(list, "what was made above")
     yield "flow", ready, lambda: series.flow(start, *more, False)
     yield "flow/dense", ready, lambda: series.flow(start, *more, True)
-    yield "flows", ready, lambda: series.flows(starts, *more)
+    if not kernels._layer.different:  # or else a sine can fail for one start alone
+        yield "flows", ready, lambda: series.flows(starts, *more)
     yield from steps_of_recorded_functions(ready)
     for n, method in ((60, "mixed_radix"), (11, "bluestein"), (7, "direct")):
         for plan in (plan_fft(n, method=method), plan_rfft(n, method=method)):

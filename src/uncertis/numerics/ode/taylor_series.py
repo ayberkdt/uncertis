@@ -49,7 +49,7 @@ from typing import Any, Final, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
-from uncertis.core.kernels import confirm
+from uncertis.core.kernels import compiled_module, confirm
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.autodiff.recurrences import (
     SolutionSeries,
@@ -382,6 +382,17 @@ def proposed_step(
             if allowed > 0.0:
                 step = min(step, allowed)
     return step
+
+
+@_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+def _loop_over_steps(series: SolutionSeries) -> Any | None:
+    """Return the compiled loop over the steps, if it is used on this machine.
+
+    References:
+        [REF-JORBA-ZOU-2005]. No mathematical equation is evaluated.
+
+    """
+    return None if compiled_module("flow") is None else series.compiled
 
 
 class TaylorFlow:
@@ -749,7 +760,7 @@ class TaylorFlow:
 
         """
         problem = series, values, others, start, duration, dense
-        quick = series.compiled
+        quick = _loop_over_steps(series)
         if quick is not None:
             found: Solved | None = quick.flow(
                 values,
@@ -843,7 +854,8 @@ class TaylorFlow:
         ]
         values = [problem[1] for problem in checked]
         others = [problem[2] for problem in checked]
-        if threads == 1 or len(rows) <= _FEW_STARTS or self._plain.compiled is None:
+        quick = _loop_over_steps(self._plain)
+        if threads == 1 or len(rows) <= _FEW_STARTS or quick is None:
             return self._ends(values, others if own else others[:1], start, duration)
         size = max(_FEW_STARTS, -(-len(rows) // (4 * threads)))
         parts = range(0, len(rows), size)
@@ -882,8 +894,9 @@ class TaylorFlow:
 
         """
         found = None
-        if len(values) > 1 and self._plain.compiled is not None:
-            found = self._plain.compiled.flows(
+        quick = _loop_over_steps(self._plain)
+        if len(values) > 1 and quick is not None:
+            found = quick.flows(
                 values,
                 others,
                 *(start, duration, self.dimension, self.parameters),

@@ -6,6 +6,7 @@ two. This program checks the C code itself, and the tests::
     python tools/kernel_checks.py planted    # do the tests find errors in the C files?
     python tools/kernel_checks.py memory     # addresses and undefined behaviour
     python tools/kernel_checks.py unwritten  # memory that is read before it is written
+    python tools/kernel_checks.py races      # memory that two threads use at once
     python tools/kernel_checks.py compilers  # GCC and Clang, all levels of optimization
     python tools/kernel_checks.py sums       # native/tests/verify.c
     python tools/kernel_checks.py powers     # native/tests/powers.c
@@ -15,7 +16,7 @@ changed file is compiled, the extension module is linked from it and the unchang
 and the named tests run with this module in the place of the installed one. A test has
 to fail, the process has to break off, or the module has to be refused by the test that
 the library makes when it loads it. ``--only TEXT`` chooses names, ``--list`` prints
-them.
+them. The last ones need a Python without the global lock (3.13t or later).
 
 The exit status is 0 if everything is as it should be. Nothing is written into the
 repository.
@@ -23,7 +24,8 @@ repository.
 Assumptions:
     A C compiler with the options of GCC, named by ``CC`` or ``cc``, and the headers of
     Python. ``memory`` needs GCC with its libraries for the checks, ``unwritten`` needs
-    Valgrind.
+    Valgrind. ``races`` has to be run by a Python without the global lock that was built
+    from its source with ``--disable-gil --with-thread-sanitizer`` by the same compiler.
 
 Common pitfalls:
     - An error that survives need not be a gap in the tests: a change can leave every
@@ -133,10 +135,18 @@ POWERS = ("test_kernel_powers",)
 FLOWS = ("test_kernel_flow",)
 RECORDS = ("test_recorded_functions",)
 LOOPS = ("test_kernel_loops",)
+THREADS = ("test_kernel_threads",)
+#: Everything that uses several threads
+WITH_THREADS = (
+    *THREADS,
+    "test_kernels.SameResults.test_large_products_in_several_threads",
+    "test_kernels.Wrapper",
+    *("test_kernel_transforms", "test_kernel_sparse", "test_recorded_functions"),
+)
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS),
+    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *THREADS),
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
@@ -502,8 +512,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "records_that_are_never_compared",
         "replay.c",
-        "if (self->uses + 1 >= self->check_at ||",
-        "if (self->uses + 1 >= self->check_at + 100 ||",
+        "if (COUNT_OF(self->uses) + 1 >= COUNT_OF(self->check_at) ||",
+        "if (COUNT_OF(self->uses) + 1 >= COUNT_OF(self->check_at) + 100 ||",
         RECORDS,
         "a function that depends on something else is not found",
     ),
@@ -711,8 +721,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "checked_mode_that_does_not_check",
         "kernels.c",
-        "if (now == CHECK &&",
-        "if (now == CHECK && self->taken < 0 * self->taken &&",
+        "now == CHECK ? self->function : NULL, args",
+        "now == OFF ? self->function : NULL, args",
         ("test_kernels.Wrapper",),
         "the comparison with the Python function never happens",
     ),
@@ -723,6 +733,82 @@ ERRORS: tuple[PlantedError, ...] = (
         "    if (Py_TYPE(a) != Py_TYPE(b))\n        return PyNumber_Check(b);",
         ("test_kernels.Wrapper",),
         "an integer counts as the same as a float",
+    ),
+    PlantedError(
+        "comparison_with_a_list_that_has_changed",
+        "kernels.c",
+        "if (function == NULL)\n        return result_for(kernel, NULL, args",
+        "if (1)\n        return result_for(kernel, function, args",
+        THREADS,
+        "the function that confirms a result reads the list later than the kernel",
+    ),
+    PlantedError(
+        "comparison_of_an_object_with_a_changed_list",
+        "kernels.h",
+        "(kernel_mode() == CHECK ? copied(object, levels) : Py_NewRef(object))",
+        "(kernel_mode() == OFF ? copied(object, levels) : Py_NewRef(object))",
+        THREADS,
+        "the same for programs, series, records and transforms",
+    ),
+    PlantedError(
+        "kernel_that_looks_deeper_than_it_says",
+        "elimination.c",
+        '{"stage_round", run_stage_round, 4},',
+        '{"stage_round", run_stage_round, 3},',
+        THREADS,
+        "lists inside of the arguments are not copied for a Python without its lock",
+    ),
+)
+#: These change nothing as long as the interpreter has a global lock.
+ERRORS_WITHOUT_LOCK: tuple[PlantedError, ...] = (
+    PlantedError(
+        "arguments_that_are_not_copied",
+        "tables.c",
+        "if (levels == 0 || (!list",
+        "if (levels >= 0 || (!list",
+        THREADS,
+        "a list is read while another thread empties it",
+    ),
+    PlantedError(
+        "rows_that_are_not_copied",
+        "tables.c",
+        "copied(item, levels - 1);",
+        "copied(item, 0);",
+        THREADS,
+        "a row is read while another thread empties it",
+    ),
+    PlantedError(
+        "signals_that_are_not_copied",
+        "transforms.c",
+        "own_copy(values, 1)",
+        "own_copy(values, 0)",
+        THREADS,
+        "a transform reads a list while another thread empties it",
+    ),
+    PlantedError(
+        "calls_that_are_counted_once_for_two_threads",
+        "kernels.h",
+        "((void)_Py_atomic_add_uint64((uint64_t *)(void *)&(counter), "
+        "(uint64_t)(more)))",
+        "((void)((counter) += (unsigned long long)(more)))",
+        THREADS,
+        "two threads count at the same time, and one call is lost",
+    ),
+    PlantedError(
+        "records_that_two_threads_move",
+        "replay.c",
+        "#ifndef Py_GIL_DISABLED\n    if (paths->records == known && ",
+        "#ifdef Py_GIL_DISABLED\n    if (paths->records == known || ",
+        THREADS,
+        "the order of the records changes while another thread goes through them",
+    ),
+    PlantedError(
+        "module_that_brings_the_lock_back",
+        "kernels.c",
+        "if (PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED) < 0)",
+        "if (module == NULL)",
+        THREADS,
+        "all threads of the program wait for each other as soon as a kernel is used",
     ),
 )
 
@@ -836,9 +922,16 @@ def run_tests(
     return done.returncode, (found or lines or [""])[0]
 
 
-def planted(only: str, listed: bool, timeout: float) -> int:
+def planted(only: str, group: bool, listed: bool, timeout: float) -> int:
     """Return 1 if a planted error is not found."""
-    chosen = [error for error in ERRORS if only in error.name]
+    without_lock = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
+    if group and not without_lock:
+        print("this Python has a global lock")
+        return 1
+    known = () if group else ERRORS
+    if without_lock or listed:
+        known = (*known, *ERRORS_WITHOUT_LOCK)
+    chosen = [error for error in known if only in error.name]
     if listed:
         for error in chosen:
             print(f"{error.name:44s} {error.file:14s} {error.meaning}")
@@ -919,6 +1012,49 @@ def unwritten(samples: int, timeout: float) -> int:
     return int(status != 0 or planted_status == 0)
 
 
+def races(timeout: float) -> int:
+    """Return 1 if two threads use the same memory of the kernels at the same time.
+
+    Reports in which only the interpreter occurs are not about the kernels. A race is
+    planted and has to be found, or the run would prove nothing.
+    """
+    built = sysconfig.get_config_var("CONFIG_ARGS") or ""
+    if "--with-thread-sanitizer" not in built or "--disable-gil" not in built:
+        print("needs a Python built with --disable-gil --with-thread-sanitizer")
+        return 1
+    names = {path.name for path in NATIVE.glob("*.[ch]")}
+    race = next(e for e in ERRORS_WITHOUT_LOCK if e.file == "kernels.h")
+    # The function that chooses a version for the processor runs before the checks do.
+    flags = ("-O1", "-g", "-fsanitize=thread", "-DUNCERTIS_ONE_VERSION")
+    found: list[tuple[int, str, set[str]]] = []
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        workshop = Workshop(Path(folder), flags)
+        for name, module, tests in (
+            ("unchanged", workshop.module("unchanged"), WITH_THREADS),
+            (race.name, workshop.changed(race), ("test_kernel_threads.SharedObjects",)),
+        ):
+            log = Path(folder) / f"report_{name}"
+            status, line = run_tests(
+                *(module, tests, timeout),
+                TSAN_OPTIONS=f"log_path={log} exitcode=0 history_size=5",
+            )
+            text = "".join(p.read_text() for p in Path(folder).glob(f"{log.name}.*"))
+            places = {
+                f"{Path(match[1]).name}:{match[2]}"
+                for report in text.split("==================")
+                for match in re.finditer(r"#\d+ \S+ (\S+):(\d+)", report)
+                if "data race" in report and Path(match[1]).name in names
+            }
+            found.append((status, line, places))
+    (status, line, places), (_, _, planted_places) = found
+    if status or places:
+        print("REPORT  ", line if status else ", ".join(sorted(places)))
+    else:
+        print("clean   ", ", ".join(WITH_THREADS))
+    print("found   " if planted_places else "SURVIVED", race.name)
+    return int(status != 0 or bool(places) or not planted_places)
+
+
 def careless(compiler: str, timeout: float) -> bool:
     """Return whether a build with unsafe options does harm.
 
@@ -982,9 +1118,15 @@ def main(arguments: list[str] | None = None) -> int:
     of_planted = checks.add_parser("planted", help="errors in the C files")
     of_planted.add_argument("--only", default="", help="names that contain this")
     of_planted.add_argument("--list", action="store_true", help="print the names only")
+    of_planted.add_argument(
+        "--without-lock",
+        action="store_true",
+        help="only those that need a Python without the global lock",
+    )
     checks.add_parser("memory", help="addresses and undefined behaviour")
     of_unwritten = checks.add_parser("unwritten", help="read before written (Valgrind)")
     of_unwritten.add_argument("--samples", type=int, default=25, help="per kernel")
+    checks.add_parser("races", help="what two threads do at the same time")
     checks.add_parser("compilers", help="GCC and Clang at all levels")
     of_sums = checks.add_parser("sums", help="search for a wrong rounding")
     of_sums.add_argument("--millions", type=float, default=1.0, help="random sums")
@@ -993,11 +1135,15 @@ def main(arguments: list[str] | None = None) -> int:
     of_powers.add_argument("--millions", type=float, default=20.0, help="numbers")
     options = parser.parse_args(arguments)
     if options.check == "planted":
-        return planted(options.only, options.list, options.timeout)
+        return planted(
+            options.only, options.without_lock, options.list, options.timeout
+        )
     if options.check == "memory":
         return memory(options.timeout)
     if options.check == "unwritten":
         return unwritten(options.samples, options.timeout)
+    if options.check == "races":
+        return races(options.timeout)
     if options.check == "compilers":
         return compilers(options.timeout)
     if options.check == "powers":

@@ -306,8 +306,8 @@ enum task { RUN, FORWARD, BACKWARD };
 /* Load, transform and store. ``plan``: check the range, take floats for complex numbers,
  * divide by ``divisor`` unless it is 0, and return a tuple; ``inverse``: conjugate before and
  * after. None if the numbers have to go through the Python functions. */
-static PyObject *complete(Transform *self, PyObject *values, enum task task, int plan,
-                          double divisor, int inverse)
+static PyObject *perform_task(Transform *self, PyObject *values, enum task task, int plan,
+                              double divisor, int inverse)
 {
     const int real = self->kind == REAL_EVEN || self->kind == REAL_FULL;
     const Py_ssize_t n = self->length, bins = n / 2 + 1;
@@ -361,12 +361,22 @@ static PyObject *complete(Transform *self, PyObject *values, enum task task, int
             result = store(found, out, 0, !plan);
         else
             result = store(found, out / 2, 1, !plan);
-        answered[TRANSFORM]++;
+        COUNT_UP(answered[TRANSFORM], 1);
     } else {
         result = Py_NewRef(Py_None);
-        passed_on[TRANSFORM]++;
+        COUNT_UP(passed_on[TRANSFORM], 1);
     }
     PyMem_Free(data);
+    return result;
+}
+
+static PyObject *complete(Transform *self, PyObject *values, enum task task, int plan,
+                          double divisor, int inverse)
+{
+    PyObject *own = own_copy(values, 1), *result = NULL;
+    if (own != NULL)
+        result = perform_task(self, own, task, plan, divisor, inverse);
+    Py_XDECREF(own);
     return result;
 }
 

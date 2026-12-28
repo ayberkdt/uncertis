@@ -15,6 +15,7 @@ typedef PyObject *(*Kernel)(PyObject *const *args, Py_ssize_t positional, PyObje
 typedef struct {
     const char *name;
     Kernel run;
+    int levels; /* how many containers lie inside of each other in an argument; 0: two */
 } KernelEntry;
 
 extern const KernelEntry dense_kernels[];
@@ -59,6 +60,34 @@ static inline PyObject *const *items_of(PyObject *object)
     return PyTuple_CheckExact(object) ? &PyTuple_GET_ITEM(object, 0)
                                       : &PyList_GET_ITEM(object, 0);
 }
+
+/* Python may run without its global lock (3.13t and later). Then another thread may change
+ * a list while a kernel reads it, and two threads may count at the same time. So whoever
+ * calls a kernel hands over ``own_copy`` of its arguments: copies of the lists and of the
+ * dictionaries, for as many ``levels`` of containers as the kernel looks into. Counters are
+ * changed by COUNT_UP, and the one kind of object that changes, the records of a function,
+ * is locked while it changes. ``between_looks`` and the choice of ``quick_powers`` are for
+ * tests, which set them while no other thread works.
+ *
+ * With the global lock only a comparison needs copies: the Python function that it runs lets
+ * other threads go on, and would find another list than the kernel. */
+PyObject *copied(PyObject *object, int levels);
+#ifdef Py_GIL_DISABLED
+#define own_copy(object, levels) copied(object, levels)
+#define COUNT_UP(counter, more)                                                        \
+    ((void)_Py_atomic_add_uint64((uint64_t *)(void *)&(counter), (uint64_t)(more)))
+#define COUNT_OF(counter)                                                              \
+    ((unsigned long long)_Py_atomic_load_uint64_relaxed((uint64_t *)(void *)&(counter)))
+#else
+#define own_copy(object, levels)                                                       \
+    (kernel_mode() == CHECK ? copied(object, levels) : Py_NewRef(object))
+#define COUNT_UP(counter, more) ((void)((counter) += (unsigned long long)(more)))
+#define COUNT_OF(counter) (counter)
+#endif
+#ifndef Py_BEGIN_CRITICAL_SECTION /* before Python 3.13 there is always the global lock */
+#define Py_BEGIN_CRITICAL_SECTION(object) {
+#define Py_END_CRITICAL_SECTION() }
+#endif
 
 /* The mode of all kernels, and the comparison of a result with the Python function in the
  * mode CHECK: 0 with an exception if they differ. */

@@ -141,7 +141,8 @@ class Samples(SameBits):
             before = [w.taken for w in self.wrappers()]
             self.same(call)
             after = [w.taken for w in self.wrappers()]
-            self.assertEqual(sum(after) - sum(before), len(MODES))
+            if len(after) == 2:  # Another mathematical library may differ.
+                self.assertEqual(sum(after) - sum(before), len(MODES))
 
     def wrappers(self) -> list[Any]:
         """Return the two functions if there are kernels."""
@@ -382,9 +383,14 @@ class Steps(SameBits):
         if HAS_KERNELS:
             from uncertis.numerics.ode import _elimination, _radau
 
-            for name in ("_eliminated", "_solution"):
-                self.assertGreater(getattr(_elimination, name).taken, 0)
-            self.assertGreater(_radau._round.taken, 0)
+            for name, function in (
+                ("eliminated", _elimination._eliminated),
+                ("eliminated_solution", _elimination._solution),
+                ("stage_round", _radau._round),
+            ):
+                # Some Pythons multiply complex numbers in a way that no kernel knows.
+                if name not in kernels.kernel_report().excluded:
+                    self.assertGreater(getattr(function, "taken", 0), 0)
 
     def test_a_fit(self) -> None:
         """A curve, one with a parameter that has no effect, and a failing point."""

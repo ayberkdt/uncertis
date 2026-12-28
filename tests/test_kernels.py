@@ -438,7 +438,8 @@ class SameResults(unittest.TestCase):
     def test_every_kernel_has_a_user_and_arguments(self) -> None:
         """No kernel is there without a function and without a test."""
         names = set(MODULE.kernel_names())
-        self.assertEqual({w.kernel for w in MODULE.wrappers}, names - {"norm"})
+        used = names - {"norm"} - kernels._layer.excluded
+        self.assertEqual({w.kernel for w in MODULE.wrappers}, used)
         self.assertEqual(set(ARGUMENTS), names - {"norm", "finite_real"})
 
     def test_every_kernel_on_ordinary_arguments(self) -> None:
@@ -983,7 +984,7 @@ class PlantedErrors(unittest.TestCase):
         checks: Any = importlib.util.module_from_spec(spec)
         with mock.patch.dict(sys.modules, {"kernel_checks": checks}):
             spec.loader.exec_module(checks)
-        errors = (*checks.ERRORS, checks.UNWRITTEN)
+        errors = (*checks.ERRORS, *checks.ERRORS_WITHOUT_LOCK, checks.UNWRITTEN)
         self.assertEqual(len({error.name for error in errors}), len(errors))
         for error in errors:
             with self.subTest(error=error.name):
@@ -1097,6 +1098,8 @@ class Layer(unittest.TestCase):
         class Other:
             """The module with a cosine, lengths, sums and products that differ."""
 
+            OWN_FUNCTIONS = 0
+
             def __getattr__(self, name: str) -> Any:
                 """Pass everything else on."""
                 return getattr(MODULE, name)
@@ -1135,15 +1138,44 @@ class Layer(unittest.TestCase):
             layer = self.layer(Other())
         finally:
             MODULE.set_mode(mode)
-        self.assertEqual(layer.different, {"cos"})
+        self.assertIn("cos", layer.different)
+        if not kernels._layer.different:  # or else others differ as well
+            self.assertEqual(layer.different, {"cos"})
         self.assertLessEqual(
             {"norm", "rotated_columns", "series", "transform"}, layer.excluded
         )
         with mock.patch.object(kernels, "_layer", layer):
             self.assertIsNone(kernels.compiled_function("cos"))
-            self.assertIsNotNone(kernels.compiled_function("sin"))
+            self.assertIsNotNone(kernels.compiled_function("sqrt"))
             self.assertIsNone(kernels.compiled_module("series"))
             self.assertIn("cos", kernel_report().excluded)
+
+    def test_a_module_with_functions_of_its_own(self) -> None:
+        """A sample does not count then; MinGW builds such modules for Windows."""
+
+        class Own:
+            """The module with a constant of its own."""
+
+            OWN_FUNCTIONS = 1
+
+            def __getattr__(self, name: str) -> Any:
+                """Pass everything else on."""
+                return getattr(MODULE, name)
+
+        for version, own in (("3.13 [MSC v.1944]", True), ("3.13 [GCC 14]", False)):
+            if not own and kernels._layer.different:
+                continue  # The functions of this machine really differ.
+            with self.subTest(python=version), mock.patch("sys.version", version):
+                mode, quick = MODULE.set_mode(1), MODULE.quick_powers(True)
+                try:
+                    layer = self.layer(Own())
+                finally:
+                    MODULE.set_mode(mode)
+                    MODULE.quick_powers(quick)
+                self.assertEqual("exp" in layer.different, own)
+                self.assertEqual("normal_tail" in layer.excluded, own)
+                self.assertEqual({"flow", "pow", "steps"} <= layer.excluded, own)
+                self.assertNotIn("sqrt", layer.different)
 
     def test_modes(self) -> None:
         """The mode of the block ends with the block, also after an error."""

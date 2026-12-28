@@ -120,8 +120,10 @@ class Cases(unittest.TestCase):
                 used = {
                     k.rsplit(".", 1)[-1] for k, (taken, _) in changed.items() if taken
                 }
-                expected_kernels = EXPECTED.get(name, set())
-                self.assertLessEqual(expected_kernels - excluded, used)
+                wanted = EXPECTED.get(name, set())
+                if excluded:  # A function without its kernel is not in the report.
+                    wanted = wanted & {k.rsplit(".", 1)[-1] for k in after} - excluded
+                self.assertLessEqual(wanted, used)
                 with use_kernels("check"):
                     self.assertEqual(benchmark.digest(prepare()()), expected)
 

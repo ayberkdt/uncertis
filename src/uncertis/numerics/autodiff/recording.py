@@ -63,6 +63,7 @@ from fractions import Fraction
 from functools import partial
 from numbers import Real
 from pathlib import Path
+from threading import Lock
 from typing import Any, Final, cast
 
 from uncertis._scimeta import equation as _equation
@@ -1167,6 +1168,7 @@ class _Paths:
     """
 
     __slots__ = (
+        "_changes",
         "_closed",
         "_crowded",
         "_derivatives",
@@ -1213,6 +1215,9 @@ class _Paths:
         self._uses = 0
         self._crowded = 0
         self._closed = False
+        #: Held while the records change. The list itself is replaced and never changed,
+        #: so that another thread can go through it meanwhile.
+        self._changes = Lock()
         self.records: list[_Record] = []
         self.quick: Any = None
         self.called = 0
@@ -1294,15 +1299,16 @@ class _Paths:
             [EQ-AD-REPLAY-001].
 
         """
-        records = self.records
-        for k, record in enumerate(records):
+        for k, record in enumerate(self.records):
             try:
                 results = record(point)
             except (ArithmeticError, ValueError):
                 return None  # The function fails there too, or it catches the error.
             if results is not None:
                 if k:
-                    records.insert(0, records.pop(k))
+                    with self._changes:
+                        others = [r for r in self.records if r is not record]
+                        self.records = [record, *others]
                 return results
         return None
 
@@ -1365,7 +1371,8 @@ class _Paths:
             raise ValueError(f"{_name_of(self._function)} returns no number")
         width = count * (size + 1) if self._derivatives else count
         if not self.width:
-            self.width, self.scalar = width, scalar
+            self.scalar = scalar  # Another thread looks at the width first.
+            self.width = width
         elif (self.width, self.scalar) != (width, scalar):
             raise RecordingError(
                 f"{_name_of(self._function)} returns another number of results at this "
@@ -1435,28 +1442,42 @@ class _Paths:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        if any(record.same_as(other) for other in self.records):
-            return
-        if len(self.records) < MOST_PATHS:
-            self.records.insert(0, record)
-            module = compiled_module("record")
-            if module is not None:
-                if self.quick is None:
-                    self.quick = module.Paths(
-                        shape=self._shape,
-                        outputs=self.width,
-                        scalar=self.scalar and not self._derivatives,
-                        reference=self._reference,
-                    )
-                self.quick.add(_compiled_record(module, record))
-            return
-        self._crowded += 1
+        with self._changes:  # Two threads may come with the same path.
+            if any(record.same_as(other) for other in self.records):
+                return
+            if len(self.records) < MOST_PATHS:
+                self._add_compiled(record)
+                self.records = [record, *self.records]
+                return
+            self._crowded += 1
         if self._crowded > MOST_PATHS and self._crowded > self.answered:
             self._closed = True
             self._refused(
                 f"more than {MOST_PATHS} paths, and most points take a new one; record "
                 "the part with the comparison as a function of its own"
             )
+
+    @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+    def _add_compiled(self, record: _Record) -> None:
+        """Hand a record to the compiled module, if there is one.
+
+        References:
+            [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
+
+        """
+        module = compiled_module("record")
+        if module is None:
+            return
+        quick = self.quick
+        if quick is None:
+            quick = module.Paths(
+                shape=self._shape,
+                outputs=self.width,
+                scalar=self.scalar and not self._derivatives,
+                reference=self._reference,
+            )
+        quick.add(_compiled_record(module, record))
+        self.quick = quick
 
     @_equation("EQ-AD-REPLAY-001")
     def _check(self, point: Results, found: Results) -> None:
@@ -1562,6 +1583,7 @@ class RecordedFunction:
         "_one_vector",
         "_strict",
         "_values",
+        "_wait",
         "dimension",
         "function",
         "shape",
@@ -1609,7 +1631,7 @@ class RecordedFunction:
         flat: Callable[[tuple[Any, ...]], Any] = (
             function if self._one_vector else partial(_spread, function, self.shape)
         )
-        wait = integer_at_least(patience, "patience", 0)
+        self._wait = wait = integer_at_least(patience, "patience", 0)
         lengths = tuple([-1 if n is None else n for n in self.shape])
         self._values = _Paths(flat, lengths, derivatives=False)
         self._derivatives = _Paths(flat, lengths, derivatives=True, patience=wait)
@@ -1626,7 +1648,8 @@ class RecordedFunction:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        return RecordedFunction, (self.function, self.shape)
+        make = partial(RecordedFunction, patience=self._wait, warn=self._values.warn)
+        return make, (self.function, self.shape)
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def _flat(self, arguments: Sequence[Any]) -> tuple[Any, ...]:
@@ -1654,12 +1677,13 @@ class RecordedFunction:
             if length is None:
                 numbers.append(argument)
                 continue
-            if len(argument) != length:
+            vector = tuple(argument)  # Another thread may change a list from now on.
+            if len(vector) != length:
                 raise ValueError(
                     f"the recorded function takes a vector of length {length}, got "
-                    f"{len(argument)}"
+                    f"{len(vector)}"
                 )
-            numbers.extend(argument)
+            numbers.extend(vector)
         return tuple(numbers)
 
     @_equation("EQ-AD-REPLAY-001")

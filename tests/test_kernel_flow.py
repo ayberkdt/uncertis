@@ -11,6 +11,7 @@ from functools import partial
 from typing import Any
 
 from test_kernel_interrupts import stopped_inside, watch
+from test_kernel_programs import needs_functions
 from test_kernels import bits, needs_kernels
 
 from uncertis.core import kernels
@@ -115,6 +116,7 @@ class OneSolution(unittest.TestCase):
                 self.assertEqual(found[1], found[0])
                 self.assertEqual(found[2], found[0])
 
+    @needs_functions
     def test_the_loop_answers(self) -> None:
         """The test above would pass without a compiled loop."""
         flow = TaylorFlow(random_field(random.Random(2), 3, 0), 3)

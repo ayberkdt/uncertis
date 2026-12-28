@@ -33,6 +33,11 @@ from uncertis.numerics.verified.compiled import _by_class, _in_a_loop
 needs_kernels = unittest.skipIf(
     kernels.compiled_module("wrap") is None, "the compiled kernels are not built"
 )
+#: For tests that count on all functions. A module that MinGW has built for Windows has
+#: exp, sin and the like from its own library, and they are left to Python (ADR-0717).
+needs_functions = unittest.skipIf(
+    kernels._layer.different, "the functions of this module differ from those of Python"
+)
 
 
 def same(value: Any) -> Any:
@@ -70,6 +75,7 @@ class Programs(unittest.TestCase):
         run = compiled_program(tape, places, same, program.dimension)
         return run, partial(by_list, tape, places, same)
 
+    @needs_functions
     def test_random_programs(self) -> None:
         """The loop returns the same bits and types, or it steps aside."""
         stream = random.Random(3)
@@ -263,6 +269,7 @@ class Series(unittest.TestCase):
                     self.assertEqual(found["on"], found["off"])
                     self.assertEqual(found["check"], found["off"])
 
+    @needs_functions
     def test_the_loop_answers(self) -> None:
         """The test above would pass without a compiled loop."""
         with use_kernels("on"):

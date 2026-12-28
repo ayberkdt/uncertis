@@ -1,0 +1,110 @@
+# ADR-0717: Kernels on other systems and without the global lock
+
+- Status: Accepted
+- Date: 2026-12-28
+- Builds on: ADR-0701, ADR-0713, ADR-0714, ADR-0715
+
+## Context
+
+The kernels were built and tested on Linux with processors of Intel and AMD. Their C code has parts for
+the compiler of Microsoft and for processors of ARM, and nobody had run them. A user without a compiler
+could not get kernels at all. Python 3.14 was not among the supported versions.
+
+Python also comes without its global lock (3.13t as an experiment, 3.14t as a supported build). Such a
+Python turns the lock on again, for all threads, as soon as it loads an extension module that does not
+say that it can do without. The kernels did not say so. They could not: a kernel read the entries of a
+list while another thread was free to change it.
+
+## Decision
+
+1. **Arguments are copied where there is no lock.** The one place that calls the kernels replaces the
+   lists and dictionaries among the arguments by copies, for as many levels as a kernel looks into, and
+   the interpreter locks each list while it is copied. So a kernel works with objects that no other
+   thread can change. Tuples of floats are not copied. The table of the kernels says how many levels each
+   of them needs, and a test calls every kernel with lists one level deeper.
+2. **What the module itself changes.** The counters behind `kernel_report()` are increased in one
+   operation of the processor. The records of a function (ADR-0715) are in a tuple that is replaced
+   and never changed, so a search that runs meanwhile sees the old or the new order. The Python side of the
+   records has a lock for the short moment in which a record is added.
+3. **With the lock nothing is copied**, except in the mode `check`. There the Python function that confirms a
+   result lets other threads go on, and could find another list than the kernel had read.
+4. **A library that only the module uses is not trusted.** The module compares 18 functions of `math` at 39
+   points when it is loaded. That is a sample. MinGW puts its own `exp`, `sin` and `pow` into a module for
+   Windows, while Python uses those of Microsoft. They differ at a few numbers in a thousand, and the sample
+   did not show all of them: some integrations had another last digit. Such a module now tells that it
+   brings functions of its own, and everything that uses them is left to Python, except the square root, which
+   the standard for floating-point numbers defines to the last digit.
+5. **The loops over steps are named as well.** The step length of the Taylor method is a root, and the
+   search for a dip of an event function has a square. Both loops are left out now if the powers of the
+   module differ.
+6. **Continuous integration runs the kernels elsewhere**: ARM processors on Linux and macOS, the compiler of
+   Microsoft on Windows, and Python 3.14 without the lock. The whole test suite runs on Python 3.14 too.
+7. **Wheels with kernels are built on request** by a workflow of their own, for Linux on two kinds of
+   processors, macOS and Windows, for Python 3.11 to 3.14 and 3.14t. Each wheel is installed and has to pass
+   the tests of the kernels before it is kept. The workflow publishes nothing. The wheel without compiled
+   code stays the default.
+
+## Evidence
+
+What was run here, and how:
+
+| System | How | Result |
+|---|---|---|
+| Linux, Intel and AMD, Python 3.11 to 3.14 and a beta of 3.15 | natively | all tests of the kernels pass |
+| Linux, Python 3.14 without the lock | natively | the same, and `tests/test_kernel_threads.py`; the lock stays off |
+| Linux on ARM, Python 3.13 | emulated by QEMU | all tests of the kernels pass, except one that starts a second Python, which this emulation cannot; nothing is left to Python |
+| Windows, Python 3.13 of python-build-standalone | in Wine; the module was built by MinGW and linked to the C library of Microsoft | all tests of the kernels pass, nothing is left to Python |
+| the same with the functions of MinGW | in Wine | all pass; 30 kernels and functions are left to Python |
+| Linux, a Python 3.13 that Clang built for newer processors (x86-64-v3) | natively | all pass; four kernels for complex numbers are left to Python, which fuses products there |
+| macOS | compiled for both kinds of processors, not run | no warning |
+| the compiler of Microsoft | its choices of the preprocessor were read by Clang, not compiled by itself | no warning |
+
+**The jobs of the continuous integration that decision 6 and 7 add have not run yet when this is written.**
+macOS and the compiler of Microsoft are tried there for the first time.
+
+Two threads for one, each with data of its own, on two processor cores:
+
+| Call | Alone, with the lock | Alone, without it | Two threads with the lock | Two threads without it |
+|---|---:|---:|---:|---:|
+| Matrix with 12 rows times vector | 0.65 µs | 1.54 µs | 0.99x | 1.81x |
+| Matrix with 60 rows times vector | 8.2 µs | 22.5 µs | 0.96x | 2.00x |
+| Product of two matrices with 60 rows | 127 µs | 160 µs | 1.51x | 2.00x |
+| Cholesky factor of a matrix with 40 rows | 28 µs | 34 µs | 0.94x | 1.87x |
+| Gradient of a recorded function | 1.07 µs | 1.09 µs | 0.94x | 1.40x |
+| Orbit over half a period | 26 µs | 27 µs | 0.97x | 1.92x |
+
+So the copies cost a small kernel up to two and a half times its time, and the threads work at the same
+time. Without kernels the matrix with 12 rows takes 5.5 µs on the Python without a lock.
+
+**No race.** Python 3.14.6 was built from its source with the race detector of GCC, and the module with the
+same options. The tests that use several threads ran without a report about the module
+(`python tools/kernel_checks.py races`). A planted race is reported, so the detector looks at the right
+place. Six errors that only show without the lock are planted by `tools/kernel_checks.py planted`: missing copies
+of lists, of rows and of signals, a counter that loses calls, records that two threads move, and a module that
+brings the lock back. The tests find all of them.
+
+**Tests that knew only one C library.** 25 test files of the callers ran in Wine as well, with every result compared.
+Two tests failed because of the C library, not of a kernel. One expected two sums of logarithms in different orders to be
+equal in the last digit. The other one expected an optimizer to confirm its result where the last digits
+of the exponential function decide. Both were changed and say why.
+
+One of these tests found an error that no result shows. While one thread moved a record to the front, another
+one could go past it and call the function of the user again, for each such call. The bits were right. Since
+then the order of the records is a tuple that is replaced.
+
+## Alternatives
+
+- **Lock the lists instead of copying them.** A kernel for two matrices would hold hundreds of locks. The
+  interpreter offers locks for two objects at a time.
+- **Let the lock come back.** Then one call of a kernel stops all other threads of a program from running at the
+  same time.
+- **One wheel for all versions of Python** with the limited interface. It has no quick access to the entries of a list,
+  which is what most kernels begin with, and in version 3.14 there is none for a Python without the lock.
+
+## Consequences
+
+- `kernel_report().excluded` can contain `"flow"` and `"steps"`.
+- `RecordedFunction` keeps `patience` and `warn` in a copy and in a pickle.
+- Python 3.14 is in the metadata of the package and in the matrix of the tests.
+- Results that several threads count together, such as `RecordingReport.called`, may miss a call when two
+  threads count at the same moment. The counters of `kernel_report()` do not.

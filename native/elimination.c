@@ -516,7 +516,7 @@ static PyObject *run_stage_round(PyObject *const *args, Py_ssize_t count, PyObje
 
 const KernelEntry elimination_kernels[] = {
     {"eliminated", run_eliminated},
-    {"eliminated_solution", run_eliminated_solution},
-    {"stage_round", run_stage_round},
+    {"eliminated_solution", run_eliminated_solution, 3},
+    {"stage_round", run_stage_round, 4},
     {NULL, NULL},
 };

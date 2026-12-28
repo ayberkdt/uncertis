@@ -4,7 +4,9 @@ C sources of the optional extension module `uncertis.core._compiled`
 ([ADR-0701](../docs/adr/ADR-0701-compiled-kernels-with-the-same-bits.md),
 [ADR-0702](../docs/adr/ADR-0702-gaussian-processes-in-compiled-code.md),
 [ADR-0706](../docs/adr/ADR-0706-fourier-transforms-in-compiled-code.md),
-[ADR-0707](../docs/adr/ADR-0707-sparse-matrices-in-compiled-code.md)). The library works
+[ADR-0707](../docs/adr/ADR-0707-sparse-matrices-in-compiled-code.md),
+[ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
+[ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -13,8 +15,18 @@ without it. With it, the inner loops run in compiled code and every result keeps
 UNCERTIS_COMPILED=1 python -m pip install .
 ```
 
-This needs a C11 compiler and the headers of Python. On Linux that is `gcc` or `clang` and the
-package `python3-dev`. To see whether the kernels are used:
+This needs a C11 compiler and the headers of Python.
+
+| System | Compiler |
+|---|---|
+| Linux | `gcc` or `clang`, and the headers in the package `python3-dev` or `python3-devel` |
+| macOS | The command line tools of Apple: `xcode-select --install` |
+| Windows | The C++ Build Tools of Microsoft. In PowerShell the variable is set with `$env:UNCERTIS_COMPILED = "1"`, in a command window with `set UNCERTIS_COMPILED=1` |
+
+Without a compiler: the workflow [`wheels.yml`](../.github/workflows/wheels.yml) builds wheels
+with the kernels for these systems when somebody starts it. They are files of its run.
+
+To see whether the kernels are used:
 
 ```python
 from uncertis.core.kernels import kernel_report
@@ -41,6 +53,16 @@ build ends with an error.
 
 `UNCERTIS_KERNELS=off` or `UNCERTIS_KERNELS=check` in the environment sets the mode at the start,
 `use_kernels("off")` for the length of a `with` block.
+
+`excluded` in the report names what is left to Python on this machine because it would have other
+last digits there. A module that was built by MinGW for Windows brings its own `exp`, `sin` and
+`pow`; all that uses them is left to Python then.
+
+### Without the global lock
+
+The kernels can be built for a Python without its global lock (3.14t). Several threads then work at
+the same time and get the bits of one. A list that another thread may change is copied first, so a
+small kernel takes up to two and a half times as long as with the lock. Tuples are not copied.
 
 ## Files
 
@@ -82,7 +104,11 @@ python tools/kernel_checks.py memory      # addresses and undefined behaviour (G
 python tools/kernel_checks.py unwritten   # memory that is read before it is written (Valgrind)
 python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors, -ffast-math
 python tools/kernel_checks.py planted     # do the tests find errors in the C files?
+python tools/kernel_checks.py races       # memory that two threads use at the same time
 ```
+
+The last one needs a Python that was built from its source by the same compiler with
+`./configure --disable-gil --with-thread-sanitizer`.
 
 They build in a temporary folder and write nothing into the repository.
 
@@ -90,7 +116,10 @@ They build in a temporary folder and write nothing into the repository.
 
 1. Write the Python function first. It is the definition, and its tests are the tests.
 2. The kernel gets the arguments as they were passed. It may look at tuples and lists, never
-   at an iterator, because it could not give the elements back.
+   at an iterator, because it could not give the elements back. If it takes a list that lies
+   inside of another one inside of an argument, its entry in the table has to say how many
+   levels there are; `tests/test_kernel_threads.py` finds a number that is too small. It keeps
+   nothing in static variables, because several threads may run it at once.
 3. It returns the result of the Python function in every bit and type, or `NULL` without an
    exception. The only exception that it may raise is `MemoryError`, or what a handler of a signal
    raises.

@@ -9,6 +9,45 @@ double *doubles(Py_ssize_t count)
     return found;
 }
 
+PyObject *copied(PyObject *object, int levels)
+{
+    const int list = PyList_CheckExact(object);
+    if (levels > 0 && PyDict_CheckExact(object))
+        return PyDict_Copy(object);
+    if (levels == 0 || (!list && !PyTuple_CheckExact(object)))
+        return Py_NewRef(object);
+    /* The list is locked while its entries are taken over. */
+    PyObject *made =
+        list ? PyList_GetSlice(object, 0, PyList_GET_SIZE(object)) : Py_NewRef(object);
+    for (Py_ssize_t k = 0; made != NULL && k < length_of(made); k++) {
+        PyObject *item = items_of(made)[k];
+        if (PyFloat_CheckExact(item))
+            continue;
+        PyObject *own = copied(item, levels - 1);
+        if (own == item) {
+            Py_DECREF(own);
+            continue;
+        }
+        if (own != NULL && made == object) { /* a tuple of the caller, which must not change */
+            PyObject *other = PyTuple_New(PyTuple_GET_SIZE(object));
+            for (Py_ssize_t j = 0; other != NULL && j < PyTuple_GET_SIZE(object); j++)
+                PyTuple_SET_ITEM(other, j, Py_NewRef(PyTuple_GET_ITEM(object, j)));
+            Py_SETREF(made, other);
+        }
+        if (own == NULL || made == NULL) {
+            Py_XDECREF(own);
+            Py_CLEAR(made);
+            break;
+        }
+        if (list)
+            PyList_SET_ITEM(made, k, own);
+        else
+            PyTuple_SET_ITEM(made, k, own);
+        Py_DECREF(item);
+    }
+    return made;
+}
+
 /* Copy floats; 0 if one of them is not exactly a float or lies out of range. */
 static int load_items(PyObject *const *items, Py_ssize_t size, double *into, int limited)
 {
