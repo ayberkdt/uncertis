@@ -19,10 +19,10 @@ the mathematics re-derived.
 `statistics.NormalDist.cdf` has no lower tail before Python 3.14: at -8 it is wrong by 2 %, and
 below -8.3 it is zero. 33 modules used it, among them `linear_normal_form`, the conformity risks,
 the spending functions of sequential trials, the power of equivalence tests and several p-values.
-All of them use one accurate law now, on every version of Python. A linear limit state with
-the reliability index 9 has the probability of failure 1.1e-19 and not 0. Differences and
-upper tails are formed without cancellation. Results in the middle change in the last digit at
-most.
+32 of them use one accurate law now, on every version of Python; the other one asks for two
+values in the middle only. A linear limit state with the reliability index 9 has the
+probability of failure 1.1e-19 and not 0. Differences and upper tails are formed without
+cancellation. Results in the middle change in the last digit at most.
 
 ### Fixed (functions that return the same list every time, ADR-0709)
 

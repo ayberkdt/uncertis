@@ -141,6 +141,7 @@ this branch, and with the kernels of the first part.
 | Errors planted into the C files | 33 | all found, four of them when the module was loaded |
 | The whole test suite without the module | 1,031 test files on Python 3.13 | passed, the test of the guide figures after the last guide had its figure |
 | Errors planted into the new Python code | 44 | all found |
+| Older planted errors in files that this branch changed | 264 | all found |
 
 - The proof in Lean covers the rule for the last digit and the rule for sums that are only compared with a limit. It uses four properties
   of rounding and the usual axioms of Lean (`propext`, `Classical.choice`, `Quot.sound`). It says nothing about the C text; the
