@@ -1070,7 +1070,7 @@ class Layer(unittest.TestCase):
         """Another mathematical library: the function is called through Python."""
 
         class Other:
-            """The module with a cosine, lengths and sums that differ."""
+            """The module with a cosine, lengths, sums and products that differ."""
 
             def __getattr__(self, name: str) -> Any:
                 """Pass everything else on."""
@@ -1091,13 +1091,29 @@ class Layer(unittest.TestCase):
                 """Return another sum."""
                 return 0.0
 
+            def fuse_products(self, flag: bool) -> bool:
+                """There is no choice."""
+                return False
+
+            def complex_operations(self, z: complex, w: complex, x: float) -> list[Any]:
+                """Return a product with one rounding more or less than in Python."""
+                found = list(MODULE.complex_operations(z, w, x))
+                product, rest = z * w, z.imag * w.imag
+                fused = float(Fraction(z.real) * Fraction(w.real) - Fraction(rest))
+                for real in (fused, z.real * w.real - rest):
+                    if real != product.real:
+                        found[2] = complex(real, product.imag)
+                return found
+
         mode = MODULE.set_mode(1)
         try:
             layer = self.layer(Other())
         finally:
             MODULE.set_mode(mode)
         self.assertEqual(layer.different, {"cos"})
-        self.assertLessEqual({"norm", "rotated_columns", "series"}, layer.excluded)
+        self.assertLessEqual(
+            {"norm", "rotated_columns", "series", "transform"}, layer.excluded
+        )
         with mock.patch.object(kernels, "_layer", layer):
             self.assertIsNone(kernels.compiled_function("cos"))
             self.assertIsNotNone(kernels.compiled_function("sin"))

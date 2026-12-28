@@ -35,10 +35,15 @@ each other.
 5. **The choice of the algorithm does not change.** The model of the work (ADR-0511) was
    calibrated for Python. In compiled code other choices would be faster for some lengths, but
    then the result would depend on whether the kernels are there.
-6. **Complex arithmetic is tested when the module is loaded**, with signs of zeros and with a sum
-   in which a large part cancels. If a later version of Python changes something again, this loop
-   is not used until it has been adapted.
-7. **Convolutions in Python.** The search for a good length is remembered, and a sequence of
+6. **Complex arithmetic is tested when the module is loaded**: signs of zeros, 40 products of
+   ordinary numbers, and a sum in which a large part cancels. If a later version of Python
+   changes something again, this loop is not used until it has been adapted.
+7. **Two ways to multiply.** Clang compiles the complex product of Python with fused operations if
+   the processor has them in general: one of two products enters the sum without being rounded.
+   So a Python for ARM processors gives other last digits if Clang has built it, as on a Mac,
+   than if GCC has. The loop can do both there, and the test decides. On x86-64 it cannot. There
+   are builds of Python for newer x86-64 processors that fuse; with these the loop is not used.
+8. **Convolutions in Python.** The search for a good length is remembered, and a sequence of
    plain floats is recognized at once.
 
 ## Consequences

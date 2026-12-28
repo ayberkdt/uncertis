@@ -306,26 +306,43 @@ def _same_products(module: Any) -> bool:
 def _same_complex(module: Any) -> bool:
     """Return whether operations on complex numbers agree with those of Python.
 
-    Python 3.14 changed the product and the quotient of a complex number and a float,
-    and the sum of complex numbers. The signs of zeros count. In the last sum a large
-    part cancels, so that it tells whether the errors are kept.
+    A product of two complex numbers consists of sums of two products. If Python was
+    compiled by Clang for a processor with fused operations, such as the one of a Mac,
+    one of the two products enters the sum without being rounded. The module can do
+    both, except on x86-64.
 
     References:
         [REF-PYTHON-MATH]. No mathematical equation is evaluated.
 
     """
-    values = [complex(-0.0, 0.7), complex(0.1, -0.0), 0j, complex(-1.0 / 3.0, 1e16)]
-    for z in values:
-        for w in (*values, complex(1.1, 1.0)):
-            for x in (0.3, 7.0):
-                total: Any = sum([z, w, -z])
-                expected = (z + w, z - w, z * w, x * z, z / x, total)
-                found = module.complex_operations(z, w, x)
-                if any(
-                    (a.real.hex(), a.imag.hex()) != (b.real.hex(), b.imag.hex())
-                    for a, b in zip(found, expected, strict=True)
-                ):
-                    return False
+    return _complex_agrees(module) or (
+        module.fuse_products(True) and _complex_agrees(module)
+    )
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _complex_agrees(module: Any) -> bool:
+    """Return whether the bits agree for special numbers and for ordinary ones.
+
+    Python 3.14 changed the product and the quotient of a complex number and a float,
+    and the sum of complex numbers. The signs of zeros count for the special numbers.
+    In the sum a large part cancels, so that it tells whether the errors are kept.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    special = [complex(-0.0, 0.7), complex(0.1, -0.0), 0j, complex(-1.0 / 3.0, 1e16)]
+    pairs = [(z, w, 7.0) for z in special for w in (*special, complex(1.1, 1.0))]
+    for k in range(40):
+        z = complex(math.sin(1.0 + 3 * k), math.cos(2.0 + 5 * k) * 10.0 ** (k % 5))
+        pairs.append((z, complex(math.cos(4.0 + 7 * k), math.sin(k)), 0.3 * k + 0.1))
+    for z, w, x in pairs:
+        total: Any = sum([z, w, -z])
+        expected = (z + w, z - w, z * w, x * z, z / x, total)
+        found = tuple(module.complex_operations(z, w, x))
+        if found != expected or (z in special and repr(found) != repr(expected)):
+            return False
     return True
 
 

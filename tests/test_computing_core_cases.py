@@ -66,6 +66,7 @@ class Cases(unittest.TestCase):
     def test_results_and_kernels(self) -> None:
         """The digests agree, no kernel steps aside, the expected ones are used."""
         benchmark = load()
+        excluded = set(kernel_report().excluded)
         self.assertLessEqual(set(EXPECTED), set(benchmark.CASES))
         for name, prepare in sorted(benchmark.CASES.items()):
             with self.subTest(case=name), warnings.catch_warnings():
@@ -95,7 +96,8 @@ class Cases(unittest.TestCase):
                 used = {
                     k.rsplit(".", 1)[-1] for k, (taken, _) in changed.items() if taken
                 }
-                self.assertLessEqual(EXPECTED.get(name, set()), used)
+                expected_kernels = EXPECTED.get(name, set())
+                self.assertLessEqual(expected_kernels - excluded, used)
                 with use_kernels("check"):
                     self.assertEqual(benchmark.digest(prepare()()), expected)
 

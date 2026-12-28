@@ -17,7 +17,12 @@ from typing import Any
 
 from test_kernels import MODULE, bits, needs_kernels, outcome
 
-from uncertis.core.kernels import KernelMismatchError, kernel_report, use_kernels
+from uncertis.core.kernels import (
+    KernelMismatchError,
+    compiled_module,
+    kernel_report,
+    use_kernels,
+)
 from uncertis.numerics.transforms import convolve, plan_fft, plan_rfft
 from uncertis.numerics.transforms._kernels import (
     BluesteinKernel,
@@ -27,6 +32,10 @@ from uncertis.numerics.transforms._kernels import (
     RealFullKernel,
 )
 
+#: Some builds of Python for x86-64 multiply complex numbers with fused operations.
+needs_the_loop = unittest.skipIf(
+    compiled_module("transform") is None, "the loop is not used with this Python"
+)
 LENGTHS = (*range(1, 41), 49, 60, 64, 77, 97, 100, 121, 128, 131, 210, 243, 256, 262)
 
 
@@ -65,6 +74,7 @@ def half(stream: random.Random, size: int) -> list[complex]:
 
 
 @needs_kernels
+@needs_the_loop
 class SameResults(unittest.TestCase):
     """The loop, the Python function, and both compared."""
 
@@ -224,6 +234,7 @@ class SameResults(unittest.TestCase):
 
 
 @needs_kernels
+@needs_the_loop
 class Loop(unittest.TestCase):
     """The compiled object."""
 

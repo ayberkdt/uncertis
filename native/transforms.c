@@ -20,8 +20,18 @@ static inline Complex minus(Complex a, Complex b)
     return (Complex){a.re - b.re, a.im - b.im};
 }
 
+/* Whether Python fuses the first product of a sum with the addition. Clang compiles it so for
+ * processors that have such an operation, GCC does not. x86-64 has none in general. */
+#if defined(__x86_64__) || defined(_M_X64)
+enum { fused = 0 };
+#else
+static int fused = 0;
+#endif
+
 static inline Complex times(Complex a, Complex b)
 {
+    if (fused)
+        return (Complex){fma(a.re, b.re, -(a.im * b.im)), fma(a.re, b.im, a.im * b.re)};
     return (Complex){a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re};
 }
 
@@ -722,7 +732,25 @@ static PyObject *complex_operations(PyObject *module, PyObject *args)
     return store(&found[0].re, 6, 1, 0);
 }
 
+/* fuse_products(flag): choose the way of ``times``; False if there is no choice */
+static PyObject *fuse_products(PyObject *module, PyObject *flag)
+{
+    const int given = PyObject_IsTrue(flag);
+    (void)module;
+    if (given < 0)
+        return NULL;
+#if defined(__x86_64__) || defined(_M_X64)
+    return PyBool_FromLong(given == fused);
+#else
+    fused = given;
+    Py_RETURN_TRUE;
+#endif
+}
+
 static PyMethodDef transform_functions[] = {
+    {"fuse_products", fuse_products, METH_O,
+     "fuse_products(flag)\n--\n\nFuse one product of a complex product with the sum, or not; "
+     "return whether that is possible here."},
     {"complex_operations", complex_operations, METH_VARARGS,
      "complex_operations(z, w, x)\n--\n\nReturn z + w, z - w, z * w, x * z, z / x and "
      "sum([z, w, -z])."},
