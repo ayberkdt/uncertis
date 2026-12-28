@@ -14,8 +14,9 @@ two. This program checks the C code itself, and the tests::
 ``planted``: each entry of ``ERRORS`` changes one text in one file of ``native/``. The
 changed file is compiled, the extension module is linked from it and the unchanged rest,
 and the named tests run with this module in the place of the installed one. A test has
-to fail, the process has to break off, or the module has to be refused by the test that
-the library makes when it loads it. ``--only TEXT`` chooses names, ``--list`` prints
+to fail, the process has to break off, or the module has to be refused, as a whole or in
+part, by the test that the library makes when it loads it. ``--only TEXT`` chooses
+names, ``--list`` prints
 them. The last ones need a Python without the global lock (3.13t or later).
 
 The exit status is 0 if everything is as it should be. Nothing is written into the
@@ -64,11 +65,18 @@ class Finder:
             loader = Loader(name, sys.argv[1])
             return importlib.util.spec_from_file_location(name, loader=loader)
 sys.meta_path.insert(0, Finder())
+import os
 from uncertis.core.kernels import kernel_report
 if kernel_report().state == "refused":
     print("REFUSED when it was loaded:", kernel_report().reason)
     sys.exit(3)
+left = ",".join(kernel_report().excluded)
+if os.environ.get("LEFT_TO_PYTHON", left) != left:
+    print("REFUSED in part when it was loaded:", left)
+    sys.exit(3)
 """
+#: Prints what this machine leaves to Python with the unchanged module.
+LEFT = "print(left)"
 #: Runs the named tests with it.
 TESTS = """
 suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[2:])
@@ -948,14 +956,16 @@ def planted(only: str, group: bool, listed: bool, timeout: float) -> int:
     with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
         workshop = Workshop(Path(folder))
         tests = list(dict.fromkeys(t for error in chosen for t in error.tests))
-        status, line = run_tests(workshop.module("unchanged"), tests, timeout)
+        unchanged = workshop.module("unchanged")
+        status, line = run_tests(unchanged, tests, timeout)
         if status:
             print(f"the tests fail without a planted error: {line}")
             return 1
+        _, left = run_tests(unchanged, (), timeout, LEFT)
         for error in chosen:
             started = time.perf_counter()
             module = workshop.changed(error)
-            status, line = run_tests(module, error.tests, timeout)
+            status, line = run_tests(module, error.tests, timeout, LEFT_TO_PYTHON=left)
             seconds = time.perf_counter() - started
             survived += status == 0
             verdict = "found   " if status else "SURVIVED"

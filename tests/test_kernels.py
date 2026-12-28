@@ -15,6 +15,7 @@ import inspect
 import math
 import os
 import pickle
+import platform
 import random
 import subprocess
 import sys
@@ -438,8 +439,11 @@ class SameResults(unittest.TestCase):
     def test_every_kernel_has_a_user_and_arguments(self) -> None:
         """No kernel is there without a function and without a test."""
         names = set(MODULE.kernel_names())
-        used = names - {"norm"} - kernels._layer.excluded
+        excluded = kernels._layer.excluded
+        used = names - {"norm"} - excluded
         self.assertEqual({w.kernel for w in MODULE.wrappers}, used)
+        if platform.machine() == "x86_64" and "GCC" in sys.version:
+            self.assertEqual(excluded, set())  # Nothing differs from Python here.
         self.assertEqual(set(ARGUMENTS), names - {"norm", "finite_real"})
 
     def test_every_kernel_on_ordinary_arguments(self) -> None:

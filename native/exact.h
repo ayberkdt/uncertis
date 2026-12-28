@@ -41,7 +41,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0
+/* 16: numbers of half precision are evaluated as such, and all others in their own type. GCC
+ * says so for processors that can calculate with half precision. */
+#if !defined(FLT_EVAL_METHOD) || (FLT_EVAL_METHOD != 0 && FLT_EVAL_METHOD != 16)
 #error "the kernels need expressions of doubles to be evaluated as doubles"
 #endif
 #if DBL_MANT_DIG != 53 || DBL_MAX_EXP != 1024

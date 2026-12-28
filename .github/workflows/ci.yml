@@ -93,7 +93,7 @@ jobs:
         run: |
           if [ -n "$OPTIONS" ]; then export CFLAGS="$OPTIONS"; fi
           python -m pip install -e ".[dev]"
-          python -c "from uncertis.core import kernel_report as r; print(r()); assert r().state == 'on'"
+          python -c "from uncertis.core import kernel_report as r; print(r()); assert r().state == 'on' and not r().excluded"
       - name: Every kernel against its Python function
         run: >-
           python -m pytest -q -rs tests/test_kernel*.py tests/test_computing_core_cases.py

@@ -8,6 +8,7 @@ of a list. The tests also run with the lock, where they are easy to pass.
 
 from __future__ import annotations
 
+import math
 import random
 import sys
 import sysconfig
@@ -220,10 +221,42 @@ class ListsThatChange(unittest.TestCase):
         ]
         if transform is not None:  # Some Pythons multiply in a way no kernel knows.
             calls.append(("transform", transform.run, signals))
+        # The moment in which a missing copy does harm is short.
+        count = 4000 if WITHOUT_LOCK else 700
         for name, run, points in calls:
             for mode in ("on", "check"):
                 with self.subTest(name=name, mode=mode), use_kernels(mode):
-                    self.vectors(run, points, 700)
+                    self.vectors(run, points, count)
+
+    def test_a_list_that_changes_before_the_comparison(self) -> None:
+        """What another thread may do is done by the function that confirms a result."""
+        line = [1.0, 2.0]
+
+        def product(x: Any, y: Any) -> float:
+            line.clear()
+            return math.fsum(a * b for a, b in zip(x, y, strict=False))
+
+        def total(x: Any) -> tuple[float]:
+            line.clear()
+            return (sum(x),)
+
+        add = MODULE.OPERATIONS["add"]
+        program = MODULE.Program(
+            numbers=[0.0] * 3,
+            steps=[(add, 2, 0, 1, 0, 0, 0, 0.0)],
+            inputs=[0, 1],
+            outputs=[2],
+            constants=(None,),
+            called=(),
+            reference=total,
+        )
+        with use_kernels("check"):
+            self.assertEqual(MODULE.wrap("dot", product)(line, (3.0, 4.0)), 11.0)
+            self.assertEqual(line, [])
+            line.extend((1.0, 2.0))
+            self.assertEqual(program(line), (3.0,))
+            self.assertEqual(line, [])
+        MODULE.wrappers.pop()  # The function above is not one of the library.
 
     def test_a_comparison_sees_the_list_of_the_kernel(self) -> None:
         """The Python function that confirms a result gets the same numbers."""

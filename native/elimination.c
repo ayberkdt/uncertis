@@ -450,10 +450,11 @@ static PyObject *run_stage_round(PyObject *const *args, Py_ssize_t count, PyObje
         fine = three[k]->rows == 3 && three[k]->columns == (k < 3 ? n : 3);
     if (fine)
         room = doubles(10 * n);
+    const Py_ssize_t apart = room != NULL ? n : 0; /* no step from a null pointer */
     fine = room != NULL && load_vector(args[6], n, room, 1);
-    double *const scale = room, *const right = scale + n, *const one = right + n;
-    Complex *both = (Complex *)(void *)(one + n), *two = both + n;
-    double *const stages = one + 5 * n;
+    double *const scale = room, *const right = scale + apart, *const one = right + apart;
+    Complex *both = (Complex *)(void *)(one + apart), *two = both + apart;
+    double *const stages = one + 5 * apart;
     for (Py_ssize_t k = 0; fine && k < n; k++) {
         /* The right-hand sides in the order of the elimination */
         const Py_ssize_t i = index_of(items_of(args[7])[k], n);
@@ -527,7 +528,8 @@ static PyObject *combined_rows(PyObject *rows, PyObject *weights, PyObject *stat
     const Py_ssize_t n = fine ? given.columns : 0, m = fine ? share.rows : 0;
     if (fine)
         room = doubles((m + 2) * n);
-    double *const y = room, *const s = y + n, *const found = s + n;
+    const Py_ssize_t apart = room != NULL ? n : 0;
+    double *const y = room, *const s = y + apart, *const found = s + apart;
     if (state != NULL)
         fine = room != NULL && load_vector(state, n, y, 1) && load_vector(start, n, s, 1);
     if (room != NULL && fine) {
