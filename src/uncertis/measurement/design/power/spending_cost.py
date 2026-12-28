@@ -96,7 +96,7 @@ def obrien_fleming_spending(t: float, alpha: float = 0.05) -> float:
     level = require_probability(alpha, name="alpha")
     frac = _fraction(t)
     z = _NORMAL.inv_cdf(1.0 - level / 2.0)
-    return 2.0 - 2.0 * _NORMAL.cdf(z / math.sqrt(frac))
+    return 2.0 * _NORMAL.cdf(-z / math.sqrt(frac))
 
 
 @_equation("EQ-MEAS-PLAN-008")
@@ -202,10 +202,10 @@ def _look_crossing(
     """
     s = math.sqrt(dt)
     if previous is None:
-        return _NORMAL.cdf(-bound / s) + 1.0 - _NORMAL.cdf(bound / s)
+        return 2.0 * _NORMAL.cdf(-bound / s)
     pts, wts, dens = previous
     return math.fsum(
-        w * d * (_NORMAL.cdf((-bound - u) / s) + 1.0 - _NORMAL.cdf((bound - u) / s))
+        w * d * (_NORMAL.cdf((-bound - u) / s) + _NORMAL.cdf((u - bound) / s))
         for u, w, d in zip(pts, wts, dens, strict=True)
     )
 

@@ -45,13 +45,13 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache, cached_property
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.risk.conformity.scalar import (
     _conformance_split,
     _legendre_rule,
@@ -69,7 +69,7 @@ __all__ = [
     "region_specific_risk",
 ]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 _CDF = _STANDARD.cdf
 _SQRT_2PI = math.sqrt(2.0 * math.pi)
 _TRUNCATION = 8.0

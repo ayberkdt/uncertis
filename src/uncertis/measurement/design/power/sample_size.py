@@ -34,13 +34,13 @@ import functools
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.stats.distributions import Binomial, FisherF, StudentT
 from uncertis.stats.distributions._special import regularized_beta
 from uncertis.stats.inference import t_test_power
@@ -65,7 +65,7 @@ __all__ = [
     "tost_power",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 
 
 @_equation("EQ-MEAS-PLAN-001")
@@ -358,7 +358,7 @@ def tost_power(
     z = _NORMAL.inv_cdf(1.0 - level)
     upper = (delta - z * se - d) / se
     lower = (-delta + z * se - d) / se
-    return max(0.0, _NORMAL.cdf(upper) - _NORMAL.cdf(lower))
+    return max(0.0, _NORMAL.between(lower, upper))
 
 
 @functools.cache
@@ -481,9 +481,7 @@ def sequential_crossing_probability(
         pts, wts = _panel_nodes(-bound, bound, panels)
         if previous is None:
             crossings.append(
-                _NORMAL.cdf((-bound - shift) / s)
-                + 1.0
-                - _NORMAL.cdf((bound - shift) / s)
+                _NORMAL.cdf((-bound - shift) / s) + _NORMAL.cdf((shift - bound) / s)
             )
             dens = [norm / s * math.exp(-0.5 * ((b - shift) / s) ** 2) for b in pts]
         else:
@@ -494,8 +492,7 @@ def sequential_crossing_probability(
                     * d
                     * (
                         _NORMAL.cdf((-bound - u - shift) / s)
-                        + 1.0
-                        - _NORMAL.cdf((bound - u - shift) / s)
+                        + _NORMAL.cdf((u + shift - bound) / s)
                     )
                     for u, w, d in zip(ppts, pwts, pdens, strict=True)
                 )
@@ -747,7 +744,7 @@ def exact_binomial_power(
             [EQ-MEAS-PLAN-006].
 
         """
-        return 1.0 if c <= 0 else 1.0 - float(dist.cdf(c - 1))
+        return 1.0 if c <= 0 else float(dist.sf(c - 1))
 
     c = 0
     while tail(null, c) > level:

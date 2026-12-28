@@ -5,12 +5,12 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_finite_real,
@@ -569,7 +569,7 @@ def linear_normal_form(
     )
     return LinearNormalFORMResult(
         beta,
-        NormalDist().cdf(-beta),
+        STANDARD_NORMAL.cdf(-beta),
         design_point,
         unit_normal,
         residual,

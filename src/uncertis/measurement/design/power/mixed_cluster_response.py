@@ -63,6 +63,7 @@ from uncertis.core._checks import count_at_least as _count
 from uncertis.core._checks import integer_at_least, seeded_generator
 from uncertis.core._checks import non_negative_real as _nonneg
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core._scalar import logistic as _expit
 from uncertis.measurement.design.power.spending_cost import (
     SimulatedPower,
@@ -556,7 +557,7 @@ def cluster_summary_power(
             design="two-sample",
         )
     se = math.sqrt(2.0 * pooled / a)
-    normal = NormalDist()
+    normal = STANDARD_NORMAL
     z = normal.inv_cdf(1.0 - level / 2.0)
     return normal.cdf(delta / se - z) + normal.cdf(-delta / se - z)
 

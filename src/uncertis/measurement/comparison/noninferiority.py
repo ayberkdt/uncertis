@@ -731,9 +731,7 @@ def score_difference_test(
     z, v0, p1, p2 = _score_z(xt, n_test, xc, n_control, -m)
     lo = _invert_score(xt, n_test, xc, n_control, zc, lower=True)
     hi = _invert_score(xt, n_test, xc, n_control, -zc, lower=False)
-    p_value = (
-        1.0 - float(_NORMAL.cdf(z)) if math.isfinite(z) else (0.0 if z > 0 else 1.0)
-    )
+    p_value = float(_NORMAL.sf(z)) if math.isfinite(z) else (0.0 if z > 0 else 1.0)
     notes: list[str] = []
     if v0 <= 0.0:
         notes.append("null variance is zero: statistic is degenerate")

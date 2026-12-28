@@ -45,13 +45,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import accumulate
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least, seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.reliability import bivariate_normal_cdf
 from uncertis.engineering.risk.conformity.nonnormal import (
     NonNormalSpecificRisks,
@@ -81,7 +81,7 @@ __all__ = [
     "unknown_variance_stopping",
 ]
 
-_STANDARD = NormalDist()
+_STANDARD = STANDARD_NORMAL
 _MAX_HISTORIES = 2_000_000
 
 
@@ -1346,9 +1346,7 @@ def global_risks_skew_normal(
 
     consumer = joint(-math.inf, lo, False) + joint(hi, math.inf, False)
     producer = joint(lo, hi, True)
-    p_conf = (1.0 if math.isinf(hi) else _STANDARD.cdf((hi - mu) / sp)) - (
-        0.0 if math.isinf(lo) else _STANDARD.cdf((lo - mu) / sp)
-    )
+    p_conf = _STANDARD.between((lo - mu) / sp, (hi - mu) / sp)
     p_acc = consumer + (p_conf - producer)
     conditional = consumer / p_acc if p_acc > 0.0 else math.nan
     return GlobalConformityRisks(consumer, producer, p_acc, p_conf, conditional)

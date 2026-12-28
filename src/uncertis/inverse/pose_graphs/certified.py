@@ -177,7 +177,7 @@ class SynchronizedPoses:
         """
         if self.degrees_of_freedom <= 0:
             return 1.0
-        return 1.0 - ChiSquare(self.degrees_of_freedom).cdf(self.cost)
+        return ChiSquare(self.degrees_of_freedom).sf(self.cost)
 
 
 @_equation("EQ-POSE-SYNC-001")

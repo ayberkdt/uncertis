@@ -176,9 +176,7 @@ def _between(
     shift = theta * dt
     pts, wts, dens = prev
     return math.fsum(
-        w
-        * d
-        * (_NORMAL.cdf((upper - u - shift) / s) - _NORMAL.cdf((lower - u - shift) / s))
+        w * d * _NORMAL.between((lower - u - shift) / s, (upper - u - shift) / s)
         for u, w, d in zip(pts, wts, dens, strict=True)
     )
 

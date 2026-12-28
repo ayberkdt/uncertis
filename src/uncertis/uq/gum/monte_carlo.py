@@ -36,7 +36,6 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import product
-from statistics import NormalDist
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
@@ -50,6 +49,7 @@ from uncertis.core import (
 )
 from uncertis.core._checks import known_number
 from uncertis.core._checks import positive_integer as _positive_integer
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.numerics import integrate
 from uncertis.numerics.linalg import (
     cholesky,
@@ -93,7 +93,7 @@ __all__ = [
     "uniform_sum_quantile",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 Matrix = tuple[tuple[float, ...], ...]
 MIN_SAMPLE = 20
 
@@ -1471,9 +1471,7 @@ def bivariate_normal_box_probability(halfwidth: float, correlation: float) -> fl
             [EQ-MEAS-GUM-009].
 
         """
-        return _NORMAL.pdf(x) * (
-            _NORMAL.cdf((k - r * x) / s) - _NORMAL.cdf((-k - r * x) / s)
-        )
+        return _NORMAL.pdf(x) * _NORMAL.between((-k - r * x) / s, (k - r * x) / s)
 
     return float(integrate(integrand, -k, k, rel_tol=1e-13).value)
 

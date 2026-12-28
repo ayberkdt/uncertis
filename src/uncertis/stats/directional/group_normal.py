@@ -388,7 +388,7 @@ def fuse(
             a * b for a, b in zip(rest, matvec(w, rest), strict=True)
         )
     freedom = n * (len(estimates) - 1)
-    p_value = 1.0 - ChiSquare(freedom).cdf(statistic) if freedom else 1.0
+    p_value = ChiSquare(freedom).sf(statistic) if freedom else 1.0
     law = GroupNormal(place, inverse_spd(symmetrize(matrix)))
     return FusedNormal(law, statistic, freedom, p_value, count, converged)
 

@@ -1038,7 +1038,7 @@ def conditional_power(
     c = require_finite_real(final_critical, name="final_critical")
     theta = require_finite_real(drift, name="drift")
     rest = 1.0 - frac
-    return 1.0 - _NORMAL.cdf((c - b - theta * rest) / math.sqrt(rest))
+    return _NORMAL.cdf((b + theta * rest - c) / math.sqrt(rest))
 
 
 @_equation("EQ-MEAS-PLAN-044")

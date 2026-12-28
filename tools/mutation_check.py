@@ -21062,6 +21062,29 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="normal_law_without_a_lower_tail",
+        path="uncertis/core/_scalar.py",
+        old="        return normal_cdf(x)\n",
+        new="        return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))\n",
+        tests=("test_normal_tails.Law",),
+        origin="negative control of ADR-0711",
+        meaning=(
+            "The distribution function is formed as in Python 3.13: zero below -8.3."
+        ),
+    ),
+    Mutant(
+        name="differences_in_the_upper_tail",
+        path="uncertis/core/_scalar.py",
+        old=(
+            "        if low > 0.0:\n            return normal_cdf(-low) - "
+            "normal_cdf(-high)\n"
+        ),
+        new="",
+        tests=("test_normal_tails.Law",),
+        origin="negative control of ADR-0711",
+        meaning="Two probabilities close to one are subtracted.",
+    ),
+    Mutant(
         name="tensor_total_index_is_closed",
         path="uncertis/numerics/tensor/functions.py",
         old="        return 1.0 - (self.closed_index(others) if others else 0.0)\n",

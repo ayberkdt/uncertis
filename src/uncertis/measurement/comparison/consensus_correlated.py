@@ -24,12 +24,12 @@ from __future__ import annotations
 import math
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import finite_entries, known_labels, known_number
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.measurement.quality_control.interlaboratory import Method, consensus_value
 from uncertis.numerics.linalg import solve_spd
 
@@ -39,7 +39,7 @@ __all__ = [
     "group_effect_covariance",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 
 Matrix = tuple[tuple[float, ...], ...]
 

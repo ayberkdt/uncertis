@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.stats.inference.survival.data import SurvivalData
 from uncertis.stats.inference.survival.nonparametric import (
     RestrictedMeanSurvival,
@@ -190,7 +190,7 @@ def compare_restricted_means(
     )
     if error > 0.0:
         statistic = difference / error
-        p_value = 2.0 * NormalDist().cdf(-abs(statistic))
+        p_value = 2.0 * STANDARD_NORMAL.cdf(-abs(statistic))
     else:
         statistic = p_value = math.nan
     return RestrictedMeanComparison(

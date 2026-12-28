@@ -354,7 +354,7 @@ class ConfidenceSequenceTests(unittest.TestCase):
         alpha, m = 0.05, 2.0
         c1 = math.sqrt((1 + m) * (2 * math.log(1 / alpha) + math.log1p(1 / m)))
         exact = confidence_sequence_horizon_miscoverage(1, alpha=alpha, prior_count=m)
-        self.assertAlmostEqual(exact / (2.0 * (1.0 - N01.cdf(c1))), 1.0, delta=1e-12)
+        self.assertAlmostEqual(exact / math.erfc(c1 / math.sqrt(2.0)), 1.0, delta=1e-12)
 
     def test_time_uniform_coverage_against_peeking(self) -> None:
         """Exact horizon miscoverage is below alpha; simulation agrees."""

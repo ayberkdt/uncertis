@@ -62,12 +62,12 @@ import math
 import random
 from dataclasses import dataclass
 from itertools import pairwise
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.random_streams import derive_seed
 from uncertis.measurement.quality_control.monitor_delay_ar1 import _gauss_legendre
 from uncertis.measurement.quality_control.monitor_steady_ar1 import _bracket, _illinois
@@ -86,7 +86,7 @@ __all__ = [
     "ewma_width_for_arl",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 _SQRT_2PI = math.sqrt(2.0 * math.pi)
 _MEAN_PANELS = 10
 _MEAN_TOP = 9.0

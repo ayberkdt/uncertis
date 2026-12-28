@@ -453,9 +453,7 @@ def one_way_from_summaries(
     total_n = g * n
     ss_total = ms_b * df_b + ms_w * df_w
     f_stat = ms_b / ms_w if ms_w > 0.0 else math.inf
-    p_value = (
-        0.0 if math.isinf(f_stat) else float(1.0 - FisherF(df_b, df_w).cdf(f_stat))
-    )
+    p_value = 0.0 if math.isinf(f_stat) else float(FisherF(df_b, df_w).sf(f_stat))
     return OneWayComponents(
         groups=g,
         per_group=n,

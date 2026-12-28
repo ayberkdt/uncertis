@@ -37,7 +37,6 @@ import math
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -46,6 +45,7 @@ from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import count_at_least as _count
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._checks import seeded_generator
+from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.measurement.design.blocking.protocols import (
     ExperimentProtocol,
     _canonical_json,
@@ -77,7 +77,7 @@ __all__ = [
     "simulate_e_process_type_i_error",
 ]
 
-_NORMAL = NormalDist()
+_NORMAL = STANDARD_NORMAL
 _MAX_REPLICATIONS = 2_000_000
 _PLAN_MARKER = "Sequential plan: "
 _PLAN_SCHEMA = 1
