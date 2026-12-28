@@ -26222,7 +26222,8 @@
         "certain": false,
         "equation": "EQ-OPT-UNIT-004",
         "register": [
-          "Common unit"
+          "Common unit",
+          "Steps of the differences"
         ],
         "relation": "registry_mention"
       }

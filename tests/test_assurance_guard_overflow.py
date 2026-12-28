@@ -127,14 +127,21 @@ class DifferenceGradientOverflowTests(unittest.TestCase):
         ``typical_scale = 1e-300`` the estimate is a finite 7e9 at the start
         and beyond the double range at the point ``x = 0`` the first step
         reaches (the step shrinks with ``|x|``). The run reports no
-        convergence, since no gradient test can be applied there.
+        convergence, since no gradient test can be applied there. If there are
+        iterations left it goes on in a unit of the size of ``x`` (ADR-0696).
         """
-        result = minimize_bfgs(
-            lambda p: 1e20 * (1.0 + p[0] ** 2), [1.0], typical_scale=1e-300
-        )
+
+        def bowl(p: tuple[float, ...]) -> float:
+            """Return a parabola with its minimum at zero."""
+            return 1e20 * (1.0 + p[0] ** 2)
+
+        result = minimize_bfgs(bowl, [1.0], typical_scale=1e-300, max_iterations=1)
         self.assertFalse(result.converged)
         self.assertEqual(result.iterations, 1)
         self.assertIn("not representable", result.message)
+        result = minimize_bfgs(bowl, [1.0], typical_scale=1e-300)
+        self.assertTrue(result.converged, result.message)
+        self.assertAlmostEqual(result.x[0], 0.0, delta=1e-7)
 
     def test_a_step_that_sees_nothing_is_not_the_end(self) -> None:
         """The neighbour ``f = (x - 1)**2``: the estimate is 3.7e289, a number.

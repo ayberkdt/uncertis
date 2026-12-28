@@ -764,7 +764,9 @@ class StoredResultTests(unittest.TestCase):
         The units include a corner problem and a library negative control.
 
         Estimates are compared with a tolerance that covers drift of the
-        floating-point arithmetic between platforms. It cannot absorb a flipped
+        floating-point arithmetic between platforms: every level fits its density
+        to weights that contain exponentials, and with the C library of Wine an
+        estimate differed by 1.4e-8 of its value. It cannot absorb a flipped
         stopping decision, which would change the number of levels; such a flip
         is a failure of this test.
         """
@@ -789,7 +791,7 @@ class StoredResultTests(unittest.TestCase):
                         self.assertAlmostEqual(
                             record[key],
                             stored,
-                            delta=1e-9 * max(abs(stored), 1e-300),
+                            delta=1e-6 * max(abs(stored), 1e-300),
                             msg=f"{name} {key}",
                         )
                 self.assertEqual(record["converged"], cols["converged"][i])

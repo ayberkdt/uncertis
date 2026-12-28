@@ -12925,7 +12925,9 @@ max(eps^(1/3), 1024 tol)`.
 - Domain: finite, nonzero sizes; `f` in the unit of [EQ-OPT-UNIT-001].
 - Meaning: the left side is the relative gradient of Dennis and Schnabel, which has no
   unit. With `|g_i| <= tol` and sizes up to 1024 it is at most `1024 tol`, so the runs
-  of such problems do not change. A run that is refused goes on from its last point in
+  of such problems do not change. With bounds, the way to the bound that the slope
+  points to takes the place of `max(|x_i|, t_i)` if it is shorter, because the slope
+  promises no decrease beyond it. A run that is refused goes on from its last point in
   `z`, where `d f / d z_i = 2^{k_i} g_i`, with the same tolerance. The same is tried
   after a run in which no step lowered `f`, if some `|k_i|` is ten or more. After three
   changes of units a run that is still refused ends without convergence.
@@ -12954,9 +12956,15 @@ max(eps^(1/3), 1024 tol)`.
   between are taken. The parabola through `f(x)`, the slope and the value at `d`, higher
   by `r`, is lowest at `d a / (2 (a + r))`; the interval gets smaller until a value is
   visibly lower, or until `a` is not visible.
-- Slopes from differences: one of zero can come from steps that are too short. The
-  difference over ten units on both sides takes its place, if `f` rises on one side and
-  falls on the other, and has fallen by less than half of this after one unit.
+- Slopes from differences: one of at most `16 eps |f| / h_i` for the step `h_i` can
+  come from rounding errors. It counts as zero, because its sign is a matter of chance.
+  The difference over `d = 10` units on both sides takes its place, if `f` rises on one
+  side and falls on the other, and has fallen by less than half of this after `d / 10`.
+  Otherwise `d` gets ten times shorter, until no change of `f` is above `v`.
+- Steps of the differences: `h_i` is `eps^(1/3) max(|x_i|, t_i)`. If `|x_i| < 100 h_i`
+  at the end, the steps can be longer than the unknown is large. Its size is then
+  measured ([EQ-OPT-UNIT-004]), and the run goes on if it is `2^10` times smaller than
+  `t_i`.
 - Common unit: a trust region and a proximal step belong to a norm of `x`. There all
   `k_i` are equal, unless the sizes of up to 64 unknowns of a trust region were measured
   ([EQ-OPT-UNIT-004]). For `h(z) = g(u z)` the proximal map is

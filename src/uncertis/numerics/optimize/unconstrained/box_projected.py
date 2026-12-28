@@ -855,11 +855,12 @@ def _box_in_units(
     except _BudgetExhausted:
         stop_reason = "budget"
         message = "objective evaluation budget exhausted"
-    # The same residual for unknowns of size one: a narrow box makes it small as well.
-    inner = units.inner(typical)
-    own = VariableUnits.of(tuple(map(max, map(abs, x), inner)))
-    way = _residual(own.inner(x), own.outer(g), own.inner(lo), own.inner(hi), 1.0)
-    relative = max(map(abs, way)) / max(abs(value), 1.0)
+    # What the slope promises for a move by the size of an unknown, or up to its bound.
+    relative = 0.0
+    for xi, gi, a, b, usual in zip(x, g, lo, hi, units.inner(typical), strict=True):
+        room = xi - a if gi > 0.0 else b - xi
+        promised = abs(gi) * min(max(abs(xi), usual), room)
+        relative = max(relative, promised / max(abs(value), 1.0))
     value, g = unit.physical(value), units.inner(unit.physical_vector(g))
     x = units.outer(x)
     pg_norm = norm(_residual(x, g, lower, upper, 1.0))

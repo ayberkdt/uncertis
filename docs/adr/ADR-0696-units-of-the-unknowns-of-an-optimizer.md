@@ -37,18 +37,18 @@ Unknowns of one problem often have different units, a rate of `1e-6` per second 
 
 ### Which end is accepted
 
-1. The relative gradient has to be small too: `max_i |g_i| max(|x_i|, t_i) / max(|f|, 1) <= max(eps^(1/3), 1024 tol)` [EQ-OPT-UNIT-002]. For sizes up to 1024 this always holds.
+1. The relative gradient has to be small too: `max_i |g_i| max(|x_i|, t_i) / max(|f|, 1) <= max(eps^(1/3), 1024 tol)` [EQ-OPT-UNIT-002]. For sizes up to 1024 this always holds. If a bound is nearer than the size, the way to it takes the place of the size: the slope can promise no more.
 2. The slope of an unknown that is far larger than its start is small from the beginning, and does not fall. An unknown has settled only if its slope fell to a thousandth, and if the unknown itself had a share of a thousandth in the decrease. Without the second condition a slope can fall because other unknowns have moved. With constraints, an unknown has settled too if the terms of its slope cancel.
 3. An unknown that has not settled is moved down its slope by 10 units, by 1000, and so on, until the objective rises. A visibly lower value says that the unit is larger. For most unknowns one value is enough. A change is visible if it is above `eps^(1/3)` of the value there, or of the change since the start, but not of more than one: a likelihood that has its largest value at infinity is not followed. A thousandth of the change since the start is visible too, since next to a constant in the objective it can be small.
 4. The minimum can lie before the place of the rise. If the slope times this distance is visible, up to eight places between are tried.
-5. Where differences give a slope of exactly zero, a difference over ten units to both sides takes its place.
+5. A slope from differences says nothing if it is zero, or if rounding errors of the objective can explain it. Its sign says nothing either. A difference over ten units to both sides takes its place, and shorter ones where the objective does not fall evenly on the way.
 6. BFGS ends "at the rounding resolution" if its model predicts no visible decrease. After a few steps this model can be wrong by any factor, so the relative gradient has to be small there too [EQ-OPT-BFGS-002].
 
 ### How a run goes on
 
 7. A refused run goes on from its last point, or from the lower place, with every unknown divided by a power of two near its size. The same is tried when no step lowers the objective and an unknown is a thousand times larger or smaller than one. After three changes a run that is still refused ends without convergence.
 8. The size of each of up to 64 unknowns is measured: it is the length over which the objective changes by as much as it did in the run, but by no more than one, or than its last value [EQ-OPT-UNIT-004]. From a start far away the change of the whole run belongs to the way, and not to the unknowns. This takes three to five values for each unknown, and only where a run is refused.
-9. If the gradient comes from differences and an unknown ends next to zero, the steps can be longer than the unknown is large. Its size is measured then.
+9. If the gradient comes from differences and an unknown ends next to zero or far below its start, the steps can be longer than the unknown is large. Its size is measured then.
 10. The rule is in one module, `numerics.optimize._variable_unit`, and the solvers keep their loops. A second run is the same code with other functions.
 11. A proximal step belongs to a norm of all unknowns, so these methods use one common unit. A trust region does so as well, unless the sizes were measured. `trust_region_newton_cg` has a new option `typical_scale`. Its radius may now grow to `1e10` in place of `1e3`; it grows only while the quadratic model is good.
 
@@ -73,6 +73,25 @@ Unknowns of one problem often have different units, a rate of `1e-6` per second 
 - The rule for an end at rounding errors was dropped for a while, because no test needed it. The reference problems of NIST then showed two wrong ends of BFGS without derivatives. It came back in a simpler form, with a test.
 - Next to a constant in the objective a tenth of the way was left, and did not count. This was the only wrong answer in 8,250 runs with fresh random problems, and it was repaired.
 - From a start of 300 to four million sizes the size of this start, and the change of the whole run, were taken for those of the unknowns. BFGS ended at the right place, and 101 of 150 runs said that they had not converged, 61 before this change. SQP refused 19 of 22 answers that it had accepted. These runs were wrong in the safe direction, but they were useless.
+
+### Errors found three days later
+
+A test of this rule passed on Linux and failed with the C library of Wine, at the first of 60 problems. BFGS with differences had called a wrong place converged. A search with 40,000 new problems on Linux then showed three errors:
+
+- A slope from differences was taken as unknown only if it was exactly zero. A rounding error next to it looked like a slope, and could point to the wrong side.
+- Where the objective rises on both sides of a difference over ten units, its minimum can lie between them. It was not looked for.
+- From a start far away the steps of the differences keep the size of the start. The test for this looked only at starts at zero.
+
+The projected method had an error of its own. The width of a box next to the size of the start was taken for the slope, so a box that is narrow next to the start hid a large gradient.
+
+5,000 new problems for each kind of start, "wrong" as in the tables below:
+
+| Method | `1e-12` to `1e-3` sizes | `1e-12` to 4,000 sizes | 300 to four million sizes | Zero or within four sizes |
+|---|---|---|---|---|
+| BFGS with differences | 3 → 0 | 1 → 0 | 52 → 0 | 0 → 0 |
+| Projected method | 0 → 0 | 0 → 0 | 49 → 0 | 0 → 0 |
+
+As many runs as before end without convergence. BFGS with a gradient, L-BFGS and the trust region had no wrong end among 60,000 runs on the same problems. The tables below are older, and had too few problems for errors of this size.
 
 ### Alternatives
 
@@ -135,4 +154,4 @@ The nonlinear reference problems of NIST, 27 models from two starts each, are a 
 
 "Another stationary point" includes places far away where the model no longer depends on a parameter.
 
-Changed code: 48 planted errors in `tools/mutation_check.py`.
+Changed code: 53 planted errors in `tools/mutation_check.py`.

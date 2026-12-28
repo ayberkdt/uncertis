@@ -1049,13 +1049,20 @@ def _minimize_in_units(
             """
             return unit.scaled(constant)
 
-    def outer_slopes(z: Vector, slopes: Vector) -> Vector:
+    def outer_slopes(z: Vector, slopes: Vector, value: float) -> Vector:
         """Return derivatives by the unknowns of the caller, zero at a bound.
 
+        A slope from differences is zero as well if rounding errors of the objective
+        can explain it. Its sign says nothing then.
+
         References:
-            [EQ-OPT-UNIT-002].
+            [EQ-OPT-UNIT-002], [EQ-OPT-FD-003].
 
         """
+        if gradient is None:
+            floor = _ROUNDING_FACTOR * _EPS * abs(value)
+            seen = zip(slopes, difference_steps(z), strict=True)
+            slopes = tuple(v if abs(v) > floor / h else 0.0 for v, h in seen)
         if transform is not None:
             rates = zip(slopes, transform.derivative(z), strict=True)
             slopes = tuple(v / d if d != 0.0 else 0.0 for v, d in rates)
@@ -1073,7 +1080,7 @@ def _minimize_in_units(
         raise ValueError("objective is not finite at the starting point")
     g = grad(begin)
     unit = ObjectiveUnit.at_start(value, g, begin)
-    first = RunSlopes(start, value, outer_slopes(begin, g))
+    first = RunSlopes(start, value, outer_slopes(begin, g, value))
     z, value, g, iterations, converged, message = _bfgs_core(
         objective,
         grad,
@@ -1090,14 +1097,14 @@ def _minimize_in_units(
         value_noise=stated_noise,
     )
     physical = unit.physical_vector(g)
-    slopes = outer_slopes(z, physical)
+    slopes = outer_slopes(z, physical, unit.physical(value))
     if transform is None:
         physical = units.inner(physical)
     x = outer_point(z)
-    # Next to zero the steps of the differences can be longer than the unknown is large.
+    # Next to zero the steps of the differences can be longer than the unknown is large,
+    # and far below the size of the start as well.
     coarse = gradient is None and any(
-        begun == 0.0 and abs(v) < 100.0 * h
-        for begun, v, h in zip(start, z, difference_steps(z), strict=True)
+        abs(v) < 100.0 * h for v, h in zip(z, difference_steps(z), strict=True)
     )
     return Attempt(
         OptimizationResult(

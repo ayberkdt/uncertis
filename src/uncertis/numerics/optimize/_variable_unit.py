@@ -445,13 +445,13 @@ def lower_place(
         return None
     unit = units.outer((1.0,) * len(x))
     place, now = x, value(x)
-    if differences:
-        unseen = [i for i in watched if g[i] == 0.0]
-        g = _longer_differences(value, g, x, unit, unseen)
     energy = typical_change(now, value(start))
     size = max(abs(now), min(1.0, energy))
     visible = max(_VISIBLE * size, min(_RELATIVE_GRADIENT * size, _SETTLED * energy))
     limits = visible, max(visible, 10.0 * tolerance * min(1.0, size))
+    if differences:
+        unseen = [i for i in watched if g[i] == 0.0]
+        g = _longer_differences(value, g, x, unit, unseen, visible)
     still = [i for i in watched if g[i] == 0.0]
     slopes = {i: g[i] * unit[i] for i in watched if g[i] != 0.0}
     steepest = max(map(abs, slopes.values()), default=0.0) or 1.0
@@ -480,12 +480,14 @@ def _longer_differences(
     x: Vector,
     unit: Vector,
     unseen: Sequence[int],
+    visible: float,
 ) -> Vector:
-    """Return slopes, a few of them from differences over ten units.
+    """Return slopes, a few of them from differences over ten units or less.
 
-    Such a difference is used if the objective rises on one side and falls on the other,
-    and if it has fallen by a smaller part after one unit. Otherwise the function has a
-    shape at this distance.
+    A difference is used if the objective rises on one side and falls on the other, and
+    if it has fallen by a smaller part after a tenth of the way. Otherwise the function
+    has a shape at this distance, for example its minimum. A shorter distance follows
+    then, until no change is visible.
 
     References:
         [EQ-OPT-UNIT-002].
@@ -493,13 +495,18 @@ def _longer_differences(
     """
     slopes, here = list(g), value(x)
     for i in unseen:
-        up, down = (value(_moved(x, {i: v * unit[i]}, 1.0)) for v in (10.0, -10.0))
-        if not min(up, down) < here < max(up, down) < math.inf:
-            continue
-        side = math.copysign(unit[i], down - up)
-        near = here - value(_moved(x, {i: side}, 1.0))
-        if 0.0 <= near <= 0.5 * (here - min(up, down)):
-            slopes[i] = (up - down) / (20.0 * unit[i])
+        for power in range(1, -15, -1):
+            length = 10.0**power * unit[i]
+            up, down = (value(_moved(x, {i: v}, length)) for v in (1.0, -1.0))
+            if max(abs(up - here), abs(down - here)) <= visible:
+                break
+            if not min(up, down) < here < max(up, down) < math.inf:
+                continue
+            side = math.copysign(0.1, down - up)
+            near = here - value(_moved(x, {i: side}, length))
+            if 0.0 <= near <= 0.5 * (here - min(up, down)):
+                slopes[i] = (up - down) / (2.0 * length)
+                break
     return tuple(slopes)
 
 

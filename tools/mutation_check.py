@@ -19956,8 +19956,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="differences_that_see_nothing",
         path="uncertis/numerics/optimize/_variable_unit.py",
-        old="            slopes[i] = (up - down) / (20.0 * unit[i])\n",
-        new="            slopes[i] = 0.0 * (up - down) / (20.0 * unit[i])\n",
+        old="                slopes[i] = (up - down) / (2.0 * length)\n",
+        new="                slopes[i] = 0.0 * (up - down) / (2.0 * length)\n",
         tests=(
             "test_units_of_the_unknowns.StartsThatSayNothingTests.test_differences_that_see_nothing",
         ),
@@ -20196,6 +20196,73 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
             "A hundredth of the way is left, and does not count next to a constant in "
             "the objective."
         ),
+    ),
+    Mutant(
+        name="rounding_errors_as_slopes",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old=(
+            "            slopes = tuple(v if abs(v) > floor / h else 0.0 for v, h "
+            "in seen)\n"
+        ),
+        new="            slopes = tuple(v for v, _ in seen)\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_slopes_that_are_rounding_errors",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A place far away is looked for on the wrong side.",
+    ),
+    Mutant(
+        name="only_one_long_difference",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="        for power in range(1, -15, -1):\n",
+        new="        for power in (1,):\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_slopes_that_are_rounding_errors",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The minimum lies between the two places, and is not looked for.",
+    ),
+    Mutant(
+        name="long_steps_after_a_far_start",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old=(
+            "        abs(v) < 100.0 * h for v, h in zip(z, difference_steps(z), "
+            "strict=True)\n"
+        ),
+        new=(
+            "        w == 0.0 and abs(v) < 100.0 * h\n"
+            "        for w, v, h in zip(start, z, difference_steps(z), strict=True)\n"
+        ),
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_differences_from_a_start_far_away",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The steps have the size of the start, ten times that of the unknown.",
+    ),
+    Mutant(
+        name="a_box_that_hides_the_gradient",
+        path="uncertis/numerics/optimize/unconstrained/box_projected.py",
+        old="        promised = abs(gi) * min(max(abs(xi), usual), room)\n",
+        new=(
+            "        size = max(abs(xi), usual)\n"
+            "        promised = min(abs(gi) * size, room / size)\n"
+        ),
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_a_box_that_is_narrow_next_to_the_start",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The width of the box next to the start counts as a small slope.",
+    ),
+    Mutant(
+        name="the_way_to_the_other_bound",
+        path="uncertis/numerics/optimize/unconstrained/box_projected.py",
+        old="        room = xi - a if gi > 0.0 else b - xi\n",
+        new="        room = xi - a if gi < 0.0 else b - xi\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_an_unknown_that_rests_at_its_bound",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="An unknown that rests at its bound seems to be able to go on.",
     ),
     Mutant(
         name="units_from_the_whole_way",
