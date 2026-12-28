@@ -16,6 +16,7 @@ from typing import Any
 import test_kernel_programs
 from test_kernels import ARGUMENTS, MODULE, bits, made, needs_kernels, wrong
 
+from uncertis.core.kernels import use_kernels
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff import _straight, recurrences
 from uncertis.numerics.autodiff.graph import trace_program
@@ -154,7 +155,12 @@ class MemoryRunsOut(unittest.TestCase):
     """Every allocation fails once, and all allocations from every place on."""
 
     def setUp(self) -> None:
-        """Leave the objects of the test session out of the collections below."""
+        """Run the kernels alone, and leave the objects of the session in peace.
+
+        In the checked mode the Python functions run as well. Python 3.11 itself loses
+        memory in some places when a request fails in a function without any kernel.
+        """
+        self.enterContext(use_kernels("on"))
         gc.collect()
         gc.freeze()
         self.addCleanup(gc.unfreeze)
@@ -222,6 +228,10 @@ class MemoryRunsOut(unittest.TestCase):
 @needs_kernels
 class NothingIsKept(unittest.TestCase):
     """Calls that end well and calls that step aside."""
+
+    def setUp(self) -> None:
+        """Run the kernels, whatever the environment says."""
+        self.enterContext(use_kernels("on"))
 
     def test_blocks_and_references(self) -> None:
         """The numbers of blocks and of references are the same after many calls."""
