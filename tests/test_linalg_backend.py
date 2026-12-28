@@ -473,7 +473,11 @@ class ReferenceBackendTests(unittest.TestCase):
             + 2.0 * math.fsum(math.log(lower[i][i]) for i in range(12))
             + math.fsum(value * value for value in whitened)
         )
-        self.assertEqual(law.log_pdf(point), expected)
+        # The order of the additions differs. With the logarithms of the C library of
+        # Microsoft the two sums are neighbours.
+        self.assertAlmostEqual(
+            law.log_pdf(point), expected, delta=2.0 * math.ulp(expected)
+        )
         generator = resolve_stream(11).generator()
         independent = tuple(generator.gauss(0.0, 1.0) for _ in range(12))
         draw = tuple(
