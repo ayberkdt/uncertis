@@ -132,6 +132,11 @@ are 4 to 100 times as fast
 UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayberkdt/uncertis.git"
 ```
 
+How that is possible, what else saves time, and how to check it with your own data is in
+[How Do You Get the Same Digits in Less Time?](https://github.com/ayberkdt/uncertis/blob/main/docs/foundations/same-digits-in-less-time.md);
+what was measured, and which targets were missed, is in the
+[verification](https://github.com/ayberkdt/uncertis/blob/main/docs/research/computing-core/verification.md).
+
 To work on the library itself:
 
 ```bash

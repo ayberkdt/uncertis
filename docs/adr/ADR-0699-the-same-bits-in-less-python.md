@@ -58,23 +58,25 @@ Times in microseconds, Python 3.13, `benchmarks/computing_core.py`:
 | Case | Before | After | |
 |---|---:|---:|---:|
 | Integration up to an event (then ADR-0708) | 6,345 | 3,290 | 1.9 |
-| Ensemble update | 772 | 500 | 1.5 |
-| Extreme-value law, 200 densities | 314 | 213 | 1.5 |
-| Draws of a random field | 524 | 345 | 1.5 |
-| Fit of the extreme-value law | 31,000 | 21,800 | 1.4 |
-| Matrix product, n = 6 | 19.1 | 14.2 | 1.3 |
+| Ensemble update | 772 | 491 | 1.6 |
+| Draws of a random field | 524 | 339 | 1.5 |
+| Particle filter | 8,840 | 5,830 | 1.5 |
+| Extreme-value law, 200 densities | 314 | 209 | 1.5 |
+| Kalman filter, 100 steps (with ADR-0710) | 28,400 | 19,300 | 1.5 |
+| Upper triangular system, n = 6 | 3.37 | 2.34 | 1.4 |
+| Fit of the extreme-value law | 31,000 | 21,500 | 1.4 |
 | A normal law with new parameters | 1.24 | 0.87 | 1.4 |
+| Incomplete data (with ADR-0710) | 80,400 | 57,700 | 1.4 |
+| Matrix product, n = 6 | 19.1 | 14.2 | 1.3 |
 | Normal law, 200 densities | 113 | 84 | 1.3 |
 | Posterior at 1,000 points with 30 readings | 60,600 | 46,300 | 1.3 |
-| Particle filter | 8,840 | 6,740 | 1.3 |
-| Kalman filter, 100 steps | 28,400 | 23,800 | 1.2 |
 | Logistic regression | 12,500 | 10,500 | 1.2 |
-| Incomplete data | 80,400 | 69,700 | 1.2 |
+| Eigenvalues, n = 30 | 28,100 | 24,100 | 1.2 |
 | Matrix product, n = 30 | 1,330 | 1,220 | 1.1 |
 
-Nothing was gained for the eigenvalues, the singular values, a Gaussian process, the Taylor
-method and the probabilistic programs. For a product of large matrices `math.fsum` itself
-takes nearly all of the time. Python cannot do better there with the same bits; ADR-0701 can.
+Next to nothing was gained for the singular values, a Gaussian process, the Taylor method and
+the probabilistic programs. For a product of large matrices `math.fsum` itself takes nearly
+all of the time. Python cannot do better there with the same bits; ADR-0701 can.
 
 The digest of every case is unchanged on Python 3.11, 3.12 and 3.13. A digest is one point, so
 `tools/same_results.py` compares two versions of the library on random arguments as well. A third

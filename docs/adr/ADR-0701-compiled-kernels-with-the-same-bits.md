@@ -49,9 +49,9 @@ judgement of any result.
    (ADR-0710) followed. Kernels with much work release the lock of the interpreter. Those that
    can take long look for signals several times per second, so Ctrl-C works as it does in Python.
 6. **The machine is tested when the module is loaded**: rounding to nearest, no fused
-   operations, no loss of small numbers, `fsum`, `hypot`, `sum`, and 18 functions of `math` at
-   39 points each. What differs is not used, and `kernel_report()` names it. This takes half a
-   millisecond.
+   operations, no loss of small numbers, `fsum`, `hypot`, `sum`, complex numbers, and 18
+   functions of `math` at 39 points each. What differs is not used, and `kernel_report()` names
+   it. This takes about a millisecond.
 7. **Three modes.** `on` is the default. `off` uses Python alone. `check` runs both and
    compares every bit; a difference raises `KernelMismatchError` with the place of the first
    one. The comparison belongs to the thread that makes it, the others go on comparing. The
@@ -91,21 +91,23 @@ is the library before ADR-0699.
 
 | Case | Before | Kernel | |
 |---|---:|---:|---:|
-| Inner product, n = 3 / 60 | 0.37 / 1.96 | 0.09 / 0.29 | 4.2 / 6.9 |
-| Matrix product, n = 6 / 30 / 60 | 19.1 / 1,329 / 9,678 | 0.89 / 28 / 148 | 22 / 47 / 65 |
-| Cholesky factor, n = 6 / 30 | 7.7 / 272 | 0.71 / 22.3 | 11 / 12 |
-| Linear system, n = 30 | 754 | 7.0 | 108 |
-| Eigenvalues and vectors, n = 30 | 28,051 | 396 | 71 |
-| Singular values and vectors, n = 30 | 35,661 | 1,592 | 22 |
-| QR factorization, n = 30 | 2,589 | 80 | 32 |
-| Recorded value of 178 operations | 679 | 19 | 36 |
-| Recorded Hessian | 920 | 42 | 22 |
-| Taylor method, order 20 | 7,993 | 732 | 11 |
-| Enclosure of a linear system | 3,886 | 536 | 7.3 |
-| Kalman filter, 100 steps | 28,390 | 5,715 | 5.0 |
+| Inner product, n = 3 / 60 | 0.37 / 1.96 | 0.09 / 0.26 | 4.2 / 7.5 |
+| Matrix product, n = 6 / 30 / 60 | 19.1 / 1,329 / 9,678 | 0.83 / 27 / 142 | 23 / 49 / 68 |
+| Cholesky factor, n = 6 / 30 | 7.7 / 272 | 0.54 / 17.7 | 14 / 15 |
+| Linear system, n = 30 | 754 | 6.9 | 109 |
+| Eigenvalues and vectors, n = 30 | 28,051 | 400 | 70 |
+| Singular values and vectors, n = 30 | 35,661 | 1,045 | 34 |
+| QR factorization, n = 30 | 2,589 | 79 | 33 |
+| Recorded value of 178 operations | 679 | 18 | 37 |
+| Recorded Hessian | 920 | 40 | 23 |
+| Taylor method, order 20 | 7,993 | 729 | 11 |
+| Enclosure of a linear system | 3,886 | 538 | 7.2 |
+| Kalman filter, 100 steps | 28,390 | 4,394 | 6.5 |
 
-- Every digest of the 101 benchmark cases is the same with and without kernels, on Python
+- Every digest of the 106 benchmark cases is the same with and without kernels, on Python
   3.11, 3.12 and 3.13.
+- Against the Python functions of this version the gains are smaller where these have become
+  faster: 2.6 for the recorded value (ADR-0700) and 4.4 for the filter (ADR-0710).
 - Small problems gain less than large ones: every call still costs about 80 ns, and every
   number has to be taken out of its Python object and put into a new one.
 - Work that is spread over many small Python functions does not gain. Reverse-mode
@@ -118,5 +120,6 @@ is the library before ADR-0699.
   the system. This is tested with samples and not proven. A Python that was built with its own
   mathematical library loses these kernels, not its results.
 - Tested with GCC 13 and Clang 18 on x86-64 Linux, and with Python 3.11 to 3.14 and the fourth
-  beta of 3.15. Other systems compile the same C11, but nobody has tried them yet. A Python without
-  the global lock switches the lock on when it loads the module.
+  beta of 3.15. The tests of the kernels also pass on Linux for ARM (aarch64) and for s390x, which
+  stores numbers with the highest byte first, both in an emulator. Nobody has tried macOS and
+  Windows yet. A Python without the global lock switches the lock on when it loads the module.

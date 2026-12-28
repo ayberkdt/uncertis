@@ -472,6 +472,12 @@ covariance has to pass.
   of points (ADR-0674 to ADR-0693), and repairs where an answer depended on units or on
   the origin of a covariate (ADR-0694 to ADR-0698); reports in
   [research/information-and-geometry](research/information-and-geometry/README.md).
+- [x] The computing core: the same digits in less Python, optional compiled kernels that return
+  every bit of the Python function or step aside, sums that do not depend on the order of the
+  data, long runs with a journal, a check of the arithmetic on which proofs rest, copies of what
+  the functions of a user return, solves with many right-hand sides, and both tails of the
+  normal law (ADR-0699 to ADR-0711); report in
+  [research/computing-core](research/computing-core/verification.md).
 - [ ] An independent review of the new areas, and promotion of the names that proved
   useful from experimental to provisional.
 - [ ] Contracts for the new public functions in the YKN registry.
@@ -500,6 +506,9 @@ are not commitments of the roadmap above.
   duration, rates that fall like a power of time, predictions that condition on values without
   noise; see section 5 of
   [research/information-and-geometry](research/information-and-geometry/README.md).
+- Computing core: compiled reverse mode for formulas that are not recorded, compiled stages of the
+  solvers for stiff equations, wheels with kernels; see the last section of
+  [research/computing-core](research/computing-core/verification.md).
 - Tensor mathematics: a proved probability from more than moments, ranks chosen for one
   quantity, reachable sets and transfer operators in train form; see
   [research/tensor-mathematics/RESEARCH_OPPORTUNITIES](research/tensor-mathematics/RESEARCH_OPPORTUNITIES.md).

@@ -1,0 +1,158 @@
+# How Do You Get the Same Digits in Less Time?
+
+A faster program is often a slightly different program: it adds in another order, and the last digits change. Then every result has to be looked at again. This library keeps the two apart. Everything on this page makes a computation faster, and nothing on it changes a digit:
+
+- give the library the whole work at once,
+- keep what does not change from one call to the next,
+- build the compiled kernels, and
+- check that the digits stay the same, on your machine and for your data.
+
+The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0710](../adr/ADR-0710-one-matrix-and-many-right-hand-sides.md), the measurements in
+[research/computing-core](../research/computing-core/README.md).
+
+## 1. Where does the time go?
+
+A processor multiplies two numbers in less than a nanosecond. Python needs 30 to 50 nanoseconds to find the two numbers and to store the result. So the arithmetic is almost free, and what counts is how often Python has to do something.
+
+Derivatives show it best. `gradient(f, x)` calls `f` with objects that carry a value and its derivatives, and every operation makes a new object. If the derivatives are needed at many points, the function can be recorded once. The recorded program is a list of operations on plain numbers. After thirty evaluations it becomes one function of its own, and with compiled kernels one loop:
+
+```python
+from uncertis.numerics import admath
+from uncertis.numerics.autodiff.graph import trace_program
+
+def drag(x):
+    speed, density = x
+    return 0.5 * density * speed**2 * (1.0 + 0.2 * admath.exp(-speed / 300.0))
+
+program = trace_program(drag, 2)
+points = [(200.0 + k, 1.2 - 0.001 * k) for k in range(100)]
+print(all(program.evaluate(p) == (drag(p),) for p in points))
+print(*(f"{v:.6f}" for v in program.jacobian().evaluate(points[0])))
+```
+
+```text
+True
+256.429348 22053.668476
+```
+
+One gradient of this function takes 13 microseconds with `gradient` and 0.6 with the recorded program, or 0.3 with the kernels. A Hessian takes 54, 0.9 and 0.3. The recording costs as much as eleven gradients. For the value alone it does not pay: Python calls `drag` itself in 0.2 microseconds.
+
+A function with an `if` that depends on the numbers cannot be recorded, because the list has only one branch.
+
+## 2. What can be kept?
+
+Many methods first look at a structure and then at the numbers. If the structure stays, the first part can be kept. The factor of a sparse matrix is an example: which places are filled depends only on the pattern.
+
+```python
+from uncertis.numerics.linalg.sparse import sparse_poisson_2d
+from uncertis.numerics.linalg.sparse_factorization import sparse_cholesky, symbolic_cholesky
+
+grid = sparse_poisson_2d(20)
+pattern = symbolic_cholesky(grid)
+for stiffness in (1.0, 2.5):
+    factor = sparse_cholesky(grid.scale(stiffness), symbolic=pattern)
+    print(factor.status, factor.nnz, f"{sum(factor.solve([1.0] * 400)):.6f}")
+```
+
+```text
+converged 5910 6784.837316
+converged 5910 2713.934926
+```
+
+One matrix may also meet many right-hand sides. `lu_solve_many` eliminates it once; every solution has the digits of a call of its own ([ADR-0710](../adr/ADR-0710-one-matrix-and-many-right-hand-sides.md)). For the inverse of this matrix it takes a tenth of the time:
+
+```python
+from uncertis.numerics.linalg import identity, lu_solve, lu_solve_many
+
+matrix = [[1.0 / (i + j + 1) + float(i == j) for j in range(30)] for i in range(30)]
+columns = lu_solve_many(matrix, identity(30))
+print(columns == tuple(lu_solve(matrix, side) for side in identity(30)))
+```
+
+```text
+True
+```
+
+`solve_lower_many` and `cholesky_solve_many` do the same for a triangle and for a factor of Cholesky.
+
+The same holds for transforms: `plan_fft(n)` keeps the roots of unity, and `convolve` remembers which lengths it has found best. Lists should be handed over as a whole: `ExactMoments.extend(values)` needs a quarter of the time of one `push` per value, and a sixtieth with the kernels of the next section.
+
+Your own functions may save memory too. A right-hand side can write into one list and return this list at every call. The library copies what it needs later ([ADR-0709](../adr/ADR-0709-results-of-users-are-copied.md)).
+
+## 3. What do the compiled kernels do?
+
+The inner loops can run in compiled code. The default installation has none; with a C compiler they are built on request:
+
+```bash
+UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayberkdt/uncertis.git"
+```
+
+Nothing has to be called differently. `kernel_report()` says whether they are used, and why not if they are not. Typical gains against the same function in Python:
+
+| Work | Gain |
+|---|---:|
+| Linear system with 30 unknowns | 105 |
+| Eigenvalues of a 30 by 30 matrix | 60 |
+| Product of two 30 by 30 matrices | 45 |
+| Fourier transform of 1,000 numbers | 37 |
+| Factor of a sparse matrix with 1,600 unknowns | 14 |
+| Fit of a Gaussian process to 30 points | 13 |
+| Kalman filter with 6 states | 4.4 |
+| Recorded program with 178 operations | 2.6 |
+
+Work that is spread over many small Python functions gains little.
+
+A kernel is not a second version of the method. It returns what the Python function returns, in every bit, or it steps aside and the Python function runs. How is that possible for a sum, which depends on the order of its terms? Most inner products of the library are formed with `math.fsum`: the exact sum, rounded once. That number does not depend on the order, so a kernel may add eight terms at a time, as long as it knows that the last digit is right [EQ-LINALG-EXACT-001].
+
+## 4. Do you have to believe that?
+
+No. In the mode `check` both versions run, and every bit is compared:
+
+```python
+from uncertis.core import use_kernels
+from uncertis.numerics.linalg.dense import lu_solve
+
+matrix = [[1.0 / (i + j + 1) for j in range(8)] for i in range(8)]
+with use_kernels("check"):
+    checked = lu_solve(matrix, [1.0] * 8)
+with use_kernels("off"):
+    in_python = lu_solve(matrix, [1.0] * 8)
+print(checked == in_python)
+```
+
+```text
+True
+```
+
+A difference would raise `KernelMismatchError`. The environment variable `UNCERTIS_KERNELS=check` does the same for a whole program. It takes a little longer than Python alone.
+
+`kernel_report().calls` counts for every function how many calls its kernel has answered and how many it has passed on. If a kernel passes on many calls, look at the types: it answers for plain `float` in lists and tuples. Whole numbers, fractions and numbers of NumPy go to Python, and so do infinite and missing numbers.
+
+## 5. What if the processor does not round as assumed?
+
+Bounds that the library calls proved rest on rules about rounding: to the nearest number, and without dropping very small ones. A library that was compiled for speed can switch that off for a whole thread when it is loaded, and nothing tells you. The functions of `numerics.verified` check it and refuse to return a proof then. You can ask as well:
+
+```python
+from uncertis.core import check_arithmetic
+
+report = check_arithmetic()
+print(report.sound, report.violations)
+```
+
+```text
+True ()
+```
+
+## What this does not do
+
+- The digits are the same on one type of machine. The functions `exp`, `log` and `sin` come from the C library of the system, and another one may return another last digit.
+- The kernels use one processor. Independent runs are spread over several with [`run_blocks`](engineering-infrastructure.md), whose result does not depend on their number.
+- For large dense matrices a tuned library is faster. `set_backend("numpy")` uses it, with other last digits.
+
+## Common pitfalls
+
+- **Whole numbers in a matrix.** One `1` instead of `1.0` sends the whole matrix to Python. The result is right, only slower. Convert the data once, with `float`, where it is read.
+- **A loop around a function for one vector.** Every call costs about 80 nanoseconds before it does anything, and every call reads the matrix again. Use the functions for matrices and for many right-hand sides.
+- **Times that were taken in the mode `check`.** Both versions run there. Measure in the mode `on`.
+- **An old module after an update.** In a checkout whose C files have changed the old module is not used. `kernel_report().reason` says so; build it again.
+- **Recording a function for its values.** On plain numbers the function itself is as fast. A recording pays for derivatives, for enclosures with intervals and for Taylor series, and only from some ten evaluations on.

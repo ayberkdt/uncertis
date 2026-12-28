@@ -59,11 +59,11 @@ with the kernels of ADR-0701.
 
 | Case | Python before | now | | Kernels before | now | |
 |---|---:|---:|---:|---:|---:|---:|
-| Inverse of 30 rows with `lu_solve` | 22,539 | 2,113 | 10.7 | 210 | 36 | 5.9 |
-| Inverse of 6 rows with `lu_solve` | 160 | 43 | 3.7 | 3.3 | 1.3 | 2.6 |
-| Triangular system of 4 rows, 500 points | 777 | 475 | 1.6 | 96 | 46 | 2.1 |
-| Cholesky factor of 30 rows, 30 vectors | 1,949 | 1,568 | 1.2 | 107 | 38 | 2.9 |
-| Cholesky factor of 6 rows, 6 vectors | 41 | 27 | 1.5 | 2.5 | 1.3 | 1.9 |
+| Inverse of 30 rows with `lu_solve` | 22,539 | 2,087 | 10.8 | 210 | 33 | 6.4 |
+| Inverse of 6 rows with `lu_solve` | 160 | 43 | 3.8 | 3.3 | 1.3 | 2.6 |
+| Triangular system of 4 rows, 500 points | 777 | 463 | 1.7 | 95 | 44 | 2.2 |
+| Cholesky factor of 30 rows, 30 vectors | 1,949 | 1,569 | 1.2 | 105 | 37 | 2.9 |
+| Cholesky factor of 6 rows, 6 vectors | 41 | 26 | 1.5 | 2.5 | 1.3 | 2.0 |
 
 - 89 calls in 66 modules use the new functions. Loops in which a right-hand side depends on the
   solution before it stay, and so does one that would need all vectors in memory at once
