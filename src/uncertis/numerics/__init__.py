@@ -110,7 +110,8 @@ Main entry points:
         Taylor series, near the rounding level, with dense output,
         derivatives in the initial state and crossings of a section
         (experimental; ADR-0619). ``integrate_ensemble`` runs it for many
-        trajectories at once with NumPy. ``trace_program`` records a function once
+        trajectories at once with NumPy, its method ``final_states`` in compiled
+        code (ADR-0714). ``trace_program`` records a function once
         for every arithmetic of the library; results with a *proved* error
         are in ``uncertis.numerics.verified``.
 

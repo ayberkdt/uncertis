@@ -51,7 +51,9 @@ build ends with an error.
 | `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
 | `checks.c` | Checks of numbers, vectors and matrices |
 | `powers.h`, `powers.c` | Squares and cubes that `pow` certainly returns, and all other powers |
-| `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
+| `programs.h`, `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
+| `recurrence.h` | The recurrences, for one solution and for several at the same time |
+| `flow.c` | Taylor integration: the loop over the steps, for one solution and for many |
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
 | `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
 | `transforms.c` | Discrete Fourier transforms of complex and real numbers |

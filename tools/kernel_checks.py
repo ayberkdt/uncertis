@@ -129,12 +129,13 @@ TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
 INTERRUPTS = ("test_kernel_interrupts",)
 POWERS = ("test_kernel_powers",)
+FLOWS = ("test_kernel_flow",)
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *(*INTERRUPTS, *POWERS),
+    *(*INTERRUPTS, *POWERS, *FLOWS),
 )
-SHORT_TESTS = (*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *TRANSFORMS, *SPARSE)
+SHORT_TESTS = (*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *TRANSFORMS, *SPARSE)
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
     "-Wno-unused-parameter",
@@ -266,6 +267,54 @@ ERRORS: tuple[PlantedError, ...] = (
         "if (cube && base < -DBL_MAX)",
         POWERS,
         "the cube of a negative number is positive",
+    ),
+    PlantedError(
+        "series_whose_sums_lose_the_errors",
+        "recurrence.h",
+        "CHOOSE(((rest) != 0.0) & ((rest) - (rest) == 0.0), (total) + (rest), (total))",
+        "((void)(rest), (total))",
+        FLOWS,
+        "from Python 3.12 on the built-in sum keeps the errors of its additions",
+    ),
+    PlantedError(
+        "series_in_which_time_stands_still",
+        "recurrence.h",
+        "zero + (k == 0 ? 1.0 : 0.0);",
+        "zero;",
+        FLOWS,
+        "the time has the coefficients t, 0, 0, ...",
+    ),
+    PlantedError(
+        "flow_without_what_the_last_step_lost",
+        "flow.c",
+        "lanes, 1, h) * h - lane->carry[j];",
+        "lanes, 1, h) * h - 0.0 * lane->carry[j];",
+        FLOWS,
+        "the sum over the steps is a plain sum",
+    ),
+    PlantedError(
+        "flow_with_another_step_before_the_last",
+        "flow.c",
+        "else if (length > 0.5 * left)\n        length = 0.5 * left;",
+        "else if (length > 0.6 * left)\n        length = 0.5 * left;",
+        FLOWS,
+        "what is left is not divided into two equal steps",
+    ),
+    PlantedError(
+        "flow_with_the_parameters_of_the_first_start",
+        "flow.c",
+        "(p->each_its_own ? lane->index * p->extra : 0)",
+        "(p->each_its_own ? 0 : 0)",
+        FLOWS,
+        "all solutions have the same parameters",
+    ),
+    PlantedError(
+        "flow_with_the_sizes_of_other_quantities",
+        "flow.c",
+        "p->states - n, lane->peaks + n);",
+        "p->states - n, lane->peaks);",
+        FLOWS,
+        "the tangents are measured with the largest values of the states",
     ),
     PlantedError(
         "elimination_with_the_last_of_equal_pivots",

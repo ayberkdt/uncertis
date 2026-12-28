@@ -11,6 +11,7 @@ import importlib
 import sys
 import unittest
 from collections.abc import Callable, Iterator
+from functools import partial
 from typing import Any
 
 import test_kernel_programs
@@ -20,6 +21,7 @@ from uncertis.core.kernels import use_kernels
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff import _straight, recurrences
 from uncertis.numerics.autodiff.graph import trace_program
+from uncertis.numerics.ode.taylor_series import TaylorFlow
 from uncertis.numerics.transforms import RealTransformPlan, plan_fft, plan_rfft
 from uncertis.numerics.verified import Interval, compiled_enclosure
 from uncertis.numerics.verified import compiled as boxes
@@ -133,6 +135,13 @@ def loops() -> Iterator[tuple[str, Call, Call]]:
             call = lambda run=run, a=pairs: run(a)  # noqa: E731
         make = lambda kind=kind, known=known: type(kind(**known)).__name__  # noqa: E731
         yield kind.__name__, make, call
+    flow = TaylorFlow(lambda t, x: [x[1], -admath.sin(x[0]) + 0.1 * t], 2)
+    series, more = flow._plain.compiled, (((),), 0.0, 1.5, 2, 0, 12, 1e-12, 100)
+    start, starts = [0.1, 0.2], [[0.1 * k, 0.2] for k in range(6)]
+    ready: Call = partial(list, "methods of Series, which was made above")
+    yield "flow", ready, lambda: series.flow(start, *more, False)
+    yield "flow/dense", ready, lambda: series.flow(start, *more, True)
+    yield "flows", ready, lambda: series.flows(starts, *more)
     for n, method in ((60, "mixed_radix"), (11, "bluestein"), (7, "direct")):
         for plan in (plan_fft(n, method=method), plan_rfft(n, method=method)):
             data = [0.1 * k for k in range(n)]

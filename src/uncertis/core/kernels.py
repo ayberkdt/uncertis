@@ -485,9 +485,10 @@ class KernelReport:
         excluded: Kernels and mathematical functions that differ on this machine from
             Python and are therefore not used.
         calls: For every function with a kernel, for recorded programs (``"program"``,
-            on intervals ``"boxes"``), for Taylor series (``"series"``) and for Fourier
-            transforms (``"transform"``): how many calls the kernel answered and how
-            many it passed on.
+            on intervals ``"boxes"``), for Taylor series (``"series"``), for solutions
+            of differential equations (``"flow"``) and for Fourier transforms
+            (``"transform"``): how many calls the kernel answered and how many it passed
+            on.
 
     References:
         [EQ-LINALG-EXACT-001].

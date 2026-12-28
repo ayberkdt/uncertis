@@ -14,8 +14,8 @@ a step are isolated in the Bernstein form of the polynomial, so two crossings
 within one step are not overlooked ([EQ-ODE-TAYLOR-002]).
 
 Main entry points:
-    ``TaylorFlow``: the recorded system with ``integrate``, ``crossing`` and
-        ``steps``.
+    ``TaylorFlow``: the recorded system with ``integrate``, ``final_states`` for many
+        initial states, ``crossing`` and ``steps``.
     ``TaylorSolution``: values at any time, final state and derivatives.
 
 Assumptions:
@@ -40,16 +40,22 @@ from __future__ import annotations
 import math
 from bisect import bisect_right
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import lru_cache, partial
 from operator import mul
-from typing import Any
+from typing import Any, Final, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core.kernels import confirm
 from uncertis.numerics.autodiff.graph import Program, trace_program
-from uncertis.numerics.autodiff.recurrences import SolutionSeries, TaylorRecurrence
+from uncertis.numerics.autodiff.recurrences import (
+    SolutionSeries,
+    SpareRecurrences,
+    TaylorRecurrence,
+)
 
 __all__ = [
     "SectionCrossing",
@@ -61,6 +67,11 @@ __all__ = [
 
 Matrix = tuple[tuple[float, ...], ...]
 Section = Callable[[Sequence[Any]], Any]
+#: Times of the steps, polynomials of the steps, and final values
+Solved = tuple[list[float], list[Matrix], tuple[float, ...]]
+_MOST_STEPS: Final = 1_000_000
+#: So few solutions are not divided among threads.
+_FEW_STARTS: Final = 16
 
 
 @lru_cache(maxsize=64)
@@ -433,7 +444,7 @@ class TaylorFlow:
             raise ValueError("the right-hand side needs one value per state")
         self._plain = SolutionSeries(self.program, states=range(1, n + 1), time=0)
         self._tangent: dict[int, SolutionSeries] = {}
-        self._sections: dict[int, tuple[Section, Program, TaylorRecurrence]] = {}
+        self._sections: dict[int, tuple[Section, Program, SpareRecurrences]] = {}
 
     @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
     def _with_tangents(self, width: int) -> SolutionSeries:
@@ -522,12 +533,35 @@ class TaylorFlow:
             [REF-JORBA-ZOU-2005, Section 3].
 
         """
+        series, values, others = self._checked(
+            initial, duration, start, parameters, tangents, parameter_tangents
+        )
+        return self._steps(series, values, others, start, duration, max_steps)
+
+    @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+    def _checked(
+        self,
+        initial: Sequence[float],
+        duration: float,
+        start: float,
+        parameters: Sequence[float],
+        tangents: Sequence[Sequence[float]] | None,
+        parameter_tangents: Sequence[Sequence[float]] | None,
+    ) -> tuple[SolutionSeries, list[float], list[float]]:
+        """Return the series, its first values, and its parameters with their tangents.
+
+        Raises:
+            ValueError: If a length is wrong or a number is not finite.
+
+        References:
+            [REF-JORBA-ZOU-2005]. No mathematical equation is evaluated.
+
+        """
         n, m = self.dimension, self.parameters
         if len(initial) != n or len(parameters) != m:
             raise ValueError("initial or parameters have the wrong length")
         values = [float(v) for v in initial]
-        constants = [float(v) for v in parameters]
-        tail: list[float] = []
+        others = [float(v) for v in parameters]
         series = self._plain
         if tangents is not None:
             width = len(tangents[0])
@@ -537,10 +571,31 @@ class TaylorFlow:
             rows = parameter_tangents or [[0.0] * width for _ in range(m)]
             if len(rows) != m or any(len(row) != width for row in rows):
                 raise ValueError("parameter_tangents need one row per parameter")
-            tail = [float(v) for row in rows for v in row]
+            others.extend(float(v) for row in rows for v in row)
             series = self._with_tangents(width)
-        if not all(map(math.isfinite, (*values, *constants, *tail, start, duration))):
+        if not all(map(math.isfinite, (*values, *others, start, duration))):
             raise ValueError("the initial data must be finite")
+        return series, values, others
+
+    @_equation("EQ-ODE-TAYLOR-001")
+    @_source("REF-JORBA-ZOU-2005", where="Section 3", relation="background")
+    def _steps(
+        self,
+        series: SolutionSeries,
+        values: list[float],
+        others: list[float],
+        start: float,
+        duration: float,
+        max_steps: int,
+    ) -> Iterator[TaylorStep]:
+        """Yield the steps from values that are checked.
+
+        References:
+            [EQ-ODE-TAYLOR-001], [REF-JORBA-ZOU-2005, Section 3].
+
+        """
+        n, m = self.dimension, self.parameters
+        constants, tail = others[:m], others[m:]
         carry = [0.0] * len(values)
         peaks = [abs(v) for v in values]
         elapsed, late = 0.0, 0.0
@@ -551,10 +606,9 @@ class TaylorFlow:
             if left <= 0.0:
                 return
             time = start + sign * (elapsed - late)
-            table = series.expand(
+            coefficients = series.expand(
                 [time, *values[:n], *constants, *values[n:], *tail], self.order
             )
-            coefficients = [list(c) for c in table]
             length = self._length(coefficients, peaks)
             if not length > 0.0 or not math.isfinite(length):
                 if length == math.inf:
@@ -661,41 +715,196 @@ class TaylorFlow:
 
         """
         n, m = self.dimension, self.parameters
+        start, duration = float(start), float(duration)
         vectors, extra, width = self._seeds(derivative, tangents)
-        times = [start]
-        pieces = []
-        last: TaylorStep | None = None
-        for step in self.steps(
-            initial,
-            duration,
-            start=start,
-            parameters=parameters,
-            tangents=vectors,
-            parameter_tangents=extra,
-        ):
-            if dense:
-                pieces.append(tuple(tuple(c) for c in step.coefficients[:n]))
-            times.append(step.time + step.length)
-            last = step
-        if last is None:
-            values = [float(v) for v in initial]
-            if vectors is not None:
-                values += [v for row in vectors for v in row]
-        else:
-            values = last.at(last.length)
-            times[-1] = start + duration
+        problem = self._checked(initial, duration, start, parameters, vectors, extra)
+        times, pieces, values = self._solve(*problem, start, duration, dense)
         first = _rows(values[n:], width) if vectors is not None else None
         both = first is not None and tangents is None and m > 0
         return TaylorSolution(
             times=tuple(times),
             coefficients=tuple(pieces),
-            final=tuple(values[:n]),
-            derivative=(
-                tuple(row[:n] for row in first) if both and first else first
-            ),
+            final=values[:n],
+            derivative=(tuple(row[:n] for row in first) if both and first else first),
             parameter_derivative=(
                 tuple(row[n:] for row in first) if both and first else None
             ),
+        )
+
+    @_equation("EQ-ODE-TAYLOR-001")
+    @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+    def _solve(
+        self,
+        series: SolutionSeries,
+        values: list[float],
+        others: list[float],
+        start: float,
+        duration: float,
+        dense: bool,
+    ) -> Solved:
+        """Return the times of the steps, their polynomials and the final values.
+
+        References:
+            [EQ-ODE-TAYLOR-001], [REF-JORBA-ZOU-2005].
+
+        """
+        problem = series, values, others, start, duration, dense
+        quick = series.compiled
+        if quick is not None:
+            found: Solved | None = quick.flow(
+                values,
+                (others,),
+                *(start, duration, self.dimension, self.parameters),
+                *(self.order, self.tolerance, _MOST_STEPS, dense),
+            )
+            if found is not None:
+                return confirm("flow", found, self._solve_in_python, *problem)
+        return self._solve_in_python(*problem)
+
+    @_equation("EQ-ODE-TAYLOR-001")
+    @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+    def _solve_in_python(
+        self,
+        series: SolutionSeries,
+        values: list[float],
+        others: list[float],
+        start: float,
+        duration: float,
+        dense: bool,
+    ) -> Solved:
+        """Return the same with the loop over the steps in Python.
+
+        References:
+            [EQ-ODE-TAYLOR-001], [REF-JORBA-ZOU-2005].
+
+        """
+        times, pieces, last = [start], [], None
+        for step in self._steps(series, values, others, start, duration, _MOST_STEPS):
+            if dense:
+                head = step.coefficients[: self.dimension]
+                pieces.append(tuple(tuple(c) for c in head))
+            times.append(step.time + step.length)
+            last = step
+        if last is None:
+            return times, pieces, tuple(values)
+        times[-1] = start + duration
+        return times, pieces, tuple(last.at(last.length))
+
+    @_equation("EQ-ODE-TAYLOR-001")
+    @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+    def final_states(
+        self,
+        starts: Sequence[Sequence[float]],
+        duration: float,
+        *,
+        start: float = 0.0,
+        parameters: Sequence[float] | Sequence[Sequence[float]] = (),
+        workers: int = 1,
+    ) -> Matrix:
+        """Return where many initial states are after a time span.
+
+        The results are those of :meth:`integrate`, bit by bit. With the compiled
+        kernels four solutions run side by side, and ``workers`` threads work at the
+        same time.
+
+        Args:
+            starts: The states at ``start``, one row for each solution.
+            duration: Length of the span; negative for backward time.
+            start: Initial time.
+            parameters: Values of the parameters for all solutions, or one row of values
+                for each.
+            workers: Number of threads. More than one helps only with the compiled
+                kernels.
+
+        Returns:
+            One row for each solution.
+
+        Raises:
+            ArithmeticError: If a solution ends within the span.
+            ValueError: If an argument has the wrong shape or is not finite.
+
+        Equation:
+            [EQ-ODE-TAYLOR-001].
+
+        References:
+            [EQ-ODE-TAYLOR-001], [REF-JORBA-ZOU-2005].
+
+        """
+        rows: list[Sequence[float]] = list(starts)
+        own = bool(parameters) and not isinstance(parameters[0], float | int)
+        given = list(parameters) if own else [parameters] * len(rows)
+        if len(given) != len(rows):
+            raise ValueError("parameters need one row for each start")
+        threads = integer_at_least(workers, "workers")
+        start, duration = float(start), float(duration)
+        checked = [
+            self._checked(row, duration, start, cast(Sequence[float], p), None, None)
+            for row, p in zip(rows, given, strict=True)
+        ]
+        values = [problem[1] for problem in checked]
+        others = [problem[2] for problem in checked]
+        if threads == 1 or len(rows) <= _FEW_STARTS or self._plain.compiled is None:
+            return self._ends(values, others if own else others[:1], start, duration)
+        size = max(_FEW_STARTS, -(-len(rows) // (4 * threads)))
+        parts = range(0, len(rows), size)
+        with ThreadPoolExecutor(max_workers=threads) as pool:
+            tasks = [
+                pool.submit(
+                    self._ends,
+                    values[k : k + size],
+                    others[k : k + size] if own else others[:1],
+                    start,
+                    duration,
+                )
+                for k in parts
+            ]
+            return tuple([row for task in tasks for row in task.result()])
+
+    @_equation("EQ-ODE-TAYLOR-001")
+    @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+    def _ends(
+        self,
+        values: list[list[float]],
+        others: list[list[float]],
+        start: float,
+        duration: float,
+    ) -> Matrix:
+        """Return the final states of some solutions.
+
+        Args:
+            values: The initial states.
+            others: The parameters of all solutions, or a row for each.
+            start: Initial time.
+            duration: Length of the span.
+
+        References:
+            [EQ-ODE-TAYLOR-001], [REF-JORBA-ZOU-2005].
+
+        """
+        found = None
+        if len(values) > 1 and self._plain.compiled is not None:
+            found = self._plain.compiled.flows(
+                values,
+                others,
+                *(start, duration, self.dimension, self.parameters),
+                *(self.order, self.tolerance, _MOST_STEPS),
+            )
+
+        def alone(k: int) -> tuple[float, ...]:
+            """Return the final state of one solution.
+
+            References:
+                [EQ-ODE-TAYLOR-001].
+
+            """
+            own = others[k] if len(others) > 1 else others[0]
+            return self._solve(self._plain, values[k], own, start, duration, False)[2]
+
+        if found is None:
+            return tuple([alone(k) for k in range(len(values))])
+        ends = tuple([alone(k) if v is None else v for k, v in enumerate(found)])
+        return confirm(
+            "flow", ends, lambda: tuple([alone(k) for k in range(len(values))])
         )
 
     @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
@@ -767,7 +976,7 @@ class TaylorFlow:
             raise ValueError("direction must be -1, 0 or 1")
         wanted = integer_at_least(crossings, "crossings")
         n = self.dimension
-        program, recurrence = self._section(section)
+        program, spare = self._section(section)
         vectors, extra, width = self._seeds(derivative, tangents)
         begin = True
         for step in self.steps(
@@ -778,7 +987,8 @@ class TaylorFlow:
             tangents=vectors,
             parameter_tangents=extra,
         ):
-            level = _along(recurrence, step.coefficients[:n], self.order)
+            with spare.borrowed() as recurrence:
+                level = _along(recurrence, step.coefficients[:n], self.order)
             end = abs(step.time + step.length - start) >= abs(horizon)
             for _ in range(8):
                 scaled = [c * step.length**k for k, c in enumerate(level)]
@@ -797,9 +1007,7 @@ class TaylorFlow:
                 state = values[:n]
                 time = step.time + s
                 slopes = self.rhs(time, state, parameters)
-                gradient = [
-                    float(v) for v in program.jacobian().evaluate(state)
-                ]
+                gradient = [float(v) for v in program.jacobian().evaluate(state)]
                 rate = math.fsum(a * b for a, b in zip(gradient, slopes, strict=True))
                 rising = 1 if rate * step.length > 0.0 else -1
                 if direction not in (0, rising):
@@ -827,7 +1035,7 @@ class TaylorFlow:
         raise ArithmeticError("the section was not crossed before the horizon")
 
     @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
-    def _section(self, section: Section) -> tuple[Program, TaylorRecurrence]:
+    def _section(self, section: Section) -> tuple[Program, SpareRecurrences]:
         """Return the recorded section function and its recurrence.
 
         References:
@@ -842,7 +1050,8 @@ class TaylorFlow:
                 raise ValueError("the section function needs one value")
             if len(self._sections) > 32:
                 self._sections.clear()
-            known = (section, program, TaylorRecurrence(program))
+            spare = SpareRecurrences(partial(TaylorRecurrence, program))
+            known = (section, program, spare)
             self._sections[key] = known
         return known[1], known[2]
 
@@ -874,6 +1083,4 @@ def _rows(values: Sequence[float], width: int) -> Matrix:
         [REF-JORBA-ZOU-2005]. No mathematical equation is evaluated.
 
     """
-    return tuple(
-        tuple(values[i : i + width]) for i in range(0, len(values), width)
-    )
+    return tuple(tuple(values[i : i + width]) for i in range(0, len(values), width))

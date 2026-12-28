@@ -6,7 +6,7 @@
  * its domain, an infinite result of a function. The caller then takes the Python path,
  * which finds the right value or the right error. Sums, differences and products need no
  * test, because infinities and missing numbers behave the same in C. */
-#include "kernels.h"
+#include "programs.h"
 #include "exact.h"
 #include "structmember.h"
 
@@ -25,12 +25,6 @@ static const struct {
 };
 #define FUNCTIONS ((int)(sizeof functions / sizeof functions[0]))
 
-enum operation {
-    ADD, SUBTRACT, MULTIPLY, DIVIDE, NEGATE, SQUARE, SIZE, SIGN, POWER, ANGLE, FUNCTION,
-    CALLED, COPY, /* values and orders */
-    CHANGE, LOGARITHM, EXPONENTIAL, ROOT, COMPOSED, /* orders above zero only */
-};
-
 static const struct {
     const char *name;
     enum operation code;
@@ -42,13 +36,6 @@ static const struct {
     {"copy", COPY},         {"change", CHANGE},    {"log", LOGARITHM},
     {"exp", EXPONENTIAL},   {"sqrt", ROOT},        {"composed", COMPOSED},
 };
-
-/* One operation: out = code(first, second), with a number or an index beside it. */
-typedef struct {
-    int code, out, first, second, third, fourth;
-    int fixed; /* bit 0: the first operand does not depend on time, bit 1: the second */
-    double number;
-} Step;
 
 static int is_finite(double value)
 {
@@ -71,7 +58,7 @@ static int call_python(PyObject *function, double argument, double *value)
 }
 
 /* The result of one operation on numbers; 0 if Python has to look at it. */
-static int perform(const Step *step, double a, double b, PyObject *called, double *value)
+int perform(const Step *step, double a, double b, PyObject *called, double *value)
 {
     switch (step->code) {
     case ADD: *value = a + b; return 1;
@@ -343,154 +330,28 @@ static PyType_Spec program_spec = {
 
 /* -- Series: Taylor coefficients of a solution ------------------------------------------- */
 
-/* sum(map(mul, u, reversed(v))) for n terms, where ``v`` points at the last one. The
- * built-in sum starts with the integer 0 and keeps the errors from Python 3.12 on. */
-static double sum_against(const double *u, const double *v, Py_ssize_t n)
-{
-    if (n < 1)
-        return 0.0;
-    double total = 0.0 + u[0] * v[0];
-#if PY_VERSION_HEX >= 0x030C0000
-    double rest = 0.0;
-    for (Py_ssize_t k = 1; k < n; k++) {
-        const double p = u[k] * v[-k];
-        double error;
-        TWO_SUM(total, p, error);
-        rest += error;
-    }
-    if (rest != 0.0 && is_finite(rest))
-        total += rest;
-#else
-    for (Py_ssize_t k = 1; k < n; k++)
-        total += u[k] * v[-k];
-#endif
-    return total;
-}
+#define Real double
+#define Truth int
+#define CHOOSE(t, a, b) ((t) ? (a) : (b))
+#define NAME(name) name##_alone
+#include "recurrence.h"
+#undef Real
+#undef Truth
+#undef CHOOSE
+#undef NAME
 
-typedef struct {
-    PyObject_HEAD
-    Py_ssize_t places, starts, steps, inputs, states;
-    double *numbers;
-    Step *start, *step;
-    int *input, *state, *slope;
-    char *moving; /* places with coefficients above order zero */
-    PyObject *called, *reference;
-} Series;
-
-/* The coefficient k >= 1 of one operation. s holds the coefficients of all places, with
- * ``wide`` numbers for each. A place of a change holds k u_k at k - 1. */
-static int extend(const Step *step, double *s, Py_ssize_t wide, Py_ssize_t k,
-                  const char *moving)
+int begin_series(const Series *self, double *s, Py_ssize_t stride)
 {
-    double *w = s + step->out * wide;
-    const double *u = s + step->first * wide, *v = s + step->second * wide;
-    const double *x = s + step->third * wide, *y = s + step->fourth * wide;
-    const double order = (double)k;
-    switch (step->code) {
-    case COPY: w[k] = u[k]; return 1;
-    case ADD:
-        w[k] = step->fixed == 1 ? v[k] : step->fixed == 2 ? u[k] : u[k] + v[k];
-        return 1;
-    case SUBTRACT:
-        w[k] = step->fixed == 1 ? -v[k] : step->fixed == 2 ? u[k] : u[k] - v[k];
-        return 1;
-    case MULTIPLY:
-        w[k] = step->fixed == 1   ? u[0] * v[k]
-               : step->fixed == 2 ? u[k] * v[0]
-                                  : sum_against(u, v + k, k + 1);
-        return 1;
-    case DIVIDE:
-        if (step->fixed == 2)
-            w[k] = u[k] / v[0];
-        else if (step->fixed == 1)
-            w[k] = -(sum_against(v + 1, w + k - 1, k) / v[0]);
-        else
-            w[k] = (u[k] - sum_against(v + 1, w + k - 1, k)) / v[0];
-        return v[0] != 0.0;
-    case NEGATE: w[k] = -u[k]; return 1;
-    case SQUARE:
-        if (k == 1)
-            w[1] = 2.0 * (u[0] * u[1]);
-        else {
-            const double middle = k % 2 ? 0.0 : u[k / 2] * u[k / 2];
-            w[k] = 2.0 * sum_against(u, u + k, (k + 1) / 2) + middle;
-        }
-        return 1;
-    case SIZE:
-        w[k] = (u[0] > 0.0 ? 1.0 : -1.0) * u[k];
-        return u[0] != 0.0 && u[0] == u[0];
-    case SIGN: w[k] = 0.0 * u[k]; return 1;
-    case CHANGE: w[k - 1] = order * u[k]; return 1;
-    case ROOT:
-        w[k] = (u[k] - sum_against(w + 1, w + k - 1, k - 1)) / (2.0 * w[0]);
-        return w[0] != 0.0;
-    case LOGARITHM: /* x: the change of the logarithm itself */
-        w[k] = (u[k] - sum_against(x, u + k - 1, k - 1) / order) / u[0];
-        return u[0] != 0.0;
-    case EXPONENTIAL: /* x: the change of the argument */
-        w[k] = sum_against(x, w + k - 1, k) / order;
-        return 1;
-    case POWER: /* x: the change of the argument, y: of the power itself */
-        w[k] = (step->number * sum_against(x, w + k - 1, k) -
-                sum_against(y, u + k - 1, k - 1)) /
-               (order * u[0]);
-        return u[0] != 0.0;
-    case COMPOSED: /* v: the slope, x: the change of the argument */
-        w[k] = step->fixed == 2 ? v[0] * u[k] : sum_against(x, v + k - 1, k) / order;
-        return 1;
-    case ANGLE: { /* (u, x) and (v, y): pairs of a change and a slope; fixed: missing */
-        double total = 0.0;
-        double part[2];
-        int parts = 0;
-        const double *changes[2] = {u, v}, *slopes[2] = {x, y};
-        const int places[2] = {step->third, step->fourth};
-        for (int j = 0; j < 2; j++) {
-            if (step->fixed & (1 << j))
-                continue;
-            if (moving[places[j]])
-                part[parts++] = sum_against(changes[j], slopes[j] + k - 1, k);
-            else {
-                /* The slope is a number with zeros behind it. */
-                double single = 0.0 + changes[j][0] * (k == 1 ? slopes[j][0] : 0.0);
-#if PY_VERSION_HEX >= 0x030C0000
-                double rest = 0.0;
-#endif
-                for (Py_ssize_t i = 1; i < k; i++) {
-                    const double p = changes[j][i] * (i == k - 1 ? slopes[j][0] : 0.0);
-#if PY_VERSION_HEX >= 0x030C0000
-                    double error;
-                    TWO_SUM(single, p, error);
-                    rest += error;
-#else
-                    single += p;
-#endif
-                }
-#if PY_VERSION_HEX >= 0x030C0000
-                if (rest != 0.0 && is_finite(rest))
-                    single += rest;
-#endif
-                part[parts++] = single;
-            }
-        }
-        const double ones[2] = {1.0, 1.0};
-        /* The outer sum of the parts, by the same rule. */
-        if (parts > 0)
-            total = sum_against(part, ones, 1);
-        if (parts > 1) {
-#if PY_VERSION_HEX >= 0x030C0000
-            double error;
-            TWO_SUM(total, part[1], error);
-            if (error != 0.0 && is_finite(error))
-                total += error;
-#else
-            total += part[1];
-#endif
-        }
-        w[k] = total / order;
-        return 1;
+    int fine = 1;
+    for (Py_ssize_t j = 0; fine && j < self->starts; j++) {
+        const Step *step = self->start + j;
+        fine = perform(step, s[step->first * stride], s[step->second * stride], self->called,
+                       s + step->out * stride);
+        /* The integer 0 has no sign, the double 0 has one. */
+        if (step->code == SIGN && s[step->out * stride] == 0.0)
+            fine = 0;
     }
-    default: return 0;
-    }
+    return fine;
 }
 
 /* expand(values, order): the coefficients 0 ... order of every state, or None */
@@ -511,8 +372,7 @@ static PyObject *expand(Series *self, PyObject *const *args, Py_ssize_t count)
     if (s == NULL)
         return NULL;
     PyObject *const *values = items_of(args[0]);
-    int fine = 1;
-    double first = 0.0;
+    int fine = 1, lost = 0;
     for (Py_ssize_t n = 0; n < self->places; n++)
         s[n * wide] = self->numbers[n];
     for (Py_ssize_t k = 0; fine && k < self->inputs; k++) {
@@ -520,28 +380,10 @@ static PyObject *expand(Series *self, PyObject *const *args, Py_ssize_t count)
         if (fine && self->input[k] >= 0)
             s[self->input[k] * wide] = PyFloat_AS_DOUBLE(values[k]);
     }
-    if (fine && self->states > 0)
-        first = s[self->state[0] * wide];
-    for (Py_ssize_t j = 0; fine && j < self->starts; j++) {
-        const Step *step = self->start + j;
-        fine = perform(step, s[step->first * wide], s[step->second * wide], self->called,
-                       s + step->out * wide);
-        /* The integer 0 has no sign, the double 0 has one. */
-        if (step->code == SIGN && s[step->out * wide] == 0.0)
-            fine = 0;
-    }
-    for (Py_ssize_t k = 0; fine && k < order; k++) {
-        if (k > 0)
-            for (Py_ssize_t j = 0; fine && j < self->steps; j++)
-                fine = extend(self->step + j, s, wide, k, self->moving);
-        for (Py_ssize_t j = 0; j < self->states; j++) {
-            const int slope = self->slope[j];
-            /* An operation on constants alone has no coefficient above zero. */
-            s[self->state[j] * wide + k + 1] =
-                k == 0 || self->moving[slope] ? s[slope * wide + k] / (double)(k + 1)
-                                              : 0.0 * first;
-        }
-    }
+    fine = fine && begin_series(self, s, wide);
+    if (fine)
+        grow_alone(self, s, order, &lost);
+    fine = fine && !lost;
     PyObject *result = fine ? PyList_New(self->states) : Py_NewRef(Py_None);
     for (Py_ssize_t j = 0; fine && result != NULL && j < self->states; j++) {
         PyObject *line = PyList_New(wide);
@@ -602,11 +444,12 @@ static void free_series(Series *self)
 static PyObject *new_series(PyTypeObject *type, PyObject *args, PyObject *names)
 {
     PyObject *numbers, *starts, *steps, *inputs, *states, *slopes, *moving, *called, *reference;
-    static char *known[] = {"numbers", "starts", "steps",  "inputs",    "states",
-                            "slopes",  "moving", "called", "reference", NULL};
-    if (!PyArg_ParseTupleAndKeywords(args, names, "OOOOOOOO!O", known, &numbers, &starts,
-                                     &steps, &inputs, &states, &slopes, &moving, &PyTuple_Type,
-                                     &called, &reference))
+    int clock;
+    static char *known[] = {"numbers", "starts", "steps", "inputs", "states",    "slopes",
+                            "clock",   "moving", "called", "reference", NULL};
+    if (!PyArg_ParseTupleAndKeywords(args, names, "OOOOOOiOO!O", known, &numbers, &starts,
+                                     &steps, &inputs, &states, &slopes, &clock, &moving,
+                                     &PyTuple_Type, &called, &reference))
         return NULL;
     Series *self = (Series *)type->tp_alloc(type, 0);
     if (self == NULL)
@@ -616,6 +459,7 @@ static PyObject *new_series(PyTypeObject *type, PyObject *args, PyObject *names)
     int *place = NULL;
     self->called = Py_NewRef(called);
     self->reference = Py_NewRef(reference);
+    self->clock = clock;
     self->numbers = read_numbers(numbers, &self->places);
     if (self->numbers != NULL)
         self->start = read_steps(starts, self->places, callables, &self->starts);
@@ -637,8 +481,9 @@ static PyObject *new_series(PyTypeObject *type, PyObject *args, PyObject *names)
             for (Py_ssize_t k = 0; k < moving_count; k++)
                 self->moving[place[k]] = 1;
         PyMem_Free(place);
-        if (self->moving != NULL && slope_count != self->states) {
-            PyErr_SetString(PyExc_ValueError, "every state needs one slope");
+        if (self->moving != NULL &&
+            (slope_count != self->states || clock < -1 || clock >= self->places)) {
+            PyErr_SetString(PyExc_ValueError, "every state needs one slope, and the time a place");
             PyMem_Free(self->moving);
             self->moving = NULL;
         }
@@ -651,6 +496,12 @@ static PyObject *new_series(PyTypeObject *type, PyObject *args, PyObject *names)
 static PyMethodDef series_methods[] = {
     {"expand", (PyCFunction)(void (*)(void))expand, METH_FASTCALL,
      "expand(values, order)\n--\n\nReturn the coefficients of the states, or None."},
+    {"flow", flow_of, METH_VARARGS,
+     "flow(values, others, start, duration, group, parameters, order, tolerance, most, "
+     "dense)\n--\n\nReturn times, coefficients and final values of a solution, or None."},
+    {"flows", flows_of, METH_VARARGS,
+     "flows(starts, others, start, duration, group, parameters, order, tolerance, most)\n--"
+     "\n\nReturn the final values from every start, None where Python has to integrate."},
     {NULL},
 };
 
@@ -660,7 +511,7 @@ static PyType_Slot series_slots[] = {
     {Py_tp_traverse, visit_series},
     {Py_tp_clear, clear_series},
     {Py_tp_methods, series_methods},
-    {Py_tp_doc, "Series(numbers, starts, steps, inputs, states, slopes, moving, called, "
+    {Py_tp_doc, "Series(numbers, starts, steps, inputs, states, slopes, clock, moving, called, "
                 "reference)\n--\n\n"
                 "Taylor coefficients of the solution of a differential equation."},
     {0, NULL},
@@ -702,7 +553,7 @@ static PyObject *sum_reversed(PyObject *module, PyObject *args)
     double *v = u == NULL ? NULL : read_numbers(y, &n);
     PyObject *result = NULL;
     if (v != NULL && m == n)
-        result = PyFloat_FromDouble(sum_against(u, v + n - 1, n));
+        result = PyFloat_FromDouble(n < 1 ? 0.0 : sum_against_alone(u, v + n - 1, n));
     else if (v != NULL)
         PyErr_SetString(PyExc_ValueError, "the vectors differ in length");
     PyMem_Free(u);
@@ -710,16 +561,20 @@ static PyObject *sum_reversed(PyObject *module, PyObject *args)
     return result;
 }
 
-/* program_calls(): how many calls of programs, series and transforms were answered and
- * passed on */
+/* program_calls(): how many calls of each kind of loop were answered and passed on */
 static PyObject *program_calls(PyObject *module, PyObject *unused)
 {
     (void)module;
     (void)unused;
-    return Py_BuildValue("{s(KK)s(KK)s(KK)s(KK)}", "program", answered[PROGRAM],
-                         passed_on[PROGRAM], "series", answered[SERIES], passed_on[SERIES],
-                         "boxes", answered[BOXES], passed_on[BOXES], "transform",
-                         answered[TRANSFORM], passed_on[TRANSFORM]);
+    static const char *const names[LOOPS] = {"program", "series", "flow", "boxes", "transform"};
+    PyObject *calls = PyDict_New();
+    for (int k = 0; calls != NULL && k < LOOPS; k++) {
+        PyObject *pair = Py_BuildValue("(KK)", answered[k], passed_on[k]);
+        if (pair == NULL || PyDict_SetItemString(calls, names[k], pair) < 0)
+            Py_CLEAR(calls);
+        Py_XDECREF(pair);
+    }
+    return calls;
 }
 
 static PyMethodDef program_functions[] = {
