@@ -2487,14 +2487,18 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
             "    at_edge = _tail_log_integrand(h, k, rho, root)\n"
             "    if at_edge >= top:\n"
             "        peak, top = h, at_edge\n"
+            "    # The integral is at most exp(top) times an interval shorter than "
+            "4e4.\n"
+            "    if top < _LOG_SMALLEST_DOUBLE - 11.0:\n"
+            "        return 0.0\n"
         ),
         new="",
         tests=("test_assurance_reliability_checks",),
         origin="defect 4 of ADR-0487",
         meaning=(
             "the ternary-search maximum is trusted when the true maximum lies at the "
-            "lower end, so the scaling exponential overflows for a correlation close "
-            "to -1"
+            "lower end, and a tail below the smallest double is not seen, so the "
+            "scaling exponential overflows for a correlation close to -1"
         ),
     ),
     Mutant(
@@ -8160,7 +8164,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="lambda x: ((x - mean) / std) ** order, 1.0)",
         new="lambda x: (x - mean) ** order / std**order, 1.0)",
         tests=(
-            "test_assurance_guard_distribution_moments.ShapeMomentsAtFarScalesTests.test_shape_moments_match_the_unit_scale_closed_forms",
+            "test_assurance_guard_distribution_moments.ShapeMomentsAtFarScalesTests.test_a_law_without_closed_forms",
         ),
         origin="ADR-0501",
         meaning=(
