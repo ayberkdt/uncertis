@@ -55,7 +55,7 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
     ),
     **{
         f"benchmarks/results/computing_core_{part}_py{version}.json": (
-            "performance record with digests (ADR-0699 to ADR-0716); no test uses it "
+            "performance record with digests (ADR-0699 to ADR-0724); no test uses it "
             "as an expected value"
         )
         for part, versions in {
@@ -71,6 +71,8 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
             "fourth_before_again_kernels": (313,),
             "fourth_after": (311, 312, 313),
             "fourth_after_kernels": (311, 312, 313),
+            "fifth_before": (311, 312, 313),
+            "fifth_before_kernels": (313,),
         }.items()
         for version in versions
     },

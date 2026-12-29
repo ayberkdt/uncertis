@@ -304,3 +304,129 @@ Unchanged, with the kernels, under the same profiler: at most 380 s instead of 4
 
 The rules of section 2 and the limits for every change in section 4 hold here as well. Cases
 that this part does not improve may become 5 % slower at most.
+
+## 9. Fifth part, written on 2026-12-29 after the fourth part and before its own code
+
+### What was measured
+
+The library exists to run a model many times. So this part starts with that: a model with six
+inputs and three results, a beam under load, run at a million random points by `propagate`. That
+takes 12.4 s and 1,452 MB. One point costs 11 microseconds:
+
+| Step | Time for one point |
+|---|---:|
+| Six random numbers | 0.9 µs |
+| Six quantiles, from random numbers to inputs | 4.2 µs |
+| Dictionaries, checks and counters around the model | 3.3 µs |
+| The model itself, in Python | 0.3 µs |
+| Means and intervals of three results | 2.4 µs |
+
+A second table asks what happens if a law has no closed quantile.
+
+| Quantile of | Time for one |
+|---|---:|
+| A normal, uniform, Weibull or Gumbel law | 0.1 to 0.4 µs |
+| A gamma or chi-square law | 90 to 150 µs |
+| A beta, PERT, Student or Fisher law | 150 to 190 µs |
+
+One gamma input makes the study of a million points 90 seconds longer. The same functions are behind
+most intervals and tests.
+
+Resampling is the third item. A bootstrap interval for the variance of 20,000 results takes 24
+seconds.
+
+Reading the code showed a gap that is not about speed. `evaluation_context(executor=...)` lets a model
+run on several processes. Only `evaluate_many` looks at it, and no sensitivity method and no
+reliability method uses `evaluate_many`. So a Sobol' analysis of an expensive simulator runs one point
+after the other, also if there are 32 processors.
+
+The times below are those of the code before this part on CPython 3.13, with the kernels
+(`benchmarks/results/computing_core_fifth_before_kernels_py313.json`; without them
+`computing_core_fifth_before_py313.json`).
+
+### J. Laws in compiled code
+
+Both tails, quantiles and draws of the laws keep their bits.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `laws/gamma_quantiles`, 50 quantiles | 4.5 ms | 30 times faster |
+| `laws/large_gamma_quantiles` | 7.6 ms | 30 |
+| `laws/beta_quantiles` | 7.9 ms | 20 |
+| `laws/student_quantiles` | 7.4 ms | 20 |
+| `laws/fisher_quantiles` | 8.8 ms | 20 |
+| `laws/truncated_quantiles` | 0.98 ms | 5 |
+| `laws/poisson_quantiles` | 1.5 ms | 5 |
+| `laws/probabilities` | 18.1 ms | 10 |
+| `laws/normal_draws`, 10,000 draws | 4.3 ms | 5 |
+
+### K. Many points at once
+
+Random numbers, designs, inputs, the model and the summaries are handled for all points together. A
+model that is written with the operators and with `admath` can be recorded
+([ADR-0715](../../adr/ADR-0715-recorded-functions.md)); then no Python runs between the points.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `studies/propagate`, 4,000 points | 39 ms | 6 times faster |
+| `studies/propagate_recorded`, the same with a record | 40 ms | 15 |
+| `studies/propagate_correlated` | 54 ms | 6 |
+| `studies/propagate_iterative_laws`, 100 points | 55 ms | 20 |
+| `studies/propagate_latin` | 45 ms | 6 |
+| `studies/propagate_sobol` | 46 ms | 6 |
+| `studies/sobol_indices`, 4,096 runs with a record | 36 ms | 10 |
+| `studies/importance_sampling`, 2,000 runs with a record | 24 ms | 8 |
+| `studies/subset_simulation` with a record | 10.4 ms | 6 |
+| `studies/design_point` with a record | 1.3 ms | 3 |
+| `studies/designs` | 8.2 ms | 4 |
+| A million points of the beam with a record, all of them kept | 12.4 s, 1,452 MB | 1.2 s, 800 MB |
+
+Every method that knows several points in advance hands them over together. Then an executor, a model
+for whole batches and a cache work in all of them.
+
+| Target | Limit |
+|---|---|
+| Results, counts and errors of every method | the same as one point after the other |
+| Sobol' indices of a model that waits 5 ms, with eight threads | at least 6 times faster |
+
+### L. Studies that do not fit into memory
+
+| Target | Limit |
+|---|---|
+| Mean, variance, probabilities and quantile bounds from 100 million points | at most 60 s on one thread, at most 100 MB |
+| Any division of the work into threads and processes, any order | the same bits |
+| Two threads on two cores | at least 1.7 times faster |
+
+### M. Resampling
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `studies/bootstrap_variance` | 74 ms | 20 times faster |
+| `studies/bootstrap_mean` | 7.4 ms | 2.5 |
+| `studies/permutations` | 15.7 ms | 6 |
+
+### N. Loops around functions that are not recorded
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `loops/plain_fall`, steps up to an event | 1.64 ms | 1.8 times faster |
+| `loops/recorded_fit`, least squares with a record | 0.87 ms | 3 |
+
+### O. Are the laws right?
+
+Until now the special functions were compared with references of 50 to 80 digits at some thousand
+points. Compiled functions allow millions. The reference is ball arithmetic: every value comes with a
+bound that is proved to hold the exact one.
+
+| Target | Limit |
+|---|---|
+| Points for each function, over the whole range of its arguments | at least 100,000 |
+| The largest error | written down for every function and region, and why it is there |
+| Errors above what the documentation of a function promises | corrected, or the promise is |
+
+### All examples
+
+Unchanged, with the kernels, under the same profiler: at most 285 s instead of 325 s.
+
+The rules of section 2 and the limits for every change in section 4 hold here as well. Cases
+that this part does not improve may become 5 % slower at most, also without kernels.
