@@ -201,10 +201,11 @@ class EllipsoidLotRisks:
             (``nan`` when not requested).
         series_error_bound: ``sum n_j b_j`` over the groups, with ``b_j`` the
             series bound of the single-item result and ``n_j`` its count; it
-            bounds the truncation error of the mixtures in both risks.
+            bounds the truncation error of the mixtures in both risks. Where a
+            contour integral took the place of a series ``b_j`` is an estimate.
         items: Number of items of the lot.
         nodes: Cubature nodes used, summed over the groups.
-        converged: Whether every mixture of every group met its stopping rule.
+        converged: Whether every probability of every group settled.
 
     References:
         [EQ-MEAS-CONF-110].

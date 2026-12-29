@@ -1,8 +1,9 @@
 # Multivariate Laws and Conjugate Updates
 
 This guide covers the vector- and matrix-valued laws in
-`uncertis.stats.multivariate` beyond the multivariate normal, and the two
-conjugate families built on them:
+`uncertis.stats.multivariate` beyond the multivariate normal, the two
+conjugate families built on them, and the law of a quadratic function of a
+normal vector:
 
 - `Dirichlet` on the probability simplex;
 - `Multinomial` and `DirichletMultinomial` for category counts;
@@ -10,10 +11,11 @@ conjugate families built on them:
 - `Wishart` and `InverseWishart` on positive-definite matrices;
 - `dirichlet_posterior` (categorical or multinomial data) and
   `normal_inverse_wishart_posterior` (multivariate normal data with unknown
-  mean and covariance).
+  mean and covariance);
+- `NormalQuadraticForm`, the law of `X' A X + b' X + c`.
 
 Every number below was printed by the library with the inputs shown. The
-design decisions are recorded in ADR-0067.
+design decisions are recorded in ADR-0067, and in ADR-0726 for the last one.
 
 ## 1. The Dirichlet law
 
@@ -163,6 +165,48 @@ it equals the sum of the sequential one-step predictive log-densities.
 holds hyperparameters for a sampler and allows an improper default;
 `stats.multivariate.NormalInverseWishart` is a proper law with a density and a
 closed-form update.
+
+## 7. Quadratic functions of a normal vector
+
+`NormalQuadraticForm.from_normal(A, m, S, linear=b, constant=c)` is the law of
+`Q = X' A X + b' X + c` for `X ~ N(m, S)` [EQ-MVN-QUAD-001]. A second-order
+expansion of a model has this law. `uncertis.uq.gaussian_quadratic_moments`
+gives its moments; the class also gives its probabilities and quantiles.
+
+With `A = [[0.4, 0.1], [0.1, -0.3]]`, `b = (1, 0.5)`, `c = 3`, `m = (1, 2)` and
+`S = [[0.04, 0.01], [0.01, 0.09]]`:
+
+| Quantity | Value |
+| --- | --- |
+| mean, standard deviation, skewness | 4.591, 0.44281, 0.15187 |
+| 95 % interval | 3.7543 to 5.4920 |
+| `P(Q > 6.5)` | 5.1042e-5 |
+
+A normal law with the same mean and standard deviation would put 8.1e-6 above
+6.5, a sixth of the exact number.
+
+The constructor takes weights, degrees of freedom and noncentralities directly:
+`NormalQuadraticForm([w1, w2], [n1, n2], [d1, d2], normal_scale=s)` is
+`w1 chi2_n1(d1) + w2 chi2_n2(d2) + s Z`. The weights may have both signs. Some laws
+with names of their own are special cases:
+
+```python
+from uncertis.stats.multivariate import NormalQuadraticForm
+
+# A sum of squares of errors with three standard deviations
+law = NormalQuadraticForm([0.5**2, 0.8**2, 1.5**2])
+law.cdf(2.0**2)               # 0.740490: within a distance of 2
+law.quantile(0.95) ** 0.5     # 3.117224: the radius that holds 95 %
+law.sf(100.0)                 # 3.300e-11
+
+# The noncentral chi-square law
+NormalQuadraticForm([1.0], [3], [101.3]).quantile(0.95)       # 139.2737
+```
+
+The probabilities come from one contour integral [EQ-MVN-QUAD-002]. Far out they keep
+their digits, and `log_cdf` and `log_sf` exist where the probability is below the range
+of floats. How this works and how accurate it is:
+[quadratic-forms.md](../research/computing-core/quadratic-forms.md).
 
 ## Common pitfalls
 

@@ -2,8 +2,9 @@
 
 How far are the probabilities, quantiles, densities and moments of the library from the exact numbers? This page
 has the answer for 100,000 points of each function, and says which part of it is promised. The decisions behind
-it are [ADR-0724](../../adr/ADR-0724-errors-of-the-special-functions.md) and, for moments and entropies,
-[ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md).
+it are [ADR-0724](../../adr/ADR-0724-errors-of-the-special-functions.md), for moments and entropies
+[ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md), and for noncentral laws
+[ADR-0726](../../adr/ADR-0726-quadratic-forms-from-one-integral.md).
 
 ## How it was measured
 
@@ -27,6 +28,10 @@ Two numbers are kept for every point.
 
 An entropy, a skewness and an excess kurtosis can be zero for no particular reason. Their errors are divided by
 one where the number itself is smaller.
+
+The noncentral laws are formed as `exp` of an exponent in doubles. One unit of an exponent of 400 is 400 units of
+the probability. So `c` is the larger one of the condition number and `|log P|` for them, and the condition
+number of a quantile is multiplied by `1 + |log p|`.
 
 The arguments cover the whole range on purpose: common shapes and points near the middle of a law, shapes from
 `1e-275` to `1e12`, points up to 37 standard deviations from the middle and at any distance from an end. A point
@@ -89,6 +94,12 @@ compares the errors with the limits.
 | `TruncatedNormal.kurtosis` | 100,000 | 55 | 54.3 | 7.3 |
 | `TruncatedNormal.entropy` | 100,000 | 14 | 11.4 | 1.2 |
 | `Triangular.cdf` | 100,000 | 3 | 1.6 | 0.4 |
+| noncentral chi-square tail | 92,867 | 4,378 | 11.9 | 78.4 |
+| noncentral chi-square density | 88,992 | 4,202 | 31.7 | 76.8 |
+| noncentral chi-square quantile | 99,820 | 1,930 | 7.7 | 10.5 |
+| `noncentral_f_sf` | 90,582 | 3,307 | 12.8 | 22.0 |
+| tail of a sum of exponentials | 94,091 | 3,866 | 7.2 | 28.0 |
+| tail of exponential plus normal | 86,524 | 3,794 | 7.7 | 66.6 |
 <!-- table: end -->
 
 A second run with other random numbers gave the same picture. The largest error per `1 + c` of the incomplete
@@ -204,6 +215,9 @@ them fails. No bound is proved. The words "at most" in the documentation of a fu
 | `TruncatedNormal.kurtosis` | none | 120 |
 | `Weibull.kurtosis`, `GeneralizedExtremeValue.kurtosis`, `TruncatedNormal.mean` | none | 200 |
 | `Triangular.cdf` | none | 10 |
+| noncentral chi-square tail, `noncentral_f_sf`, tail of a sum of exponentials, tail of exponential plus normal | none | 25 |
+| noncentral chi-square quantile | none | 40 |
+| noncentral chi-square density | none | 80 |
 
-Not covered: the noncentral laws, the multivariate laws, the studentized range, and functions of other packages
-that have their own series.
+Not covered: the noncentral `t` law, multivariate laws other than balls, the studentized range, and functions of
+other packages that have their own series.

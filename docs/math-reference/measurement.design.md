@@ -3454,12 +3454,14 @@ Loss of acting `c_go (theta_0 - theta)^+`, loss of stopping `c_stop (theta - the
 
 ### EQ-MEAS-PLAN-001 — One-way ANOVA power from the noncentral F distribution
 
-`lambda = n sum_i (mu_i - mu_bar)^2 / sigma^2`; power `= P(F'(k - 1, k (n - 1), lambda) > F_(1-alpha)(k - 1, k (n - 1)))`; `P(F' > x) = sum_j Pois(j; lambda / 2) (1 - I_y(df1 / 2 + j, df2 / 2))`, `y = df1 x / (df1 x + df2)`.
+`lambda = n sum_i (mu_i - mu_bar)^2 / sigma^2`; power `= P(F'(k - 1, k (n - 1), lambda) > F_(1-alpha)(k - 1, k (n - 1)))`; `P(F' > x) = P(chi2_(df1)(lambda) - (df1 x / df2) chi2_(df2) > 0)`.
 
 - Domain: `k >= 2` groups of `n >= 2`, normal errors with common `sigma`.
 - Meaning: the exact power of the F test for the stated means; equal means give `alpha`.
 - Code: `measurement.design.power.sample_size.anova_power`, `measurement.design.power.sample_size.noncentral_f_sf`.
-- Source: derived here from the Poisson mixture representation of the noncentral F law.
+- Source: the definition of the noncentral F law; the difference of two chi-square variables is a quadratic form, evaluated by [EQ-MVN-QUAD-002]. The Poisson mixture `sum_j Pois(j; lambda / 2) I_(1-y)(df2 / 2, df1 / 2 + j)`, `y = df1 x / (df1 x + df2)`, is the reference of the tests, in ball arithmetic.
+- Builds on:
+  - [EQ-MVN-QUAD-002](stats.distributions.md#eq-mvn-quad-002--tail-of-a-quadratic-form-as-an-integral-through-the-saddle-point) Tail of a quadratic form as an integral through the saddle point (register Source)
 - Used by:
   - [EQ-MEAS-PLAN-014](measurement.design.md#eq-meas-plan-014--expected-power-and-information-under-dropout) Expected power and information under dropout (register Meaning, Source)
 - Registry: [EQ-MEAS-PLAN-001](../equation-registry.md#eq-meas-plan-001--one-way-anova-power-from-the-noncentral-f-distribution)

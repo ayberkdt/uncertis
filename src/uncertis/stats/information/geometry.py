@@ -266,7 +266,47 @@ def beta_fisher_information(alpha: float, beta: float) -> Matrix:
     a = _positive(alpha, name="alpha")
     b = _positive(beta, name="beta")
     both = trigamma(a + b)
-    return ((trigamma(a) - both, -both), (-both, trigamma(b) - both))
+    return ((_trigamma_fall(a, b), -both), (-both, _trigamma_fall(b, a)))
+
+
+@_equation("EQ-IG-FISHER-002")
+@_source("REF-NIST-DLMF-GAMMA", where="Sections 5.5 and 5.11", relation="background")
+def _trigamma_fall(x: float, step: float) -> float:
+    """Return ``psi'(x) - psi'(x + step)`` as a sum of positive terms.
+
+    ``psi'(x)`` is ``sum_(j<n) 1/(x + j)^2 + psi'(x + n)``, and from ``x + n = 12`` on
+    its asymptotic series is accurate. The differences of the terms have closed forms,
+    so nothing cancels when the step is small.
+
+    Args:
+        x: Positive argument.
+        step: Positive step.
+
+    References:
+        [REF-NIST-DLMF-GAMMA, Sections 5.5 and 5.11].
+
+    """
+    terms = []
+    while x < 12.0:
+        y = x + step
+        terms.append(step / (x * y) * ((x + y) / (x * y)))
+        x += 1.0
+    y = x + step
+    # 1/x + 1/(2 x^2) + sum B_(2k)/x^(2k + 1)
+    terms.append(step / (x * y) * (1.0 + 0.5 * (x + y) / (x * y)))
+    growth = math.log1p(step / x)
+    power = 1.0 / (x * x * x)
+    for k, number in enumerate(_BERNOULLI):
+        terms.append(number * power * -math.expm1(-(2 * k + 3) * growth))
+        power /= x * x
+    return math.fsum(terms)
+
+
+#: B_2, B_4, ..., B_20
+_BERNOULLI = (
+    *(1.0 / 6.0, -1.0 / 30.0, 1.0 / 42.0, -1.0 / 30.0, 5.0 / 66.0),
+    *(-691.0 / 2730.0, 7.0 / 6.0, -3617.0 / 510.0, 43867.0 / 798.0, -174611.0 / 330.0),
+)
 
 
 @_equation("EQ-IG-FISHER-002")
@@ -920,7 +960,13 @@ def fisher_rao_binomial(n: int, p0: float, p1: float) -> float:
         raise ValueError("n must be a positive integer")
     a = require_probability(p0, name="p0")
     b = require_probability(p1, name="p1")
-    return 2.0 * math.sqrt(n) * abs(math.asin(math.sqrt(a)) - math.asin(math.sqrt(b)))
+    if a == b:
+        return 0.0
+    # The sine and the cosine of the difference of the two angles, without a difference
+    # of nearly equal numbers
+    sine = abs(a - b) / (math.sqrt(a * (1.0 - b)) + math.sqrt(b * (1.0 - a)))
+    cosine = math.sqrt((1.0 - a) * (1.0 - b)) + math.sqrt(a * b)
+    return 2.0 * math.sqrt(n) * math.atan2(sine, cosine)
 
 
 @_equation("EQ-IG-FR-003")
@@ -955,7 +1001,7 @@ def fisher_rao_poisson(lam0: float, lam1: float) -> float:
     b = require_finite_real(lam1, name="lam1")
     if a < 0.0 or b < 0.0:
         raise ValueError("Poisson means must be non-negative")
-    return 2.0 * abs(math.sqrt(a) - math.sqrt(b))
+    return 2.0 * abs(a - b) / (math.sqrt(a) + math.sqrt(b)) if a != b else 0.0
 
 
 @_equation("EQ-IG-FR-003")
@@ -988,6 +1034,9 @@ def fisher_rao_exponential(rate0: float, rate1: float) -> float:
     """
     a = _positive(rate0, name="rate0")
     b = _positive(rate1, name="rate1")
+    change = (a - b) / b
+    if -0.5 < change < 1.0:
+        return abs(math.log1p(change))
     return abs(math.log(a) - math.log(b))
 
 

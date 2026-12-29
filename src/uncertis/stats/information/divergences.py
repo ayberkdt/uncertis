@@ -27,8 +27,14 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._dense import log_det_from_lower as _log_det_from_lower
-from uncertis.numerics.linalg import as_vector, cholesky, cholesky_solve, solve_lower
+from uncertis.numerics.linalg import (
+    as_vector,
+    cholesky,
+    cholesky_solve,
+    solve_lower,
+    symmetric_eigen,
+)
+from uncertis.stats.distributions._special import log1pmx
 from uncertis.stats.information._units import InformationUnit, unit_factor
 from uncertis.stats.information.differential import _spd, kl_multivariate_normal
 from uncertis.stats.information.discrete import _pmf, kl_divergence
@@ -185,8 +191,11 @@ def hellinger_distance(p: Iterable[object], q: Iterable[object]) -> float:
 
     """
     first, second = _pair(p, q)
+    # sqrt(a) - sqrt(b) = (a - b)/(sqrt(a) + sqrt(b)) keeps the digits of close laws.
     squared = 0.5 * math.fsum(
-        (math.sqrt(a) - math.sqrt(b)) ** 2 for a, b in zip(first, second, strict=True)
+        (a - b) * ((a - b) / (a + b + 2.0 * math.sqrt(a * b)))
+        for a, b in zip(first, second, strict=True)
+        if a != b
     )
     return math.sqrt(min(1.0, squared))
 
@@ -284,6 +293,87 @@ def _log_power_sum(
     return top + math.log(math.fsum(math.exp(t - top) for t in terms))
 
 
+@_equation("EQ-DIV-ALPHA-002")
+def _alpha_term(alpha: float, y: float) -> float:
+    """Return ``[exp(alpha y) - alpha exp(y) + alpha - 1] / (alpha (alpha - 1))``.
+
+    It is not negative, and its limits at the orders zero and one are finite. With
+    ``alpha`` near one it is written with ``expm1((alpha - 1) y)``, near zero with
+    ``expm1(alpha y)``, and for small ``y`` as the series
+    ``sum_(k>=2) (1 + alpha + ... + alpha^(k-2)) y^k/k!``.
+
+    Args:
+        alpha: Finite order.
+        y: Logarithm of a ratio of masses.
+
+    Raises:
+        OverflowError: If an exponential exceeds the range of floats.
+
+    References:
+        [EQ-DIV-ALPHA-002]. No outside source is needed.
+
+    """
+    if max(1.0, abs(alpha)) * abs(y) < 0.5:
+        total, power, share = 0.0, 0.5 * y * y, 1.0
+        for k in range(3, 24):
+            total += share * power
+            power *= y / k
+            share = 1.0 + alpha * share
+            if abs(share * power) <= 1e-18 * total:
+                break
+        return total + share * power
+    if alpha >= 0.5:
+        rest = alpha - 1.0
+        slope = math.expm1(rest * y) / rest if rest else y
+        return (math.exp(y) * slope - math.expm1(y)) / alpha
+    slope = math.expm1(alpha * y) / alpha if alpha else y
+    return (slope - math.expm1(y)) / (alpha - 1.0)
+
+
+@_equation("EQ-DIV-ALPHA-002")
+def _alpha_sum(
+    first: tuple[float, ...], second: tuple[float, ...], alpha: float
+) -> float:
+    """Return the alpha-divergence as a sum of terms that are not negative.
+
+    ``sum_i q_i h(alpha, log(p_i/q_i))`` with ``h`` of :func:`_alpha_term` equals the
+    closed form because both laws have the mass one. Nothing cancels, neither for
+    orders near zero and one nor for laws that are close to each other.
+
+    Args:
+        first: PMF ``p``.
+        second: PMF ``q``.
+        alpha: Finite order.
+
+    Returns:
+        The divergence, possibly ``inf``.
+
+    Raises:
+        OverflowError: If a term exceeds the range of floats.
+
+    References:
+        [EQ-DIV-ALPHA-002]. No outside source is needed.
+
+    """
+    terms = []
+    for a, b in zip(first, second, strict=True):
+        if a == b:
+            continue
+        if a == 0.0:
+            if alpha <= 0.0:
+                return math.inf
+            terms.append(b / alpha)
+        elif b == 0.0:
+            if alpha >= 1.0:
+                return math.inf
+            terms.append(a / (1.0 - alpha))
+        else:
+            ratio = (a - b) / b
+            y = math.log1p(ratio) if -0.5 < ratio < 1.0 else math.log(a) - math.log(b)
+            terms.append(b * _alpha_term(alpha, y))
+    return math.fsum(terms)
+
+
 @_equation("EQ-DIV-RENYI-001")
 @_source(
     "REF-VAN-ERVEN-HARREMOES-2014",
@@ -349,6 +439,11 @@ def renyi_divergence(
     log_affinity = _log_power_sum(first, second, order)
     if math.isinf(log_affinity):
         return math.inf
+    if abs(log_affinity) < 0.5:
+        # log(1 + r) with r = alpha (alpha - 1) D_A, which does not cancel.
+        rest = order - 1.0
+        affinity = order * rest * _alpha_sum(first, second, order)
+        return max(0.0, math.log1p(affinity) / rest) * factor
     return max(0.0, log_affinity / (order - 1.0)) * factor
 
 
@@ -399,6 +494,8 @@ def alpha_divergence(p: Iterable[object], q: Iterable[object], alpha: float) -> 
     log_affinity = _log_power_sum(first, second, order)
     if log_affinity == math.inf or log_affinity > _LOG_MAX:
         return math.inf
+    if abs(log_affinity) < 0.5:
+        return _alpha_sum(first, second, order)
     return max(0.0, math.expm1(log_affinity) / (order * (order - 1.0)))
 
 
@@ -442,22 +539,25 @@ def _gaussian_inputs(
 
 
 @_equation("EQ-DIV-GAUSS-001")
+@_equation("EQ-DIV-GAUSS-003")
 @_source("REF-GIL-ALAJAJI-LINDER-2013", where=None, relation="background")
 @_source("REF-KAILATH-1967", where=None, relation="background")
-def _gaussian_log_affinity(
+def _gaussian_excess(
     m0: tuple[float, ...],
     s0: tuple[tuple[float, ...], ...],
     m1: tuple[float, ...],
     s1: tuple[tuple[float, ...], ...],
     alpha: float,
 ) -> float:
-    """Return ``log int N0^alpha N1^(1 - alpha)`` or ``+inf`` if it diverges.
+    """Return ``-log int N0^alpha N1^(1 - alpha) / (alpha (1 - alpha))``.
 
-    With ``S_alpha = alpha S1 + (1 - alpha) S0`` and ``d = m0 - m1``:
-    ``log A = -alpha (1 - alpha) d' S_alpha^-1 d / 2 - (log det S_alpha
-    - (1 - alpha) log det S0 - alpha log det S1) / 2``. The integral is
-    finite iff ``S_alpha`` is positive definite, which always holds for
-    ``alpha`` in ``[0, 1]``.
+    With ``S_alpha = alpha S1 + (1 - alpha) S0``, ``d = m0 - m1`` and the eigenvalues
+    ``e_i`` of ``S0^-1 (S1 - S0)`` it is
+    ``[d' S_alpha^-1 d + sum_i g(alpha, e_i)] / 2``. The terms are not negative and have
+    limits at the orders zero and one, where the result is the divergence of Kullback
+    and Leibler, so orders near them and laws that are close to each other keep their
+    digits. The integral is finite iff ``S_alpha`` is positive definite, which always
+    holds for ``alpha`` in ``[0, 1]``.
 
     Args:
         m0: First mean.
@@ -467,33 +567,64 @@ def _gaussian_log_affinity(
         alpha: Finite order.
 
     Returns:
-        The log-affinity.
+        The number, ``inf`` if the integral diverges and ``alpha`` is not in
+        ``[0, 1]``.
 
     Equation:
-        [EQ-DIV-GAUSS-001].
+        [EQ-DIV-GAUSS-001], [EQ-DIV-GAUSS-003].
 
     References:
         [REF-GIL-ALAJAJI-LINDER-2013], [REF-KAILATH-1967].
 
     """
     size = len(m0)
-    mixed = tuple(
-        tuple(alpha * s1[i][j] + (1.0 - alpha) * s0[i][j] for j in range(size))
-        for i in range(size)
+    lower = cholesky(s0)
+    change = [
+        tuple(b - a for a, b in zip(*rows, strict=True))
+        for rows in zip(s0, s1, strict=True)
+    ]
+    # L^-1 (S1 - S0) L^-T, one triangular system for the rows and one for the columns
+    half = [solve_lower(lower, row) for row in change]
+    inner = [solve_lower(lower, column) for column in zip(*half, strict=True)]
+    values, vectors = symmetric_eigen(
+        tuple(
+            tuple(0.5 * (inner[i][j] + inner[j][i]) for j in range(size))
+            for i in range(size)
+        )
     )
-    try:
-        lower = cholesky(mixed)
-    except ValueError:
-        return math.inf
-    difference = tuple(a - b for a, b in zip(m0, m1, strict=True))
-    whitened = solve_lower(lower, difference)
-    mahalanobis = math.fsum(value * value for value in whitened)
-    log_det = (
-        _log_det_from_lower(lower)
-        - (1.0 - alpha) * _log_det_from_lower(cholesky(s0))
-        - alpha * _log_det_from_lower(cholesky(s1))
-    )
-    return -0.5 * alpha * (1.0 - alpha) * mahalanobis - 0.5 * log_det
+    shift = solve_lower(lower, tuple(a - b for a, b in zip(m0, m1, strict=True)))
+    terms = []
+    for k, e in enumerate(values):
+        if not 1.0 + alpha * e > 0.0:
+            return math.inf
+        along = math.fsum(vectors[i][k] * shift[i] for i in range(size))
+        terms += [along * along / (1.0 + alpha * e), _volume_term(alpha, e)]
+    return max(0.0, 0.5 * math.fsum(terms))
+
+
+@_equation("EQ-DIV-GAUSS-003")
+def _volume_term(alpha: float, e: float) -> float:
+    """Return ``[log(1 + alpha e) - alpha log(1 + e)] / (alpha (1 - alpha))``.
+
+    Args:
+        alpha: Finite order with ``1 + alpha e > 0``.
+        e: Relative change of a variance, above minus one.
+
+    Returns:
+        The number, which is not negative. For small ``e`` it is ``e^2/2``.
+
+    References:
+        [EQ-DIV-GAUSS-003]. No outside source is needed.
+
+    """
+    whole = log1pmx(e)
+    if alpha >= 0.5:
+        rest = 1.0 - alpha
+        inside = -rest * e / (1.0 + e)
+        slope = log1pmx(inside) / rest if rest else 0.0
+        return (slope + whole + e * e / (1.0 + e)) / alpha
+    slope = log1pmx(alpha * e) / alpha if alpha else 0.0
+    return (slope - whole) / (1.0 - alpha)
 
 
 @_equation("EQ-DIV-GAUSS-001")
@@ -555,10 +686,7 @@ def renyi_divergence_gaussian(
     m0, s0, m1, s1 = _gaussian_inputs(mean0, covariance0, mean1, covariance1)
     if order == 1.0:
         return kl_multivariate_normal(m0, s0, m1, s1, unit=unit)
-    log_affinity = _gaussian_log_affinity(m0, s0, m1, s1, order)
-    if math.isinf(log_affinity):
-        return math.inf
-    return max(0.0, log_affinity / (order - 1.0)) * factor
+    return order * _gaussian_excess(m0, s0, m1, s1, order) * factor
 
 
 @_equation("EQ-DIV-ALPHA-001")
@@ -614,10 +742,11 @@ def alpha_divergence_gaussian(
         return kl_multivariate_normal(m0, s0, m1, s1)
     if order == 0.0:
         return kl_multivariate_normal(m1, s1, m0, s0)
-    log_affinity = _gaussian_log_affinity(m0, s0, m1, s1, order)
-    if math.isinf(log_affinity) or log_affinity > _LOG_MAX:
+    excess = _gaussian_excess(m0, s0, m1, s1, order)
+    product = order * (1.0 - order)
+    if not product * excess > -_LOG_MAX:
         return math.inf
-    return max(0.0, math.expm1(log_affinity) / (order * (order - 1.0)))
+    return -math.expm1(-product * excess) / product
 
 
 @_equation("EQ-DIV-GAUSS-001")
@@ -657,7 +786,7 @@ def bhattacharyya_distance_gaussian(
 
     """
     m0, s0, m1, s1 = _gaussian_inputs(mean0, covariance0, mean1, covariance1)
-    return max(0.0, -_gaussian_log_affinity(m0, s0, m1, s1, 0.5))
+    return 0.25 * _gaussian_excess(m0, s0, m1, s1, 0.5)
 
 
 @_equation("EQ-DIV-GAUSS-001")

@@ -588,8 +588,8 @@ MODULES: Final[dict[str, dict[str, str]]] = {
         "uncertis.engineering.reliability.model_based": (
             "DesignParameterResult FORMResult InverseFORMResult ModelLimitState "
             "SORMResult correlated_importance design_for_target_beta form_hlrf "
-            "generalized_reliability_index inverse_form principal_curvatures "
-            "second_order_probabilities sorm"
+            "generalized_reliability_index inverse_form paraboloid_probability "
+            "principal_curvatures second_order_probabilities sorm"
         ),
         "uncertis.engineering.reliability.particles": (
             "MovingParticlesResult moving_particles moving_particles_interval"
@@ -4019,6 +4019,7 @@ MODULES: Final[dict[str, dict[str, str]]] = {
         ),
         "uncertis.stats.multivariate.multinomial": "DirichletMultinomial Multinomial",
         "uncertis.stats.multivariate.normal": "MultivariateNormal",
+        "uncertis.stats.multivariate.quadratic_form": "NormalQuadraticForm",
         "uncertis.stats.multivariate.student_t": "MultivariateStudentT",
         "uncertis.stats.multivariate.tracy_widom": (
             "LargestEigenvalueTest TracyWidom largest_eigenvalue_test"

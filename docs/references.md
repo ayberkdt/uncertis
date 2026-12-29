@@ -11513,6 +11513,24 @@ Ralph Byers. "A Bisection Method for Measuring the Distance of a Stable Matrix t
 Unstable Matrices." *SIAM Journal on Scientific and Statistical Computing* 9(5),
 875-881, 1988. DOI: [10.1137/0909059](https://doi.org/10.1137/0909059).
 
+## REF-RICE-1980
+
+S. O. Rice. "Distribution of quadratic forms in normal random variables: evaluation by
+numerical integration." *SIAM Journal on Scientific and Statistical Computing* 1(4),
+438-448, 1980. DOI: [10.1137/0901032](https://doi.org/10.1137/0901032).
+
+## REF-TREFETHEN-WEIDEMAN-2014
+
+L. N. Trefethen and J. A. C. Weideman. "The exponentially convergent trapezoidal rule."
+*SIAM Review* 56(3), 385-458, 2014. DOI:
+[10.1137/130932132](https://doi.org/10.1137/130932132).
+
+## REF-TVEDT-1990
+
+L. Tvedt. "Distribution of quadratic forms in normal space: application to structural
+reliability." *Journal of Engineering Mechanics* 116(6), 1183-1197, 1990. DOI:
+[10.1061/(ASCE)0733-9399(1990)116:6(1183)](https://doi.org/10.1061/(ASCE)0733-9399(1990)116:6(1183)).
+
 ## REF-DAVIES-HIGHAM-2003
 
 Philip I. Davies and Nicholas J. Higham. "A Schur-Parlett Algorithm for Computing Matrix

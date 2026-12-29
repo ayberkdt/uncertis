@@ -42,8 +42,8 @@ from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.stats.distributions import Binomial, FisherF, StudentT
-from uncertis.stats.distributions._special import regularized_beta
 from uncertis.stats.inference import t_test_power
+from uncertis.stats.multivariate.quadratic_form import NormalQuadraticForm
 
 __all__ = [
     "AnovaPower",
@@ -72,10 +72,10 @@ _NORMAL = STANDARD_NORMAL
 def noncentral_f_sf(x: float, df1: float, df2: float, noncentrality: float) -> float:
     """Return ``P(F' > x)`` for the noncentral F distribution.
 
-    The survival function is the Poisson(``lambda / 2``) mixture of central
-    survival functions, ``sum_j w_j (1 - I_y(df1/2 + j, df2/2))`` with
-    ``y = df1 x / (df1 x + df2)``; the sum runs until the Poisson tail beyond
-    the mode is below ``1e-18``.
+    ``F' > x`` means that ``chi2_(df1)(lambda) - (df1 x/df2) chi2_(df2)`` is positive.
+    The law of this difference comes from one contour integral
+    (:class:`~uncertis.stats.multivariate.NormalQuadraticForm`), so the cost does not
+    grow with ``lambda``, and small probabilities keep their digits.
 
     Args:
         x: Point, non-negative.
@@ -88,6 +88,7 @@ def noncentral_f_sf(x: float, df1: float, df2: float, noncentrality: float) -> f
 
     Raises:
         ValueError: If an argument is outside its domain.
+        ArithmeticError: If the numbers are too far apart for the integral.
 
     References:
         [EQ-MEAS-PLAN-001].
@@ -100,20 +101,14 @@ def noncentral_f_sf(x: float, df1: float, df2: float, noncentrality: float) -> f
         raise ValueError("x and the noncentrality must be non-negative")
     if xv == 0.0:
         return 1.0
-    y = d1 * xv / (d1 * xv + d2)
-    half = lam / 2.0
-    terms: list[float] = []
-    j = 0
-    while True:
-        if half == 0.0:
-            weight = 1.0 if j == 0 else 0.0
-        else:
-            weight = math.exp(-half + j * math.log(half) - math.lgamma(j + 1.0))
-        terms.append(weight * (1.0 - regularized_beta(y, d1 / 2.0 + j, d2 / 2.0)))
-        if j > half and weight < 1e-18:
-            break
-        j += 1
-    return min(1.0, math.fsum(terms))
+    near = xv
+    if (d1 + d2) * (1.0 + lam) * (1.0 + 1.0 / d1 + 1.0 / d2) < 1e80:
+        # Beyond these points the tails are powers of x up to a part of 1e-20.
+        near = min(max(xv, 1e-100), 1e100)
+    difference = NormalQuadraticForm((1.0, -d1 / d2 * near), (d1, d2), (lam, 0.0))
+    if xv < near:
+        return 1.0 - difference.cdf(0.0) * math.pow(xv / near, 0.5 * d1)
+    return difference.sf(0.0) * math.pow(near / xv, 0.5 * d2)
 
 
 @dataclass(frozen=True)

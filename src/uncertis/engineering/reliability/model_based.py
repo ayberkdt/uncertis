@@ -38,6 +38,7 @@ from uncertis.numerics.linalg import (
     transpose,
 )
 from uncertis.numerics.optimize import brent_root, central_gradient, central_hessian
+from uncertis.stats.multivariate.quadratic_form import NormalQuadraticForm
 from uncertis.uq.modeling import (
     ModelFunction,
     ProbabilisticModel,
@@ -1173,6 +1174,24 @@ class SORMResult:
         """
         return generalized_reliability_index(self.hohenbichler_rackwitz_probability)
 
+    @property
+    @_equation("EQ-REL-SORM-004")
+    @_source("REF-TVEDT-1990", where=None, relation="background")
+    def paraboloid_probability(self) -> float:
+        """Return the exact probability content of the fitted paraboloid.
+
+        The other two estimates approximate this number. It leaves out what the limit
+        state has beyond the second order.
+
+        Equation:
+            [EQ-REL-SORM-004].
+
+        References:
+            [REF-TVEDT-1990].
+
+        """
+        return paraboloid_probability(self.form.beta, self.curvatures)
+
 
 @_equation("EQ-REL-BETA-001")
 @_source("REF-DITLEVSEN-MADSEN-1996", where=None, relation="background")
@@ -1271,6 +1290,49 @@ def second_order_probabilities(
         breitung /= math.sqrt(breitung_factor)
         improved /= math.sqrt(improved_factor)
     return breitung, improved
+
+
+@_equation("EQ-REL-SORM-004")
+@_source("REF-TVEDT-1990", where=None, relation="background")
+@_scientific_method(
+    "uncertis.paraboloid_probability",
+    operation="engineering.reliability.sorm_failure_probability",
+)
+def paraboloid_probability(beta: float, curvatures: Sequence[float]) -> float:
+    """Return the exact failure probability of a paraboloid in standard normal space.
+
+    The paraboloid ``beta - u_n + sum_i kappa_i u_i^2 / 2 <= 0`` touches the limit state
+    at the design point. ``u_n - sum_i kappa_i u_i^2 / 2`` is a quadratic form in normal
+    variables, so its tail is one contour integral. Unlike the corrections of
+    :func:`second_order_probabilities` this needs no large ``beta``, and it holds for
+    curvatures of any size.
+
+    Args:
+        beta: Reliability index, of either sign.
+        curvatures: Principal curvatures; positive ones bend away from the origin.
+
+    Returns:
+        The probability, with a small relative error. If ``1 + beta kappa_i <= 0`` for
+        some ``i`` the paraboloid comes closer to the origin elsewhere, so the design
+        point was not the nearest one, and the number says little about the limit state.
+
+    Raises:
+        TypeError: If an argument is no real number.
+        ValueError: If an argument is not finite.
+
+    Equation:
+        [EQ-REL-SORM-004].
+
+    References:
+        [REF-TVEDT-1990].
+
+    """
+    index = require_finite_real(beta, name="beta")
+    weights = [
+        -0.5 * require_finite_real(value, name=f"curvatures[{i}]")
+        for i, value in enumerate(curvatures)
+    ]
+    return NormalQuadraticForm(weights, normal_scale=1.0).sf(index)
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 5.2", relation="background")

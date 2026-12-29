@@ -23,21 +23,21 @@ Four methods are provided and they cross-check one another:
   ``sqrt(R^2 - u^2)`` equals the absolute offset ``|a2|`` along the other
   axis. The error is the quadrature estimate (not a guarantee).
 - :func:`isotropic_gaussian_ball_probability`: for ``Sigma = s^2 I`` the
-  squared radius over ``s^2`` is noncentral chi-square, so the probability is
-  a Poisson mixture of central chi-square distribution functions (for
-  ``n = 2``, one minus the Marcum Q function of the Rice law). The error
-  estimate is the neglected Poisson tail mass plus a rounding allowance; it
-  covered the error against a 50-digit reference in every case checked
-  (noncentrality 1 to ``1e5``, 2 and 4 degrees of freedom, measured error at
-  most ``2.1e-14``), but it is an estimate, not a proof (``rigorous`` is
-  false).
+  squared radius over ``s^2`` is noncentral chi-square (for ``n = 2`` the
+  probability is one minus the Marcum Q function of the Rice law). It is
+  evaluated by the contour integral of
+  :class:`~uncertis.stats.multivariate.NormalQuadraticForm`, whose cost does not
+  grow with the noncentrality. The error estimate is an allowance for rounding
+  that covered the error against ball arithmetic in every case checked; it is an
+  estimate, not a proof (``rigorous`` is false).
 - :func:`gaussian_ball_probability` (any ``n``): the distribution of the
   positive-definite quadratic form ``sum_i lambda_i (z_i + b_i)^2`` as a
   non-negative mixture of central chi-square laws (Ruben's series). The
   weights are non-negative and sum to one for any scale
   ``beta <= lambda_min``, which makes the truncation error bounded by the
   unused weight times one chi-square value; the bound is rigorous up to
-  rounding of the weight sum.
+  rounding of the weight sum. Where the series needs more terms than allowed,
+  the contour integral takes its place, without a bound.
 - :func:`small_disc_probability`: density at the centre times the area, with
   the first correction as its stated error.
 
@@ -49,10 +49,7 @@ Assumptions: ``Sigma`` is symmetric positive definite; the ball is centred at
 the origin; arithmetic is in ``float`` and relative accuracy is lost for
 probabilities below about ``1e-300``. The series of
 :func:`gaussian_ball_probability` needs terms in proportion to the condition
-number of ``Sigma`` and to the squared Mahalanobis offset; when
-``max_terms`` runs out the result says ``converged=False`` and reports the
-remaining bound. For ``n = 2`` the quadrature is the robust choice for
-elongated covariances.
+number of ``Sigma`` and to the squared Mahalanobis offset.
 
 References:
     [REF-RUBEN-1962], [REF-SHEIL-OMUIRCHEARTAIGH-1977], [REF-IMHOF-1961],
@@ -66,6 +63,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
+from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -75,6 +73,7 @@ from uncertis.numerics import gauss_kronrod
 from uncertis.numerics.linalg import symmetric_eigen
 from uncertis.stats.distributions import ChiSquare
 from uncertis.stats.multivariate.normal import MultivariateNormal
+from uncertis.stats.multivariate.quadratic_form import NormalQuadraticForm
 
 _EPS = 2.220446049250313e-16  # machine epsilon, 2**-52
 
@@ -91,7 +90,7 @@ class BallProbability:
         probability: ``P(||X|| <= R)`` in ``[0, 1]``.
         error_estimate: Absolute error of ``probability`` (a bound when
             ``rigorous`` is true, an estimate otherwise).
-        method: ``"disc-quadrature"``, ``"isotropic-poisson"``,
+        method: ``"disc-quadrature"``, ``"contour-integral"``,
             ``"ruben-series"`` or ``"small-disc"``.
         rigorous: Whether ``error_estimate`` is a mathematical bound (up to
             floating-point rounding of the weight sums) rather than a
@@ -308,106 +307,28 @@ def gaussian_disc_probability(
     )
 
 
-@_equation("EQ-MVN-RICE-001")
-@_source("REF-JKB-1995", where=None, relation="background")
-def _log_poisson_mode_weight(mu: float, mode: int) -> float:
-    """Return ``log(exp(-mu) mu^m / m!)`` at the mode ``m = floor(mu)``.
+@_equation("EQ-MVN-QUAD-002")
+def _within(law: NormalQuadraticForm, radius: float) -> BallProbability:
+    """Return the probability that a sum of squares stays below ``radius^2``.
 
-    The direct form ``-mu + m log(mu) - lgamma(m + 1)`` subtracts numbers of
-    size ``mu`` and loses about ``mu * 1e-16`` of relative accuracy. For
-    ``m >= 30`` Stirling's series for ``lgamma(m + 1)`` is used, which turns
-    the three large terms into ``m (log1p(x) - x)`` with the small
-    ``x = (mu - m) / m`` in ``[0, 1/m)``, evaluated by its power series, plus
-    ``-log(2 pi m)/2`` and the Stirling corrections; the cancellation is
-    gone.
+    Args:
+        law: Law of the squared distance from the centre.
+        radius: Radius, whose square is formed exactly.
 
-    References:
-        [REF-JKB-1995]. Evaluates [EQ-MVN-RICE-001].
-
-    """
-    if mode < 30:
-        return -mu + mode * math.log(mu) - math.lgamma(mode + 1.0)
-    m = float(mode)
-    x = (mu - m) / m
-    # log1p(x) - x = -x^2/2 + x^3/3 - ...; x < 1/30, so 12 terms are ample.
-    series = math.fsum(
-        (-1.0 if k % 2 == 1 else 1.0) * x**k / k for k in range(2, 14)
-    )
-    stirling = 1.0 / (12.0 * m) - 1.0 / (360.0 * m**3) + 1.0 / (1260.0 * m**5)
-    return m * series - 0.5 * math.log(2.0 * math.pi * m) - stirling
-
-
-@_equation("EQ-MVN-RICE-001")
-@_source("REF-JKB-1995", where=None, relation="background")
-def _poisson_chi_square(
-    x: float, dimension: int, noncentrality: float, tolerance: float
-) -> tuple[float, float, int]:
-    """Return the noncentral chi-square CDF, an error bound, and the terms.
-
-    ``F(x; k, lambda) = sum_j Pois(j; lambda/2) F_(k+2j)(x)``. The Poisson
-    weight at the mode is computed without cancellation and the others by the
-    ratios ``w_(j+1) = w_j mu/(j+1)`` and ``w_(j-1) = w_j j/mu`` outward from
-    the mode; the terms are summed with ``math.fsum``. The reported bound is
-    the neglected Poisson tail mass (exact, from incomplete gamma functions)
-    times the largest neglected chi-square value, plus a rounding allowance
-    ``64 eps (1 + sqrt(terms)) `` times the computed value that covers the
-    ratio recursion and the chi-square distribution function, whose own
-    relative accuracy was measured against a 40-digit reference.
+    Returns:
+        The probability with an allowance for rounding of 64 units in the last place
+        for each unit of ``1 + |log P|``, on the side of the mean where the point lies.
 
     References:
-        [REF-JKB-1995]. Evaluates [EQ-MVN-RICE-001].
+        [EQ-MVN-QUAD-002]. No other equation is evaluated.
 
     """
-    mu = 0.5 * noncentrality
-    if mu == 0.0:
-        return float(ChiSquare(float(dimension)).cdf(x)), 0.0, 1
-    mode = int(mu)
-
-    def chi(j: int) -> float:
-        """Return the central chi-square CDF of ``dimension + 2 j`` at ``x``.
-
-        References:
-            [REF-JKB-1995]. Evaluates [EQ-MVN-RICE-001].
-
-        """
-        return float(ChiSquare(float(dimension + 2 * j)).cdf(x))
-
-    weight_mode = math.exp(_log_poisson_mode_weight(mu, mode))
-    pieces = [weight_mode * chi(mode)]
-    total = pieces[0]
-    terms = 1
-    up = mode + 1
-    down = mode - 1
-    weight_up = weight_mode
-    weight_down = weight_mode
-    bound_up = 0.0
-    bound_down = 0.0
-    done_up = False
-    done_down = down < 0
-    while not (done_up and done_down) and terms < 100_000:
-        if not done_up:
-            weight_up *= mu / up
-            piece = weight_up * chi(up)
-            pieces.append(piece)
-            total += piece
-            terms += 1
-            above = float(ChiSquare(2.0 * (up + 1)).cdf(2.0 * mu))
-            bound_up = above * chi(up + 1)
-            up += 1
-            done_up = bound_up <= tolerance * total
-        if not done_down:
-            weight_down *= (down + 1) / mu
-            piece = weight_down * chi(down)
-            pieces.append(piece)
-            total += piece
-            terms += 1
-            below = float(ChiSquare(2.0 * down).sf(2.0 * mu)) if down > 0 else 0.0
-            bound_down = below * float(ChiSquare(float(dimension)).cdf(x))
-            down -= 1
-            done_down = down < 0 or bound_down <= tolerance * total
-    value = min(1.0, math.fsum(pieces))
-    rounding = 64.0 * _EPS * (1.0 + math.sqrt(terms)) * value
-    return value, bound_up + bound_down + rounding, terms
+    above, tail = law.side(Fraction(radius) ** 2)
+    error = 64.0 * _EPS * (1.0 - tail.exponent) * tail.probability
+    value = 1.0 - tail.probability if above else tail.probability
+    if above:
+        error += _EPS
+    return BallProbability(value, error, "contour-integral", False, True, tail.points)
 
 
 @_equation("EQ-MVN-RICE-001")
@@ -422,9 +343,9 @@ def noncentral_chi_square_cdf(
     """Return the noncentral chi-square distribution function.
 
     ``P(sum_(i=1)^k (z_i + d_i)^2 <= x)`` with ``z_i`` standard normal and
-    ``lambda = sum d_i^2``, as the Poisson mixture
-    ``sum_j exp(-lambda/2) (lambda/2)^j / j! * P(chi2_(k+2j) <= x)``. For
-    ``k = 2`` this is one minus the Marcum Q function of the Rice law.
+    ``lambda = sum d_i^2``. For ``k = 2`` this is one minus the Marcum Q function of the
+    Rice law. The upper tail, the density and the quantiles of this law are those of
+    ``NormalQuadraticForm([1.0], [k], [lambda])``.
 
     Args:
         x: Argument; non-positive values give zero.
@@ -432,10 +353,10 @@ def noncentral_chi_square_cdf(
         noncentrality: Non-negative ``lambda``.
 
     Returns:
-        The probability. Against a 50-digit reference the absolute error was
-        at most ``2.1e-14`` for ``lambda`` from 1 to ``1e5`` and ``k`` of 2
-        and 4 (``x`` near the mean and 1.5 standard deviations either side);
-        accuracy for much larger ``lambda`` or ``k`` was not measured.
+        The probability. At 100,000 points with ``k`` up to ``1e6`` and ``lambda`` up to
+        2,000 the relative error below the mean was at most 12 units of ``2^-53`` for
+        each unit of ``1 + c``, where ``c`` is the larger one of ``|log P|`` and the
+        condition number of ``x``.
 
     Raises:
         TypeError: If an argument is not real or ``k`` is not an integer.
@@ -458,7 +379,7 @@ def noncentral_chi_square_cdf(
         raise ValueError("noncentrality must be non-negative")
     if argument <= 0.0:
         return 0.0
-    return _poisson_chi_square(argument, degrees_of_freedom, delta, 1.0e-14)[0]
+    return NormalQuadraticForm((1.0,), (degrees_of_freedom,), (delta,)).cdf(argument)
 
 
 @_equation("EQ-MVN-RICE-001")
@@ -475,12 +396,8 @@ def isotropic_gaussian_ball_probability(
     ``||X||^2 / sigma^2`` is noncentral chi-square with ``n`` degrees of
     freedom and noncentrality ``(offset/sigma)^2``; for ``n = 2`` this is
     ``1 - Q_1(offset/sigma, R/sigma)`` with the Marcum function ``Q_1`` (the
-    Rice law of ``||X||``). The error estimate is the neglected Poisson tail
-    mass plus a rounding allowance. The truncation part is a bound; the
-    rounding part is an empirical allowance, so ``rigorous`` is false.
-    Against a 50-digit reference the absolute error was at most ``2.1e-14``
-    for noncentrality ``(offset/sigma)^2`` from 1 to ``1e5`` and ``n`` of 2
-    and 4, and below the reported estimate in every case.
+    Rice law of ``||X||``). The error estimate is an empirical allowance for
+    rounding, so ``rigorous`` is false.
 
     Args:
         offset: Distance ``||mu||`` from the ball centre to the mean.
@@ -515,10 +432,12 @@ def isotropic_gaussian_ball_probability(
         raise ValueError("offset must be non-negative")
     if scale <= 0.0 or radius_value <= 0.0:
         raise ValueError("sigma and radius must be positive")
-    value, bound, terms = _poisson_chi_square(
-        (radius_value / scale) ** 2, dimension, (distance / scale) ** 2, 1.0e-14
+    # |X|^2 = sigma^2 |z|^2 + 2 sigma offset z_1 + offset^2, with exact constants.
+    law = NormalQuadraticForm.from_parts(
+        [(scale * scale, float(dimension), 2.0 * scale * distance)],
+        dimension * Fraction(scale) ** 2 + Fraction(distance) ** 2,
     )
-    return BallProbability(value, bound, "isotropic-poisson", False, True, terms)
+    return _within(law, radius_value)
 
 
 @_equation("EQ-MVN-BALL-001")
@@ -578,8 +497,11 @@ def gaussian_ball_probability(
 
     Returns:
         The probability and the truncation bound (rigorous up to rounding of
-        the weight sum, about ``1e-16`` times the chi-square value);
-        ``converged`` is false when ``max_terms`` was reached first.
+        the weight sum, about ``1e-16`` times the chi-square value). When
+        ``max_terms`` is reached first, or cannot be enough, the result comes from
+        the contour integral of
+        :class:`~uncertis.stats.multivariate.NormalQuadraticForm`: ``method`` says so,
+        and its error estimate is not rigorous.
 
     Raises:
         TypeError: If an entry is not real or ``max_terms`` is not an integer.
@@ -605,6 +527,10 @@ def gaussian_ball_probability(
         raise ValueError("max_terms must be at least one")
     values, vectors = symmetric_eigen(law.covariance)
     size = len(values)
+    # The weights fall at best like powers of 1 - lambda_min/lambda_max.
+    slowest = 1.0 - values[0] / values[-1]
+    if slowest > 0.0 and max_terms * -math.log(slowest) < -math.log(tol):
+        return _ball_by_contour(law, radius_value)
     rotated = tuple(
         math.fsum(vectors[row][col] * law.mean[row] for row in range(size))
         for col in range(size)
@@ -621,10 +547,7 @@ def gaussian_ball_probability(
     log_shift = 0.0
     weight_sum = 0.0
     probability = 0.0
-    bound = 1.0
     d_terms: list[float] = []
-    converged = False
-    count = 0
     for k in range(max_terms):
         if k > 0:
             powers_next = [p * r for p, r in zip(powers, ratios, strict=True)]
@@ -650,15 +573,28 @@ def gaussian_ball_probability(
         )
         weight_sum += weight
         probability += weight * float(ChiSquare(float(size + 2 * k)).cdf(argument))
-        count = k + 1
         remaining = max(0.0, 1.0 - weight_sum)
         bound = remaining * float(ChiSquare(float(size + 2 * k + 2)).cdf(argument))
         if bound <= tol * probability or (probability == 0.0 and bound == 0.0):
-            converged = True
-            break
-    return BallProbability(
-        min(1.0, probability), bound, "ruben-series", True, converged, count
-    )
+            return BallProbability(
+                min(1.0, probability), bound, "ruben-series", True, True, k + 1
+            )
+    return _ball_by_contour(law, radius_value)
+
+
+@_equation("EQ-MVN-QUAD-001")
+@_equation("EQ-MVN-QUAD-002")
+def _ball_by_contour(law: MultivariateNormal, radius: float) -> BallProbability:
+    """Return the probability content of a ball from the law of the squared norm.
+
+    References:
+        [EQ-MVN-QUAD-001], [EQ-MVN-QUAD-002]. No outside source is needed.
+
+    """
+    size = len(law.mean)
+    unit = [[float(i == j) for j in range(size)] for i in range(size)]
+    squared = NormalQuadraticForm.from_normal(unit, law.mean, law.covariance)
+    return _within(squared, radius)
 
 
 @_equation("EQ-MVN-SMALLDISC-001")

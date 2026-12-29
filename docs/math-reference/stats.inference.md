@@ -6735,12 +6735,15 @@ sample), `d_bar/s_d` (paired); `g = J(m) d`,
 
 - Domain: positive standard deviation; `m > 1` degrees of freedom.
 - Meaning: scale-free effect magnitude; `g` removes the small-sample upward
-  bias of `|d|`.
+  bias of `|d|`. The ratio of the gamma functions is formed as one number
+  ([EQ-NUM-STIRLING-001]), not as a difference of two logarithms.
 - Code: `stats.inference.cohens_d`, `stats.inference.hedges_g`,
   `stats.inference.hedges_correction`.
 - Source: [REF-COHEN-1988, Chapter 2] and [REF-HEDGES-1981].
   - [REF-COHEN-1988](../references.md#ref-cohen-1988): Jacob Cohen. *Statistical Power Analysis for the Behavioral Sciences*. 2nd edition. Lawrence Erlbaum Associates, 1988; electronic edition by Taylor & Francis, 2013. DOI: [10.4324/9780203771587](https://doi.org/10.4324/9780203771587).
   - [REF-HEDGES-1981](../references.md#ref-hedges-1981): Larry V. Hedges. "Distribution Theory for Glass's Estimator of Effect Size and Related Estimators." *Journal of Educational Statistics* 6(2), 107-128, 1981. DOI: [10.3102/10769986006002107](https://doi.org/10.3102/10769986006002107).
+- See also:
+  - [EQ-NUM-STIRLING-001](stats.distributions.md#eq-num-stirling-001--stirling-difference-prefactors-for-large-parameters) Stirling-difference prefactors for large parameters (register Meaning)
 - Registry: [EQ-INF-ES-001](../equation-registry.md#eq-inf-es-001--cohens-d-and-hedges-g)
 
 ### EQ-INF-POWER-001 — Power of z tests
@@ -7122,7 +7125,9 @@ estimate within the panel's share of `1e-13`; breakpoints at
 - Meaning: the law of the range of `k` independent normal means divided by
   an independent root mean square on `nu` degrees of freedom; inner rule
   16-point Gauss-Legendre on nine panels of `[-9, 9]`, outer rule adaptive
-  Gauss-Kronrod; absolute error about `1e-12`.
+  Gauss-Kronrod in the variable `s - 1`, with
+  `log f_nu(s) = log f_nu(1) + nu (log s - (s^2 - 1)/2) - log s` formed without the
+  large terms; absolute error about `1e-12` for any `nu`.
 - Code: `stats.inference.studentized_range_cdf`, `stats.inference.studentized_range_sf`,
   `stats.inference.studentized_range_quantile`,
   `stats.inference.testing.studentized_range._range_cdf`.

@@ -4380,11 +4380,23 @@
     ],
     "EQ-DIV-ALPHA-001": [
       {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "stats.information.divergences.alpha_divergence",
+            "via": "stats.information.divergences._alpha_sum"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIV-ALPHA-002",
+        "relation": "uses_result"
+      },
+      {
         "certain": true,
         "code": [
           {
             "symbol": "stats.information.divergences.alpha_divergence_gaussian",
-            "via": "stats.information.divergences._gaussian_log_affinity"
+            "via": "stats.information.divergences._gaussian_excess"
           }
         ],
         "code_witnesses": 1,
@@ -4438,6 +4450,42 @@
         "code_witnesses": 1,
         "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
+      }
+    ],
+    "EQ-DIV-ALPHA-002": [
+      {
+        "certain": true,
+        "equation": "EQ-DIV-ALPHA-001",
+        "register": [
+          "Domain",
+          "Source"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIV-GAUSS-001": [
+      {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "stats.information.divergences._gaussian_excess",
+            "via": "stats.information.divergences._volume_term"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIV-GAUSS-003",
+        "relation": "uses_result"
+      }
+    ],
+    "EQ-DIV-GAUSS-003": [
+      {
+        "certain": true,
+        "equation": "EQ-DIV-GAUSS-001",
+        "register": [
+          "Meaning",
+          "Source"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-DYN-BARRIER-001": [
@@ -6294,6 +6342,16 @@
         "code_witnesses": 1,
         "equation": "EQ-INF-ELICIT-006",
         "relation": "uses_result"
+      }
+    ],
+    "EQ-INF-ES-001": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-STIRLING-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-INF-EVAL-004": [
@@ -12074,6 +12132,14 @@
           "formula"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-MEAS-CONF-061": [
@@ -12096,6 +12162,14 @@
       {
         "certain": true,
         "equation": "EQ-MEAS-CONF-060",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-002",
         "register": [
           "formula"
         ],
@@ -18912,6 +18986,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-MEAS-PLAN-001": [
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Source"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-MEAS-PLAN-008": [
       {
         "certain": true,
@@ -24357,6 +24441,23 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-MVN-BALL-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.multivariate.ball_probability.gaussian_ball_probability",
+            "via": "stats.multivariate.ball_probability._ball_by_contour"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
+      }
+    ],
     "EQ-MVN-DELTA-001": [
       {
         "certain": true,
@@ -24382,6 +24483,23 @@
           "Meaning"
         ],
         "relation": "registry_mention"
+      }
+    ],
+    "EQ-MVN-RICE-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.multivariate.ball_probability.isotropic_gaussian_ball_probability",
+            "via": "stats.multivariate.ball_probability._within"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-NUM-BETA-001": [
@@ -26931,6 +27049,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-PROC-ENERGY-002": [
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-PROC-GBM-002": [
       {
         "certain": true,
@@ -28532,6 +28660,47 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-REL-SORM-004": [
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "engineering.reliability.model_based.paraboloid_probability",
+            "via": "stats.multivariate.quadratic_form.NormalQuadraticForm.sf"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Source"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-REL-SORM-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-REL-SORM-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-REL-SPLIT-002": [

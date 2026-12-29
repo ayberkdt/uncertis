@@ -541,18 +541,22 @@ class EllipsoidProbabilityTests(unittest.TestCase):
         ).probability
         self.assertAlmostEqual(p3, base, delta=1e-12)
 
-    def test_far_region_is_reported_as_not_converged(self) -> None:
-        """A region at a huge Mahalanobis offset is flagged, not returned silently.
+    def test_a_region_whose_centre_is_far_away(self) -> None:
+        """A huge Mahalanobis offset of the centre costs nothing and is exact.
 
-        The interval ``[490, 20490]`` lies 1,200 standard deviations from the
-        reading; the series cannot reach it in 4,000 terms, so ``converged``
-        is false and the bound is the whole unit interval.
+        The centre of the interval ``[490, 20490]`` lies 1,200 standard deviations
+        from the reading. The series would need far more than 300 terms, so the
+        contour integral takes its place, which gives the normal probability above
+        490.
         """
         out = ellipsoid_probability(
             Ellipsoid.ball((10490.0,), 1.0e4), (509.7,), ((8.6**2,),), max_terms=300
         )
-        self.assertFalse(out.converged)
-        self.assertGreater(out.error_bound, 0.5)
+        exact = 0.5 * math.erfc((490.0 - 509.7) / 8.6 / math.sqrt(2.0))
+        self.assertTrue(out.converged)
+        self.assertLess(out.terms, 300)
+        self.assertLess(out.error_bound, 1e-14)
+        self.assertAlmostEqual(out.probability, exact, delta=5e-15)
 
     def test_contains_and_validation(self) -> None:
         """Membership is the quadratic form and bad inputs are rejected."""

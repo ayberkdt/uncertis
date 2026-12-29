@@ -30,6 +30,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
 )
 from uncertis.stats.descriptive import _exact_spread
+from uncertis.stats.distributions._special import log1pmx, stirling_error
 from uncertis.stats.inference.testing._hypothesis import (
     Alternative,
     check_alternative,
@@ -319,9 +320,15 @@ def hedges_correction(degrees_of_freedom: float) -> float:
     m = require_finite_real(degrees_of_freedom, name="degrees_of_freedom")
     if m <= 1.0:
         raise ValueError("degrees_of_freedom must exceed one")
-    return math.exp(
-        math.lgamma(0.5 * m) - 0.5 * math.log(0.5 * m) - math.lgamma(0.5 * (m - 1.0))
-    )
+    a = 0.5 * (m - 1.0)
+    if a < 15.0:
+        ratio = math.lgamma(0.5 * m) - math.lgamma(a) - 0.5 * math.log(0.5 * m)
+    else:
+        # Stirling's formula with everything cancelled that is larger than the result,
+        # which is close to -3/(4 m)
+        ratio = (a - 0.5) * log1pmx(0.5 / a) - 0.25 / a
+        ratio += stirling_error(0.5 * m) - stirling_error(a)
+    return math.exp(ratio)
 
 
 @_equation("EQ-INF-ES-001")

@@ -65,6 +65,10 @@ class Function:
             quantile near the value and the condition number.
         floor: Errors are divided by this number where the value is smaller. It is one
             for an entropy, a skewness and an excess kurtosis, whose zeros mean nothing.
+        exponential: Whether the value is ``exp`` of a number that is formed in doubles.
+            One unit of a logarithm of 400 is 400 units of the value, so ``c`` is then
+            at least the size of the logarithm. For a quantile the logarithm of the
+            probability counts in the same way.
 
     """
 
@@ -76,6 +80,7 @@ class Function:
     limit: float
     solves: bool = False
     floor: float = 0.0
+    exponential: bool = False
 
 
 @dataclass(slots=True)
@@ -395,6 +400,71 @@ def triangle(stream: Stream) -> Drawn:
     return f"mode {where}", (x, mode)
 
 
+#: Edges of the noncentralities in the table
+SHIFTS = (0.0, 1.0, 100.0)
+
+
+def shift_of(stream: Stream) -> float:
+    """Return a noncentrality; the mixture that serves as reference limits it."""
+    return power(stream, -6.0, 3.3) if stream.random() < 0.8 else 0.0
+
+
+def shifted_square(stream: Stream) -> Drawn:
+    """Return a point, degrees of freedom and noncentrality of a chi-square law."""
+    n = float(stream.randint(1, 9)) if stream.random() < 0.5 else power(stream, -1, 6)
+    shift = shift_of(stream)
+    mean, spread = n + shift, math.sqrt(2.0 * (n + 2.0 * shift))
+    x = mean + stream.uniform(-20.0, 30.0) * spread
+    if stream.random() < 0.2:
+        x = mean * power(stream, -12.0, 0.0)
+    if x <= 0.0:
+        return None
+    side = "below" if x < mean else "above"
+    return f"{side} the mean, shift {span(shift, SHIFTS)}", (x, n, shift)
+
+
+def shifted_ratio(stream: Stream) -> Drawn:
+    """Return a point, degrees of freedom and noncentrality of an F law."""
+    a, b = power(stream, -0.3, 3.0), power(stream, -0.3, 3.0)
+    if stream.random() < 0.5:
+        a, b = float(stream.randint(1, 30)), float(stream.randint(1, 200))
+    shift = shift_of(stream)
+    x = (1.0 + shift / a) * math.exp(stream.gauss(0.0, 1.5))
+    if stream.random() < 0.2:
+        x = power(stream, -20.0, 60.0)
+    return f"shift {span(shift, SHIFTS)}", (x, a, b, shift)
+
+
+def exponentials(stream: Stream) -> Drawn:
+    """Return a point and the weights of a sum of exponential variables."""
+    signs = stream.choice(((1.0,), (1.0, -1.0)))
+    count = stream.randint(2, 6)
+    weights = [stream.choice(signs) * power(stream, -2, 1) for _ in range(count)]
+    spread = math.sqrt(sum(4.0 * w * w for w in weights))
+    x = 2.0 * sum(weights) + stream.uniform(-10.0, 30.0) * spread
+    if stream.random() < 0.3:
+        x = stream.choice((-1.0, 1.0)) * spread * power(stream, -9.0, 0.0)
+    if min(weights) > 0.0 >= x:
+        return None
+    return f"weights of {'one sign' if min(weights) > 0.0 else 'both signs'}", (
+        x,
+        *weights,
+    )
+
+
+def with_normal(stream: Stream) -> Drawn:
+    """Return a point, the weight of an exponential part and a normal scale."""
+    w, scale = power(stream, -2.0, 1.0), power(stream, -3.0, 2.0)
+    x = 2.0 * w + stream.uniform(-15.0, 30.0) * math.hypot(2.0 * w, scale)
+    return f"scale {'below' if scale < 2.0 * w else 'above'} 2 w", (x, w, scale)
+
+
+def shifted_share(stream: Stream) -> Drawn:
+    """Return a probability, degrees of freedom and a noncentrality."""
+    n, shift = float(stream.randint(1, 30)), power(stream, -3.0, 3.0)
+    return f"shift {span(shift, SHIFTS)}", (probability(stream), n, shift)
+
+
 def probability(stream: Stream) -> float:
     """Return a probability from the middle or from a tail."""
     kind = stream.random()
@@ -431,15 +501,42 @@ def lower_gamma(x: Ball, a: float) -> Ball:
     point = float(x.mid())
     if point > 0.5 * a and max(point, a) > 1.0:
         return 1 - upper_gamma(x, a)
+    return gamma_series(x, arb(a))
+
+
+def gamma_series(x: Ball, a: Ball) -> Ball:
+    """Return ``P(a, x)`` as a sum of positive terms, for ``x`` below ``a``."""
     term = total = arb(1)
     n = 0
     while float(term.mid()) >= float(total.mid()) * 2.0 ** (10 - ctx.prec):
         n += 1
-        term = term * x / (arb(a) + n)
+        term = term * x / (a + n)
         total += term
-    # From here on every term is at most half of the one before.
-    total += arb(0, 4.0 * float((term * x / (arb(a) + n + 1)).upper()))
-    return total * (arb(a) * x.log() - x - (arb(a) + 1).lgamma()).exp()
+    # From here on the terms fall faster than a geometric sequence.
+    ratio = x / (a + n + 1)
+    total += arb(0, float((term * ratio / (1 - ratio)).upper()))
+    return total * (a * x.log() - x - (a + 1).lgamma()).exp()
+
+
+def gamma_steps(x: Ball, a: Ball) -> Ball:
+    """Return ``Q(a, x)`` as a sum of positive terms, for ``x`` above ``a``.
+
+    ``Q(a, x) = Q(a - 1, x) + x^(a - 1) exp(-x)/Gamma(a)`` lowers the shape. The part
+    that is left is below ``x^(b - 1) exp(-x)/(Gamma(b) (1 - (b - 1)/x))`` for a shape
+    ``b`` above one, because the integrand falls at least at the rate ``1 - (b - 1)/x``.
+    """
+    if float(a.mid()) <= 1.0:
+        return x.gamma_upper(a, regularized=1)
+    term = ((a - 1) * x.log() - x - a.lgamma()).exp()
+    total = arb(0)
+    while float(a.mid()) > 2.0:
+        total += term
+        a = a - 1
+        term = term * a / x
+        left = term / (1 - (a - 1) / x)
+        if float((left / total).upper()) < 2.0 ** (10 - ctx.prec):
+            return total + arb(0, float(left.upper()))
+    return total + x.gamma_upper(a, regularized=1)
 
 
 def beta_ratio(y: Ball, rest: Ball, a: Ball, b: Ball) -> Ball:
@@ -619,6 +716,103 @@ def triangular_cdf(x: Ball, mode: float) -> Ball:
     return 1 - (1 - x) ** 2 / (1 - arb(mode))
 
 
+def rising_mixture(shift: float, term: Ball, rise: Ball, ratio: Any) -> Ball:
+    """Return the mean over a Poisson law of a sequence that rises to one.
+
+    Args:
+        shift: Twice the mean of the Poisson law, a noncentrality.
+        term: The sequence at zero.
+        rise: What it has more at one than at zero.
+        ratio: Function that returns the rise after ``j + 1`` over that after ``j``.
+
+    """
+    mean = arb(shift) / 2
+    mass, total = (-mean).exp(), arb(0)
+    for j in range(100_000):
+        total += mass * term
+        term, rise = term + rise, rise * ratio(j)
+        mass = mass * mean / (j + 1)
+        if j + 2 > shift:
+            # The masses to come fall faster than a geometric sequence.
+            left = mass / (1 - mean / (j + 2))
+            if float((left / total).upper()) < 1e-26:
+                return total + arb(0, float(left.upper()))
+    return arb("nan")
+
+
+def square_tail(x: Ball, n: float, shift: float, *, above: bool) -> Ball:
+    """Return a tail of a noncentral chi-square law."""
+    y, a, mean = x / 2, arb(n) / 2, arb(shift) / 2
+    if above:
+        rise = (a * y.log() - y - (a + 1).lgamma()).exp()
+        low = float(y.mid()) < float(a.mid())
+        first = 1 - gamma_series(y, a) if low else gamma_steps(y, a)
+        return rising_mixture(shift, first, rise, lambda j: y / (a + j + 1))
+    # P(a + j, y) falls with j. From the last term on every other one is a sum.
+    count = int(shift / 2 + 12 * math.sqrt(shift / 2 + 1) + 60) if shift else 0
+    masses = [(-mean).exp()]
+    for j in range(count + 1):
+        masses.append(masses[-1] * mean / (j + 1))
+    term = gamma_series(y, a + count)
+    top = term * masses.pop() / (1 - mean / (count + 2))
+    fall = ((a + count) * y.log() - y - (a + count + 1).lgamma()).exp()
+    total = masses[count] * term
+    for j in range(count - 1, -1, -1):
+        fall = fall * (a + j + 1) / y
+        term = term + fall
+        total += masses[j] * term
+    return total + arb(0, float(top.upper()))
+
+
+def square_side(x: Ball, n: float, shift: float) -> Ball:
+    """Return the tail on the side of the mean where the point lies."""
+    return square_tail(x, n, shift, above=float(x.mid()) > n + shift)
+
+
+def square_density(x: Ball, n: float, shift: float) -> Ball:
+    """Return the density of a noncentral chi-square law."""
+    y, a, mean = x / 2, arb(n) / 2, arb(shift) / 2
+    level = (a - 1) * y.log() - y - a.lgamma() - mean
+    return level.exp() / 2 * (mean * y).hypgeom_0f1(a)
+
+
+def ratio_tail(x: Ball, a: float, b: float, shift: float) -> Ball:
+    """Return the upper tail of a noncentral F law."""
+    p, q = arb(a) / 2, arb(b) / 2
+    y, rest = p * x / (p * x + q), q / (p * x + q)
+    rise = q * rest.log() + p * y.log() - q.lgamma()
+    rise = (rise + (p + q).lgamma() - (p + 1).lgamma()).exp()
+    first = rest.beta_lower(q, p, regularized=1)
+    return rising_mixture(shift, first, rise, lambda j: y * (p + q + j) / (p + j + 1))
+
+
+def exponential_side(x: Ball, *weights: float) -> Ball:
+    """Return the tail of ``sum w_j chi2_2`` on the side of the mean of a point."""
+    found = [arb(w) for w in weights]
+    beyond = float(x.mid()) > 0.0
+    total = arb(0)
+    for j, w in enumerate(found):
+        if (float(w) > 0.0) != beyond:
+            continue
+        share = arb(1)
+        for k, v in enumerate(found):
+            if k != j:
+                share *= w / (w - v)
+        total += share * (-x / (2 * w)).exp()
+    above = float(x.mid()) >= 2.0 * sum(weights)
+    return total if above == beyond else 1 - total
+
+
+def normal_side(x: Ball, w: float, scale: float) -> Ball:
+    """Return the tail of ``w chi2_2 + scale Z`` on the side of the mean of a point."""
+    rate, s = 1 / (2 * arb(w)), arb(scale)
+    above = normal_sf(x / s)
+    above += (rate * rate * s * s / 2 - rate * x).exp() * normal_sf(rate * s - x / s)
+    if float(x.mid()) >= 2.0 * w:
+        return above
+    return 1 - above
+
+
 def logarithm(tail: Any) -> Any:
     """Return the reference for the logarithm of a tail."""
     return lambda x, *shapes: tail(x, *shapes).log()
@@ -663,16 +857,26 @@ def fisher_tail(f: Ball, a: float, b: float) -> Ball:
 def functions() -> tuple[Function, ...]:
     """Return all functions of the table."""
     sys.path.insert(0, str(ROOT / "src"))
+    from uncertis.measurement.design.power.sample_size import noncentral_f_sf
     from uncertis.numerics.special import airy as waves
     from uncertis.numerics.special import polygamma as psi
     from uncertis.stats import distributions as d
     from uncertis.stats.distributions import _continuous as normal
     from uncertis.stats.distributions import _special as special
+    from uncertis.stats.multivariate import NormalQuadraticForm
 
     def beta(x: float, side: float, a: float, b: float) -> float:
         """Return the incomplete beta function for one of two complements."""
         point, rest = (x, 1.0 - x) if side == 0.0 else (1.0 - x, x)
         return special.regularized_beta_pair(point, rest, a, b)
+
+    def side(law: Any, x: float) -> float:
+        """Return the tail of a law on the side of its mean where the point lies."""
+        return law.side(x)[1].probability
+
+    def square(n: float, shift: float) -> Any:
+        """Return a noncentral chi-square law."""
+        return NormalQuadraticForm((1.0,), (n,), (shift,))
 
     def cut(lower: float, upper: float) -> Any:
         """Return a truncated standard normal law."""
@@ -1073,6 +1277,64 @@ def functions() -> tuple[Function, ...]:
             math.inf,
             10.0,
         ),
+        Function(
+            "noncentral chi-square tail",
+            shifted_square,
+            lambda x, n, shift: side(square(n, shift), x),
+            square_side,
+            math.inf,
+            25.0,
+            exponential=True,
+        ),
+        Function(
+            "noncentral chi-square density",
+            shifted_square,
+            lambda x, n, shift: square(n, shift).pdf(x),
+            square_density,
+            math.inf,
+            80.0,
+            exponential=True,
+        ),
+        Function(
+            "noncentral chi-square quantile",
+            shifted_share,
+            lambda p, n, shift: square(n, shift).quantile(p),
+            solved(
+                lambda x, n, shift: square_tail(x, n, shift, above=False),
+                square_density,
+            ),
+            math.inf,
+            40.0,
+            solves=True,
+            exponential=True,
+        ),
+        Function(
+            "noncentral_f_sf",
+            shifted_ratio,
+            noncentral_f_sf,
+            ratio_tail,
+            math.inf,
+            25.0,
+            exponential=True,
+        ),
+        Function(
+            "tail of a sum of exponentials",
+            exponentials,
+            lambda x, *w: side(NormalQuadraticForm(w, [2.0] * len(w)), x),
+            exponential_side,
+            math.inf,
+            25.0,
+            exponential=True,
+        ),
+        Function(
+            "tail of exponential plus normal",
+            with_normal,
+            lambda x, w, s: side(NormalQuadraticForm((w,), (2.0,), normal_scale=s), x),
+            normal_side,
+            math.inf,
+            25.0,
+            exponential=True,
+        ),
     )
 
 
@@ -1115,6 +1377,10 @@ def measured(function: Function, arguments: tuple[float, ...]) -> Any | None:
         if not math.isfinite(condition):
             return None
     size = max(abs(float(exact.mid())), function.floor)
+    if function.exponential:
+        if function.solves:  # The logarithm of the probability has such an error too.
+            condition *= 1.0 + abs(math.log(point))
+        condition = max(condition, abs(math.log(size)))
     return float(abs(arb(value) - exact).upper()) / size / UNIT, condition, exact
 
 

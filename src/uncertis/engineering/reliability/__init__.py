@@ -35,7 +35,8 @@ Main entry points:
     ``form_hlrf``: FORM design point and signed reliability index by the
     improved HL-RF iteration.
     ``sorm``: Breitung and Hohenbichler-Rackwitz corrections at a converged
-    FORM design point.
+    FORM design point, and the exact probability of the fitted paraboloid
+    (``paraboloid_probability``).
     ``subset_simulation``: small failure probabilities without a design point,
     with modified Metropolis, conditional-sampling, adaptive conditional-sampling,
     or Hamiltonian Monte Carlo chains (``SUBSET_SAMPLERS``).
@@ -286,6 +287,7 @@ if TYPE_CHECKING:
         form_hlrf,
         generalized_reliability_index,
         inverse_form,
+        paraboloid_probability,
         principal_curvatures,
         second_order_probabilities,
         sorm,
@@ -508,6 +510,7 @@ __all__ = [
     "moving_particles_certification_probability",
     "multi_point_form",
     "optimal_splitting",
+    "paraboloid_probability",
     "principal_curvatures",
     "second_order_probabilities",
     "series_system_bounds",

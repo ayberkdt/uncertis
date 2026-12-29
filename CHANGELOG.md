@@ -14,7 +14,15 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0725)
+### Added (laws of quadratic forms, ADR-0726)
+
+- `stats.multivariate.NormalQuadraticForm` is the law of `X' A X + b' X + c` for a normal vector `X`, or of a weighted sum of noncentral
+  chi-square variables and a normal one, with weights of both signs. It has both tails and their logarithms, density, quantiles, moments,
+  entropy and draws. One value takes 0.1 to 0.3 ms for any number of degrees of freedom and any noncentrality.
+- `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
+  second-order reliability approximates.
+
+### Changed (computing core, fifth part, ADR-0718 to ADR-0726)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -58,6 +66,8 @@ the mathematics re-derived.
   probabilities, quantiles, p-values and intervals of gamma, beta, Student, Fisher, binomial and Poisson laws change.
   `tools/special_function_errors.py` compares 29 functions and laws with ball arithmetic at 100,000 points each; the largest errors
   and their reasons are in `docs/research/computing-core/special-functions.md` (ADR-0724).
+- `gaussian_ball_probability` turns to a contour integral where Ruben's series would need more terms than allowed, instead of a result with
+  `converged=False`. `BallProbability.method` is `"contour-integral"` where it was `"isotropic-poisson"` (ADR-0726).
 - Skewness, excess kurtosis and entropy of 24 laws have closed forms. They take microseconds; for wide laws of counts it was
   seconds before, or a minute. `stats.information.differential_entropy` accepts 20 laws instead of nine (ADR-0725).
 
@@ -81,6 +91,19 @@ the mathematics re-derived.
 - Mean, variance, skewness and kurtosis of a normal law that is truncated far out in its tail keep all digits. The variance had eight
   digits left at 29 standard deviations.
 - Small probabilities of triangular laws whose mode is an end, and of PERT laws near their upper end, keep all digits.
+
+### Fixed (noncentral laws and formulas that cancelled, ADR-0726)
+
+- `noncentral_chi_square_cdf` and `isotropic_gaussian_ball_probability` were up to 3.3 % too large for noncentralities above 60, unless the
+  noncentrality was an even number: `noncentral_chi_square_cdf(60.0, 2, 61.9)` returned 0.43900 and is 0.42626. For noncentralities above `1e8` the
+  sum was cut without a warning.
+- `noncentral_f_sf` returned zero or far too small numbers for upper tails below `1e-14`, and took 6 s for a noncentrality of `1e5`. It takes
+  0.2 ms.
+- `renyi_divergence` and `alpha_divergence` lost their digits for orders next to zero and one, and they, `hellinger_distance` and the divergences
+  between normal laws for laws that nearly agree. `renyi_divergence(p, q, 1 + 1e-12)` was off by 0.8 %.
+- `hedges_correction` was 7.39 instead of 1 for `1e15` degrees of freedom, and `studentized_range_cdf(4, 3, 1e13)` 0.9987 instead of 0.9870.
+- The Fisher information of a beta law with a small second shape beside a large first one, and Fisher-Rao distances of close binomial, Poisson and
+  exponential laws, keep their digits.
 
 ### Fixed (reported numbers of evaluations)
 

@@ -433,8 +433,9 @@ bound that is proved to hold the exact one.
 | Errors above what the documentation of a function promises | corrected, or the promise is |
 
 *Added while the work went on:* the first comparisons showed that moments and entropies needed the same
-look. They were not in this list. They are
-[ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md).
+look ([ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md)), and then the noncentral laws
+and the distances between laws ([ADR-0726](../../adr/ADR-0726-quadratic-forms-from-one-integral.md)). They
+were not in this list.
 
 ### All examples
 

@@ -16170,10 +16170,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="energy_of_a_process_without_the_rest",
         path="uncertis/stats/processes/quadratic_functionals.py",
         old=(
-            "        self._terms += _rest(max(one, 0.0), max(two, 0.0), "
+            "        terms += _rest(max(one, 0.0), max(two, 0.0), "
             "len(self.weights))\n"
         ),
-        new="        self._terms += _rest(0.0, max(two, 0.0), len(self.weights))\n",
+        new="        terms += _rest(0.0, max(two, 0.0), len(self.weights))\n",
         tests=("test_path_laws.SquaredPathLawTests",),
         origin="negative control of ADR-0655",
         meaning="the sum of the weights is too small",
@@ -21635,6 +21635,159 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_moments_and_entropies.Rational.test_hypergeometric",),
         origin="negative control of ADR-0725",
         meaning="A formula has a wrong sign.",
+    ),
+    Mutant(
+        name="no_term_for_the_pole",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="        if pole < _STRIP:\n",
+        new="        if pole < -1.0:\n",
+        tests=(
+            "test_normal_quadratic_form.Integral.test_the_pole_may_lie_on_the_path",
+        ),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "A pole of the integrand close to the path is ignored, and tails near "
+            "the mean are off by up to a half."
+        ),
+    ),
+    Mutant(
+        name="half_of_the_noncentral_exponent",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="        exponent += 0.5 * n * change - 0.5 * g * (saddle * r) ** 2\n",
+        new="        exponent += 0.5 * n * change - 0.25 * g * (saddle * r) ** 2\n",
+        tests=("test_normal_quadratic_form.Values.test_noncentral_chi_square",),
+        origin="negative control of ADR-0726",
+        meaning="The part of a slope in the exponent has a wrong factor.",
+    ),
+    Mutant(
+        name="linear_terms_that_are_lost",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="                    total += bend * d / (scale * rest)\n",
+        new="                    total += 0.0 * d\n",
+        tests=("test_normal_quadratic_form.Values",),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "Far from the saddle point a noncentral part is treated as a central "
+            "one."
+        ),
+    ),
+    Mutant(
+        name="points_that_are_counted_twice",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="        if level and index % 3 == 1:\n",
+        new="        if level and index % 3 == 0:\n",
+        tests=("test_normal_quadratic_form.Values",),
+        origin="negative control of ADR-0726",
+        meaning="A finer rule leaves out the wrong points of the coarser one.",
+    ),
+    Mutant(
+        name="series_without_its_tail",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="    tail = _THIRD + s * (0.2 + s * (_SEVENTH + s * _NINTH))\n",
+        new="    tail = _THIRD + s * (0.2 + s * _SEVENTH)\n",
+        tests=(
+            "test_normal_quadratic_form.Integral.test_logarithm_without_its_first_term",
+        ),
+        origin="negative control of ADR-0726",
+        meaning="A series of the exponent ends too early.",
+    ),
+    Mutant(
+        name="saddle_point_of_half_the_slope",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old=(
+            "                rising += r * (n * w + 0.25 * g * r / w) if "
+            "w else g * t\n"
+        ),
+        new=(
+            "                rising += r * (n * w + 0.25 * g * r / w) if "
+            "w else 0.5 * g * t\n"
+        ),
+        tests=("test_normal_quadratic_form.Values",),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "Next to the vertex the equation for the saddle point has a wrong "
+            "normal part."
+        ),
+    ),
+    Mutant(
+        name="degrees_of_the_other_sum",
+        path="uncertis/measurement/design/power/sample_size.py",
+        old=(
+            "    difference = NormalQuadraticForm((1.0, -d1 / d2 * "
+            "near), (d1, d2), (lam, 0.0))\n"
+        ),
+        new=(
+            "    difference = NormalQuadraticForm((1.0, -d1 / d2 * "
+            "near), (d1, d2), (0.0, lam))\n"
+        ),
+        tests=("test_formulas_without_cancellation.Tests.test_noncentral_f",),
+        origin="negative control of ADR-0726",
+        meaning="The noncentrality is given to the denominator.",
+    ),
+    Mutant(
+        name="ball_with_half_of_the_offset",
+        path="uncertis/stats/multivariate/ball_probability.py",
+        old="        [(scale * scale, float(dimension), 2.0 * scale * distance)],\n",
+        new="        [(scale * scale, float(dimension), scale * distance)],\n",
+        tests=("test_ball_probability.IsotropicClosedFormTests",),
+        origin="negative control of ADR-0726",
+        meaning="The distance of the ball from the mean enters with a wrong factor.",
+    ),
+    Mutant(
+        name="paraboloid_that_bends_the_other_way",
+        path="uncertis/engineering/reliability/model_based.py",
+        old='        -0.5 * require_finite_real(value, name=f"curvatures[{i}]")\n',
+        new='        0.5 * require_finite_real(value, name=f"curvatures[{i}]")\n',
+        tests=("test_formulas_without_cancellation.Paraboloids",),
+        origin="negative control of ADR-0726",
+        meaning="The curvatures have the wrong sign.",
+    ),
+    Mutant(
+        name="powers_of_the_order",
+        path="uncertis/stats/information/divergences.py",
+        old="            share = 1.0 + alpha * share\n",
+        new="            share = alpha * share\n",
+        tests=("test_formulas_without_cancellation.Divergences",),
+        origin="negative control of ADR-0726",
+        meaning="The series of the alpha-divergence has wrong coefficients.",
+    ),
+    Mutant(
+        name="relative_change_of_a_variance",
+        path="uncertis/stats/information/divergences.py",
+        old="        inside = -rest * e / (1.0 + e)\n",
+        new="        inside = -rest * e\n",
+        tests=("test_formulas_without_cancellation.Divergences",),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "The divergence between normal laws uses the change of the variance "
+            "relative to the wrong one."
+        ),
+    ),
+    Mutant(
+        name="bernoulli_numbers_out_of_step",
+        path="uncertis/stats/information/geometry.py",
+        old=(
+            "        terms.append(number * power * -math.expm1(-(2 * k + "
+            "3) * growth))\n"
+        ),
+        new=(
+            "        terms.append(number * power * -math.expm1(-(2 * k + "
+            "1) * growth))\n"
+        ),
+        tests=(
+            "test_formulas_without_cancellation.Distances.test_information_of_the_beta_law",
+        ),
+        origin="negative control of ADR-0726",
+        meaning="A term of the asymptotic series is differenced with a wrong power.",
+    ),
+    Mutant(
+        name="correction_without_its_remainder",
+        path="uncertis/stats/inference/testing/power.py",
+        old="        ratio += stirling_error(0.5 * m) - stirling_error(a)\n",
+        new="        ratio += 0.0 * m\n",
+        tests=("test_formulas_without_cancellation.Tests.test_correction_of_hedges",),
+        origin="negative control of ADR-0726",
+        meaning="The correction of Hedges misses the remainders of Stirling's formula.",
     ),
     Mutant(
         name="binned_quantiles_without_the_next_value",

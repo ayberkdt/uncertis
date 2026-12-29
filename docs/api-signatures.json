@@ -1036,6 +1036,7 @@
    "normal_parameter_names": {"kind": "function", "signature": "(inputs, design=0)", "stability": "provisional"},
    "normal_scores": {"kind": "function", "signature": "(x, mean, std)", "stability": "provisional"},
    "optimal_splitting": {"kind": "function", "signature": "(probability, budget)", "stability": "provisional"},
+   "paraboloid_probability": {"kind": "function", "signature": "(beta, curvatures)", "stability": "provisional"},
    "phi2_outcrossing_probability": {"kind": "function", "signature": "(beta_now, beta_next, correlation)", "stability": "provisional"},
    "phi2_outcrossing_rate": {"kind": "function", "signature": "(beta_now, beta_next, correlation, dt)", "stability": "provisional"},
    "phi2_time_variant": {"kind": "function", "signature": "(limit_state, dimension, horizon, *, steps=20, dt=None, start=None, max_iterations=100, tolerance=1e-08)", "stability": "provisional"},
@@ -6734,6 +6735,7 @@
    "MultivariateStudentT": {"kind": "class", "signature": "(location, scale_matrix, dof)", "stability": "provisional"},
    "NormalInverseWishart": {"kind": "class", "signature": "(location, kappa, scale, dof)", "stability": "provisional"},
    "NormalInverseWishartPosterior": {"kind": "class", "signature": "(prior, posterior, sample_size, sample_mean, scatter, log_marginal_likelihood)", "stability": "provisional"},
+   "NormalQuadraticForm": {"kind": "class", "signature": "(weights, degrees=None, noncentralities=None, *, normal_scale=0.0, constant=0.0)", "stability": "provisional"},
    "TracyWidom": {"kind": "class", "signature": "(beta=1)", "stability": "provisional"},
    "TransformedDensity": {"kind": "class", "signature": "(base_log_pdf, inverse_map, jacobian_of_inverse=None, relative_step=1e-06)", "stability": "provisional"},
    "Vector": {"kind": "constant", "stability": "provisional", "type": "GenericAlias"},
@@ -8038,6 +8040,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7905,
+ "public_names": 7907,
  "schema": 1
 }
