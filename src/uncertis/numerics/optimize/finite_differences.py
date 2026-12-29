@@ -252,14 +252,11 @@ def _central_rows(found: Sequence[Any], steps: Vector) -> Matrix | None:
             return None
         if not all(map(math.isfinite, values)):
             return None
-    both = [2.0 * h for h in steps]
-    above, below = zip(*found[::2], strict=True), zip(*found[1::2], strict=True)
-    return tuple(
-        [
-            tuple([(u - v) / h for u, v, h in zip(upper, lower, both, strict=True)])
-            for upper, lower in zip(above, below, strict=True)
-        ]
-    )
+    columns = []
+    for upper, lower, h in zip(found[::2], found[1::2], steps, strict=True):
+        both = 2.0 * h
+        columns.append([(u - v) / both for u, v in zip(upper, lower, strict=True)])
+    return tuple(zip(*columns, strict=True))
 
 
 @_equation("EQ-OPT-FD-001")
