@@ -12633,6 +12633,14 @@ on Computers* 64(7), 2060-2070, 2015. DOI:
 Radford M. Neal. "Fast Exact Summation Using Small and Large Superaccumulators."
 Preprint, 2015. [arXiv:1505.05571](https://arxiv.org/abs/1505.05571).
 
+## REF-JOHANSSON-2017
+
+Fredrik Johansson. "Arb: Efficient Arbitrary-Precision Midpoint-Radius Interval
+Arithmetic." *IEEE Transactions on Computers* 66(8), 1281-1292, 2017. DOI:
+[10.1109/TC.2017.2690633](https://doi.org/10.1109/TC.2017.2690633).
+Cited for the library whose balls are the references in
+`tools/special_function_errors.py`.
+
 ## REF-MASSON-RIM-LEE-2019
 
 Charles Masson, Jee E. Rim, and Homin K. Lee. "DDSketch: A Fast and Fully-Mergeable

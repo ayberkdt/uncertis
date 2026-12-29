@@ -1754,8 +1754,13 @@ with `k = floor(x)` and support clipping; `S(x) = I_p(k+1, n-k)`.
 
 - Domain: finite `a>0`, `b>0`, and `0<=x<=1`.
 - Meaning: normalized beta integral. The implementation uses a continued
-  fraction and the symmetry branch selected around
-  `x=(a+1)/(a+b+2)` to evaluate the numerically smaller tail first.
+  fraction ([EQ-NUM-BETA-004]) up to `x=(a+1)/(a+b+2)`. Behind this point it
+  returns one minus the reflected value, which is at most 0.87 for `b > 1`.
+  For `b <= 1` it uses the power series in `1 - x`:
+  `I_x(a,b) = 1 - G (1 + b T)` with
+  `G = (1-x)^b Gamma(a+b) / (Gamma(a) Gamma(1+b))` and
+  `T = sum_(n>=1) (1-a)_n (1-x)^n / (n! (b+n))`, evaluated as
+  `-B - (1+B) b T` with `B = G - 1` from `expm1`.
 - Code: `stats.distributions._special.regularized_beta`.
 - Source: [REF-NIST-DLMF-BETA, Equations 8.17.2, 8.17.4, and 8.17.22].
 
@@ -1768,9 +1773,9 @@ Lentz continued fraction of `Q`.
 
 - Domain: finite `a > 0`, finite `y = rate x > 0`; the lower form for `y` well
   below `a + 1`, the upper form for `y` above it.
-- Meaning: the prefactor is formed as a logarithm
-  (`stats.distributions._special.log_gamma_kernel`, which uses a Stirling difference
-  for large shapes) and the series and fraction are the ones of
+- Meaning: the prefactor is formed as a logarithm with a sum of two doubles
+  (`stats.distributions._special.log_gamma_prefactor`, which uses a Stirling
+  difference for large shapes) and the series and fraction are the ones of
   [EQ-NUM-GAMMA-001] without the prefactor, so a probability below `1e-308`
   keeps its digits. Used by `log_cdf` and `log_sf` of the gamma and
   chi-square laws below the switch of [EQ-DIST-BASE-006].
@@ -1787,20 +1792,21 @@ Lentz continued fraction of `Q`.
 
 `log I_x(a,b) = log Gamma(a+b) - log Gamma(a) - log Gamma(b) + a log x +
 b log(1-x) - log a + log K(a,b,x)` for `x < (a+1)/(a+b+2)`, with `K` the
-continued fraction of [EQ-NUM-BETA-001].
+continued fraction of [EQ-NUM-BETA-001], evaluated through its even part
+[EQ-NUM-BETA-004].
 
 - Domain: finite `a > 0`, `b > 0`; `x` given through `log x` and `log(1-x)`
   (`log_unit_pair`), so a point below `1e-308` is valid.
 - Meaning: the small tail of the beta law, of the `F` law (through
   `y = nu1 x / (nu1 x + nu2)`) and of Student's `t` law (through
   `w = nu / (nu + z^2)`, with `log w = -softplus(log(z^2/nu))` and
-  `log(1-w) = -softplus(-log(z^2/nu))`, so that `w` need not be a double; used
-  for `nu` up to 1e8, above which the fraction at `w` within 1e-6 of one loses
-  digits and the old value is kept). The large-shape kernel takes an optional
-  exact offset `x (a+b) - a` (the `F`, `t`, binomial and negative binomial laws
-  pass it, built in rational arithmetic from the float `p`). The result is
-  `nan` when `x` is not below the split point, and the caller then uses the
-  other tail.
+  `log(1-w) = -softplus(-log(z^2/nu))`, so that `w` need not be a double). The
+  prefactor (`stats.distributions._special.log_beta_prefactor`) is a sum of two
+  doubles. For large shapes it takes an exact offset `x (a+b) - a`, which the
+  `F`, `t`, binomial and negative binomial laws build in rational arithmetic.
+  The split is decided with the smaller of `x` and `1-x`, so it holds for `x`
+  that round to one. The result is `nan` when `x` is not below the split point,
+  and the caller then uses the other tail.
 - Code: `stats.distributions._log_tails.log_beta_tail`,
   `stats.distributions._log_tails.log_unit_pair`,
   `stats.distributions._special.beta_continued_fraction`.
@@ -5686,8 +5692,9 @@ working precision.
 ### EQ-NUM-DIGAMMA-001 — Digamma and trigamma functions
 
 `psi(x) = psi(x+1) - 1/x`, `psi'(x) = psi'(x+1) + 1/x^2`;
-for `x >= 10`, `log x - psi(x) = 1/(2x) + sum_(k=1..6) B_(2k)/(2k x^(2k))`
-and `psi'(x) = 1/x + 1/(2x^2) + sum_(k=1..6) B_(2k)/x^(2k+1)`.
+for `x >= 10`, `log x - psi(x) = 1/(2x) + sum_(k=1..10) B_(2k)/(2k x^(2k))`
+and `psi'(x) = 1/x + 1/(2x^2) + sum_(k=1..10) B_(2k)/x^(2k+1)`;
+`log x - psi(x) = [log(x+n) - psi(x+n)] + sum_(j<n) 1/(x+j) - log(1 + n/x)`.
 
 - Domain: finite `x > 0`.
 - Meaning: derivatives of `log Gamma` needed by the gamma likelihood
@@ -13147,13 +13154,19 @@ With `w = -log(1 - t)`, `N = L + (s - 1)/2` and
 `(sinh(v/2)/(v/2))^(s-1) = sum_n e_n v^(2n)`, `n e_n = (s-1) sum_(k=1..n) k l_k e_(n-k)`,
 `l_k = B_(2k) / (2k (2k)!)`:
 `I_t(s, L) = Gamma(L+s)/(Gamma(L) N^s) sum_n e_n [Gamma(s+2n)/Gamma(s)] N^(-2n) P(s+2n, N w)`,
-and the same sum with `Q(s+2n, N w)` gives `I_(1-t)(L, s)` (asymptotic).
+and the same sum with `Q(s+2n, N w)` gives `I_(1-t)(L, s)` (asymptotic). The
+factor in front is [EQ-NUM-BETA-005].
 
 - Domain: `L >= 1e4`, `w <= 1`, `|s-1| s (s+1) <= 24 N^2`; the series in
   `v` converges for `|v| < 2 pi`.
 - Meaning: `I_x(a, b)` for a large first shape near `x = 1` (Student t with
-  huge degrees of freedom, F with a huge denominator) to about `1e-13`
-  relative, where the continued fraction stops early.
+  huge degrees of freedom, F with a huge denominator), where the continued
+  fraction needs many steps. Far out the terms of the second sum behave like
+  `(s w^2/24)^n / n!`, so they may grow before they fall. They diverge only
+  behind `n = pi N`. Until ADR-0724 the sum ended at the first term that was
+  larger than the one before, and tails beyond some fifteen standard deviations
+  were wrong by a factor (`I_x(12516, 1489)` at `x = 0.8045`: 6.8e-181 instead
+  of 3.3e-180).
 - Code: `stats.distributions._special.regularized_beta_pair`.
 - Source: [REF-DIDONATO-MORRIS-1992], [REF-NIST-DLMF-BETA, Section 8.17],
   [REF-NIST-DLMF, Sections 4.19 and 24.2].
@@ -13179,7 +13192,7 @@ for `log S(x)`.
 
 - Domain: any univariate law with `cdf` and `sf`; accuracy limited by the
   smaller tail's own accuracy (underflow below `1e-308` unless overridden);
-  below `1e-314` the family's log-space hook of [EQ-DIST-BASE-006] runs
+  below `2^-1022` the family's log-space hook of [EQ-DIST-BASE-006] runs
   instead.
 - Meaning: default `log_cdf` and `log_sf`.
 - Code: `stats.distributions.ContinuousDistribution`,
@@ -16250,8 +16263,8 @@ subnormal).
 
 ### EQ-DIST-BASE-006 — Log tails below the switch probability
 
-For a finite argument `x` with `F(x) < 1e-314` (or `S(x) < 1e-314`), a
-subnormal number, the logarithm is `_log_cdf_deep(x)` (`_log_sf_deep(x)`) of the family, not
+For a finite argument `x` with `F(x) < 2^-1022` (or `S(x) < 2^-1022`), the
+smallest normal double, the logarithm is `_log_cdf_deep(x)` (`_log_sf_deep(x)`) of the family, not
 `log(F(x))`. With `H` the cumulative hazard, `log S = -H(x)` and
 `log F = log(-expm1(-H))`, which is `log H` when `H < exp(-700)`; `log H` is
 formed directly (exponential `log(rate x)`, Weibull `k (log x - log scale)`,
@@ -16266,10 +16279,9 @@ through the normal law.
 
 - Domain: the argument is finite and not an automatic-differentiation
   variable; otherwise the generic code runs unchanged, and so it does for
-  every probability at or above the switch, 1e-314 (outputs there are
-  bit-identical to the previous `log(cdf)` and `log(sf)`; the switch is not at
-  1e-280 or at the smallest normal double because the log-space route was
-  measured worse than the old value above 1e-314, see ADR-0352).
+  every probability at or above the switch, which is a normal double. The
+  switch was 1e-314 until ADR-0724, because the log-space route was measured
+  worse than `log` of a subnormal probability at some points above it.
 - Meaning: below the switch `cdf` or `sf` has lost digits (it is subnormal or
   zero) while
   its logarithm is an ordinary double; each family returns that logarithm
@@ -16662,6 +16674,43 @@ the exponential by [EQ-NUM-DD-001].
 - Source: [REF-DIDONATO-MORRIS-1986], [REF-NIST-DLMF-GAMMA, Section 5.11],
   and [REF-DEKKER-1971].
 
+### EQ-NUM-BETA-004 — Even part of the continued fraction of the incomplete beta ratio
+
+`I_x(a, b) = x^a (1-x)^b / (a B(a, b)) * 1/f`,
+`f = b_0 + a_1/(b_1 + a_2/(b_2 + ...))` with `b_0 = r/(a + 1)`,
+`r = a + 1 - (a + b) x = 1 + a (1-x) - b x`,
+`a_1 = (a + b) (b - 1) x^2 / (a + 1)^2`,
+`a_m = (a+m-1) (a+b+m-1) m (b-m) x^2 / (a+2m-1)^2` for `m >= 2`, and
+`b_m = m + m (b-m) x/(a+2m-1) + (a+m) (r + m (2-x))/(a+2m+1)`.
+
+- Domain: `a, b > 0`, `0 <= x < 1`; used for `x < (a+1)/(a+b+2)`.
+- Meaning: the even part of the fraction `1/(1 + d_1/(1 + d_2/(1 + ...)))` of
+  DLMF 8.17.22: `f = 1 + d_1 - d_1 d_2/(1 + d_2 + d_3 - d_3 d_4/(...))`, with
+  the row `m` multiplied by `a + 2m`. Its convergents are every second one of
+  the original. For a large `a` and `x` near `a/(a+b)` the numbers `1 + d_m`
+  of the original are differences that leave `1/a` of their terms, so the
+  value lost a factor `a` of its digits. Here `r` is formed in double-double
+  arithmetic, and `b_m` is a sum of positive terms for `m < b`.
+- Code: `stats.distributions._special.regularized_beta_pair`.
+- Source: derived here from [REF-NIST-DLMF-BETA, Equations 8.17.22-8.17.23]
+  by the contraction of a continued fraction; the fraction is the one of
+  BFRAC in [REF-DIDONATO-MORRIS-1992] (not consulted for this record). The
+  tests compare the convergents of both fractions in rational arithmetic.
+
+### EQ-NUM-BETA-005 — Ratio of gamma functions around a large centre
+
+`log[Gamma(N+h+1/2) / (Gamma(N-h+1/2) N^(2h))] = -2 h sum_(k>=1) t^(2k)/(2k (2k+1))
++ h/(12 (N^2-h^2)) - 7 h (3N^2+h^2)/(1440 (N^2-h^2)^3) + ...`, `t = h/N`.
+
+- Domain: `N >= 1e4`, `h^3 <= 3 N^2`; the terms left out are below `1e-24`.
+- Meaning: the factor `Gamma(L+s)/(Gamma(L) N^s)` of [EQ-NUM-BETA-002] with
+  `h = s/2`. All terms are of the size of the result, where Stirling's formula
+  for each function has terms of size `h`.
+- Code: `stats.distributions._special.regularized_beta_pair`.
+- Source: derived here from the expansion of `log Gamma(z + 1/2)` in odd powers
+  of `1/z` ([REF-NIST-DLMF-GAMMA, Section 5.11(i), Equation 5.11.8]); checked
+  against ball arithmetic.
+
 ### EQ-NUM-BETA-003 — Double-double prefactor of the incomplete beta ratio
 
 `x^a (1-x)^b / B(a, b) = exp(a log1pmx(t) + b log1pmx(s) + [log(a)/2 -
@@ -16703,6 +16752,20 @@ Taylor coefficients in `eta` derived in exact rational arithmetic;
   `stats.distributions._special.regularized_gamma_q`.
 - Source: [REF-TEMME-1979], [REF-NIST-DLMF-GAMMA, Sections 5.11 and 8.12],
   and [REF-DIDONATO-MORRIS-1986].
+
+### EQ-NUM-GAMMA-005 — Logarithm of the gamma function near two
+
+`log Gamma(2 + z) = (1 - gamma_E) z + sum_(k>=2) (-1)^k (zeta(k) - 1) z^k / k`
+for `|z| < 2`, and `log Gamma(1 + z) = log Gamma(2 + z) - log(1 + z)`.
+
+- Domain: used for `|z| <= 1/2` with the terms up to `k = 27`; the rest is
+  below `3e-18 |z|`.
+- Meaning: `log Gamma(1 + a)` for `0 < a <= 1` with a small relative error,
+  without rounding `1 + a`. It is needed for `Q(a, x)` with `a < 1` and for
+  `I_x(a, b)` with `b <= 1`, which are not formed as differences from one.
+- Code: `stats.distributions._special.regularized_gamma_q`,
+  `stats.distributions._special.regularized_beta_pair`.
+- Source: [REF-NIST-DLMF-GAMMA, Section 5.7(i), Equation 5.7.3].
 
 ### EQ-DIST-DIR-007 — Stirling form of the Dirichlet normalizer and entropy
 

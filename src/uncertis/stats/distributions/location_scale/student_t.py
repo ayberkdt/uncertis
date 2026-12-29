@@ -45,18 +45,6 @@ from uncertis.stats.distributions._special import (
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
-_DEEP_MAX_NU = 1e8
-"""Largest ``nu`` for which the log-space tail is used at every point.
-
-Above it the continued fraction of the incomplete beta function, evaluated at
-``x = nu/(nu + t^2)`` within ``1e-6`` of one, loses more digits (1e-12 at
-``nu = 1e10``) than the old route keeps in the band just above the switch, so
-the old value is returned instead, except where
-``t^2 >= _DEEP_MIN_RATIO nu`` (``x`` at least ``1e-4`` from one).
-"""
-
-_DEEP_MIN_RATIO = 1e-4
-
 
 @_families.family(_families.STUDENT, "nu", "mu", "sigma")
 @dataclass(frozen=True, slots=True)
@@ -486,8 +474,6 @@ class StudentT(ContinuousDistribution):
             [REF-NIST-DLMF-BETA, Section 8.17].
 
         """
-        if self.nu > _DEEP_MAX_NU and magnitude * magnitude < _DEEP_MIN_RATIO * self.nu:
-            return safe_log(value)
         log_ratio = 2.0 * math.log(magnitude) - math.log(self.nu)
         # w = nu/(nu + t^2) and 1 - w = t^2/(nu + t^2) through softplus of
         # log(t^2/nu): neither logarithm cancels, whichever of w and 1 - w is

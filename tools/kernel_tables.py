@@ -43,6 +43,13 @@ def table(name: str, note: str, rows: Sequence[Sequence[float]], width: int) -> 
     return f"/* {note} */\n{head}\n{body}\n}};\n"
 
 
+def column(name: str, note: str, numbers: Sequence[float]) -> str:
+    """Return the definition of a table with one index."""
+    head = f"static const double {name}[{len(numbers)}] = {{"
+    rows = [f"    {v.hex()}," for v in numbers]
+    return "\n".join([f"/* {note} */", head, *rows, "};\n"])
+
+
 def text() -> str:
     """Return the contents of the file."""
     sys.path.insert(0, str(ROOT / "src"))
@@ -66,10 +73,16 @@ def text() -> str:
             powers,
             3,
         ),
-        "/* zeta(k) for k = 2 .. 21 */\n"
-        f"static const double zeta[{len(special._ZETA_VALUES)}] = {{\n"
-        + "\n".join(f"    {value.hex()}," for value in special._ZETA_VALUES)
-        + "\n};\n",
+        column(
+            "log_gamma_series",
+            "(-1)^k (zeta(k) - 1) / k for k = 2 .. 27",
+            special._LOG_GAMMA_SERIES,
+        ),
+        column(
+            "sinhc",
+            "The series of log(sinh(v / 2) / (v / 2)) in powers of v^2",
+            special._log_sinhc_coefficients(),
+        ),
         "#endif\n",
     ]
     return "\n".join(parts)

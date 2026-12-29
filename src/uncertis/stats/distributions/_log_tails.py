@@ -4,10 +4,9 @@
 itself has underflowed (``log S`` of an exponential law at ``x = 1000`` is
 ``-1000``, while ``S`` is below the smallest subnormal number). The generic
 ``log_cdf`` and ``log_sf`` of the families take the logarithm of ``cdf`` or
-``sf``. At or above :data:`LOG_TAIL_SWITCH` (``1e-314``, a subnormal number)
-the old value is returned bit for bit. Below it the value has lost its digits
-(one bit at ``5e-324``), so the family's
-``_log_cdf_deep`` and ``_log_sf_deep`` hooks (see
+``sf``. At or above :data:`LOG_TAIL_SWITCH`, the smallest normal double, this is
+the result. Below it a probability loses its digits (one bit is left at
+``5e-324``), so the family's ``_log_cdf_deep`` and ``_log_sf_deep`` hooks (see
 :mod:`uncertis.stats.distributions._base`) call the functions of this module
 instead. Every function here works with logarithms from start to end, so no
 intermediate quantity underflows.
@@ -35,44 +34,34 @@ the evidence for them is the comparison with 50-digit references in
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Callable
 from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.stats.distributions._special import (
-    LARGE_SHAPE,
     beta_continued_fraction,
     gamma_continued_fraction,
     gamma_series_sum,
     log_beta_function,
-    log_beta_kernel,
-    log_gamma_kernel,
+    log_beta_prefactor,
+    log_gamma_prefactor,
 )
 
-LOG_TAIL_SWITCH = 1e-314
+LOG_TAIL_SWITCH = sys.float_info.min
 """Probability below which the log-space route replaces ``log(cdf)``.
 
-At or above it the old value ``log(cdf)`` is returned bit for bit. The value
-lies in the subnormal range (the smallest normal double is
-2.2250738585072014e-308), where doubles are spaced by ``4.9e-324``, so ``log``
-of a probability ``p`` carries an absolute error of at most ``2.5e-324/p``:
-2.5e-15 at ``1e-309``, 2.5e-12 at ``1e-312`` and 2.5e-10 at the switch, and
-the old value is ``-inf`` below ``5e-324``. Measured against 50-digit
-references below ``1e-314``, the log-space route was at least as accurate as
-the old value at 61 of 61 count-law points of a first sample and at every
-Student t point tried (90 points, ``nu`` from 1e5 to 1e9). A second check
-found 13 of 232 binomial points where it was worse, by up to 1.9 digits: all
-in the corner of ``n`` from 1e10 to 1e12 with ``p`` within about 1e-5 of 0
-or 1, at probabilities from about 7e-315 to 1.2e-315 (none of the 148 points
-below that). The continued fraction there has a nearly constant absolute
-error of 4e-9 to 8e-9, so the crossover moves deeper as the parameters grow;
-no switch makes "at least as accurate" a guarantee. Between ``1e-314`` and
-``1e-312`` the route was worse at 12 of 140 count-law points (by up to 2.8
-digits, for the incomplete beta function with a huge shape and its argument
-near one) and for Student's ``t`` with ``nu >= 1e7`` (up to 190 units in the
-last place), so the old value is kept there; the switch is not at the
-smallest normal double for that reason.
+It is the smallest normal double, ``2.2250738585072014e-308``. Every probability
+above it has all its digits. Below it doubles are spaced by ``4.9e-324``, so the
+logarithm of a probability ``p`` has an absolute error of up to ``2.5e-324/p``
+(2.5e-12 at ``1e-312``), and it is ``-inf`` below ``5e-324``.
+
+Before ADR-0724 the switch was ``1e-314``, because the log-space route lost more
+digits than that at some points in between. Its prefactors are now sums of two
+doubles. At 400 points in this range for each of seven families, with shapes up to
+``1e10``, its largest absolute error was 2.4e-13 against 4.9e-10 for the logarithm
+of the probability, and it was not the worse one at any point.
 """
 
 
@@ -148,7 +137,7 @@ def log_gamma_lower_tail(a: float, x: float, rate: float = 1.0) -> float:
 
     ``P(a, y) = y^a e^-y / Gamma(a) * sum_n y^n / (a (a+1) ... (a+n))``; the
     logarithm of the prefactor comes from
-    :func:`~uncertis.stats.distributions._special.log_gamma_kernel` and the series is
+    :func:`~uncertis.stats.distributions._special.log_gamma_prefactor` and the series is
     summed by :func:`~uncertis.stats.distributions._special.gamma_series_sum`, so
     nothing underflows although ``P`` may be far below ``1e-308``.
 
@@ -171,7 +160,8 @@ def log_gamma_lower_tail(a: float, x: float, rate: float = 1.0) -> float:
         [EQ-NUM-GAMMA-001].
 
     """
-    return log_gamma_kernel(a, x, rate) + math.log(gamma_series_sum(a, rate * x))
+    front, rest = log_gamma_prefactor(a, x, rate)
+    return front + (rest + math.log(gamma_series_sum(a, rate * x)))
 
 
 @_equation("EQ-NUM-GAMMA-001")
@@ -206,7 +196,8 @@ def log_gamma_upper_tail(a: float, x: float, rate: float = 1.0) -> float:
     scaled = rate * x
     if scaled == math.inf:
         return -math.inf
-    return log_gamma_kernel(a, x, rate) + math.log(gamma_continued_fraction(a, scaled))
+    front, rest = log_gamma_prefactor(a, x, rate)
+    return front + (rest + math.log(gamma_continued_fraction(a, scaled)))
 
 
 @_equation("EQ-NUM-BETA-001")
@@ -225,10 +216,9 @@ def log_beta_tail(
     :func:`~uncertis.stats.distributions._special.beta_continued_fraction`. The point
     is given through ``log x`` and ``log(1 - x)``, each formed by the caller
     without cancellation, so a point whose value underflows (``x`` below
-    ``1e-308``) is still valid: the fraction is one there. For large shapes,
-    when both ``x`` and ``1 - x`` are ordinary doubles, the prefactor is the
-    Stirling-difference kernel
-    :func:`~uncertis.stats.distributions._special.log_beta_kernel`.
+    ``1e-308``) is still valid: the fraction is one there. When both ``x`` and
+    ``1 - x`` are ordinary doubles, the prefactor comes from
+    :func:`~uncertis.stats.distributions._special.log_beta_prefactor`.
 
     Args:
         a: Finite positive first shape.
@@ -255,17 +245,22 @@ def log_beta_tail(
     """
     point = math.exp(log_x)
     other = math.exp(log_complement)
-    if not point < (a + 1.0) / (a + b + 2.0):
+    # Near one the complement decides: 1 - x and the split can both round to one.
+    size = a + b + 2.0
+    small = point < (a + 1.0) / size if point <= 0.5 else other > (b + 1.0) / size
+    if not small:
         return math.nan
-    if max(a, b) >= LARGE_SHAPE and point >= 1e-280 and other >= 1e-280:
-        kernel = log_beta_kernel(a, b, point, other, offset)
+    if point >= 1e-280 and other >= 1e-280:
+        front, rest = log_beta_prefactor(a, b, point, other, offset)
     else:
         # log B(a, b) by Stirling differences: the three lgamma values of the
         # direct form cancel to an absolute error of about 1e-16 a log a when
-        # one shape is large and the point is too small for the kernel.
-        kernel = a * log_x + b * log_complement - log_beta_function(a, b)
+        # one shape is large and the point is too small for the prefactor.
+        front = a * log_x + b * log_complement - log_beta_function(a, b)
+        rest = 0.0
     complement = other if point > 0.5 else None
-    return kernel + math.log(beta_continued_fraction(a, b, point, complement) / a)
+    factor = beta_continued_fraction(a, b, point, complement)
+    return front + (rest + math.log(factor / a))
 
 
 @_equation("EQ-DIST-BASE-007")

@@ -325,10 +325,12 @@ def _table_log(index: int) -> DoubleDouble:
     """
     cached = _log_table.get(index)
     if cached is None:
+        # The operators of Decimal would round as the context of the caller says.
         context = Context(prec=40)
-        value = context.ln(Decimal(index)) - 6 * context.ln(Decimal(2))
+        scale = context.multiply(Decimal(6), context.ln(Decimal(2)))
+        value = context.subtract(context.ln(Decimal(index)), scale)
         high = float(value)
-        cached = (high, float(value - Decimal(high)))
+        cached = (high, float(context.subtract(value, Decimal(high))))
         _log_table[index] = cached
     return cached
 

@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0723)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0724)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -54,6 +54,19 @@ the mathematics re-derived.
   tests with the distance correlation, `hsic_indices`, `energy_distance_test` and `mmd_test` form the statistics of eight
   permutations side by side. An interval for a variance is 40 times as fast, tests of independence are 13 to 20 times as
   fast, and `mean` of 200 numbers takes 0.6 microseconds instead of 1.7 (ADR-0723).
+- The incomplete gamma and beta functions, the digamma function and its derivatives have smaller errors, and last digits of
+  probabilities, quantiles, p-values and intervals of gamma, beta, Student, Fisher, binomial and Poisson laws change.
+  `tools/special_function_errors.py` compares 29 functions and laws with ball arithmetic at 100,000 points each; the largest errors
+  and their reasons are in `docs/research/computing-core/special-functions.md` (ADR-0724).
+
+### Fixed (tails of the laws, ADR-0724)
+
+- Far lower tails of beta, Fisher and binomial laws with one large shape were too small, in one case by a factor of five
+  (`3.3e-180`). The incomplete beta function was off by up to `2e-12` for a large shape beside a small one.
+- Probabilities of gamma and beta laws depended on the precision of the module `decimal` that the calling program had set.
+- `log_cdf` and `log_sf` are right for every probability below the smallest normal double. Between `1e-314` and `2e-308` up to six
+  digits were missing. `StudentT(1e10).log_sf(40.0)` was minus infinity and is -804.608; count laws with billions of trials and gamma
+  and beta laws with shapes down to `1e-300` keep all digits.
 
 ### Fixed (reported numbers of evaluations)
 

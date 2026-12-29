@@ -46,6 +46,10 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
         "study record; the test recomputes it from its own rows and uses exact "
         "rational oracles, not this file, as expected values"
     ),
+    "benchmarks/results/special_function_errors.json": (
+        "measurement record (ADR-0724) with the hardest points and their exact values "
+        "from ball arithmetic; the test evaluates the functions there again"
+    ),
     "benchmarks/results/batch_gaussian.json": (
         "performance record; no test uses it as an expected value"
     ),

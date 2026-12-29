@@ -1686,8 +1686,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0482_beta_pair_small_member_by_complement",
         path="uncertis/stats/distributions/_special.py",
-        old="    if reflected <= _BETA_COMPLEMENT_MAX:\n",
-        new="    if reflected <= math.inf:\n",
+        old="    if second_shape <= 1.0:\n",
+        new="    if second_shape <= 0.0:\n",
         tests=("test_assurance_incomplete_gamma_beta",),
         origin="defect 2 of ADR-0482",
         meaning=(
@@ -21378,6 +21378,120 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_resampled_rows.RowTests",),
         origin="negative control of ADR-0723",
         meaning="A bootstrap has more replicates than were asked for.",
+    ),
+    Mutant(
+        name="first_denominator_in_doubles",
+        path="uncertis/stats/distributions/_special.py",
+        old="    if not _in_safe_range(a, b):\n",
+        new="    if True:\n",
+        tests=("test_special_function_errors.EvenPart.test_first_denominator",),
+        origin="negative control of ADR-0724",
+        meaning=(
+            "Near the mean of large shapes the start of the fraction has "
+            "lost its digits."
+        ),
+    ),
+    Mutant(
+        name="fraction_with_a_wrong_row",
+        path="uncertis/stats/distributions/_special.py",
+        old=(
+            "        denominator = index + rise + share * (start + index "
+            "* (1.0 + y))\n"
+        ),
+        new="        denominator = index + rise + share * (start + index * y)\n",
+        tests=("test_special_function_errors.EvenPart.test_value",),
+        origin="negative control of ADR-0724",
+        meaning="The continued fraction has another limit.",
+    ),
+    Mutant(
+        name="gamma_series_that_stops_where_its_terms_grow",
+        path="uncertis/stats/distributions/_special.py",
+        old="        if n > 0 and abs(term) <= 1e-17 * abs(total):\n",
+        new="        if n > 1:\n",
+        tests=("test_special_function_errors.FormerErrors.test_incomplete_beta",),
+        origin="negative control of ADR-0724",
+        meaning=(
+            "Far in the lower tail for large shapes a probability is "
+            "five times too small."
+        ),
+    ),
+    Mutant(
+        name="argument_without_its_second_part",
+        path="uncertis/stats/distributions/_special.py",
+        old="        total += change if upper else -change\n",
+        new="        total += 0.0 * change\n",
+        tests=("test_special_function_errors.FormerErrors.test_incomplete_beta",),
+        origin="negative control of ADR-0724",
+        meaning="One rounding of the argument costs the digits of a far tail.",
+    ),
+    Mutant(
+        name="ratio_of_gamma_functions_without_a_term",
+        path="uncertis/stats/distributions/_special.py",
+        old="    return first - second - 2.0 * total\n",
+        new="    return first - 2.0 * total\n",
+        tests=("test_special_function_errors.GammaRatios.test_products_around_a_centre",),
+        origin="negative control of ADR-0724",
+        meaning="The second term of the expansion around the centre is missing.",
+    ),
+    Mutant(
+        name="product_below_the_normal_range",
+        path="uncertis/stats/distributions/_special.py",
+        old="    near = product >= sys.float_info.min\n",
+        new="    near = product > 0.0\n",
+        tests=("test_special_function_errors.GammaRatios.test_scaled_ratio",),
+        origin="negative control of ADR-0724",
+        meaning="The logarithm of a subnormal product has lost its digits.",
+    ),
+    Mutant(
+        name="logarithms_in_the_context_of_the_caller",
+        path="uncertis/numerics/special/_double_double.py",
+        old="        context = Context(prec=40)\n",
+        new='        context = __import__("decimal").getcontext()\n',
+        tests=("test_special_function_errors.FormerErrors.test_the_context_of_decimals_changes_nothing",),
+        origin="negative control of ADR-0724",
+        meaning=(
+            "Probabilities depend on the precision of decimals that the "
+            "caller chose."
+        ),
+    ),
+    Mutant(
+        name="digamma_with_four_terms",
+        path="uncertis/numerics/special/polygamma.py",
+        old="        _DIGAMMA_COEFFICIENTS, 1.0 / (value * value)\n",
+        new="        _DIGAMMA_COEFFICIENTS[:4], 1.0 / (value * value)\n",
+        tests=("test_special_function_errors.Digamma",),
+        origin="negative control of ADR-0724",
+        meaning="The asymptotic series of the digamma function ends too early.",
+    ),
+    Mutant(
+        name="log_tail_of_a_subnormal_probability",
+        path="uncertis/stats/distributions/_log_tails.py",
+        old="LOG_TAIL_SWITCH = sys.float_info.min\n",
+        new="LOG_TAIL_SWITCH = 1e-314\n",
+        tests=("test_log_tail_repair.NormalBandTests",),
+        origin="negative control of ADR-0724",
+        meaning="The logarithm of a probability with few digits is returned.",
+    ),
+    Mutant(
+        name="split_decided_by_a_rounded_point",
+        path="uncertis/stats/distributions/_log_tails.py",
+        old=(
+            "    small = point < (a + 1.0) / size if point <= 0.5 else "
+            "other > (b + 1.0) / size\n"
+        ),
+        new="    small = point < (a + 1.0) / size\n",
+        tests=("test_log_tail_repair.LargeParameterTests",),
+        origin="negative control of ADR-0724",
+        meaning="Far tails of Student laws with very many degrees of freedom are zero.",
+    ),
+    Mutant(
+        name="log_prefactor_from_the_wrong_offset",
+        path="uncertis/stats/distributions/_special.py",
+        old="        exact = Fraction(a) + offset, Fraction(b) - offset\n",
+        new="        exact = Fraction(a) + offset, Fraction(b)\n",
+        tests=("test_log_tail_repair.LargeParameterTests",),
+        origin="negative control of ADR-0724",
+        meaning="The exact offset is left out of one of the two terms.",
     ),
     Mutant(
         name="binned_quantiles_without_the_next_value",

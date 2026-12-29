@@ -9921,7 +9921,7 @@
         "source": "file in the GitHub mirror bminor/glibc of the source repository, read at the tags 2.29, 2.31, 2.35, 2.39 and 2.42",
         "status": "confirmed"
       },
-      "bibliography_line": 12657,
+      "bibliography_line": 12665,
       "identifiers": {
         "url": "https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c"
       },
@@ -11376,7 +11376,7 @@
         "source": "arxiv.org",
         "status": "confirmed"
       },
-      "bibliography_line": 12643,
+      "bibliography_line": 12651,
       "identifiers": {
         "arxiv": "2001.06561"
       },
@@ -13806,6 +13806,21 @@
       "kind": "article",
       "title": "Hotelling's Theorem on the Volume of Tubes: Some Illustrations in Simultaneous Inference and Data Analysis",
       "year": 1990
+    },
+    "REF-JOHANSSON-2017": {
+      "authors": "Fredrik Johansson",
+      "bibliographic_check": {
+        "checked_at": "2026-12-29",
+        "source": "oskar-bordeaux.fr",
+        "status": "confirmed"
+      },
+      "bibliography_line": 12636,
+      "identifiers": {
+        "doi": "10.1109/TC.2017.2690633"
+      },
+      "kind": "article",
+      "title": "Arb: Efficient Arbitrary-Precision Midpoint-Radius Interval Arithmetic",
+      "year": 2017
     },
     "REF-JOHNSON-1978": {
       "authors": "Charles R. Johnson",
@@ -18158,7 +18173,7 @@
         "source": "arxiv.org",
         "status": "confirmed"
       },
-      "bibliography_line": 12636,
+      "bibliography_line": 12644,
       "identifiers": {
         "doi": "10.14778/3352063.3352135"
       },
@@ -19228,7 +19243,7 @@
         "source": "learn.microsoft.com, archive of the blog, page and comments as extracted by a web tool",
         "status": "confirmed"
       },
-      "bibliography_line": 12665,
+      "bibliography_line": 12673,
       "identifiers": {
         "url": "https://learn.microsoft.com/en-us/archive/blogs/nativeconcurrency/auto-vectorizer-in-visual-studio-2012-rules-for-loop-body"
       },
@@ -21572,7 +21587,7 @@
         "source": "peps.python.org",
         "status": "confirmed"
       },
-      "bibliography_line": 12649,
+      "bibliography_line": 12657,
       "identifiers": {
         "url": "https://peps.python.org/pep-0562/"
       },

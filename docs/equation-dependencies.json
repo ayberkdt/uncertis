@@ -24249,6 +24249,26 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-NUM-BETA-001": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-BETA-004",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-NUM-BETA-002": [
+      {
+        "certain": true,
+        "equation": "EQ-NUM-BETA-005",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-NUM-BETA-003": [
       {
         "certain": true,
@@ -24277,6 +24297,16 @@
         "code_witnesses": 4,
         "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
+      }
+    ],
+    "EQ-NUM-BETA-005": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-BETA-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-NUM-CIRC-001": [
@@ -24730,29 +24760,90 @@
       },
       {
         "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_gamma_prefactor",
+            "via": "stats.distributions._special._gamma_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-DD-001",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
         "equation": "EQ-NUM-GAMMA-001",
         "register": [
           "Meaning",
           "Source"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_gamma_prefactor",
+            "via": "stats.distributions._special._gamma_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-STIRLING-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-NUM-LOGTAIL-002": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions._log_tails.log_beta_tail",
-            "via": "stats.distributions._special.beta_continued_fraction"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-NUM-BETA-001",
         "register": [
           "Source",
           "formula"
         ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_beta_prefactor",
+            "via": "stats.distributions._special._shared_out"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-BETA-003",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-NUM-BETA-004",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_beta_prefactor",
+            "via": "stats.distributions._special._beta_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-DD-001",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_beta_prefactor",
+            "via": "stats.distributions._special._beta_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
       }
     ],

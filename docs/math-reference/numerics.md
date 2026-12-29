@@ -2157,6 +2157,8 @@ errors of a few `2^-104`; `exp(x_h + x_l) = exp(x_h) (1 + x_l)`.
   - [EQ-DIST-NORM-007](stats.distributions.md#eq-dist-norm-007--normal-cdf-survival-and-log-tails-from-a-double-double-z) Normal CDF, survival, and log tails from a double-double z (register formula; code `stats.distributions._continuous.standardized_double_double` via `numerics.special._double_double.two_product`)
   - [EQ-NUM-DD-002](numerics.md#eq-num-dd-002--table-driven-double-double-logarithm-and-stirling-remainder) Table-driven double-double logarithm and Stirling remainder (code `numerics.special._double_double.dd_log1pmx` via `numerics.special._double_double.dd_add`; code `numerics.special._double_double.dd_stirling_error` via `numerics.special._double_double.dd_add`)
   - [EQ-NUM-GAMMA-003](stats.distributions.md#eq-num-gamma-003--double-double-prefactor-of-the-incomplete-gamma-ratios) Double-double prefactor of the incomplete gamma ratios (register formula)
+  - [EQ-NUM-LOGTAIL-001](stats.distributions.md#eq-num-logtail-001--logarithms-of-incomplete-gamma-tails) Logarithms of incomplete-gamma tails (code `stats.distributions._special.log_gamma_prefactor` via `stats.distributions._special._gamma_exponent`)
+  - [EQ-NUM-LOGTAIL-002](stats.distributions.md#eq-num-logtail-002--logarithm-of-the-incomplete-beta-tail) Logarithm of the incomplete-beta tail (code `stats.distributions._special.log_beta_prefactor` via `stats.distributions._special._beta_exponent`)
 - Registry: [EQ-NUM-DD-001](../equation-registry.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic)
 
 ### EQ-NUM-DD-002 — Table-driven double-double logarithm and Stirling remainder
@@ -2237,8 +2239,9 @@ sigma(z) - log prod_(k<n) (a + k)`.
 ### EQ-NUM-DIGAMMA-001 — Digamma and trigamma functions
 
 `psi(x) = psi(x+1) - 1/x`, `psi'(x) = psi'(x+1) + 1/x^2`;
-for `x >= 10`, `log x - psi(x) = 1/(2x) + sum_(k=1..6) B_(2k)/(2k x^(2k))`
-and `psi'(x) = 1/x + 1/(2x^2) + sum_(k=1..6) B_(2k)/x^(2k+1)`.
+for `x >= 10`, `log x - psi(x) = 1/(2x) + sum_(k=1..10) B_(2k)/(2k x^(2k))`
+and `psi'(x) = 1/x + 1/(2x^2) + sum_(k=1..10) B_(2k)/x^(2k+1)`;
+`log x - psi(x) = [log(x+n) - psi(x+n)] + sum_(j<n) 1/(x+j) - log(1 + n/x)`.
 
 - Domain: finite `x > 0`.
 - Meaning: derivatives of `log Gamma` needed by the gamma likelihood

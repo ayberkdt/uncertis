@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import sys
 from dataclasses import dataclass
+from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -470,7 +471,9 @@ class Beta(ContinuousDistribution):
         if x >= 1.0:
             return safe_log(value)
         log_point, log_other = log_unit_pair(x)
-        result = log_beta_tail(self.alpha, self.beta, log_point, log_other)
+        a, b = Fraction(self.alpha), Fraction(self.beta)
+        offset = Fraction(x) * (a + b) - a
+        result = log_beta_tail(self.alpha, self.beta, log_point, log_other, offset)
         return safe_log(value) if math.isnan(result) else result
 
     @_equation("EQ-NUM-LOGTAIL-002")
@@ -512,7 +515,9 @@ class Beta(ContinuousDistribution):
         if x <= 0.0:
             return safe_log(value)
         log_point, log_other = log_unit_pair(x)
-        result = log_beta_tail(self.beta, self.alpha, log_other, log_point)
+        a, b = Fraction(self.alpha), Fraction(self.beta)
+        offset = a - Fraction(x) * (a + b)
+        result = log_beta_tail(self.beta, self.alpha, log_other, log_point, offset)
         return safe_log(value) if math.isnan(result) else result
 
     @_equation("EQ-DIST-INV-001")

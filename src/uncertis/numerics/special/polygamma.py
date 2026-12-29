@@ -20,7 +20,25 @@ from uncertis.core._checks import positive_real as _validated_positive
 #: [REF-NIST-DLMF-GAMMA, Section 5.2]
 EULER_GAMMA = 0.57721566490153286060651209008240243
 _ASYMPTOTIC_START = 10.0
-# B_(2k) / (2k) for k = 1..6: coefficients of x^(-2k) in log x - psi(x) - 1/(2x).
+# B_(2k) for k = 1..12.
+_BERNOULLI = (
+    1.0 / 6.0,
+    -1.0 / 30.0,
+    1.0 / 42.0,
+    -1.0 / 30.0,
+    5.0 / 66.0,
+    -691.0 / 2730.0,
+    7.0 / 6.0,
+    -3617.0 / 510.0,
+    43867.0 / 798.0,
+    -174611.0 / 330.0,
+    854513.0 / 138.0,
+    -236364091.0 / 2730.0,
+)
+# Ten terms leave less than 1e-18 of the value at x = 10; six left 1.6e-14.
+# Coefficients of x^(-2k-1) in psi'(x) - 1/x - 1/(2x^2):
+_TRIGAMMA_COEFFICIENTS = _BERNOULLI[:10]
+# B_(2k) / (2k), coefficients of x^(-2k) in log x - psi(x) - 1/(2x):
 _DIGAMMA_COEFFICIENTS = (
     1.0 / 12.0,
     -1.0 / 120.0,
@@ -28,15 +46,10 @@ _DIGAMMA_COEFFICIENTS = (
     -1.0 / 240.0,
     1.0 / 132.0,
     -691.0 / 32760.0,
-)
-# B_(2k) for k = 1..6: coefficients of x^(-2k-1) in psi'(x) - 1/x - 1/(2x^2).
-_TRIGAMMA_COEFFICIENTS = (
-    1.0 / 6.0,
-    -1.0 / 30.0,
-    1.0 / 42.0,
-    -1.0 / 30.0,
-    5.0 / 66.0,
-    -691.0 / 2730.0,
+    1.0 / 12.0,
+    -3617.0 / 8160.0,
+    43867.0 / 14364.0,
+    -174611.0 / 6600.0,
 )
 
 
@@ -79,8 +92,9 @@ def log_minus_digamma(x: float) -> float:
     """Return ``log x - psi(x)`` without cancellation for large ``x``.
 
     For ``x >= 10`` the asymptotic series
-    ``1/(2x) + sum_(k=1..6) B_(2k)/(2k x^(2k))`` is summed directly; smaller
-    arguments first apply ``psi(x) = psi(x + 1) - 1/x``.
+    ``1/(2x) + sum_(k=1..10) B_(2k)/(2k x^(2k))`` is summed directly. For
+    smaller arguments ``psi(x) = psi(x + n) - sum_(j<n) 1/(x + j)`` gives
+    ``log x - psi(x) = [log(x + n) - psi(x + n)] + sum 1/(x + j) - log1p(n/x)``.
 
     Args:
         x: Finite positive argument.
@@ -101,7 +115,10 @@ def log_minus_digamma(x: float) -> float:
     """
     value = _validated_positive(x, name="x")
     if value < _ASYMPTOTIC_START:
-        return math.log(value) - digamma(value)
+        steps = math.ceil(_ASYMPTOTIC_START - value)
+        lifted = log_minus_digamma(value + steps)
+        parts = [1.0 / (value + j) for j in range(steps)]
+        return math.fsum([lifted, -math.log1p(steps / value), *parts])
     return 0.5 / value + _even_power_series(
         _DIGAMMA_COEFFICIENTS, 1.0 / (value * value)
     )
@@ -123,7 +140,9 @@ def digamma(x: float) -> float:
 
     The recurrence ``psi(x) = psi(x + 1) - 1/x`` lifts the argument to at
     least 10, where the asymptotic series
-    ``log x - 1/(2x) - sum B_(2k)/(2k x^(2k))`` is truncated after ``k = 6``.
+    ``log x - 1/(2x) - sum B_(2k)/(2k x^(2k))`` is truncated after ``k = 10``.
+    Near the root 1.4616 the absolute error stays near one unit in the last
+    place of one, so the relative error grows there.
 
     Args:
         x: Finite positive argument.
@@ -143,11 +162,10 @@ def digamma(x: float) -> float:
 
     """
     value = _validated_positive(x, name="x")
-    shift = 0.0
-    while value < _ASYMPTOTIC_START:
-        shift += 1.0 / value
-        value += 1.0
-    return math.log(value) - log_minus_digamma(value) - shift
+    steps = max(math.ceil(_ASYMPTOTIC_START - value), 0)
+    lifted = value + steps
+    parts = [-1.0 / (value + j) for j in range(steps)]
+    return math.fsum([math.log(lifted), -log_minus_digamma(lifted), *parts])
 
 
 @_equation("EQ-NUM-DIGAMMA-001")
@@ -166,7 +184,7 @@ def trigamma(x: float) -> float:
 
     The recurrence ``psi'(x) = psi'(x + 1) + 1/x^2`` lifts the argument to at
     least 10, where ``1/x + 1/(2x^2) + sum B_(2k)/x^(2k+1)`` is truncated
-    after ``k = 6``.
+    after ``k = 10``.
 
     Args:
         x: Finite positive argument.
@@ -207,18 +225,6 @@ def trigamma(x: float) -> float:
     inverse_square = inverse * inverse
     series = inverse * _even_power_series(_TRIGAMMA_COEFFICIENTS, inverse_square)
     return inverse + 0.5 * inverse_square + series + shift
-
-
-# B_(2k) for k = 1..12.
-_BERNOULLI = (
-    *_TRIGAMMA_COEFFICIENTS,
-    7.0 / 6.0,
-    -3617.0 / 510.0,
-    43867.0 / 798.0,
-    -174611.0 / 330.0,
-    854513.0 / 138.0,
-    -236364091.0 / 2730.0,
-)
 
 
 @_equation("EQ-NUM-POLYGAMMA-001")

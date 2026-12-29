@@ -3,9 +3,9 @@
 ``log_cdf`` and ``log_sf`` used to return ``-inf`` (or a few digits) where the
 probability itself underflows although its logarithm is an ordinary double.
 The repair takes the logarithm of the probability exactly as before while the
-probability is at least ``LOG_TAIL_SWITCH = 1e-314`` (a subnormal number, below
-the smallest normal double ``2.2250738585072014e-308``) and uses a log-space
-evaluation below it. This module checks that
+probability is at least ``LOG_TAIL_SWITCH`` and uses a log-space evaluation below
+it. The switch was ``1e-314`` at first; since ADR-0724 it is the smallest normal
+double, ``2.2250738585072014e-308``. This module checks that
 
 * the outputs in the ordinary range are bit-for-bit those of the previous
   route, whose generic form is frozen below (``old_log_cdf``, ``old_log_sf``)
@@ -38,6 +38,8 @@ import math
 import struct
 import unittest
 from collections.abc import Callable
+from decimal import Decimal, localcontext
+from fractions import Fraction
 from typing import Any
 from unittest import mock
 
@@ -394,9 +396,8 @@ class BitwisePreservationTests(unittest.TestCase):
     def test_switch_is_applied_at_the_declared_probability(self) -> None:
         """The deep route runs only below the switch, never at or above it.
 
-        The hook is counted through a patch: the exponential law at the point
-        where ``sf`` equals ``1.1e-314`` must not reach it, at ``0.9e-314`` it
-        must.
+        The hook is counted through a patch: the exponential law just above the
+        smallest normal double must not reach it, and just below it must.
 
         References:
             [EQ-DIST-BASE-006]. No new equation.
@@ -417,9 +418,9 @@ class BitwisePreservationTests(unittest.TestCase):
             return original(self, x, value)
 
         with mock.patch.object(d.Exponential, "_log_sf_deep", spy):
-            law.log_sf(-math.log(1.1e-314))
+            law.log_sf(-math.log(1.001 * SWITCH))
             self.assertEqual(calls, [])
-            law.log_sf(-math.log(0.9e-314))
+            law.log_sf(-math.log(0.999 * SWITCH))
             self.assertEqual(len(calls), 1)
             law.log_sf(5.0)
             self.assertEqual(len(calls), 1)
@@ -474,8 +475,8 @@ class SwitchContinuityTests(unittest.TestCase):
 
         For ``t = 300, ..., 320`` the point ``x_t`` where the probability
         crosses ``10^-t`` is located with the unchanged ``cdf``/``sf``. While
-        the probability is at least the switch (``1e-314``) the old value is
-        returned, and it has the same bits as ``log`` of the probability.
+        the probability is at least the switch the old value is returned, and
+        it has the same bits as ``log`` of the probability.
         Below it the log-space route is used; it must agree with ``log`` of
         the probability within 8 units in the last place of the value plus
         the rounding of the subnormal itself
@@ -698,9 +699,9 @@ class TailSumTests(unittest.TestCase):
         """Tails that needed over 100000 terms are now ordinary evaluations.
 
         These raised ``ArithmeticError`` in the first version. The deep route
-        now runs only below ``1e-314``, so each point lies at a log level of
-        -725 or below: the value is finite, not above zero,
-        and the one with a reference (50-digit computation) agrees with it.
+        runs only where the probability is not a normal double, and each point
+        lies at a log level of -725 or below: the value is finite, not above
+        zero, and the one with a reference (50-digit computation) agrees with it.
 
         References:
             [EQ-DIST-BASE-007]. No new equation.
@@ -880,13 +881,12 @@ class LargeParameterTests(unittest.TestCase):
             self.assertLessEqual(abs(new - old), allowance, (law, side))
 
     def test_student_t_with_many_degrees_of_freedom(self) -> None:
-        """Accurate up to ``nu = 1e8``; above it only away from ``w = 1``.
+        """Accurate for every ``nu``, up to the normal law.
 
         The reference values are quadrature values of the density tail
-        (40 digits). Beyond ``nu = 1e8`` and for ``t^2 < 1e-4 nu`` the
-        continued fraction of the incomplete beta function cancels more than
-        it should, so the old result (``-inf`` where ``sf`` underflows) is
-        kept and no exception is raised.
+        (40 digits), and for ``t = 40`` with more than ``1e8`` degrees of freedom
+        values of ball arithmetic. Until ADR-0724 the result was ``-inf`` there:
+        the old continued fraction lost its digits for ``w`` near one.
 
         References:
             [EQ-NUM-LOGTAIL-002]. No new equation.
@@ -898,7 +898,11 @@ class LargeParameterTests(unittest.TestCase):
             (1e7, 40.0, -804.54436887087630),
             (1e7, 70.0, -2454.5673388474676),
             (1e8, 40.0, -804.60203408457120),
-            # Above 1e8 the route is used where t^2 >= 1e-4 nu (w away from one).
+            (2e8, 40.0, -804.60523803208013),
+            (1e10, 40.0, -804.60837793378550),
+            (1e12, 40.0, -804.60844137295404),
+            (1e15, 40.0, -804.60844201311299),
+            (1e100, 40.0, -804.60844201375379),  # that of the normal law
             (1e8, 100.0, -5005.2741753646197),
             (1e10, 1e3, -499982.82831135639),
             (1e12, 1e8, -4605220183502.9924),
@@ -907,18 +911,15 @@ class LargeParameterTests(unittest.TestCase):
             got = d.StudentT(nu).log_sf(t)
             self.assertAlmostEqual(got / reference, 1.0, delta=1e-13, msg=f"{nu} {t}")
             self.assertEqual(d.StudentT(nu).log_cdf(-t), got)
-        for nu in (1e10, 1e12):
-            self.assertEqual(d.StudentT(nu).log_sf(40.0), -math.inf)
-            self.assertEqual(d.StudentT(nu).log_cdf(-40.0), -math.inf)
-        for nu in (1e6, 1e7):
+        for nu in (1e6, 1e7, 1e9, 1e12):
             law = d.StudentT(nu)
             point = 35.7
             while law.sf(point) >= SWITCH:
                 point += 0.001
             old = math.log(law.sf(point))
             # The old value carries the rounding of the subnormal at the
-            # switch (up to 2.5e-324/p) and the new one up to 200 units.
-            allowance = 200 * math.ulp(old) + 1e-323 / law.sf(point)
+            # switch (up to 2.5e-324/p) and the new one up to 4 units.
+            allowance = 4 * math.ulp(old) + 1e-323 / law.sf(point)
             self.assertLessEqual(abs(law.log_sf(point) - old), allowance)
 
     def test_fisher_f_with_many_degrees_of_freedom(self) -> None:
@@ -1028,7 +1029,7 @@ class LargeParameterTests(unittest.TestCase):
 
 
 class NormalBandTests(unittest.TestCase):
-    """At or above ``1e-314`` the old value is returned unchanged.
+    """The logarithm of a normal double is ``log`` of it, and below that both agree.
 
     The review of the version with a switch at ``1e-280`` found probabilities
     between ``2.2e-308`` and ``1e-280`` where the log-space route had more
@@ -1036,7 +1037,7 @@ class NormalBandTests(unittest.TestCase):
     function with a huge first shape and its argument near one (binomial,
     negative binomial) and Student's ``t`` law with ``nu`` from 1e7 to 1e8.
     Those reproducers are pinned here as bit-for-bit equal to ``log`` of the
-    probability.
+    probability. Since ADR-0724 the route has no larger error at any of them.
 
     References:
         [EQ-DIST-BASE-006]. No new equation.
@@ -1117,28 +1118,53 @@ class NormalBandTests(unittest.TestCase):
                 )
 
     def test_student_t_in_the_subnormal_band(self) -> None:
-        """``nu = 1e8``: old down to ``1e-314``, then the log-space route.
+        """``nu = 1e8``: the probabilities are subnormal, their logarithms exact.
 
-        The references are quadrature values of the density tail (40 digits).
-        At ``t = 37.6`` (``sf = 1.1e-309``) the old value has 0.5 units of
-        error, the log-space route would have 100; at ``t = 38``
-        (``2.9e-316``) the old value is wrong in the ninth digit and the new
-        one right to 15.
+        The references are quadrature values of the density tail (40 digits) and
+        values of ball arithmetic. ``log`` of the probability is wrong in the
+        ninth digit at ``t = 38`` (``sf = 2.9e-316``).
 
         References:
             [EQ-NUM-LOGTAIL-002]. No new equation.
 
         """
         law = d.StudentT(1e8)
-        for t in (37.55, 37.6, 37.8):
-            self.assertGreaterEqual(law.sf(t), SWITCH)
-            self.assertTrue(same_bits(law.log_sf(t), math.log(law.sf(t))), t)
         for t, reference in (
+            (37.55, -709.54159260853350897),
+            (37.6, -711.42164485826277943),
+            (37.8, -718.96683523151309882),
             (38.0, -726.55199601154021339),
             (38.3, -738.00468229083485505),
         ):
             self.assertLess(law.sf(t), SWITCH)
-            self.assertAlmostEqual(law.log_sf(t) / reference, 1.0, delta=1e-13, msg=t)
+            got = law.log_sf(t)
+            self.assertLessEqual(abs(got - reference), 2 * math.ulp(reference), t)
+
+    def test_every_probability_below_the_normal_range_is_exact(self) -> None:
+        """Binomial tails between ``1e-314`` and ``2.2e-308``, by exact sums.
+
+        ``log`` of the probability has an error of up to ``2.5e-324/p`` there,
+        which is ``1e-10`` at ``p = 2e-314``.
+
+        References:
+            [EQ-NUM-LOGTAIL-002]. No new equation.
+
+        """
+        for n, p, k in ((1200, 0.25, 923), (1100, 0.5, 1091), (3000, 0.01, 408)):
+            law = d.Binomial(n, p)
+            self.assertLess(law.sf(k), SWITCH)
+            self.assertGreater(law.sf(k), 1e-316)
+            exact = Fraction(p)
+            total = sum(
+                math.comb(n, j) * exact**j * (1 - exact) ** (n - j)
+                for j in range(k + 1, min(n, k + 60) + 1)
+            )
+            with localcontext() as context:
+                context.prec = 40
+                ratio = Decimal(total.numerator) / Decimal(total.denominator)
+                reference = float(ratio.ln())
+            got = law.log_sf(k)
+            self.assertLessEqual(abs(got - reference), 2 * math.ulp(reference), law)
 
 
 class ClosedFormAndRelationTests(unittest.TestCase):
