@@ -25,6 +25,7 @@ from uncertis.stats.distributions.location_scale.normal import Normal
 from uncertis.stats.inference.testing._hypothesis import t_critical
 
 _STANDARD_NORMAL = Normal(0.0, 1.0)
+_ESTIMATED_SCALE = "normal approximation with estimated standard deviation"
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,20 +128,31 @@ def normal_mean_confidence_interval(
         scale = _exact_spread.stdev(sample)
         if scale == 0.0:
             raise ValueError("estimated-scale interval requires positive variation")
-        method = "normal approximation with estimated standard deviation"
+        method = _ESTIMATED_SCALE
     else:
         scale = require_finite_real(known_sigma, name="known_sigma")
         if scale <= 0.0:
             raise ValueError("known_sigma must be positive")
         method = "normal z interval with known standard deviation"
     center = math.fsum(sample) / len(sample)
-    critical = _STANDARD_NORMAL.isf(0.5 * (1.0 - checked_confidence))
-    half_width = critical * scale / math.sqrt(len(sample))
+    return _around(center, scale, len(sample), checked_confidence, method)
+
+
+@_equation("EQ-INF-CI-NMEAN-001")
+@_source("REF-CASELLA-BERGER-2002", where="Sections 9.2-9.3", relation="background")
+def _around(
+    center: float, scale: float, size: int, confidence: float, method: str
+) -> ConfidenceInterval:
+    """Return the normal interval around a mean of ``size`` values.
+
+    References:
+        [EQ-INF-CI-NMEAN-001], [REF-CASELLA-BERGER-2002, Sections 9.2-9.3].
+
+    """
+    critical = _STANDARD_NORMAL.isf(0.5 * (1.0 - confidence))
+    half_width = critical * scale / math.sqrt(size)
     return ConfidenceInterval(
-        center - half_width,
-        center + half_width,
-        checked_confidence,
-        method,
+        center - half_width, center + half_width, confidence, method
     )
 
 

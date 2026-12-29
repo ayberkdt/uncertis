@@ -49,7 +49,7 @@ from uncertis.uq import (
     QuantityOfInterest,
     select_outputs,
 )
-from uncertis.uq.modeling._runs import Runs, run_points
+from uncertis.uq.modeling._runs import Replayed, Runs, run_points
 from uncertis.uq.modeling.inputs import JointInput
 from uncertis.uq.verification.evaluation import describe_error, require_failure_policy
 
@@ -238,15 +238,16 @@ class _EvaluationSettings:
     """Per-model evaluation settings that are not part of the model value.
 
     Holds the cache, the executor and the size of its jobs, as they were installed by
-    :meth:`ProbabilisticModel.evaluation_context`. Pickling yields empty settings,
-    because executors cannot cross process boundaries.
+    :meth:`ProbabilisticModel.evaluation_context`, and how many runs took less than ten
+    milliseconds the last time. Pickling yields empty settings, because executors cannot
+    cross process boundaries.
 
     References:
         [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
     """
 
-    __slots__ = ("batch", "cache", "executor")
+    __slots__ = ("batch", "cache", "executor", "pace")
 
     @_source(
         "REF-PYTHON-DATAMODEL",
@@ -264,6 +265,7 @@ class _EvaluationSettings:
         self.batch: int | None = None
         self.cache: EvaluationCache | None = None
         self.executor: Executor | None = None
+        self.pace = 1
 
     @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
     def __reduce__(self) -> tuple[Any, tuple[()]]:
@@ -450,6 +452,7 @@ class ProbabilisticModel:
     failures: FailureLog = field(init=False, compare=False, repr=False)
     _settings: _EvaluationSettings = field(init=False, compare=False, repr=False)
     _fixed_items: dict[str, Any] = field(init=False, compare=False, repr=False)
+    _names: tuple[str, ...] = field(init=False, compare=False, repr=False)
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def __post_init__(self) -> None:
@@ -475,7 +478,7 @@ class ProbabilisticModel:
         for index, quantity in enumerate(quantities):
             if not isinstance(quantity, QuantityOfInterest):
                 raise TypeError(f"quantities[{index}] must be a QuantityOfInterest")
-        names = [quantity.name for quantity in quantities]
+        names = tuple([quantity.name for quantity in quantities])
         if len(set(names)) != len(names):
             raise ValueError("quantity names must be distinct")
         if not isinstance(self.fixed, Mapping):
@@ -499,7 +502,11 @@ class ProbabilisticModel:
         if counter._claimed:
             counter = EvaluationCounter(parent=counter)
         counter._claimed = True
+        if isinstance(self.model, Replayed):
+            forward = self.model.fitted(self.inputs.names, fixed, names)
+            object.__setattr__(self, "model", forward)
         object.__setattr__(self, "quantities", quantities)
+        object.__setattr__(self, "_names", names)
         object.__setattr__(self, "fixed", FrozenMapping(fixed))
         object.__setattr__(self, "_fixed_items", fixed)
         object.__setattr__(self, "on_failure", policy)
@@ -527,7 +534,7 @@ class ProbabilisticModel:
             [REF-SMITH-UQ-2024, Chapter 3].
 
         """
-        return tuple(quantity.name for quantity in self.quantities)
+        return self._names
 
     @property
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
@@ -656,6 +663,59 @@ class ProbabilisticModel:
         changed = replace(self, **changes)
         object.__setattr__(changed, "_settings", self._settings)
         return changed
+
+    @_equation("EQ-AD-REPLAY-001")
+    @_equation("EQ-UQ-001")
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def recorded(self, *, warn: bool = True) -> ProbabilisticModel:
+        """Return the same model, run from a record of what its function does.
+
+        The function is run once with numbers that write down what happens to them, and
+        the compiled module repeats this at many points without Python. Every record is
+        compared with the function when it is made and at the 1st, 2nd, 4th, 8th, ...
+        use, so the outputs are the same, bit by bit. A comparison of an input that
+        comes out in another way makes another record.
+
+        The function may use the arithmetic operators, comparisons, ``float``, ``sum``,
+        ``abs``, ``min``, ``max`` and the functions of ``math``, also in other functions
+        of yours that it calls by their names. It cannot be recorded if it uses a number
+        as an index, as text or in an array of NumPy; it is run as it is then, with a
+        warning. A model that reads a file or the time, or draws random numbers, raises
+        :class:`~uncertis.numerics.RecordingError` in the end.
+
+        Runs from the record count as evaluations. Without the compiled module the
+        function is run as it is.
+
+        Args:
+            warn: Whether to warn, once for every reason, when points are run without a
+                record.
+
+        Returns:
+            A model with its own counter that is linked to this one. Its ``model`` is a
+            :class:`RecordedModel` with a :meth:`~RecordedModel.report`.
+
+        Raises:
+            TypeError: If the model has an ``evaluate_batch`` of its own.
+
+        Equation:
+            [EQ-AD-REPLAY-001], [EQ-UQ-001].
+
+        References:
+            [EQ-AD-REPLAY-001], [REF-SMITH-UQ-2024, Chapter 3].
+
+        """
+        if isinstance(self.model, Replayed):
+            return self
+        if callable(getattr(self.model, "evaluate_batch", None)):
+            raise TypeError("a model with evaluate_batch cannot be recorded")
+        # Most programs never ask for a record and do not load what it needs.
+        from uncertis.uq.modeling.recorded_model import RecordedModel
+
+        names = self.quantity_names
+        forward = RecordedModel(
+            self.model, self.inputs.names, self._fixed_items, names, warn=warn
+        )
+        return self._changed(model=forward)
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def _parameters(self, x: Sequence[float] | Mapping[str, float]) -> dict[str, Any]:

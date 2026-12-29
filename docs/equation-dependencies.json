@@ -27830,6 +27830,18 @@
     ],
     "EQ-REL-ISDP-001": [
       {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "engineering.reliability.systems.system_failure_probability",
+            "via": "uq.modeling.inputs.JointInput.from_standard_normal_many"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MOD-NATAF-001",
+        "relation": "uses_result"
+      },
+      {
         "certain": false,
         "equation": "EQ-REL-IS-001",
         "register": [
@@ -28417,6 +28429,18 @@
           "formula"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "engineering.reliability.systems.system_failure_probability",
+            "via": "uq.modeling.inputs.JointInput.from_standard_normal_many"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MOD-NATAF-001",
+        "relation": "uses_result"
       },
       {
         "certain": true,

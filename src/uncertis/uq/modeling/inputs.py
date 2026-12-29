@@ -48,6 +48,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core.kernels import compiled as _compiled
+from uncertis.core.kernels import kernel_answers
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
@@ -1377,6 +1378,37 @@ def _latent_matrix_or_repair(latent: Matrix, *, repair: bool, source: str) -> Ma
     return result.matrix
 
 
+class _LawsForPoints:
+    """What the kernel for many points gets of all laws, once it was put together.
+
+    References:
+        [REF-PYTHON-DATAMODEL].
+
+    """
+
+    __slots__ = ("found",)
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __init__(self) -> None:
+        """Start without laws.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        self.found: tuple[tuple[Known | None, ...], tuple[Inverses, ...]] | None = None
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __reduce__(self) -> tuple[Any, tuple[()]]:
+        """Pickle without the laws; they are put together again.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        return (_LawsForPoints, ())
+
+
 @dataclass(frozen=True)
 class JointInput:
     """Joint law of named inputs: marginals plus a copula.
@@ -1419,6 +1451,7 @@ class JointInput:
     _discrete: tuple[bool, ...] = field(init=False, repr=False, compare=False)
     _copula: Copula = field(init=False, repr=False, compare=False)
     _names: tuple[str, ...] = field(init=False, repr=False, compare=False)
+    _laws: _LawsForPoints = field(init=False, repr=False, compare=False)
 
     @_equation("EQ-LINALG-001")
     @_equation("EQ-MOD-COPULA-001")
@@ -1443,6 +1476,7 @@ class JointInput:
         _validated_names(inputs)
         object.__setattr__(self, "inputs", inputs)
         object.__setattr__(self, "_names", tuple(item.name for item in inputs))
+        object.__setattr__(self, "_laws", _LawsForPoints())
         discrete = tuple(item.is_discrete for item in inputs)
         object.__setattr__(self, "_discrete", discrete)
         object.__setattr__(self, "_rosenblatt", False)
@@ -2214,6 +2248,8 @@ class JointInput:
                     )
                 )
             )
+        if kernel_answers("physical_points"):
+            return self._map_points((vector,), unit=False)[0]
         latent = vector if self.is_independent else matvec(self._lower, vector)
         return tuple(
             [
@@ -2270,6 +2306,8 @@ class JointInput:
         # Every entry is finite here, so "not 0 < v < 1" is "v <= 0 or v >= 1".
         if coordinates and (min(coordinates) <= 0.0 or max(coordinates) >= 1.0):
             raise ValueError("design coordinates must lie strictly inside (0, 1)")
+        if not self._rosenblatt and kernel_answers("physical_points"):
+            return self._map_points((coordinates,), unit=True)[0]
         if self.is_independent:
             return tuple(
                 [
@@ -2300,16 +2338,21 @@ class JointInput:
         if self._rosenblatt:
             one = self.from_unit if unit else self.from_standard_normal
             return tuple([one(point) for point in points])
-        laws: list[Known | None] = []
-        inverses: list[Inverses] = []
-        for item, discrete in zip(self.inputs, self._discrete, strict=True):
-            law: Any = item.distribution
-            laws.append(known_law(law))
-            survival = None if discrete else getattr(law, "isf", None)
-            inverses.append((law.quantile, survival))
+        found = self._laws.found
+        if found is None:
+            laws: list[Known | None] = []
+            inverses: list[Inverses] = []
+            for item, discrete in zip(self.inputs, self._discrete, strict=True):
+                law: Any = item.distribution
+                laws.append(known_law(law))
+                survival = None if discrete else getattr(law, "isf", None)
+                inverses.append((law.quantile, survival))
+            found = tuple(laws), tuple(inverses)
+            if None not in laws:  # A law of the user might change.
+                self._laws.found = found
         lower = None if self.is_independent else self._lower
         asked = points if isinstance(points, list | tuple) else tuple(points)
-        return _physical_points(asked, unit, lower, tuple(laws), tuple(inverses))
+        return _physical_points(asked, unit, lower, *found)
 
     @_equation("EQ-MOD-COP-ROSEN-001")
     @_equation("EQ-MOD-NATAF-001")

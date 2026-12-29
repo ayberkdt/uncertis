@@ -8,7 +8,7 @@ A faster program is often a slightly different program: it adds in another order
 - build the compiled kernels, and
 - check that the digits stay the same, on your machine and for your data.
 
-The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0717](../adr/ADR-0717-other-systems-and-no-global-lock.md), the measurements in
+The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0721](../adr/ADR-0721-recorded-models.md), the measurements in
 [research/computing-core](../research/computing-core/README.md).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/times-as-fast-dark.png"><img alt="For eleven kinds of work two marks on a logarithmic scale show how many times as fast it is than before, in Python alone and with compiled kernels" src="../images/guides/times-as-fast.png"></picture>
@@ -75,7 +75,37 @@ True
 
 `loss` can be used where `pressure_loss` was used. In a sampler the option `gradient="recorded"` does the same for a log density. `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their right-hand side is recorded.
 
-A record cannot know whether a function reads a clock, a random number or a list that changes. So the function is called again after 1, 2, 4, 8, ... uses. If it returns something else then, `RecordingError` says so.
+A record cannot know whether a function reads a clock, a random number or a list that changes. So the function is called with plain numbers as well before a record is kept, and again after 1, 2, 4, 8, ... uses. If the first call returns something else, there is no record. If a later one does, `RecordingError` says so.
+
+### Your models
+
+An uncertainty study runs one model at thousands of points. `model.recorded()` returns the same model with a record of its function, which may use `math` and may call other functions of yours ([ADR-0721](../adr/ADR-0721-recorded-models.md)):
+
+```python
+import math
+from uncertis.stats.distributions import Normal, Uniform
+from uncertis.uq import QuantityOfInterest
+from uncertis.uq.modeling import JointInput, ProbabilisticModel, RandomInput
+from uncertis.uq.propagation import propagate
+
+def orbit(p):
+    motion = math.sqrt(398600.4418 / p["a"] ** 3)
+    drift = -1.5 * motion * 1.08263e-3 * (6378.137 / p["a"]) ** 2
+    return {"node": math.degrees(drift * math.cos(math.radians(p["i"]))) * 86400.0}
+
+inputs = JointInput((RandomInput("a", Normal(7000.0, 20.0)), RandomInput("i", Uniform(97.0, 98.0))))
+model = ProbabilisticModel(inputs, orbit, (QuantityOfInterest("node", "node drift", unit="deg/day"),))
+quick = model.recorded()
+print(propagate(quick, 5000, seed=1).outputs == propagate(model, 5000, seed=1).outputs)
+print(quick.evaluations)
+```
+
+```text
+True
+5000
+```
+
+The function itself was called 13 times, to make the record and to compare it (`quick.model.report()` tells). Without the kernels of section 3 it is run as it is. Sensitivity and reliability methods take `quick` as well.
 
 ## 2. What can be kept?
 

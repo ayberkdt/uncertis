@@ -2155,13 +2155,12 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0485_normal_and_wilson_critical_value_from_half_plus_half",
         path="uncertis/stats/inference/testing/confidence.py",
-        old="    critical = _STANDARD_NORMAL.isf(0.5 * (1.0 - checked_confidence))\n",
+        old="    critical = _STANDARD_NORMAL.isf(0.5 * (1.0 - confidence))\n",
         new=(
             '    critical = __import__("statistics").NormalDist().inv_cdf(\n'
-            "        0.5 + 0.5 * checked_confidence\n"
+            "        0.5 + 0.5 * confidence\n"
             "    )\n"
         ),
-        count=2,
         tests=("test_assurance_t_tests",),
         origin="defect 6 of ADR-0485",
         meaning=(
@@ -2536,9 +2535,9 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="adr0488_cache_shared_between_forward_maps_in_batches",
-        path="uncertis/uq/modeling/model.py",
-        old="                key = store.key(item, self.model)\n",
-        new="                key = store.key(item)\n",
+        path="uncertis/uq/modeling/_runs.py",
+        old="            key = cache.key(item, model.model)\n",
+        new="            key = cache.key(item)\n",
         tests=("test_assurance_workflow_integrity",),
         origin="defect 2 of ADR-0488",
         meaning=(
@@ -20551,12 +20550,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="coordinates_without_their_matrix",
         path="uncertis/numerics/optimize/settled_differences.py",
         old=(
-            "        except ValueError:\n            break\n        frame = "
-            "_Frame(basis, volume, now)\n"
+            "        except ValueError:\n            break\n        finally:\n"
         ),
         new=(
             "        except ValueError:\n            frame = _Frame(basis, volume, "
-            "now)\n            break\n        frame = _Frame(basis, volume, now)\n"
+            "now)\n            break\n        finally:\n"
         ),
         tests=(
             "test_settled_differences.SettledDifferencesTests.test_a_function_that_ends_while_it_is_measured_again",
@@ -21252,11 +21250,62 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="records_without_a_gradient_are_kept",
         path="uncertis/numerics/autodiff/recording.py",
-        old="                if len(places) == self.width:\n",
-        new="                if places:\n",
+        old="            elif len(places) == self.width:\n",
+        new="            elif places:\n",
         tests=("test_recorded_functions.Paths",),
         origin="negative control of ADR-0715 (needs the compiled kernels)",
         meaning="A point outside of the support is kept as a path.",
+    ),
+    Mutant(
+        name="records_that_the_function_does_not_confirm",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "            if _bits(results) != "
+            "_bits(tuple([log.numbers[k] for k in places])):\n"
+        ),
+        new="            if not places:\n",
+        tests=("test_recorded_functions.Dishonest",),
+        origin="negative control of ADR-0721",
+        meaning="A random function, or one that asks for a type, gets a record.",
+    ),
+    Mutant(
+        name="sums_of_another_package_that_nobody_sees",
+        path="uncertis/numerics/autodiff/recording.py",
+        old='    is_sum = name == "add" and _SUM_CORRECTS\n',
+        new="    is_sum = False\n",
+        tests=("test_substitution.Modules",),
+        origin="negative control of ADR-0721 (from Python 3.12 on)",
+        meaning="A record adds without the correction of the built-in sum.",
+    ),
+    Mutant(
+        name="functions_in_a_table_that_are_not_copied",
+        path="uncertis/numerics/autodiff/substitution.py",
+        old="        if self._has_functions(value):\n            table",
+        new="        if False:\n            table",
+        tests=("test_substitution.Copies",),
+        origin="negative control of ADR-0721",
+        meaning="A model that looks up a function in a dictionary has no record.",
+    ),
+    Mutant(
+        name="recorded_models_with_parameters_in_another_order",
+        path="uncertis/uq/modeling/recorded_model.py",
+        old="        self._names = (*self.inputs, *fixed)\n",
+        new="        self._names = (*self.inputs, *self.shared, *self.others)\n",
+        tests=("test_recorded_models.SameResults",),
+        origin="negative control of ADR-0721 (needs the compiled kernels)",
+        meaning="A model that adds all of its parameters has other last digits.",
+    ),
+    Mutant(
+        name="recorded_models_that_take_true_for_one",
+        path="uncertis/uq/modeling/recorded_model.py",
+        old=(
+            "            if type(found) is not type(value) or "
+            "not isinstance(value, int | str):\n"
+        ),
+        new="            if not isinstance(value, int | str):\n",
+        tests=("test_recorded_models.Changes",),
+        origin="negative control of ADR-0721 (needs the compiled kernels)",
+        meaning="A record serves a fixed parameter of another type.",
     ),
     Mutant(
         name="several_results_become_the_first",

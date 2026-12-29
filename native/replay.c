@@ -9,51 +9,21 @@
  * With both functions of an initial value problem in this form, the loops over the steps
  * need no Python either: ``fixed_steps`` and ``steps_to_event``. They stop in front of a
  * step that Python has to look at. */
-#include "kernels.h"
+#include "replay.h"
 #include "exact.h"
 #include "structmember.h"
+#include "sums.h"
 
-enum replayed {
-    PLUS, MINUS, TIMES, OVER, NEGATIVE, ABSOLUTE, POWERED, APPLIED, DIRECTION, ACCUMULATED,
-    SUMMED, LENGTH, CALLED_FUNCTION, STEP_INSIDE,
-    IF_LESS, IF_NOT_LESS, IF_AT_MOST, IF_NOT_AT_MOST, IF_EQUAL, IF_NOT_EQUAL,
-    IF_FINITE, IF_NOT_FINITE, IF_MISSING, IF_NOT_MISSING, IF_INFINITE, IF_NOT_INFINITE,
-    REPLAYED
-};
+#define Real double
+#define CHOOSE(condition, yes, no) ((condition) ? (yes) : (no))
 
 static const char *const names_of_operations[REPLAYED] = {
     "add", "sub", "mul", "div", "neg", "abs", "pow", "function", "atan2", "accumulate",
-    "fsum", "hypot", "call", "step",
+    "mod", "floordiv",
+    "fsum", "sum", "hypot", "call", "step",
     "less", "not less", "at_most", "not at_most", "equal", "not equal",
     "isfinite", "not isfinite", "isnan", "not isnan", "isinf", "not isinf",
 };
-
-/* out = code(first, second, third). Sums, calls and steps have a list of operands: ``third``
- * is its position in the operands of the record; it begins with its length. */
-typedef struct {
-    int code, out, first, second, third;
-} Operation;
-
-typedef struct {
-    PyObject_HEAD
-    /* The numbers of a run: inputs, constants, then the results of operations. */
-    Py_ssize_t inputs, constants, places, operations, operands, outputs;
-    double *constant;
-    Operation *operation;
-    int *operand, *output;
-    PyObject *called; /* functions and Paths */
-} Record;
-
-typedef struct {
-    PyObject_HEAD
-    vectorcallfunc vectorcall;
-    Py_ssize_t inputs, outputs;
-    int scalar;
-    PyObject *records; /* a tuple; the one that held last is in front */
-    unsigned long long uses, check_at;
-    PyObject *shape; /* the length of every argument, or -1 for a number */
-    PyObject *reference;
-} Paths;
 
 static PyTypeObject *record_type, *paths_type;
 
@@ -96,8 +66,7 @@ static int call_with(PyObject *function, const double *v, const int *places, int
     return status;
 }
 
-/* The numbers at some places, summed as math.fsum does; 0 if Python has to do it */
-static int sum_of(const double *v, const int *places, int count, double *value)
+int sum_of(const double *v, const int *places, int count, double *value)
 {
     double s = 0.0, c = 0.0, a = 0.0;
     int fine = 1;
@@ -131,6 +100,38 @@ static int sum_of(const double *v, const int *places, int count, double *value)
 static int is_finite(double value)
 {
     return value - value == 0.0;
+}
+
+int python_remainder(double x, double y, double *value)
+{
+    if (y == 0.0 || !is_finite(x) || !is_finite(y))
+        return 0;
+    double rest = fmod(x, y); /* exact */
+    if (rest == 0.0)
+        rest = copysign(0.0, y);
+    else if ((y < 0.0) != (rest < 0.0))
+        rest += y;
+    *value = rest;
+    return 1;
+}
+
+int python_floor_division(double x, double y, double *value)
+{
+    if (y == 0.0 || !is_finite(x) || !is_finite(y))
+        return 0;
+    const double rest = fmod(x, y);
+    double quotient = (x - rest) / y;
+    if (rest != 0.0 && (y < 0.0) != (rest < 0.0))
+        quotient -= 1.0;
+    if (quotient == 0.0) {
+        *value = copysign(0.0, x / y);
+        return 1;
+    }
+    double whole = floor(quotient);
+    if (quotient - whole > 0.5)
+        whole += 1.0;
+    *value = whole;
+    return is_finite(whole);
 }
 
 /* Perform the operations. v holds the inputs and the constants. 1 if the record holds, 0 if
@@ -172,10 +173,26 @@ static int run_record(const Record *record, double *v, int depth)
             /* The reverse mode does not look at a node whose adjoint is zero. */
             v[o->out] = y == 0.0 ? x : x + y * v[o->third];
             break;
+        case REMAINDER:
+            if (!python_remainder(x, y, v + o->out))
+                return 0;
+            break;
+        case FLOORED:
+            if (!python_floor_division(x, y, v + o->out))
+                return 0;
+            break;
         case SUMMED: {
             const int *list = record->operand + o->third;
             if (!sum_of(v, list + 1, list[0], v + o->out))
                 return 0;
+            break;
+        }
+        case SUMMED_IN_TURN: { /* the built-in sum; the first number is its start */
+            const int *list = record->operand + o->third;
+            double total = v[list[1]], rest = 0.0;
+            for (int k = 1; k < list[0]; k++)
+                PLUS_TERM(total, rest, v[list[1 + k]]);
+            v[o->out] = WITH_REST(total, rest);
             break;
         }
         case LENGTH: {
@@ -366,11 +383,11 @@ static int is_inside(const Record *record, const Operation *o)
         return o->third < places;
     if (o->code < SUMMED || o->code > STEP_INSIDE)
         return 1;
-    const int alone = o->code == SUMMED || o->code == LENGTH, more = alone ? 1 : 2;
+    const int alone = o->code <= LENGTH, more = alone ? 1 : 2;
     if (o->third + more > operands)
         return 0;
     const int *list = record->operand + o->third;
-    if (list[0] < 0 || list[0] > operands - o->third - more)
+    if (list[0] < (o->code == SUMMED_IN_TURN) || list[0] > operands - o->third - more)
         return 0;
     for (int k = 0; k < list[0]; k++)
         if (!among(list[more + k], places))
@@ -422,8 +439,12 @@ static PyObject *new_record(PyTypeObject *type, PyObject *args, PyObject *names)
         fine = count % numbers == 0 && self->outputs > 0;
         for (Py_ssize_t k = 0; k < self->outputs; k++)
             fine = fine && among(self->output[k], places);
-        for (Py_ssize_t k = 0; k < self->operations; k++)
-            fine = fine && is_inside(self, self->operation + k);
+        self->alone = 1;
+        for (Py_ssize_t k = 0; k < self->operations; k++) {
+            const Operation *o = self->operation + k;
+            fine = fine && is_inside(self, o);
+            self->alone &= o->code != CALLED_FUNCTION && o->code != STEP_INSIDE;
+        }
     }
     if (!fine && !PyErr_Occurred())
         PyErr_SetString(PyExc_ValueError, "an operation names a place that is not there");
@@ -636,6 +657,192 @@ static PyObject *run_along(Paths *self, PyObject *const *args, Py_ssize_t count)
     return found;
 }
 
+/* -- Many points ---------------------------------------------------------------------- */
+
+#define TOGETHER 1024 /* so many points are read before they are run */
+
+/* The points of a sequence, each with as many floats as the function has inputs less the
+ * ``shared`` ones that are the same for all points */
+typedef struct {
+    Paths *paths;
+    PyObject *points, *records;
+    Py_ssize_t shared, operations;
+    double *x, *found, *room;
+    int alone;
+} Batch;
+
+static int start_batch(Batch *batch, Paths *paths, PyObject *points, PyObject *shared)
+{
+    const Py_ssize_t inputs = paths->inputs, outputs = paths->outputs;
+    batch->paths = paths;
+    batch->points = points;
+    batch->shared = length_of(shared);
+    if (batch->shared < 0 || batch->shared > inputs)
+        return 0;
+    batch->records = records_of(paths);
+    batch->alone = 1;
+    for (Py_ssize_t k = 0; k < PyTuple_GET_SIZE(batch->records); k++) {
+        const Record *record = (const Record *)PyTuple_GET_ITEM(batch->records, k);
+        batch->alone &= record->alone;
+        batch->operations += record->operations;
+    }
+    batch->x = doubles((inputs + outputs) * TOGETHER);
+    batch->room = doubles(batch->alone ? room_for(batch->records) : inputs + outputs);
+    if (batch->x == NULL || batch->room == NULL)
+        return 0;
+    batch->found = batch->x + inputs * TOGETHER;
+    double *last = batch->x + (inputs - batch->shared) * TOGETHER;
+    for (Py_ssize_t i = 0; i < batch->shared; i++) {
+        PyObject *item = items_of(shared)[i];
+        if (!PyFloat_CheckExact(item))
+            return 0;
+        for (Py_ssize_t k = 0; k < TOGETHER; k++)
+            last[i * TOGETHER + k] = PyFloat_AS_DOUBLE(item);
+    }
+    return 1;
+}
+
+static void end_batch(Batch *batch)
+{
+    Py_XDECREF(batch->records);
+    PyMem_Free(batch->x);
+    PyMem_Free(batch->room);
+}
+
+/* Run the points from ``start`` on, but not more than TOGETHER. The number of points with
+ * results in front of the first one that Python has to handle, or -1 with an exception */
+static Py_ssize_t run_batch(Batch *batch, Py_ssize_t start, Py_ssize_t stop)
+{
+    Paths *paths = batch->paths;
+    const Py_ssize_t own = paths->inputs - batch->shared;
+    Py_ssize_t count = 0;
+    for (; count < TOGETHER && start + count < stop; count++) {
+        /* A function that a record calls might change the list. */
+        if (start + count >= length_of(batch->points))
+            break;
+        PyObject *point = items_of(batch->points)[start + count];
+        int fine = length_of(point) == own;
+        for (Py_ssize_t i = 0; fine && i < own; i++) {
+            PyObject *item = items_of(point)[i];
+            fine = PyFloat_CheckExact(item);
+            if (fine)
+                batch->x[i * TOGETHER + count] = PyFloat_AS_DOUBLE(item);
+        }
+        if (!fine)
+            break;
+    }
+    if (count == 0 || PyTuple_GET_SIZE(batch->records) == 0)
+        return 0;
+    Py_ssize_t done = 0;
+    if (batch->alone) {
+        UNLOCKED_IF((double)count * (double)batch->operations > LONG_WORK,
+                    done = run_columns(batch->records, batch->x, count, TOGETHER,
+                                       batch->found, batch->room));
+        return done;
+    }
+    double work = 0.0;
+    for (; done < count; done++) {
+        for (Py_ssize_t i = 0; i < paths->inputs; i++)
+            batch->room[i] = batch->x[i * TOGETHER + done];
+        const int status = go_on(&work, 50.0)
+                               ? run_paths(paths, batch->room, batch->room + paths->inputs, 0)
+                               : -1;
+        if (status < 0)
+            return -1;
+        if (status == 0)
+            break;
+        for (Py_ssize_t j = 0; j < paths->outputs; j++)
+            batch->found[j * TOGETHER + done] = batch->room[paths->inputs + j];
+    }
+    return done;
+}
+
+/* The results at a point of a batch */
+static PyObject *results_at(const Batch *batch, Py_ssize_t k)
+{
+    const Paths *paths = batch->paths;
+    if (paths->scalar)
+        return PyFloat_FromDouble(batch->found[k]);
+    PyObject *made = PyTuple_New(paths->outputs);
+    for (Py_ssize_t j = 0; made != NULL && j < paths->outputs; j++) {
+        PyObject *value = PyFloat_FromDouble(batch->found[j * TOGETHER + k]);
+        if (value == NULL)
+            Py_CLEAR(made);
+        else
+            PyTuple_SET_ITEM(made, j, value);
+    }
+    return made;
+}
+
+/* Put the results of the first points of a batch into lists: one list with the results of
+ * every point, or a list for each result. In the second case infinite and missing results are
+ * left to Python. The number of points that were entered, or -1 with an exception */
+static Py_ssize_t enter(const Batch *batch, Py_ssize_t count, PyObject *into, int apart)
+{
+    for (Py_ssize_t k = 0; k < count; k++) {
+        const Py_ssize_t outputs = apart ? batch->paths->outputs : 1;
+        for (Py_ssize_t j = 0; apart && j < outputs; j++)
+            if (!is_finite(batch->found[j * TOGETHER + k]))
+                return k;
+        for (Py_ssize_t j = 0; j < outputs; j++) {
+            PyObject *value = apart ? PyFloat_FromDouble(batch->found[j * TOGETHER + k])
+                                    : results_at(batch, k);
+            const int done =
+                value == NULL ? -1 : PyList_Append(apart ? items_of(into)[j] : into, value);
+            Py_XDECREF(value);
+            if (done < 0)
+                return -1;
+        }
+    }
+    return count;
+}
+
+/* many(points, shared, start, stop): a list with the results at the points from ``start`` on,
+ * up to ``stop`` or to one for which Python has to call the function. The numbers in
+ * ``shared`` are the last inputs of all points. The caller counts the uses.
+ *
+ * enter(points, shared, start, stop, columns): the same with a list for each result; returns
+ * the position at which it ended. */
+static PyObject *run_many(Paths *self, PyObject *const *args, Py_ssize_t count)
+{
+    const int apart = count == 5;
+    Py_ssize_t start, stop, at;
+    if (count < 4 || count > 5 || !load_count(args[2], &start) ||
+        !load_count(args[3], &stop) || length_of(args[0]) < 0 ||
+        (apart && (!PyTuple_CheckExact(args[4]) || PyTuple_GET_SIZE(args[4]) != self->outputs))) {
+        PyErr_SetString(PyExc_TypeError, "a list of points, the shared numbers, two positions "
+                                         "and lists for the results are needed");
+        return NULL;
+    }
+    for (Py_ssize_t j = 0; apart && j < self->outputs; j++)
+        if (!PyList_CheckExact(PyTuple_GET_ITEM(args[4], j))) {
+            PyErr_SetString(PyExc_TypeError, "a list for each result is needed");
+            return NULL;
+        }
+    PyObject *points = own_copy(args[0], 2), *shared = own_copy(args[1], 1);
+    PyObject *into = apart ? Py_NewRef(args[4]) : PyList_New(0);
+    Batch batch;
+    memset(&batch, 0, sizeof batch);
+    double work = 0.0;
+    int fine = points != NULL && shared != NULL && into != NULL && kernel_mode() != OFF &&
+               start_batch(&batch, self, points, shared);
+    at = start;
+    while (fine && at < stop) {
+        const Py_ssize_t done = run_batch(&batch, at, stop);
+        const Py_ssize_t entered = done > 0 ? enter(&batch, done, into, apart) : done;
+        if (entered > 0)
+            at += entered;
+        fine = entered == TOGETHER && go_on(&work, 50.0 * TOGETHER);
+    }
+    end_batch(&batch);
+    COUNT_UP(answered[RECORD], at - start);
+    PyObject *result = PyErr_Occurred() ? NULL : apart ? PyLong_FromSsize_t(at) : Py_NewRef(into);
+    Py_XDECREF(points);
+    Py_XDECREF(shared);
+    Py_XDECREF(into);
+    return result;
+}
+
 static PyObject *add_record(Paths *self, PyObject *given)
 {
     Record *record = (Record *)given;
@@ -736,6 +943,12 @@ static PyMethodDef paths_methods[] = {
     {"along", (PyCFunction)(void (*)(void))run_along, METH_FASTCALL,
      "along(first, last)\n--\n\nReturn the results at (*first, x) for the numbers x in last, up "
      "to one for\nwhich the function has to be called."},
+    {"many", (PyCFunction)(void (*)(void))run_many, METH_FASTCALL,
+     "many(points, shared, start, stop)\n--\n\nReturn the results at (*point, *shared) for the "
+     "points from start to stop, up to\none for which the function has to be called."},
+    {"enter", (PyCFunction)(void (*)(void))run_many, METH_FASTCALL,
+     "enter(points, shared, start, stop, columns)\n--\n\nAppend the results to one list each "
+     "and return the position of the first point\nwithout finite results."},
     {NULL},
 };
 

@@ -97,6 +97,12 @@ class Recorder:
         return make
 
 
+def entered(paths: Any, arguments: tuple[Any, ...], outputs: int) -> list[Any]:
+    """Return the position at which ``enter`` ends, and what it appended."""
+    columns: tuple[list[float], ...] = tuple([[] for _ in range(outputs)])
+    return [paths.enter(*arguments, columns), *columns]
+
+
 def steps_of_recorded_functions(ready: Call) -> Iterator[tuple[str, Call, Call]]:
     """Yield records, a function inside of another one, and the loops over steps."""
 
@@ -112,9 +118,11 @@ def steps_of_recorded_functions(ready: Call) -> Iterator[tuple[str, Call, Call]]
             lambda t, y: (y[1], -9.81 - inner(y[0], y[1]) * y[1]), (None, 2)
         )
         height = recorded(lambda t, y: y[0] + admath.lgamma(3.0 + t), (None, 2))
+        alone = recorded(lambda x: (x[0] % x[1], sum(x, 0.5)) if x[0] < x[1] else (), 3)
         for _ in range(3):
             fall(0.0, (10.0, 1.0))
             height(0.0, (10.0, 1.0))
+            alone((0.5, 1.5, 0.25))
     finally:
         recording.compiled_module = before
     for kind, known in recorder.seen:
@@ -131,6 +139,11 @@ def steps_of_recorded_functions(ready: Call) -> Iterator[tuple[str, Call, Call]]
             paths.add(kind(**known))
             point = (0.5, 1.5, 0.25)[:size]
             yield name, make, lambda paths=paths, point=point: paths.run(point)
+            many = ([point] * 5, (), 0, 5)
+            yield f"{name}/many", ready, lambda p=paths, a=many: p.many(*a)
+            some = ([point[:-1]] * 5, point[-1:], 1, 5)
+            into = partial(entered, paths, some, len(known["outputs"]))
+            yield f"{name}/enter", ready, into
         else:
             yield name, make, ready
     rates, event = fall.compiled, height.compiled

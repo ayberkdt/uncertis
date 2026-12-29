@@ -283,7 +283,69 @@ int add_samples(PyObject *module)
     return PyModule_AddFunctions(module, functions_of_samples);
 }
 
+/* (point, steps): the places of all central differences, x + h and x - h for one coordinate
+ * after the other */
+static PyObject *run_both_sides(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    const Py_ssize_t size = names == NULL && count == 2 ? length_of(args[0]) : -1;
+    double few[32], *x = few;
+    if (size < 0 || size > 100000 || (size > 16 && (x = doubles(2 * size)) == NULL))
+        return NULL;
+    PyObject *found = NULL;
+    if (PyTuple_CheckExact(args[0]) && load_vector(args[0], size, x, 0) &&
+        load_vector(args[1], size, x + size, 0))
+        found = PyList_New(2 * size);
+    for (Py_ssize_t k = 0; found != NULL && k < 2 * size; k++) {
+        const Py_ssize_t i = k / 2;
+        PyObject *moved = PyTuple_New(size);
+        PyObject *value = PyFloat_FromDouble(k % 2 ? x[i] - x[size + i] : x[i] + x[size + i]);
+        if (moved == NULL || value == NULL) {
+            Py_XDECREF(moved);
+            Py_XDECREF(value);
+            Py_CLEAR(found);
+            break;
+        }
+        for (Py_ssize_t j = 0; j < size; j++)
+            PyTuple_SET_ITEM(moved, j,
+                             j == i ? value : Py_NewRef(PyTuple_GET_ITEM(args[0], j)));
+        PyList_SET_ITEM(found, k, moved);
+    }
+    if (x != few)
+        PyMem_Free(x);
+    return found;
+}
+
+/* (outcomes, steps): the quotients (f(x + h) - f(x - h)) / (2 h), or None if one of the outcomes
+ * is not a finite float */
+static PyObject *run_quotients(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    const Py_ssize_t size = names == NULL && count == 2 ? length_of(args[1]) : -1;
+    if (size < 0 || length_of(args[0]) != 2 * size)
+        return NULL;
+    PyObject *const *outcomes = items_of(args[0]), *const *steps = items_of(args[1]);
+    for (Py_ssize_t k = 0; k < size; k++)
+        if (!PyFloat_CheckExact(steps[k]) || !(fabs(PyFloat_AS_DOUBLE(steps[k])) > 0.0))
+            return NULL;
+    for (Py_ssize_t k = 0; k < 2 * size; k++)
+        if (!PyFloat_CheckExact(outcomes[k]) || !isfinite(PyFloat_AS_DOUBLE(outcomes[k])))
+            Py_RETURN_NONE;
+    PyObject *found = PyTuple_New(size);
+    for (Py_ssize_t k = 0; found != NULL && k < size; k++) {
+        const double upper = PyFloat_AS_DOUBLE(outcomes[2 * k]);
+        const double lower = PyFloat_AS_DOUBLE(outcomes[2 * k + 1]);
+        const double both = 2.0 * PyFloat_AS_DOUBLE(steps[k]);
+        PyObject *value = PyFloat_FromDouble((upper - lower) / both);
+        if (value == NULL)
+            Py_CLEAR(found);
+        else
+            PyTuple_SET_ITEM(found, k, value);
+    }
+    return found;
+}
+
 const KernelEntry sample_kernels[] = {
+    {"both_sides", run_both_sides},
+    {"quotients", run_quotients, 1},
     {"physical_points", run_physical_points, 3},
     {"are_vectors", run_are_vectors, 2},
     {NULL, NULL},

@@ -24,7 +24,7 @@ from uncertis.stats.descriptive.exact_moments import (
     _root,
 )
 
-__all__ = ["pstdev", "pvariance", "stdev", "variance"]
+__all__ = ["pstdev", "pvariance", "stdev", "variance", "variance_and_stdev"]
 
 
 @_equation("EQ-STAT-EXACT-001")
@@ -102,6 +102,21 @@ def stdev(values: Iterable[float]) -> float:
     data = _as_sequence(values)
     found = _spread(data, 1)
     return statistics.stdev(data) if found is None else _root(*found, _UNIT)
+
+
+@_equation("EQ-STAT-EXACT-001")
+def variance_and_stdev(values: Iterable[float]) -> tuple[float, float]:
+    """Return both :func:`variance` and :func:`stdev`, which rest on the same sums.
+
+    References:
+        [EQ-STAT-EXACT-001].
+
+    """
+    data = _as_sequence(values)
+    found = _spread(data, 1)
+    if found is None:
+        return statistics.variance(data), statistics.stdev(data)
+    return _quotient(*found, 2 * _UNIT, "the variance"), _root(*found, _UNIT)
 
 
 @_equation("EQ-STAT-EXACT-001")

@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from operator import mul
 from types import MappingProxyType
 from typing import Literal
 
@@ -419,9 +420,15 @@ class LimitStateFunction:
             [EQ-REL-MLS-001].
 
         """
+        outputs, threshold = self._outputs.outcomes(points), self.state.threshold
+        above = self.state.failure == "above"
         return [
-            value if isinstance(value, Exception) else self.state.margin(value)
-            for value in self._outputs.outcomes(points)
+            value
+            if isinstance(value, Exception)
+            else threshold - value
+            if above
+            else value - threshold
+            for value in outputs
         ]
 
 
@@ -846,10 +853,10 @@ def _hlrf_iterate(
             raise _VanishedGradientError(
                 f"limit-state gradient vanished at u={u}; FORM direction undefined"
             )
-        alpha = tuple(-component / grad_norm for component in grad)
+        alpha = tuple([-component / grad_norm for component in grad])
         projection = dot(alpha, u)
         residual = norm(
-            tuple(ui - projection * ai for ui, ai in zip(u, alpha, strict=True))
+            tuple([ui - projection * ai for ui, ai in zip(u, alpha, strict=True)])
         )
         if abs(value) <= tol * scale and residual <= tol * max(1.0, norm(u)):
             converged = True
@@ -858,8 +865,8 @@ def _hlrf_iterate(
         if iterations >= iterations_limit:
             break
         factor = (dot(grad, u) - value) / (grad_norm * grad_norm)
-        target = tuple(factor * component for component in grad)
-        direction = tuple(t - ui for t, ui in zip(target, u, strict=True))
+        target = tuple([factor * component for component in grad])
+        direction = tuple([t - ui for t, ui in zip(target, u, strict=True)])
         if line_search:
             penalty = 2.0 * max(norm(u), norm(target)) / grad_norm
             merit = 0.5 * dot(u, u) + penalty * abs(value)
@@ -869,7 +876,7 @@ def _hlrf_iterate(
             trial_value = 0.0
             for _ in range(_MAX_LINE_SEARCH):
                 trial = tuple(
-                    ui + step * di for ui, di in zip(u, direction, strict=True)
+                    [ui + step * di for ui, di in zip(u, direction, strict=True)]
                 )
                 trial_value = function(trial)
                 trial_merit = 0.5 * dot(trial, trial) + penalty * abs(trial_value)
@@ -1283,13 +1290,13 @@ def _rotation_with_last_row(alpha: Vector) -> Matrix:
     for i in range(size):
         if i == pivot:
             continue
-        vector = [1.0 if j == i else 0.0 for j in range(size)]
-        for _ in range(2):
-            for row in basis:
-                projection = math.fsum(v * r for v, r in zip(vector, row, strict=True))
-                vector = [v - projection * r for v, r in zip(vector, row, strict=True)]
-        length = math.sqrt(math.fsum(v * v for v in vector))
-        basis.append(tuple(v / length for v in vector))
+        vector = [0.0] * size
+        vector[i] = 1.0
+        for row in (*basis, *basis):
+            projection = math.fsum(map(mul, vector, row))
+            vector = [v - projection * r for v, r in zip(vector, row, strict=True)]
+        length = math.sqrt(math.fsum(map(mul, vector, vector)))
+        basis.append(tuple([v / length for v in vector]))
     return tuple(basis[1:]) + (basis[0],)
 
 

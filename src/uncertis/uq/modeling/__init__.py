@@ -149,6 +149,7 @@ if TYPE_CHECKING:
         RandomFieldInput,
         karhunen_loeve_inputs,
     )
+    from uncertis.uq.modeling.recorded_model import RecordedModel
     from uncertis.uq.modeling.tensor_inputs import (
         TensorCopula,
         joint_input_from_density,
@@ -219,6 +220,7 @@ __all__ = [
     "ProbabilisticModel",
     "RandomFieldInput",
     "RandomInput",
+    "RecordedModel",
     "StudentTCopula",
     "VineCopula",
     "VineCopulaFit",

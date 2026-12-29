@@ -2765,6 +2765,7 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "hessian_sparsity jacobian_sparsity"
         ),
         "uncertis.numerics.autodiff.sparse.pattern": "SparsityPattern",
+        "uncertis.numerics.autodiff.substitution": "with_admath",
         "uncertis.numerics.benchmark.profiles": (
             "DataProfile PerformanceProfile data_profile first_converged_evaluation "
             "performance_profile performance_ratios"
@@ -4339,6 +4340,7 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "EvaluationBatch EvaluationCounter ModelFunction ProbabilisticModel"
         ),
         "uncertis.uq.modeling.random_field": "RandomFieldInput karhunen_loeve_inputs",
+        "uncertis.uq.modeling.recorded_model": "RecordedModel",
         "uncertis.uq.modeling.tensor_inputs": "TensorCopula joint_input_from_density",
         "uncertis.uq.modeling.vines": (
             "CVineCopula DVineCopula PAIR_COPULA_FAMILIES PairCopula VineCopula "

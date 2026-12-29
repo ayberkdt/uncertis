@@ -39,6 +39,49 @@ Point = Sequence[float] | Mapping[str, float]
 _BLOCK_SECONDS: Final = 0.01
 
 
+class Replayed:
+    """The base of :class:`~uncertis.uq.modeling.RecordedModel`.
+
+    Programs without recorded models can do without the modules for derivatives, which
+    the subclass needs.
+
+    References:
+        [EQ-AD-REPLAY-001]. No equation is evaluated.
+
+    """
+
+    __slots__ = ()
+
+    @_equation("EQ-AD-REPLAY-001")
+    def fitted(
+        self, inputs: Sequence[str], fixed: Mapping[str, Any], outputs: Sequence[str]
+    ) -> Replayed:
+        """Return a forward model with a record for these names.
+
+        References:
+            [EQ-AD-REPLAY-001]. No equation is evaluated.
+
+        """
+        raise NotImplementedError
+
+    @_equation("EQ-AD-REPLAY-001")
+    def enter(
+        self,
+        points: tuple[Vector, ...],
+        fixed: Mapping[str, Any],
+        start: int,
+        stop: int,
+        columns: tuple[list[float], ...],
+    ) -> int:
+        """Append the outputs at points for which the record holds; return the next one.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        raise NotImplementedError
+
+
 class Runs:
     """What came out of the runs at many points.
 
@@ -295,10 +338,10 @@ def _fill(
         [EQ-UQ-001], [REF-SMITH-UQ-2024, Chapter 3].
 
     """
-    model, size = task.model, len(points)
-    start, block = 0, 1
+    model, size, settings = task.model, len(points), task.model._settings
+    start, block = 0, settings.pace
     while start < size:
-        stop, before = min(start + block, size), len(columns[0])
+        first, stop, before = start, min(start + block, size), len(columns[0])
         began = perf_counter()
         try:
             start, failed, found = _next_runs(model, points, start, stop, columns)
@@ -320,7 +363,8 @@ def _fill(
             start += 1
         else:
             elapsed = max(perf_counter() - began, 1e-6)
-            block = max(1, min(2 * block, int(block * _BLOCK_SECONDS / elapsed)))
+            fitting = int((stop - first) * _BLOCK_SECONDS / elapsed)
+            block = settings.pace = max(1, min(2 * block, fitting))
 
 
 @_equation("EQ-UQ-001")
@@ -351,14 +395,20 @@ def _next_runs(
 
     """
     names, fixed, wanted = model.inputs.names, model._fixed_items, model.quantity_names
+    record = model.model if isinstance(model.model, Replayed) else None
     module = compiled_module("model_runs")
-    if module is not None:
+    if module is not None and record is None:
         found: tuple[int, bool, Any] = module.model_runs(
             model.model, names, fixed, wanted, points, start, stop, columns
         )
         return found
     forward, isfinite = model.model, math.isfinite
-    for position in range(start, stop):
+    position = start
+    while position < stop:
+        if record is not None:
+            position = record.enter(points, fixed, position, stop, columns)
+            if position == stop:
+                break
         parameters: dict[str, Any] = dict(zip(names, points[position], strict=True))
         if fixed:
             parameters.update(fixed)
@@ -374,6 +424,7 @@ def _next_runs(
                 return position, False, output
         for column, value in zip(columns, values, strict=True):
             column.append(value)
+        position += 1
     return stop, False, None
 
 

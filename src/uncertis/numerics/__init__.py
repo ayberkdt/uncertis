@@ -26,6 +26,8 @@ Main entry points:
     ``recorded``: a function that is run once and then repeated from the list of
         its operations, with the same bits: values, gradients, and right-hand sides
         for the integrators with fixed steps (ADR-0715).
+    ``with_admath``: a copy of a function that is written with ``math``, for numbers
+        with derivatives (ADR-0721).
     ``GradientProvider``: one typed protocol for a value and gradient with
         the method that ran, its exactness and counts, with adapters for the
         evaluator, the derivative products and the RK4 adjoint sweeps, an
@@ -232,6 +234,7 @@ if TYPE_CHECKING:
         sparse_jacobian,
         star_coloring,
     )
+    from uncertis.numerics.autodiff.substitution import with_admath
     from uncertis.numerics.benchmark.profiles import (
         DataProfile,
         PerformanceProfile,
@@ -463,6 +466,7 @@ __all__ = [
     "polynomial_roots_on_unit",
     "recorded",
     "trace_program",
+    "with_admath",
     "IMPLICIT_RESIDUAL_TOLERANCE",
     "IMPLICIT_U_FLOOR",
     "IMPLICIT_TOLERANCE",

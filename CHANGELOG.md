@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0720)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0721)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -34,6 +34,15 @@ the mathematics re-derived.
   out the first points of a Sobol' sequence costs nothing any more (ADR-0720).
 - All variances and standard deviations that came from the module `statistics` are formed from exact sums. The numbers are
   the same, and 1,000 of them take 20 microseconds instead of 450 (ADR-0720).
+- New: `ProbabilisticModel.recorded()`. The model runs from a record of what its function does, with the same
+  outputs, counts and errors. A study of 4,000 points of a beam takes 2.4 milliseconds instead of 40, one of a
+  million points 1.1 s and 770 MB instead of 12.4 s and 1,452 MB. `RecordedModel.report()` tells how often the
+  record was used (ADR-0721).
+- Functions that use `math`, `float()`, `sum`, `%` or `//` can be recorded. `numerics.with_admath` returns a
+  copy of such a function that can also be differentiated. `RecordedFunction.many` takes many points at once
+  (ADR-0721).
+- A record is kept only if the function returns the same bits for floats. Functions with random numbers have
+  none and are called as they are, with a warning; before, their second call raised `RecordingError` (ADR-0721).
 
 ### Fixed (reported numbers of evaluations)
 

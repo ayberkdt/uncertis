@@ -20,6 +20,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import finite_value as _finite_value
+from uncertis.core.kernels import compiled
 from uncertis.core.many_points import (
     Ahead,
     outcomes_at,
@@ -129,13 +130,10 @@ def _difference_steps(
                 raise ValueError("relative_step must be positive")
         scales = _per_coordinate(typical_scale, size, "typical_scale", 1.0)
         raw = tuple(
-            multiplier * max(abs(x), s) for x, s in zip(point, scales, strict=True)
+            [multiplier * max(abs(x), s) for x, s in zip(point, scales, strict=True)]
         )
-    steps: list[float] = []
-    for x, h in zip(point, raw, strict=True):
-        exact = (x + h) - x
-        steps.append(exact if exact > 0.0 else h)
-    return tuple(steps)
+    moves = [(x + h) - x for x, h in zip(point, raw, strict=True)]
+    return tuple([m if m > 0.0 else h for m, h in zip(moves, raw, strict=True)])
 
 
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
@@ -196,6 +194,7 @@ def _moved(point: Vector, index: int, delta: float) -> Vector:
 
 
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@compiled("both_sides")
 def _both_sides(point: Vector, steps: Vector) -> list[Vector]:
     """Return the points of all central differences.
 
@@ -213,6 +212,7 @@ def _both_sides(point: Vector, steps: Vector) -> list[Vector]:
 
 @_equation("EQ-OPT-FD-001")
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@compiled("quotients")
 def _central_quotients(found: Sequence[Any], steps: Vector) -> Vector | None:
     """Return a gradient from the outcomes at :func:`_both_sides`.
 

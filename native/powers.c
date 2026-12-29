@@ -24,6 +24,7 @@ double (*volatile const library_sin)(double) = sin;
 double (*volatile const library_cos)(double) = cos;
 double (*volatile const library_erfc)(double) = erfc;
 double (*volatile const library_pow)(double, double) = pow;
+double (*volatile const library_atan2)(double, double) = atan2;
 
 /* Whether the largest error of pow is known: the version of the library at run time */
 static int known_error = 0;

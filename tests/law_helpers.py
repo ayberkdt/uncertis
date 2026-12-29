@@ -331,9 +331,29 @@ def pick_freeze(stream: Stream) -> tuple[Any, ...]:
     return column(), column(), columns, rows
 
 
+def steps_around(stream: Stream) -> tuple[Any, ...]:
+    """Return a point and the steps of its central differences."""
+    size = stream.choice((0, 1, 2, 6, 15, 16, 17, 40))
+    point = tuple(
+        stream.gauss(0.0, 1.0) * 10.0 ** stream.randrange(-3, 9) for _ in range(size)
+    )
+    return point, tuple(1e-6 * max(1.0, abs(x)) for x in point)
+
+
+def results_around(stream: Stream) -> tuple[Any, ...]:
+    """Return outcomes at the points of central differences, and the steps."""
+    _, steps = steps_around(stream)
+    found: list[Any] = [stream.gauss(0.0, 3.0) for _ in range(2 * len(steps))]
+    if found and stream.random() < 0.3:
+        others = (math.nan, -math.inf, None, 1, ValueError("no solution"))
+        found[stream.randrange(len(found))] = stream.choice(others)
+    return found, steps
+
+
 MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
     "are_vectors": rows_of_floats,
     "binomial_sum": masses,
+    "both_sides": steps_around,
     "conditional_moves": chains,
     "digital_rows": net,
     "halton_rows": halton_axes,
@@ -346,6 +366,7 @@ MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
     "paired_rows": lambda s: (state(s), *sizes(s)),
     "physical_points": joint_points,
     "pick_freeze": pick_freeze,
+    "quotients": results_around,
     "regularized_beta": beta_point,
     "regularized_gamma_p": gamma_point,
     "regularized_gamma_q": gamma_point,

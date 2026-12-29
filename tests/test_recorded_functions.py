@@ -10,6 +10,7 @@ import copy
 import math
 import pickle
 import random
+import statistics
 import struct
 import sys
 import threading
@@ -44,6 +45,7 @@ from uncertis.stats import distributions as laws
 from uncertis.stats.inference import ppl
 
 MODES = ("off", "on", "check")
+ANSWERS = [2.0 * k + 2.0 for k in range(9)]
 FUNCTIONS = (
     *("sqrt", "exp", "expm1", "log", "log1p", "log2", "log10", "sin", "cos", "tan"),
     *("asin", "acos", "atan", "sinh", "cosh", "tanh", "erf", "erfc", "lgamma"),
@@ -62,7 +64,11 @@ SIGNS: dict[str, Callable[[Any, Any], Any]] = {
     "-": lambda a, b: a - b,
     "*": lambda a, b: a * b,
     "/": lambda a, b: a / b,
+    "%": lambda a, b: a % b,
+    "//": lambda a, b: a // b,
 }
+#: Every fifth operation has no derivatives.
+ALL_SIGNS = (*"+-*/" * 2, "%", "//")
 
 
 def bits(numbers: Sequence[float]) -> bytes:
@@ -71,7 +77,9 @@ def bits(numbers: Sequence[float]) -> bytes:
     return struct.pack(f"{len(plain)}d", *plain)
 
 
-def random_function(stream: random.Random, n: int) -> Callable[[Any], Any]:
+def random_function(
+    stream: random.Random, n: int, signs: Sequence[str] = "+-*/"
+) -> Callable[[Any], Any]:
     """Return a function of ``n`` numbers: random operations with branches."""
     steps: list[tuple[Any, ...]] = []
     size = n
@@ -80,10 +88,10 @@ def random_function(stream: random.Random, n: int) -> Callable[[Any], Any]:
         usual = (0.0, 1.0, 2.0, -1.0, 0.5, 3, 2, -2, 1, stream.uniform(-3, 3))
         few = [stream.randrange(size) for _ in range(stream.randrange(1, 6))]
         if kind < 0.42:
-            steps.append(("two", stream.choice("+-*/"), a, b))
+            steps.append(("two", stream.choice(signs), a, b))
         elif kind < 0.56:
             swapped = stream.random() < 0.5
-            steps.append(("number", stream.choice("+-*/"), a, stream.choice(usual)))
+            steps.append(("number", stream.choice(signs), a, stream.choice(usual)))
             steps[-1] += (swapped,)
         elif kind < 0.64:
             exponent = stream.choice((2, 3, 0.5, -1, 2.0, 1.5, -0.5, 0, 1))
@@ -98,7 +106,8 @@ def random_function(stream: random.Random, n: int) -> Callable[[Any], Any]:
         elif kind < 0.90:
             steps.append((stream.choice(("abs", "neg")), a))
         elif kind < 0.96:
-            steps.append((stream.choice(("fsum", "hypot", "loop")), few[:3], few))
+            name = stream.choice(("fsum", "hypot", "loop", "sum"))
+            steps.append((name, few[:3], few))
         elif kind < 0.98:
             steps.append(("angle", a, b))
         else:
@@ -135,6 +144,8 @@ def performed(v: list[Any], kind: str, *given: Any) -> Any:
         return admath.fsum([v[k] for k in given[1]])
     if kind == "hypot":
         return admath.hypot(*[v[k] for k in given[0]])
+    if kind == "sum":
+        return sum([v[k] for k in given[1]])
     if kind == "loop":
         total: Any = 0
         for k in given[1]:
@@ -170,7 +181,7 @@ def outcome(work: Callable[[], Any]) -> Any:
         found = work()
     except (ArithmeticError, ValueError, TypeError) as error:
         return type(error), str(error)
-    if isinstance(found, complex):
+    if any(isinstance(v, complex) for v in (found if type(found) is list else [found])):
         return complex
     if isinstance(found, tuple) and len(found) == 2 and isinstance(found[1], tuple):
         value, slopes = found
@@ -234,8 +245,84 @@ class RandomFunctions(Quiet):
             record = recorded(function, 3)
             for point in points(stream, 3):
                 value = outcome(partial(function, point))
-                if value[0] is not TypeError:  # a complex number has no float
+                if value is not complex:
                     self.assertEqual(outcome(partial(record, point)), value)
+
+    def test_operations_without_derivatives(self) -> None:
+        """Remainders, whole quotients and the built-in sum."""
+        for mode in MODES:
+            stream, answered = random.Random(18), 0
+            with use_kernels(mode):
+                for case in range(200):
+                    n = stream.randrange(1, 5)
+                    function = random_function(stream, n, ALL_SIGNS)
+                    record = recorded(function, n)
+                    for point in points(stream, n):
+                        value = outcome(partial(function, point))
+                        if value is not complex:
+                            with self.subTest(mode=mode, case=case, point=point):
+                                self.assertEqual(outcome(partial(record, point)), value)
+                    answered += record.report().answered
+            self.assertGreater(answered, 300, mode)
+
+    def test_remainders(self) -> None:
+        """Signs, zeros and the ends of the range, as Python defines them."""
+        numbers = (
+            *(0.0, -0.0, 1.0, -1.0, 0.3, -0.3, 2.5, -7.0, 1e300, -1e300, 5e-324),
+            *(2.0**53, 1e16 + 2.0, math.inf, -math.inf, math.nan, 0.1, 1e-17),
+        )
+        cases: tuple[Callable[[Any], Any], ...] = (
+            lambda x: x[0] % x[1],
+            lambda x: x[0] // x[1],
+            lambda x: 7.5 % x[1] + x[0] * 0.0,
+            lambda x: -7.5 // x[1] + x[0] * 0.0,
+            lambda x: x[0] % 3 - x[1] * 0.0,
+        )
+        where = [(x, y) for x in numbers for y in numbers]
+        # A large quotient may be rounded to a number just below the whole one.
+        stream = random.Random(17)
+        for _ in range(300):
+            x = stream.uniform(-1.0, 1.0) * 10.0 ** stream.randrange(5, 17)
+            where.append((x, stream.uniform(-1.0, 1.0)))
+        for mode in MODES:
+            for case, function in enumerate(cases):
+                record = recorded(function, 2)
+                with use_kernels(mode):
+                    record((1.0, 2.0))
+                    for point in where:
+                        with self.subTest(mode=mode, case=case, point=point):
+                            self.assertEqual(
+                                outcome(partial(record, point)),
+                                outcome(partial(function, point)),
+                            )
+
+    def test_the_built_in_sum(self) -> None:
+        """From Python 3.12 on it corrects its errors; a record does the same."""
+        cases: tuple[Callable[[Any], Any], ...] = (
+            sum,
+            lambda x: sum(x, 0.1),
+            lambda x: sum([v * 0.1 for v in x], x[0]),
+            lambda x: sum([x[0], 1, x[1], 2**60, *x[2:]]),
+            lambda x: sum(x) - sum(x[:-1]) - x[-1],
+        )
+        stream = random.Random(19)
+        where = [
+            tuple(stream.uniform(-1, 1) * 10.0 ** stream.randrange(20) for _ in "12345")
+            for _ in range(60)
+        ]
+        special = (math.inf, -math.inf, math.nan, 1e308, -0.0)
+        where += [(v, w, 1.0, 1e308, -0.0) for v in special for w in special]
+        for mode in MODES:
+            for case, function in enumerate(cases):
+                record = recorded(function, 5)
+                with use_kernels(mode):
+                    for point in where:
+                        with self.subTest(mode=mode, case=case, point=point):
+                            self.assertEqual(
+                                outcome(partial(record, point)),
+                                outcome(partial(function, point)),
+                            )
+                self.assertEqual(record.report().refusals, {})
 
 
 class Paths(Quiet):
@@ -256,8 +343,8 @@ class Paths(Quiet):
                 report = record.report()
                 self.assertEqual((report.paths, report.refusals), (2, {}))
                 self.assertEqual(report.answered, 38)
-                # Two runs for the records, and the comparisons at 1, 2, 4, ... 32 uses.
-                self.assertEqual(report.called, 2 + 6)
+                # Two runs for each record, and comparisons at 1, 2, 4, ... 32 uses.
+                self.assertEqual(report.called, 2 * 2 + 6)
 
     def test_operations_that_are_performed_twice(self) -> None:
         """They are written down once, and a zero keeps its sign."""
@@ -345,11 +432,10 @@ class Refusals(unittest.TestCase):
     def test_conversions(self) -> None:
         """The warning names the reason and the line."""
         cases: list[tuple[str, Callable[[Any], Any]]] = [
-            ("float", lambda x: float(x[0]) + 1.0),
-            ("function of math", lambda x: math.sin(x[0])),
-            ("%", lambda x: x[0] % 1.0),
-            ("//", lambda x: x[0] // 2.0),
+            ("function of math", lambda x: math.floor(x[0]) + 1.0),
+            ("function of math", lambda x: statistics.NormalDist().cdf(x[0])),
             ("float", lambda x: [1.0, 2.0][int(x[0])]),
+            ("float", lambda x: divmod(x[0], 2.0)[1]),
             ("text", lambda x: float(f"{x[0]}")),
             ("text", lambda x: len(repr(x[0])) + x[0]),
         ]
@@ -425,14 +511,41 @@ class Dishonest(Quiet):
     """Functions that depend on something else than their arguments."""
 
     def test_a_random_number(self) -> None:
-        """It is found at the first use of the record."""
+        """There is no record, and the function is called as it is."""
         for mode in MODES:
             stream = random.Random(1)
             record = recorded(lambda x, s=stream: x[0] + s.random(), 1)
+            with use_kernels(mode), self.assertWarnsRegex(RuntimeWarning, "random"):
+                found = [record((1.0,)) for _ in range(20)]
+            self.assertEqual(len(set(found)), 20)
+            self.assertEqual((record.report().paths, record.report().answered), (0, 0))
+
+    def test_a_random_number_now_and_then(self) -> None:
+        """It is found when the number of uses has doubled."""
+        for mode in MODES:
+            count = [0]
+
+            def function(x: Any, count: list[int] = count) -> Any:
+                count[0] += 1
+                return x[0] + (0.5 if count[0] % 5 == 0 else 0.0)
+
+            record = recorded(function, 1)
             with use_kernels(mode):
-                record((1.0,))
                 with self.assertRaisesRegex(RecordingError, "something else"):
-                    record((1.0,))
+                    for _ in range(100):
+                        record((1.0,))
+                self.assertEqual(record.report().paths, 1)
+
+    def test_the_type_of_the_argument(self) -> None:
+        """A function that asks for it takes another way, and this is noticed."""
+
+        def function(x: Any) -> Any:
+            return x[0] * 2.0 if type(x[0]) is float else x[0] * 3.0
+
+        for mode in MODES:
+            record = recorded(function, 1)
+            with use_kernels(mode), self.assertWarnsRegex(RuntimeWarning, "type of a"):
+                self.assertEqual([record((k + 1.0,)) for k in range(9)], ANSWERS)
 
     def test_data_that_change(self) -> None:
         """The change is found when the number of uses has doubled."""
@@ -858,7 +971,8 @@ class Samplers(Quiet):
 
     def test_a_function_that_accepts_floats_only(self) -> None:
         """There is no fallback to finite differences."""
-        evaluator = GradientEvaluator(lambda x: math.sin(x[0]), "recorded")
+        law = statistics.NormalDist()
+        evaluator = GradientEvaluator(lambda x: law.cdf(x[0]), "recorded")
         with self.assertRaises(TypeError):
             evaluator.value_and_gradient((0.5,))
 
@@ -881,14 +995,14 @@ class Objects(Quiet):
         for refused in (False, True):
 
             def pair(x: Any, refused: bool = refused) -> list[Any]:
-                return [x[0], (float(x[0]) if refused else x[0]) + 1.0]
+                return [x[0], (abs(int(x[0])) if refused else x[0]) + 1.0]
 
             record = recorded(pair, 1)
             for x in (1.0, 2.0, 3.0):
                 self.assertEqual(record((x,)), (x, x + 1.0))
 
             def changing(x: Any, refused: bool = refused) -> Any:
-                first = float(x[0]) if refused else x[0]
+                first = float(int(x[0])) if refused else x[0]
                 return first if x[0] > 0.0 else (first, 1.0)
 
             record = recorded(changing, 1)

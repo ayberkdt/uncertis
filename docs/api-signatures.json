@@ -4957,7 +4957,8 @@
    "value_and_hvp": {"kind": "function", "signature": "(function, x, direction)", "stability": "experimental"},
    "value_and_vjp": {"kind": "function", "signature": "(function, x, cotangent)", "stability": "experimental"},
    "value_gradient_and_hessian": {"kind": "function", "signature": "(function, x)", "stability": "stable"},
-   "vector_jacobian_product": {"kind": "function", "signature": "(function, x, cotangent)", "stability": "stable"}
+   "vector_jacobian_product": {"kind": "function", "signature": "(function, x, cotangent)", "stability": "stable"},
+   "with_admath": {"kind": "function", "signature": "(function)", "stability": "stable"}
   },
   "uncertis.numerics.approximation": {
    "ApproximationError": {"kind": "class", "signature": "unavailable", "stability": "experimental"},
@@ -7310,6 +7311,7 @@
    "RASTRIGIN_REFERENCE_PROBABILITY": {"kind": "constant", "stability": "provisional", "type": "float"},
    "RandomFieldInput": {"kind": "class", "signature": "(expansion, prefix='xi', transform=None, description='')", "stability": "provisional"},
    "RandomInput": {"kind": "class", "signature": "(name, distribution, description='', unit=None, nature=UncertaintyNature.ALEATORY)", "stability": "provisional"},
+   "RecordedModel": {"kind": "class", "signature": "(function, inputs, fixed, outputs, *, warn=True)", "stability": "provisional"},
    "StudentTCopula": {"kind": "class", "signature": "(correlation, nu)", "stability": "provisional"},
    "TensorCopula": {"kind": "class", "signature": "(density)", "stability": "provisional"},
    "VineCopula": {"kind": "class", "signature": "(pair_copulas, order=None)", "stability": "provisional"},
@@ -8032,6 +8034,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7899,
+ "public_names": 7901,
  "schema": 1
 }

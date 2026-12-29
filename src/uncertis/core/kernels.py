@@ -592,6 +592,19 @@ def kernel_answers(name: str) -> bool:
     return known and _layer.mode != "off"
 
 
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def kernels_are_compared() -> bool:
+    """Return whether every result of a kernel is compared with its function.
+
+    This is for loops that would have to prepare the comparison.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    return _layer.module is not None and _layer.mode == "check"
+
+
 @_equation("EQ-LINALG-EXACT-001")
 def confirm(name: str, found: T, function: Callable[..., T], *arguments: Any) -> T:
     """Return the result of a compiled loop; in the checked mode, compare it first.

@@ -141,6 +141,7 @@ extern double (*volatile const library_sin)(double);
 extern double (*volatile const library_cos)(double);
 extern double (*volatile const library_erfc)(double);
 extern double (*volatile const library_pow)(double, double);
+extern double (*volatile const library_atan2)(double, double);
 
 /* math.ldexp(x, shift), or 0 for a result below the normal range: some libraries of Windows
  * do not round it, and newer versions of Python do. */

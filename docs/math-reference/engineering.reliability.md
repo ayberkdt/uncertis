@@ -1681,6 +1681,8 @@ mixture `h(u) = m^-1 sum_k phi_n(u - c_k)` over component design points gives
 - Source: [REF-MELCHERS-BECK-2018, Chapter 6], [REF-OWEN-2013, Chapter 9].
   - [REF-MELCHERS-BECK-2018](../references.md#ref-melchers-beck-2018): Robert E. Melchers and André T. Beck. *Structural Reliability Analysis and Prediction*. 3rd edition. Wiley, 2018. ISBN 978-1-119-26599-3. DOI: [10.1002/9781119266105](https://doi.org/10.1002/9781119266105).
   - [REF-OWEN-2013](../references.md#ref-owen-2013): Art B. Owen. *Monte Carlo Theory, Methods and Examples*. 2013. [https://artowen.su.domains/mc/](https://artowen.su.domains/mc/).
+- Builds on:
+  - [EQ-MOD-NATAF-001](uq.modeling.md#eq-mod-nataf-001--nataf-isoprobabilistic-transformation) Nataf isoprobabilistic transformation (code `engineering.reliability.systems.system_failure_probability` via `uq.modeling.inputs.JointInput.from_standard_normal_many`)
 - Used by:
   - [EQ-REL-BETA-001](engineering.reliability.md#eq-rel-beta-001--generalized-equivalent-reliability-index) Generalized (equivalent) reliability index (code `engineering.reliability.simulation.compare_reliability_methods` via `engineering.reliability.simulation.design_point_importance_sampling`)
   - [EQ-REL-SYS-001](engineering.reliability.md#eq-rel-sys-001--series-and-parallel-system-failure-events) Series and parallel system failure events (register formula)
@@ -1936,6 +1938,7 @@ or by the mixture importance sampler of [EQ-REL-ISDP-001].
   - [REF-MELCHERS-BECK-2018](../references.md#ref-melchers-beck-2018): Robert E. Melchers and André T. Beck. *Structural Reliability Analysis and Prediction*. 3rd edition. Wiley, 2018. ISBN 978-1-119-26599-3. DOI: [10.1002/9781119266105](https://doi.org/10.1002/9781119266105).
 - Builds on:
   - [EQ-MC-PROB-001](uq.monte_carlo.md#eq-mc-prob-001--monte-carlo-event-probability-estimator) Monte Carlo event-probability estimator (register formula)
+  - [EQ-MOD-NATAF-001](uq.modeling.md#eq-mod-nataf-001--nataf-isoprobabilistic-transformation) Nataf isoprobabilistic transformation (code `engineering.reliability.systems.system_failure_probability` via `uq.modeling.inputs.JointInput.from_standard_normal_many`)
   - [EQ-REL-ISDP-001](engineering.reliability.md#eq-rel-isdp-001--importance-sampling-centered-at-the-design-point) Importance sampling centered at the design point (register formula)
 - Registry: [EQ-REL-SYS-001](../equation-registry.md#eq-rel-sys-001--series-and-parallel-system-failure-events)
 

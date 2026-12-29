@@ -58042,8 +58042,8 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.confidence_open_when_constant": "raise ValueError(\"confidence must be strictly between zero and one\")",
-        "C.confidence_probability_when_constant": "checked_confidence = require_probability(confidence, name=\"confidence\")",
+        "C.confidence_open_when_constant": "checked_confidence = confidence_probability(confidence)",
+        "C.confidence_probability_when_constant": "checked_confidence = confidence_probability(confidence)",
         "C.sample_at_least_two": "raise ValueError(\"Monte Carlo estimation requires at least two values\")",
         "C.values_finite_sample": "sample = coerce_finite_sample(values)"
       },

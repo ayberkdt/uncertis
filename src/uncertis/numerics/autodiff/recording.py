@@ -17,27 +17,31 @@ again, and the new path is kept beside the old one.
 
 **What a record cannot know.** Whether the function reads something else than its
 arguments: the time, a random number, a list that has changed. So the function is called
-again at the 1st, 2nd, 4th, 8th, ... use of a record, and :class:`RecordingError` is
-raised if it returns other bits.
+on floats as well before a record is kept, and again at the 1st, 2nd, 4th, 8th, ... use
+of the records. If the first call has other bits, there is no record; the function is
+called as it is, with a warning. If a later call has other bits, some results may have
+been wrong before, and :class:`RecordingError` is raised.
 
 Main entry points:
     ``recorded``: record a function.
     ``RecordedFunction``: the result; values, gradients and counts of its use.
 
 Assumptions:
-    The function depends on its arguments only. It is written with the arithmetic
-    operators, comparisons, ``abs``, ``max``, ``min`` and
-    :class:`~uncertis.numerics.admath`. If it converts a number with ``float()``, calls
-    a function of ``math`` or uses a number as an index, it cannot be recorded; it is
-    called as it is then, with a warning.
+    The function depends on its arguments only. It is written in Python, with the
+    arithmetic operators, comparisons, ``abs``, ``max``, ``min``, ``sum`` and the
+    functions of ``math`` or :class:`~uncertis.numerics.admath`. What is run on numbers
+    that are followed is a copy of the function, see
+    :func:`~uncertis.numerics.with_admath`. If the function makes an integer or a text
+    of a number, uses it as an index or hands it to a package that takes only floats, it
+    cannot be recorded. It is called as it is then, with a warning.
 
 Common pitfalls:
     - A loop over data with a comparison for every datum has a path of its own at almost
       every point. Write the part with the comparison as a function of its own and
       record that. A recorded function may call other recorded functions.
-    - From Python 3.12 on, the built-in ``sum`` adds floats with a correction. It cannot
-      do this with numbers that are followed. Such a function gives the bits of a loop
-      with ``+``; ``admath.fsum`` gives the rounded exact sum in both cases.
+    - From Python 3.12 on, the built-in ``sum`` adds floats with a correction. A record
+      does the same, but not for a ``sum`` in the code of another package, which is not
+      copied. Such a function has no record; ``math.fsum`` has one everywhere.
     - Counters inside of the function stand still while a record is used.
 
 A :class:`~uncertis.numerics.autodiff.graph.Program` is something else: an expression
@@ -57,13 +61,15 @@ import struct
 import sys
 import warnings
 from array import array
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
 from numbers import Real
+from opcode import opmap
 from pathlib import Path
 from threading import Lock
+from types import FrameType
 from typing import Any, Final, cast
 
 from uncertis._scimeta import equation as _equation
@@ -84,6 +90,7 @@ from uncertis.numerics.autodiff.reverse import (
     _output,
     _Tape,
 )
+from uncertis.numerics.autodiff.substitution import with_admath
 
 __all__ = [
     "RecordedFunction",
@@ -98,6 +105,7 @@ Results = tuple[float, ...]
 #: Places of the results, whether it was a single number, and how many the function has
 Run = tuple[tuple[int, ...], bool, int]
 
+_LIBRARY: Final = str(Path(__file__).parents[2])
 #: The code of these files uses numbers on behalf of a function.
 _OWN_FILES: Final = frozenset({__file__, forward.__file__, reverse.__file__})
 #: Most paths that are kept for one function.
@@ -110,10 +118,25 @@ MOST_OPERATIONS: Final = 50_000
 PATIENCE: Final = 10
 #: Points without a record after which nothing more is tried.
 MOST_REFUSALS: Final = 8
+#: Why there is no record if the function on floats has other results.
+_OTHER_BITS: Final = (
+    "it returned other numbers when it was called again with floats. It is random, or "
+    "it asks for the type of a number"
+)
+#: From this version on, the built-in ``sum`` adds floats with a correction.
+_SUM_CORRECTS: Final = sys.version_info >= (3, 12)
+_CALLS: Final = frozenset([k for name, k in opmap.items() if name.startswith("CALL")])
 #: Longest text that is written into the line of its only user.
 _LONGEST: Final = 200
 
-_SIGNS: Final = {"add": "+", "sub": "-", "mul": "*", "div": "/"}
+_SIGNS: Final = {
+    "add": "+",
+    "sub": "-",
+    "mul": "*",
+    "div": "/",
+    "mod": "%",
+    "floordiv": "//",
+}
 _COMPARED: Final = {"less": "<", "at_most": "<=", "equal": "=="}
 #: Operations that cannot fail. One of them whose result is not used is left out.
 _SAFE: Final = frozenset({"input", "constant", "add", "sub", "mul", "neg", "abs"})
@@ -142,7 +165,7 @@ _FUNCTIONS: Final = (
 )
 
 #: Operations that the compiled module performs with a list of operands
-_WITH_A_LIST: Final = frozenset({"unit", "call", "hypot"})
+_WITH_A_LIST: Final = frozenset({"unit", "call", "hypot", "sum"})
 _CONSTANTS: Final = (float, int, Fraction)
 
 
@@ -163,6 +186,17 @@ def _real_power(base: float, exponent: float) -> float:
     return float(result)
 
 
+@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+def _sum(start: float, *numbers: float) -> float:
+    """Return the built-in ``sum`` of numbers, beginning with the first one.
+
+    References:
+        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+    """
+    return sum(numbers, start)
+
+
 #: The operations of ``admath`` on plain floats.
 _MEANING: Final[dict[str, Callable[..., Any]]] = {
     **{name: getattr(admath, name) for name in _FUNCTIONS},
@@ -173,6 +207,7 @@ _MEANING: Final[dict[str, Callable[..., Any]]] = {
     "pow": _real_power,
     "math.pow": math.pow,
     "fsum": math.fsum,
+    "sum": _sum,
 }
 _TESTS: Final[dict[str, Callable[[float], bool]]] = {
     "isfinite": math.isfinite,
@@ -204,6 +239,20 @@ def _caller() -> str:
     while frame.f_back is not None and frame.f_code.co_filename in _OWN_FILES:
         frame = frame.f_back
     return f"{Path(frame.f_code.co_filename).name}, line {frame.f_lineno}"
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def _frames_of_the_library() -> int:
+    """Return how many calls lie between a warning and the code of the user.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    frame, level = sys._getframe(1), 1
+    while frame.f_back is not None and frame.f_code.co_filename.startswith(_LIBRARY):
+        frame, level = frame.f_back, level + 1
+    return level
 
 
 class _Log:
@@ -351,6 +400,24 @@ class _Log:
         return self.constant(plain), plain
 
 
+@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+def _is_in_sum(frame: FrameType) -> bool:
+    """Return whether the built-in ``sum`` performs an addition for some code.
+
+    With numbers that are no floats, it adds without its correction. The code that asked
+    for the sum then stands at a call and not at an operator. A copy of a function knows
+    another function by this name.
+
+    References:
+        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+    """
+    code = frame.f_code
+    if "sum" not in code.co_names or code.co_code[frame.f_lasti] not in _CALLS:
+        return False
+    return frame.f_builtins.get("sum") is sum
+
+
 @_equation("EQ-AD-REPLAY-001")
 def _two_operands(
     name: str, function: Callable[[Any, Any], Any], reflected: bool
@@ -361,6 +428,7 @@ def _two_operands(
         [EQ-AD-REPLAY-001]. No equation is evaluated.
 
     """
+    is_sum = name == "add" and _SUM_CORRECTS
 
     @_equation("EQ-AD-REPLAY-001")
     def method(self: FollowedNumber, other: object) -> Any:
@@ -371,6 +439,8 @@ def _two_operands(
 
         """
         log = self.log
+        if is_sum and _is_in_sum(sys._getframe(1)):
+            raise log.refuse("sum() in a function that is not copied")
         found = log.operand(other)
         if found is None:
             return NotImplemented
@@ -476,6 +546,10 @@ class FollowedNumber(_TapeOperand, Followed):
     __rmul__ = _two_operands("mul", operator.mul, True)
     __truediv__ = _two_operands("div", operator.truediv, False)
     __rtruediv__ = _two_operands("div", operator.truediv, True)
+    __mod__ = _two_operands("mod", operator.mod, False)
+    __rmod__ = _two_operands("mod", operator.mod, True)
+    __floordiv__ = _two_operands("floordiv", operator.floordiv, False)
+    __rfloordiv__ = _two_operands("floordiv", operator.floordiv, True)
     __pow__ = _two_operands("pow", operator.pow, False)
     __rpow__ = _two_operands("pow", operator.pow, True)
     __lt__ = _comparison("less", operator.lt, swapped=False, negated=False)
@@ -538,11 +612,10 @@ class FollowedNumber(_TapeOperand, Followed):
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        raise self.log.refuse("float(), int(), a function of math, % or // of a number")
+        raise self.log.refuse("float(), int() or a function of math of a number")
 
     __float__ = __int__ = __index__ = __complex__ = __hash__ = _refused
     __round__ = __trunc__ = __floor__ = __ceil__ = _refused
-    __mod__ = __rmod__ = __floordiv__ = __rfloordiv__ = _refused
     __divmod__ = __rdivmod__ = _refused
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
@@ -914,8 +987,14 @@ def _compiled_record(module: Any, record: _Record) -> Any:
             code, third = "function", index
         elif name == "math.pow" and compiled_module("pow") is not None:
             code = "pow"
-        elif name == "fsum" or (
-            name == "hypot" and len(where) <= 8 and compiled_module("norm") is not None
+        elif (
+            name == "fsum"
+            or (name == "sum" and compiled_module("series") is not None)
+            or (
+                name == "hypot"
+                and len(where) <= 8
+                and compiled_module("norm") is not None
+            )
         ):
             third = len(listed)
             listed += [len(where), *where]
@@ -1145,9 +1224,20 @@ def _name_of(function: Callable[..., Any]) -> str:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
 
     """
-    if isinstance(function, partial) and function.func is _spread:
+    if isinstance(function, partial) and _is_own(function.func) and function.args:
         function = function.args[0]
     return str(getattr(function, "__qualname__", repr(function)))
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def _is_own(function: Callable[..., Any]) -> bool:
+    """Return whether a function belongs to this library.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    return str(getattr(function, "__module__", "")).startswith("uncertis.")
 
 
 class _Paths:
@@ -1171,6 +1261,7 @@ class _Paths:
         "_changes",
         "_closed",
         "_crowded",
+        "_copied",
         "_derivatives",
         "_function",
         "_next_check",
@@ -1208,6 +1299,8 @@ class _Paths:
 
         """
         self._function = function
+        #: Whether the function has to be copied to be followed; None if not known.
+        self._copied: bool | None = None
         self._shape = shape
         self._derivatives = derivatives
         self._patience = patience
@@ -1345,10 +1438,29 @@ class _Paths:
             [EQ-AD-REPLAY-001].
 
         """
-        plain = _plain_derivatives if self._derivatives else _plain_values
-        results, scalar, count = plain(self._function, point)
+        if self._derivatives:
+            found = _plain_derivatives(self._for_all_numbers(), point)
+        else:
+            found = _plain_values(self._function, point)
+        results, scalar, count = found
         self._shaped(count, scalar, len(point))
         return results
+
+    @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+    def _for_all_numbers(self) -> Callable[[tuple[Any, ...]], Any]:
+        """Return the function, or a new copy of it if it uses ``math``.
+
+        A copy knows the global names as they are now, so it is made for every use.
+
+        References:
+            [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
+
+        """
+        if self._copied is False:
+            return self._function
+        found = with_admath(self._function)
+        self._copied = found is not self._function
+        return found
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def _shaped(self, count: int, scalar: bool, size: int) -> None:
@@ -1388,32 +1500,38 @@ class _Paths:
 
         """
         follow = _follow_derivatives if self._derivatives else _follow_values
-        return follow(self._function, point, log)
+        return follow(self._for_all_numbers(), point, log)
 
     @_equation("EQ-AD-REPLAY-001")
     def _followed(self, point: Results) -> Results:
-        """Call the function on followed numbers and keep the record.
+        """Call the function on followed numbers and on floats.
+
+        The record is kept if both have the same results. They differ if the function is
+        random, or if it asks for the type of its arguments.
 
         References:
             [EQ-AD-REPLAY-001].
 
         """
         log = _Log()
+        run: Run = ((), True, 0)
         try:
-            places, scalar, count = self._follow(point, log)
+            run = self._follow(point, log)
         except Exception as error:
             # Either the function fails at this point, then it fails again below, or it
             # cannot be recorded.
             log.spoil(f"{type(error).__name__}: {error}")
-        else:
-            if not log.reason:
-                self._shaped(count, scalar, len(point))
-                # A log density of minus infinity has no derivatives.
-                if len(places) == self.width:
-                    self._keep(_Record(log, places, len(point), scalar))
-                return tuple([log.numbers[k] for k in places])
+        self.called += 1
         results = self._plain(point)
-        self._refused(log.reason)
+        places, scalar, _ = run
+        if not log.reason:
+            if _bits(results) != _bits(tuple([log.numbers[k] for k in places])):
+                log.spoil(_OTHER_BITS)
+            elif len(places) == self.width:
+                # A log density of minus infinity has no derivatives and no record.
+                self._keep(_Record(log, places, len(point), scalar))
+        if log.reason:
+            self._refused(log.reason)
         return results
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
@@ -1428,7 +1546,7 @@ class _Paths:
             warnings.warn(
                 f"{_name_of(self._function)} is called without a record: {reason}",
                 RuntimeWarning,
-                stacklevel=5,
+                stacklevel=_frames_of_the_library(),
             )
         self.refusals[reason] = self.refusals.get(reason, 0) + 1
         if not self.records and sum(self.refusals.values()) >= MOST_REFUSALS:
@@ -1481,7 +1599,7 @@ class _Paths:
 
     @_equation("EQ-AD-REPLAY-001")
     def _check(self, point: Results, found: Results) -> None:
-        """Compare the results of a record with a new run of the function.
+        """Compare the results of a record with a new run of the function on floats.
 
         For derivatives this is a run of the reverse mode without a record.
 
@@ -1493,14 +1611,8 @@ class _Paths:
 
         """
         self.called += 1
-        log = _Log()
         try:
-            if self._derivatives:
-                again = self._plain(point)
-            else:
-                places, _, _ = self._follow(point, log)
-                again = tuple([log.numbers[k] for k in places])
-            same = not log.reason and _bits(again) == _bits(found)
+            same = _bits(self._plain(point)) == _bits(found)
         except Exception:
             same = False
         if not same:
@@ -1850,6 +1962,74 @@ class RecordedFunction:
         return found
 
     @_equation("EQ-AD-REPLAY-001")
+    @_equation("EQ-BATCH-001")
+    def many(self, points: Iterable[Sequence[float]]) -> list[Any]:
+        """Return the values at many points, for a function of one vector.
+
+        The compiled module runs a record at 64 points at the same time. The bits are
+        those of single calls, and so are the errors.
+
+        Args:
+            points: The points.
+
+        Returns:
+            One value or one tuple of values for each point.
+
+        Raises:
+            RecordingError: If the function does not depend on its argument alone.
+            TypeError: If the function has several arguments.
+            ValueError: If the length of a point is wrong.
+
+        Equation:
+            [EQ-AD-REPLAY-001].
+
+        References:
+            [EQ-AD-REPLAY-001], [EQ-BATCH-001].
+
+        """
+        if not self._one_vector:
+            raise TypeError("many needs a function of one vector")
+        asked = tuple(points)  # The function may change a list.
+        found: list[Any] = []
+        while len(found) < len(asked):
+            found += self._ahead(asked, len(found), len(asked))
+            if len(found) < len(asked):
+                found.append(self(asked[len(found)]))
+        return found
+
+    @_equation("EQ-AD-REPLAY-001")
+    def _ahead(self, points: Sequence[Any], start: int, stop: int) -> list[Any]:
+        """Return values at the points from ``start`` on, as far as records hold.
+
+        It ends at the next use of a record that is compared with the function.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        quick = self._values.quick
+        if quick is None:
+            return []
+        stop = min(stop, start + max(quick.check_at - quick.uses, 1))
+        found: list[Any] = quick.many(points, (), start, stop)
+        if found:
+            stop = start + len(found)
+            confirm("record", found, self._references, points[start:stop])
+            self._values.used(len(found), tuple(map(float, points[stop - 1])))
+        return found
+
+    @_equation("EQ-AD-REPLAY-001")
+    def _references(self, points: Sequence[Sequence[float]]) -> list[Any]:
+        """Return what :meth:`_ahead` has to return, for the mode ``"check"``.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        flat = [tuple(map(float, point)) for point in points]
+        return [self._values._reference(point) for point in flat]
+
+    @_equation("EQ-AD-REPLAY-001")
     def _one_by_one(
         self, first: Sequence[float], last: Sequence[float]
     ) -> tuple[float, ...]:
@@ -1931,7 +2111,7 @@ def recorded(
 
     Args:
         function: Function that returns a number or a sequence of numbers and is written
-            with the arithmetic operators, comparisons and
+            with the arithmetic operators, comparisons and the functions of ``math`` or
             :class:`~uncertis.numerics.admath`.
         shape: Length of its argument, for a function of one vector. For several
             arguments a sequence with one entry for each: the length of a vector, or

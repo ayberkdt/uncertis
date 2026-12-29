@@ -142,6 +142,7 @@ INTERRUPTS = ("test_kernel_interrupts",)
 POWERS = ("test_kernel_powers",)
 FLOWS = ("test_kernel_flow",)
 RECORDS = ("test_recorded_functions",)
+POINTS = ("test_recorded_points",)
 LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
 RUNS = ("test_model_runs",)
@@ -154,16 +155,18 @@ WITH_THREADS = (
     "test_kernels.SameResults.test_large_products_in_several_threads",
     "test_kernels.Wrapper",
     *("test_kernel_transforms", "test_kernel_sparse", "test_recorded_functions"),
+    *("test_recorded_points", "test_recorded_models"),
 )
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
     *("test_exact_spread", "test_random_rows"),
     *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
+    *(*POINTS, "test_recorded_models", "test_substitution"),
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
-    *(*LOOPS, *LAWS, *RUNS),
+    *(*LOOPS, *LAWS, *RUNS, *POINTS),
 )
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
@@ -702,7 +705,7 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "moments_of_numbers_below_the_range",
         "moments.c",
-        "(uint64_t)(exponent > 0) << 52;",
+        "(uint64_t)(*exponent > 0) << 52;",
         "(uint64_t)1 << 52;",
         ORDINARY,
         "the smallest numbers get a digit that they do not have",
@@ -1022,10 +1025,130 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "sums_of_numbers_that_are_missing",
         "moments.c",
-        "if (exponent == 0x7ff)\n            return Py_NewRef(Py_None);",
-        "",
+        "return *exponent != 0x7ff;",
+        "return 1;",
         ("test_exact_spread",),
         "infinity gets a sum",
+    ),
+    PlantedError(
+        "sums_that_begin_at_the_second_exponent",
+        "moments.c",
+        "first = exponent < first ? exponent : first;",
+        "first = exponent < last ? exponent : first;",
+        ("test_exact_spread",),
+        "the numbers with the smallest exponent may stay behind",
+    ),
+    PlantedError(
+        "remainders_with_the_sign_of_the_other_number",
+        "replay.c",
+        "else if ((y < 0.0) != (rest < 0.0))\n        rest += y;",
+        "else if (0)\n        rest += y;",
+        RECORDS,
+        "the remainder of C and that of Python differ for negative numbers",
+    ),
+    PlantedError(
+        "whole_quotients_that_are_not_corrected",
+        "replay.c",
+        "if (quotient - whole > 0.5)\n        whole += 1.0;",
+        "",
+        RECORDS,
+        "a quotient below a whole number by its rounding error loses one",
+    ),
+    PlantedError(
+        "recorded_sums_without_a_correction",
+        "replay.c",
+        "PLUS_TERM(total, rest, v[list[1 + k]]);",
+        "total += v[list[1 + k]];",
+        RECORDS,
+        "the built-in sum carries the errors of its additions",
+    ),
+    PlantedError(
+        "many_points_that_follow_the_path_of_another",
+        "abreast.c",
+        "case IF_LESS: KEEP_IF(x[l] < y[l]); break;",
+        "case IF_LESS: break;",
+        POINTS,
+        "a comparison comes out in another way at one of 64 points",
+    ),
+    PlantedError(
+        "many_points_that_divide_by_zero",
+        "abreast.c",
+        "            KEEP_IF(y[l] != 0.0);\n",
+        "",
+        POINTS,
+        "an infinite number instead of an error",
+    ),
+    PlantedError(
+        "many_points_outside_of_a_domain",
+        "abreast.c",
+        "fine = is_finite(x) && is_finite(value);",
+        "fine = is_finite(x);",
+        POINTS,
+        "the logarithm of a negative number is a missing number and no error",
+    ),
+    PlantedError(
+        "many_exact_sums_with_two_roundings",
+        "abreast.c",
+        "if (list[0] <= 2)\n                found[l] = s[l];",
+        "found[l] = s[l];",
+        POINTS,
+        "the errors of the additions are lost",
+    ),
+    PlantedError(
+        "many_sums_without_a_correction",
+        "abreast.c",
+        "EACH(PLUS_TERM(total[l], rest[l], x[l]));",
+        "EACH(total[l] += x[l]);",
+        POINTS,
+        "the built-in sum carries the errors of its additions",
+    ),
+    PlantedError(
+        "points_that_the_next_record_answers_again",
+        "abreast.c",
+        "for (int l = 0; l < count; l++)\n                    if (holds[l])",
+        "for (int l = 0; l < count; l++)\n                    if (1)",
+        POINTS,
+        "a record writes results where it does not hold",
+    ),
+    PlantedError(
+        "points_without_a_record_that_are_answered",
+        "abreast.c",
+        "            return start + l;",
+        "            return size;",
+        POINTS,
+        "what was in the memory before is returned as a result",
+    ),
+    PlantedError(
+        "outputs_that_are_not_finite",
+        "replay.c",
+        "if (!is_finite(batch->found[j * TOGETHER + k]))\n                return k;",
+        ";",
+        ("test_recorded_models",),
+        "an infinite output of a model counts as a completed run",
+    ),
+    PlantedError(
+        "fixed_parameters_in_another_place",
+        "replay.c",
+        "last[i * TOGETHER + k] = PyFloat_AS_DOUBLE(item);",
+        "last[(batch->shared - 1 - i) * TOGETHER + k] = PyFloat_AS_DOUBLE(item);",
+        ("test_recorded_models",),
+        "two fixed parameters change their places",
+    ),
+    PlantedError(
+        "differences_with_one_side",
+        "samples.c",
+        "k % 2 ? x[i] - x[size + i] : x[i] + x[size + i]",
+        "k % 2 ? x[i] : x[i] + x[size + i]",
+        ORDINARY,
+        "the quotient is half of the derivative",
+    ),
+    PlantedError(
+        "slopes_from_results_that_are_missing",
+        "samples.c",
+        "!isfinite(PyFloat_AS_DOUBLE(outcomes[k])))",
+        "0)",
+        ORDINARY,
+        "a gradient with missing numbers instead of another method",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.
