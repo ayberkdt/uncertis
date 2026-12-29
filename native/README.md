@@ -56,7 +56,9 @@ old results.
 
 Options in `CFLAGS` are kept, except those that allow the compiler to change results. If
 `-ffast-math` or `-Ofast` is among them, `setup.py` takes that part back. Without `setup.py` such a
-build ends with an error.
+build ends with an error. `setup.py` also lets functions and loops start at fixed places
+(`-falign-functions`, `-falign-loops`). Otherwise the time of a short loop changes by up to a tenth
+when code is added before it. This has no influence on results.
 
 `UNCERTIS_KERNELS=off` or `UNCERTIS_KERNELS=check` in the environment sets the mode at the start,
 `use_kernels("off")` for the length of a `with` block.
