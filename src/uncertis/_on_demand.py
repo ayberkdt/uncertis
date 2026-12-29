@@ -140,10 +140,13 @@ def names_of(package: str) -> tuple[Callable[[str], Any], Callable[[], list[str]
     def listed() -> list[str]:
         """Return the names of the package, loaded or not.
 
+        The two names that only the package itself needs are left out.
+
         References:
             [REF-PEP-562]. No mathematical equation is evaluated.
 
         """
-        return sorted({*vars(sys.modules[package]), *places})
+        found = {*vars(sys.modules[package]), *places}
+        return sorted(found - {"TYPE_CHECKING", "names_of"})
 
     return load, listed

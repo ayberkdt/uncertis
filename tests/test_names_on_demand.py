@@ -133,6 +133,7 @@ class Names(unittest.TestCase):
                 self.assertLessEqual(set(getattr(loaded, "__all__", ())), known)
                 self.assertLessEqual(known, set(dir(loaded)))
                 self.assertEqual(dir(loaded), sorted(set(dir(loaded))))
+                self.assertNotIn("names_of", dir(loaded))
 
     def test_star_import(self) -> None:
         """``from package import *`` brings all declared names."""
