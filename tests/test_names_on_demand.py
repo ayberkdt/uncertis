@@ -219,10 +219,11 @@ class FunctionsWithTheNameOfTheirModule(unittest.TestCase):
         """All collisions are in the table."""
         for package, places in MODULES.items():
             folder = SOURCE.parent.joinpath(*package.split("."))
+            # Not exists(): Windows and macOS do not tell "Stability" from "stability".
+            modules = {path.stem for path in folder.iterdir()}
             for names in places.values():
-                for name in names.split():
-                    if (folder / f"{name}.py").exists() or (folder / name).is_dir():
-                        self.assertIn(name, SAME_AS_A_MODULE.get(package, ()))
+                for name in modules & set(names.split()):
+                    self.assertIn(name, SAME_AS_A_MODULE.get(package, ()))
 
     def test_a_replacement_can_be_stored(self) -> None:
         """Tests may put something else in the place of a function."""

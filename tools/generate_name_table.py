@@ -125,12 +125,16 @@ def shared(
     """Return the names of a package that one of its modules has as well."""
     found = {}
     for package, places in names.items():
+        # Windows and macOS find the file "stability.py" under "Stability.py" too, so
+        # the names are looked up in the list of the folder.
         folder = source.joinpath(*package.split("."))
+        modules = {
+            path.stem if path.suffix == ".py" else path.name
+            for path in folder.iterdir()
+            if path.suffix == ".py" or path.is_dir()
+        }
         same = sorted(
-            name
-            for entries in places.values()
-            for name in entries
-            if (folder / f"{name}.py").exists() or (folder / name).is_dir()
+            name for entries in places.values() for name in entries if name in modules
         )
         if same:
             found[package] = same

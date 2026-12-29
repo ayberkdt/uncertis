@@ -170,6 +170,10 @@ jobs:
           tests/test_numerics_transforms.py tests/test_autodiff_graph.py
           tests/test_ode_taylor_series.py tests/test_verified_*.py
           tests/test_surrogates.py tests/test_same_bits.py
+      # Windows and macOS do not tell the file "stability.py" from "Stability.py".
+      - name: Names on demand
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m pytest -q -rs tests/test_names_on_demand.py
 
   ykn:
     runs-on: ubuntu-latest
