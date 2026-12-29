@@ -145,6 +145,8 @@ RECORDS = ("test_recorded_functions",)
 LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
 RUNS = ("test_model_runs",)
+#: A module that forms other random numbers than Python is not asked for them.
+USED = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
 THREADS = ("test_kernel_threads",)
 #: Everything that uses several threads
 WITH_THREADS = (
@@ -156,6 +158,7 @@ WITH_THREADS = (
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
+    *("test_exact_spread", "test_random_rows"),
     *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
 )
 SHORT_TESTS = (
@@ -959,6 +962,70 @@ ERRORS: tuple[PlantedError, ...] = (
         "",
         RUNS,
         "the end of the program counts as a failed run",
+    ),
+    PlantedError(
+        "a_normal_number_that_is_lost",
+        "twister.c",
+        "return twister->has_spare ? Py_BuildValue",
+        "return 0 ? Py_BuildValue",
+        ORDINARY,
+        "gauss forms two numbers, and the second one is not handed over",
+    ),
+    PlantedError(
+        "strata_that_never_stay",
+        "designs.c",
+        "below(&twister, (uint32_t)k + 1)",
+        "below(&twister, (uint32_t)k)",
+        USED,
+        "permutations without a fixed place are not all permutations",
+    ),
+    PlantedError(
+        "nets_that_begin_at_another_point",
+        "designs.c",
+        "(uint64_t)net->skip ^ (uint64_t)net->skip >> 1;",
+        "(uint64_t)net->skip;",
+        ORDINARY,
+        "the number of a point is not its Gray code",
+    ),
+    PlantedError(
+        "points_at_the_end_of_the_interval",
+        "designs.c",
+        "row[i] = inside((double)((net.state[i] ^ shift[i]) + centre) * UNITS);",
+        "row[i] = (double)((net.state[i] ^ shift[i]) + centre) * UNITS;",
+        ORDINARY,
+        "quantiles are infinite at zero",
+    ),
+    PlantedError(
+        "digits_with_a_chance_of_their_own",
+        "designs.c",
+        "        if (*node == 0)\n",
+        "        if (*node == 0 || k == 3)\n",
+        ORDINARY,
+        "two points with the same first digits lose their common stratum",
+    ),
+    PlantedError(
+        "states_too_far_out",
+        "designs.c",
+        "bounded &= exponent < 709.0;",
+        "bounded &= 1;",
+        ORDINARY,
+        "math.exp raises an error there",
+    ),
+    PlantedError(
+        "rows_of_a_bootstrap_that_are_all_rows",
+        "statistics.c",
+        "right[k] = given[place[k]] - ya[k];",
+        "right[k] = given[k] - ya[k];",
+        ORDINARY,
+        "an index mixes outputs of different rows",
+    ),
+    PlantedError(
+        "sums_of_numbers_that_are_missing",
+        "moments.c",
+        "if (exponent == 0x7ff)\n            return Py_NewRef(Py_None);",
+        "",
+        ("test_exact_spread",),
+        "infinity gets a sum",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.

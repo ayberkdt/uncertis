@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import normal_rows
 from uncertis.core.many_points import (
     Composition,
     search_together,
@@ -394,10 +395,11 @@ def directional_simulation(
     radii[-1] = outer
     origin_value = evaluate(tuple(0.0 for _ in range(dimension)))
     rays: list[Vector] = []
+    rows = iter(normal_rows(generator, directions, dimension))
     for _ in range(directions):
         norm = 0.0
         while norm == 0.0:
-            raw = [generator.gauss(0.0, 1.0) for _ in range(dimension)]
+            raw = next(rows, ()) or normal_rows(generator, 1, dimension)[0]
             norm = math.sqrt(math.fsum(value * value for value in raw))
         rays.append(tuple([value / norm for value in raw]))
         if antithetic:

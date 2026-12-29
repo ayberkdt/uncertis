@@ -40,6 +40,7 @@ from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
 )
+from uncertis.stats.descriptive import _exact_spread
 
 StochasticModel = Callable[[tuple[float, ...], int], float]
 
@@ -152,7 +153,7 @@ def _replicate(
         require_finite_real(model(point, stream.child(r).seed), name="model output")
         for r in range(replications)
     ]
-    return statistics.fmean(outputs), statistics.variance(outputs)
+    return statistics.fmean(outputs), _exact_spread.variance(outputs)
 
 
 @_equation("EQ-SENS-FIRST-001")
@@ -289,7 +290,7 @@ def stochastic_sobol_indices(
             / n
         )
     noise = statistics.fmean(noise_terms)
-    mean_variance = statistics.variance(mean_a + mean_b) - noise / runs
+    mean_variance = _exact_spread.variance(mean_a + mean_b) - noise / runs
     if not mean_variance > 0.0:
         raise ValueError(
             "the estimated variance of the mean response is not positive; "

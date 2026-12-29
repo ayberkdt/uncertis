@@ -503,6 +503,97 @@ static PyObject *run_affine_cloud(PyObject *const *args, Py_ssize_t count, PyObj
     return result;
 }
 
+/* -- Indices of sensitivity ----------------------------------------------------------------- */
+
+/* The entries of a vector at some places */
+static void picked(double *into, const double *from, const Py_ssize_t *place, Py_ssize_t n)
+{
+    for (Py_ssize_t k = 0; k < n; k++)
+        into[k] = from[place[k]];
+}
+
+/* Read whole numbers below ``limit``; 0 if one of them is something else. */
+static int load_places(PyObject *object, Py_ssize_t size, Py_ssize_t limit, Py_ssize_t *into)
+{
+    if (length_of(object) != size)
+        return 0;
+    for (Py_ssize_t k = 0; k < size; k++) {
+        PyObject *item = items_of(object)[k];
+        if (!PyLong_CheckExact(item))
+            return 0;
+        into[k] = PyLong_AsSsize_t(item);
+        if (into[k] == -1 && PyErr_Occurred())
+            PyErr_Clear();
+        if (into[k] < 0 || into[k] >= limit)
+            return 0;
+    }
+    return 1;
+}
+
+/* (ya, yb, columns, rows): the first-order and the total indices of Saltelli et al. (2010)
+ * from some rows of a design, and the variance. If the variance is zero, the Python function
+ * raises the error. */
+static PyObject *run_pick_freeze(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    if (names != NULL || count != 4)
+        return NULL;
+    const Py_ssize_t size = length_of(args[0]), inputs = length_of(args[2]);
+    const Py_ssize_t n = length_of(args[3]);
+    if (size < 1 || inputs < 1 || n < 1 || n > MOST_TERMS / 2 || size > PY_SSIZE_T_MAX / 64)
+        return NULL;
+    double *ya = doubles(7 * n + size + 2 * inputs), work = 0.0;
+    Py_ssize_t *place = PyMem_Malloc(sizeof(*place) * (size_t)n);
+    PyObject *found = NULL;
+    if (ya == NULL || place == NULL)
+        goto end;
+    double *yb = ya + n, *left = yb + n, *right = left + 2 * n, *ones = right + n;
+    double *given = ones + 2 * n, *first = given + size, *total = first + inputs;
+    double mean, variance;
+    const double all = (double)n;
+    if (!load_places(args[3], n, size, place) || !load_vector(args[0], size, given, 1))
+        goto end;
+    picked(ya, given, place, n);
+    if (!load_vector(args[1], size, given, 1))
+        goto end;
+    picked(yb, given, place, n);
+    for (Py_ssize_t k = 0; k < 2 * n; k++)
+        ones[k] = 1.0;
+    if (!sum_once(ya, ones, 2 * n, &mean))
+        goto end;
+    mean /= 2.0 * all;
+    for (Py_ssize_t k = 0; k < 2 * n; k++)
+        left[k] = square(ya[k] - mean);
+    if (!sum_once(left, ones, 2 * n, &variance))
+        goto end;
+    variance /= 2.0 * all;
+    if (!(variance > 0.0))
+        goto end;
+    for (Py_ssize_t i = 0; i < inputs; i++) {
+        double value;
+        if (!go_on(&work, 20.0 * all) ||
+            !load_vector(items_of(args[2])[i], size, given, 1))
+            goto end;
+        for (Py_ssize_t k = 0; k < n; k++) {
+            left[k] = yb[k] - mean;
+            right[k] = given[place[k]] - ya[k];
+        }
+        if (!dot_rounded_once(left, right, n, &value))
+            goto end;
+        first[i] = value / all / variance;
+        for (Py_ssize_t k = 0; k < n; k++)
+            left[k] = square(ya[k] - given[place[k]]);
+        if (!sum_once(left, ones, n, &value))
+            goto end;
+        total[i] = 0.5 * value / all / variance;
+    }
+    found = Py_BuildValue("(NNd)", vector_to_tuple(first, inputs),
+                          vector_to_tuple(total, inputs), variance);
+end:
+    PyMem_Free(place);
+    PyMem_Free(ya);
+    return found;
+}
+
 const KernelEntry statistics_kernels[] = {
     {"average_ranks", run_average_ranks},
     {"positive_sequence", run_positive_sequence},
@@ -513,5 +604,6 @@ const KernelEntry statistics_kernels[] = {
     {"centred_products", run_centred_products},
     {"normal_tail", run_normal_tail},
     {"affine_cloud", run_affine_cloud},
+    {"pick_freeze", run_pick_freeze},
     {NULL, NULL},
 };

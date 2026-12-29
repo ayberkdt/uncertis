@@ -24,6 +24,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import non_negative_real
+from uncertis.core.kernels import compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.stats.descriptive import quantile
 from uncertis.stats.distributions import StudentT
@@ -238,6 +239,47 @@ class MultiQuantitySobolResult:
         return tuple(self.results)
 
 
+@_equation("EQ-SENS-FIRST-001")
+@_equation("EQ-SENS-TOTAL-001")
+@_source(
+    "REF-SALTELLI-2010",
+    where="Section 3, Table 2(b) and (f), p. 262",
+    relation="background",
+)
+@compiled("pick_freeze")
+def _saltelli_indices(
+    ya: Sequence[float],
+    yb: Sequence[float],
+    yab: Sequence[Sequence[float]],
+    rows: Sequence[int],
+) -> tuple[Sequence[float], Sequence[float], float]:
+    """Return first and total indices and the pooled variance on some design rows.
+
+    Raises:
+        ValueError: If the variance is zero.
+
+    References:
+        [EQ-SENS-FIRST-001], [EQ-SENS-TOTAL-001], [REF-SALTELLI-2010].
+
+    """
+    n = len(rows)
+    a, b = [ya[k] for k in rows], [yb[k] for k in rows]
+    mean = math.fsum(a + b) / (2 * n)
+    variance = math.fsum([(value - mean) ** 2 for value in a + b]) / (2 * n)
+    if variance <= 0.0:
+        raise ValueError("Sobol indices require positive output variance")
+    first: list[float] = []
+    total: list[float] = []
+    for column in yab:
+        ab = [column[k] for k in rows]
+        pairs = zip(a, b, ab, strict=True)
+        products = math.fsum([(y - mean) * (z - x) for x, y, z in pairs])
+        squares = math.fsum([(x - z) ** 2 for x, z in zip(a, ab, strict=True)])
+        first.append(products / n / variance)
+        total.append(0.5 * squares / n / variance)
+    return tuple(first), tuple(total), variance
+
+
 @_equation("EQ-SENS-EST-001")
 @_equation("EQ-SENS-EST-002")
 @_equation("EQ-SENS-EST-003")
@@ -259,7 +301,7 @@ def _indices(
     yab: Sequence[Sequence[float]],
     rows: Sequence[int],
     estimator: str = "saltelli2010",
-) -> tuple[list[float], list[float], float]:
+) -> tuple[Sequence[float], Sequence[float], float]:
     """Compute first and total indices on a subset of design rows.
 
     Args:
@@ -270,7 +312,7 @@ def _indices(
         estimator: Validated Sobol estimator name.
 
     Returns:
-        First-order list, total-effect list, and the output variance (pooled
+        First-order indices, total effects, and the output variance (pooled
         population variance for ``"saltelli2010"``, sample variance of the
         A outputs otherwise).
 
@@ -293,24 +335,11 @@ def _indices(
             [yb[k] for k in rows],
             [[column[k] for k in rows] for column in yab],
         )
-    n = len(rows)
-    pooled = [ya[k] for k in rows] + [yb[k] for k in rows]
-    mean = math.fsum(pooled) / len(pooled)
-    variance = math.fsum((value - mean) ** 2 for value in pooled) / len(pooled)
-    if variance <= 0.0:
-        raise ValueError("Sobol indices require positive output variance")
-    first: list[float] = []
-    total: list[float] = []
-    for column in yab:
-        first.append(
-            math.fsum((yb[k] - mean) * (column[k] - ya[k]) for k in rows) / n / variance
-        )
-        total.append(
-            0.5 * math.fsum((ya[k] - column[k]) ** 2 for k in rows) / n / variance
-        )
-    return first, total, variance
+    return _saltelli_indices(ya, yb, yab, rows)
 
 
+#: First-order indices, total indices and the variance
+_Indices = tuple[Sequence[float], Sequence[float], float]
 _PickFreeze = tuple[
     dict[str, tuple[float, ...]],
     dict[str, tuple[float, ...]],
@@ -658,7 +687,7 @@ def sobol_analysis_all(
             )
         return MultiQuantitySobolResult(MappingProxyType(results), evaluations)
     rows = size // count
-    replicate_values: dict[str, list[tuple[list[float], list[float], float]]] = {
+    replicate_values: dict[str, list[_Indices]] = {
         name: [] for name in names
     }
     for r in range(count):

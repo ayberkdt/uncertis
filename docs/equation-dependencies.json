@@ -27724,20 +27724,6 @@
         "relation": "registry_reference"
       }
     ],
-    "EQ-REL-HMCSS-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.reliability._levels._run_conditional",
-            "via": "engineering.reliability._levels._run_together"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-REL-SUBSET-002",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-REL-ICE-001": [
       {
         "certain": true,
@@ -28413,20 +28399,6 @@
         "relation": "uses_result"
       }
     ],
-    "EQ-REL-SUBSET-004": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.reliability._levels._run_conditional",
-            "via": "engineering.reliability._levels._run_together"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-REL-SUBSET-002",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-REL-SUBSET-006": [
       {
         "certain": true,
@@ -28995,54 +28967,6 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-MC-MEAN-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.halton",
-            "via": "uq.sampling.designs.radical_inverse"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-HALTON-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.halton",
-            "via": "uq.sampling.designs._scrambled_radical_inverse"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-HALTON-002",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.sobol",
-            "via": "uq.sampling.designs._owen_scramble"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-OWEN-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.sobol",
-            "via": "uq.sampling.designs._sobol_directions"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-SOBOL-001",
         "relation": "uses_result"
       }
     ],

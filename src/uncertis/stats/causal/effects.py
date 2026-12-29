@@ -36,6 +36,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics.linalg import Matrix, Vector, as_matrix, as_vector
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.inference import (
     BootstrapInterval,
     GLMResult,
@@ -340,7 +341,8 @@ def _mean_and_error(values: Sequence[float]) -> tuple[float, float]:
         [REF-HERNAN-ROBINS-2020, Chapter 13]. No equation is evaluated.
 
     """
-    return statistics.fmean(values), statistics.stdev(values) / math.sqrt(len(values))
+    error = _exact_spread.stdev(values) / math.sqrt(len(values))
+    return statistics.fmean(values), error
 
 
 @dataclass(frozen=True, slots=True)
@@ -976,7 +978,7 @@ def standardized_mean_differences(
             means.append(
                 math.fsum(wi * v for wi, v in zip(arm_w, values, strict=True)) / total
             )
-            variances.append(statistics.variance(values))
+            variances.append(_exact_spread.variance(values))
         pooled = math.sqrt(0.5 * (variances[0] + variances[1]))
         if pooled == 0.0:
             raise ValueError(f"covariate {label!r} is constant within both arms")

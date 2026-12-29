@@ -46,6 +46,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import integer_at_least as _int_at_least
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.model_based import _hlrf_iterate
@@ -774,9 +775,7 @@ def score_function_subset(
         """
         return known_number(limit_state(physical(u)), "limit_state")
 
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(n_inputs)) for _ in range(total)
-    ]
+    points: list[Vector] = list(normal_rows(generator, total, n_inputs))
     values = [value(u) for u in points]
     evaluations = total
     covs_sq = 0.0

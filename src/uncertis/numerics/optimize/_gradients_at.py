@@ -11,13 +11,14 @@ from collections.abc import Iterable, Iterator
 from itertools import islice
 
 from uncertis._scimeta import equation as _equation
-from uncertis.core.many_points import Ahead, takes_many, values_at
+from uncertis.core.many_points import Ahead, outcomes_at, takes_many, values_at
 from uncertis.numerics.linalg import Vector
 from uncertis.numerics.optimize._common import ScalarFunction
 from uncertis.numerics.optimize._step_search import ask_for_steps
 from uncertis.numerics.optimize.finite_differences import (
     _CENTRAL_FACTOR,
     _both_sides,
+    _central_quotients,
     _difference_steps,
     central_gradient,
 )
@@ -92,20 +93,26 @@ def _asked_for_sides(
 
     """
     values = values_at(function, points)
-    ahead = Ahead(function)
-    places: list[Vector] = []
-    for point in points:
-        steps = _difference_steps(
+    steps = [
+        _difference_steps(
             point,
             factor=_CENTRAL_FACTOR,
             relative_step=relative_step,
             step=None,
             typical_scale=None,
         )
-        places += _both_sides(point, steps)
-    ahead.ask(places)
-    for point, value in zip(points, values, strict=True):
-        yield value, central_gradient(ahead, point, relative_step=relative_step)[0]
+        for point in points
+    ]
+    places = [_both_sides(*pair) for pair in zip(points, steps, strict=True)]
+    found = iter(outcomes_at(function, [place for some in places for place in some]))
+    for point, value, some, moves in zip(points, values, places, steps, strict=True):
+        around = list(islice(found, len(some)))
+        gradient = _central_quotients(around, moves)
+        if gradient is None:
+            ahead = Ahead(function)
+            ahead.put(some, around)
+            gradient, _ = central_gradient(ahead, point, relative_step=relative_step)
+        yield value, gradient
 
 
 @_equation("EQ-BATCH-001")

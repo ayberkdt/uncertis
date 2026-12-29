@@ -20,6 +20,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _require_count
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.model_based import (
@@ -306,9 +307,7 @@ def moving_particles(
             raise ValueError("limit state returned a non-finite value")
         return value
 
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(dimension)) for _ in range(count)
-    ]
+    points: list[Vector] = list(normal_rows(generator, count, dimension))
     values = list(state.standard_many(points))
     if not all(map(math.isfinite, values)):
         raise ValueError("limit state returned a non-finite value")

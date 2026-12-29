@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability._levels import (
@@ -565,9 +566,7 @@ def bus_subset_simulation(
     generator = resolve_stream(seed).child("subset-simulation").generator()
     carry = [scale]
     before = model.evaluations
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(size + 1)) for _ in range(total)
-    ]
+    points: list[Vector] = list(normal_rows(generator, total, size + 1))
     values = list(evaluate.many(points))
     lengths = chain_lengths(total, seeds_count)
     thresholds: list[float] = []

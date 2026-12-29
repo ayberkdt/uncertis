@@ -29,6 +29,7 @@ from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.inference.testing._hypothesis import (
     Alternative,
     check_alternative,
@@ -127,7 +128,7 @@ def _sample_with_variation(values: Iterable[object], name: str) -> tuple[float, 
     sample = coerce_finite_sample(values, name=name)
     if len(sample) < 2:
         raise ValueError(f"{name} must contain at least two observations")
-    if statistics.variance(sample) == 0.0:
+    if _exact_spread.variance(sample) == 0.0:
         raise ValueError(f"{name} must have positive variation")
     return sample
 
@@ -209,7 +210,8 @@ def _pooled_deviation(a: Sequence[float], b: Sequence[float]) -> float:
 
     """
     pooled_variance = (
-        (len(a) - 1) * statistics.variance(a) + (len(b) - 1) * statistics.variance(b)
+        (len(a) - 1) * _exact_spread.variance(a)
+        + (len(b) - 1) * _exact_spread.variance(b)
     ) / (len(a) + len(b) - 2)
     if pooled_variance == 0.0:
         raise ValueError("pooled standard deviation is zero")
@@ -272,7 +274,7 @@ def cohens_d(
             raise ValueError(
                 "null_value is too large to be compared with a sample of this scale"
             ) from None
-        return (statistics.fmean(sample) - centre) / statistics.stdev(sample)
+        return (statistics.fmean(sample) - centre) / _exact_spread.stdev(sample)
     a = coerce_finite_sample(first, name="first")
     b = coerce_finite_sample(second, name="second")
     exponent = _unit_exponent(a, b)
@@ -283,7 +285,7 @@ def cohens_d(
         differences = _sample_with_variation(
             [x - y for x, y in zip(a, b, strict=True)], "differences"
         )
-        return statistics.fmean(differences) / statistics.stdev(differences)
+        return statistics.fmean(differences) / _exact_spread.stdev(differences)
     return (statistics.fmean(a) - statistics.fmean(b)) / _pooled_deviation(a, b)
 
 

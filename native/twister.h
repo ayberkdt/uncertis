@@ -1,9 +1,9 @@
 /* The random numbers of Python: the generator of Matsumoto and Nishimura (1998) with the
  * functions that the class random.Random builds on it.
  *
- * A generator is started from an integer like random.Random(seed), or it takes over the
- * state of a generator of Python and gives it back. Every number has the bits that Python
- * would return. When the module is loaded, the numbers of both are compared. */
+ * A generator is started from an integer like random.Random(seed), or from the state of a
+ * generator of Python, which then gets the state at the end. Every number has the bits that
+ * Python would return. When the module is loaded, the numbers of both are compared. */
 #ifndef UNCERTIS_TWISTER_H
 #define UNCERTIS_TWISTER_H
 
@@ -21,10 +21,10 @@ typedef struct {
 
 /* Start as random.Random(seed) does; 0 if the seed is not an integer from 0 to 2^64 - 1. */
 int start_twister(Twister *twister, PyObject *seed);
-/* Take over the state of an instance of random.Random itself, and give it back. 0 with an
- * exception, or without one if it is something else. */
-int take_state(Twister *twister, PyObject *generator);
-int give_state(const Twister *twister, PyObject *generator);
+/* Take over what random.Random.getstate() returns; 0 if it is something else. */
+int load_state(Twister *twister, PyObject *state);
+/* What random.Random.setstate() takes, or NULL with an exception */
+PyObject *made_state(const Twister *twister);
 /* Form the next 624 words. */
 void turn(Twister *twister);
 

@@ -31,6 +31,7 @@ extern const KernelEntry elimination_kernels[];
 extern const KernelEntry law_kernels[];
 extern const KernelEntry count_kernels[];
 extern const KernelEntry sample_kernels[];
+extern const KernelEntry design_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {
@@ -43,6 +44,7 @@ enum part { WHOLE, LOWER, UPPER };
 
 int load_vector(PyObject *object, Py_ssize_t size, double *into, int limited);
 int load_number(PyObject *object, double *into);
+int load_count(PyObject *object, Py_ssize_t *into);
 int load_table(PyObject *object, Table *table, int limited);
 int load_triangle(PyObject *object, Py_ssize_t size, enum part part, int exact_rows,
                   double *into);

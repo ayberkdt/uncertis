@@ -18,6 +18,7 @@ from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.uq.sensitivity._sobol_estimators import (
     alternative_indices,
     check_estimator,
@@ -448,7 +449,7 @@ def estimate_sobol_indices(
         return _alternative_sobol(model, a, b, ya, yb, estimator, shift)
     ya = _working_outputs(ya, shift)
     yb = _working_outputs(yb, shift)
-    variance = statistics.pvariance(ya + yb)
+    variance = _exact_spread.pvariance(ya + yb)
     # Centre f_B before the Saltelli product: adding a constant c to the
     # model adds c * mean(f_ABi - f_A) to the raw estimator, whose variance
     # grows like c^2; centring removes that dependence on the output mean.

@@ -76,6 +76,17 @@ int load_number(PyObject *object, double *into)
     return load_items(&object, 1, into, 1);
 }
 
+/* An integer that is not negative */
+int load_count(PyObject *object, Py_ssize_t *into)
+{
+    if (!PyLong_CheckExact(object))
+        return 0;
+    *into = PyLong_AsSsize_t(object);
+    if (*into == -1 && PyErr_Occurred())
+        PyErr_Clear();
+    return *into >= 0;
+}
+
 /* Copy a rectangular matrix. Return 0 if it is something else or if memory runs out;
  * in the second case an exception is set. */
 int load_table(PyObject *object, Table *table, int limited)

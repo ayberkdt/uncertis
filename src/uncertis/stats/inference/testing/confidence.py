@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import statistics
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
@@ -20,6 +19,7 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.numerics.optimize import brent_root
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.distributions._special import regularized_beta
 from uncertis.stats.distributions.location_scale.normal import Normal
 from uncertis.stats.inference.testing._hypothesis import t_critical
@@ -124,7 +124,7 @@ def normal_mean_confidence_interval(
     if known_sigma is None:
         if len(sample) < 2:
             raise ValueError("estimated-scale interval requires at least two values")
-        scale = statistics.stdev(sample)
+        scale = _exact_spread.stdev(sample)
         if scale == 0.0:
             raise ValueError("estimated-scale interval requires positive variation")
         method = "normal approximation with estimated standard deviation"
@@ -267,7 +267,7 @@ def student_t_mean_confidence_interval(
     checked_confidence = _confidence_level(confidence)
     if len(sample) < 2:
         raise ValueError("Student-t interval requires at least two values")
-    scale = statistics.stdev(sample)
+    scale = _exact_spread.stdev(sample)
     if scale == 0.0:
         raise ValueError("Student-t interval requires positive variation")
     center = math.fsum(sample) / len(sample)

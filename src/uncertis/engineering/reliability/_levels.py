@@ -31,10 +31,14 @@ from __future__ import annotations
 import math
 import random
 from collections.abc import Callable, Sequence
-from itertools import chain, compress
+from itertools import accumulate, compress
+from operator import ne
+from typing import TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import normal_and_uniform_rows, normal_rows
+from uncertis.core.kernels import compiled
 from uncertis.core.many_points import values_at
 from uncertis.numerics.linalg import Vector
 
@@ -47,10 +51,11 @@ __all__ = [
     "metropolis_level",
 ]
 
+T = TypeVar("T")
 LimitState = Callable[[Vector], float]
 Seed = tuple[Vector, float]
 #: The candidates for some chains, from their numbers and their states.
-Proposal = Callable[[list[int], int, list[Vector]], list[Vector]]
+Proposal = Callable[[list[int], int, list[Vector]], Sequence[Vector]]
 
 
 class LevelSample:
@@ -183,31 +188,150 @@ def _run_together(
         [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015].
 
     """
-    points = [[start] for start, _ in seeds]
-    values = [[value] for _, value in seeds]
-    accepted = [0] * len(seeds)
+    chains = list(range(len(seeds)))
+    states, levels = [start for start, _ in seeds], [value for _, value in seeds]
+    points, values, gains = [states], [levels], []
     for step in range(max(lengths) - 1):
-        chains = [k for k, length in enumerate(lengths) if step < length - 1]
-        states = [points[k][-1] for k in chains]
+        if step >= min(lengths) - 1:  # some chains have ended
+            chains = [k for k in range(len(seeds)) if step < lengths[k] - 1]
+            states = [points[-1][k] for k in chains]
+            levels = [values[-1][k] for k in chains]
         candidates = propose(chains, step, states)
-        moved = [True] * len(chains)
         if stays:
-            pairs = zip(candidates, states, strict=True)
-            moved = [new != old for new, old in pairs]
-        found = iter(values_at(evaluate, compress(candidates, moved)))
-        for k, state, candidate, asked in zip(
-            chains, states, candidates, moved, strict=True
-        ):
-            value = values[k][-1]
-            if asked:
-                there = next(found)
-                if there <= threshold:
-                    state, value = candidate, there
-                    accepted[k] += 1
-            points[k].append(state)
-            values[k].append(value)
-    joined = chain.from_iterable
-    return list(joined(points)), list(joined(values)), accepted
+            moved = list(map(ne, candidates, states))
+            found = iter(values_at(evaluate, compress(candidates, moved)))
+            # A chain that stays keeps its own value, which lies below the threshold.
+            there = [
+                next(found) if new else old
+                for new, old in zip(moved, levels, strict=True)
+            ]
+            gained = [
+                new and value <= threshold
+                for new, value in zip(moved, there, strict=True)
+            ]
+        else:
+            there = list(values_at(evaluate, candidates))
+            gained = [value <= threshold for value in there]
+        states = [
+            new if yes else old
+            for new, old, yes in zip(candidates, states, gained, strict=True)
+        ]
+        levels = [
+            new if yes else old
+            for new, old, yes in zip(there, levels, gained, strict=True)
+        ]
+        points.append(_at_places(states, chains, points[-1]))
+        values.append(_at_places(levels, chains, values[-1]))
+        gains.append(_at_places(list(map(int, gained)), chains, [0] * len(seeds)))
+    accepted = [sum(row) for row in zip(*gains, strict=True)] or [0] * len(seeds)
+    return _joined(points, lengths), _joined(values, lengths), accepted
+
+
+@_equation("EQ-REL-SUBSET-001")
+@_source("REF-AU-BECK-2001", where=None, relation="background")
+def _at_places(some: list[T], places: Sequence[int], others: list[T]) -> list[T]:
+    """Return entries for all chains from the ones of the chains that go on.
+
+    References:
+        [EQ-REL-SUBSET-001]. No equation is evaluated.
+
+    """
+    if len(some) == len(others):
+        return some
+    found = list(others)
+    for place, item in zip(places, some, strict=True):
+        found[place] = item
+    return found
+
+
+@_equation("EQ-REL-SUBSET-001")
+@_source("REF-AU-BECK-2001", where=None, relation="background")
+def _joined(steps: Sequence[Sequence[T]], lengths: Sequence[int]) -> list[T]:
+    """Return what the chains went through, one chain after the other.
+
+    References:
+        [EQ-REL-SUBSET-001]. No equation is evaluated.
+
+    """
+    columns = zip(zip(*steps, strict=True), lengths, strict=True)
+    return [item for column, length in columns for item in column[:length]]
+
+
+@_equation("EQ-REL-HMCSS-001")
+@_equation("EQ-REL-SUBSET-004")
+@_source(
+    "REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015", where=None, relation="background"
+)
+@_source("REF-WANG-BROCCARDO-SONG-2019", where=None, relation="background")
+@compiled("conditional_moves")
+def _conditional_moves(
+    states: Sequence[Vector],
+    noise: Sequence[Vector],
+    correlations: Sequence[float],
+    spreads: Sequence[float],
+) -> tuple[Vector, ...]:
+    """Return ``rho_i u_i + sigma_i z_i`` for each state ``u`` and its noise ``z``.
+
+    References:
+        [EQ-REL-SUBSET-004], [EQ-REL-HMCSS-001],
+        [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015],
+        [REF-WANG-BROCCARDO-SONG-2019].
+
+    """
+    return tuple(
+        [
+            tuple(
+                [
+                    rho * coordinate + sigma * z
+                    for coordinate, rho, sigma, z in zip(
+                        state, correlations, spreads, row, strict=True
+                    )
+                ]
+            )
+            for state, row in zip(states, noise, strict=True)
+        ]
+    )
+
+
+@_equation("EQ-REL-SUBSET-002")
+@_source("REF-AU-BECK-2001", where=None, relation="background")
+@compiled("metropolis_moves")
+def _metropolis_moves(
+    states: Sequence[Vector],
+    noise: Sequence[Vector],
+    chances: Sequence[Vector],
+    spread: float,
+) -> tuple[Vector, ...]:
+    """Return the states with ``u_i + s z_i`` where ``phi`` accepts this coordinate.
+
+    References:
+        [EQ-REL-SUBSET-002], [REF-AU-BECK-2001].
+
+    """
+    exp = math.exp
+    candidates: list[Vector] = []
+    for state, row, uniform in zip(states, noise, chances, strict=True):
+        candidate = []
+        for coordinate, z, chance in zip(state, row, uniform, strict=True):
+            trial = coordinate + spread * z
+            ratio = exp(0.5 * (coordinate * coordinate - trial * trial))
+            candidate.append(trial if chance < ratio else coordinate)
+        candidates.append(tuple(candidate))
+    return tuple(candidates)
+
+
+@_equation("EQ-REL-SUBSET-001")
+@_source("REF-AU-BECK-2001", where=None, relation="background")
+def _first_moves(lengths: Sequence[int]) -> list[int]:
+    """Return where the noise of each chain begins, and where all of it ends.
+
+    A chain of ``n`` states makes ``n - 1`` moves.
+
+    References:
+        [EQ-REL-SUBSET-001], [REF-AU-BECK-2001].
+
+    """
+    return list(accumulate([length - 1 for length in lengths], initial=0))
 
 
 @_equation("EQ-REL-HMCSS-001")
@@ -218,7 +342,7 @@ def _run_together(
 @_source("REF-WANG-BROCCARDO-SONG-2019", where=None, relation="background")
 def _run_conditional(
     evaluate: LimitState,
-    generator: random.Random,
+    noise: Sequence[Vector],
     seeds: Sequence[Seed],
     lengths: Sequence[int],
     threshold: float,
@@ -232,6 +356,7 @@ def _run_conditional(
     invariant, and accepts ``v`` exactly when ``G(v) <= b``. With
     ``rho_i = cos t`` and ``sigma_i = sin t`` this is the exact Hamiltonian
     flow ``u(t) = p sin t + u_0 cos t`` with rejection outside ``F_j``.
+    ``noise`` has a row ``z`` for each move, one chain after the other.
 
     References:
         [EQ-REL-SUBSET-004], [EQ-REL-HMCSS-001],
@@ -239,30 +364,19 @@ def _run_conditional(
         [REF-WANG-BROCCARDO-SONG-2019].
 
     """
-    gauss, size = generator.gauss, len(correlations)
-    noise = [
-        [[gauss(0.0, 1.0) for _ in range(size)] for _ in range(length - 1)]
-        for length in lengths
-    ]
+    first = _first_moves(lengths)
 
-    def propose(chains: list[int], step: int, states: list[Vector]) -> list[Vector]:
+    def propose(
+        chains: list[int], step: int, states: list[Vector]
+    ) -> tuple[Vector, ...]:
         """Return the conditional samples that belong to the states.
 
         References:
             [EQ-REL-SUBSET-004], [EQ-REL-HMCSS-001].
 
         """
-        return [
-            tuple(
-                [
-                    rho * coordinate + sigma * z
-                    for coordinate, rho, sigma, z in zip(
-                        state, correlations, spreads, noise[k][step], strict=True
-                    )
-                ]
-            )
-            for k, state in zip(chains, states, strict=True)
-        ]
+        rows = [noise[first[k] + step] for k in chains]
+        return _conditional_moves(states, rows, correlations, spreads)
 
     return _run_together(evaluate, seeds, lengths, threshold, propose, stays=False)
 
@@ -288,29 +402,23 @@ def metropolis_level(
         [EQ-REL-SUBSET-002], [REF-AU-BECK-2001].
 
     """
-    gauss, uniform, exp = generator.gauss, generator.random, math.exp
-    size, lengths = len(seeds[0][0]), [chain_length] * len(seeds)
-    noise = [
-        [[(gauss(0.0, 1.0), uniform()) for _ in range(size)] for _ in range(length - 1)]
-        for length in lengths
-    ]
+    lengths = [chain_length] * len(seeds)
+    first = _first_moves(lengths)
+    noise, chances = normal_and_uniform_rows(generator, first[-1], len(seeds[0][0]))
 
-    def propose(chains: list[int], step: int, states: list[Vector]) -> list[Vector]:
+    def propose(
+        chains: list[int], step: int, states: list[Vector]
+    ) -> tuple[Vector, ...]:
         """Return the states with the coordinates that move.
 
         References:
             [EQ-REL-SUBSET-002], [REF-AU-BECK-2001].
 
         """
-        candidates: list[Vector] = []
-        for k, state in zip(chains, states, strict=True):
-            candidate = []
-            for coordinate, (z, chance) in zip(state, noise[k][step], strict=True):
-                trial = coordinate + spread * z
-                ratio = exp(0.5 * (coordinate * coordinate - trial * trial))
-                candidate.append(trial if chance < ratio else coordinate)
-            candidates.append(tuple(candidate))
-        return candidates
+        rows = [first[k] + step for k in chains]
+        return _metropolis_moves(
+            states, [noise[k] for k in rows], [chances[k] for k in rows], spread
+        )
 
     points, values, accepted = _run_together(
         evaluate, seeds, lengths, threshold, propose, stays=True
@@ -340,7 +448,7 @@ def conditional_level(
     dimension = len(seeds[0][0])
     points, values, accepted = _run_conditional(
         evaluate,
-        generator,
+        normal_rows(generator, sum(lengths) - len(lengths), dimension),
         seeds,
         lengths,
         threshold,
@@ -388,6 +496,8 @@ def adaptive_level(
     base = (
         _seed_spreads(seeds, dimension) if reference == "seeds" else [1.0] * dimension
     )
+    first = _first_moves(lengths)
+    noise = normal_rows(generator, first[-1], dimension)
     points: list[Vector] = []
     values: list[float] = []
     accepted = updates = 0
@@ -397,7 +507,7 @@ def adaptive_level(
         correlations = [math.sqrt(1.0 - item * item) for item in spreads]
         states, found, gained = _run_conditional(
             evaluate,
-            generator,
+            noise[first[start] : first[start + len(some)]],
             seeds[start : start + adaptation_chains],
             some,
             threshold,
@@ -450,6 +560,8 @@ def hamiltonian_level(
     """
     generator.shuffle(seeds)
     dimension, time = len(seeds[0][0]), trajectory_time
+    first = _first_moves(lengths)
+    noise = normal_rows(generator, first[-1], dimension)
     points: list[Vector] = []
     values: list[float] = []
     accepted = 0
@@ -457,7 +569,7 @@ def hamiltonian_level(
         some = lengths[start : start + adaptation_chains]
         states, found, gained = _run_conditional(
             evaluate,
-            generator,
+            noise[first[start] : first[start + len(some)]],
             seeds[start : start + adaptation_chains],
             some,
             threshold,

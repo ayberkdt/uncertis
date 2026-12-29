@@ -20,6 +20,7 @@ criterion or given a target rank correlation by the Iman-Conover method.
 from __future__ import annotations
 
 import math
+import random
 import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -30,6 +31,8 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import drawn_by, open_unit_row, uniform_rows
+from uncertis.core.kernels import compiled
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.numerics.linalg import cholesky, solve_lower_many
 from uncertis.stats.distributions.location_scale.normal import Normal
@@ -144,45 +147,6 @@ def _check_size_dimension(size: int, dimension: int) -> None:
             raise ValueError(f"{name} must be positive")
 
 
-@_source("REF-OWEN-2013", where="Section 17.1", relation="background")
-def _open_unit(value: float) -> float:
-    """Clamp a coordinate into the open interval ``(0, 1)``.
-
-    Inverse CDFs are infinite at 0 and 1, so design points are nudged inward
-    by the smallest representable amount.
-
-    Args:
-        value: Coordinate in ``[0, 1]``.
-
-    Returns:
-        Coordinate in ``(0, 1)``.
-
-    References:
-        [REF-OWEN-2013, Section 17.1]. No equation is evaluated.
-
-    """
-    tiny = 2.0**-53
-    return min(max(value, tiny), 1.0 - tiny)
-
-
-@_source("REF-OWEN-2013", where="Section 17.1", relation="background")
-def _open_unit_row(row: list[float]) -> tuple[float, ...]:
-    """Return ``row`` with every coordinate clamped as by :func:`_open_unit`.
-
-    A row that is already inside ``[2^-53, 1 - 2^-53]`` is returned unchanged,
-    exactly what clamping each entry would give; the common case therefore
-    costs two reductions instead of one function call per coordinate.
-
-    References:
-        [REF-OWEN-2013, Section 17.1]. No equation is evaluated.
-
-    """
-    tiny = 2.0**-53
-    if min(row) < tiny or max(row) > 1.0 - tiny:
-        return tuple(min(max(value, tiny), 1.0 - tiny) for value in row)
-    return tuple(row)
-
-
 @_equation("EQ-MC-MEAN-001")
 @_source("REF-ROBERT-CASELLA-2004", where="Chapter 3", relation="background")
 @_scientific_method("uncertis.monte_carlo_design", operation="uq.sampling.unit_design")
@@ -208,12 +172,36 @@ def monte_carlo_design(
     """
     _check_size_dimension(size, dimension)
     stream = resolve_stream(seed)
-    generator = stream.generator()
-    draw = generator.random
-    points = tuple(
-        _open_unit_row([draw() for _ in range(dimension)]) for _ in range(size)
-    )
+    points = uniform_rows(stream.generator(), size, dimension)
     return SamplingDesign(points, "mc", True, stream.seed)
+
+
+@_equation("EQ-SAMP-LHS-001")
+@_source("REF-MCKAY-BECKMAN-CONOVER-1979", where=None, relation="background")
+@drawn_by("latin_rows", 150, lambda _, size, dimension: size * dimension)
+def _latin_rows(
+    generator: random.Random, centered: bool, size: int, dimension: int
+) -> tuple[Point, ...]:
+    """Return the points of a Latin hypercube.
+
+    Each axis draws a permutation of the strata and then, unless the points are
+    centered, one place for each stratum.
+
+    References:
+        [EQ-SAMP-LHS-001], [REF-MCKAY-BECKMAN-CONOVER-1979].
+
+    """
+    columns: list[Point] = []
+    draw = generator.random
+    for _ in range(dimension):
+        permutation = list(range(size))
+        generator.shuffle(permutation)
+        if centered:
+            column = [(stratum + 0.5) / size for stratum in permutation]
+        else:
+            column = [(stratum + draw()) / size for stratum in permutation]
+        columns.append(open_unit_row(column))
+    return tuple(zip(*columns, strict=True))
 
 
 @_equation("EQ-SAMP-LHS-001")
@@ -259,18 +247,7 @@ def latin_hypercube(
     """
     _check_size_dimension(size, dimension)
     stream = resolve_stream(seed)
-    generator = stream.generator()
-    columns: list[tuple[float, ...]] = []
-    draw = generator.random
-    for _ in range(dimension):
-        permutation = list(range(size))
-        generator.shuffle(permutation)
-        if centered:
-            column = [(stratum + 0.5) / size for stratum in permutation]
-        else:
-            column = [(stratum + draw()) / size for stratum in permutation]
-        columns.append(_open_unit_row(column))
-    points = tuple(zip(*columns, strict=True))
+    points = _latin_rows(stream.generator(), bool(centered), size, dimension)
     return SamplingDesign(points, "lhs", True, stream.seed)
 
 
@@ -363,6 +340,55 @@ def _scrambled_radical_inverse(
 @_equation("EQ-SAMP-HALTON-001")
 @_equation("EQ-SAMP-HALTON-002")
 @_equation("EQ-SAMP-RQMC-001")
+@_source("REF-MATOUSEK-1998", where=None, relation="background")
+@drawn_by("halton_rows", 40, lambda *given: given[-1] * len(given[0]))
+def _halton_rows(
+    generator: random.Random | None,
+    bases: Sequence[int],
+    tables: Sequence[Sequence[Sequence[int]] | None],
+    widths: Sequence[float],
+    shifts: Sequence[float],
+    skip: int,
+    size: int,
+) -> tuple[Point, ...]:
+    """Return points of a Halton sequence.
+
+    Args:
+        generator: Asked for one number per point and axis that has permutations.
+        bases: The base of each axis.
+        tables: The permutations of the digits of each axis, or ``None``.
+        widths: The place value below the last permuted digit of each axis.
+        shifts: What is added to each axis modulo one.
+        skip: Number of the first point.
+        size: Number of points.
+
+    Returns:
+        The points.
+
+    References:
+        [EQ-SAMP-HALTON-001], [EQ-SAMP-HALTON-002], [EQ-SAMP-RQMC-001],
+        [REF-MATOUSEK-1998].
+
+    """
+    axes = tuple(zip(bases, tables, widths, shifts, strict=True))
+    points: list[Point] = []
+    for index in range(skip, skip + size):
+        point: list[float] = []
+        for base, table, width, shift in axes:
+            if table is None:
+                value = radical_inverse(index, base)
+            else:
+                assert generator is not None
+                jitter = generator.random() * width
+                value = _scrambled_radical_inverse(index, base, table) + jitter
+            point.append((value + shift) % 1.0)
+        points.append(open_unit_row(point))
+    return tuple(points)
+
+
+@_equation("EQ-SAMP-HALTON-001")
+@_equation("EQ-SAMP-HALTON-002")
+@_equation("EQ-SAMP-RQMC-001")
 @_source("REF-CRANLEY-PATTERSON-1976", where=None, relation="background")
 @_source("REF-HALTON-1960", where=None, relation="background")
 @_source("REF-MATOUSEK-1998", where=None, relation="background")
@@ -446,25 +472,18 @@ def halton(
         else:
             tables.append(None)
         shifts.append(generator.random() if shift and generator is not None else 0.0)
-    points: list[Point] = []
-    for index in range(skip, skip + size):
-        point: list[float] = []
-        for axis in range(dimension):
-            base = primes[axis]
-            table = tables[axis]
-            if table is None:
-                value = radical_inverse(index, base)
-            else:
-                assert generator is not None
-                jitter = generator.random() * float(base) ** -len(table)
-                value = _scrambled_radical_inverse(index, base, table) + jitter
-            point.append(_open_unit((value + shifts[axis]) % 1.0))
-        points.append(tuple(point))
+    bases = primes[:dimension]
+    widths = [
+        1.0 if table is None else float(base) ** -len(table)
+        for base, table in zip(bases, tables, strict=True)
+    ]
+    points = _halton_rows(generator, bases, tables, widths, shifts, skip, size)
     return SamplingDesign(
-        tuple(points), "halton", randomized, stream.seed if stream else None
+        points, "halton", randomized, stream.seed if stream else None
     )
 
 
+@cache
 @_equation("EQ-SAMP-SOBOL-001")
 @_source("REF-BRATLEY-FOX-1988", where=None, relation="background")
 @_source(
@@ -477,11 +496,11 @@ def halton(
         "(researchcommons.waikato.ac.nz)."
     ),
 )
-def _sobol_directions(dimension: int) -> list[list[int]]:
-    """Return 52-bit Sobol direction integers ``v_k`` for each dimension.
+def _sobol_axis(axis: int) -> tuple[int, ...]:
+    """Return the 52-bit Sobol direction integers ``v_k`` of one axis.
 
     Args:
-        dimension: Number of dimensions, at most ``SOBOL_MAX_DIMENSION``.
+        axis: Number of the axis, below ``SOBOL_MAX_DIMENSION``.
 
     Returns:
         Direction integers, already shifted to the left of a 52-bit word.
@@ -493,20 +512,79 @@ def _sobol_directions(dimension: int) -> list[list[int]]:
         [REF-JOE-KUO-2008, Section 2, Eq. (2.3)], [REF-BRATLEY-FOX-1988].
 
     """
-    directions: list[list[int]] = [
-        [1 << (_SOBOL_BITS - 1 - k) for k in range(_SOBOL_BITS)]
-    ]
-    # Dimension 1 is the van der Corput sequence in base two and not in the table.
-    for degree, code, initial in joe_kuo_table()[: dimension - 1]:
-        m = list(initial)
-        for k in range(degree, _SOBOL_BITS):
-            value = m[k - degree] ^ (m[k - degree] << degree)
-            for j in range(1, degree):
-                if (code >> (degree - 1 - j)) & 1:
-                    value ^= m[k - j] << j
-            m.append(value)
-        directions.append([m[k] << (_SOBOL_BITS - 1 - k) for k in range(_SOBOL_BITS)])
-    return directions
+    if axis == 0:  # the van der Corput sequence in base two, which is not in the table
+        return tuple([1 << (_SOBOL_BITS - 1 - k) for k in range(_SOBOL_BITS)])
+    degree, code, initial = joe_kuo_table()[axis - 1]
+    m = list(initial)
+    for k in range(degree, _SOBOL_BITS):
+        value = m[k - degree] ^ (m[k - degree] << degree)
+        for j in range(1, degree):
+            if (code >> (degree - 1 - j)) & 1:
+                value ^= m[k - j] << j
+        m.append(value)
+    return tuple([m[k] << (_SOBOL_BITS - 1 - k) for k in range(_SOBOL_BITS)])
+
+
+@_equation("EQ-SAMP-SOBOL-001")
+@_source("REF-JOE-KUO-2008", where="Section 2, Eq. (2.4)", relation="background")
+def _net_integers(
+    directions: Sequence[Sequence[int]], skip: int, size: int
+) -> list[list[int]]:
+    """Return points of a digital net in Gray-code order as 52-bit integers.
+
+    Neighbours differ in one digit of the Gray code, so a point costs one XOR per axis.
+    The first point consists of the directions that its digits name.
+
+    References:
+        [EQ-SAMP-SOBOL-001], [REF-JOE-KUO-2008, Section 2, Eq. (2.4)].
+
+    """
+    # Direction integers of every axis for one Gray-code bit.
+    by_bit = tuple(zip(*directions, strict=True))
+    state = [0] * len(directions)
+    code = skip ^ (skip >> 1)
+    for bit in range(code.bit_length()):
+        if (code >> bit) & 1:
+            state = list(map(xor, state, by_bit[bit]))
+    points: list[list[int]] = []
+    for index in range(skip, skip + size):
+        points.append(state)
+        changed = ((index + 1) & -(index + 1)).bit_length() - 1
+        state = list(map(xor, state, by_bit[changed]))
+    return points
+
+
+@_equation("EQ-SAMP-RQMC-001")
+@_equation("EQ-SAMP-SOBOL-001")
+@_source("REF-SOBOL-1967", where=None, relation="background")
+@compiled("digital_rows")
+def _digital_rows(
+    directions: Sequence[Sequence[int]],
+    shifts: Sequence[int],
+    centre: int,
+    skip: int,
+    size: int,
+) -> tuple[Point, ...]:
+    """Return points of a digital net, each axis with a digital shift.
+
+    ``centre`` is added to all coordinates, in units of ``2^-52``.
+
+    References:
+        [EQ-SAMP-SOBOL-001], [EQ-SAMP-RQMC-001], [REF-SOBOL-1967].
+
+    """
+    scale = 2.0**-_SOBOL_BITS
+    return tuple(
+        [
+            open_unit_row(
+                [
+                    ((value ^ shift) + centre) * scale
+                    for value, shift in zip(row, shifts, strict=True)
+                ]
+            )
+            for row in _net_integers(directions, skip, size)
+        ]
+    )
 
 
 @_equation("EQ-SAMP-OWEN-001")
@@ -544,6 +622,34 @@ def _owen_scramble(
         tail = draw(low_bits) if low_bits > 0 else 0
         scrambled.append((result << low_bits) | tail)
     return scrambled
+
+
+@_equation("EQ-SAMP-OWEN-001")
+@_equation("EQ-SAMP-SOBOL-001")
+@_source("REF-OWEN-1995", where=None, relation="background")
+@drawn_by("owen_rows", 20, lambda *given: given[-1] * len(given[0]))
+def _owen_rows(
+    generator: random.Random,
+    directions: Sequence[Sequence[int]],
+    digits: int,
+    skip: int,
+    size: int,
+) -> tuple[Point, ...]:
+    """Return points of a digital net with nested uniform scrambling.
+
+    The axes are scrambled one after the other. ``digits`` is the number of leading
+    digits that the points use.
+
+    References:
+        [EQ-SAMP-OWEN-001], [EQ-SAMP-SOBOL-001], [REF-OWEN-1995].
+
+    """
+    scale = 2.0**-_SOBOL_BITS
+    columns = []
+    for values in zip(*_net_integers(directions, skip, size), strict=True):
+        scrambled = _owen_scramble(list(values), digits, generator, {})
+        columns.append([value * scale for value in scrambled])
+    return tuple([open_unit_row(row) for row in zip(*columns, strict=True)])
 
 
 @_equation("EQ-SAMP-OWEN-001")
@@ -651,45 +757,18 @@ def sobol(
     bits = max(1, (total - 1).bit_length())
     if bits > _SOBOL_BITS:
         raise ValueError("too many Sobol points for 52-bit direction numbers")
-    directions = _sobol_directions(dimension)
+    directions = [_sobol_axis(axis) for axis in range(dimension)]
     stream = resolve_stream(seed) if mode != "none" else None
-    generator = stream.generator() if stream else None
-    shifts = [
-        generator.getrandbits(_SOBOL_BITS)
-        if (generator is not None and mode == "shift")
-        else 0
-        for _ in range(dimension)
-    ]
-    centre = 0
-    if mode == "none" and (centered is None or centered):
-        centre = 1 << (_SOBOL_BITS - bits - 1)
-    state = [0] * dimension
-    raw: list[list[int]] = []
-    # Direction integers of every axis for one Gray-code bit, so that a point
-    # costs one XOR sweep (a fresh list per point replaces the copy).
-    by_bit = [
-        [directions[axis][bit] for axis in range(dimension)]
-        for bit in range(_SOBOL_BITS)
-    ]
-    for index in range(total):
-        if index >= skip:
-            raw.append(state)
-        changed = ((index + 1) & -(index + 1)).bit_length() - 1
-        state = list(map(xor, state, by_bit[changed]))
-    if mode == "owen":
-        assert generator is not None
-        columns = []
-        for axis in range(dimension):
-            tree: dict[tuple[int, int], int] = {}
-            columns.append(
-                _owen_scramble([row[axis] for row in raw], bits, generator, tree)
-            )
-        raw = [[columns[axis][i] for axis in range(dimension)] for i in range(size)]
-    scale = 2.0**-_SOBOL_BITS
-    points = tuple(
-        _open_unit_row([((value ^ shift) + centre) * scale for value, shift in pairs])
-        for pairs in (zip(row, shifts, strict=True) for row in raw)
-    )
+    if stream is None:
+        shift, middle = [0] * dimension, centered is None or centered
+        centre = 1 << (_SOBOL_BITS - bits - 1) if middle else 0
+        points = _digital_rows(directions, shift, centre, skip, size)
+    elif mode == "shift":
+        draw = stream.generator().getrandbits
+        shift = [draw(_SOBOL_BITS) for _ in range(dimension)]
+        points = _digital_rows(directions, shift, 0, skip, size)
+    else:
+        points = _owen_rows(stream.generator(), directions, bits, skip, size)
     return SamplingDesign(
         points, "sobol", mode != "none", stream.seed if stream else None
     )

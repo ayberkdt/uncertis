@@ -20,7 +20,12 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import finite_value as _finite_value
-from uncertis.core.many_points import Ahead, takes_many, values_of_groups
+from uncertis.core.many_points import (
+    Ahead,
+    outcomes_at,
+    takes_many,
+    values_of_groups,
+)
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Matrix, Vector, as_vector, transpose
 from uncertis.numerics.optimize._common import _EPS, ScalarFunction, VectorFunction
@@ -198,8 +203,30 @@ def _both_sides(point: Vector, steps: Vector) -> list[Vector]:
         [REF-NOCEDAL-WRIGHT-2006, Section 8.1]. No equation is evaluated.
 
     """
-    pairs = enumerate(steps)
-    return [_moved(point, index, move) for index, h in pairs for move in (h, -h)]
+    places: list[Vector] = []
+    for index, (x, h) in enumerate(zip(point, steps, strict=True)):
+        before, behind = point[:index], point[index + 1 :]
+        places.append((*before, x + h, *behind))
+        places.append((*before, x - h, *behind))
+    return places
+
+
+@_equation("EQ-OPT-FD-001")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+def _central_quotients(found: Sequence[Any], steps: Vector) -> Vector | None:
+    """Return a gradient from the outcomes at :func:`_both_sides`.
+
+    Returns:
+        The central quotients, or ``None`` if one of the outcomes is not a finite float.
+
+    References:
+        [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+    """
+    if not ({float}.issuperset(map(type, found)) and all(map(math.isfinite, found))):
+        return None
+    sides = zip(found[::2], found[1::2], steps, strict=True)
+    return tuple([(upper - lower) / (2.0 * h) for upper, lower, h in sides])
 
 
 @_equation("EQ-BATCH-001")
@@ -441,7 +468,15 @@ def central_gradient(
         typical_scale=typical_scale,
     )
 
-    asked = _asked_ahead(function, _both_sides(point, steps))
+    asked: ScalarFunction = function
+    if takes_many(function) and not isinstance(function, Ahead):
+        places = _both_sides(point, steps)
+        found = outcomes_at(function, places)
+        gradient = _central_quotients(found, steps)
+        if gradient is not None:
+            return gradient, len(places)
+        asked = ahead = Ahead(function)
+        ahead.put(places, found)
 
     def evaluate(at: Vector) -> Vector | None:
         """Wrap the scalar function as a one-component vector function.

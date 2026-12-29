@@ -37,6 +37,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_int as _require_positive_integer
 from uncertis.core.random_streams import RandomStream, resolve_stream
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.distributions.location_scale.student_t import StudentT
 from uncertis.uq.sampling.designs import SamplingDesign, halton, sobol
 from uncertis.uq.sampling.lattice import (
@@ -254,7 +255,7 @@ def _sample_standard_deviation(values: Sequence[float]) -> float:
         [EQ-SAMP-RQMC-002].
 
     """
-    return statistics.stdev(values) if len(values) > 1 else 0.0
+    return _exact_spread.stdev(values) if len(values) > 1 else 0.0
 
 
 @_equation("EQ-SAMP-RQMC-001")

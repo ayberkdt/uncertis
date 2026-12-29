@@ -50,6 +50,7 @@ from uncertis.stats.causal.effects import (
     PositivityWarning,
     _binary_treatment,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.inference import fit_glm, fit_linear_model, fit_ridge
 
 Predictor = Callable[[Matrix], Sequence[float]]
@@ -228,7 +229,7 @@ def knn_learner(neighbours: int, *, standardize: bool = True) -> Learner:
         scales = [1.0] * width
         if standardize and len(rows) > 1:
             for j in range(width):
-                spread = statistics.pstdev(row[j] for row in rows)
+                spread = _exact_spread.pstdev(row[j] for row in rows)
                 if spread > 0.0:
                     scales[j] = spread
         train = [[v / s for v, s in zip(row, scales, strict=True)] for row in rows]
@@ -739,7 +740,7 @@ def dml_average_treatment_effect(
         method="aipw-crossfit" if folds > 1 else "aipw-learners",
         estimand="ATE",
         estimate=statistics.fmean(influence),
-        standard_error=statistics.stdev(influence) / math.sqrt(n),
+        standard_error=_exact_spread.stdev(influence) / math.sqrt(n),
         treated_mean=statistics.fmean(treated_terms),
         control_mean=statistics.fmean(control_terms),
         n_used=n,

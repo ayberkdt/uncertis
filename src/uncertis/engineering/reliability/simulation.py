@@ -21,6 +21,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability._levels import (
@@ -45,7 +46,7 @@ from uncertis.engineering.reliability.model_based import (
     generalized_reliability_index,
     sorm,
 )
-from uncertis.numerics.linalg import Vector, as_vector, dot
+from uncertis.numerics.linalg import Vector, as_vector, dot, matvec
 from uncertis.stats.inference import ConfidenceInterval
 from uncertis.uq.monte_carlo import (
     MonteCarloEstimate,
@@ -397,10 +398,8 @@ def design_point_importance_sampling(
     generator = stream.child("design-point-is").generator()
     half_norm = 0.5 * dot(shift, shift)
     before = state.model.evaluations
-    points = [
-        tuple([generator.gauss(0.0, 1.0) + c for c in shift]) for _ in range(count)
-    ]
-    weights = [math.exp(half_norm - dot(u, shift)) for u in points]
+    points = normal_rows(generator, count, len(shift), shift)
+    weights = [math.exp(half_norm - along) for along in matvec(points, shift)]
     events = [value <= 0.0 for value in state.standard_many(points)]
     failures = sum(events)
     contributions = [
@@ -767,9 +766,7 @@ def subset_simulation(
     generator = resolve_stream(seed).child("subset-simulation").generator()
     dimension = state.dimension
     before = state.model.evaluations
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(dimension)) for _ in range(total)
-    ]
+    points: list[Vector] = list(normal_rows(generator, total, dimension))
     evaluate = LimitStateFunction(state)
     values = list(evaluate.many(points))
     thresholds: list[float] = []

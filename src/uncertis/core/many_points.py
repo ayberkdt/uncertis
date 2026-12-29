@@ -405,7 +405,19 @@ class Ahead:
 
         """
         asked = list(points)
-        for point, value in zip(asked, outcomes_at(self.function, asked), strict=True):
+        self.put(asked, outcomes_at(self.function, asked))
+
+    @_equation("EQ-BATCH-001")
+    def put(
+        self, points: Iterable[tuple[float, ...]], outcomes: Iterable[Any]
+    ) -> None:
+        """Take over values and errors that are known already.
+
+        References:
+            [EQ-BATCH-001].
+
+        """
+        for point, value in zip(points, outcomes, strict=True):
             self._known.setdefault(self._key(point), []).append(value)
 
     @_equation("EQ-BATCH-001")

@@ -96,59 +96,48 @@ double log_gamma_draw(Twister *twister, double shape)
     }
 }
 
-/* Whether an object is an instance of random.Random and not of a class derived from it */
-static int is_generator(PyObject *object)
-{
-    PyObject *module = PyDict_GetItemString(PyImport_GetModuleDict(), "random"); /* borrowed */
-    PyObject *type = module == NULL ? NULL : PyObject_GetAttrString(module, "Random");
-    const int same = type != NULL && (PyObject *)Py_TYPE(object) == type;
-    PyErr_Clear();
-    Py_XDECREF(type);
-    return same;
-}
+#define VERSION 3 /* of the states */
 
-int take_state(Twister *twister, PyObject *generator)
+int load_state(Twister *twister, PyObject *state)
 {
-    PyObject *state =
-        is_generator(generator) ? PyObject_CallMethod(generator, "getstate", NULL) : NULL;
-    int fine = 0;
-    if (state == NULL)
+    if (!PyTuple_CheckExact(state) || PyTuple_GET_SIZE(state) != 3)
         return 0;
-    if (PyTuple_CheckExact(state) && PyTuple_GET_SIZE(state) == 3 &&
-        PyTuple_CheckExact(PyTuple_GET_ITEM(state, 1)) &&
-        PyTuple_GET_SIZE(PyTuple_GET_ITEM(state, 1)) == WORDS + 1) {
-        PyObject *words = PyTuple_GET_ITEM(state, 1), *spare = PyTuple_GET_ITEM(state, 2);
-        fine = PyLong_AsLong(PyTuple_GET_ITEM(state, 0)) == 3 &&
+    PyObject *words = PyTuple_GET_ITEM(state, 1), *spare = PyTuple_GET_ITEM(state, 2);
+    Py_ssize_t version, next = -1;
+    int fine = load_count(PyTuple_GET_ITEM(state, 0), &version) && version == VERSION &&
+               PyTuple_CheckExact(words) && PyTuple_GET_SIZE(words) == WORDS + 1 &&
                (spare == Py_None || PyFloat_CheckExact(spare));
-        for (int k = 0; fine && k < WORDS; k++)
-            twister->word[k] = (uint32_t)PyLong_AsUnsignedLong(PyTuple_GET_ITEM(words, k));
-        const long next = fine ? PyLong_AsLong(PyTuple_GET_ITEM(words, WORDS)) : -1;
-        fine = fine && next >= 0 && next <= WORDS && !PyErr_Occurred();
-        twister->next = (int)next;
-        twister->has_spare = fine && spare != Py_None;
-        twister->spare = twister->has_spare ? PyFloat_AS_DOUBLE(spare) : 0.0;
+    for (int k = 0; fine && k <= WORDS; k++) {
+        PyObject *item = PyTuple_GET_ITEM(words, k);
+        const unsigned long long word =
+            PyLong_CheckExact(item) ? PyLong_AsUnsignedLongLong(item) : (unsigned long long)-1;
+        fine = word <= (k < WORDS ? UINT32_MAX : WORDS);
+        if (k < WORDS)
+            twister->word[k] = (uint32_t)word;
+        else
+            next = (Py_ssize_t)word;
     }
-    Py_DECREF(state);
+    if (PyErr_Occurred())
+        PyErr_Clear(); /* a negative or a very large number */
+    twister->next = (int)next;
+    twister->has_spare = fine && spare != Py_None;
+    twister->spare = twister->has_spare ? PyFloat_AS_DOUBLE(spare) : 0.0;
     return fine;
 }
 
-int give_state(const Twister *twister, PyObject *generator)
+PyObject *made_state(const Twister *twister)
 {
-    PyObject *words = PyTuple_New(WORDS + 1), *spare = NULL, *done = NULL;
-    int fine = words != NULL;
-    for (int k = 0; fine && k <= WORDS; k++) {
-        const unsigned long number = k < WORDS ? twister->word[k] : (unsigned long)twister->next;
-        PyObject *item = PyLong_FromUnsignedLong(number);
-        fine = item != NULL;
-        if (fine)
+    PyObject *words = PyTuple_New(WORDS + 1);
+    for (int k = 0; words != NULL && k <= WORDS; k++) {
+        PyObject *item = PyLong_FromUnsignedLong(
+            k < WORDS ? twister->word[k] : (unsigned long)twister->next);
+        if (item == NULL)
+            Py_CLEAR(words);
+        else
             PyTuple_SET_ITEM(words, k, item);
     }
-    if (fine)
-        spare = twister->has_spare ? PyFloat_FromDouble(twister->spare) : Py_NewRef(Py_None);
-    if (spare != NULL)
-        done = PyObject_CallMethod(generator, "setstate", "((iOO))", 3, words, spare);
-    Py_XDECREF(words);
-    Py_XDECREF(spare);
-    Py_XDECREF(done);
-    return done != NULL;
+    if (words == NULL)
+        return NULL;
+    return twister->has_spare ? Py_BuildValue("iNd", VERSION, words, twister->spare)
+                              : Py_BuildValue("iNO", VERSION, words, Py_None);
 }

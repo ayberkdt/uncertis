@@ -45,6 +45,7 @@ from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg import Matrix, Vector, as_matrix, as_vector
 from uncertis.stats.causal.double_ml import _wald_interval
 from uncertis.stats.causal.effects import _binary_treatment
+from uncertis.stats.descriptive import _exact_spread
 
 Comparison = Literal["never", "notyet"]
 
@@ -151,7 +152,8 @@ def did_two_by_two(
         raise ValueError("each group needs at least two units")
     mean1, mean0 = statistics.fmean(arm1), statistics.fmean(arm0)
     error = math.sqrt(
-        statistics.variance(arm1) / len(arm1) + statistics.variance(arm0) / len(arm0)
+        _exact_spread.variance(arm1) / len(arm1)
+        + _exact_spread.variance(arm0) / len(arm0)
     )
     return DifferenceInDifferencesResult(
         estimate=mean1 - mean0,

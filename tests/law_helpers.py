@@ -1,4 +1,4 @@
-"""Random laws, and arguments for the kernels behind them (ADR-0718)."""
+"""Random laws and designs, and arguments for their kernels (ADR-0718, ADR-0720)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import Any
 
 from uncertis.stats import distributions as d
 from uncertis.stats.distributions import _families
+from uncertis.uq.sampling import designs
 
 Stream = random.Random
 
@@ -215,16 +216,153 @@ def rows_of_floats(stream: Stream) -> tuple[Any, ...]:
     return tuple(rows), size
 
 
+# -- Designs and rows of random numbers (ADR-0720) -------------------------------------
+
+
+def state(stream: Stream) -> tuple[Any, ...]:
+    """Return the state of a generator that has drawn some numbers."""
+    generator = random.Random(stream.getrandbits(64))
+    for _ in range(stream.randrange(3)):
+        generator.gauss(0.0, 1.0)  # Every second time a number is left over.
+    for _ in range(stream.choice((0, 0, 3, 311, 700))):
+        generator.random()
+    return generator.getstate()
+
+
+def sizes(stream: Stream) -> tuple[int, int]:
+    """Return numbers of rows and columns; now and then more than the state has."""
+    most = 200 if stream.random() < 0.2 else 12
+    return stream.randrange(most), stream.randrange(1, 6)
+
+
+def normal_table(stream: Stream) -> tuple[Any, ...]:
+    """Return a state, a centre and sizes."""
+    size, dimension = sizes(stream)
+    centre = [stream.gauss(0.0, 2.0) for _ in range(dimension)]
+    chosen = stream.choice((None, centre, tuple(centre)))
+    return state(stream), chosen, size, dimension
+
+
+def directions(stream: Stream) -> list[tuple[int, ...]]:
+    """Return directions of a net: axes of Sobol', or any others."""
+    if stream.random() < 0.5:
+        return [designs._sobol_axis(axis) for axis in range(stream.randrange(1, 6))]
+    return [
+        tuple(((stream.getrandbits(k + 1) | 1) << (51 - k)) for k in range(52))
+        for _ in range(stream.randrange(1, 4))
+    ]
+
+
+def net(stream: Stream) -> tuple[Any, ...]:
+    """Return a net with digital shifts."""
+    axes, size = directions(stream), stream.randrange(30)
+    skip = stream.choice((0, 1, stream.randrange(40), 2**33 + stream.randrange(99)))
+    turned = stream.random() < 0.7
+    shifts = [stream.getrandbits(52) if turned else 0 for _ in axes]
+    centre = 1 << stream.randrange(48) if stream.random() < 0.5 else 0
+    return axes, shifts, centre, skip, size
+
+
+def scrambled_net(stream: Stream) -> tuple[Any, ...]:
+    """Return a net that is scrambled digit by digit."""
+    axes, _, _, skip, size = net(stream)
+    skip %= 64
+    digits = max(1, (skip + size - 1).bit_length())
+    return state(stream), axes, digits, skip, size
+
+
+def halton_axes(stream: Stream) -> tuple[Any, ...]:
+    """Return axes of a Halton sequence with and without scrambling."""
+    bases = stream.sample((2, 3, 5, 7, 11, 13, 97), stream.randrange(1, 5))
+    kind = stream.randrange(3)
+    tables: list[Any] = [
+        [stream.sample(range(b), b) for _ in range(designs._digit_count(b))]
+        if kind == 2 or (kind == 1 and stream.random() < 0.5)
+        else None
+        for b in bases
+    ]
+    widths = [1.0 if t is None else 1e-16 for t in tables]
+    shifts = [stream.choice((0.0, stream.random())) for _ in bases]
+    drawn = state(stream) if any(t is not None for t in tables) else None
+    skip = stream.choice((0, 1, 10**9))
+    return drawn, bases, tables, widths, shifts, skip, stream.randrange(20)
+
+
+def chains(stream: Stream) -> tuple[Any, ...]:
+    """Return states of chains with their noise."""
+    size, dimension = stream.randrange(1, 9), stream.randrange(1, 5)
+
+    def table() -> list[tuple[float, ...]]:
+        """Return a row of normal variables for each chain."""
+        return [
+            tuple(stream.gauss(0.0, 1.5) for _ in range(dimension)) for _ in range(size)
+        ]
+
+    angles = [stream.uniform(0.0, 1.5) for _ in range(dimension)]
+    return (
+        table(),
+        table(),
+        [math.cos(a) for a in angles],
+        [math.sin(a) for a in angles],
+    )
+
+
+def metropolis(stream: Stream) -> tuple[Any, ...]:
+    """Return states of chains, their noise, chances and a spread."""
+    states, noise, _, _ = chains(stream)
+    chances = [tuple(stream.random() for _ in row) for row in noise]
+    if stream.random() < 0.1:
+        states = [tuple(1000.0 * x for x in row) for row in states]
+    return states, noise, chances, stream.uniform(0.1, 2.0)
+
+
+def pick_freeze(stream: Stream) -> tuple[Any, ...]:
+    """Return outputs on the matrices of a pick-freeze design, and some rows."""
+    size, scale = stream.randrange(1, 40), between(stream, -9.0, 9.0)
+
+    def column() -> tuple[float, ...]:
+        """Return outputs on one matrix."""
+        return tuple(scale * stream.gauss(5.0, 1.0) for _ in range(size))
+
+    rows: Any = tuple(range(size))
+    if stream.random() < 0.5:
+        rows = [stream.randrange(size) for _ in range(stream.randrange(1, 60))]
+    columns = tuple(column() for _ in range(stream.randrange(1, 5)))
+    return column(), column(), columns, rows
+
+
 MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
     "are_vectors": rows_of_floats,
     "binomial_sum": masses,
+    "conditional_moves": chains,
+    "digital_rows": net,
+    "halton_rows": halton_axes,
+    "latin_rows": lambda s: (state(s), s.random() < 0.5, *sizes(s)),
     "law_draws": draws,
     "law_inverse": inversion,
+    "metropolis_moves": metropolis,
+    "normal_rows": normal_table,
+    "owen_rows": scrambled_net,
+    "paired_rows": lambda s: (state(s), *sizes(s)),
     "physical_points": joint_points,
+    "pick_freeze": pick_freeze,
     "regularized_beta": beta_point,
     "regularized_gamma_p": gamma_point,
     "regularized_gamma_q": gamma_point,
+    "uniform_rows": lambda s: (state(s), *sizes(s)),
 }
 #: Number of the last arguments that are not spoiled: a law and its description belong
 #: together, and a sum or a sample of ``2**60`` numbers would not end.
-UNTOUCHED = {"binomial_sum": 1, "law_draws": 4, "law_inverse": 4, "physical_points": 2}
+UNTOUCHED = {
+    "binomial_sum": 1,
+    "digital_rows": 2,
+    "halton_rows": 2,
+    "latin_rows": 2,
+    "law_draws": 4,
+    "law_inverse": 4,
+    "normal_rows": 2,
+    "owen_rows": 3,
+    "paired_rows": 2,
+    "physical_points": 2,
+    "uniform_rows": 2,
+}

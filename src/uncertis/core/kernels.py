@@ -108,6 +108,7 @@ _WITH_SQUARES: Final = frozenset(
         "gp_covariances",
         "gp_likelihood",
         "gp_matrix",
+        "pick_freeze",
         "rotated_columns",
         "steps",
         "symmetric_eigen",
@@ -118,7 +119,17 @@ _WITH_PRODUCTS: Final = frozenset(
     {"gp_condition", "gp_inverse_columns", "gp_likelihood"}
 )
 #: Kernels that draw random numbers as ``random.Random`` does.
-_WITH_DRAWS: Final = frozenset({"law_draws"})
+_WITH_DRAWS: Final = frozenset(
+    {
+        "halton_rows",
+        "latin_rows",
+        "law_draws",
+        "normal_rows",
+        "owen_rows",
+        "paired_rows",
+        "uniform_rows",
+    }
+)
 #: Kernels that form quantiles of the normal law as ``statistics.NormalDist`` does.
 _WITH_NORMAL_QUANTILES: Final = frozenset({"physical_points"})
 _OF_TAILS: Final = {"erf", "erfc", "exp", "expm1", "log", "log1p", "sinh"}
@@ -133,7 +144,10 @@ _WITH_FUNCTIONS: Final = {
     "gp_matrix": {"exp"},
     "law_draws": _OF_TAILS | {"cos", "sin", "tan"},
     "law_inverse": _OF_TAILS,
+    "metropolis_moves": {"exp"},
+    "normal_rows": {"cos", "log", "sin"},
     "normal_tail": {"erfc", "exp"},
+    "paired_rows": {"cos", "log", "sin"},
     "physical_points": _OF_TAILS | {"tan"},
     "regularized_beta": {"exp"},
     "regularized_gamma_p": {"erfc", "exp"},
@@ -463,7 +477,8 @@ def _same_draws(module: Any) -> bool:
     """Return whether random numbers agree with those of ``random.Random``.
 
     Two draws from a normal law need two uniform numbers, and one of these two words. So
-    400 draws use more words than the generator holds.
+    400 draws use more words than the generator holds. A permutation is compared as
+    well, with the state in which it leaves the generator.
 
     References:
         [REF-MATSUMOTO-NISHIMURA-1998]. No mathematical equation is evaluated.
@@ -476,7 +491,12 @@ def _same_draws(module: Any) -> bool:
         expected = tuple([gauss(0.25, 1.5) for _ in range(400)])
         if module.attempt("law_draws", seed, 400, 0, (0.25, 1.5), None) != expected:
             return False
-    return True
+    generator, order = random.Random(7), list(range(300))
+    before = generator.getstate()
+    generator.shuffle(order)
+    strata = tuple([((k + 0.5) / 300,) for k in order])
+    found = module.attempt("latin_rows", before, True, 300, 1)
+    return bool(found == (strata, generator.getstate()))
 
 
 @_source("REF-PYTHON-STATISTICS", where=None, relation="background")

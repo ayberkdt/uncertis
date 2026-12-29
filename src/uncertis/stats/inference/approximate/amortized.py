@@ -38,6 +38,7 @@ from uncertis.core.validation import (
 )
 from uncertis.numerics import MLP, admath, reverse_value_and_gradient
 from uncertis.numerics.optimize import adam_minimize
+from uncertis.stats.descriptive import _exact_spread
 
 PriorSampler = Callable[[random.Random], Sequence[float]]
 Simulator = Callable[[Sequence[float], random.Random], Sequence[float]]
@@ -277,7 +278,7 @@ def _location_scale(
     """
     columns = list(zip(*rows, strict=True))
     location = tuple(statistics.fmean(column) for column in columns)
-    scale = tuple(statistics.pstdev(column) or 1.0 for column in columns)
+    scale = tuple(_exact_spread.pstdev(column) or 1.0 for column in columns)
     return location, scale
 
 

@@ -207,7 +207,7 @@ def _ref_sobol_points(size, dimension, seed, mode, skip, centered):
     bits_const = designs_module._SOBOL_BITS
     total = skip + size
     bits = max(1, (total - 1).bit_length())
-    directions = designs_module._sobol_directions(dimension)
+    directions = [designs_module._sobol_axis(axis) for axis in range(dimension)]
     stream = designs_module.resolve_stream(seed) if mode != "none" else None
     generator = stream.generator() if stream else None
     shifts = [

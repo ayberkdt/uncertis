@@ -43,6 +43,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _require_count
 from uncertis.core._checks import positive_real as _require_positive
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability._levels import (
@@ -471,9 +472,7 @@ def _surrogate_subset(
     """
     total, seeds_count = settings.total, settings.seeds
     lengths = list(settings.lengths)
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(dimension)) for _ in range(total)
-    ]
+    points: list[Vector] = list(normal_rows(generator, total, dimension))
     values = [evaluate(u) for u in points]
     pool: dict[Vector, None] = dict.fromkeys(points)
     thresholds: list[float] = []
@@ -1115,10 +1114,7 @@ def ak_ss(
     check_calls = 0
     if check_size > 0:
         generator = root.child("ak-ss", "check").generator()
-        sample = [
-            tuple(generator.gauss(0.0, 1.0) for _ in range(dimension))
-            for _ in range(check_size)
-        ]
+        sample = normal_rows(generator, check_size, dimension)
         check_before = state.model.evaluations
         truth = state.standard_many(sample)
         check_calls = state.model.evaluations - check_before

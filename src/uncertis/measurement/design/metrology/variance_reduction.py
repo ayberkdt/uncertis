@@ -91,7 +91,6 @@ References:
 from __future__ import annotations
 
 import math
-import statistics
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import NormalDist
@@ -117,6 +116,7 @@ from uncertis.numerics.linalg import (
     solve_lower,
     transpose,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.uq.sampling import rqmc_mean
 
 __all__ = [
@@ -223,7 +223,7 @@ def _mean_and_error(values: Sequence[float]) -> tuple[float, float]:
     """
     count = len(values)
     mean = math.fsum(values) / count
-    return mean, statistics.stdev(values) / math.sqrt(count)
+    return mean, _exact_spread.stdev(values) / math.sqrt(count)
 
 
 @_equation("EQ-MEAS-DES-038")
@@ -759,8 +759,8 @@ def control_variate_normal_mean(
     adjusted = [v - dot(beta, row) for v, row in zip(values, table, strict=True)]
     value, error_adjusted = _mean_and_error(adjusted)
     plain_value, plain_error = _mean_and_error(values)
-    raw = statistics.variance(values)
-    ratio = statistics.variance(adjusted) / raw if raw > 0.0 else 1.0
+    raw = _exact_spread.variance(values)
+    ratio = _exact_spread.variance(adjusted) / raw if raw > 0.0 else 1.0
     return ControlVariateMean(
         value, error_adjusted, beta, plain_value, plain_error, ratio, n
     )
@@ -1059,7 +1059,7 @@ def reduction_error_study(
                 name=name,
                 repetitions=reps,
                 bias=math.fsum(errors) / reps,
-                bias_mcse=statistics.stdev(errors) / math.sqrt(reps),
+                bias_mcse=_exact_spread.stdev(errors) / math.sqrt(reps),
                 rmse=math.sqrt(math.fsum(e * e for e in errors) / reps),
                 mean_standard_error=math.fsum(reported) / reps,
             )

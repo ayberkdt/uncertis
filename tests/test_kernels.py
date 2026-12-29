@@ -447,6 +447,9 @@ class SameResults(unittest.TestCase):
         self.assertEqual({w.kernel for w in MODULE.wrappers}, used)
         if platform.machine() == "x86_64" and "GCC" in sys.version:
             self.assertEqual(excluded, set())  # Nothing differs from Python here.
+        if not kernels._layer.different:  # The functions behind them are the same.
+            self.assertFalse(excluded & kernels._WITH_DRAWS)
+            self.assertFalse(excluded & kernels._WITH_NORMAL_QUANTILES)
         self.assertEqual(set(ARGUMENTS), names - {"norm", "finite_real"})
 
     def test_every_kernel_on_ordinary_arguments(self) -> None:

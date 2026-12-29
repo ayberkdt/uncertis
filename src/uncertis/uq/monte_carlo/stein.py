@@ -52,6 +52,7 @@ from uncertis.numerics.linalg import (
     cholesky_solve,
     householder_qr,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.inference import ConfidenceInterval, monte_carlo_standard_error
 
 BaseKernel = Literal["gaussian", "imq"]
@@ -694,7 +695,7 @@ def _standard_error(
         return math.sqrt(variance / size)
     if size < 4:
         raise ValueError("the MCMC standard error needs at least four points")
-    plain = statistics.variance(contributions)
+    plain = _exact_spread.variance(contributions)
     if plain == 0.0:
         return 0.0
     error = monte_carlo_standard_error([contributions])
@@ -1051,8 +1052,8 @@ def estimate_zero_variance(
         coefficients = tuple(fitted)
         contributions = tuple(adjusted_list)
         center = math.fsum(contributions) / size
-        adjusted = statistics.variance(contributions)
-    raw = statistics.variance(values)
+        adjusted = _exact_spread.variance(contributions)
+    raw = _exact_spread.variance(values)
     error = _standard_error(contributions, adjusted, standard_error)
     label = f"normal approximation, zero-variance control variates ({method})"
     return ZeroVarianceResult(
@@ -1846,8 +1847,8 @@ def estimate_control_functional(
             )
     adjusted_values = tuple(contributions)
     center = math.fsum(adjusted_values) / size
-    adjusted = statistics.variance(adjusted_values)
-    raw = statistics.variance(sample.values)
+    adjusted = _exact_spread.variance(adjusted_values)
+    raw = _exact_spread.variance(sample.values)
     error = _standard_error(adjusted_values, adjusted, standard_error)
     label = "normal approximation, split-sample control functional"
     return ControlFunctionalResult(

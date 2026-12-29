@@ -87,7 +87,6 @@ from __future__ import annotations
 
 import math
 import random
-import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -117,6 +116,7 @@ from uncertis.numerics.linalg import (
 from uncertis.numerics.optimize import (
     settled_jacobian,
 )
+from uncertis.stats.descriptive import _exact_spread
 
 __all__ = [
     "LevelChangeoverCosts",
@@ -603,7 +603,7 @@ def _mean_error(values: Sequence[float]) -> tuple[float, float]:
     """
     return (
         math.fsum(values) / len(values),
-        statistics.stdev(values) / math.sqrt(len(values)),
+        _exact_spread.stdev(values) / math.sqrt(len(values)),
     )
 
 

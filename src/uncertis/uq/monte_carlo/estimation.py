@@ -18,6 +18,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.descriptive.streaming import (
     ExceedanceCounter,
     RunningMoments,
@@ -186,7 +187,7 @@ def estimate_mean(
     sample = coerce_finite_sample(values)
     if len(sample) < 2:
         raise ValueError("Monte Carlo estimation requires at least two values")
-    variance = statistics.variance(sample)
+    variance = _exact_spread.variance(sample)
     if variance == 0.0:
         center = math.fsum(sample) / len(sample)
         checked_confidence = require_probability(confidence, name="confidence")

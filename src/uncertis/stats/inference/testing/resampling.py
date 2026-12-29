@@ -29,7 +29,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
-from uncertis.stats.descriptive import quantile
+from uncertis.stats.descriptive import _exact_spread, quantile
 from uncertis.stats.inference.testing._hypothesis import (
     Alternative,
     check_alternative,
@@ -192,7 +192,7 @@ def bootstrap(
         estimate,
         values,
         statistics.fmean(values) - estimate,
-        statistics.stdev(values),
+        _exact_spread.stdev(values),
         stream.seed,
     )
 
@@ -616,7 +616,7 @@ def _studentized_interval(
         theta,
         tuple(replicate_values),
         statistics.fmean(replicate_values) - theta,
-        statistics.stdev(replicate_values),
+        _exact_spread.stdev(replicate_values),
         stream.seed,
     )
     return BootstrapInterval(

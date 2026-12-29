@@ -57,7 +57,8 @@ static PyObject *as_integer(int64_t *piece, int pieces)
     return found;
 }
 
-/* (values,): the sum in units of 2^-1074 and the sum of squares in units of 2^-2148 */
+/* (values,): the sum in units of 2^-1074 and the sum of squares in units of 2^-2148; None
+ * if one of the values is not a finite float */
 static PyObject *run_exact_sums(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
     const Py_ssize_t size = names == NULL && count == 1 ? length_of(args[0]) : -1;
@@ -67,13 +68,13 @@ static PyObject *run_exact_sums(PyObject *const *args, Py_ssize_t count, PyObjec
     int64_t sum[SUM_PIECES] = {0}, squares[SQUARE_PIECES] = {0};
     for (Py_ssize_t k = 0; k < size; k++) {
         if (!PyFloat_CheckExact(items[k]))
-            return NULL;
+            return Py_NewRef(Py_None);
         const double number = PyFloat_AS_DOUBLE(items[k]);
         uint64_t bits;
         memcpy(&bits, &number, sizeof bits);
         const int exponent = (int)(bits >> 52 & 0x7ff);
         if (exponent == 0x7ff)
-            return NULL;
+            return Py_NewRef(Py_None);
         /* Numbers below the normal range have no hidden digit. */
         const uint64_t whole = (bits & 0xfffffffffffffu) | (uint64_t)(exponent > 0) << 52;
         const int place = exponent > 0 ? exponent - 1 : 0;

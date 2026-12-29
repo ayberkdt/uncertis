@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718 and ADR-0719)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0720)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -29,6 +29,11 @@ the mathematics re-derived.
 - One run of a cheap model costs 0.15 microseconds around the model itself instead of 3.3, and the way from random numbers to
   six inputs 0.35 instead of 4.2 (ADR-0719).
 - An analysis that ends with an error may have made other runs before it than in earlier versions (ADR-0719).
+- Uniform designs, Latin hypercubes, Halton and Sobol' points, tables of normal variables and the proposals of Markov
+  chains are formed by kernels, with the same bits; four designs with 1,024 points take 0.8 ms instead of 8.2. Leaving
+  out the first points of a Sobol' sequence costs nothing any more (ADR-0720).
+- All variances and standard deviations that came from the module `statistics` are formed from exact sums. The numbers are
+  the same, and 1,000 of them take 20 microseconds instead of 450 (ADR-0720).
 
 ### Fixed (reported numbers of evaluations)
 

@@ -28,7 +28,6 @@ to the output (see :mod:`uncertis.uq.verification.evaluation`).
 from __future__ import annotations
 
 import math
-import statistics as _statistics
 import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import Executor
@@ -43,6 +42,7 @@ from uncertis.core.random_streams import RandomStream, check_seed, resolve_strea
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector
 from uncertis.stats.descriptive import (
+    _exact_spread,
     excess_kurtosis,
     quantile,
     skewness,
@@ -667,7 +667,7 @@ class OutputDistribution:
         draws = []
         for _ in range(resamples):
             sample = [self.values[generator.randrange(size)] for _ in range(size)]
-            draws.append(_statistics.variance(sample))
+            draws.append(_exact_spread.variance(sample))
         return ConfidenceInterval(
             quantile(draws, tail),
             quantile(draws, 1.0 - tail),
@@ -1043,7 +1043,7 @@ def propagate(
     return PropagationStudy(
         model.name,
         unit,
-        tuple(points[index] for index in kept),
+        tuple(map(points.__getitem__, kept)) if raw.failures else tuple(points),
         model.inputs.names,
         FrozenMapping(outputs),
         raw.model_evaluations,

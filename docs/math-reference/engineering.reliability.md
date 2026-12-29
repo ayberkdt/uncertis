@@ -1730,9 +1730,7 @@ current state only if `G(xi) <= b_j`, otherwise the chain repeats its state.
 - Source: [REF-AU-BECK-2001].
   - [REF-AU-BECK-2001](../references.md#ref-au-beck-2001): Siu-Kui Au and James L. Beck. "Estimation of Small Failure Probabilities in High Dimensions by Subset Simulation." *Probabilistic Engineering Mechanics* 16(4), 263-277, 2001. DOI: [10.1016/s0266-8920(01)00019-4](https://doi.org/10.1016/s0266-8920(01)00019-4).
 - Used by:
-  - [EQ-REL-HMCSS-001](engineering.reliability.md#eq-rel-hmcss-001--rejection-sampling-hamiltonian-step-in-standard-space) Rejection-sampling Hamiltonian step in standard space (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
   - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.metropolis_level`)
-  - [EQ-REL-SUBSET-004](engineering.reliability.md#eq-rel-subset-004--conditional-sampling-step-for-subset-simulation) Conditional-sampling step for subset simulation (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
 - Registry: [EQ-REL-SUBSET-002](../equation-registry.md#eq-rel-subset-002--component-wise-modified-metropolis-step)
 
 ### EQ-REL-SUBSET-003 — Subset-simulation coefficient of variation
@@ -1778,8 +1776,6 @@ coordinate (default `0.8`).
   [REF-COTTER-ROBERTS-STUART-WHITE-2013].
   - [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015](../references.md#ref-papaioannou-betz-zwirglmaier-straub-2015): Iason Papaioannou, Wolfgang Betz, Kilian Zwirglmaier, and Daniel Straub. "MCMC Algorithms for Subset Simulation." *Probabilistic Engineering Mechanics* 41, 89-103, 2015. Conditional sampling in standard normal space and its adaptive variant, which scales the proposal by a factor adapted toward an acceptance rate of 0.44. DOI: [10.1016/j.probengmech.2015.06.006](https://doi.org/10.1016/j.probengmech.2015.06.006).
   - [REF-COTTER-ROBERTS-STUART-WHITE-2013](../references.md#ref-cotter-roberts-stuart-white-2013): Simon L. Cotter, Gareth O. Roberts, Andrew M. Stuart, and David White. "MCMC Methods for Functions: Modifying Old Algorithms to Make Them Faster." *Statistical Science* 28(3), 424-446, 2013. The preconditioned Crank-Nicolson proposal. DOI: [10.1214/13-STS421](https://doi.org/10.1214/13-STS421).
-- Builds on:
-  - [EQ-REL-SUBSET-002](engineering.reliability.md#eq-rel-subset-002--component-wise-modified-metropolis-step) Component-wise modified Metropolis step (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
 - Used by:
   - [EQ-REL-BUS-002](engineering.reliability.md#eq-rel-bus-002--evidence-from-the-acceptance-probability) Evidence from the acceptance probability (code `engineering.reliability.bayesian_updating.bus_subset_simulation` via `engineering.reliability.bayesian_updating.bus_subset_simulation.<locals>.level`)
   - [EQ-REL-BUS-003](engineering.reliability.md#eq-rel-bus-003--check-of-the-bus-constant) Check of the BUS constant (code `engineering.reliability.bayesian_updating.bus_subset_simulation` via `engineering.reliability.bayesian_updating.bus_subset_simulation.<locals>.level`)
@@ -1856,8 +1852,6 @@ repeats `u_0` otherwise.
 - Source: [REF-WANG-BROCCARDO-SONG-2019] and [REF-NEAL-2011].
   - [REF-WANG-BROCCARDO-SONG-2019](../references.md#ref-wang-broccardo-song-2019): Ziqi Wang, Marco Broccardo, and Junho Song. "Hamiltonian Monte Carlo Methods for Subset Simulation in Reliability Analysis." *Structural Safety* 76, 51-67, 2019. Rejection-sampling and basic-bouncing Hamiltonian Monte Carlo for the conditional levels, with the exact Gaussian flow in standard normal space and an adaptive trajectory time. DOI: [10.1016/j.strusafe.2018.05.005](https://doi.org/10.1016/j.strusafe.2018.05.005). Preprint: [arXiv:1706.01435](https://arxiv.org/abs/1706.01435).
   - [REF-NEAL-2011](../references.md#ref-neal-2011): Radford M. Neal. "MCMC Using Hamiltonian Dynamics." In Steve Brooks, Andrew Gelman, Galin L. Jones, and Xiao-Li Meng (editors), *Handbook of Markov Chain Monte Carlo*. Chapman & Hall/CRC, 2011, pages 113-162. Chapter DOI and pages read from the Crossref record on 2026-12-20. DOI: [10.1201/b10905-6](https://doi.org/10.1201/b10905-6). Preprint: [arXiv:1206.1901](https://arxiv.org/abs/1206.1901).
-- Builds on:
-  - [EQ-REL-SUBSET-002](engineering.reliability.md#eq-rel-subset-002--component-wise-modified-metropolis-step) Component-wise modified Metropolis step (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
 - Used by:
   - [EQ-REL-BETA-001](engineering.reliability.md#eq-rel-beta-001--generalized-equivalent-reliability-index) Generalized (equivalent) reliability index (code `engineering.reliability.simulation.compare_reliability_methods` via `engineering.reliability.simulation.subset_simulation`)
   - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.hamiltonian_level`)
