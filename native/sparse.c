@@ -54,19 +54,6 @@ static PyObject *places_to_tuple(const int *from, Py_ssize_t size)
     return made;
 }
 
-static PyObject *vector_to_list(const double *from, Py_ssize_t size)
-{
-    PyObject *made = PyList_New(size);
-    for (Py_ssize_t k = 0; made != NULL && k < size; k++) {
-        PyObject *value = PyFloat_FromDouble(from[k]);
-        if (value == NULL)
-            Py_CLEAR(made);
-        else
-            PyList_SET_ITEM(made, k, value);
-    }
-    return made;
-}
-
 /* Space for integers and for doubles in one block that begins with the doubles */
 static double *space(Py_ssize_t numbers, Py_ssize_t integers, int **places)
 {

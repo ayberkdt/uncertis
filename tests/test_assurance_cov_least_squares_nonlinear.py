@@ -163,6 +163,41 @@ class StopRuleTests(unittest.TestCase):
         self.assertAlmostEqual(result.x[0] + result.x[1], 2.0, delta=1e-6)
 
 
+class RangeTests(unittest.TestCase):
+    """Norms near the largest float (ADR-0727)."""
+
+    def test_columns_beyond_the_range(self) -> None:
+        """An infinite column is orthogonal to everything, but it is no minimum."""
+
+        def residual(x: tuple[float, ...]) -> list[float]:
+            return [x[0] - 1.0 + 1e-3 * i for i in range(40)]
+
+        for entry in (1e308, -1e308, 1e307):
+            with self.subTest(entry=entry):
+                result = least_squares(
+                    residual, (0.5,), jacobian=lambda _, e=entry: [[e]] * 40
+                )
+                self.assertFalse(result.converged)
+                self.assertIn("not finite or too large", result.message)
+                self.assertEqual((result.x, result.iterations), ((0.5,), 0))
+
+    def test_residuals_beyond_the_range(self) -> None:
+        """A residual whose norm leaves the range has no direction."""
+        for size in (2e307, 1.7e308):
+            result = least_squares(lambda x, s=size: [s, s, x[0]], (1.0,))
+            self.assertFalse(result.converged)
+            self.assertIn("residual is too large", result.message)
+
+    def test_large_numbers_inside_the_range(self) -> None:
+        """The mean is found, although the cost cannot be represented."""
+        result = least_squares(
+            lambda x: [1e306 * (x[0] - shift) for shift in (1.0, 2.0, 3.0, 6.0)],
+            (0.5,),
+        )
+        self.assertTrue(result.converged, result.message)
+        self.assertAlmostEqual(result.x[0], 3.0, delta=1e-9)
+
+
 class CovarianceGuardTests(unittest.TestCase):
     """Refusals of ``gauss_newton_covariance``."""
 

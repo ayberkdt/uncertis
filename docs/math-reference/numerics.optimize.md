@@ -642,7 +642,9 @@ For `y >= 0` and `w_jk >= 0` with `sum_k w_jk = 1` and `c + sum_jk y_j w_jk a_jk
   `O(h^2)` plus rounding error `O(eps/h)`.
 - Meaning: gradient and Jacobian approximations for optimization, FORM, and
   Laplace approximations; each costs `2n` evaluations.
-- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`.
+- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`,
+  `numerics.optimize.finite_differences._central_quotients`,
+  `numerics.optimize.finite_differences._central_rows`.
 - Source: [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
   - [REF-NOCEDAL-WRIGHT-2006](../references.md#ref-nocedal-wright-2006): Jorge Nocedal and Stephen J. Wright. *Numerical Optimization*. 2nd edition. Springer, 2006. DOI: [10.1007/978-0-387-40065-5](https://doi.org/10.1007/978-0-387-40065-5).
 - Used by:

@@ -31,7 +31,7 @@ LONG = frozenset(
     {
         *("affine_cloud", "average_ranks", "centred_products", "eliminated"),
         *("biased_sums", "gaussian_gram", "gaussian_rows", "positive_sequence"),
-        *("reduced_system", "unbiased_sums"),
+        *("fit_system", "reduced_system", "trial_step", "unbiased_sums"),
         *("cholesky", "cholesky_solve_many", "gp_condition", "gp_factor"),
         *("gp_inverse_columns", "gp_likelihood", "gp_matrix", "inverse_from_cholesky"),
         *("inverse_spd", "lu_diagonal", "lu_solve", "lu_solve_many", "matmul"),

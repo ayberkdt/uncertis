@@ -1,4 +1,4 @@
-"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0710).
+"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0727).
 
 Times depend on the machine, so ``benchmarks/computing_core.py`` measures them, and no
 test does. What can be tested is that a result does not depend on the kernels, and
@@ -38,10 +38,11 @@ EXPECTED = {
     },
     "loops/bandwidth": {"_gaussian_rows"},
     "loops/chaos_predict": {"_basis_row", "normal_tail"},
-    "loops/curve_fit": {"_qr_reduce"},
+    "loops/curve_fit": {"_reduced_system", "_trial_step"},
     "loops/dependence": {"_gaussian_gram", "_centred_products"},
     "loops/effective_sample_size": {"_average_ranks", "_positive_sequence"},
     "loops/optimal_particles": {"_affine_cloud"},
+    "loops/recorded_fit": {"_reduced_system", "_trial_step", "_central_rows", "record"},
     "many/inverse_30": {"_lu_solve_many_with_floor"},
     "many/points_4_500": {"solve_lower_many"},
     "many/positive_30": {"cholesky_solve_many"},

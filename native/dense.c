@@ -1244,6 +1244,12 @@ static PyObject *run_reduced_system(PyObject *const *args, Py_ssize_t count, PyO
     return result;
 }
 
+int reduced_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, Py_ssize_t all,
+                    double *vectors)
+{
+    return reduce_columns(a, rows, columns, all, vectors);
+}
+
 double python_length(const double *x, Py_ssize_t size)
 {
     return norm(x, 1, size);

@@ -1118,8 +1118,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "many_points_outside_of_a_domain",
         "abreast.c",
-        "fine = is_finite(x) && is_finite(value);",
-        "fine = is_finite(x);",
+        "fine = is_finite(x[l]) && is_finite(value);",
+        "fine = is_finite(x[l]);",
         POINTS,
         "the logarithm of a negative number is a missing number and no error",
     ),
@@ -1154,6 +1154,54 @@ ERRORS: tuple[PlantedError, ...] = (
         "            return size;",
         POINTS,
         "what was in the memory before is returned as a result",
+    ),
+    PlantedError(
+        "points_that_share_what_differs",
+        "abreast.c",
+        "    default: found |= own[o->second];\n",
+        "    default: break;\n",
+        POINTS,
+        "a function is not called again although its argument has changed",
+    ),
+    PlantedError(
+        "points_that_move_only_up",
+        "abreast.c",
+        "        own[i] = (uint64_t)3 << (1 + 2 * p);\n",
+        "        own[i] = (uint64_t)1 << (1 + 2 * p);\n",
+        POINTS,
+        "the functions at the lower point have the values of the centre",
+    ),
+    PlantedError(
+        "centres_that_have_to_hold",
+        "abreast.c",
+        "if (!holds[l] && !(shared && l == 0))",
+        "if (!holds[l])",
+        POINTS,
+        "points share a number that was not formed",
+    ),
+    PlantedError(
+        "centres_that_were_needed",
+        "abreast.c",
+        "needless = shared && (mine & others) == others;",
+        "needless = shared && (mine & others) != 0;",
+        POINTS,
+        "points share a zero in place of the result of a function",
+    ),
+    PlantedError(
+        "differences_across_a_branch",
+        "abreast.c",
+        "        if (!holds[l])\n            return 0;\n",
+        "",
+        POINTS,
+        "a side at which the record does not hold gives a slope",
+    ),
+    PlantedError(
+        "one_point_more_than_there_are_places",
+        "abreast.c",
+        "    return count <= FEW ? FEW : ABREAST;\n",
+        "    return count <= FEW + 1 ? FEW : ABREAST;\n",
+        POINTS,
+        "the last point writes into the numbers of the next operation",
     ),
     PlantedError(
         "outputs_that_are_not_finite",
@@ -1309,6 +1357,77 @@ ERRORS: tuple[PlantedError, ...] = (
         "0)",
         ORDINARY,
         "a gradient with missing numbers instead of another method",
+    ),
+    PlantedError(
+        "damping_that_ignores_its_lower_end",
+        "fits.c",
+        "        value = value + change > low ? value + change : low;\n",
+        "        value = value + change;\n",
+        ORDINARY,
+        "a damping can fall below its lower bound",
+    ),
+    PlantedError(
+        "steps_that_never_reach_the_radius",
+        "fits.c",
+        "        if (excess <= slack * radius) {\n",
+        "        if (excess <= 0.0) {\n",
+        ORDINARY,
+        "a full step just outside of the radius is cut",
+    ),
+    PlantedError(
+        "quotients_with_the_step_once",
+        "fits.c",
+        "PyFloat_FromDouble((upper - lower) / (2.0 * steps[k]))",
+        "PyFloat_FromDouble((upper - lower) / steps[k])",
+        ORDINARY,
+        "central differences are twice as large",
+    ),
+    PlantedError(
+        "cosines_without_their_sign",
+        "fits.c",
+        ("        if (fabs(found) > cosine)\n            cosine = fabs(found);\n"),
+        ("        if (found > cosine)\n            cosine = found;\n"),
+        ORDINARY,
+        "a column that points against the residuals counts as orthogonal",
+    ),
+    PlantedError(
+        "triangles_that_always_have_full_rank",
+        "fits.c",
+        (
+            "            full &= fabs(upper[i * n + i]) > "
+            "10.0 * (double)n * DBL_EPSILON * norms[i];\n"
+        ),
+        "",
+        ORDINARY,
+        "a step divides by the rounding error of a dependent column",
+    ),
+    PlantedError(
+        "extrapolation_with_other_weights",
+        "fits.c",
+        "a.at[k] = (4.0 * b.at[k] - a.at[k]) / 3.0;",
+        "a.at[k] = 2.0 * b.at[k] - a.at[k];",
+        ORDINARY,
+        "the leading error of a central difference is not removed",
+    ),
+    PlantedError(
+        "rows_of_different_lengths",
+        "fits.c",
+        (
+            "    if (length_of(object) != size)\n"
+            "        return NULL;\n"
+            "    PyObject *const *items = items_of(object);\n"
+            "    for (Py_ssize_t k = 0; k < size; k++)\n"
+            "        if (!PyFloat_CheckExact(items[k]) || !(fabs"
+        ),
+        (
+            "    if (length_of(object) < size)\n"
+            "        return NULL;\n"
+            "    PyObject *const *items = items_of(object);\n"
+            "    for (Py_ssize_t k = 0; k < size; k++)\n"
+            "        if (!PyFloat_CheckExact(items[k]) || !(fabs"
+        ),
+        ORDINARY,
+        "a vector that is too long is cut",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.

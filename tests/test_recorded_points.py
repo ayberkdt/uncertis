@@ -9,9 +9,11 @@ import math
 import random
 import threading
 import unittest
+import warnings
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
+from itertools import product
 from typing import Any
 
 from test_kernel_interrupts import stopped_inside, watch
@@ -28,6 +30,7 @@ from test_recorded_functions import (
 from uncertis.core._followed import on_floats
 from uncertis.core.kernels import compiled_module, use_kernels
 from uncertis.numerics import RecordingError, admath, recorded
+from uncertis.numerics.optimize import central_jacobian
 from uncertis.stats.distributions import Normal, Uniform
 from uncertis.uq.modeling import JointInput, RandomInput
 
@@ -44,6 +47,11 @@ def neighbours(stream: random.Random, n: int, size: int) -> list[tuple[float, ..
 def passed(function: Callable[[float], float], x: Any) -> Any:
     """Call a function with the first number, which a record does as well."""
     return on_floats(function, x[0])
+
+
+def differences(record: Any, x: Any, steps: Any) -> Any:
+    """Return what a record says about the central differences around a point."""
+    return record._central_differences(x, steps)
 
 
 class Many(Quiet):
@@ -73,6 +81,125 @@ class Many(Quiet):
                             work = partial(record.many, where)
                             self.assertEqual(outcome(work), first)
             self.assertGreater(answered, 5000, mode)
+
+    def test_errors_in_their_places(self) -> None:
+        """``outcomes`` goes on after an error, unless the record is wrong."""
+        for mode in MODES:
+            stream, failed = random.Random(31), 0
+            with use_kernels(mode):
+                for case in range(60):
+                    n = stream.randrange(1, 5)
+                    function = random_function(stream, n, ALL_SIGNS)
+                    where = [*neighbours(stream, n, 70), *points(stream, n)]
+                    expected = [outcome(partial(function, point)) for point in where]
+                    real = [k for k, r in enumerate(expected) if r is not complex]
+                    where, expected = ([v[k] for k in real] for v in (where, expected))
+                    found = recorded(function, n).outcomes(where)
+                    results = [
+                        (type(v), str(v)) if isinstance(v, Exception) else bits([v])
+                        for v in found
+                    ]
+                    with self.subTest(mode=mode, case=case):
+                        self.assertEqual(results, expected)
+                    failed += sum(isinstance(v, Exception) for v in found)
+            self.assertGreater(failed, 20, mode)
+        with self.assertRaises(TypeError):
+            recorded(lambda x, y: x + y, (None, None)).outcomes([(1.0,)])
+
+    def test_differences_around_a_point(self) -> None:
+        """They have the bits of quotients of single calls, or there are none."""
+        for mode in MODES:
+            stream, answered = random.Random(32), 0
+            with use_kernels(mode), warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # Some functions cannot be recorded.
+                for case in range(600):
+                    n = stream.randrange(1, 5)
+                    function = random_function(stream, n, ALL_SIGNS)
+                    record = recorded(function, n)
+                    x = tuple(stream.uniform(0.1, 3.0) for _ in range(n))
+                    steps = tuple(10.0 ** stream.uniform(-7, 0) for _ in range(n))
+                    record.outcomes([x] * 50)  # The next comparison is far away.
+                    found = differences(record, x, steps)
+                    if found is None:
+                        continue
+                    answered += 1
+                    rows = found if isinstance(found[0], tuple) else (found,)
+                    with self.subTest(mode=mode, case=case):
+                        for i, h in enumerate(steps):
+                            above, below = (
+                                function((*x[:i], place, *x[i + 1 :]))
+                                for place in (x[i] + h, x[i] - h)
+                            )
+                            if isinstance(above, float | int):
+                                above, below = (above,), (below,)
+                            expected = [
+                                (u - v) / (2.0 * h)
+                                for u, v in zip(above, below, strict=True)
+                            ]
+                            self.assertEqual(bits([r[i] for r in rows]), bits(expected))
+            self.assertGreater(answered, 150 if mode != "off" else -1, mode)
+
+    def test_differences_for_many_inputs(self) -> None:
+        """They are formed in blocks, and most functions depend on two inputs."""
+
+        def function(x: Any) -> Any:
+            pairs = zip(x, x[1:], strict=False)
+            terms = [admath.exp(-a) * admath.sin(b) for a, b in pairs]
+            return admath.fsum(terms), terms[5], x[7], admath.hypot(*x[30:34]), 2.0
+
+        stream = random.Random(33)
+        for n in (34, 62, 63, 70):
+            x = tuple(stream.gauss(0.0, 1.0) for _ in range(n))
+            plain = central_jacobian(function, x)
+            for mode in MODES:
+                with self.subTest(n=n, mode=mode), use_kernels(mode):
+                    record = recorded(function, n)
+                    record.outcomes([x] * 400)
+                    self.assertEqual(central_jacobian(record, x), plain)
+                    found = differences(record, x, (1e-6,) * n)
+                    self.assertEqual(found is None, mode == "off")
+
+    def test_a_centre_without_a_value(self) -> None:
+        """The sides are enough, and they share a function with the centre."""
+
+        def function(x: Any) -> Any:
+            return 1.0 / (x[0] - x[1]) * admath.exp(x[1])
+
+        with use_kernels("on"):
+            record = recorded(function, 2)
+            record.outcomes([(2.0, 3.0)] * 50)
+            slope = (function((1.125, 1.0)) - function((0.875, 1.0))) / 0.25
+            other = (function((1.0, 1.125)) - function((1.0, 0.875))) / 0.25
+            found = differences(record, (1.0, 1.0), (0.125, 0.125))
+        self.assertEqual(found, (slope, other))
+
+    def test_where_there_are_no_differences(self) -> None:
+        """Without kernels, before a comparison, at a kink, and for wrong arguments."""
+
+        def function(x: Any) -> Any:
+            return (x[0] if x[0] > 0.0 else -x[0]) * admath.log(x[1])
+
+        record = recorded(function, 2)
+        steps = (1e-3, 1e-3)
+        with use_kernels("on"):
+            self.assertIsNone(
+                differences(record, (1.0, 2.0), steps)
+            )  # nothing recorded
+            record.outcomes([(1.0, 2.0)] * 50)
+            uses = record.report().answered
+            self.assertIsNotNone(differences(record, (1.0, 2.0), steps))
+            self.assertEqual(record.report().answered - uses, 4)
+            for x in ((0.0, 2.0), (1.0, 1e-3), (1.0, math.nan), (1.0, math.inf)):
+                self.assertIsNone(differences(record, x, steps), x)
+            self.assertIsNone(differences(record, (1.0, 2.0), (1e-3, 0.0)))
+            self.assertIsNone(differences(record, (1.0, 2), steps))
+            found = [differences(record, (1.0, 2.0), steps) for _ in range(40)]
+            self.assertIsNone(found[-1])  # The next use is compared with the function.
+        with use_kernels("off"):
+            self.assertIsNone(differences(record, (1.0, 2.0), steps))
+        record = recorded(lambda x, y: x * y, (None, None))
+        self.assertEqual([record(2.0, 3.0) for _ in range(20)], [6.0] * 20)
+        self.assertIsNone(differences(record, (2.0, 3.0), steps))
 
     def test_all_sizes(self) -> None:
         """Blocks of 64 and of 1024 points end anywhere."""
@@ -135,14 +262,15 @@ class Many(Quiet):
     def test_data_that_change(self) -> None:
         """The comparisons come after 1, 2, 4, 8, ... uses here as well."""
         where = neighbours(random.Random(31), 1, 5000)
-        for mode in MODES:
+        for mode, name in product(MODES, ("many", "outcomes")):
             data = [1.0]
             record = recorded(lambda x, d=data: x[0] * d[0], 1)
-            with use_kernels(mode):
-                record.many(where[:1000])
+            with self.subTest(mode=mode, method=name), use_kernels(mode):
+                ask = getattr(record, name)
+                ask(where[:1000])
                 data[0] = 3.0
                 with self.assertRaises(RecordingError):
-                    record.many(where)
+                    ask(where)
                 self.assertLess(record.report().answered, 2100)
 
     def test_a_list_that_a_call_changes(self) -> None:
@@ -180,6 +308,31 @@ class Many(Quiet):
         with use_kernels("on"), ThreadPoolExecutor(max_workers=4) as pool:
             for found in pool.map(record.many, [where] * 8):
                 self.assertEqual(found, expected)
+
+    def test_differences_in_threads(self) -> None:
+        """A long record gives the lock back for every block of inputs."""
+
+        def function(x: Any) -> Any:
+            total = x[0]
+            for k in range(6000):
+                total = total * 0.75 + x[k % 40] * x[0]
+            return total, x[1] - total
+
+        stream = random.Random(34)
+        places = [tuple(stream.uniform(1, 2) for _ in range(40)) for _ in range(6)]
+        record = recorded(function, 40)
+        record.many(places * 300)  # The next comparison is far away.
+        with use_kernels("on"), ThreadPoolExecutor(max_workers=4) as pool:
+            found = list(
+                pool.map(partial(differences, record), places, [(0.125,) * 40] * 6)
+            )
+        for x, (rows, _) in zip(places, found, strict=True):
+            for i in range(40):
+                above, below = (
+                    function((*x[:i], x[i] + h, *x[i + 1 :]))[0]
+                    for h in (0.125, -0.125)
+                )
+                self.assertEqual(rows[i], (above - below) / 0.25)
 
 
 @unittest.skipIf(
@@ -221,7 +374,8 @@ class Interrupts(Quiet):
                 for work in (
                     partial(paths.many, where, (), 0, 3000),
                     partial(paths.enter, where, (), 0, 3000, (column,)),
-                ):
+                    partial(paths.central, (1.0, 0.2), (0.1, 0.1)),
+                )[: 3 if record is plain else 2]:
                     self.assertTrue(stopped_inside(self, work))
                 self.assertLess(len(column), 3000)
                 self.assertEqual(column[:1500], expected[: len(column)])

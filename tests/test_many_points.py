@@ -332,6 +332,44 @@ class Differences(unittest.TestCase):
                     if name == "central":
                         self.assertEqual((len(many.asked), many.alone), (1, []))
 
+    def test_a_jacobian_from_one_request(self) -> None:
+        """Vectors of floats come back as rows at once; everything else goes on."""
+
+        def odd(kind: str) -> Callable[[Point], Any]:
+            def function(x: Point) -> Any:
+                beyond = x[0] > 1.0
+                if kind == "error" and beyond:
+                    raise ValueError("the end of the function")
+                if kind == "nowhere":
+                    raise ZeroDivisionError
+                return {
+                    "list": [bent(x), x[0] * x[1], 1.0],
+                    "whole numbers": (bent(x), 3),
+                    "missing": (bent(x), math.nan if beyond else x[0]),
+                    "longer": (bent(x),) * (3 if beyond else 2),
+                    "empty": (),
+                    "generator": (x[k] * x[0] for k in range(2)),
+                }.get(kind, (bent(x), x[1]))
+
+            return function
+
+        kinds = ("list", "whole numbers", "missing", "longer", "empty", "generator")
+        for kind in (*kinds, "error", "nowhere"):
+            for x in ((0.3, 0.2, 0.1), (1.0, 0.7, -0.4), (0.0, -0.0, 1e-9)):
+                with self.subTest(kind=kind, x=x):
+                    one, many = Counted(odd(kind)), Together(odd(kind))
+                    results = []
+                    for function in (one, many):
+                        try:
+                            results.append(bits(central_jacobian(function, x)))
+                        except (ValueError, ArithmeticError) as error:
+                            results.append(repr(error))
+                    self.assertEqual(results[1], results[0])
+                    if kind == "list":
+                        self.assertEqual((len(many.asked), many.alone), (1, []))
+                    if not isinstance(results[0], str):
+                        self.assertEqual(many.runs, one.runs)
+
     def test_three_requests_for_a_settled_gradient(self) -> None:
         """Where a function is smooth, nothing is asked one by one."""
         many = Together(bent)

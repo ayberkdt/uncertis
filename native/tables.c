@@ -151,6 +151,19 @@ PyObject *vector_to_tuple(const double *from, Py_ssize_t size)
     return made;
 }
 
+PyObject *vector_to_list(const double *from, Py_ssize_t size)
+{
+    PyObject *made = PyList_New(size);
+    for (Py_ssize_t k = 0; made != NULL && k < size; k++) {
+        PyObject *value = PyFloat_FromDouble(from[k]);
+        if (value == NULL)
+            Py_CLEAR(made);
+        else
+            PyList_SET_ITEM(made, k, value);
+    }
+    return made;
+}
+
 PyObject *table_to_tuple(const double *from, Py_ssize_t rows, Py_ssize_t columns)
 {
     PyObject *made = PyTuple_New(rows);

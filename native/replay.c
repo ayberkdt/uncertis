@@ -841,6 +841,63 @@ static PyObject *run_many(Paths *self, PyObject *const *args, Py_ssize_t count)
     return result;
 }
 
+/* central(point, steps): the central differences of all results around a point, one row for
+ * each result, or the only row of a function that returns a number. None where no record holds
+ * on both sides of every coordinate with finite results. The caller counts the uses. */
+static PyObject *differences(Paths *self, PyObject *const *args)
+{
+    const Py_ssize_t n = self->inputs, m = self->outputs;
+    double *x = doubles((2 + m) * n + 1), work = 0.0;
+    if (x == NULL)
+        return NULL;
+    double *h = x + n, *rows = h + n;
+    int fine = n > 0 && kernel_mode() != OFF && floats_of(args[0], n, x) == 1 &&
+               floats_of(args[1], n, h) == 1;
+    for (Py_ssize_t i = 0; fine && i < n; i++)
+        fine = fabs(h[i]) > 0.0;
+    PyObject *records = records_of(self), *result = NULL;
+    int found = 0;
+    for (Py_ssize_t k = 0; fine && !found && k < PyTuple_GET_SIZE(records); k++) {
+        const Record *record = (const Record *)PyTuple_GET_ITEM(records, k);
+        const double size = (double)ABREAST * (double)record->operations;
+        if (!record->alone)
+            continue;
+        double *room = doubles((ABREAST + 1) * record->places);
+        if (room == NULL)
+            break;
+        uint64_t *own = (uint64_t *)(room + ABREAST * record->places);
+        found = 1;
+        for (Py_ssize_t first = 0; found && first < n; first += PAIRS) {
+            fine = found = go_on(&work, size);
+            if (fine)
+                UNLOCKED_IF(size > LONG_WORK,
+                            found = run_differences(record, x, h, first, rows, room, own));
+        }
+        PyMem_Free(room);
+    }
+    if (found) {
+        COUNT_UP(answered[RECORD], 2 * n);
+        result = self->scalar ? vector_to_tuple(rows, n) : table_to_tuple(rows, m, n);
+    } else if (!PyErr_Occurred())
+        result = Py_NewRef(Py_None);
+    Py_DECREF(records);
+    PyMem_Free(x);
+    return result;
+}
+
+static PyObject *run_central(Paths *self, PyObject *const *args, Py_ssize_t count)
+{
+    if (count != 2) {
+        PyErr_SetString(PyExc_TypeError, "a point and its steps are needed");
+        return NULL;
+    }
+    PyObject *own[2] = {own_copy(args[0], 1), own_copy(args[1], 1)};
+    PyObject *found = own[0] == NULL || own[1] == NULL ? NULL : differences(self, own);
+    Py_XDECREF(own[0]);
+    Py_XDECREF(own[1]);
+    return found;
+}
+
 static PyObject *add_record(Paths *self, PyObject *given)
 {
     Record *record = (Record *)given;
@@ -947,6 +1004,9 @@ static PyMethodDef paths_methods[] = {
     {"enter", (PyCFunction)(void (*)(void))run_many, METH_FASTCALL,
      "enter(points, shared, start, stop, columns)\n--\n\nAppend the results to one list each "
      "and return the position of the first point\nwithout finite results."},
+    {"central", (PyCFunction)(void (*)(void))run_central, METH_FASTCALL,
+     "central(point, steps)\n--\n\nReturn the central differences around a point, or None if "
+     "single results are needed."},
     {"survey", (PyCFunction)(void (*)(void))run_survey, METH_FASTCALL,
      "survey(state, lower, laws, inverses, shared, size, limits, digits)\n--\n\nDraw points and "
      "return sums and counts of their outputs."},
@@ -1154,20 +1214,6 @@ static int dips(const double *seen, int count)
     return 0;
 }
 
-/* A list of floats, or NULL */
-static PyObject *list_of(const double *v, Py_ssize_t n)
-{
-    PyObject *list = PyList_New(n);
-    for (Py_ssize_t i = 0; list != NULL && i < n; i++) {
-        PyObject *item = PyFloat_FromDouble(v[i]);
-        if (item == NULL)
-            Py_CLEAR(list);
-        else
-            PyList_SET_ITEM(list, i, item);
-    }
-    return list;
-}
-
 /* The loop of ``integrate_to_event`` after ``count`` steps, until the event, until the last
  * step or until a step that Python has to look at. The result is that of the written-out
  * loop in uncertis.numerics.ode._event_loop with the points of the path, or None. */
@@ -1267,8 +1313,8 @@ static PyObject *steps_before(PyObject *module, PyObject *args)
     }
     if (status >= 0) {
         (count > before_the_first ? answered : passed_on)[STEPS]++;
-        PyObject *before = list_of(y, n), *rate = list_of(k, n);
-        PyObject *then = found ? list_of(new, n) : Py_NewRef(Py_None);
+        PyObject *before = vector_to_list(y, n), *rate = vector_to_list(k, n);
+        PyObject *then = found ? vector_to_list(new, n) : Py_NewRef(Py_None);
         PyObject *points = path == NULL ? Py_NewRef(Py_None) : Py_NewRef(path);
         if (before == NULL || rate == NULL || then == NULL) {
             Py_XDECREF(before);

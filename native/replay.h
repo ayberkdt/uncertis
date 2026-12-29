@@ -58,18 +58,22 @@ int sum_at(const double *v, const int *places, int count, double *value);
 
 /* So many points are run at the same time. */
 #define ABREAST 64
-/* Run a record without calls at up to ABREAST points; number k of point l is v[k][l]. ``holds``
- * is 1 for the points that are wanted, and becomes 0 where the record does not hold. The
- * number of points where it holds */
-int run_abreast(const Record *record, double (*restrict v)[ABREAST], int count,
-                int64_t *restrict holds);
 
-/* The results of recorded paths at many points. Input i of point k is x[i * wide + k], and
- * result j goes to found[j * wide + k]. ``records`` is a tuple of records without calls. It
+/* The results of recorded paths at many points. Input i of point k is x[i * apart + k], and
+ * result j goes to found[j * apart + k]. ``records`` is a tuple of records without calls. It
  * returns the number of points in front of the first one where no record holds. Python is
  * not needed meanwhile. ``room`` has places for ``room_for(records)`` numbers. */
 Py_ssize_t room_for(PyObject *records);
-Py_ssize_t run_columns(PyObject *records, const double *x, Py_ssize_t size, Py_ssize_t wide,
+Py_ssize_t run_columns(PyObject *records, const double *x, Py_ssize_t size, Py_ssize_t apart,
                        double *found, double *room);
+
+/* So many inputs have their differences in one run, with the point itself in front. */
+#define PAIRS ((ABREAST - 1) / 2)
+/* The central differences of a record without calls around x with the steps h, for up to PAIRS
+ * inputs from ``first`` on: rows[j * inputs + i] for result j and input i. 0 where the record
+ * does not hold on both sides of every input, or where a result is infinite or missing.
+ * ``room`` as above, and as many masks as the record has places */
+int run_differences(const Record *record, const double *x, const double *h, Py_ssize_t first,
+                    double *rows, double *room, uint64_t *own);
 
 #endif

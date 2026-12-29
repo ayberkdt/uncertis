@@ -97,8 +97,12 @@ jobs:
       - name: Every kernel against its Python function
         run: >-
           python -m pytest -q -rs tests/test_kernel*.py tests/test_computing_core_cases.py
-          tests/test_recorded_functions.py tests/test_exact_moments.py
-          tests/test_arithmetic_check.py
+          tests/test_recorded_functions.py tests/test_recorded_points.py
+          tests/test_recorded_models.py tests/test_exact_moments.py
+          tests/test_arithmetic_check.py tests/test_random_rows.py
+          tests/test_resampled_rows.py tests/test_permutation_statistics.py
+          tests/test_binned_counts.py tests/test_streamed_propagation.py
+          tests/test_model_runs.py tests/test_special_function_errors.py
       - name: Tests of the callers, every result compared
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
@@ -112,6 +116,8 @@ jobs:
           tests/test_measurement_spectral.py tests/test_hot_path_equivalence.py
           tests/test_many_right_hand_sides.py tests/test_same_bits.py
           tests/test_api_reference.py tests/test_missing_number_screen.py
+          tests/test_many_points.py tests/test_log_tail_repair.py
+          tests/test_moments_and_entropies.py tests/test_normal_quadratic_form.py
       - name: Search for a sum with a wrong last digit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/kernel_checks.py sums --millions 20 --digits 6
@@ -158,8 +164,12 @@ jobs:
         shell: bash
         run: >-
           python -m pytest -q -rs tests/test_kernel*.py tests/test_computing_core_cases.py
-          tests/test_recorded_functions.py tests/test_exact_moments.py
-          tests/test_arithmetic_check.py
+          tests/test_recorded_functions.py tests/test_recorded_points.py
+          tests/test_recorded_models.py tests/test_exact_moments.py
+          tests/test_arithmetic_check.py tests/test_random_rows.py
+          tests/test_resampled_rows.py tests/test_permutation_statistics.py
+          tests/test_binned_counts.py tests/test_streamed_propagation.py
+          tests/test_model_runs.py tests/test_special_function_errors.py
       - name: Tests of some callers, every result compared
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
@@ -170,6 +180,7 @@ jobs:
           tests/test_numerics_transforms.py tests/test_autodiff_graph.py
           tests/test_ode_taylor_series.py tests/test_verified_*.py
           tests/test_surrogates.py tests/test_same_bits.py
+          tests/test_many_points.py tests/test_log_tail_repair.py
       # Windows and macOS do not tell the file "stability.py" from "Stability.py".
       - name: Names on demand
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}

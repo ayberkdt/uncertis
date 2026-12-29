@@ -1998,6 +1998,109 @@ class RecordedFunction:
         return found
 
     @_equation("EQ-AD-REPLAY-001")
+    @_equation("EQ-BATCH-001")
+    def outcomes(self, points: Iterable[Sequence[float]]) -> list[Any]:
+        """Return the values at many points, and the errors where there are none.
+
+        This is :meth:`many` for a function that may fail at some of the points. A
+        :class:`RecordingError` is raised at once, because it says something about all
+        values.
+
+        Args:
+            points: The points.
+
+        Returns:
+            A value, a tuple of values or an exception for each point.
+
+        Raises:
+            RecordingError: If the function does not depend on its argument alone.
+            TypeError: If the function has several arguments.
+
+        Equation:
+            [EQ-AD-REPLAY-001].
+
+        References:
+            [EQ-AD-REPLAY-001], [EQ-BATCH-001].
+
+        """
+        if not self._one_vector:
+            raise TypeError("outcomes needs a function of one vector")
+        asked = tuple(points)  # The function may change a list.
+        found: list[Any] = []
+        while len(found) < len(asked):
+            found += self._ahead(asked, len(found), len(asked))
+            if len(found) < len(asked):
+                try:
+                    found.append(self(asked[len(found)]))
+                except RecordingError:
+                    raise
+                except Exception as error:
+                    found.append(error)
+        return found
+
+    @_equation("EQ-AD-REPLAY-002")
+    @_equation("EQ-OPT-FD-001")
+    @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+    def _central_differences(
+        self, point: Sequence[float], steps: Sequence[float]
+    ) -> Any | None:
+        """Return all central differences at a point, or ``None``.
+
+        They are ``(f(x + h e_i) - f(x - h e_i)) / (2 h)`` with the bits of single
+        calls, and count as ``2 n`` uses of the function. A record repeats for every
+        coordinate only what depends on it.
+
+        Args:
+            point: The point ``x``, a tuple of floats.
+            steps: The steps ``h``, none of them zero.
+
+        Returns:
+            One row of quotients for each result, or the only row for a function that
+            returns a number. ``None`` if the values have to be looked at one by one:
+            without kernels, if a comparison with the function is due, if no record
+            holds at all places, or if a result is infinite or missing.
+
+        Equation:
+            [EQ-AD-REPLAY-002], [EQ-OPT-FD-001].
+
+        References:
+            [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+        """
+        quick, uses = self._values.quick, 2 * len(point)
+        if quick is None or not self._one_vector or not uses:
+            return None
+        if quick.uses + uses >= quick.check_at:
+            return None
+        found = quick.central(point, steps)
+        if found is not None:
+            confirm("record", found, self._quotients, point, steps)
+            last = *map(float, point[:-1]), point[-1] - steps[-1]
+            self._values.used(uses, last)
+        return found
+
+    @_equation("EQ-OPT-FD-001")
+    @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+    def _quotients(self, point: Sequence[float], steps: Sequence[float]) -> Any:
+        """Return what :meth:`_central_differences` returns, for the mode ``"check"``.
+
+        References:
+            [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+        """
+        columns = []
+        for index, h in enumerate(steps):
+            sides = []
+            for place in (point[index] + h, point[index] - h):
+                moved = (*point[:index], place, *point[index + 1 :])
+                found = self._references([moved])[0]
+                sides.append(found if isinstance(found, tuple) else (found,))
+            both = 2.0 * h
+            columns.append([(u - v) / both for u, v in zip(*sides, strict=True)])
+        rows = tuple(zip(*columns, strict=True))
+        return rows[0] if self._values.scalar else rows
+
+    @_equation("EQ-AD-REPLAY-001")
     def _ahead(self, points: Sequence[Any], start: int, stop: int) -> list[Any]:
         """Return values at the points from ``start`` on, as far as records hold.
 

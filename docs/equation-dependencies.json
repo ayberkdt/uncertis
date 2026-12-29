@@ -175,6 +175,16 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-AD-REPLAY-002": [
+      {
+        "certain": true,
+        "equation": "EQ-AD-REPLAY-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-AD-REVERSE-001": [
       {
         "certain": true,

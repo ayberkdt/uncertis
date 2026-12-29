@@ -26,6 +26,7 @@ from uncertis.inverse.filtering.state_space import (
     NonlinearStateSpace,
     simulate,
 )
+from uncertis.numerics import admath, recorded
 from uncertis.numerics.ode.stiff import integrate_stiff
 from uncertis.numerics.optimize import least_squares
 from uncertis.stats import distributions
@@ -411,6 +412,36 @@ class Steps(SameBits):
         self.assertTrue(self.same(lambda: least_squares(curve, (1.0, 1.0))).converged)
         self.same(lambda: least_squares(idle, (1.0, 1.0, 1.0)))
         self.same(lambda: least_squares(limited, (1.0, 1e-9)))
+
+    def test_a_fit_with_a_record(self) -> None:
+        """Residuals that are recorded give the same result and the same counts.
+
+        The Jacobian is formed from one request for all points, and a trial step may
+        leave the domain of the function.
+        """
+        times = [0.2 * k for k in range(12)]
+        seen = [2.0 * math.exp(-0.7 * t) + 0.01 * math.sin(9.0 * t) for t in times]
+
+        def curve(p: Any) -> list[Any]:
+            return [
+                p[0] * admath.exp(-p[1] * t) - y
+                for t, y in zip(times, seen, strict=True)
+            ]
+
+        def rooted(p: Any) -> list[Any]:
+            return [v / admath.sqrt(p[2]) for v in curve(p)]
+
+        for function, start in (
+            (curve, (1.0, 1.0)),
+            (curve, (0.0, 0.0)),
+            (curve, (5.0, -3.0)),
+            (rooted, (1.0, 1.0, 0.01)),
+        ):
+            with self.subTest(function=function.__name__, start=start):
+                plain = self.same(lambda f=function, x=start: least_squares(f, x))
+                record = recorded(function, len(start))
+                again = self.same(lambda f=record, x=start: least_squares(f, x))
+                self.assertEqual(repr(again), repr(plain))
 
 
 if __name__ == "__main__":

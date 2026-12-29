@@ -6,7 +6,9 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0706](../docs/adr/ADR-0706-fourier-transforms-in-compiled-code.md),
 [ADR-0707](../docs/adr/ADR-0707-sparse-matrices-in-compiled-code.md),
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
-[ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md)). The library works
+[ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
+[ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
+[ADR-0727](../docs/adr/ADR-0727-fits-in-compiled-code.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -71,27 +73,53 @@ small kernel takes up to two and a half times as long as with the lock. Tuples a
 
 ## Files
 
+Shared by all others:
+
 | File | Content |
 |---|---|
-| `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
+| `kernels.h`, `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
 | `tables.c` | From Python sequences to arrays of doubles and back |
-| `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
 | `checks.c` | Checks of numbers, vectors and matrices |
+| `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
+| `products.h`, `sums.h`, `complexes.h` | `math.sumprod`, the built-in `sum`, and complex numbers, as this version of Python has them |
 | `powers.h`, `powers.c` | Squares and cubes that `pow` certainly returns, and all other powers |
-| `sums.h`, `complexes.h` | The built-in `sum`, and complex numbers, as this version of Python has them |
+| `twofold.h`, `twofold.c` | Numbers that are the sum of two doubles, with their logarithms |
+| `constants.h` | Tables for the special functions. `tools/kernel_tables.py` writes them from the Python modules; `--check` says whether they are up to date |
+| `tests/verify.c`, `tests/powers.c` | Programs of their own that try to refute `exact.h` and `powers.h` |
+
+Linear algebra, integration and recorded functions:
+
+| File | Content |
+|---|---|
+| `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
+| `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
+| `elimination.c` | Narrow linear systems of floats and complex numbers, and a round of the iteration for implicit steps |
+| `transforms.c` | Discrete Fourier transforms of complex and real numbers |
+| `fits.c` | The steps of a fit by least squares, and Jacobians from differences |
 | `programs.h`, `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
 | `recurrence.h` | The recurrences, for one solution and for several at the same time |
 | `flow.c` | Taylor integration: the loop over the steps, for one solution and for many |
-| `replay.c` | Functions of the user, repeated from their records, and loops over fixed steps with them |
+| `replay.h`, `replay.c` | Functions of the user, repeated from their records, and loops over fixed steps with them |
+| `abreast.c` | The same records at 64 points at the same time |
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
-| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process, and the basis of a polynomial chaos |
+
+Laws, random numbers and studies:
+
+| File | Content |
+|---|---|
+| `special.h`, `special.c` | Incomplete gamma and beta functions |
+| `laws.h`, `laws.c` | Tails and quantiles of laws |
+| `counts.c` | Masses and sums of masses of the binomial law |
+| `twister.h`, `twister.c` | The random numbers of Python |
+| `designs.c` | Points of the unit cube, rows of random numbers, proposals of Markov chains |
+| `samples.h`, `samples.c` | From random numbers to the inputs of a model, runs of a model, points around a point |
+| `survey.c` | A whole study without Python: random numbers, inputs, the record of the model, counts |
+| `moments.h`, `moments.c` | The exact sums of numbers and of their squares, as integers |
+| `bins.h`, `bins.c` | Counts of floats in bins that are given by their leading digits |
+| `resampling.c` | Resamples and permutations of any objects |
+| `pairs.c` | Distances between points, and sums over the pairs of permuted samples |
 | `statistics.c` | Ranks, autocorrelations, sums of Gaussian terms, the tails of the normal law, clouds of particles |
-| `elimination.c` | Narrow linear systems of floats and complex numbers, and a round of the iteration for implicit steps |
-| `transforms.c` | Discrete Fourier transforms of complex and real numbers |
-| `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
-| `moments.c` | The exact sums of numbers and of their squares, as integers |
-| `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
-| `tests/verify.c`, `tests/powers.c` | Programs of their own that try to refute `exact.h` and `powers.h` |
+| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process, and the basis of a polynomial chaos |
 
 `exact.h` decides with a bound whether the last digit of a sum is certain, and whether a sum that
 only has to be compared with a limit is certain to be smaller. That both are right is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
@@ -127,7 +155,9 @@ They build in a temporary folder and write nothing into the repository.
    nothing in static variables, because several threads may run it at once.
 3. It returns the result of the Python function in every bit and type, or `NULL` without an
    exception. The only exception that it may raise is `MemoryError`, or what a handler of a signal
-   raises.
+   raises. A kernel that calls a function of the user passes on what this function raises, as the
+   Python function does. It must not call it a second time: after a call it hands the outcome to
+   Python instead of stepping aside.
 4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`, one
    that it forms with `math.sumprod` through `product_sum`. If the Python code only compares the
    size of the sum with a limit, `dot_unless_small` needs fewer digits. All other operations

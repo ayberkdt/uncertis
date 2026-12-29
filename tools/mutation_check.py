@@ -21790,6 +21790,98 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The correction of Hedges misses the remainders of Stirling's formula.",
     ),
     Mutant(
+        name="old_record_as_a_failed_point",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "                except RecordingError:\n"
+            "                    raise\n"
+            "                except Exception as error:\n"
+        ),
+        new="                except Exception as error:\n",
+        tests=("test_recorded_points.Many.test_data_that_change",),
+        origin="negative control of ADR-0727",
+        meaning="A record that no longer fits counts as an error at one point.",
+    ),
+    Mutant(
+        name="jacobian_that_asks_twice",
+        path="uncertis/numerics/optimize/finite_differences.py",
+        old=(
+            "        if rows is not None:\n"
+            "            return rows, len(places)\n"
+            "        asked = ahead = Ahead(function)\n"
+            "        ahead.put(places, found)\n"
+        ),
+        new=(
+            "        if rows is not None:\n"
+            "            return rows, len(places)\n"
+            "        asked = function\n"
+        ),
+        tests=("test_many_points.Differences.test_a_jacobian_from_one_request",),
+        origin="negative control of ADR-0727",
+        meaning="After an odd outcome all points are evaluated a second time.",
+    ),
+    Mutant(
+        name="jacobian_from_vectors_of_other_lengths",
+        path="uncertis/numerics/optimize/finite_differences.py",
+        old="    if len({*map(len, found)}) != 1 or not found[0]:\n",
+        new="    if not found[0]:\n",
+        tests=("test_many_points.Differences.test_a_jacobian_from_one_request",),
+        origin="negative control of ADR-0727",
+        meaning="A function that changes its length ends with another error.",
+    ),
+    Mutant(
+        name="differences_that_are_never_compared",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "        if quick.uses + uses >= quick.check_at:\n"
+            "            return None\n"
+            "        found = quick.central(point, steps)\n"
+        ),
+        new="        found = quick.central(point, steps)\n",
+        tests=("test_recorded_points.Many.test_where_there_are_no_differences",),
+        origin="negative control of ADR-0727",
+        meaning="No point of a difference is compared with the function.",
+    ),
+    Mutant(
+        name="differences_that_count_as_one_use",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="            self._values.used(uses, last)\n",
+        new="            self._values.used(1, last)\n",
+        tests=("test_recorded_points.Many.test_where_there_are_no_differences",),
+        origin="negative control of ADR-0727",
+        meaning="The comparisons with the function come too late.",
+    ),
+    Mutant(
+        name="columns_beyond_the_range_are_orthogonal",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old=(
+            "    return columns if all([size <= _LARGEST_NORM for size in columns]) "
+            "else []\n"
+        ),
+        new="    return columns\n",
+        tests=("test_assurance_cov_least_squares_nonlinear.RangeTests",),
+        origin="negative control of ADR-0727",
+        meaning="A fit has converged at its start if a column is infinite.",
+    ),
+    Mutant(
+        name="residuals_beyond_the_range_are_orthogonal",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="    if fnorm > _LARGEST_NORM:\n",
+        new="    if fnorm != fnorm:\n",
+        tests=("test_assurance_cov_least_squares_nonlinear.RangeTests",),
+        origin="negative control of ADR-0727",
+        meaning="A fit has converged at its start if the residual is infinite.",
+    ),
+    Mutant(
+        name="reduced_system_of_an_earlier_point",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="                j, system = jac(x), None\n",
+        new="                j = jac(x)\n",
+        tests=("test_assurance_cov_least_squares_nonlinear",),
+        origin="negative control of ADR-0727",
+        meaning="All steps use the Jacobian of the start.",
+    ),
+    Mutant(
         name="binned_quantiles_without_the_next_value",
         path="uncertis/stats/descriptive/binned_counts.py",
         old=(

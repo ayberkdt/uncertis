@@ -2428,7 +2428,9 @@ whose corners lie on a regular grid `G`.
   `O(h^2)` plus rounding error `O(eps/h)`.
 - Meaning: gradient and Jacobian approximations for optimization, FORM, and
   Laplace approximations; each costs `2n` evaluations.
-- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`.
+- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`,
+  `numerics.optimize.finite_differences._central_quotients`,
+  `numerics.optimize.finite_differences._central_rows`.
 - Source: [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
 ### EQ-OPT-FD-002 — Central difference Hessian
@@ -45236,6 +45238,15 @@ A run of a function at a point `x0` performs the operations `z_n = o_n(z_i, z_j)
 - Meaning: Python runs the function once for every path, and compiled code repeats it. The reverse mode is such a run too: its record gives the value and the gradient with the bits of [EQ-AD-REVERSE-001]. A node whose adjoint is zero is skipped there, which the record decides anew at every point. An operation that was performed before on the same operands is left out, since its result is the same.
 - Code: `numerics.autodiff.recording.recorded`, `numerics.autodiff.recording.RecordedFunction`, `uq.modeling.recorded_model.RecordedModel`.
 - Source: derived here (ADR-0715, ADR-0721): by induction over the operations, the operands of `o_n` at `x` are those of the function, because up to there no decision was different. Tapes that are run again at other points, and the comparisons that limit this, are described in [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked with random functions: values and gradients against the function and the reverse mode.
+
+### EQ-AD-REPLAY-002 — Points around a point share the numbers that do not differ
+
+Central differences need `f` at `x + h_i e_i` and `x - h_i e_i`, `i = 1, ..., n`. Let `S(z)` be the set of the inputs on which a number `z` of a record depends: `S(x_i) = {i}`, a constant has the empty set, and the result of an operation has the union of the sets of its operands. If `i` is not in `S(z)`, then `z(x + h_i e_i) = z(x - h_i e_i) = z(x)`, bit by bit. With `T_i` calls of functions whose result depends on input `i`, and `T_0` calls whose result some input leaves alone, all `2 n` points together take `T_0 + 2 sum_i T_i` calls. One by one they take `2 n T`.
+
+- Domain: that of [EQ-AD-REPLAY-001]; the record has to hold at all `2 n` points. The point `x` itself need not satisfy its comparisons, because numbers are shared and no decisions.
+- Meaning: the residuals of a fit whose functions depend on one parameter each take `3 T` calls of `exp` and the like instead of `2 n T`. Additions and products are performed at all points at the same time and are not shared.
+- Code: `numerics.autodiff.recording.RecordedFunction._central_differences`.
+- Source: derived here (ADR-0727): by induction over the operations, an operation on the same operands has the same result. The sets `S` are the patterns of sparse derivatives, see [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked with random functions against the quotients of single calls.
 
 ### EQ-AD-TAYLOR-001 — Taylor coefficients of a program along a curve
 

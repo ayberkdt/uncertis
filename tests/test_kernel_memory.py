@@ -144,6 +144,8 @@ def steps_of_recorded_functions(ready: Call) -> Iterator[tuple[str, Call, Call]]
             yield name, make, lambda paths=paths, point=point: paths.run(point)
             many = ([point] * 5, (), 0, 5)
             yield f"{name}/many", ready, lambda p=paths, a=many: p.many(*a)
+            around = (point, (0.125,) * size)
+            yield f"{name}/central", ready, lambda p=paths, a=around: p.central(*a)
             some = ([point[:-1]] * 5, point[-1:], 1, 5)
             into = partial(entered, paths, some, len(known["outputs"]))
             yield f"{name}/enter", ready, into

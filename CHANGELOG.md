@@ -22,7 +22,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0726)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0727)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -70,6 +70,9 @@ the mathematics re-derived.
   `converged=False`. `BallProbability.method` is `"contour-integral"` where it was `"isotropic-poisson"` (ADR-0726).
 - Skewness, excess kurtosis and entropy of 24 laws have closed forms. They take microseconds; for wide laws of counts it was
   seconds before, or a minute. `stats.information.differential_entropy` accepts 20 laws instead of nine (ADR-0725).
+- `least_squares` with recorded residuals is two to three times as fast, with the same bits. `central_jacobian` asks a function that takes many
+  points for all of them at once. `RecordedFunction.outcomes` returns values and errors at many points, and a recorded function calls `exp` and
+  the like again only where the argument has changed (ADR-0727).
 
 ### Fixed (tails of the laws, ADR-0724)
 
@@ -104,6 +107,11 @@ the mathematics re-derived.
 - `hedges_correction` was 7.39 instead of 1 for `1e15` degrees of freedom, and `studentized_range_cdf(4, 3, 1e13)` 0.9987 instead of 0.9870.
 - The Fisher information of a beta law with a small second shape beside a large first one, and Fisher-Rao distances of close binomial, Poisson and
   exponential laws, keep their digits.
+
+### Fixed (fits whose numbers leave the range, ADR-0727)
+
+- `least_squares` returned its start as converged if the norm of a column of the Jacobian was no finite float, which entries near `1e307` give. It
+  now returns `converged=False` with the reason, and does the same for such a residual.
 
 ### Fixed (reported numbers of evaluations)
 

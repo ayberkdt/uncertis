@@ -35,6 +35,7 @@ extern const KernelEntry sample_kernels[];
 extern const KernelEntry design_kernels[];
 extern const KernelEntry resampling_kernels[];
 extern const KernelEntry pair_kernels[];
+extern const KernelEntry fit_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {
@@ -55,6 +56,7 @@ int load_triangle(PyObject *object, Py_ssize_t size, enum part part, int exact_r
  * PyBuffer_Release the view. */
 int view_row(PyObject *object, Py_ssize_t size, Py_buffer *view);
 PyObject *vector_to_tuple(const double *from, Py_ssize_t size);
+PyObject *vector_to_list(const double *from, Py_ssize_t size);
 PyObject *table_to_tuple(const double *from, Py_ssize_t rows, Py_ssize_t columns);
 double *doubles(Py_ssize_t count);
 
@@ -159,6 +161,11 @@ static inline int shifted(double x, int shift, double *value)
 
 /* math.hypot of finite numbers, or -1 if Python has to form it */
 double python_length(const double *x, Py_ssize_t size);
+
+/* Reflections that turn the first ``columns`` of ``all`` columns, stored as rows, into a
+ * triangle; 0 if a number leaves the range or the user wants to stop */
+int reduced_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, Py_ssize_t all,
+                    double *vectors);
 
 /* The functions of one number, in the order of ``FUNCTIONS`` of the module */
 int python_functions(void);

@@ -8,6 +8,7 @@ from array import array
 from typing import Any
 
 from uncertis.numerics.ode import _elimination, _radau
+from uncertis.numerics.optimize.least_squares import nonlinear_least_squares
 
 Rows = list[dict[int, Any]]
 
@@ -115,6 +116,62 @@ def least_squares(stream: random.Random) -> tuple[Any, ...]:
     return rows, list(gaussian(stream, len(rows)))
 
 
+def state_of_a_fit(stream: random.Random) -> tuple[Any, ...]:
+    """Return a Jacobian, residuals and their norm, or zero if none is wanted.
+
+    The residuals may be orthogonal to all columns.
+    """
+    rows, residuals = least_squares(stream)
+    if stream.random() < 0.1:
+        rows[0] = [0.0] * len(rows[0])
+        residuals = [1.0] + [0.0] * (len(rows) - 1)
+    size = math.hypot(*residuals) if stream.random() < 0.8 else 0.0
+    return tuple(map(tuple, rows)), tuple(residuals), size
+
+
+def two_jacobians(stream: random.Random) -> tuple[Any, ...]:
+    """Return two matrices of one shape."""
+    rows, columns = stream.randint(1, 20), stream.randint(1, 6)
+    return table(stream, rows, columns), table(stream, rows, columns)
+
+
+def triangle(stream: random.Random) -> tuple[Any, ...]:
+    """Return an upper triangle and a right-hand side; one in ten is singular."""
+    size = stream.randint(1, 8)
+    rows = [
+        [stream.gauss(0.0, 1.0) if k >= i else 0.0 for k in range(size)]
+        for i in range(size)
+    ]
+    if stream.random() < 0.1:
+        rows[-1][-1] = 0.0
+    return tuple(map(tuple, rows)), gaussian(stream, size)
+
+
+def trust_region(stream: random.Random) -> tuple[Any, ...]:
+    """Return what the step of a fit needs; the radius may be large or small."""
+    rows, right = least_squares(stream)
+    upper, projected = nonlinear_least_squares._qr_reduce(rows, right)
+    size = len(projected)
+    scaling = [stream.choice((1.0, 10.0 ** stream.uniform(-3, 3))) for _ in upper]
+    damping = stream.choice((0.0, 10.0 ** stream.uniform(-9, 3)))
+    ranks = all(abs(upper[i][i]) > 1e-12 for i in range(size))
+    full = ranks and stream.random() < 0.8
+    return upper, projected, scaling, 10.0 ** stream.uniform(-3, 3), damping, full
+
+
+def vectors_around(stream: random.Random) -> tuple[Any, ...]:
+    """Return vectors at the points of central differences, and the steps."""
+    size, length = stream.randint(1, 5), stream.randint(1, 9)
+    steps = tuple([10.0 ** stream.uniform(-9, 0) for _ in range(size)])
+    kind = stream.choice((tuple, list))
+    found: list[Any] = [kind(gaussian(stream, length)) for _ in range(2 * size)]
+    if stream.random() < 0.3:
+        others = (None, ValueError("no solution"), (), (math.nan,) * length, (1,), 2.0)
+        longer = (0.5,) * (length + 1)
+        found[stream.randrange(2 * size)] = stream.choice((*others, longer))
+    return found, steps
+
+
 def system(stream: random.Random, *, kinds: tuple[str, ...], size: int) -> Rows:
     """Return the rows of a matrix with a band; one in ten is singular."""
     width = stream.randint(0, size - 1)
@@ -210,6 +267,11 @@ MAKERS = {
     "affine_cloud": cloud,
     "basis_row": polynomials,
     "reduced_system": least_squares,
+    "fit_system": state_of_a_fit,
+    "extrapolated": two_jacobians,
+    "back_substitution": triangle,
+    "trial_step": trust_region,
+    "quotient_rows": vectors_around,
     "eliminated": band,
     "eliminated_solution": factored,
     "stage_round": round_of_stages,
