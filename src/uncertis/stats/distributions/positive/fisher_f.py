@@ -17,6 +17,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -56,6 +57,7 @@ from uncertis.stats.distributions.support import RealSupport
 _NEGLIGIBLE_RATIO = 2.0**-52
 
 
+@_families.family(_families.FISHER, "nu1", "nu2")
 @dataclass(frozen=True, slots=True)
 class FisherF(ContinuousDistribution):
     """The F law of ``(V_1/nu1) / (V_2/nu2)`` for independent chi-squares.
@@ -431,6 +433,7 @@ class FisherF(ContinuousDistribution):
         value = self.sf(point)
         return safe_log(value) if value > 0.0 else self.log_sf(point)
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
     @_source(
@@ -757,6 +760,7 @@ class FisherF(ContinuousDistribution):
             ratio * math.sqrt(2.0 * spread), "FisherF", "standard deviation"
         )
 
+    @_families.drawn
     @_equation("EQ-DIST-F-004")
     @_equation("EQ-DIST-GAM-005")
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")

@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     is_variable,
@@ -32,6 +33,15 @@ _TINY_PRODUCT = 1e-280
 _EXP_LIMIT = 709.0
 
 
+@_families.family(
+    _families.EXCESS,
+    parameters=lambda law: (
+        law.xi,
+        law.mu,
+        law.sigma,
+        _families.end_or(law.upper_endpoint),
+    ),
+)
 @dataclass(frozen=True, slots=True)
 class GeneralizedPareto(ContinuousDistribution):
     """A GPD law ``S(x) = (1 + xi z)^(-1/xi)``, ``z = (x - mu)/sigma >= 0``.
@@ -564,6 +574,7 @@ class GeneralizedPareto(ContinuousDistribution):
         """
         return math.log(self.sigma) + self.xi + 1.0
 
+    @_families.drawn
     @_equation("EQ-DIST-GPD-002")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

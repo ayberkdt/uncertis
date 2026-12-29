@@ -23,6 +23,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import ContinuousDistribution
 from uncertis.stats.distributions._continuous import (
@@ -34,6 +35,7 @@ from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINIT
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.CAUCHY, "loc", "scale")
 @dataclass(frozen=True, slots=True)
 class Cauchy(ContinuousDistribution):
     """The Cauchy law with location ``loc`` and scale ``scale``.
@@ -330,6 +332,7 @@ class Cauchy(ContinuousDistribution):
         """
         return math.log(4.0 * math.pi * self.scale)
 
+    @_families.drawn
     @_equation("EQ-DIST-CAUCHY-001")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

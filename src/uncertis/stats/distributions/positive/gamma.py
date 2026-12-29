@@ -15,6 +15,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -49,6 +50,7 @@ from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.GAMMA, "shape", "rate")
 @dataclass(frozen=True, slots=True)
 class Gamma(ContinuousDistribution):
     """A gamma law with shape ``k`` and rate ``lambda`` (scale ``1/lambda``).
@@ -304,6 +306,7 @@ class Gamma(ContinuousDistribution):
             return 0.0
         return regularized_gamma_q(self.shape, scaled)
 
+    @_families.inverted
     @_equation("EQ-DIST-GAM-003")
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
@@ -514,6 +517,7 @@ class Gamma(ContinuousDistribution):
             math.sqrt(self.shape) / self.rate, "Gamma", "standard deviation"
         )
 
+    @_families.drawn
     @_equation("EQ-DIST-GAM-005")
     @_source("REF-MARSAGLIA-TSANG-2000", where=None, relation="background")
     def sample(

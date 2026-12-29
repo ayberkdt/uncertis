@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -24,6 +25,7 @@ from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.WEIBULL, "shape", "scale")
 @dataclass(frozen=True, slots=True)
 class Weibull(ContinuousDistribution):
     """A Weibull law with shape ``k`` and scale ``scale``.
@@ -539,6 +541,7 @@ class Weibull(ContinuousDistribution):
         except OverflowError:
             return math.inf
 
+    @_families.drawn
     @_equation("EQ-DIST-WEIB-003")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

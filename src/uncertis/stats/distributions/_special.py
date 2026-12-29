@@ -9,6 +9,7 @@ from functools import cache
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import clamp_probability as _clamp_probability
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.special._double_double import (
     LOG_SQRT_TWO_PI,
     STIRLING_SERIES_START,
@@ -706,8 +707,7 @@ def log_beta_function(a: float, b: float) -> float:
     )
 
 
-# Below this exponent the prefactors underflow (``exp(-745.2)`` is the
-# smallest subnormal), so the float exponent is used as it is.
+# Below this exponent the prefactors are zero; ``exp(-745.2)`` rounds to zero already.
 _PREFACTOR_UNDERFLOW = -760.0
 # Double-double products and quotients stay exact for magnitudes in this
 # range; arguments outside it (where no cancellation is at stake for the
@@ -767,13 +767,13 @@ def gamma_prefactor(a: float, x: float) -> float:
         [REF-NIST-DLMF-GAMMA, Section 5.11].
 
     """
-    estimate = log_gamma_kernel(a, x)
-    if estimate < _PREFACTOR_UNDERFLOW or not _in_safe_range(a, x, x / a):
-        return math.exp(estimate)
+    if not _in_safe_range(a, x, x / a):
+        return math.exp(log_gamma_kernel(a, x))
     exponent = dd_add(
         dd_scaled_log_ratio(a, (x, 0.0)), half_log_minus_stirling((a, 0.0))
     )
-    return dd_exp(dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1])))
+    exponent = dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1]))
+    return 0.0 if exponent[0] < _PREFACTOR_UNDERFLOW else dd_exp(exponent)
 
 
 @_equation("EQ-NUM-BETA-003")
@@ -808,12 +808,11 @@ def beta_prefactor(a: float, b: float, x: float, complement: float) -> float:
         [REF-NIST-DLMF-GAMMA, Section 5.11].
 
     """
-    estimate = log_beta_kernel(a, b, x, complement)
     total = two_sum(a, b)
-    if estimate < _PREFACTOR_UNDERFLOW or not _in_safe_range(
+    if not _in_safe_range(
         a, b, x, complement, total[0], x * total[0] / a, complement * total[0] / b
     ):
-        return math.exp(estimate)
+        return math.exp(log_beta_kernel(a, b, x, complement))
     if x <= 0.5:
         point = (x, 0.0)
         other = two_sum(1.0, -x)
@@ -830,9 +829,11 @@ def beta_prefactor(a: float, b: float, x: float, complement: float) -> float:
     combined = half_log_minus_stirling(total)
     shapes = dd_add(shapes, (-combined[0], -combined[1]))
     exponent = dd_add(exponent, shapes)
-    return dd_exp(dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1])))
+    exponent = dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1]))
+    return 0.0 if exponent[0] < _PREFACTOR_UNDERFLOW else dd_exp(exponent)
 
 
+@_compiled("regularized_gamma_p")
 @_equation("EQ-NUM-GAMMA-001")
 @_equation("EQ-NUM-GAMMA-003")
 @_equation("EQ-NUM-GAMMA-004")
@@ -882,6 +883,7 @@ def regularized_gamma_p(a: float, x: float) -> float:
     return _clamp_probability(1.0 - _gamma_continued_fraction_q(shape, point))
 
 
+@_compiled("regularized_gamma_q")
 @_equation("EQ-NUM-GAMMA-001")
 @_equation("EQ-NUM-GAMMA-003")
 @_equation("EQ-NUM-GAMMA-004")
@@ -1325,6 +1327,7 @@ def regularized_beta(x: float, a: float, b: float) -> float:
     return regularized_beta_pair(point, 1.0 - point, a, b)
 
 
+@_compiled("regularized_beta")
 @_equation("EQ-NUM-BETA-001")
 @_equation("EQ-NUM-BETA-003")
 @_source(

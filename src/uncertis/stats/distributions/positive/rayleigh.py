@@ -24,6 +24,7 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.numerics.special.polygamma import EULER_GAMMA
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -34,6 +35,7 @@ from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.RAYLEIGH, "scale")
 @dataclass(frozen=True, slots=True)
 class Rayleigh(ContinuousDistribution):
     """The Rayleigh law ``f(x) = x / s^2 exp(-x^2 / (2 s^2))`` on ``x >= 0``.
@@ -333,6 +335,7 @@ class Rayleigh(ContinuousDistribution):
         """
         return 1.0 + math.log(self.scale / math.sqrt(2.0)) + 0.5 * EULER_GAMMA
 
+    @_families.drawn
     @_equation("EQ-DIST-RAYLEIGH-001")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

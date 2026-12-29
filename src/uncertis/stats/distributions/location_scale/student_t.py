@@ -16,6 +16,7 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.numerics.special.polygamma import digamma
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     is_variable,
@@ -57,6 +58,7 @@ the old value is returned instead, except where
 _DEEP_MIN_RATIO = 1e-4
 
 
+@_families.family(_families.STUDENT, "nu", "mu", "sigma")
 @dataclass(frozen=True, slots=True)
 class StudentT(ContinuousDistribution):
     """A Student-t law ``X = mu + sigma T`` with ``T ~ t(nu)``.
@@ -341,6 +343,7 @@ class StudentT(ContinuousDistribution):
             return self._upper_standard_tail(z)
         return 1.0 - self._upper_standard_tail(-z)
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
     @_source(
@@ -711,6 +714,7 @@ class StudentT(ContinuousDistribution):
             + math.log(self.sigma)
         )
 
+    @_families.drawn
     @_equation("EQ-DIST-GAM-005")
     @_equation("EQ-DIST-STT-004")
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")

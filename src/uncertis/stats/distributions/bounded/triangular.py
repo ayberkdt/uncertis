@@ -13,6 +13,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -22,6 +23,7 @@ from uncertis.stats.distributions.constraints import FINITE_REAL
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.TRIANGULAR, "lower", "mode", "upper")
 @dataclass(frozen=True, slots=True)
 class Triangular(ContinuousDistribution):
     """A triangular law with lower end ``a``, mode ``c``, and upper end ``b``.
@@ -427,6 +429,7 @@ class Triangular(ContinuousDistribution):
         """
         return 0.5 + math.log(0.5 * self._width)
 
+    @_families.drawn
     @_equation("EQ-DIST-TRI-003")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

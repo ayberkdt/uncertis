@@ -143,6 +143,7 @@ POWERS = ("test_kernel_powers",)
 FLOWS = ("test_kernel_flow",)
 RECORDS = ("test_recorded_functions",)
 LOOPS = ("test_kernel_loops",)
+LAWS = ("test_kernel_laws",)
 THREADS = ("test_kernel_threads",)
 #: Everything that uses several threads
 WITH_THREADS = (
@@ -154,11 +155,11 @@ WITH_THREADS = (
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *THREADS),
+    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *THREADS),
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
-    *LOOPS,
+    *(*LOOPS, *LAWS),
 )
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
@@ -781,6 +782,118 @@ ERRORS: tuple[PlantedError, ...] = (
         '{"stage_round", run_stage_round, 3},',
         THREADS,
         "lists inside of the arguments are not copied for a Python without its lock",
+    ),
+    PlantedError(
+        "products_whose_error_lacks_a_part",
+        "twofold.h",
+        "                                a_low * b_low);",
+        "                                0.0 * a_low * b_low);",
+        ORDINARY,
+        "the error of a product of two doubles is not exact",
+    ),
+    PlantedError(
+        "logarithms_without_the_rest_of_the_table",
+        "twofold.c",
+        "table[1] + 2.0 * y.tail",
+        "0.0 * table[1] + 2.0 * y.tail",
+        ORDINARY,
+        "the numbers of the table count as exact",
+    ),
+    PlantedError(
+        "gamma_series_that_ends_early",
+        "special.c",
+        "#define SERIES_TOLERANCE 0x1p-56",
+        "#define SERIES_TOLERANCE 0x1p-50",
+        ORDINARY,
+        "the last terms of a series are left out",
+    ),
+    PlantedError(
+        "expansion_with_too_few_columns",
+        "special.c",
+        "if (power < 1e-22)",
+        "if (power < 1e-12)",
+        ORDINARY,
+        "the expansion for large shapes ends too early",
+    ),
+    PlantedError(
+        "upper_tail_as_a_difference",
+        "special.c",
+        "if (series && upper && a <= 0.05)",
+        "if (series && upper && a <= 0.0)",
+        ORDINARY,
+        "a small upper tail is formed as one minus the lower one",
+    ),
+    PlantedError(
+        "fraction_that_ends_one_step_early",
+        "special.c",
+        ">= 32) {\n                *value = fraction;",
+        ">= 1) {\n                *value = fraction;",
+        ORDINARY,
+        "the continued fraction of the beta function stops too soon",
+    ),
+    PlantedError(
+        "search_with_another_tolerance",
+        "laws.c",
+        "const double tolerance = 2.0 * DBL_EPSILON * fabs(b) + 0.5e-30;",
+        "const double tolerance = 4.0 * DBL_EPSILON * fabs(b) + 0.5e-30;",
+        ORDINARY,
+        "the search for a quantile ends at another point",
+    ),
+    PlantedError(
+        "search_that_forgets_the_last_step",
+        "laws.c",
+        "                last = d;\n",
+        "                last = step;\n",
+        ORDINARY,
+        "Brent's method compares with the wrong step",
+    ),
+    PlantedError(
+        "smallest_extreme_from_the_wrong_side",
+        "laws.c",
+        "    case GUMBEL_MIN:\n    case EXCESS:\n",
+        "    case EXCESS:\n",
+        (*ORDINARY, *LAWS),
+        "draws of a law for minima use the other tail",
+    ),
+    PlantedError(
+        "short_interval_with_one_term_less",
+        "laws.c",
+        "k < 200 && small < 2",
+        "k < 200 && small < 1",
+        ORDINARY,
+        "the series for the mass of a short interval ends early",
+    ),
+    PlantedError(
+        "gauss_that_forgets_its_second_number",
+        "twister.c",
+        "    twister->has_spare = 1;\n    return",
+        "    twister->has_spare = 0;\n    return",
+        LAWS,
+        "every number of gauss() uses two new uniform numbers",
+    ),
+    PlantedError(
+        "seeds_that_are_always_long",
+        "twister.c",
+        "key[1] != 0 ? 2 : 1",
+        "2",
+        LAWS,
+        "a small seed starts another sequence",
+    ),
+    PlantedError(
+        "masses_with_a_rounded_distance",
+        "counts.c",
+        "dot_rounded_once(gap_terms, three, 3, &gap)",
+        "dot_rounded_once(gap_terms, three, 2, &gap)",
+        ORDINARY,
+        "the distance of a count from the mean is rounded twice",
+    ),
+    PlantedError(
+        "masses_with_the_other_formula",
+        "counts.c",
+        "if (fabs(v) < 0.25) {",
+        "if (fabs(v) < 0.2) {",
+        ORDINARY,
+        "the deviance changes to its other formula too early",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.

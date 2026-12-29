@@ -17,6 +17,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics.special.polygamma import digamma
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -28,6 +29,7 @@ from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINIT
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.PERT, "alpha", "beta", "low", "width")
 @dataclass(frozen=True, slots=True)
 class PERT(ContinuousDistribution):
     """The beta-PERT law on ``[low, high]`` with most likely value ``mode``.
@@ -379,6 +381,7 @@ class PERT(ContinuousDistribution):
             + math.log(self.width)
         )
 
+    @_families.drawn
     @_equation("EQ-DIST-PERT-001")
     @_source("REF-VOSE-2008", where=None, relation="background")
     def sample(

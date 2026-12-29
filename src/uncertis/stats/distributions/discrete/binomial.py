@@ -11,6 +11,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import on_floats
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -38,6 +39,33 @@ from uncertis.stats.distributions.support import IntegerSupport
 # Largest trial count whose distribution function is a direct mass sum;
 # above it the regularized incomplete beta function is used.
 _DIRECT_SUM_MAX_TRIALS = 256
+
+
+@_compiled("binomial_sum")
+@_equation("EQ-DIST-BIN-001")
+@_equation("EQ-DIST-BIN-005")
+@_source("REF-LOADER-2000", where="Equation 2", relation="background")
+def _mass_between(trials: int, p: float, first: int, last: int) -> float:
+    """Return the sum of the masses from ``first`` to ``last``, rounded once.
+
+    Args:
+        trials: Number of trials.
+        p: Probability of success.
+        first: Smallest count.
+        last: Largest count, at most ``trials``.
+
+    Returns:
+        ``P(first <= X <= last)``.
+
+    Equation:
+        [EQ-DIST-BIN-001], [EQ-DIST-BIN-005].
+
+    References:
+        [REF-LOADER-2000, Equation 2].
+
+    """
+    law = Binomial(trials, p)
+    return math.fsum(law.pmf(k) for k in range(first, last + 1))
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,12 +246,9 @@ class Binomial(DiscreteDistribution):
             return 1.0
         if self.n <= _DIRECT_SUM_MAX_TRIALS:
             if cutoff < self.mean:
-                result = math.fsum(self.pmf(k) for k in range(cutoff + 1))
+                result = _mass_between(self.n, self.p, 0, cutoff)
             else:
-                upper_tail = math.fsum(
-                    self.pmf(k) for k in range(cutoff + 1, self.n + 1)
-                )
-                result = 1.0 - upper_tail
+                result = 1.0 - _mass_between(self.n, self.p, cutoff + 1, self.n)
             return max(0.0, min(1.0, result))
         if self.p == 0.0:
             return 1.0
@@ -281,7 +306,7 @@ class Binomial(DiscreteDistribution):
             # Each mass carries the rounding of exp(log mass), so the sum can
             # exceed one by a few units in the last place; clamp it as the
             # CDF is clamped (an unclamped S(0) > 1 made isf(1) wrong).
-            upper_tail = math.fsum(self.pmf(k) for k in range(cutoff + 1, self.n + 1))
+            upper_tail = _mass_between(self.n, self.p, cutoff + 1, self.n)
             return max(0.0, min(1.0, upper_tail))
         if self.p == 0.0:
             return 0.0

@@ -98,7 +98,7 @@ _WITH_COMPLEX: Final = frozenset(
     {"eliminated", "eliminated_solution", "stage_round", "transform"}
 )
 #: Kernels that form powers as ``x ** 3`` does.
-_WITH_POWERS: Final = frozenset({"biased_sums", "flow", "pow"})
+_WITH_POWERS: Final = frozenset({"biased_sums", "flow", "law_draws", "pow"})
 #: Kernels that form squares as ``x ** 2`` does.
 _WITH_SQUARES: Final = frozenset(
     {
@@ -115,15 +115,24 @@ _WITH_SQUARES: Final = frozenset(
 _WITH_PRODUCTS: Final = frozenset(
     {"gp_condition", "gp_inverse_columns", "gp_likelihood"}
 )
+#: Kernels that draw random numbers as ``random.Random`` does.
+_WITH_DRAWS: Final = frozenset({"law_draws"})
+_OF_TAILS: Final = {"erf", "erfc", "exp", "expm1", "log", "log1p", "sinh"}
 #: Kernels that call a function of the mathematical library themselves.
 _WITH_FUNCTIONS: Final = {
     "biased_sums": {"exp"},
+    "binomial_sum": {"exp", "log", "log1p"},
     "gaussian_gram": {"exp"},
     "gaussian_rows": {"exp", "log"},
     "gp_covariances": {"exp"},
     "gp_likelihood": {"exp", "log"},
     "gp_matrix": {"exp"},
+    "law_draws": _OF_TAILS | {"cos", "sin", "tan"},
+    "law_inverse": _OF_TAILS,
     "normal_tail": {"erfc", "exp"},
+    "regularized_beta": {"exp"},
+    "regularized_gamma_p": {"erfc", "exp"},
+    "regularized_gamma_q": {"erfc", "exp", "expm1", "log"},
     "unbiased_sums": {"exp"},
 }
 
@@ -145,7 +154,7 @@ class _Layer:
 
     """
 
-    __slots__ = ("different", "excluded", "mode", "module", "reason")
+    __slots__ = ("different", "draws", "excluded", "mode", "module", "reason")
 
     @_equation("EQ-LINALG-EXACT-001")
     def __init__(self) -> None:
@@ -163,6 +172,9 @@ class _Layer:
         #: Kernels that are not used, and functions that the programs do not use.
         self.excluded: frozenset[str] = frozenset()
         self.different: frozenset[str] = frozenset()
+        #: Whether random numbers were compared. This needs the module ``random``, which
+        #: many programs never load, so it waits for the first kernel that draws.
+        self.draws = False
         self.mode = os.environ.get(VARIABLE, "on")
         if self.mode not in _MODES:
             raise ValueError(
@@ -205,6 +217,19 @@ class _Layer:
         if own or any(module.angle(y, x) != math.atan2(y, x) for x, y in pairs):
             self.excluded |= {"atan2"}
         self.module = module
+
+    @_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+    def compare_draws(self) -> None:
+        """Compare random numbers once, and leave out the kernels if they differ.
+
+        References:
+            [REF-MATSUMOTO-NISHIMURA-1998]. No mathematical equation is evaluated.
+
+        """
+        if not self.draws and self.module is not None:
+            self.draws = True
+            if not _same_draws(self.module):
+                self.excluded |= _WITH_DRAWS
 
 
 @_source("REF-UNCERTIS-API", where=None, relation="background")
@@ -419,6 +444,27 @@ def _complex_agrees(module: Any) -> bool:
     return True
 
 
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+def _same_draws(module: Any) -> bool:
+    """Return whether random numbers agree with those of ``random.Random``.
+
+    Two draws from a normal law need two uniform numbers, and one of these two words. So
+    400 draws use more words than the generator holds.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No mathematical equation is evaluated.
+
+    """
+    import random
+
+    for seed in (0, 2**32 - 1, 2**32, 2**64 - 1):
+        gauss = random.Random(seed).gauss
+        expected = tuple([gauss(0.25, 1.5) for _ in range(400)])
+        if module.attempt("law_draws", seed, 400, 0, (0.25, 1.5), None) != expected:
+            return False
+    return True
+
+
 _layer: Final = _Layer()
 
 
@@ -445,6 +491,8 @@ def compiled(name: str) -> Callable[[F], F]:
             [REF-UNCERTIS-API]. No mathematical equation is evaluated.
 
         """
+        if name in _WITH_DRAWS:
+            _layer.compare_draws()
         if _layer.module is None or name in _layer.excluded:
             return function
         wrapped = _layer.module.wrap(name, function)

@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -24,6 +25,7 @@ from uncertis.stats.distributions.constraints import FINITE_REAL
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.UNIFORM, "lower", "upper")
 @dataclass(frozen=True, slots=True)
 class Uniform(ContinuousDistribution):
     """A continuous uniform law on ``[lower, upper]``.
@@ -359,6 +361,7 @@ class Uniform(ContinuousDistribution):
             return self.upper / root - self.lower / root
         return width / root
 
+    @_families.drawn
     @_equation("EQ-DIST-UNIF-005")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

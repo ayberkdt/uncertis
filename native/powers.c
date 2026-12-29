@@ -14,7 +14,14 @@
 #endif
 
 double (*volatile const library_exp)(double) = exp;
+double (*volatile const library_expm1)(double) = expm1;
 double (*volatile const library_log)(double) = log;
+double (*volatile const library_log1p)(double) = log1p;
+double (*volatile const library_sinh)(double) = sinh;
+double (*volatile const library_erf)(double) = erf;
+double (*volatile const library_tan)(double) = tan;
+double (*volatile const library_sin)(double) = sin;
+double (*volatile const library_cos)(double) = cos;
 double (*volatile const library_erfc)(double) = erfc;
 double (*volatile const library_pow)(double, double) = pow;
 

@@ -13,6 +13,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -23,6 +24,7 @@ from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINIT
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.LOGISTIC, "mu", "s")
 @dataclass(frozen=True, slots=True)
 class Logistic(ContinuousDistribution):
     """A logistic law with ``F(x) = 1 / (1 + exp(-(x - mu)/s))``.
@@ -360,6 +362,7 @@ class Logistic(ContinuousDistribution):
         """
         return math.pi / math.sqrt(3.0) * self.s
 
+    @_families.drawn
     @_equation("EQ-DIST-LOGIS-003")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     @_scientific_method(

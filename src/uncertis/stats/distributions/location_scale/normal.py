@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -32,6 +33,7 @@ from uncertis.stats.distributions.support import RealSupport
 _STANDARD_NORMAL = NormalDist()
 
 
+@_families.family(_families.NORMAL, "mu", "sigma")
 @dataclass(frozen=True, slots=True)
 class Normal(ContinuousDistribution):
     """A univariate normal distribution parameterized by mean and scale.
@@ -357,6 +359,7 @@ class Normal(ContinuousDistribution):
         """
         return self.sigma
 
+    @_families.drawn
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")
     def sample(
         self, size: int = 1, *, seed: int | RandomStream | None = None

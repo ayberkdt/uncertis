@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import law_helpers
 import loop_helpers
 import sparse_helpers
 
@@ -370,10 +371,11 @@ ARGUMENTS: dict[str, Make] = {
     **{f"interval_{k}": WITH_FACTOR for k in "add sub rsub mul div rdiv".split()},
     **sparse_helpers.MAKERS,
     **loop_helpers.MAKERS,
+    **law_helpers.MAKERS,
 }
 #: Number of the last arguments that are not spoiled. The largest degree of a polynomial
 #: is one: with 2**60 the Python function would not end.
-UNTOUCHED = {"basis_row": 1}
+UNTOUCHED = {"basis_row": 1, **law_helpers.UNTOUCHED}
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (
     *(0.0, -0.0, math.inf, -math.inf, math.nan, 5e-324, 1e-310, 2.0**-537, 1e200),

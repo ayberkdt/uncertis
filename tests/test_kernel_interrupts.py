@@ -37,7 +37,7 @@ LONG = frozenset(
         *("inverse_spd", "lu_diagonal", "lu_solve", "lu_solve_many", "matmul"),
         *("reflected_columns", "rotated_columns", "sandwich", "solve_lower_many"),
         *("solve_upper_many", "sparse_cholesky", "sparse_ldl", "symmetric_eigen"),
-        "sparse_minimum_degree",
+        *("law_draws", "sparse_minimum_degree"),
     }
 )
 

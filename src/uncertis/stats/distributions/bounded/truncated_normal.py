@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -168,6 +169,18 @@ def _short_interval_moments(centre: float, half_width: float) -> tuple[float, fl
     return first, max(second - first * first, 0.0)
 
 
+@_families.family(
+    _families.TRUNCATED_NORMAL,
+    parameters=lambda law: (
+        law.mu,
+        law.sigma,
+        _families.end_or(law.lower, -math.inf),
+        _families.end_or(law.upper),
+        law._alpha,
+        law._beta,
+        law._log_mass,
+    ),
+)
 @dataclass(frozen=True, slots=True)
 class TruncatedNormal(ContinuousDistribution):
     """A ``Normal(mu, sigma)`` law conditioned on ``lower <= X <= upper``.
@@ -503,6 +516,7 @@ class TruncatedNormal(ContinuousDistribution):
             return self.upper - self.sigma * bounded_exp(-t)
         return self.mu + self.sigma * math.sinh(t)
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_equation("EQ-DIST-TN-002")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
@@ -773,6 +787,7 @@ class TruncatedNormal(ContinuousDistribution):
         bracket = 1.0 + weighted_alpha - weighted_beta - shift * shift
         return max(bracket, 0.0)
 
+    @_families.drawn
     @_equation("EQ-DIST-INV-001")
     @_equation("EQ-DIST-TN-002")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")

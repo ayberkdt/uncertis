@@ -16,6 +16,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -51,6 +52,7 @@ _SHAPE_ONE_SWITCH = 1e-3
 _UPPER_GRID_WINDOW = 1.0 - 2.0**-40
 
 
+@_families.family(_families.BETA, "alpha", "beta")
 @dataclass(frozen=True, slots=True)
 class Beta(ContinuousDistribution):
     """A beta law with shapes ``alpha`` and ``beta`` on ``[0, 1]``.
@@ -357,6 +359,7 @@ class Beta(ContinuousDistribution):
         value = -math.expm1(shape * log_base)
         return value if value < _SHAPE_ONE_SWITCH else None
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
     @_source(
@@ -642,6 +645,7 @@ class Beta(ContinuousDistribution):
         """
         return beta_entropy_nats(self.alpha, self.beta)
 
+    @_families.drawn
     @_equation("EQ-DIST-BETA-004")
     @_equation("EQ-DIST-GAM-005")
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")

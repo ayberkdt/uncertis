@@ -15,6 +15,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -28,6 +29,7 @@ from uncertis.stats.distributions.support import RealSupport
 _STANDARD_NORMAL = NormalDist()
 
 
+@_families.family(_families.LOG_NORMAL, "mu", "sigma")
 @dataclass(frozen=True, slots=True)
 class LogNormal(ContinuousDistribution):
     """A lognormal law parameterized by ``log(X) ~ Normal(mu, sigma)``.
@@ -487,6 +489,7 @@ class LogNormal(ContinuousDistribution):
             log_expm1 = 2.0 * math.log(self.sigma) + math.log(ratio)
         return self.mu + 0.5 * squared_scale + 0.5 * log_expm1
 
+    @_families.drawn
     @_equation("EQ-DIST-LN-003")
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")
     def sample(

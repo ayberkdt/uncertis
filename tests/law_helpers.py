@@ -1,0 +1,153 @@
+"""Random laws, and arguments for the kernels behind them (ADR-0718)."""
+
+from __future__ import annotations
+
+import math
+import random
+from collections.abc import Callable
+from typing import Any
+
+from uncertis.stats import distributions as d
+from uncertis.stats.distributions import _families
+
+Stream = random.Random
+
+
+def between(stream: Stream, low: float, high: float) -> float:
+    """Return a power of ten with an exponent between two numbers."""
+    return float(10.0 ** stream.uniform(low, high))
+
+
+def shape(stream: Stream) -> float:
+    """Return a shape: a common one, one of moderate size, or a far one."""
+    kind = stream.random()
+    if kind < 0.3:
+        common = (0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0, 50.0, 100.0, 150.0)
+        return stream.choice(common)
+    return between(stream, -2.0, 3.0) if kind < 0.85 else between(stream, -5.0, 5.0)
+
+
+def probability(stream: Stream) -> float:
+    """Return a number strictly between zero and one, often near one of them."""
+    kind = stream.random()
+    if kind < 0.5:
+        return stream.random() or 0.5
+    if kind < 0.7:
+        return between(stream, -300.0, -0.01)
+    if kind < 0.9:
+        return 1.0 - between(stream, -15.0, -0.01)
+    return stream.choice((0.5, 0.25, 0.975, 0.025, 2.0**-53, 1.0 - 2.0**-53, 1e-308))
+
+
+def truncated_normal(stream: Stream) -> d.TruncatedNormal:
+    """Return a normal law with one end or two, sometimes very close to each other."""
+    while True:
+        mu, sigma = stream.gauss(0.0, 3.0), between(stream, -1.0, 1.0)
+        lower = mu  # half of the terms of the series for a short interval are zero
+        if stream.random() < 0.8:
+            lower += sigma * stream.gauss(0.0, 4.0)
+        upper = lower + sigma * between(stream, -6.0, 1.5)
+        ends = stream.choice(((lower, upper), (lower, None), (None, upper)))
+        try:
+            return d.TruncatedNormal(mu, sigma, *ends)
+        except ValueError:  # no mass between the ends
+            continue
+
+
+#: Laws whose quantiles are found by inversion
+INVERTED: tuple[Callable[[Stream], Any], ...] = (
+    lambda s: d.Gamma(shape(s), between(s, -4.0, 4.0)),
+    lambda s: d.Beta(shape(s), shape(s)),
+    lambda s: d.StudentT(shape(s), s.gauss(0.0, 5.0), between(s, -3.0, 3.0)),
+    lambda s: d.FisherF(shape(s), shape(s)),
+    truncated_normal,
+)
+#: All other laws in the register
+CLOSED: tuple[Callable[[Stream], Any], ...] = (
+    lambda s: d.Normal(s.gauss(0.0, 5.0), between(s, -3.0, 3.0)),
+    lambda s: d.LogNormal(s.gauss(0.0, 5.0), between(s, -3.0, 1.5)),
+    lambda s: d.Uniform(a := s.gauss(0.0, 5.0), a + between(s, -3.0, 3.0)),
+    lambda s: d.Exponential(between(s, -3.0, 3.0)),
+    lambda s: d.Weibull(shape(s), between(s, -3.0, 3.0)),
+    lambda s: d.Gumbel(s.gauss(0.0, 5.0), 2.0, s.choice(("max", "min"))),
+    lambda s: d.Triangular(*sorted(s.gauss(0.0, 3.0) for _ in range(3))),
+    lambda s: d.Triangular(-1.0, s.choice((-1.0, 2.0)), 2.0),
+    lambda s: d.Logistic(s.gauss(0.0, 5.0), between(s, -3.0, 3.0)),
+    lambda s: d.Laplace(s.gauss(0.0, 5.0), between(s, -3.0, 3.0)),
+    lambda s: d.Cauchy(s.gauss(0.0, 5.0), between(s, -3.0, 3.0)),
+    lambda s: d.Pareto(between(s, -3.0, 3.0), shape(s)),
+    lambda s: d.Rayleigh(between(s, -3.0, 3.0)),
+    lambda s: d.GeneralizedExtremeValue(1.0, 2.0, s.choice((0.0, s.gauss(0.0, 0.4)))),
+    lambda s: d.GeneralizedPareto(1.0, 2.0, s.choice((0.0, s.gauss(0.0, 0.4)))),
+    lambda s: d.PERT(0.0, s.random(), 1.0 + s.random(), between(s, -1.0, 2.0)),
+    lambda s: d.ChiSquare(shape(s)),
+)
+LAWS = (*INVERTED, *CLOSED)
+
+
+def inversion(stream: Stream) -> tuple[Any, ...]:
+    """Return two tails and a law, which the tests do not spoil."""
+    law = stream.choice(INVERTED)(stream)
+    known = _families.known_law(law)
+    assert known is not None
+    first = probability(stream)
+    second = min(max(1.0 - first, 1e-300), 1.0 - 2.0**-53)
+    tails = (first, second) if stream.random() < 0.5 else (second, first)
+    return (*tails, *known, type(law)._invert.__wrapped__, law)
+
+
+def draws(stream: Stream) -> tuple[Any, ...]:
+    """Return a seed, a number of draws and a law."""
+    law = stream.choice(LAWS)(stream)
+    known = _families.known_law(law)
+    assert known is not None
+    seed = stream.getrandbits(stream.choice((3, 31, 32, 33, 63, 64)))
+    method = type(law).sample  # a chi-square law passes the call on to a gamma law
+    method = getattr(method, "__wrapped__", method)
+
+    def draw(size: int, *, seed: int) -> Any:
+        if seed is None:  # It would mean another seed at every call.
+            raise TypeError("a seed is needed")
+        return method(law, size, seed=seed)
+
+    return (seed, stream.randrange(30), *known, draw)
+
+
+def gamma_point(stream: Stream) -> tuple[float, float]:
+    """Return a shape and a point, often within a few standard deviations."""
+    a = shape(stream)
+    if stream.random() < 0.6:
+        return a, max(a + stream.gauss(0.0, 4.0) * math.sqrt(a), 0.0)
+    return a, between(stream, -8.0, 8.0)
+
+
+def beta_point(stream: Stream) -> tuple[float, float, float, float]:
+    """Return a point, its complement and two shapes."""
+    a, b = shape(stream), shape(stream)
+    x = probability(stream)
+    if stream.random() < 0.6:
+        mean = a / (a + b)
+        spread = math.sqrt(mean * (1.0 - mean) / (a + b + 1.0))
+        x = min(max(mean + spread * stream.gauss(0.0, 4.0), 0.0), 1.0)
+    return x, 1.0 - x, a, b
+
+
+def masses(stream: Stream) -> tuple[int, float, int, int]:
+    """Return trials, a probability of success and two counts."""
+    trials = stream.randint(1, 300)
+    first = stream.randint(0, trials)
+    p = min(max(probability(stream), 1e-150), 1.0 - 2.0**-53)
+    return trials, p, first, stream.randint(first, trials)
+
+
+MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
+    "binomial_sum": masses,
+    "law_draws": draws,
+    "law_inverse": inversion,
+    "regularized_beta": beta_point,
+    "regularized_gamma_p": gamma_point,
+    "regularized_gamma_q": gamma_point,
+}
+#: Number of the last arguments that are not spoiled: a law and its description belong
+#: together, and a sum or a sample of ``2**60`` numbers would not end.
+UNTOUCHED = {"binomial_sum": 1, "law_draws": 4, "law_inverse": 4}

@@ -27,7 +27,7 @@ ROOT = SOURCE.parents[1]
 STARTS = {
     "import uncertis.inverse, uncertis.measurement, uncertis.stats.inference": 10,
     "from uncertis.numerics.linalg import matmul": 14,
-    "from uncertis.stats.distributions import Normal": 34,
+    "from uncertis.stats.distributions import Normal": 36,
     "from uncertis.stats.inference import no_u_turn_sampler": 70,
     "from uncertis.uq.modeling import ProbabilisticModel": 60,
     "from uncertis.inverse.filtering import kalman_filter": 26,

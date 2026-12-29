@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
     finite_or_overflow,
@@ -17,6 +18,7 @@ from uncertis.stats.distributions.positive.gamma import Gamma
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.GAMMA, "_gamma.shape", "_gamma.rate")
 @dataclass(frozen=True, slots=True)
 class ChiSquare(ContinuousDistribution):
     """A chi-square law with ``nu`` degrees of freedom.

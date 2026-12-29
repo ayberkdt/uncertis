@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -24,6 +25,7 @@ from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.EXPONENTIAL, "rate")
 @dataclass(frozen=True, slots=True)
 class Exponential(ContinuousDistribution):
     """An exponential waiting-time law with positive rate ``rate``.
@@ -376,6 +378,7 @@ class Exponential(ContinuousDistribution):
         """
         return finite_or_overflow(1.0 / self.rate, "Exponential", "standard deviation")
 
+    @_families.drawn
     @_equation("EQ-DIST-EXP-005")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

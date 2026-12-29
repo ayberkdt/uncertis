@@ -24245,18 +24245,6 @@
     "EQ-NUM-BETA-003": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions._special.beta_prefactor",
-            "via": "numerics.special._double_double.dd_exp"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-NUM-DD-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
         "equation": "EQ-NUM-DD-002",
         "register": [
           "formula"
@@ -24636,18 +24624,11 @@
     "EQ-NUM-GAMMA-003": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions._special.gamma_prefactor",
-            "via": "numerics.special._double_double.dd_exp"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-NUM-DD-001",
         "register": [
           "formula"
         ],
-        "relation": "uses_result"
+        "relation": "registry_reference"
       },
       {
         "certain": true,

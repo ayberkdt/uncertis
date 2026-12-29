@@ -27,6 +27,15 @@ EXPECTED = {
     "dense/householder_qr/6": {"_reflected_columns"},
     "filters/ensemble_transform": {"symmetric_eigen", "matmul"},
     "filters/particles": {"solve_lower_many"},
+    "laws/normal_draws": {"_law_draws"},
+    "laws/probabilities": {
+        *("_mass_between", "regularized_beta_pair"),
+        *("regularized_gamma_p", "regularized_gamma_q"),
+    },
+    **{
+        f"laws/{law}_quantiles": {"_law_inverse"}
+        for law in ("beta", "fisher", "gamma", "large_gamma", "student", "truncated")
+    },
     "loops/bandwidth": {"_gaussian_rows"},
     "loops/chaos_predict": {"_basis_row", "normal_tail"},
     "loops/curve_fit": {"_qr_reduce"},
@@ -60,8 +69,11 @@ EXPECTED = {
 }
 _ONE_NUMBER = "uncertis.core.validation.require_finite_real"
 #: Kernels that may step aside in a case. The numbers that write down what happens to
-#: them are no floats, and at a point that takes a new path the function is called.
+#: them are no floats, counts are integers, and at a point that takes a new path the
+#: function is called.
 ASIDE = {
+    "laws/poisson_quantiles": {_ONE_NUMBER},
+    "laws/probabilities": {_ONE_NUMBER},
     "recorded/schools_sampling": {_ONE_NUMBER},
     "stats/gev_fit": {_ONE_NUMBER, "record"},
 }

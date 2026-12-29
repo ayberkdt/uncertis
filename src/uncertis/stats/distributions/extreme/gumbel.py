@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.numerics.special.polygamma import EULER_GAMMA
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -48,6 +49,12 @@ def _exp_capped(value: float) -> float:
     return math.inf if value > _EXP_LIMIT else admath.exp(value)
 
 
+@_families.entered(
+    lambda law: (
+        _families.GUMBEL_MAX if law.kind == "max" else _families.GUMBEL_MIN,
+        (law.mu, law.beta),
+    )
+)
 @dataclass(frozen=True, slots=True)
 class Gumbel(ContinuousDistribution):
     """A Gumbel law for maxima (``kind="max"``) or minima (``kind="min"``).
@@ -472,6 +479,7 @@ class Gumbel(ContinuousDistribution):
         """
         return math.pi / math.sqrt(6.0) * self.beta
 
+    @_families.drawn
     @_equation("EQ-DIST-GUM-002")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

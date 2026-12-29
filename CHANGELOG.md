@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Changed (computing core, fifth part, ADR-0718)
+
+- Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
+  fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
+  beta functions, the tails of the laws of counts and the samples of 21 laws take part (ADR-0718).
+
 ### Added (functions of the user in compiled code, ADR-0715, experimental)
 
 - `numerics.recorded(function, shape)` runs a function once on numbers that write down what

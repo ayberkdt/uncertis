@@ -28,6 +28,8 @@ extern const KernelEntry sparse_kernels[];
 extern const KernelEntry moment_kernels[];
 extern const KernelEntry statistics_kernels[];
 extern const KernelEntry elimination_kernels[];
+extern const KernelEntry law_kernels[];
+extern const KernelEntry count_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {
@@ -126,7 +128,14 @@ int python_power(double base, double exponent, double *value);
  * compiler of Microsoft does so also with /fp:precise. A loop over operations is safe: every
  * turn does something else, and atan2 is called by its name there. */
 extern double (*volatile const library_exp)(double);
+extern double (*volatile const library_expm1)(double);
 extern double (*volatile const library_log)(double);
+extern double (*volatile const library_log1p)(double);
+extern double (*volatile const library_sinh)(double);
+extern double (*volatile const library_erf)(double);
+extern double (*volatile const library_tan)(double);
+extern double (*volatile const library_sin)(double);
+extern double (*volatile const library_cos)(double);
 extern double (*volatile const library_erfc)(double);
 extern double (*volatile const library_pow)(double, double);
 

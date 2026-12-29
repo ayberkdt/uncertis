@@ -2154,9 +2154,8 @@ errors of a few `2^-104`; `exp(x_h + x_l) = exp(x_h) (1 + x_l)`.
 - Also names: [`stats.distributions`](stats.distributions.md)
 - Used by:
   - [EQ-DIST-NORM-007](stats.distributions.md#eq-dist-norm-007--normal-cdf-survival-and-log-tails-from-a-double-double-z) Normal CDF, survival, and log tails from a double-double z (register formula; code `stats.distributions._continuous.standardized_double_double` via `numerics.special._double_double.two_product`)
-  - [EQ-NUM-BETA-003](stats.distributions.md#eq-num-beta-003--double-double-prefactor-of-the-incomplete-beta-ratio) Double-double prefactor of the incomplete beta ratio (code `stats.distributions._special.beta_prefactor` via `numerics.special._double_double.dd_exp`)
   - [EQ-NUM-DD-002](numerics.md#eq-num-dd-002--table-driven-double-double-logarithm-and-stirling-remainder) Table-driven double-double logarithm and Stirling remainder (code `numerics.special._double_double.dd_log1pmx` via `numerics.special._double_double.dd_add`; code `numerics.special._double_double.dd_stirling_error` via `numerics.special._double_double.dd_add`)
-  - [EQ-NUM-GAMMA-003](stats.distributions.md#eq-num-gamma-003--double-double-prefactor-of-the-incomplete-gamma-ratios) Double-double prefactor of the incomplete gamma ratios (register formula; code `stats.distributions._special.gamma_prefactor` via `numerics.special._double_double.dd_exp`)
+  - [EQ-NUM-GAMMA-003](stats.distributions.md#eq-num-gamma-003--double-double-prefactor-of-the-incomplete-gamma-ratios) Double-double prefactor of the incomplete gamma ratios (register formula)
 - Registry: [EQ-NUM-DD-001](../equation-registry.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic)
 
 ### EQ-NUM-DD-002 — Table-driven double-double logarithm and Stirling remainder

@@ -13,6 +13,7 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.numerics.special.polygamma import EULER_GAMMA
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, is_variable, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -98,6 +99,7 @@ def _variance_ratio_series(shape: float) -> float:
     return total
 
 
+@_families.family(_families.EXTREME_VALUE, "xi", "mu", "sigma")
 @dataclass(frozen=True, slots=True)
 class GeneralizedExtremeValue(ContinuousDistribution):
     """A GEV law ``F(x) = exp(-(1 + xi z)^(-1/xi))``, ``z = (x - mu)/sigma``.
@@ -659,6 +661,7 @@ class GeneralizedExtremeValue(ContinuousDistribution):
                 ) from error
         return max(factor, 0.0)
 
+    @_families.drawn
     @_equation("EQ-DIST-GEV-002")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(
