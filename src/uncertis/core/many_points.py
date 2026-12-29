@@ -53,6 +53,21 @@ _Found = TypeVar("_Found")
 
 
 @_equation("EQ-BATCH-001")
+def _method(function: Callable[[Any], Any], name: str) -> Callable[..., Any] | None:
+    """Return a method of a function for many points, or ``None``.
+
+    A function of the user may be an object with an attribute of that name, such as a
+    list of ``outcomes``, that is no method.
+
+    References:
+        [EQ-BATCH-001]. No equation is evaluated.
+
+    """
+    found = getattr(function, name, None)
+    return found if callable(found) else None
+
+
+@_equation("EQ-BATCH-001")
 def takes_many(function: Callable[[Any], Any]) -> bool:
     """Return whether a function can be asked for its values at many points together.
 
@@ -62,7 +77,7 @@ def takes_many(function: Callable[[Any], Any]) -> bool:
     """
     while isinstance(function, Composition | Ahead):
         function = function.function
-    return getattr(function, "many", None) is not None
+    return _method(function, "many") is not None
 
 
 @_equation("EQ-BATCH-001")
@@ -90,7 +105,7 @@ def values_at(
         [EQ-BATCH-001].
 
     """
-    many = getattr(function, "many", None)
+    many = _method(function, "many")
     if many is None:
         return [kept(function(point)) for point in points]
     asked = list(points)
@@ -123,7 +138,7 @@ def outcomes_at(
         [EQ-BATCH-001].
 
     """
-    together = getattr(function, "outcomes", None)
+    together = _method(function, "outcomes")
     if together is not None:
         asked = list(points)
         return _as_many(together(asked), asked)

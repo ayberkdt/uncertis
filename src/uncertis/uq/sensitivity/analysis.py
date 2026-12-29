@@ -13,7 +13,7 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core.many_points import values_at, values_of_groups
+from uncertis.core.many_points import takes_many, values_at, values_of_groups
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
@@ -951,7 +951,7 @@ def _evaluate_rows(
     result: list[float] = []
     append = result.append
     isfinite = math.isfinite
-    together = getattr(model, "many", None) is not None
+    together = takes_many(model)
     values = values_at(model, rows) if together else map(model, rows)
     for value in values:
         if type(value) is float and isfinite(value):

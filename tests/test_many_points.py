@@ -111,6 +111,31 @@ class Helpers(unittest.TestCase):
         self.assertTrue(takes_many(both))
         self.assertFalse(takes_many(both.function))
 
+    def test_attributes_that_are_no_methods(self) -> None:
+        """An object of the user may keep a list of outcomes, or a number of many."""
+
+        class Experiment:
+            """A function that writes down what it returns."""
+
+            many = 3
+
+            def __init__(self) -> None:
+                """Start without outcomes."""
+                self.outcomes: list[Any] = []
+
+            def __call__(self, x: Point) -> tuple[float, ...]:
+                """Return two numbers."""
+                self.outcomes.append(x)
+                return x[0] * x[1], x[0]
+
+        experiment, points = Experiment(), [(1.0, 2.0), (3.0, 4.0)]
+        self.assertFalse(takes_many(experiment))
+        for ask in (values_at, outcomes_at):
+            self.assertEqual(ask(experiment, points), [(2.0, 1.0), (12.0, 3.0)])
+        self.assertEqual(experiment.outcomes, points * 2)
+        rows, used = central_jacobian(experiment, (1.0, 2.0))
+        self.assertEqual((len(rows), used, len(experiment.outcomes)), (2, 4, 8))
+
     def test_the_number_of_values_is_checked(self) -> None:
         """Neither too few nor too many values pass."""
         for wrong in ([1.0], [1.0, 2.0, 3.0]):

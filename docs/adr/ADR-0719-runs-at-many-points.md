@@ -30,8 +30,8 @@ Section 9 of the [scope](../research/computing-core/README.md) sets the targets,
    `standard_space_function`) are objects of the class `ModelFunction` with a method `many(points)`, and limit states
    have `physical_many` and `standard_many`.
 3. **Functions of a user stay as they are.** `uncertis.core.many_points` asks a function for many values if it has a
-   method `many`, and calls it once for each point otherwise. An ordinary function is called in the order of
-   before, and not again after an error.
+   method `many`, and calls it once for each point otherwise. An attribute of that name that is no method does not
+   count. An ordinary function is called in the order of before, and not again after an error.
 4. **Derivatives by differences know their places.** Gradients, Jacobians and Hessians ask for all places that they
    are certain to need. Where a step has to be searched, the search goes on with single calls.
 5. **Searches take their steps together.** Brent's method is written as a generator, `brent_search`. The
