@@ -70,6 +70,8 @@ the mathematics re-derived.
   `converged=False`. `BallProbability.method` is `"contour-integral"` where it was `"isotropic-poisson"` (ADR-0726).
 - Skewness, excess kurtosis and entropy of 24 laws have closed forms. They take microseconds; for wide laws of counts it was
   seconds before, or a minute. `stats.information.differential_entropy` accepts 20 laws instead of nine (ADR-0725).
+- With the kernels, Fourier transforms of lengths with factors of three, five or seven are 2 to 11 times as fast: 1,000 numbers take 24
+  instead of 109 microseconds (ADR-0706).
 - `least_squares` with recorded residuals is two to three times as fast, with the same bits. `central_jacobian` asks a function that takes many
   points for all of them at once. `RecordedFunction.outcomes` returns values and errors at many points, and a recorded function calls `exp` and
   the like again only where the argument has changed (ADR-0727).

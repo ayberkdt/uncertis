@@ -36,7 +36,10 @@ from uncertis.numerics.transforms._kernels import (
 needs_the_loop = unittest.skipIf(
     compiled_module("transform") is None, "the loop is not used with this Python"
 )
-LENGTHS = (*range(1, 41), 49, 60, 64, 77, 97, 100, 121, 128, 131, 210, 243, 256, 262)
+LENGTHS = (
+    *range(1, 41),
+    *(49, 60, 64, 77, 97, 100, 121, 125, 128, 131, 135, 210, 225, 243, 256, 262, 343),
+)
 
 
 def number(stream: random.Random) -> float:

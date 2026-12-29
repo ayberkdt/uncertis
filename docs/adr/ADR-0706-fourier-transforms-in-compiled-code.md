@@ -60,6 +60,11 @@ Microseconds on the machine of ADR-0701, Python 3.13. The last column is the opt
 | 1,024 real numbers | 644 | 14.8 | 44 | 103 |
 | Convolution of 2,000 and 150 numbers | 7,061 | 407 | 17 | 568 |
 
+- Later the loop for odd factors was written in another way for Python 3.14, and with that it became
+  slower for all versions: 1,000 numbers took 109 microseconds. The comparisons did not show
+  it, because they began after that change. Since 2026-12-29 the compiler gets the factors three
+  and five as constants: 1,000 numbers take 24 microseconds, 243 take 9 instead of 76, and 3,125 take
+  111 instead of 773.
 - The loop is faster than the backend `numpy` here because the numbers do not have to become
   an array and a list again. For arrays that exist already, NumPy itself is the better choice.
 - Without kernels a convolution of this size takes 5,054 instead of 7,061.

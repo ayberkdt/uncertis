@@ -100,10 +100,11 @@ static inline void butterfly_four(Complex *x, Py_ssize_t span, Complex b, Comple
     x[3 * span] = minus(even_diff, odd_diff);
 }
 
-/* The butterfly of an odd radix in its symmetric form. */
-static void butterfly_odd(Complex *x, const Stage *stage, const Complex *t, Complex *room)
+/* The butterfly of an odd radix in its symmetric form. ``room`` has radix - 1 places. */
+static ALWAYS_INLINE void butterfly_odd(Complex *x, Py_ssize_t span, const Py_ssize_t radix,
+                                        const Complex *roots, const Complex *t, Complex *room)
 {
-    const Py_ssize_t radix = stage->radix, span = stage->span, half = radix / 2;
+    const Py_ssize_t half = radix / 2;
     Complex *sum = room, *diff = room + half;
     for (Py_ssize_t j = 1; j <= half; j++) {
         sum[j - 1] = plus(t[j], t[radix - j]);
@@ -114,18 +115,35 @@ static void butterfly_odd(Complex *x, const Stage *stage, const Complex *t, Comp
         next_term(&all, sum[j]);
     x[0] = plus(t[0], end_of(&all));
     for (Py_ssize_t q = 1; q <= half; q++) {
-        Complex root = stage->root[q];
+        Complex root = roots[q];
         Sum cosines = first_term(scaled(root.re, sum[0]));
         Sum sines = first_term(times((Complex){0.0, root.im}, diff[0]));
         for (Py_ssize_t j = 1, at = q; j < half; j++) {
             at = at + q < radix ? at + q : at + q - radix;
-            root = stage->root[at];
+            root = roots[at];
             next_term(&cosines, scaled(root.re, sum[j]));
             next_term(&sines, times((Complex){0.0, root.im}, diff[j]));
         }
         const Complex even = plus(t[0], end_of(&cosines)), odd = end_of(&sines);
         x[q * span] = plus(even, odd);
         x[(radix - q) * span] = minus(even, odd);
+    }
+}
+
+/* The butterflies of an odd radix in one block. With a radix that the compiler knows, the
+ * loops over its parts disappear. */
+static ALWAYS_INLINE void odd_block(const Stage *stage, Complex *x, const Py_ssize_t radix,
+                                    Py_ssize_t first, Complex *restrict t, Complex *restrict room)
+{
+    const Py_ssize_t span = stage->span;
+    const Complex *u = stage->twiddle;
+    for (Py_ssize_t k = 0; k < span; k++) {
+        t[0] = x[k];
+        for (Py_ssize_t r = 1; r < radix; r++) {
+            const Complex value = x[r * span + k];
+            t[r] = k < first ? value : times(u[(r - 1) * span + k], value);
+        }
+        butterfly_odd(x + k, span, radix, stage->root, t, room);
     }
 }
 
@@ -152,15 +170,14 @@ static void run_stage(const Stage *stage, Complex *x, Py_ssize_t n, Complex *roo
                 butterfly_four(at + k, span, times(u[k], at[span + k]),
                                times(u[span + k], at[2 * span + k]),
                                times(u[2 * span + k], at[3 * span + k]));
+        } else if (radix == 3 || radix == 5) {
+            Complex t[5], few[4];
+            if (radix == 3)
+                odd_block(stage, at, 3, first, t, few);
+            else
+                odd_block(stage, at, 5, first, t, few);
         } else
-            for (Py_ssize_t k = 0; k < span; k++) {
-                room[0] = at[k];
-                for (Py_ssize_t r = 1; r < radix; r++) {
-                    const Complex value = at[r * span + k];
-                    room[r] = k < first ? value : times(u[(r - 1) * span + k], value);
-                }
-                butterfly_odd(at + k, stage, room, room + radix);
-            }
+            odd_block(stage, at, radix, first, room, room + radix);
     }
 }
 
