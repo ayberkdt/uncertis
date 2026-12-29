@@ -325,6 +325,17 @@ source still accounts for every run of the shared simulator.
   order), calls a model's `evaluate_batch(list_of_mappings)` hook when it
   has one, and reuses runs from an `EvaluationCache`. `UQStudy(...,
   executor=..., cache=True)` installs both for every stage.
+- **Parallel runs in every method.** Inside of
+  `with model.evaluation_context(executor=pool, batch=8):` sensitivity
+  indices, reliability methods, mixed propagation and derivatives by
+  differences run all points together that they know in advance, eight in
+  each job (ADR-0719). Results and counts are those of single runs. Give
+  `batch` for cheap models only: a job should take longer than its trip to
+  another process. Steps that depend on earlier outputs stay one after the
+  other, but the chains of one level of subset simulation and the rays of
+  directional simulation run side by side. `model.evaluate_all(points)`
+  does the same for a method of your own, and `model.scalar_function(name)`
+  returns a function with a method `many(points)`.
 - **Accuracy.** `propagate(..., replicates=r)` gives Student-t intervals over
   `r` independent randomizations [EQ-PROP-RQMC-CI-001], the honest error bar
   for LHS and QMC; `quantile_interval` is the distribution-free

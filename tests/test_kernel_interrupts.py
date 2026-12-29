@@ -37,7 +37,7 @@ LONG = frozenset(
         *("inverse_spd", "lu_diagonal", "lu_solve", "lu_solve_many", "matmul"),
         *("reflected_columns", "rotated_columns", "sandwich", "solve_lower_many"),
         *("solve_upper_many", "sparse_cholesky", "sparse_ldl", "symmetric_eigen"),
-        *("law_draws", "sparse_minimum_degree"),
+        *("law_draws", "physical_points", "sparse_minimum_degree"),
     }
 )
 
@@ -78,10 +78,18 @@ def symmetric(size: int) -> tuple[tuple[float, ...], ...]:
     )
 
 
+def is_answered(name: str, arguments: tuple[Any, ...]) -> bool:
+    """Return whether a kernel has a result; it passes on what a law raises."""
+    try:
+        return MODULE.attempt(name, *arguments) is not NotImplemented
+    except ArithmeticError:
+        return False
+
+
 def answered(name: str) -> list[tuple[Any, ...]]:
     """Return arguments that the kernel answers."""
     calls = (made(ARGUMENTS[name], seed) for seed in range(60))
-    return [a for a in calls if MODULE.attempt(name, *a) is not NotImplemented]
+    return [arguments for arguments in calls if is_answered(name, arguments)]
 
 
 @needs_kernels

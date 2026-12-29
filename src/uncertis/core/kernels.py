@@ -98,7 +98,9 @@ _WITH_COMPLEX: Final = frozenset(
     {"eliminated", "eliminated_solution", "stage_round", "transform"}
 )
 #: Kernels that form powers as ``x ** 3`` does.
-_WITH_POWERS: Final = frozenset({"biased_sums", "flow", "law_draws", "pow"})
+_WITH_POWERS: Final = frozenset(
+    {"biased_sums", "flow", "law_draws", "physical_points", "pow"}
+)
 #: Kernels that form squares as ``x ** 2`` does.
 _WITH_SQUARES: Final = frozenset(
     {
@@ -117,6 +119,8 @@ _WITH_PRODUCTS: Final = frozenset(
 )
 #: Kernels that draw random numbers as ``random.Random`` does.
 _WITH_DRAWS: Final = frozenset({"law_draws"})
+#: Kernels that form quantiles of the normal law as ``statistics.NormalDist`` does.
+_WITH_NORMAL_QUANTILES: Final = frozenset({"physical_points"})
 _OF_TAILS: Final = {"erf", "erfc", "exp", "expm1", "log", "log1p", "sinh"}
 #: Kernels that call a function of the mathematical library themselves.
 _WITH_FUNCTIONS: Final = {
@@ -130,6 +134,7 @@ _WITH_FUNCTIONS: Final = {
     "law_draws": _OF_TAILS | {"cos", "sin", "tan"},
     "law_inverse": _OF_TAILS,
     "normal_tail": {"erfc", "exp"},
+    "physical_points": _OF_TAILS | {"tan"},
     "regularized_beta": {"exp"},
     "regularized_gamma_p": {"erfc", "exp"},
     "regularized_gamma_q": {"erfc", "exp", "expm1", "log"},
@@ -154,7 +159,7 @@ class _Layer:
 
     """
 
-    __slots__ = ("different", "draws", "excluded", "mode", "module", "reason")
+    __slots__ = ("compared", "different", "excluded", "mode", "module", "reason")
 
     @_equation("EQ-LINALG-EXACT-001")
     def __init__(self) -> None:
@@ -172,9 +177,9 @@ class _Layer:
         #: Kernels that are not used, and functions that the programs do not use.
         self.excluded: frozenset[str] = frozenset()
         self.different: frozenset[str] = frozenset()
-        #: Whether random numbers were compared. This needs the module ``random``, which
-        #: many programs never load, so it waits for the first kernel that draws.
-        self.draws = False
+        #: Groups of kernels that were compared with ``random`` or ``statistics``. Many
+        #: programs never load these modules, so this waits for the first kernel.
+        self.compared: set[str] = set()
         self.mode = os.environ.get(VARIABLE, "on")
         if self.mode not in _MODES:
             raise ValueError(
@@ -218,18 +223,27 @@ class _Layer:
             self.excluded |= {"atan2"}
         self.module = module
 
-    @_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
-    def compare_draws(self) -> None:
-        """Compare random numbers once, and leave out the kernels if they differ.
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def compare(self, name: str) -> None:
+        """Compare random numbers or normal quantiles if a kernel forms them.
+
+        Each comparison takes place once. If it finds a difference, all kernels of the
+        group are left out.
 
         References:
-            [REF-MATSUMOTO-NISHIMURA-1998]. No mathematical equation is evaluated.
+            [REF-UNCERTIS-API]. No mathematical equation is evaluated.
 
         """
-        if not self.draws and self.module is not None:
-            self.draws = True
-            if not _same_draws(self.module):
-                self.excluded |= _WITH_DRAWS
+        if self.module is None:
+            return
+        for group, names, same in (
+            ("draws", _WITH_DRAWS, _same_draws),
+            ("quantiles", _WITH_NORMAL_QUANTILES, _same_normal_quantiles),
+        ):
+            if name in names and group not in self.compared:
+                self.compared.add(group)
+                if not same(self.module):
+                    self.excluded |= names
 
 
 @_source("REF-UNCERTIS-API", where=None, relation="background")
@@ -465,6 +479,30 @@ def _same_draws(module: Any) -> bool:
     return True
 
 
+@_source("REF-PYTHON-STATISTICS", where=None, relation="background")
+def _same_normal_quantiles(module: Any) -> bool:
+    """Return whether quantiles agree with those of ``statistics.NormalDist``.
+
+    Python for ARM processors fuses the products and sums in them. The module can do
+    both.
+
+    References:
+        [REF-PYTHON-STATISTICS]. No mathematical equation is evaluated.
+
+    """
+    from statistics import NormalDist
+
+    law = NormalDist(0.3, 1.7)
+    targets = [2.0**-k for k in range(1, 60, 3)]
+    targets += [k / 41 for k in range(1, 41)] + [1.0 - p for p in targets[1:18]]
+    expected = [law.inv_cdf(p) for p in targets]
+    for fused in (False, True):
+        module.fuse_quantiles(fused)
+        if [module.normal_quantile(p, 0.3, 1.7) for p in targets] == expected:
+            return True
+    return False
+
+
 _layer: Final = _Layer()
 
 
@@ -491,8 +529,7 @@ def compiled(name: str) -> Callable[[F], F]:
             [REF-UNCERTIS-API]. No mathematical equation is evaluated.
 
         """
-        if name in _WITH_DRAWS:
-            _layer.compare_draws()
+        _layer.compare(name)
         if _layer.module is None or name in _layer.excluded:
             return function
         wrapped = _layer.module.wrap(name, function)

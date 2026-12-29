@@ -32,9 +32,11 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _require_count
 from uncertis.core._checks import positive_real as _require_positive
+from uncertis.core.many_points import Composition
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.engineering.reliability.model_based import (
     FORMResult,
+    LimitStateFunction,
     ModelLimitState,
     _form_result,
     _hlrf_iterate,
@@ -243,7 +245,8 @@ def find_design_points(
             raise ValueError("start points must be non-empty with the input length")
     before = state.model.evaluations
     origin: Vector = tuple(0.0 for _ in range(dimension))
-    origin_value = state.standard(origin)
+    function = LimitStateFunction(state)
+    origin_value = function(origin)
     if not origin_value > 0.0:
         raise ValueError("multiple design points need a safe origin, G(0) > 0")
     if first is None:
@@ -275,14 +278,16 @@ def find_design_points(
     searches = 0
     message = f"found max_points = {limit} design points"
 
-    def bulged(u: Vector) -> float:
-        """Evaluate ``G(u) + B(u)`` (one model call).
+    def raised(u: Vector, value: float) -> float:
+        """Return ``G(u) + B(u)`` from ``G(u)``.
 
         References:
             [EQ-REL-MDP-001], [REF-DERKIUREGHIAN-DAKESSIAN-1998].
 
         """
-        return state.standard(u) + bulge_value(u, centers, radii, heights)
+        return value + bulge_value(u, centers, radii, heights)
+
+    bulged = Composition(function, joined=raised)
 
     def gradient_function(
         function: Callable[[Vector], float],
@@ -344,9 +349,9 @@ def find_design_points(
                     continue
                 refine_before = state.model.evaluations
                 refined = _hlrf_iterate(
-                    state.standard,
+                    function,
                     found[0],
-                    gradient_function(state.standard),
+                    gradient_function(function),
                     True,
                     iterations_limit,
                     tol,
@@ -762,8 +767,8 @@ def mixture_importance_sampling(
         cumulative.append(running)
     generator = resolve_stream(seed).child("mixture-is").generator()
     before = state.model.evaluations
-    contributions: list[float] = []
-    failure_weights: list[float] = []
+    points: list[Vector] = []
+    weights: list[float] = []
     for _ in range(count):
         pick = generator.random() * running
         component = next(
@@ -778,12 +783,16 @@ def mixture_importance_sampling(
         ]
         peak = max(exponents)
         log_h_ratio = peak + math.log(math.fsum(math.exp(e - peak) for e in exponents))
-        weight = math.exp(-log_h_ratio)
-        if state.standard(u) <= 0.0:
-            contributions.append(weight)
-            failure_weights.append(weight)
-        else:
-            contributions.append(0.0)
+        points.append(u)
+        weights.append(math.exp(-log_h_ratio))
+    values = state.standard_many(points)
+    contributions = [
+        weight if value <= 0.0 else 0.0
+        for weight, value in zip(weights, values, strict=True)
+    ]
+    failure_weights = [
+        weight for weight, value in zip(weights, values, strict=True) if value <= 0.0
+    ]
     mean = math.fsum(contributions) / count
     variance = math.fsum((c - mean) ** 2 for c in contributions) / (count - 1)
     error = math.sqrt(variance / count)

@@ -309,7 +309,9 @@ def moving_particles(
     points: list[Vector] = [
         tuple(generator.gauss(0.0, 1.0) for _ in range(dimension)) for _ in range(count)
     ]
-    values = [evaluate(u) for u in points]
+    values = list(state.standard_many(points))
+    if not all(map(math.isfinite, values)):
+        raise ValueError("limit state returned a non-finite value")
     levels: list[float] = []
     accepted = 0
     proposed = 0

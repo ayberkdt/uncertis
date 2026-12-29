@@ -32,6 +32,8 @@ double normal_quantile(double p, double mu, double sigma);
 Twofold standardized(double x, double mu, double sigma);
 double normal_upper(Twofold z);
 
+/* A law from the number of its family and a tuple of floats; 0 if it is none */
+int load_law(PyObject *family, PyObject *parameters, Law *law);
 /* 0 if there is no such family */
 int make_law(Law *law, int family, const double *parameters);
 /* P(X <= x), or P(X > x). 0 where Python has to look, as in all functions below */

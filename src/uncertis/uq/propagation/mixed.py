@@ -27,7 +27,7 @@ from __future__ import annotations
 import bisect
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from types import MappingProxyType
 
 from uncertis._scimeta import equation as _equation
@@ -568,10 +568,10 @@ def nested_propagation(
 
         """
         index = len(outputs)
-        conditional = replace(
-            model, inputs=aleatory_law, fixed={**dict(model.fixed), **values}
+        conditional = model._changed(
+            inputs=aleatory_law, fixed={**dict(model.fixed), **values}
         )
-        result = tuple(conditional.evaluate(x)[quantity] for x in inner_inputs(index))
+        result = conditional.scalar_function(quantity).many(inner_inputs(index))
         outputs.append(result)
         statistics = _statistics_of(result, levels_t, levels_p)
         table.append(statistics)

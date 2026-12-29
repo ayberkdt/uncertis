@@ -58,6 +58,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import Any
 
@@ -65,6 +66,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least as _positive_int
+from uncertis.core.many_points import Composition, values_at
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.uq.modeling import ProbabilisticModel
@@ -387,7 +389,7 @@ UnitFunction = Callable[[tuple[float, ...]], float]
     where="docs/references.md#ref-uncertis-validation",
     relation="background",
 )
-def _checked(function: UnitFunction) -> UnitFunction:
+def _checked(function: UnitFunction) -> Composition:
     """Wrap a unit-cube function so that a non-finite output is rejected.
 
     References:
@@ -395,18 +397,8 @@ def _checked(function: UnitFunction) -> UnitFunction:
         evaluated.
 
     """
-
-    def wrapped(point: tuple[float, ...]) -> float:
-        """Evaluate and validate one output.
-
-        References:
-            Project validation policy [REF-UNCERTIS-VALIDATION]. No equation
-            is evaluated.
-
-        """
-        return require_finite_real(function(point), name="the model output")
-
-    return wrapped
+    check = partial(require_finite_real, name="the model output")
+    return Composition(function, after=check)
 
 
 @_equation("EQ-SENS-FAST-001")
@@ -451,14 +443,15 @@ def _extended_fast(
             generator = root.child("curve", r, i).generator()
             phases = [2.0 * math.pi * generator.random() for _ in range(dimension)]
             freqs = list(others[:i]) + [omega] + list(others[i:])
-            values = [
-                function(
+            values = values_at(
+                function,
+                [
                     tuple(
                         _triangle(w * s + p) for w, p in zip(freqs, phases, strict=True)
                     )
-                )
-                for s in grid
-            ]
+                    for s in grid
+                ],
+            )
             centre = math.fsum(values) / samples
             centred = [v - centre for v in values]
             variance = math.fsum(v * v for v in centred) / samples
@@ -573,18 +566,17 @@ def _through_quantiles(
 
     """
 
-    def composed(point: tuple[float, ...]) -> float:
-        """Evaluate the function at the quantiles of a unit-cube point.
+    def quantiles(point: tuple[float, ...]) -> tuple[float, ...]:
+        """Return the quantiles that belong to a point of the unit cube.
 
         References:
             [EQ-SAMP-INV-001], [REF-DEVROYE-1986, Section II.2].
 
         """
-        return function(
-            tuple(float(law.quantile(u)) for law, u in zip(laws, point, strict=True))
-        )
+        pairs = zip(laws, point, strict=True)
+        return tuple([float(law.quantile(u)) for law, u in pairs])
 
-    return composed
+    return Composition(function, before=quantiles)
 
 
 @_equation("EQ-SENS-FAST-001")
@@ -780,10 +772,8 @@ def _rbd(
     base = [_triangle(2.0 * math.pi * (j - half) / samples) for j in range(samples)]
     generator = root.generator()
     orders = [generator.sample(range(samples), samples) for _ in range(dimension)]
-    values = [
-        function(tuple(base[orders[i][k]] for i in range(dimension)))
-        for k in range(samples)
-    ]
+    rows = [tuple([base[order[k]] for order in orders]) for k in range(samples)]
+    values = values_at(function, rows)
     centre = math.fsum(values) / samples
     centred = [v - centre for v in values]
     variance = math.fsum(v * v for v in centred) / samples

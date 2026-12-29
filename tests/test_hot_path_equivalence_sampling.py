@@ -38,10 +38,10 @@ from typing import Any
 from uncertis.core.validation import require_probability
 from uncertis.engineering.reliability import (
     ModelLimitState,
+    _levels,
     model_monte_carlo,
     subset_simulation,
 )
-from uncertis.engineering.reliability import simulation as simulation_module
 from uncertis.numerics.linalg import as_vector, cholesky, matvec
 from uncertis.stats.distributions import LogNormal, Normal, Poisson, Uniform
 from uncertis.stats.inference.mcmc.core import random_walk_metropolis
@@ -727,43 +727,39 @@ class ChainTests(unittest.TestCase):
             for spread in (0.3, 1.0, 2.5):
                 a = random.Random(seed)
                 b = random.Random(seed)
-                pa: list[Any] = []
-                va: list[float] = []
                 pb: list[Any] = []
                 vb: list[float] = []
-                ra = simulation_module._modified_metropolis_chain(
-                    evaluate, a, starts[0], evaluate(starts[0]), 1.0, 60, spread, pa, va
+                found = _levels.metropolis_level(
+                    evaluate, a, [(starts[0], evaluate(starts[0]))], 1.0, 60, spread
                 )
                 rb = _ref_modified_metropolis_chain(
                     evaluate, b, starts[0], evaluate(starts[0]), 1.0, 60, spread, pb, vb
                 )
-                self.assertEqual(ra, rb)
-                self.assertEqual(_hex(pa), _hex(pb))
-                self.assertEqual(_hex(va), _hex(vb))
+                self.assertEqual(found.accepted, rb)
+                self.assertEqual(_hex(found.points), _hex(pb))
+                self.assertEqual(_hex(found.values), _hex(vb))
                 self.assertEqual(a.getstate(), b.getstate())
 
     def test_conditional_chain(self) -> None:
         """Check conditional chain against the original."""
         evaluate = lambda p: 3.0 - sum(p)  # noqa: E731
         rho = [0.8, 0.8, 0.8]
-        sigma = [math.sqrt(1.0 - 0.64)] * 3
+        sigma = [math.sqrt(1.0 - 0.8 * 0.8)] * 3
         for seed in range(4):
             a = random.Random(seed)
             b = random.Random(seed)
-            pa: list[Any] = []
-            va: list[float] = []
             pb: list[Any] = []
             vb: list[float] = []
             start = (0.5, 0.2, -0.1)
-            ra = simulation_module._conditional_chain(
-                evaluate, a, start, evaluate(start), 1.0, 50, rho, sigma, pa, va
+            found = _levels.conditional_level(
+                evaluate, a, [(start, evaluate(start))], 1.0, [50], 0.8
             )
             rb = _ref_conditional_chain(
                 evaluate, b, start, evaluate(start), 1.0, 50, rho, sigma, pb, vb
             )
-            self.assertEqual(ra, rb)
-            self.assertEqual(_hex(pa), _hex(pb))
-            self.assertEqual(_hex(va), _hex(vb))
+            self.assertEqual(found.accepted, rb)
+            self.assertEqual(_hex(found.points), _hex(pb))
+            self.assertEqual(_hex(found.values), _hex(vb))
             self.assertEqual(a.getstate(), b.getstate())
 
     def test_random_walk_metropolis(self) -> None:

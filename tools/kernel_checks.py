@@ -144,6 +144,7 @@ FLOWS = ("test_kernel_flow",)
 RECORDS = ("test_recorded_functions",)
 LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
+RUNS = ("test_model_runs",)
 THREADS = ("test_kernel_threads",)
 #: Everything that uses several threads
 WITH_THREADS = (
@@ -155,11 +156,11 @@ WITH_THREADS = (
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *THREADS),
+    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
-    *(*LOOPS, *LAWS),
+    *(*LOOPS, *LAWS, *RUNS),
 )
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
@@ -894,6 +895,70 @@ ERRORS: tuple[PlantedError, ...] = (
         "if (fabs(v) < 0.2) {",
         ORDINARY,
         "the deviance changes to its other formula too early",
+    ),
+    PlantedError(
+        "inputs_without_their_correlation",
+        "samples.c",
+        "        latent = room;",
+        "        latent = unit ? x : room;",
+        ORDINARY,
+        "points of the unit cube become independent inputs",
+    ),
+    PlantedError(
+        "inputs_from_the_wrong_tail",
+        "samples.c",
+        "if (z > 0.0 && input->survival",
+        "if (z > 2.0 && input->survival",
+        ORDINARY,
+        "a point above the median is found from the tail with fewer digits",
+    ),
+    PlantedError(
+        "errors_of_a_law_that_nobody_sees",
+        "samples.c",
+        "    if (found == NULL)\n        return 0;\n    *value",
+        "    if (found == NULL)\n        return PyErr_Clear(), 1;\n    *value",
+        ORDINARY,
+        "an error of a law becomes an input",
+    ),
+    PlantedError(
+        "vectors_of_another_length",
+        "samples.c",
+        "PyTuple_GET_SIZE(point) != size)\n            Py_RETURN_FALSE;",
+        "PyTuple_GET_SIZE(point) < size)\n            Py_RETURN_FALSE;",
+        ORDINARY,
+        "a point with too many coordinates counts as a vector",
+    ),
+    PlantedError(
+        "outputs_that_are_no_numbers",
+        "samples.c",
+        "!isfinite(PyFloat_AS_DOUBLE(value)))\n                return 0;",
+        "0.0 * PyFloat_AS_DOUBLE(value) == 1.0)\n                return 0;",
+        RUNS,
+        "a missing number goes into the results",
+    ),
+    PlantedError(
+        "outputs_of_half_a_run",
+        "samples.c",
+        "for (int entering = 0; entering < 2; entering++)",
+        "for (int entering = 1; entering < 2; entering++)",
+        RUNS,
+        "a run with one good output is entered twice",
+    ),
+    PlantedError(
+        "runs_that_share_their_inputs",
+        "samples.c",
+        "PyObject *parameters = PyDict_Copy(pattern);",
+        "PyObject *parameters = Py_NewRef(pattern);",
+        RUNS,
+        "a model that keeps what it got finds other numbers there later",
+    ),
+    PlantedError(
+        "programs_that_cannot_be_stopped",
+        "samples.c",
+        "if (!PyErr_ExceptionMatches(PyExc_Exception))\n                break;",
+        "",
+        RUNS,
+        "the end of the program counts as a failed run",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.

@@ -13,7 +13,7 @@ object, so the joint law is never redefined per method.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Literal
@@ -38,6 +38,7 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize import brent_root, central_gradient, central_hessian
 from uncertis.uq.modeling import (
+    ModelFunction,
     ProbabilisticModel,
     standard_normal_cdf,
     standard_normal_quantile,
@@ -271,6 +272,52 @@ class ModelLimitState:
         return self.physical(self.model.inputs.from_standard_normal(u))
 
     @_equation("EQ-REL-LIMIT-001")
+    @_equation("EQ-REL-MLS-001")
+    @_source("REF-MELCHERS-BECK-2018", where="Chapter 3", relation="background")
+    def physical_many(self, points: Iterable[Sequence[float]]) -> tuple[float, ...]:
+        """Evaluate ``g`` at many physical input vectors.
+
+        Args:
+            points: Physical input vectors in model order.
+
+        Returns:
+            What :meth:`physical` returns for each of them. The model runs at all
+            points together, as :meth:`ProbabilisticModel.evaluate_all` does it.
+
+        Equation:
+            [EQ-REL-MLS-001], [EQ-REL-LIMIT-001].
+
+        References:
+            [REF-MELCHERS-BECK-2018, Chapter 3].
+
+        """
+        return LimitStateFunction(self, "physical").many(points)
+
+    @_equation("EQ-MOD-NATAF-001")
+    @_equation("EQ-REL-MLS-001")
+    @_source("REF-LIU-DERKIUREGHIAN-1986", where="Eq. (10)", relation="background")
+    @_source("REF-MELCHERS-BECK-2018", where="Chapter 5", relation="background")
+    def standard_many(self, points: Iterable[Sequence[float]]) -> tuple[float, ...]:
+        """Evaluate ``G`` at many points of the standard-normal space.
+
+        Args:
+            points: Vectors of independent standard-normal coordinates.
+
+        Returns:
+            What :meth:`standard` returns for each of them. The model runs at all
+            points together, as :meth:`ProbabilisticModel.evaluate_all` does it.
+
+        Equation:
+            [EQ-REL-MLS-001], [EQ-MOD-NATAF-001].
+
+        References:
+            [REF-LIU-DERKIUREGHIAN-1986, Eq. (10)],
+            [REF-MELCHERS-BECK-2018, Chapter 5].
+
+        """
+        return LimitStateFunction(self, "standard").many(points)
+
+    @_equation("EQ-REL-LIMIT-001")
     @_source("REF-MELCHERS-BECK-2018", where="Chapter 3", relation="background")
     def failed(self, x: Sequence[float]) -> bool:
         """Return whether a physical input lies in the closed failure domain.
@@ -305,6 +352,77 @@ class ModelLimitState:
 
         """
         return replace(self, threshold=threshold)
+
+
+class LimitStateFunction:
+    """A limit state as a function of a point, which also takes many points.
+
+    An algorithm that gets it in place of the method
+    :meth:`ModelLimitState.standard` can hand over all points that it knows together.
+
+    Attributes:
+        state: The limit state.
+        space: ``"physical"`` or ``"standard"``.
+
+    References:
+        [EQ-REL-MLS-001], [REF-MELCHERS-BECK-2018, Chapter 3].
+
+    """
+
+    __slots__ = ("_outputs", "space", "state")
+
+    @_equation("EQ-REL-MLS-001")
+    def __init__(
+        self,
+        state: ModelLimitState,
+        space: Literal["physical", "standard"] = "standard",
+    ) -> None:
+        """Bind a limit state and a space.
+
+        References:
+            [EQ-REL-MLS-001].
+
+        """
+        self.state = state
+        self.space = space
+        self._outputs = ModelFunction(state.model, state.quantity, space)
+
+    @_equation("EQ-REL-MLS-001")
+    def __call__(self, point: Sequence[float]) -> float:
+        """Return the limit state at one point.
+
+        References:
+            [EQ-REL-MLS-001].
+
+        """
+        state = self.state
+        return (state.standard if self.space == "standard" else state.physical)(point)
+
+    @_equation("EQ-REL-MLS-001")
+    def many(self, points: Iterable[Sequence[float]]) -> tuple[float, ...]:
+        """Return the limit state at many points; see :meth:`ModelFunction.many`.
+
+        References:
+            [EQ-REL-MLS-001].
+
+        """
+        outputs, threshold = self._outputs.many(points), self.state.threshold
+        if self.state.failure == "above":
+            return tuple([threshold - value for value in outputs])
+        return tuple([value - threshold for value in outputs])
+
+    @_equation("EQ-REL-MLS-001")
+    def outcomes(self, points: Iterable[Sequence[float]]) -> list[float | Exception]:
+        """Return the limit state or the error at many points.
+
+        References:
+            [EQ-REL-MLS-001].
+
+        """
+        return [
+            value if isinstance(value, Exception) else self.state.margin(value)
+            for value in self._outputs.outcomes(points)
+        ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -421,10 +539,8 @@ def _gradient_at(
 
     """
     if gradient is None:
-        values, _ = central_gradient(
-            limit_state.standard, point, relative_step=relative_step
-        )
-        return values
+        function = LimitStateFunction(limit_state)
+        return central_gradient(function, point, relative_step=relative_step)[0]
     values = as_vector(gradient(point), name="gradient")
     if len(values) != len(point):
         raise ValueError("gradient length must equal the input dimension")
@@ -618,10 +734,8 @@ class _LimitStateGradient:
             else:
                 self.calls += 1
                 return values
-        values, _ = central_gradient(
-            self.state.standard, point, relative_step=self.relative_step
-        )
-        return values
+        function = LimitStateFunction(self.state)
+        return central_gradient(function, point, relative_step=self.relative_step)[0]
 
 
 @_equation("EQ-REL-FORM-002")
@@ -943,11 +1057,11 @@ def _distance_minimum_refuted(
     beta = dot(alpha, u)
     step = _CURVATURE_STEP * max(1.0, norm(u))
     for direction in _rotation_with_last_row(alpha)[:-1]:
-        plus = state.standard(
-            tuple(a + step * t for a, t in zip(u, direction, strict=True))
-        )
-        minus = state.standard(
-            tuple(a - step * t for a, t in zip(u, direction, strict=True))
+        plus, minus = state.standard_many(
+            [
+                tuple([a + move * t for a, t in zip(u, direction, strict=True)])
+                for move in (step, -step)
+            ]
         )
         kappa = (plus - 2.0 * value + minus) / (step * step) / grad_norm
         if 1.0 + beta * kappa <= 0.0:
@@ -1281,7 +1395,7 @@ def sorm(
         raise ValueError("SORM requires a converged FORM design point")
     before = state.model.evaluations
     hessian, _ = central_hessian(
-        state.standard, form_result.design_point_u, relative_step=step_size
+        LimitStateFunction(state), form_result.design_point_u, relative_step=step_size
     )
     hessian_evaluations = state.model.evaluations - before
     curvatures = principal_curvatures(form_result.gradient_u, hessian)

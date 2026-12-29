@@ -16,7 +16,7 @@ designs are not, so their intervals come from independent randomizations
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -347,30 +347,28 @@ def _pick_freeze_outputs(
     a_rows = tuple(point[:dimension] for point in unit.points)
     b_rows = tuple(point[dimension:] for point in unit.points)
 
-    def outputs(row: Sequence[float]) -> Mapping[str, float]:
-        """Evaluate every QoI at one unit-hypercube row.
+    def outputs(rows: Iterable[Sequence[float]]) -> Mapping[str, tuple[float, ...]]:
+        """Evaluate every QoI at the rows of one matrix, all of them together.
 
         References:
             [EQ-SAMP-INV-001], [REF-SALTELLI-2010].
 
         """
-        return model.evaluate(model.inputs.from_unit(row))
+        return model.evaluate_all(model.inputs.from_unit_many(rows))
 
-    out_a = [outputs(row) for row in a_rows]
-    out_b = [outputs(row) for row in b_rows]
+    out_a, out_b = outputs(a_rows), outputs(b_rows)
     out_ab = [
-        [
-            outputs(a_row[:i] + (b_row[i],) + a_row[i + 1 :])
-            for a_row, b_row in zip(a_rows, b_rows, strict=True)
-        ]
+        outputs(
+            [
+                a_row[:i] + (b_row[i],) + a_row[i + 1 :]
+                for a_row, b_row in zip(a_rows, b_rows, strict=True)
+            ]
+        )
         for i in range(dimension)
     ]
-    ya = {name: tuple(o[name] for o in out_a) for name in names}
-    yb = {name: tuple(o[name] for o in out_b) for name in names}
-    yab = {
-        name: tuple(tuple(o[name] for o in column) for column in out_ab)
-        for name in names
-    }
+    ya = {name: out_a[name] for name in names}
+    yb = {name: out_b[name] for name in names}
+    yab = {name: tuple([column[name] for column in out_ab]) for name in names}
     return ya, yb, yab
 
 
@@ -985,22 +983,26 @@ def morris_screening(
         margin = 0.5 / levels
         return margin + (1.0 - 2.0 * margin) * value
 
+    points: list[tuple[float, ...]] = []
+    moves: list[tuple[int, float]] = []
     for _ in range(trajectories):
         start = [
             generator.choice([g for g in grid if g + delta <= 1.0 + 1e-12])
             for _ in range(dimension)
         ]
         point = list(start)
-        current = function(tuple(to_open(v) for v in point))
+        points.append(tuple([to_open(v) for v in point]))
         for index in generator.sample(range(dimension), dimension):
             step = delta if point[index] + delta <= 1.0 + 1e-12 else -delta
             if generator.random() < 0.5 and point[index] - delta >= -1e-12:
                 step = -delta
             point[index] += step
-            following = function(tuple(to_open(v) for v in point))
-            scaled_step = step * (1.0 - 1.0 / levels)
-            effects[index].append((following - current) / scaled_step)
-            current = following
+            points.append(tuple([to_open(v) for v in point]))
+            moves.append((index, step * (1.0 - 1.0 / levels)))
+    values = function.many(points)
+    for k, (index, scaled_step) in enumerate(moves):
+        at = k + k // dimension  # each trajectory has one point more than moves
+        effects[index].append((values[at + 1] - values[at]) / scaled_step)
     mu = tuple(math.fsum(column) / len(column) for column in effects)
     mu_star = tuple(
         math.fsum(abs(e) for e in column) / len(column) for column in effects

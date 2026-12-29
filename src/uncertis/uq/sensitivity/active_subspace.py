@@ -50,7 +50,7 @@ from uncertis.core.random_streams import RandomStream, check_seed, resolve_strea
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics import AutodiffUnsupportedError
 from uncertis.numerics.linalg import Matrix, Vector, symmetric_eigen
-from uncertis.numerics.optimize import central_gradient
+from uncertis.numerics.optimize._gradients_at import values_and_gradients
 from uncertis.stats.descriptive import quantile
 from uncertis.uq.modeling import ProbabilisticModel
 from uncertis.uq.sensitivity.derivative_based import _dual_value_and_gradient
@@ -287,6 +287,18 @@ def _descending_eigen(matrix: Matrix) -> tuple[Vector, Matrix]:
         pivot = max(vector, key=abs)
         vectors.append(tuple(-v for v in vector) if pivot < 0.0 else vector)
     return tuple(max(v, 0.0) for v in reversed(values)), tuple(vectors)
+
+
+@_source("REF-UNCERTIS-VALIDATION", where=None, relation="background")
+def _require_finite(value: float, gradient: Sequence[float]) -> None:
+    """Raise an error if a value or a gradient is not finite.
+
+    References:
+        [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
+
+    """
+    if not all(map(math.isfinite, (value, *gradient))):
+        raise ValueError("model value or gradient is not finite")
 
 
 @_equation("EQ-SENS-ACTIVE-003")
@@ -615,43 +627,45 @@ def active_subspace(
     standard = model.standard_space_function(quantity)
     laws = tuple(item.distribution for item in model.inputs.inputs)
     before = model.evaluations
-    points: list[Vector] = []
+    points: list[Vector] = [
+        tuple([generator.gauss(0.0, 1.0) for _ in range(dimension_d)])
+        for _ in range(size)
+    ]
     values: list[float] = []
     gradients: list[Vector] = []
-    for _ in range(size):
-        u = tuple(generator.gauss(0.0, 1.0) for _ in range(dimension_d))
-        if method == "autodiff":
-            x = model.inputs.from_standard_normal(u)
-            try:
-                value, physical = _dual_value_and_gradient(model, quantity, x)
-            except TypeError as error:
-                if gradient == "autodiff":
-                    if isinstance(error, AutodiffUnsupportedError):
-                        raise
-                    raise AutodiffUnsupportedError(
-                        f"model does not support Dual numbers: {error}"
-                    ) from error
-                method = "finite-difference"
-                fallback = f"{type(error).__name__}: {error}"
-            else:
-                scaled: list[float] = []
-                for law, u_i, x_i, slope in zip(laws, u, x, physical, strict=True):
-                    density = float(law.pdf(x_i))  # type: ignore[union-attr]
-                    if not density > 0.0:
-                        raise ValueError(
-                            "a marginal density is zero at a sample point; use "
-                            "gradient='finite-difference'"
-                        )
-                    jacobian = _INV_SQRT_2PI * math.exp(-0.5 * u_i * u_i) / density
-                    scaled.append(slope * jacobian)
-                grad = tuple(scaled)
-        if method == "finite-difference":
-            value = standard(u)
-            raw, _ = central_gradient(standard, u, relative_step=relative_step)
-            grad = tuple(raw)
-        if not math.isfinite(value) or not all(math.isfinite(g) for g in grad):
-            raise ValueError("model value or gradient is not finite")
-        points.append(u)
+    while method == "autodiff" and len(values) < size:
+        u = points[len(values)]
+        x = model.inputs.from_standard_normal(u)
+        try:
+            value, physical = _dual_value_and_gradient(model, quantity, x)
+        except TypeError as error:
+            if gradient == "autodiff":
+                if isinstance(error, AutodiffUnsupportedError):
+                    raise
+                raise AutodiffUnsupportedError(
+                    f"model does not support Dual numbers: {error}"
+                ) from error
+            method = "finite-difference"
+            fallback = f"{type(error).__name__}: {error}"
+            break
+        scaled: list[float] = []
+        for law, u_i, x_i, slope in zip(laws, u, x, physical, strict=True):
+            density = float(law.pdf(x_i))  # type: ignore[union-attr]
+            if not density > 0.0:
+                raise ValueError(
+                    "a marginal density is zero at a sample point; use "
+                    "gradient='finite-difference'"
+                )
+            jacobian = _INV_SQRT_2PI * math.exp(-0.5 * u_i * u_i) / density
+            scaled.append(slope * jacobian)
+        _require_finite(value, scaled)
+        values.append(value)
+        gradients.append(tuple(scaled))
+    others = values_and_gradients(
+        standard, points[len(values) :], relative_step=relative_step
+    )
+    for value, grad in others:
+        _require_finite(value, grad)
         values.append(value)
         gradients.append(grad)
     result = active_subspace_from_gradients(

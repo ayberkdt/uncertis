@@ -81,7 +81,6 @@ digital shift `x' = x xor Delta` for base-2 nets.
   - [EQ-MC-MEAN-001](uq.monte_carlo.md#eq-mc-mean-001--monte-carlo-sample-mean-estimator) Monte Carlo sample-mean estimator (code `uq.propagation.study.propagate` via `uq.monte_carlo.estimation.estimate_mean`)
   - [EQ-SAMP-HALTON-001](uq.sampling.md#eq-samp-halton-001--radical-inverse-and-halton-sequence) Radical inverse and Halton sequence (code `uq.sampling.designs.halton` via `uq.sampling.designs.radical_inverse`)
   - [EQ-SAMP-HALTON-002](uq.sampling.md#eq-samp-halton-002--randomized-halton-by-digit-permutations) Randomized Halton by digit permutations (code `uq.sampling.designs.halton` via `uq.sampling.designs._scrambled_radical_inverse`)
-  - [EQ-SAMP-INV-001](uq.modeling.md#eq-samp-inv-001--inverse-transform-sampling) Inverse-transform sampling (code `uq.propagation.study.propagate` via `uq.modeling.inputs.JointInput.sample_design`)
   - [EQ-SAMP-OWEN-001](uq.sampling.md#eq-samp-owen-001--owen-nested-uniform-scrambling-of-a-digital-net) Owen nested uniform scrambling of a digital net (code `uq.sampling.designs.sobol` via `uq.sampling.designs._owen_scramble`)
   - [EQ-SAMP-SOBOL-001](uq.sampling.md#eq-samp-sobol-001--sobol-digital-sequence-gray-code-construction) Sobol digital sequence (Gray-code construction) (code `uq.sampling.designs.sobol` via `uq.sampling.designs._sobol_directions`)
 - Used by:

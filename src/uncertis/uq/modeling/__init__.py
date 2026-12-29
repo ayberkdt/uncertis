@@ -142,6 +142,7 @@ if TYPE_CHECKING:
     from uncertis.uq.modeling.model import (
         EvaluationBatch,
         EvaluationCounter,
+        ModelFunction,
         ProbabilisticModel,
     )
     from uncertis.uq.modeling.random_field import (
@@ -211,6 +212,7 @@ __all__ = [
     "IntervalInput",
     "JointInput",
     "JointInputFit",
+    "ModelFunction",
     "NearestCorrelation",
     "PAIR_COPULA_FAMILIES",
     "PairCopula",

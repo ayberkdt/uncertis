@@ -4336,7 +4336,7 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "standard_normal_cdf standard_normal_quantile"
         ),
         "uncertis.uq.modeling.model": (
-            "EvaluationBatch EvaluationCounter ProbabilisticModel"
+            "EvaluationBatch EvaluationCounter ModelFunction ProbabilisticModel"
         ),
         "uncertis.uq.modeling.random_field": "RandomFieldInput karhunen_loeve_inputs",
         "uncertis.uq.modeling.tensor_inputs": "TensorCopula joint_input_from_density",

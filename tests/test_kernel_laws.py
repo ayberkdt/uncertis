@@ -241,7 +241,7 @@ class BeforeTheFirstDraw(unittest.TestCase):
     def test_a_difference_leaves_the_kernels_out(self) -> None:
         """One other bit in 400 draws is enough."""
         layer = kernels._layer
-        before = layer.draws, layer.excluded
+        before = layer.compared, layer.excluded
 
         class Other:
             def __getattr__(self, name: str) -> Any:
@@ -252,13 +252,15 @@ class BeforeTheFirstDraw(unittest.TestCase):
                 return (*found[:-1], math.nextafter(found[-1], 9.0))
 
         try:
-            layer.draws = False
+            layer.compared = set()
             with mock.patch.object(layer, "module", Other()):
-                layer.compare_draws()
+                layer.compare("matmul")
+                self.assertEqual(layer.compared, set())
+                layer.compare("law_draws")
             self.assertLessEqual({"law_draws"}, layer.excluded)
-            self.assertTrue(layer.draws)
+            self.assertEqual(layer.compared, {"draws"})
         finally:
-            layer.draws, layer.excluded = before
+            layer.compared, layer.excluded = before
         self.assertNotIn("law_draws", layer.excluded)
 
     def test_the_kernels_answer(self) -> None:

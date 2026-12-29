@@ -14,11 +14,21 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718)
+### Changed (computing core, fifth part, ADR-0718 and ADR-0719)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
   beta functions, the tails of the laws of counts and the samples of 21 laws take part (ADR-0718).
+- Sensitivity and reliability methods, mixed propagation, tensor surrogates and derivatives by differences run all
+  points together that they know in advance. With `model.evaluation_context(executor=...)` they are parallel now: for a
+  model that waits 5 milliseconds and eight threads, Sobol' indices take 0.22 s instead of 1.67 s. Results and counts
+  are the same. Chains of subset simulation take their steps side by side (ADR-0719).
+- New: `ProbabilisticModel.evaluate_all`, the class `ModelFunction` with `many`, `JointInput.from_unit_many` and
+  `from_standard_normal_many`, `ModelLimitState.physical_many` and `standard_many`, and the option `batch` of
+  `evaluation_context` (ADR-0719).
+- One run of a cheap model costs 0.15 microseconds around the model itself instead of 3.3, and the way from random numbers to
+  six inputs 0.35 instead of 4.2 (ADR-0719).
+- An analysis that ends with an error may have made other runs before it than in earlier versions (ADR-0719).
 
 ### Added (functions of the user in compiled code, ADR-0715, experimental)
 

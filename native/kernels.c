@@ -22,6 +22,8 @@ int add_powers(PyObject *module);
 int add_replay(PyObject *module);
 int add_intervals(PyObject *module);
 int add_transforms(PyObject *module);
+int add_laws(PyObject *module);
+int add_samples(PyObject *module);
 
 #if defined(_MSC_VER)
 #define ONE_PER_THREAD __declspec(thread)
@@ -55,7 +57,7 @@ typedef struct {
 static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interval_kernels,
                                             surrogate_kernels, sparse_kernels, moment_kernels,
                                             statistics_kernels, elimination_kernels, law_kernels,
-                                            count_kernels, NULL};
+                                            count_kernels, sample_kernels, NULL};
 
 #define LEVELS_OF(kernel) ((kernel)->levels > 0 ? (kernel)->levels : 2)
 
@@ -626,7 +628,8 @@ PyMODINIT_FUNC PyInit__compiled(void)
         PyModule_AddIntConstant(module, "OWN_FUNCTIONS", OWN_FUNCTIONS) < 0 ||
         PyModule_AddIntConstant(module, "LANES", LANES) < 0 || add_programs(module) < 0 ||
         add_powers(module) < 0 || add_replay(module) < 0 || add_intervals(module) < 0 ||
-        add_transforms(module) < 0 || add_sources(module) < 0) {
+        add_transforms(module) < 0 || add_laws(module) < 0 || add_samples(module) < 0 ||
+        add_sources(module) < 0) {
         Py_DECREF(module);
         return NULL;
     }

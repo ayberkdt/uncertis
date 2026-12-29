@@ -914,7 +914,7 @@ variant averages the directions `A` and `-A`.
   - [REF-BJERAGER-1988](../references.md#ref-bjerager-1988): Peter Bjerager. "Probability Integration by Directional Simulation." *Journal of Engineering Mechanics* (ASCE) 114(8), 1285-1302, 1988. DOI: [10.1061/(ASCE)0733-9399(1988)114:8(1285)](https://doi.org/10.1061/(ASCE)0733-9399(1988)114:8(1285)).
   - [REF-DITLEVSEN-MADSEN-1996](../references.md#ref-ditlevsen-madsen-1996): Ove Ditlevsen and Henrik O. Madsen. *Structural Reliability Methods*. Wiley, 1996.
 - Builds on:
-  - [EQ-OPT-BRENT-001](numerics.optimize.md#eq-opt-brent-001--brent-root-finding) Brent root finding (code `engineering.reliability.directional._ray_probability` via `numerics.optimize.root_finding.brent_root`; code `engineering.reliability.directional.directional_simulation.<locals>.scan` via `engineering.reliability.directional._ray_probability`)
+  - [EQ-OPT-BRENT-001](numerics.optimize.md#eq-opt-brent-001--brent-root-finding) Brent root finding (code `engineering.reliability.directional._boundary_radii` via `numerics.optimize.root_finding.brent_search`)
 - Registry: [EQ-REL-DIR-002](../equation-registry.md#eq-rel-dir-002--directional-simulation-with-several-roots-per-ray)
 
 ## `uncertis.engineering.reliability.improved_cross_entropy`
@@ -1681,8 +1681,6 @@ mixture `h(u) = m^-1 sum_k phi_n(u - c_k)` over component design points gives
 - Source: [REF-MELCHERS-BECK-2018, Chapter 6], [REF-OWEN-2013, Chapter 9].
   - [REF-MELCHERS-BECK-2018](../references.md#ref-melchers-beck-2018): Robert E. Melchers and André T. Beck. *Structural Reliability Analysis and Prediction*. 3rd edition. Wiley, 2018. ISBN 978-1-119-26599-3. DOI: [10.1002/9781119266105](https://doi.org/10.1002/9781119266105).
   - [REF-OWEN-2013](../references.md#ref-owen-2013): Art B. Owen. *Monte Carlo Theory, Methods and Examples*. 2013. [https://artowen.su.domains/mc/](https://artowen.su.domains/mc/).
-- Builds on:
-  - [EQ-MOD-NATAF-001](uq.modeling.md#eq-mod-nataf-001--nataf-isoprobabilistic-transformation) Nataf isoprobabilistic transformation (code `engineering.reliability.systems.system_failure_probability` via `uq.modeling.inputs.JointInput.from_standard_normal`)
 - Used by:
   - [EQ-REL-BETA-001](engineering.reliability.md#eq-rel-beta-001--generalized-equivalent-reliability-index) Generalized (equivalent) reliability index (code `engineering.reliability.simulation.compare_reliability_methods` via `engineering.reliability.simulation.design_point_importance_sampling`)
   - [EQ-REL-SYS-001](engineering.reliability.md#eq-rel-sys-001--series-and-parallel-system-failure-events) Series and parallel system failure events (register formula)
@@ -1706,12 +1704,12 @@ samples satisfy `G <= 0`.
 - Source: [REF-AU-BECK-2001].
   - [REF-AU-BECK-2001](../references.md#ref-au-beck-2001): Siu-Kui Au and James L. Beck. "Estimation of Small Failure Probabilities in High Dimensions by Subset Simulation." *Probabilistic Engineering Mechanics* 16(4), 263-277, 2001. DOI: [10.1016/s0266-8920(01)00019-4](https://doi.org/10.1016/s0266-8920(01)00019-4).
 - Builds on:
-  - [EQ-REL-HMCSS-001](engineering.reliability.md#eq-rel-hmcss-001--rejection-sampling-hamiltonian-step-in-standard-space) Rejection-sampling Hamiltonian step in standard space (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._hmc_level`)
-  - [EQ-REL-HMCSS-002](engineering.reliability.md#eq-rel-hmcss-002--trajectory-time-adaptation-for-rs-hmc) Trajectory-time adaptation for RS-HMC (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._hmc_level`)
-  - [EQ-REL-SUBSET-002](engineering.reliability.md#eq-rel-subset-002--component-wise-modified-metropolis-step) Component-wise modified Metropolis step (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._mma_level`)
+  - [EQ-REL-HMCSS-001](engineering.reliability.md#eq-rel-hmcss-001--rejection-sampling-hamiltonian-step-in-standard-space) Rejection-sampling Hamiltonian step in standard space (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.hamiltonian_level`)
+  - [EQ-REL-HMCSS-002](engineering.reliability.md#eq-rel-hmcss-002--trajectory-time-adaptation-for-rs-hmc) Trajectory-time adaptation for RS-HMC (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.hamiltonian_level`)
+  - [EQ-REL-SUBSET-002](engineering.reliability.md#eq-rel-subset-002--component-wise-modified-metropolis-step) Component-wise modified Metropolis step (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.metropolis_level`)
   - [EQ-REL-SUBSET-003](engineering.reliability.md#eq-rel-subset-003--subset-simulation-coefficient-of-variation) Subset-simulation coefficient of variation (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._level_cov`)
-  - [EQ-REL-SUBSET-004](engineering.reliability.md#eq-rel-subset-004--conditional-sampling-step-for-subset-simulation) Conditional-sampling step for subset simulation (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._acs_level`)
-  - [EQ-REL-SUBSET-005](engineering.reliability.md#eq-rel-subset-005--adaptive-conditional-sampling-acs) Adaptive conditional sampling (aCS) (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._acs_level`)
+  - [EQ-REL-SUBSET-004](engineering.reliability.md#eq-rel-subset-004--conditional-sampling-step-for-subset-simulation) Conditional-sampling step for subset simulation (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.adaptive_level`)
+  - [EQ-REL-SUBSET-005](engineering.reliability.md#eq-rel-subset-005--adaptive-conditional-sampling-acs) Adaptive conditional sampling (aCS) (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.adaptive_level`)
   - [EQ-REL-SUBSET-006](engineering.reliability.md#eq-rel-subset-006--level-cov-with-chains-of-unequal-length) Level c.o.v. with chains of unequal length (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._level_cov`)
 - Used by:
   - [EQ-REL-BETA-001](engineering.reliability.md#eq-rel-beta-001--generalized-equivalent-reliability-index) Generalized (equivalent) reliability index (code `engineering.reliability.simulation.compare_reliability_methods` via `engineering.reliability.simulation.subset_simulation`)
@@ -1732,7 +1730,9 @@ current state only if `G(xi) <= b_j`, otherwise the chain repeats its state.
 - Source: [REF-AU-BECK-2001].
   - [REF-AU-BECK-2001](../references.md#ref-au-beck-2001): Siu-Kui Au and James L. Beck. "Estimation of Small Failure Probabilities in High Dimensions by Subset Simulation." *Probabilistic Engineering Mechanics* 16(4), 263-277, 2001. DOI: [10.1016/s0266-8920(01)00019-4](https://doi.org/10.1016/s0266-8920(01)00019-4).
 - Used by:
-  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._mma_level`)
+  - [EQ-REL-HMCSS-001](engineering.reliability.md#eq-rel-hmcss-001--rejection-sampling-hamiltonian-step-in-standard-space) Rejection-sampling Hamiltonian step in standard space (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
+  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.metropolis_level`)
+  - [EQ-REL-SUBSET-004](engineering.reliability.md#eq-rel-subset-004--conditional-sampling-step-for-subset-simulation) Conditional-sampling step for subset simulation (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
 - Registry: [EQ-REL-SUBSET-002](../equation-registry.md#eq-rel-subset-002--component-wise-modified-metropolis-step)
 
 ### EQ-REL-SUBSET-003 — Subset-simulation coefficient of variation
@@ -1778,10 +1778,12 @@ coordinate (default `0.8`).
   [REF-COTTER-ROBERTS-STUART-WHITE-2013].
   - [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015](../references.md#ref-papaioannou-betz-zwirglmaier-straub-2015): Iason Papaioannou, Wolfgang Betz, Kilian Zwirglmaier, and Daniel Straub. "MCMC Algorithms for Subset Simulation." *Probabilistic Engineering Mechanics* 41, 89-103, 2015. Conditional sampling in standard normal space and its adaptive variant, which scales the proposal by a factor adapted toward an acceptance rate of 0.44. DOI: [10.1016/j.probengmech.2015.06.006](https://doi.org/10.1016/j.probengmech.2015.06.006).
   - [REF-COTTER-ROBERTS-STUART-WHITE-2013](../references.md#ref-cotter-roberts-stuart-white-2013): Simon L. Cotter, Gareth O. Roberts, Andrew M. Stuart, and David White. "MCMC Methods for Functions: Modifying Old Algorithms to Make Them Faster." *Statistical Science* 28(3), 424-446, 2013. The preconditioned Crank-Nicolson proposal. DOI: [10.1214/13-STS421](https://doi.org/10.1214/13-STS421).
+- Builds on:
+  - [EQ-REL-SUBSET-002](engineering.reliability.md#eq-rel-subset-002--component-wise-modified-metropolis-step) Component-wise modified Metropolis step (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
 - Used by:
   - [EQ-REL-BUS-002](engineering.reliability.md#eq-rel-bus-002--evidence-from-the-acceptance-probability) Evidence from the acceptance probability (code `engineering.reliability.bayesian_updating.bus_subset_simulation` via `engineering.reliability.bayesian_updating.bus_subset_simulation.<locals>.level`)
   - [EQ-REL-BUS-003](engineering.reliability.md#eq-rel-bus-003--check-of-the-bus-constant) Check of the BUS constant (code `engineering.reliability.bayesian_updating.bus_subset_simulation` via `engineering.reliability.bayesian_updating.bus_subset_simulation.<locals>.level`)
-  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._acs_level`)
+  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.adaptive_level`)
 - See also:
   - [EQ-REL-SIS-002](engineering.reliability.md#eq-rel-sis-002--conditional-sampling-metropolis-step-for-a-smooth-target) Conditional-sampling Metropolis step for a smooth target (register Meaning)
 - Registry: [EQ-REL-SUBSET-004](../equation-registry.md#eq-rel-subset-004--conditional-sampling-step-for-subset-simulation)
@@ -1811,7 +1813,7 @@ conditional level and carried over to the next level.
   - [EQ-REL-BUS-002](engineering.reliability.md#eq-rel-bus-002--evidence-from-the-acceptance-probability) Evidence from the acceptance probability (code `engineering.reliability.bayesian_updating.bus_subset_simulation` via `engineering.reliability.bayesian_updating.bus_subset_simulation.<locals>.level`)
   - [EQ-REL-BUS-003](engineering.reliability.md#eq-rel-bus-003--check-of-the-bus-constant) Check of the BUS constant (code `engineering.reliability.bayesian_updating.bus_subset_simulation` via `engineering.reliability.bayesian_updating.bus_subset_simulation.<locals>.level`)
   - [EQ-REL-SIS-003](engineering.reliability.md#eq-rel-sis-003--resampling-and-chain-layout-of-a-level) Resampling and chain layout of a level (register formula)
-  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._acs_level`)
+  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.adaptive_level`)
 - Registry: [EQ-REL-SUBSET-005](../equation-registry.md#eq-rel-subset-005--adaptive-conditional-sampling-acs)
 
 ### EQ-REL-SUBSET-006 — Level c.o.v. with chains of unequal length
@@ -1854,9 +1856,11 @@ repeats `u_0` otherwise.
 - Source: [REF-WANG-BROCCARDO-SONG-2019] and [REF-NEAL-2011].
   - [REF-WANG-BROCCARDO-SONG-2019](../references.md#ref-wang-broccardo-song-2019): Ziqi Wang, Marco Broccardo, and Junho Song. "Hamiltonian Monte Carlo Methods for Subset Simulation in Reliability Analysis." *Structural Safety* 76, 51-67, 2019. Rejection-sampling and basic-bouncing Hamiltonian Monte Carlo for the conditional levels, with the exact Gaussian flow in standard normal space and an adaptive trajectory time. DOI: [10.1016/j.strusafe.2018.05.005](https://doi.org/10.1016/j.strusafe.2018.05.005). Preprint: [arXiv:1706.01435](https://arxiv.org/abs/1706.01435).
   - [REF-NEAL-2011](../references.md#ref-neal-2011): Radford M. Neal. "MCMC Using Hamiltonian Dynamics." In Steve Brooks, Andrew Gelman, Galin L. Jones, and Xiao-Li Meng (editors), *Handbook of Markov Chain Monte Carlo*. Chapman & Hall/CRC, 2011, pages 113-162. Chapter DOI and pages read from the Crossref record on 2026-12-20. DOI: [10.1201/b10905-6](https://doi.org/10.1201/b10905-6). Preprint: [arXiv:1206.1901](https://arxiv.org/abs/1206.1901).
+- Builds on:
+  - [EQ-REL-SUBSET-002](engineering.reliability.md#eq-rel-subset-002--component-wise-modified-metropolis-step) Component-wise modified Metropolis step (code `engineering.reliability._levels._run_conditional` via `engineering.reliability._levels._run_together`)
 - Used by:
   - [EQ-REL-BETA-001](engineering.reliability.md#eq-rel-beta-001--generalized-equivalent-reliability-index) Generalized (equivalent) reliability index (code `engineering.reliability.simulation.compare_reliability_methods` via `engineering.reliability.simulation.subset_simulation`)
-  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._hmc_level`)
+  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.hamiltonian_level`)
 - Registry: [EQ-REL-HMCSS-001](../equation-registry.md#eq-rel-hmcss-001--rejection-sampling-hamiltonian-step-in-standard-space)
 
 ### EQ-REL-HMCSS-002 — Trajectory-time adaptation for RS-HMC
@@ -1874,7 +1878,7 @@ if `a < 0.3`, `t_f <- arcsin(sin t_f exp((a - 0.3)/2))`; if `a > 0.5`,
 - Source: [REF-WANG-BROCCARDO-SONG-2019].
   - [REF-WANG-BROCCARDO-SONG-2019](../references.md#ref-wang-broccardo-song-2019): Ziqi Wang, Marco Broccardo, and Junho Song. "Hamiltonian Monte Carlo Methods for Subset Simulation in Reliability Analysis." *Structural Safety* 76, 51-67, 2019. Rejection-sampling and basic-bouncing Hamiltonian Monte Carlo for the conditional levels, with the exact Gaussian flow in standard normal space and an adaptive trajectory time. DOI: [10.1016/j.strusafe.2018.05.005](https://doi.org/10.1016/j.strusafe.2018.05.005). Preprint: [arXiv:1706.01435](https://arxiv.org/abs/1706.01435).
 - Used by:
-  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability.simulation._hmc_level`)
+  - [EQ-REL-SUBSET-001](engineering.reliability.md#eq-rel-subset-001--subset-simulation-product-of-conditional-levels) Subset-simulation product of conditional levels (code `engineering.reliability.simulation.subset_simulation` via `engineering.reliability._levels.hamiltonian_level`)
 - Registry: [EQ-REL-HMCSS-002](../equation-registry.md#eq-rel-hmcss-002--trajectory-time-adaptation-for-rs-hmc)
 
 ## `uncertis.engineering.reliability.splitting`
@@ -1938,7 +1942,6 @@ or by the mixture importance sampler of [EQ-REL-ISDP-001].
   - [REF-MELCHERS-BECK-2018](../references.md#ref-melchers-beck-2018): Robert E. Melchers and André T. Beck. *Structural Reliability Analysis and Prediction*. 3rd edition. Wiley, 2018. ISBN 978-1-119-26599-3. DOI: [10.1002/9781119266105](https://doi.org/10.1002/9781119266105).
 - Builds on:
   - [EQ-MC-PROB-001](uq.monte_carlo.md#eq-mc-prob-001--monte-carlo-event-probability-estimator) Monte Carlo event-probability estimator (register formula)
-  - [EQ-MOD-NATAF-001](uq.modeling.md#eq-mod-nataf-001--nataf-isoprobabilistic-transformation) Nataf isoprobabilistic transformation (code `engineering.reliability.systems.system_failure_probability` via `uq.modeling.inputs.JointInput.from_standard_normal`)
   - [EQ-REL-ISDP-001](engineering.reliability.md#eq-rel-isdp-001--importance-sampling-centered-at-the-design-point) Importance sampling centered at the design point (register formula)
 - Registry: [EQ-REL-SYS-001](../equation-registry.md#eq-rel-sys-001--series-and-parallel-system-failure-events)
 

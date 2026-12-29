@@ -353,7 +353,7 @@ def sequential_importance_sampling(
     points: list[Vector] = [
         tuple(generator.gauss(0.0, 1.0) for _ in range(dimension)) for _ in range(count)
     ]
-    values = [state.standard(u) for u in points]
+    values = list(state.standard_many(points))
     if not all(math.isfinite(value) for value in values):
         raise ValueError("the limit state returned a non-finite value")
     sigma = math.inf

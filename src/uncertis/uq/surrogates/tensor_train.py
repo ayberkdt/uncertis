@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.many_points import Composition
 from uncertis.numerics import normal_gauss_rule, uniform_gauss_rule
 from uncertis.numerics.tensor import FunctionTrain, fit_function_train
 from uncertis.uq.modeling import JointInput, ProbabilisticModel
@@ -231,22 +232,23 @@ def fit_tensor_train(
     rule = normal_gauss_rule(nodes) if basis == "hermite" else uniform_gauss_rule(nodes)
 
     @_equation("EQ-TEN-FUN-001")
-    def run(standard: Vector) -> float:
-        """Return the quantity for one node.
+    def physical(standard: Vector) -> Vector:
+        """Return the inputs that belong to a node of the uniform law.
 
         References:
             [EQ-TEN-FUN-001]. The standard variables are mapped to the inputs.
 
         """
-        if basis == "hermite":
-            point = model.inputs.from_standard_normal(standard)
-        else:
-            point = tuple(
-                item.distribution.quantile(0.5 * (1.0 + z))
-                for item, z in zip(model.inputs.inputs, standard, strict=True)
-            )
-        return float(model.evaluate(point)[name])
+        pairs = zip(model.inputs.inputs, standard, strict=True)
+        return tuple(
+            [item.distribution.quantile(0.5 * (1.0 + z)) for item, z in pairs]
+        )
 
+    run = (
+        model.standard_space_function(name)
+        if basis == "hermite"
+        else Composition(model.scalar_function(name), before=physical)
+    )
     return TensorTrainSurrogate(
         quantity=name,
         inputs=model.inputs,

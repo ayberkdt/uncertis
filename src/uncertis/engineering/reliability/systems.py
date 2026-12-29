@@ -11,7 +11,7 @@ results and an accurate bivariate normal CDF.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -742,9 +742,8 @@ def system_failure_probability(
                 raise ValueError("forms must match components one to one")
         centers = tuple(result.design_point_u for result in component_forms)
     before = sum(counter.count for counter in counters)
-    failures = 0
-    contributions: list[float] = []
-    events: list[bool] = []
+    points: list[Vector] = []
+    weights: list[float] = []
     for _ in range(samples):
         noise = tuple(generator.gauss(0.0, 1.0) for _ in range(dimension))
         weight = 1.0
@@ -757,19 +756,23 @@ def system_failure_probability(
             weight = math.exp(-peak) / mixture
         else:
             u = noise
-        x = joint.from_standard_normal(u)
-        outputs: dict[int, Mapping[str, float]] = {}
-        margins: list[float] = []
-        for item in items:
-            key = id(item.model)
-            if key not in outputs:
-                outputs[key] = item.model.evaluate(x)
-            margins.append(item.margin_from_outputs(outputs[key]))
-        governing = min(margins) if kind == "series" else max(margins)
-        failed = governing <= 0.0
-        failures += int(failed)
-        events.append(failed)
-        contributions.append(weight if failed else 0.0)
+        points.append(u)
+        weights.append(weight)
+    rows = joint.from_standard_normal_many(points)
+    # Every model runs once for all of its components.
+    models = {id(item.model): item.model for item in items}
+    outputs = {key: model.evaluate_all(rows) for key, model in models.items()}
+    margins = [
+        [item.margin(value) for value in outputs[id(item.model)][item.quantity]]
+        for item in items
+    ]
+    governing = min if kind == "series" else max
+    events = [governing(values) <= 0.0 for values in zip(*margins, strict=True)]
+    failures = sum(events)
+    contributions = [
+        weight if failed else 0.0
+        for weight, failed in zip(weights, events, strict=True)
+    ]
     evaluations = sum(counter.count for counter in counters) - before
     if method == "mc":
         estimate = estimate_probability(events)

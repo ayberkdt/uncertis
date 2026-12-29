@@ -30,6 +30,7 @@ extern const KernelEntry statistics_kernels[];
 extern const KernelEntry elimination_kernels[];
 extern const KernelEntry law_kernels[];
 extern const KernelEntry count_kernels[];
+extern const KernelEntry sample_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {

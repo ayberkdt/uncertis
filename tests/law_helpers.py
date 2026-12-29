@@ -140,14 +140,91 @@ def masses(stream: Stream) -> tuple[int, float, int, int]:
     return trials, p, first, stream.randint(first, trials)
 
 
+class Tabled:
+    """A law of a user: quantiles from a table, and no upper tail."""
+
+    def __init__(self, values: tuple[float, ...]) -> None:
+        """Keep the values."""
+        self.values = values
+
+    def quantile(self, p: float) -> float:
+        """Return the value at a share of the table."""
+        return self.values[int(p * len(self.values))]
+
+
+class Refusing(d.Normal):
+    """A law whose upper tail has no quantiles far out."""
+
+    def isf(self, q: float) -> float:
+        """Return the point, or raise an error."""
+        if q < 1e-3:
+            raise ArithmeticError(f"no point for {q}")
+        return super().isf(q)
+
+
+#: Laws that the kernel for many points does not know
+FOREIGN: tuple[Callable[[Stream], Any], ...] = (
+    lambda s: Tabled(tuple(sorted(s.gauss(0.0, 1.0) for _ in range(4)))),
+    lambda s: Refusing(s.gauss(0.0, 1.0), 2.0),
+    lambda s: d.Poisson(between(s, -1.0, 2.0)),
+    lambda s: d.Binomial(s.randint(1, 30), s.random()),
+)
+
+
+def lower_factor(stream: Stream, size: int) -> tuple[tuple[float, ...], ...]:
+    """Return the factor of a random matrix of correlations."""
+    rows = []
+    for i in range(size):
+        row = [stream.gauss(0.0, 1.0) for _ in range(i)] + [between(stream, -1.0, 1.0)]
+        length = math.sqrt(math.fsum(v * v for v in row))
+        rows.append(tuple(v / length for v in row) + (0.0,) * (size - i - 1))
+    return tuple(rows)
+
+
+def joint_points(stream: Stream) -> tuple[Any, ...]:
+    """Return points of the unit cube or normal variables, and laws of inputs."""
+    size, unit = stream.randrange(1, 6), stream.random() < 0.5
+    laws = [stream.choice((*LAWS, *CLOSED, *FOREIGN))(stream) for _ in range(size)]
+    kinds = (d.Poisson, d.Binomial)
+    pairs = [
+        (law.quantile, None if isinstance(law, kinds) else getattr(law, "isf", None))
+        for law in laws
+    ]
+    points = []
+    for _ in range(stream.randrange(8)):
+        spread = stream.choice((1.0, 1.0, 1.0, 12.0))
+        coordinate = probability if unit else lambda s, w=spread: s.gauss(0.0, w)
+        row = [coordinate(stream) for _ in range(size)]
+        points.append(stream.choice((list, tuple))(row))
+    lower = lower_factor(stream, size) if stream.random() < 0.5 else None
+    known = tuple(map(_families.known_law, laws))
+    return points, unit, lower, known, tuple(pairs)
+
+
+def rows_of_floats(stream: Stream) -> tuple[Any, ...]:
+    """Return points and the number of their coordinates, now and then a wrong one."""
+    size = stream.randrange(1, 5)
+    rows: list[Any] = [
+        tuple(stream.gauss(0.0, 1.0) for _ in range(size))
+        for _ in range(stream.randrange(6))
+    ]
+    if rows and stream.random() < 0.4:
+        first = rows[0]
+        wrong = (first[:-1], (*first, 1.0), (math.nan,) * size, (1,) * size, [*first])
+        rows[stream.randrange(len(rows))] = stream.choice(wrong)
+    return tuple(rows), size
+
+
 MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
+    "are_vectors": rows_of_floats,
     "binomial_sum": masses,
     "law_draws": draws,
     "law_inverse": inversion,
+    "physical_points": joint_points,
     "regularized_beta": beta_point,
     "regularized_gamma_p": gamma_point,
     "regularized_gamma_q": gamma_point,
 }
 #: Number of the last arguments that are not spoiled: a law and its description belong
 #: together, and a sum or a sample of ``2**60`` numbers would not end.
-UNTOUCHED = {"binomial_sum": 1, "law_draws": 4, "law_inverse": 4}
+UNTOUCHED = {"binomial_sum": 1, "law_draws": 4, "law_inverse": 4, "physical_points": 2}

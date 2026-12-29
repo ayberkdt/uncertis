@@ -755,8 +755,7 @@ static int family_of(PyObject *given)
     return found >= 0 && found < FAMILIES ? (int)found : -1;
 }
 
-/* A law from its family and a tuple of parameters */
-static int load_law(PyObject *family, PyObject *parameters, Law *law)
+int load_law(PyObject *family, PyObject *parameters, Law *law)
 {
     double given[PARAMETERS] = {0.0};
     const Py_ssize_t count = length_of(parameters);
@@ -823,3 +822,38 @@ const KernelEntry law_kernels[] = {
     {"regularized_gamma_q", run_gamma_q},
     {NULL, NULL},
 };
+
+/* Whether the quantile of the normal law fuses products and sums; returns what it did before */
+static PyObject *fuse_quantiles(PyObject *module, PyObject *wanted)
+{
+    const int before = fused, after = PyObject_IsTrue(wanted);
+    (void)module;
+    if (after < 0)
+        return NULL;
+    fused = after;
+    return PyBool_FromLong(before);
+}
+
+/* normal_quantile(p, mu, sigma): only to compare it with the one of Python */
+static PyObject *quantile_of(PyObject *module, PyObject *args)
+{
+    double p, mu, sigma;
+    (void)module;
+    if (!PyArg_ParseTuple(args, "ddd", &p, &mu, &sigma))
+        return NULL;
+    return PyFloat_FromDouble(normal_quantile(p, mu, sigma));
+}
+
+static PyMethodDef law_methods[] = {
+    {"normal_quantile", quantile_of, METH_VARARGS,
+     "normal_quantile(p, mu, sigma)\n--\n\nReturn the quantile of a normal law, 0 < p < 1."},
+    {"fuse_quantiles", fuse_quantiles, METH_O,
+     "fuse_quantiles(wanted)\n--\n\nForm products and sums of this quantile in one step; "
+     "return whether it was so before."},
+    {NULL},
+};
+
+int add_laws(PyObject *module)
+{
+    return PyModule_AddFunctions(module, law_methods);
+}

@@ -40,11 +40,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.many_points import Composition
 from uncertis.core.validation import require_finite_real
 from uncertis.uq.modeling import ProbabilisticModel
 
@@ -281,24 +283,14 @@ def _bars(
         [REF-HOWARD-1988], [REF-SALTELLI-2008, Chapter 1].
 
     """
-
-    def value(point: tuple[float, ...]) -> float:
-        """Evaluate and validate the output at one point.
-
-        References:
-            Project validation policy [REF-UNCERTIS-VALIDATION]. No equation
-            is evaluated.
-
-        """
-        return require_finite_real(function(point), name="the model output")
-
     centre = tuple(base)
-    y_base = value(centre)
-    raw: list[tuple[int, float, float]] = []
-    for i in range(len(names)):
-        at_low = value(centre[:i] + (low[i],) + centre[i + 1 :])
-        at_high = value(centre[:i] + (high[i],) + centre[i + 1 :])
-        raw.append((i, at_low, at_high))
+    points = [centre]
+    for i, ends in enumerate(zip(low, high, strict=True)):
+        points += [centre[:i] + (end,) + centre[i + 1 :] for end in ends]
+    check = partial(require_finite_real, name="the model output")
+    y_base, *others = Composition(function, after=check).many(points)
+    pairs = zip(others[::2], others[1::2], strict=True)
+    raw = [(i, at_low, at_high) for i, (at_low, at_high) in enumerate(pairs)]
     total = math.fsum((0.5 * (hi - lo)) ** 2 for _, lo, hi in raw)
     bars: list[TornadoBar] = []
     for i, lo, hi in raw:

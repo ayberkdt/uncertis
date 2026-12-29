@@ -13,6 +13,7 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.many_points import values_at, values_of_groups
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
@@ -295,13 +296,17 @@ def central_difference_gradient(
     if any(value <= 0.0 for value in h):
         raise ValueError("steps must be positive")
     gradient: list[float] = []
+    places: list[tuple[float, ...]] = []
     for i, step in enumerate(h):
         plus = list(x)
         minus = list(x)
         plus[i] += step
         minus[i] -= step
-        upper = require_finite_real(model(tuple(plus)), name=f"model(plus {i})")
-        lower = require_finite_real(model(tuple(minus)), name=f"model(minus {i})")
+        places += [tuple(plus), tuple(minus)]
+    values = values_of_groups(model, [[place] for place in places])
+    for i, step in enumerate(h):
+        upper = require_finite_real(next(values)[0], name=f"model(plus {i})")
+        lower = require_finite_real(next(values)[0], name=f"model(minus {i})")
         gradient.append((upper - lower) / (2.0 * step))
     return LocalSensitivityResult(x, tuple(gradient), h, 2 * len(x))
 
@@ -934,8 +939,9 @@ def _evaluate_rows(
 ) -> tuple[float, ...]:
     """Evaluate the model on every row in order and validate each response.
 
-    The common case, a finite built-in ``float``, is accepted inline; any other
-    response goes through :func:`require_finite_real` so errors are unchanged.
+    A model with a method ``many`` gets all rows together (ADR-0719). The common case,
+    a finite built-in ``float``, is accepted inline; any other response goes through
+    :func:`require_finite_real` so errors are unchanged.
 
     References:
         [REF-SALTELLI-2010]. No new equation is introduced.
@@ -944,8 +950,9 @@ def _evaluate_rows(
     result: list[float] = []
     append = result.append
     isfinite = math.isfinite
-    for row in rows:
-        value = model(row)
+    together = getattr(model, "many", None) is not None
+    values = values_at(model, rows) if together else map(model, rows)
+    for value in values:
         if type(value) is float and isfinite(value):
             append(value)
         else:

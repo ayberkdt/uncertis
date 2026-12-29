@@ -27632,15 +27632,11 @@
         "certain": true,
         "code": [
           {
-            "symbol": "engineering.reliability.directional._ray_probability",
-            "via": "numerics.optimize.root_finding.brent_root"
-          },
-          {
-            "symbol": "engineering.reliability.directional.directional_simulation.<locals>.scan",
-            "via": "engineering.reliability.directional._ray_probability"
+            "symbol": "engineering.reliability.directional._boundary_radii",
+            "via": "numerics.optimize.root_finding.brent_search"
           }
         ],
-        "code_witnesses": 2,
+        "code_witnesses": 1,
         "equation": "EQ-OPT-BRENT-001",
         "relation": "uses_result"
       }
@@ -27719,6 +27715,20 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-REL-HMCSS-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "engineering.reliability._levels._run_conditional",
+            "via": "engineering.reliability._levels._run_together"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-REL-SUBSET-002",
+        "relation": "uses_result"
       }
     ],
     "EQ-REL-ICE-001": [
@@ -27826,18 +27836,6 @@
       }
     ],
     "EQ-REL-ISDP-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.reliability.systems.system_failure_probability",
-            "via": "uq.modeling.inputs.JointInput.from_standard_normal"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-MOD-NATAF-001",
-        "relation": "uses_result"
-      },
       {
         "certain": false,
         "equation": "EQ-REL-IS-001",
@@ -28328,7 +28326,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._hmc_level"
+            "via": "engineering.reliability._levels.hamiltonian_level"
           }
         ],
         "code_witnesses": 1,
@@ -28340,7 +28338,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._hmc_level"
+            "via": "engineering.reliability._levels.hamiltonian_level"
           }
         ],
         "code_witnesses": 1,
@@ -28352,7 +28350,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._mma_level"
+            "via": "engineering.reliability._levels.metropolis_level"
           }
         ],
         "code_witnesses": 1,
@@ -28376,7 +28374,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._acs_level"
+            "via": "engineering.reliability._levels.adaptive_level"
           }
         ],
         "code_witnesses": 1,
@@ -28388,7 +28386,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._acs_level"
+            "via": "engineering.reliability._levels.adaptive_level"
           }
         ],
         "code_witnesses": 1,
@@ -28405,6 +28403,20 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-REL-SUBSET-006",
+        "relation": "uses_result"
+      }
+    ],
+    "EQ-REL-SUBSET-004": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "engineering.reliability._levels._run_conditional",
+            "via": "engineering.reliability._levels._run_together"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-REL-SUBSET-002",
         "relation": "uses_result"
       }
     ],
@@ -28426,18 +28438,6 @@
           "formula"
         ],
         "relation": "registry_reference"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.reliability.systems.system_failure_probability",
-            "via": "uq.modeling.inputs.JointInput.from_standard_normal"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-MOD-NATAF-001",
-        "relation": "uses_result"
       },
       {
         "certain": true,
@@ -29012,18 +29012,6 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-SAMP-HALTON-002",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.propagation.study.propagate",
-            "via": "uq.modeling.inputs.JointInput.sample_design"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-INV-001",
         "relation": "uses_result"
       },
       {
@@ -29720,7 +29708,7 @@
         "code": [
           {
             "symbol": "uq.sensitivity.shapley.shapley_effects",
-            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost"
+            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.costs_of"
           }
         ],
         "code_witnesses": 1,
@@ -29760,7 +29748,7 @@
         "code": [
           {
             "symbol": "uq.sensitivity.shapley.shapley_effects",
-            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost"
+            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.costs_of"
           }
         ],
         "code_witnesses": 1,

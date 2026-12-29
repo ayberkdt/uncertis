@@ -45,6 +45,14 @@ from uncertis.core._checks import count_at_least as _require_count
 from uncertis.core._checks import positive_real as _require_positive
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
+from uncertis.engineering.reliability._levels import (
+    LevelSample,
+    adaptive_level,
+    chain_lengths,
+    conditional_level,
+    hamiltonian_level,
+    metropolis_level,
+)
 from uncertis.engineering.reliability.active_learning import (
     AKMCS_DESIGNS,
     _design_points,
@@ -68,13 +76,7 @@ from uncertis.engineering.reliability.population_posterior import (
 )
 from uncertis.engineering.reliability.simulation import (
     SUBSET_SAMPLERS,
-    _acs_level,
-    _chain_lengths,
-    _cs_level,
-    _hmc_level,
     _level_cov,
-    _LevelSample,
-    _mma_level,
     _require_unit_interval,
 )
 from uncertis.numerics.linalg import Vector
@@ -526,9 +528,9 @@ def _surrogate_subset(
         )
         product *= settings.p0
         seeds = [(points[index], values[index]) for index in order[:seeds_count]]
-        sample: _LevelSample
+        sample: LevelSample
         if settings.sampler == "mma":
-            sample = _mma_level(
+            sample = metropolis_level(
                 evaluate,
                 generator,
                 seeds,
@@ -537,11 +539,11 @@ def _surrogate_subset(
                 settings.spread,
             )
         elif settings.sampler == "cs":
-            sample = _cs_level(
+            sample = conditional_level(
                 evaluate, generator, seeds, threshold, lengths, settings.correlation
             )
         elif settings.sampler == "acs":
-            sample = _acs_level(
+            sample = adaptive_level(
                 evaluate,
                 generator,
                 seeds,
@@ -553,7 +555,7 @@ def _surrogate_subset(
                 settings.target,
             )
         else:
-            sample = _hmc_level(
+            sample = hamiltonian_level(
                 evaluate, generator, seeds, threshold, lengths, carry, settings.window
             )
         carry = sample.carry
@@ -612,7 +614,7 @@ def _kernel_settings(
         raise ValueError("trajectory_time must lie in (0, pi/2]")
     chain_length = total // seeds
     lengths = (
-        [chain_length] * seeds if sampler == "mma" else _chain_lengths(total, seeds)
+        [chain_length] * seeds if sampler == "mma" else chain_lengths(total, seeds)
     )
     return _KernelSettings(
         sampler=sampler,
@@ -920,7 +922,7 @@ def ak_ss(
         design, first_size, dimension, design_bound, root.child("ak-ss", "design")
     )
     training_u.extend(seeds)
-    training_g: list[float] = [state.standard(u) for u in training_u]
+    training_g: list[float] = list(state.standard_many(training_u))
     refits = 0
     previous_theta: Vector | None = None
 
@@ -1118,7 +1120,7 @@ def ak_ss(
             for _ in range(check_size)
         ]
         check_before = state.model.evaluations
-        truth = [state.standard(u) for u in sample]
+        truth = state.standard_many(sample)
         check_calls = state.model.evaluations - check_before
         check_probability = sum(1 for g in truth if g <= 0.0) / check_size
         check_misclassified = sum(
@@ -1130,7 +1132,7 @@ def ak_ss(
     level_calls = 0
     if check_levels:
         level_before = state.model.evaluations
-        truth = [state.standard(u) for u in run.pool]
+        truth = state.standard_many(run.pool)
         level_calls = state.model.evaluations - level_before
         level_misclassified = sum(
             1

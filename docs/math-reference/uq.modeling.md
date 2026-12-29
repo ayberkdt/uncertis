@@ -553,10 +553,8 @@ use the average pairwise sample tau.
   - [EQ-KOH-POST-001](inverse.md#eq-koh-post-001--posterior-of-parameters-and-log-hyperparameters) Posterior of parameters and log hyperparameters (code `inverse.nonlinear.discrepancy.DiscrepancyCalibration.standard_log_posterior` via `uq.modeling.inputs.JointInput.from_standard_normal`)
   - [EQ-MOD-COP-ROSEN-001](uq.modeling.md#eq-mod-cop-rosen-001--rosenblatt-transformation) Rosenblatt transformation (code `uq.modeling.inputs.JointInput.to_standard_normal`)
   - [EQ-MOD-COPULA-001](uq.modeling.md#eq-mod-copula-001--gaussian-copula-joint-density) Gaussian-copula joint density (register Domain, formula)
-  - [EQ-REL-ISDP-001](engineering.reliability.md#eq-rel-isdp-001--importance-sampling-centered-at-the-design-point) Importance sampling centered at the design point (code `engineering.reliability.systems.system_failure_probability` via `uq.modeling.inputs.JointInput.from_standard_normal`)
   - [EQ-REL-LINE-001](engineering.reliability.md#eq-rel-line-001--line-sampling-estimator-and-variance) Line-sampling estimator and variance (code `engineering.reliability.adaptive.line_sampling.<locals>.along` via `engineering.reliability.model_based.ModelLimitState.standard`)
   - [EQ-REL-MLS-001](engineering.reliability.md#eq-rel-mls-001--model-limit-state-from-a-quantity-of-interest) Model limit state from a quantity of interest (register formula)
-  - [EQ-REL-SYS-001](engineering.reliability.md#eq-rel-sys-001--series-and-parallel-system-failure-events) Series and parallel system failure events (code `engineering.reliability.systems.system_failure_probability` via `uq.modeling.inputs.JointInput.from_standard_normal`)
   - [EQ-SUR-PCE-001](uq.surrogates.md#eq-sur-pce-001--polynomial-chaos-expansion) Polynomial chaos expansion (register formula; code `uq.surrogates.polynomial_chaos._standardize` via `uq.modeling.inputs.JointInput.to_standard_normal`)
 - Registry: [EQ-MOD-NATAF-001](../equation-registry.md#eq-mod-nataf-001--nataf-isoprobabilistic-transformation)
 
@@ -637,7 +635,6 @@ the symmetric tridiagonal Jacobi matrix `J` with `J_(k,k+1) = sqrt(k)` and
 - Used by:
   - [EQ-MOD-COP-ROSEN-001](uq.modeling.md#eq-mod-cop-rosen-001--rosenblatt-transformation) Rosenblatt transformation (code `uq.modeling.inputs.JointInput.from_standard_normal` via `uq.modeling.inputs.JointInput._from_copula_point`)
   - [EQ-MOD-NATAF-001](uq.modeling.md#eq-mod-nataf-001--nataf-isoprobabilistic-transformation) Nataf isoprobabilistic transformation (code `uq.modeling.inputs.JointInput.from_standard_normal` via `uq.modeling.inputs.JointInput._from_copula_point`)
-  - [EQ-SAMP-RQMC-001](uq.sampling.md#eq-samp-rqmc-001--randomized-quasi-monte-carlo) Randomized quasi-Monte Carlo (code `uq.propagation.study.propagate` via `uq.modeling.inputs.JointInput.sample_design`)
 - Registry: [EQ-SAMP-INV-001](../equation-registry.md#eq-samp-inv-001--inverse-transform-sampling)
 
 ### EQ-MOD-DISC-001 — Distributional transform of a discrete input

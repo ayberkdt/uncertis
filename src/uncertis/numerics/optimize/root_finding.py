@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -47,11 +47,60 @@ def brent_root(
         [REF-BRENT-1973, Chapter 4].
 
     """
+    search = brent_search(
+        lower, upper, tolerance=tolerance, max_iterations=max_iterations
+    )
+    x, answer = next(search), search.send
+    while True:
+        value = function(x)
+        try:
+            x = answer(value)
+        except StopIteration as end:
+            result: RootResult = end.value
+            return result
+
+
+@_equation("EQ-OPT-BRENT-001")
+@_source("REF-BRENT-1973", where="Chapter 4", relation="background")
+def brent_search(
+    lower: float,
+    upper: float,
+    *,
+    tolerance: float = 1e-12,
+    max_iterations: int = 200,
+) -> Generator[float, float, RootResult]:
+    """Search a root as :func:`brent_root` does, for a caller who has the function.
+
+    The generator yields a point, is sent the value there, and returns the result. So
+    the searches in several brackets can take their steps together (ADR-0719).
+
+    Args:
+        lower: Bracket endpoint; the first point.
+        upper: Bracket endpoint; the second point.
+        tolerance: Absolute bracket-width tolerance.
+        max_iterations: Maximum iterations.
+
+    Yields:
+        The points at which a value is needed.
+
+    Returns:
+        Root result.
+
+    Raises:
+        ValueError: If the bracket does not change sign.
+
+    Equation:
+        [EQ-OPT-BRENT-001].
+
+    References:
+        [REF-BRENT-1973, Chapter 4].
+
+    """
     non_negative_real(tolerance, "tolerance")
     a = require_finite_real(lower, name="lower")
     b = require_finite_real(upper, name="upper")
-    fa = _finite_value(function(a), "f(lower)")
-    fb = _finite_value(function(b), "f(upper)")
+    fa = _finite_value((yield a), "f(lower)")
+    fb = _finite_value((yield b), "f(upper)")
     evaluations = 2
     if fa * fb > 0.0:
         raise ValueError("root bracket must change sign")
@@ -89,6 +138,9 @@ def brent_root(
             d = e = half_width
         a, fa = b, fb
         b += d if abs(d) > tolerance_1 else math.copysign(tolerance_1, half_width)
-        fb = _finite_value(function(b), "f(b)")
+        value = yield b
+        # The difference is zero for finite numbers only.
+        plain = type(value) is float and value - value == 0.0
+        fb = value if plain else _finite_value(value, "f(b)")
         evaluations += 1
     return RootResult(b, fb, max_iterations, evaluations, False)

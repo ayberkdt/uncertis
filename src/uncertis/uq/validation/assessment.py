@@ -14,7 +14,6 @@ are flagged as extrapolation.
 
 from __future__ import annotations
 
-import dataclasses
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -99,7 +98,7 @@ def predict_at_conditions(
     model.quantity(quantity)
     merged = dict(model.fixed)
     merged.update(conditions)
-    conditioned = dataclasses.replace(model, fixed=merged)
+    conditioned = model._changed(fixed=merged)
     study = propagate(conditioned, size, design=design, seed=seed)
     return study[quantity].values
 

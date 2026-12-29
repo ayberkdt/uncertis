@@ -46,6 +46,7 @@ from typing import Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_real
+from uncertis.core.many_points import Ahead, Composition, takes_many
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -59,7 +60,7 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize._common import _EPS, ScalarFunction, VectorFunction
 from uncertis.numerics.optimize._mixed_differences import Axis, MixedDifferences
-from uncertis.numerics.optimize._step_search import StepSearch
+from uncertis.numerics.optimize._step_search import StepSearch, ask_for_steps
 from uncertis.numerics.optimize.finite_differences import (
     _CENTRAL_FACTOR,
 )
@@ -125,6 +126,9 @@ def settled_jacobian(
     factor = _CENTRAL_FACTOR
     if relative_step is not None:
         factor = positive_real(relative_step, "relative_step")
+    if takes_many(function) and not isinstance(function, Ahead):
+        function = Ahead(function)
+        ask_for_steps(function, [point], factor)
     centre, evaluations = _at_the_point(function, point), 1
     columns: list[Vector] = []
     for index in range(len(point)):
@@ -215,6 +219,8 @@ def _listed(function: ScalarFunction) -> Callable[[Vector], Sequence[float]]:
         [EQ-OPT-FD-006]. No equation is evaluated.
 
     """
+    if takes_many(function):
+        return Composition(function, after=lambda value: (value,))
     return lambda point: (function(point),)
 
 

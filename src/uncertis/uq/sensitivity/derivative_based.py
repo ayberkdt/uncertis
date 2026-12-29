@@ -37,7 +37,8 @@ from uncertis.core._checks import non_negative_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics import AutodiffUnsupportedError, Dual
 from uncertis.numerics.autodiff.forward import _differentiation, _seeds
-from uncertis.numerics.optimize import settled_gradient
+from uncertis.numerics.linalg import Vector
+from uncertis.numerics.optimize._gradients_at import values_and_gradients
 from uncertis.stats.distributions import Normal, Uniform
 from uncertis.uq.modeling import ProbabilisticModel
 from uncertis.uq.propagation import DESIGNS, make_design
@@ -316,30 +317,25 @@ def dgsm(
     method = "finite-difference" if gradient == "finite-difference" else "autodiff"
     fallback: str | None = None
     before = model.evaluations
-    values: list[float] = []
-    squares: list[list[float]] = [[] for _ in range(dimension)]
-    absolutes: list[list[float]] = [[] for _ in range(dimension)]
-    for point in points:
-        if method == "autodiff":
-            try:
-                value, grad = _dual_value_and_gradient(model, quantity, point)
-            except TypeError as error:
-                if gradient == "autodiff":
-                    if isinstance(error, AutodiffUnsupportedError):
-                        raise
-                    raise AutodiffUnsupportedError(
-                        f"model does not support Dual numbers: {error}"
-                    ) from error
-                method = "finite-difference"
-                fallback = f"{type(error).__name__}: {error}"
-        if method == "finite-difference":
-            value = scalar(point)
-            raw, _ = settled_gradient(scalar, point, relative_step=relative_step)
-            grad = tuple(raw)
-        values.append(value)
-        for i, g in enumerate(grad):
-            squares[i].append(g * g)
-            absolutes[i].append(abs(g))
+    found: list[tuple[float, Vector]] = []
+    while method == "autodiff" and len(found) < size:
+        try:
+            found.append(_dual_value_and_gradient(model, quantity, points[len(found)]))
+        except TypeError as error:
+            if gradient == "autodiff":
+                if isinstance(error, AutodiffUnsupportedError):
+                    raise
+                raise AutodiffUnsupportedError(
+                    f"model does not support Dual numbers: {error}"
+                ) from error
+            method = "finite-difference"
+            fallback = f"{type(error).__name__}: {error}"
+    found += values_and_gradients(
+        scalar, points[len(found) :], relative_step=relative_step, settled=True
+    )
+    values = [value for value, _ in found]
+    squares = [[grad[i] * grad[i] for _, grad in found] for i in range(dimension)]
+    absolutes = [[abs(grad[i]) for _, grad in found] for i in range(dimension)]
     count = len(values)
     center = math.fsum(values) / count
     variance = math.fsum((v - center) ** 2 for v in values) / (count - 1)

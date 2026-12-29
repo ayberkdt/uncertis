@@ -534,7 +534,7 @@ def ak_mcs(
         design, first_size, dimension, design_bound, root.child("ak-mcs", "design")
     )
     training_u.extend(seeds)
-    training_g: list[float] = [state.standard(u) for u in training_u]
+    training_g: list[float] = list(state.standard_many(training_u))
     refits = 0
     previous_theta: Vector | None = None
 
@@ -683,7 +683,7 @@ def ak_mcs(
     misclassified = -1
     if compare_with_monte_carlo:
         reference_before = state.model.evaluations
-        truth = [state.standard(u) for u in points]
+        truth = state.standard_many(points)
         reference_calls = state.model.evaluations - reference_before
         reference = sum(1 for g in truth if g <= 0.0) / len(points)
         misclassified = sum(

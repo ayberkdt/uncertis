@@ -34,6 +34,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.many_points import Composition, takes_many
 from uncertis.numerics.tensor.cross import interpolate_tensor
 from uncertis.numerics.tensor.derivatives import contract_numbers
 from uncertis.numerics.tensor.train import TensorTrain, _mixed
@@ -279,12 +280,24 @@ def fit_function_train(
         nodes.append(x)
         weights.append(w)
         factors.append(_barycentric(x))
+
+    def node(index: tuple[int, ...]) -> Vector:
+        """Return the values of the variables that belong to an entry.
+
+        References:
+            [EQ-TEN-FUN-001]. No equation is evaluated.
+
+        """
+        return tuple([x[i] for x, i in zip(nodes, index, strict=True)])
+
+    at_node = Composition(function, before=node)
     found = interpolate_tensor(
-        lambda index: function(tuple(x[i] for x, i in zip(nodes, index, strict=True))),
+        at_node,
         [len(x) for x in nodes],
         tolerance=tolerance,
         max_rank=max_rank,
         seed=seed,
+        batch=at_node.many if takes_many(function) else None,
     )
     return FunctionTrain(
         train=found.train,

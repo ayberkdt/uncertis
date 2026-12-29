@@ -780,7 +780,7 @@ def improved_cross_entropy(
     converged = False
     while True:
         points = [proposal.draw(generator) for _ in range(count)]
-        values = [state.standard(u) for u in points]
+        values = state.standard_many(points)
         if not all(math.isfinite(value) for value in values):
             raise ValueError("the limit state returned a non-finite value")
         log_ratios = [proposal.log_weight(u) for u in points]

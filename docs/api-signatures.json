@@ -7300,6 +7300,7 @@
    "IntervalInput": {"kind": "class", "signature": "(name, lower, upper, description='', unit=None)", "stability": "provisional"},
    "JointInput": {"kind": "class", "signature": "(inputs, correlation=None, copula=None)", "stability": "provisional"},
    "JointInputFit": {"kind": "class", "signature": "(joint_input, marginal_fits, selections, copula)", "stability": "provisional"},
+   "ModelFunction": {"kind": "class", "signature": "(model, quantity, space)", "stability": "provisional"},
    "NearestCorrelation": {"kind": "class", "signature": "(matrix, original, distance, iterations, converged, minimum_eigenvalue, repaired)", "stability": "provisional"},
    "OSCILLATOR_INPUT_NAMES": {"kind": "constant", "stability": "provisional", "type": "tuple"},
    "OSCILLATOR_REFERENCE_PROBABILITY": {"kind": "constant", "stability": "provisional", "type": "float"},
@@ -8031,6 +8032,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7898,
+ "public_names": 7899,
  "schema": 1
 }

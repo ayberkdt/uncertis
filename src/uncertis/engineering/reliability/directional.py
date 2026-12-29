@@ -14,20 +14,27 @@ along each ray from a radial grid and refines each one with Brent's method.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.many_points import (
+    Composition,
+    search_together,
+    values_at,
+    values_of_groups,
+)
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.model_based import (
+    LimitStateFunction,
     ModelLimitState,
     generalized_reliability_index,
 )
 from uncertis.numerics.linalg import Vector
-from uncertis.numerics.optimize import brent_root
+from uncertis.numerics.optimize.root_finding import brent_search
 from uncertis.stats.distributions import ChiSquare
 from uncertis.stats.distributions._special import regularized_gamma_q
 from uncertis.uq.monte_carlo import estimate_mean
@@ -164,28 +171,26 @@ def _chi_tail(dimension: int, radius: float) -> float:
 @_equation("EQ-REL-DIR-002")
 @_source("REF-BJERAGER-1988", where=None, relation="background")
 @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
-def _ray_probability(
-    values: list[float],
-    radii: list[float],
-    dimension: int,
-    ray: Callable[[float], float],
-) -> tuple[float, Vector]:
-    """Return the chi mass of the failure segments along one ray.
+def _boundary_radii(
+    evaluate: Callable[[Vector], float],
+    rays: Sequence[Vector],
+    radii: Sequence[float],
+    values: Sequence[Sequence[float]],
+) -> list[list[float]]:
+    """Return the radii at which every ray crosses the limit state.
 
     Every grid interval whose end values lie on opposite sides of failure
-    (``G <= 0`` against ``G > 0``) holds one boundary radius, refined by
-    Brent's method; the failure segments between consecutive boundaries are
-    integrated exactly with the chi(d) law. A ray still failing at the last
-    grid radius is taken to fail out to infinity.
+    (``G <= 0`` against ``G > 0``) holds one boundary radius, refined by Brent's
+    method. The searches on all rays take their steps together.
 
     Args:
-        values: Limit-state values on the radial grid, starting at the origin.
+        evaluate: Limit state ``G``.
+        rays: Unit directions.
         radii: Grid radii, ``radii[0] = 0``.
-        dimension: Standard-normal dimension ``d``.
-        ray: ``r -> G(r a)`` for this ray; called only inside brackets.
+        values: Limit-state values on the grid, one row for each ray.
 
     Returns:
-        Conditional failure probability of the ray and its boundary radii.
+        The boundary radii of every ray in ascending order.
 
     Equation:
         [EQ-REL-DIR-002], [EQ-OPT-BRENT-001].
@@ -194,47 +199,91 @@ def _ray_probability(
         [REF-BJERAGER-1988], [REF-BRENT-1973, Chapter 4].
 
     """
-    roots: list[float] = []
-    failing = values[0] <= 0.0
-    entry = 0.0 if failing else math.nan
-    total = 0.0
-    for index in range(1, len(radii)):
-        now_failing = values[index] <= 0.0
-        if now_failing == failing:
-            continue
-        lower, upper = radii[index - 1], radii[index]
-        cached = {lower: values[index - 1], upper: values[index]}
+    brackets = [
+        (ray, index)
+        for ray, row in enumerate(values)
+        for index in range(1, len(radii))
+        if (row[index] <= 0.0) != (row[index - 1] <= 0.0)
+    ]
+    known = [
+        {radii[i]: values[ray][i] for i in (index - 1, index)}
+        for ray, index in brackets
+    ]
 
-        def bracketed(radius: float, cache: dict[float, float] = cached) -> float:
-            """Return ``G(r a)``, reusing the two grid values at the ends.
+    def answer(asked: list[tuple[int, float]]) -> list[float]:
+        """Return ``G(r a)``; the values at the ends of a bracket are known.
 
-            Args:
-                radius: Radius inside the current bracket.
-                cache: Known values at the bracket ends.
+        References:
+            [EQ-REL-MLS-001], [REF-BRENT-1973, Chapter 4].
 
-            Returns:
-                Limit-state value.
+        """
+        found = [known[k].get(radius) for k, radius in asked]
+        new = [
+            _on_ray(rays[brackets[k][0]], radius)
+            for (k, radius), value in zip(asked, found, strict=True)
+            if value is None
+        ]
+        others = iter(values_at(evaluate, new))
+        return [next(others) if value is None else value for value in found]
 
-            Equation:
-                [EQ-REL-MLS-001].
+    searches = [
+        brent_search(radii[index - 1], radii[index], tolerance=_ROOT_TOLERANCE)
+        for _, index in brackets
+    ]
+    roots: list[list[float]] = [[] for _ in rays]
+    for (ray, _), result in zip(
+        brackets, search_together(searches, answer), strict=True
+    ):
+        roots[ray].append(result.root)
+    return roots
 
-            References:
-                [REF-BRENT-1973, Chapter 4].
 
-            """
-            known = cache.get(radius)
-            return ray(radius) if known is None else known
+@_equation("EQ-REL-DIR-002")
+@_source("REF-BJERAGER-1988", where=None, relation="background")
+def _on_ray(direction: Vector, radius: float) -> Vector:
+    """Return the point ``r a``.
 
-        root = brent_root(bracketed, lower, upper, tolerance=_ROOT_TOLERANCE).root
-        roots.append(root)
-        if now_failing:
-            entry = root
-        else:
+    References:
+        [EQ-REL-DIR-002], [REF-BJERAGER-1988].
+
+    """
+    return tuple([radius * component for component in direction])
+
+
+@_equation("EQ-REL-DIR-002")
+@_source("REF-BJERAGER-1988", where=None, relation="background")
+def _ray_probability(fails: bool, roots: Sequence[float], dimension: int) -> float:
+    """Return the chi mass of the failure segments along one ray.
+
+    The failure segments between consecutive boundaries are integrated exactly
+    with the chi(d) law. A ray still failing behind the last boundary is taken to
+    fail out to infinity.
+
+    Args:
+        fails: Whether the origin fails.
+        roots: Boundary radii in ascending order.
+        dimension: Standard-normal dimension ``d``.
+
+    Returns:
+        Conditional failure probability of the ray.
+
+    Equation:
+        [EQ-REL-DIR-002].
+
+    References:
+        [REF-BJERAGER-1988].
+
+    """
+    entry, total = 0.0, 0.0
+    for root in roots:
+        if fails:
             total += _chi_tail(dimension, entry) - _chi_tail(dimension, root)
-        failing = now_failing
-    if failing:
+        else:
+            entry = root
+        fails = not fails
+    if fails:
         total += _chi_tail(dimension, entry)
-    return min(1.0, max(0.0, total)), tuple(roots)
+    return min(1.0, max(0.0, total))
 
 
 @_equation("EQ-MC-SE-001")
@@ -329,92 +378,40 @@ def directional_simulation(
     generator = resolve_stream(seed).child("directional-simulation").generator()
     before = state.model.evaluations
 
-    def evaluate(u: Vector) -> float:
-        """Return ``G(u)`` and reject non-finite limit-state values.
-
-        Args:
-            u: Point in standard-normal space.
-
-        Returns:
-            Finite limit-state value.
-
-        Raises:
-            ValueError: If the value is not finite.
-
-        Equation:
-            [EQ-REL-MLS-001].
+    def finite(value: float) -> float:
+        """Reject a non-finite limit-state value.
 
         References:
-            [REF-MELCHERS-BECK-2018, Chapter 5].
+            [EQ-REL-MLS-001], [REF-MELCHERS-BECK-2018, Chapter 5].
 
         """
-        value = state.standard(u)
         if not math.isfinite(value):
             raise ValueError("limit state returned a non-finite value")
         return value
 
+    evaluate = Composition(LimitStateFunction(state), after=finite)
     radii = [outer * index / grid for index in range(grid + 1)]
     radii[-1] = outer
     origin_value = evaluate(tuple(0.0 for _ in range(dimension)))
-
-    def scan(direction: Vector) -> tuple[float, Vector]:
-        """Return the conditional failure probability and roots of one ray.
-
-        Args:
-            direction: Unit direction ``a``.
-
-        Returns:
-            ``P(R in F_a)`` and the boundary radii along the ray.
-
-        Equation:
-            [EQ-REL-DIR-002].
-
-        References:
-            [REF-BJERAGER-1988].
-
-        """
-
-        def ray(radius: float) -> float:
-            """Return ``G(r a)``.
-
-            Args:
-                radius: Non-negative radius.
-
-            Returns:
-                Limit-state value on the ray.
-
-            Equation:
-                [EQ-REL-MLS-001].
-
-            References:
-                [REF-BJERAGER-1988].
-
-            """
-            return evaluate(tuple(radius * component for component in direction))
-
-        values = [origin_value] + [ray(radius) for radius in radii[1:]]
-        return _ray_probability(values, radii, dimension, ray)
-
-    samples: list[float] = []
-    roots: list[Vector] = []
-    ray_probabilities: list[float] = []
+    rays: list[Vector] = []
     for _ in range(directions):
-        raw = [generator.gauss(0.0, 1.0) for _ in range(dimension)]
-        norm = math.sqrt(math.fsum(value * value for value in raw))
+        norm = 0.0
         while norm == 0.0:
             raw = [generator.gauss(0.0, 1.0) for _ in range(dimension)]
             norm = math.sqrt(math.fsum(value * value for value in raw))
-        direction = tuple(value / norm for value in raw)
-        probability, ray_roots = scan(direction)
-        roots.append(ray_roots)
-        ray_probabilities.append(probability)
+        rays.append(tuple([value / norm for value in raw]))
         if antithetic:
-            opposite, opposite_roots = scan(tuple(-value for value in direction))
-            roots.append(opposite_roots)
-            ray_probabilities.append(opposite)
-            samples.append(0.5 * (probability + opposite))
-        else:
-            samples.append(probability)
+            rays.append(tuple([-value for value in rays[-1]]))
+    scans = ([_on_ray(ray, radius) for radius in radii[1:]] for ray in rays)
+    values = [[origin_value, *row] for row in values_of_groups(evaluate, scans)]
+    roots = _boundary_radii(evaluate, rays, radii, values)
+    ray_probabilities = [
+        _ray_probability(origin_value <= 0.0, crossed, dimension) for crossed in roots
+    ]
+    samples = ray_probabilities
+    if antithetic:
+        pairs = zip(ray_probabilities[::2], ray_probabilities[1::2], strict=True)
+        samples = [0.5 * (first + second) for first, second in pairs]
     estimate = estimate_mean(samples, confidence=level)
     mean = estimate.estimate
     return DirectionalSimulationResult(
@@ -436,6 +433,6 @@ def directional_simulation(
         radius_max=outer,
         grid=grid,
         origin_fails=origin_value <= 0.0,
-        roots=tuple(roots),
+        roots=tuple(map(tuple, roots)),
         ray_probabilities=tuple(ray_probabilities),
     )
