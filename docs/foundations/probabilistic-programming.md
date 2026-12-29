@@ -129,6 +129,15 @@ Section 3.2]). Recording the tape on dual numbers and sweeping once gives the
 Hessian used by `laplace` (forward over reverse, [EQ-AD-FOR-001],
 [REF-PEARLMUTTER-1994]).
 
+*The same, recorded* (`gradient="recorded"`, ADR-0715). The tape of the
+reverse mode is written once for every way through the model and then repeated
+without Python objects. The gradients, and so the draws, have the bits of the
+reverse mode. Two chains of eight schools with 100 + 100 transitions take 0.10
+instead of 0.71 s with the compiled kernels and 0.14 s without them. A model
+whose log-density depends on something else than its parameters is refused with
+`RecordingError`: the model is run again after 1, 2, 4, 8, ... gradients and has
+to return the same.
+
 *Forward mode* (`gradient="autodiff"` or `"forward"`, ADR-0065) carries a
 length-`d` tangent through every operation ([EQ-AD-DUAL-001]). It also needs
 one model execution per gradient, but its arithmetic grows with `d`. For a

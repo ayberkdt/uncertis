@@ -475,9 +475,10 @@ covariance has to pass.
 - [x] The computing core: the same digits in less Python, optional compiled kernels that return
   every bit of the Python function or step aside, sums that do not depend on the order of the
   data, long runs with a journal, a check of the arithmetic on which proofs rest, copies of what
-  the functions of a user return, solves with many right-hand sides, and both tails of the
-  normal law (ADR-0699 to ADR-0711); report in
-  [research/computing-core](research/computing-core/verification.md).
+  the functions of a user return, solves with many right-hand sides, both tails of the
+  normal law, modules that are loaded when they are needed, functions of the user in compiled
+  code, and kernels on other systems and without the global lock of Python (ADR-0699 to
+  ADR-0717); report in [research/computing-core](research/computing-core/verification.md).
 - [ ] An independent review of the new areas, and promotion of the names that proved
   useful from experimental to provisional.
 - [ ] Contracts for the new public functions in the YKN registry.
@@ -506,8 +507,8 @@ are not commitments of the roadmap above.
   duration, rates that fall like a power of time, predictions that condition on values without
   noise; see section 5 of
   [research/information-and-geometry](research/information-and-geometry/README.md).
-- Computing core: compiled reverse mode for formulas that are not recorded, compiled stages of the
-  solvers for stiff equations, wheels with kernels; see the last section of
+- Computing core: published wheels with kernels, records of functions that work on arrays,
+  measurements on more than two processor cores; see the last section of
   [research/computing-core](research/computing-core/verification.md).
 - Tensor mathematics: a proved probability from more than moments, ranks chosen for one
   quantity, reachable sets and transfer operators in train form; see

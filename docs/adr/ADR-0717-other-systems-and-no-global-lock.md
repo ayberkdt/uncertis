@@ -102,7 +102,11 @@ Two tests failed because of the C library, not of a kernel. One expected two sum
 equal in the last digit. The other one expected an optimizer to confirm its result where the last digits
 of the exponential function decide. Both were changed and say why.
 
-One of these tests found an error that no result shows. While one thread moved a record to the front, another
+Then the whole test suite ran there, without the module. It showed three errors of the library that have nothing to do with
+kernels: wrong ends of two optimizers (ADR-0696), a lost noise in the estimate of a delay (ADR-0275) and triangles that depended
+on last digits (ADR-0684). Three more tests and one guide knew only one library.
+
+One of the tests with several threads found an error that no result shows. While one thread moved a record to the front, another
 one could go past it and call the function of the user again, for each such call. The bits were right. Since
 then the order of the records is a tuple that is replaced.
 

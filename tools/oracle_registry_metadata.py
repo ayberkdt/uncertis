@@ -67,6 +67,10 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
             "one_by_one": (313,),
             "fourth_before": (311, 312, 313),
             "fourth_before_kernels": (313,),
+            "fourth_before_again": (313,),
+            "fourth_before_again_kernels": (313,),
+            "fourth_after": (311, 312, 313),
+            "fourth_after_kernels": (311, 312, 313),
         }.items()
         for version in versions
     },

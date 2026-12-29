@@ -14,6 +14,74 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Added (functions of the user in compiled code, ADR-0715, experimental)
+
+- `numerics.recorded(function, shape)` runs a function once on numbers that write down what
+  happens to them, and repeats the record. Comparisons are part of it: a function
+  may have `if` and `while`, and every way through it gets a record of its own. Values and
+  gradients have the bits of the function and of the reverse mode. The function is called again after
+  1, 2, 4, 8, ... uses, and `RecordingError` is raised if it returns something else, because then it
+  depends on more than its arguments. `RecordingReport` counts paths, uses and refusals.
+- The samplers, variational inference and `ppl` take `"recorded"` where they took the names of the other
+  ways to a gradient. 40 gradients of a regression with 200 observations take 0.9 instead of 77 ms
+  with the kernels and 10 ms without them.
+- `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their functions
+  are recorded, 9 to 13 times as fast. Without the kernels they gain nothing from it.
+
+### Changed (computing core, fourth part, ADR-0712 to ADR-0716)
+
+The same results in less time once more; the targets and what was missed are in
+`docs/research/computing-core/`.
+
+- A package loads the module of a name when the name is used (ADR-0712). `from
+  uncertis.inverse.filtering import kalman_filter` takes 62 ms instead of 2.1 s in a new process.
+  `from package import name`, `package.name`, `dir` and star imports work as before. An error inside
+  of a module shows when one of its names is used.
+- Squares and cubes do without the power function where it certainly returns the same (ADR-0713).
+- Taylor integration runs its loop over the steps in compiled code, 3 times as fast as before and 36
+  times as fast as in Python (ADR-0714). `TaylorFlow.final_states` returns the end points of many
+  initial states, four of them at a time, on several processors with `workers`.
+- Effective sample sizes, bandwidths, dependence indices, particle filters, polynomial chaos,
+  stiff integration and least squares, 2 to 15 times as fast with the kernels (ADR-0716). `fit` and the
+  extreme value methods evaluate the likelihood of 16 laws from a record: a fit of the generalized
+  extreme value law takes 7 instead of 21 ms.
+- `TaylorFlow.steps` checks its arguments when it is called and not at the first step.
+- For right-hand sides that contain the time, `TaylorFlow` may return another last digit than before on
+  Python 3.12 and later: the coefficients of the time are floats now and are added like the others.
+- `PivotedFactor.solve` returns a tuple.
+
+### Added (other systems, ADR-0717)
+
+- Python 3.14 is supported and tested.
+- The kernels work without the global lock of the interpreter (Python 3.14t) and do not turn it on
+  again. Several threads get the bits of one.
+- Tests of the kernels on Windows, macOS and ARM processors in the continuous integration, and a workflow
+  that builds wheels with the kernels for these systems when somebody starts it.
+- A module that MinGW builds for Windows leaves `exp`, `sin`, `pow` and what depends on them to Python,
+  because it brings functions of its own that differ in the last digit now and then.
+- The kernels can be built with `-march=native` on processors that calculate with half precision.
+- The kernels call `exp`, `log`, `pow` and the like through pointers. In a loop the compiler of Microsoft
+  would otherwise take functions with other last digits.
+- `tools/kernel_checks.py powers` searches for a wrong square or cube, `races` looks for two threads
+  that use the same memory.
+
+### Fixed (ends of optimizers that were called converged, ADR-0696)
+
+- `minimize_bfgs` without a gradient could end at a wrong place and call it converged if an
+  unknown started `1e-12` of its size away from zero, or thousands of sizes away. Slopes that
+  rounding errors can explain do not count any more, and the steps of the differences follow the
+  size of the unknown. Of 20,000 random problems 56 were wrong before, and none is now.
+- `minimize_box_projected` had the same error in a box that is narrow next to the start: 49 of 20,000
+  before, none now.
+
+### Fixed (results that depended on last digits, ADR-0275, ADR-0684)
+
+- `estimate_delay` reported a noise below `1e-8` of the signal as zero or as `2e-8`. It forms the residuals
+  themselves now.
+- `TriangleSurface.grid` and `torus` gave cells with two equal diagonals a division that depended on
+  rounding errors, so on the C library. Every cell of a pipe is such a cell. The results of the guide on surfaces change
+  by up to 4 %, that for the way along the edges.
+
 ### Fixed (tails of the normal distribution function, ADR-0711)
 
 `statistics.NormalDist.cdf` has no lower tail before Python 3.14: at -8 it is wrong by 2 %, and

@@ -125,8 +125,8 @@ python -m pip install "uncertis[visualization] @ git+https://github.com/ayberkdt
 With a C compiler the inner loops of the linear algebra with dense and sparse matrices, of
 recorded programs, Taylor series, interval arithmetic, Gaussian processes and Fourier
 transforms can be built as compiled kernels. They return the same numbers in every bit and
-are 4 to 100 times as fast
-([how it works](https://github.com/ayberkdt/uncertis/blob/main/native/README.md)):
+are 4 to 100 times as fast. `numerics.recorded` lets them run your own functions as well
+([how it works, and on which systems it was tested](https://github.com/ayberkdt/uncertis/blob/main/native/README.md)):
 
 ```bash
 UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayberkdt/uncertis.git"

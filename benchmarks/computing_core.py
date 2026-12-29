@@ -707,6 +707,8 @@ CASES["start/python"] = _start("pass")
 CASES["start/matmul"] = _start("from uncertis.numerics.linalg import matmul")
 CASES["start/normal"] = _start("from uncertis.stats.distributions import Normal")
 CASES["start/sampler"] = _start("from uncertis.stats.inference import ppl")
+# The line above loads the package only; its modules follow with the first name.
+CASES["start/sampling"] = _start("from uncertis.stats.inference.ppl import sample")
 CASES["start/model"] = _start("from uncertis.uq.modeling import ProbabilisticModel")
 CASES["start/filter"] = _start("from uncertis.inverse.filtering import kalman_filter")
 

@@ -1,9 +1,9 @@
 # Computing core: verification
 
-What was measured, against the targets of sections 4, 6 and 7 of the [measurements](README.md). The targets were fixed before the code and
-have not been changed. Times are the smallest of 45 rounds on one machine with two cores (Xeon, 2.8 GHz, AVX2), CPython 3.13 and
-GCC 13.3. "Before" is the library at `40f68f91`. The files `computing_core_*.json` in `benchmarks/results/` have the times and digests for
-Python 3.11, 3.12 and 3.13.
+What was measured, against the targets of sections 4, 6, 7 and 8 of the [measurements](README.md). The targets were fixed before the code
+and have not been changed. The sections up to the third part have the state after that part. In them times are the smallest of 45 rounds
+on one machine with two cores (Xeon, 2.8 GHz, AVX2), CPython 3.13 and GCC 13.3, and "before" is the library at `40f68f91`. The files
+`computing_core_*.json` in `benchmarks/results/` have the times and digests for Python 3.11, 3.12 and 3.13.
 
 Run it again:
 
@@ -15,6 +15,8 @@ python tools/kernel_checks.py memory
 python tools/kernel_checks.py unwritten
 python tools/kernel_checks.py compilers
 python tools/kernel_checks.py planted
+python tools/kernel_checks.py powers --millions 300
+python tools/kernel_checks.py races   # with a Python built for it, see native/README.md
 UNCERTIS_KERNELS=check python -m unittest discover -s tests
 ```
 
@@ -120,6 +122,127 @@ this branch, and with the kernels of the first part.
 | `many/positive_30` | 1.2 | 1,949 | 1,569 | 1.2 | met | 1.5 | 105 | 36.6 | 2.9 | met |
 | `many/positive_6` | 1.2 | 40.7 | 26.5 | 1.5 | met | 1.1 | 2.51 | 1.26 | 2.0 | met |
 
+## Fourth part: starts, functions of the user, remaining loops, other systems
+
+"Before" is the library after the third part (`52bc5097`). It was measured again on the same evening as the present one, in turns with it.
+Times are the smallest of 35 rounds in five processes. They are in `computing_core_fourth_before_again_*.json`,
+`computing_core_fourth_after_*.json` and `computing_core_fourth_after_kernels_*.json` in `benchmarks/results/`. A few functions of the C files were
+corrected after that. The 14 cases that use them were measured again in turns, and none is slower by more than 3 %.
+
+| Target for every change | Measured | |
+|---|---|---|
+| The same digest for every benchmark case | 125 cases on Python 3.11, 3.12 and 3.13, without and with kernels: the same as before all four parts | met |
+| No other case more than 5 % slower | the largest ratio of times is 1.036, for a fit of a law of extreme values without kernels on Python 3.11. Every case that looked slower by more than 5 % was measured again in turns | met |
+| Random input, old code against new code | 511,600 calls without kernels and as many with them on Python 3.13, 204,640 on Python 3.11; every seventh ends with an error, and its text is the same too: no difference | met |
+
+### Start of a process
+
+The start of Python itself, 12 ms, is part of all numbers.
+
+| A new process that runs | Before | At most | Now | |
+|---|---:|---:|---:|---|
+| `from uncertis.numerics.linalg import matmul` | 223 ms | 65 ms | 45 ms | met |
+| `from uncertis.stats.distributions import Normal` | 375 ms | 95 ms | 61 ms | met |
+| `from uncertis.stats.inference import ppl` | 650 ms | 260 ms | 21 ms | met |
+| `from uncertis.uq.modeling import ProbabilisticModel` | 846 ms | 210 ms | 93 ms | met |
+| `from uncertis.inverse.filtering import kalman_filter` | 2,097 ms | 140 ms | 59 ms | met |
+| the same, up to a name of `ppl`: `from uncertis.stats.inference.ppl import sample` | 650 ms | – | 124 ms | |
+| Loading the modules of the library in all 58 examples together | 90.5 s | 25 s | 8.5 s | met |
+
+The third line loads only the package, so its number says little; the line for `sample` was added later and had no target.
+Every public name is the same object by every way to reach it. Each of the 1,383 modules was the first one of a process on Python 3.11, 3.13 and 3.14.
+
+### Functions of the user
+
+In milliseconds.
+
+| Case | Without kernels, at least | Before | Now | Gain | | With kernels, at least | Before | Now | Gain | |
+|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|
+| 40 gradients of a regression with 200 data | 4 | 76.6 | 10.6 | 7.2 | met | 40 | 76.5 | 0.86 | 89 | met |
+| 40 gradients of the density of eight schools | 4 | 5.49 | 0.27 | 20.2 | met | 30 | 5.52 | 0.090 | 61 | met |
+| Two chains from it with 100 + 100 transitions | 1.5 | 708 | 128 | 5.5 | met | 4 | 691 | 101 | 6.9 | met |
+| 500 steps of a method of the order four, four states | 1 | 2.78 | 2.87 | 0.97 | met | 8 | 2.91 | 0.27 | 10.7 | met |
+| A fall with drag until the ground | 1 | 3.95 | 3.79 | 1.04 | met | 8 | 3.96 | 0.31 | 12.9 | met |
+| 50 neighbouring orbits by the Taylor method | – | 297 | 313 | 0.95 |  | 4 | 27.3 | 2.87 | 9.5 | met |
+
+Where the target is 1, nothing was to become slower by more than 5 %.
+
+### Loops that were left
+
+In milliseconds, with kernels.
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| Effective size of 4 chains with 500 draws | 10 | 7.20 | 0.67 | 10.8 | met | 1.04 |
+| Bandwidth for 100 values | 8 | 79.1 | 6.14 | 12.9 | met | 1.08 |
+| Dependence index, 80 runs | 4 | 3.09 | 0.71 | 4.3 | met | 0.96 |
+| 100 predictions of a polynomial chaos | 4 | 2.03 | 0.40 | 5.0 | met | 1.21 |
+| Particle filter with 100 particles, 10 steps | 2 | 4.81 | 1.97 | 2.4 | met | 1.20 |
+| Fit of a curve with 4 parameters | 1.5 | 2.14 | 1.27 | 1.7 | met | 1.14 |
+| Stiff reaction, 194 steps | 2 | 18.9 | 8.72 | 2.2 | met | 0.98 |
+
+The stiff reaction had missed its target in the first measurement of this evening, with 1.8. Two more kernels brought it to 2.2
+([ADR-0716](../../adr/ADR-0716-loops-over-samples-particles-and-implicit-steps.md)).
+
+### Other systems
+
+| Target | Measured | |
+|---|---|---|
+| Wheels for Linux on x86-64 and ARM, macOS and Windows, built and tested by the continuous integration | the workflow is written, and `actionlint` and `cibuildwheel` accept it. A wheel for Linux was built and tested here in the same way. **The workflow has not run yet** | **open** |
+| Windows, here in Wine: the tests of the kernels and of the core pass, with and without kernels | they pass. With kernels every result was compared, also in 26 test files of the callers; the module came from MinGW. The whole suite passes without the module, and the 92 files that use NumPy or Matplotlib and all guides pass with these packages, except for ten of 1,037 files whose failures do not belong to the library: six compare digests that were recorded with the C library of Microsoft, one needs links that Wine does not have, and three need complex functions that its C library does not have. SciPy could not be loaded there | met |
+| Python 3.14: whole suite, continuous integration, package data | the whole suite passes without the module, and the tests of the kernels with it. The version is in the package data and in the workflow | met |
+| Python 3.14 without the global lock: the lock stays off, four threads that use all kernels get the bits of one, no data race | the lock stays off; four threads, each in an order of its own, get the bits of one thread from every kernel; the race detector of GCC has no report about the module | met |
+
+### All examples
+
+| | Before | At most | Now | |
+|---|---:|---:|---:|---|
+| Under the profiler, without drawing | 453 s | 380 s | 325 s | met |
+| Processor time without the profiler and without drawing | 530 s | – | 367 s | |
+
+The limit was set when the profile of the code before took 497 s; in proportion to the 453 s of this evening it would be 347 s.
+42 of the 58 examples take less than 80 % of their time before. Three seemed to take longer, by 7 to 28 %; two of them were run three more
+times in turns with the code before and are not slower.
+
+### Checks of this part
+
+| Check | Extent | Result |
+|---|---|---|
+| Random and spoiled arguments for every kernel | 2,500 seeds for each of 75 functions on Python 3.13, 1,000 on 3.11 and 500 on 3.14 without the lock, ordinary and spoiled (600,000 calls) | no difference |
+| Every sum of three numbers with 5 digits, and random sums | 43,243,551 and 30 million | no accepted result is wrong |
+| Squares and cubes without `pow` | 300 million of each | none wrong; 9.0 % and 9.1 % of them need `pow` |
+| GCC 13.3 and Clang 18.1, `-O0` to `-O3`, for any x86-64 processor, for this one, and with one version of every loop | 24 modules | the same digests; `-ffast-math` is refused |
+| Addresses and undefined behaviour (GCC) | the tests of the kernels, with one version of every loop and for this processor | no report, after a correction |
+| Memory that is read before it is written (Valgrind) | 3,750 ordinary and spoiled calls | no report; a planted error is reported |
+| Every benchmark case in four threads at once | Python 3.13 without and with kernels, 3.14 without the lock | the results of one thread |
+| Races (GCC, with a Python 3.14.6 that was built for it) | the tests with several threads | no report about the module; a planted race is reported |
+| Other processors, in an emulator (QEMU 8.2) with Python 3.13 | the tests of the kernels on ARM and on s390x | no difference; one test starts a second Python, which the emulation cannot |
+| Whole test suite, every result of a kernel compared with its function | 1,037 test files on Python 3.13, twice; the second time with the last C files | no difference |
+| Whole test suite without the module | 1,037 test files on Python 3.11 and 3.14 | passed, after the correction of one test |
+| Errors planted into the C files | 74, and six that only show without the lock | all found |
+| Errors planted into the 54 Python files that this part changed | 148 | all found, four of them only with the module |
+
+After the last change of a C file the random calls (600 new seeds), the compilers, the checks of memory, the races, the planted errors
+and the tests on ARM and Windows were repeated. What the checks of this part found is corrected:
+
+- **Two threads without the global lock.** One could change a list that a kernel was reading, or move a record while the other one
+  searched. In the checked mode a list could change between a kernel and its function
+  ([ADR-0717](../../adr/ADR-0717-other-systems-and-no-global-lock.md)).
+- **Other processors.** `-march=native` ended with an error on a processor that calculates with half precision. A loop without
+  rows moved a null pointer, which is undefined, and changed no result.
+- **Other libraries and compilers.** With functions of its own, a module that MinGW built gave some integrations another last digit.
+  The compiler of Microsoft may replace `exp` in a loop, and older libraries of Windows cut off numbers below the normal range. These two were
+  found by reading and not by a test.
+- **Other file systems.** Windows and macOS do not tell a file `stability.py` from `Stability.py`. The tool that writes the table of names
+  ([ADR-0712](../../adr/ADR-0712-names-that-are-loaded-when-they-are-asked-for.md)) relied on that, so its check failed there.
+- **Older errors of the library** that Python for Windows showed, because the C library of Wine gives other last digits. BFGS without a
+  gradient and the projected method had called wrong places converged, 105 times in 40,000 random problems on Linux
+  ([ADR-0696](../../adr/ADR-0696-units-of-the-unknowns-of-an-optimizer.md)). The estimate of a delay reported little noise as zero or as `2e-8` of
+  the signal ([ADR-0275](../../adr/ADR-0275-timing-effect-on-fitted-transients-and-estimated-delay-between-records.md)). The triangles of a pipe depended on the last
+  digits of its points ([ADR-0684](../../adr/ADR-0684-surfaces-made-of-triangles.md)).
+- **Tests.** Five knew the last digits of one library only. Three needed NumPy and one the compiled module without saying so, and one relied
+  on older files in `__pycache__`. A guide printed an error that rounding changes by half.
+
 ## Do the kernels return the bits of Python?
 
 | Check | Extent | Result |
@@ -198,18 +321,20 @@ tried at the end: the module was refused, but Clang had changed the arithmetic o
 
 ## What is not known
 
-- Only on x86-64 Linux were the kernels tested without an emulator. Nobody has tried macOS and Windows. Other systems get the Python
-  functions unless somebody builds the kernels there; the tests and `kernel_report()` tell whether they work.
+- Only on x86-64 Linux were the kernels tested without an emulator. On Windows they ran in Wine with a module that MinGW had built, and
+  with the C library of Wine, whose functions are not those of Microsoft.
+  Nobody has built them with the compiler of Microsoft or run them on a Mac. The continuous integration will do both; its new jobs had not
+  run when this was written.
 - `exp`, `log`, `sin` and the other functions of the C library agree with those of Python at 39 points each when the module is loaded.
   That they agree everywhere follows from the fact that both call the same library, and is not tested.
 - All times come from one virtual machine whose speed changes by a factor of up to 1.5 within minutes. Ratios of times that were measured
   one after the other are more reliable than the times.
-- Kernels with much work release the lock of the interpreter, but nothing was measured on more than two cores.
+- Nothing was measured on more than two cores, with or without the global lock of Python. How far many threads can go that share
+  counters and lists is not known.
 
 ## What remains to be done
 
-- Kernels give nothing where the work is spread over many small Python functions. Against the Python functions of this version the gain is
-  below 1.1 for forward and reverse derivatives that are not recorded, probabilistic programs, solvers for stiff equations, the
-  integration up to an event, Markov chains, laws of extreme values and the particle filter.
-- There are no wheels with kernels. Everybody who wants them needs a compiler.
-- Python without the global lock switches the lock on when it loads the module.
+- A function of the user has to be handed over with `recorded`. Derivatives of functions that are not recorded gain nothing. A record takes
+  numbers one by one: functions that calculate with arrays of NumPy cannot be recorded.
+- The solver for stiff equations and the fits still call the function of the user from Python, also if it is recorded.
+- The wheels with kernels are not published. Everybody else who wants the kernels needs a compiler.
