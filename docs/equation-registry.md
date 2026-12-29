@@ -505,7 +505,9 @@ For `g(u)=b+a^T u`, `U~N(0,I)`,
 `Var(X)=lambda^2[Gamma(1+2/k)-Gamma(1+1/k)^2]`.
 
 - Domain: positive finite shape and scale, subject to float range.
-- Meaning: lifetime dispersion on the original scale.
+- Meaning: lifetime dispersion on the original scale. The two gamma functions
+  agree to about `k^-2` for a large shape, so their difference is formed as in
+  [EQ-DIST-BASE-008].
 - Code: `stats.distributions.Weibull.variance`.
 - Source: [REF-NIST-DISTRIBUTIONS, Weibull Distribution].
 
@@ -5558,7 +5560,8 @@ Maximum: `x_p = mu - beta log(-log p)`, with `-log p` replaced by
 
 `F(x) = (x-a)^2/((b-a)(c-a))` for `a < x <= c`;
 `S(x) = (b-x)^2/((b-a)(b-c))` for `c <= x < b`; each function uses the
-complement only on the far side of the mode.
+complement only on the far side of the mode, and there only down to one half:
+below that `F(x) = (c-a)/(b-a) + (x-c)(2b-c-x)/((b-a)(b-c))`, and `S` alike.
 
 - Domain: `a <= x <= b`.
 - Meaning: piecewise-quadratic tails evaluated from the nearer endpoint.
@@ -5621,9 +5624,9 @@ difference of upper tails (`a >= 0`), lower tails (`b <= 0`), or as
 - ((phi(alpha) - phi(beta))/Z)^2]`, infinite ends contributing zero.
 
 - Domain: `sigma > 0`, `l < u`.
-- Meaning: mean shift and variance reduction caused by truncation; the
+- Meaning: mean shift and variance reduction caused by truncation. The
   variance bracket loses relative accuracy as a finite end moves far into a
-  tail.
+  tail; it is used only for intervals that contain `mu`, see [EQ-DIST-TN-007].
 - Code: `stats.distributions.TruncatedNormal.mean`,
   `stats.distributions.TruncatedNormal.variance`.
 - Source: [REF-JKB-1994, Chapter 13].
@@ -5676,13 +5679,11 @@ working precision.
 
 `E[X] = mu + sigma (Gamma(1-xi) - 1)/xi` for `xi < 1` (`inf` otherwise) and
 `Var(X) = sigma^2 (Gamma(1-2xi) - Gamma(1-xi)^2)/xi^2` for `xi < 1/2`
-(`inf` otherwise). For `|xi| < 0.01` the series
-`log Gamma(1-xi) = gamma_E xi + sum_(k>=2) zeta(k) xi^k / k = xi S_1` gives
-`(Gamma(1-xi)-1)/xi = expm1(xi S_1)/xi` and the variance factor
-`exp(2 xi S_1) S_2 expm1(xi^2 S_2)/(xi^2 S_2)` with
-`S_2 = sum_(k>=2) zeta(k) (2^k - 2) xi^(k-2) / k`.
+(`inf` otherwise). The mean is formed as `expm1(log Gamma(1-xi))/xi` with a
+logarithm that keeps its digits near `xi = 0`, the variance as in
+[EQ-DIST-BASE-008].
 
-- Domain: `sigma > 0`, real `xi`; series truncated at `k = 12`.
+- Domain: `sigma > 0`, real `xi`.
 - Meaning: moments converge continuously to the Gumbel values
   `mu + sigma gamma_E` and `sigma^2 pi^2/6` without cancellation.
 - Code: `stats.distributions.GeneralizedExtremeValue.mean`,
@@ -6151,12 +6152,9 @@ Weibull: `Gamma(1 + 2/k)/Gamma(1 + 1/k)^2 - 1 = v/m^2`,
   moment), searched on `[-50, 1/3)`.
 - Meaning: the squared coefficient of variation decreases strictly in the
   Weibull shape and the GEV skewness increases strictly in `xi` from `-inf`
-  to `+inf`, so each equation has one root (Brent's method). The skewness
-  is evaluated through `a = L2 - 2 L1`, `b = L3 - 3 L1`,
-  `L_j = log g_j`, as `(b - 3a + phi(b) - 3 phi(a))/expm1(a)^(3/2)` times
-  `sign(xi)`, `phi(t) = e^t - 1 - t`, with the log-gamma Maclaurin series
-  for `|xi| < 0.05`; its `xi = 0` value is the Gumbel skewness
-  `12 sqrt(6) zeta(3)/pi^3`.
+  to `+inf`, so each equation has one root (Brent's method). Both sides are
+  evaluated as in [EQ-DIST-BASE-008]; the skewness at `xi = 0` is that of the
+  Gumbel law, `12 sqrt(6) zeta(3)/pi^3`.
 - Code: `stats.inference.estimation.moments._weibull_inverse`,
   `stats.inference.estimation.moments._gev_inverse`,
   `stats.inference.estimation.moments._gev_skewness`.
@@ -7668,7 +7666,8 @@ element of a seeded permutation to fold `i mod K`.
 ### EQ-NUM-STIRLING-001 — Stirling-difference prefactors for large parameters
 
 `stirling_error(a) = lgamma(a) - (a - 1/2) log a + a - log sqrt(2 pi)
-= sum_(k=1..7) B_(2k) / (2k (2k-1) a^(2k-1))` for `a >= 15`;
+= sum_(k=1..7) B_(2k) / (2k (2k-1) a^(2k-1))` for `a >= 15`, and
+`stirling_error(a) - stirling_error(a + 1) = (a + 1/2) log(1 + 1/a) - 1`;
 `log1pmx(t) = log(1 + t) - t = -t y + 2 sum_(k>=1) y^(2k+1)/(2k+1)`,
 `y = t/(2+t)`, for `|t| <= 1/2`;
 `a log x - x - lgamma(a) = a log1pmx((x-a)/a) + log(a)/2 - log sqrt(2 pi)
@@ -7682,7 +7681,8 @@ element of a seeded permutation to fold `i mod K`.
 - Meaning: removes the cancellation between `lgamma` values of size
   `a log a` that cost relative errors of `1e-5` to `1e-3` in densities and
   incomplete-function prefactors at shapes `1e10` to `1e12`.
-- Code: `stats.distributions._special.stirling_error`, `stats.distributions._special.log1pmx`,
+- Code: `stats.distributions._special.stirling_error`,
+  `stats.distributions._special.stirling_remainder`, `stats.distributions._special.log1pmx`,
   `stats.distributions._special.log_gamma_kernel`,
   `stats.distributions._special.log_beta_kernel`,
   `stats.distributions._special.log_gamma_ratio`,
@@ -8461,7 +8461,9 @@ nats.
 
 - Domain: positive shapes and rate; `psi` is the digamma function.
 - Meaning: from `E[log X] = psi(k) - log lambda` (gamma) and
-  `E[log X] = psi(a) - psi(a+b)` (beta).
+  `E[log X] = psi(a) - psi(a+b)` (beta). A shape `x >= 2` enters through the
+  remainder `e(x)` of [EQ-NUM-STIRLING-001] and `L(x) = log x - psi(x)`, so the
+  terms `x log x` and `x` cancel by hand.
 - Code: `stats.information.gamma_entropy`, `stats.information.beta_entropy`,
   `stats.distributions.Beta.entropy` (both through
   `stats.distributions._special.beta_entropy_nats`).
@@ -13181,7 +13183,9 @@ used for `E[(X - mu)^k]` and `H = -E[log f(X)]` by tanh-sinh quadrature;
   `nan` from the quadrature, so families with heavy tails supply closed
   forms (`inf` for a divergent moment, `nan` for an undefined one).
 - Meaning: default `skewness`, excess `kurtosis`, `entropy`, and wrapper
-  means and variances.
+  means and variances. All laws of the package with one parametric family have
+  closed forms ([EQ-DIST-SHAPE-001], [EQ-DIST-SHAPE-003], [EQ-DIST-BASE-008],
+  [EQ-DIST-TN-007]); mixtures and truncated laws of any kind use this one.
 - Code: `stats.distributions.ContinuousDistribution`, `stats.distributions.Truncated`.
 - Source: [REF-TAKAHASI-MORI-1974], [REF-CASELLA-BERGER-2002, Chapter 2].
 
@@ -13217,7 +13221,8 @@ degenerate law returns its atom rather than the end of its nominal support.
 `[quantile(1e-17), isf(1e-17)]`.
 
 - Domain: integer laws with finite moments; neglected mass below `2e-17`.
-- Meaning: default `entropy`, `skewness`, and excess `kurtosis` of count laws.
+- Meaning: default `entropy`, `skewness`, and excess `kurtosis` of count laws;
+  see [EQ-DIST-SHAPE-002] and [EQ-DIST-BASE-009] for the laws of the package.
 - Code: `stats.distributions.DiscreteDistribution`.
 - Source: [REF-COVER-THOMAS-2006, Chapter 2], [REF-JKB-2005, Chapter 1].
 
@@ -13225,6 +13230,8 @@ degenerate law returns its atom rather than the end of its nominal support.
 
 Skewness `0` (`nu > 3`), excess kurtosis `6/(nu - 4)` (`nu > 4`; `inf` for
 `2 < nu <= 4`), `H = (nu+1)/2 [psi((nu+1)/2) - psi(nu/2)] + log(sqrt(nu) B(nu/2, 1/2)) + log sigma`.
+For `nu >= 4`, with `h = nu/2`, the Stirling remainder `e` and `L = log - psi`:
+`H = log(2 pi e)/2 + log(1 + 1/nu)/2 + e(h) - e(h+1/2) + (h+1/2) [L(h) - L(h+1/2)] + log sigma`.
 
 - Domain: `nu > 0`; undefined moments are `nan` (`nu <= 1` for the mean and
   variance, `nu <= 3` for the skewness, `nu <= 2` for the kurtosis).
@@ -13344,6 +13351,23 @@ the side of the mode `floor((n+1)(K+1)/(N+2))`.
 - Meaning: successes in draws without replacement.
 - Code: `stats.distributions.Hypergeometric`.
 - Source: [REF-JKB-2005, Chapter 6].
+
+### EQ-DIST-TN-007 — Truncated normal moments about the mean
+
+On the standardized interval `[alpha, beta]` let `p` be the point next to zero
+and `z = p + t`. The density is `exp(-p t - t^2/2)/I`; `m = E t`, and the central
+moments are `E (t - m)^k`. Entropy: `log sigma + log I + p m + E t^2/2`.
+
+- Domain: every truncation interval; Gauss-Legendre rule with 64 nodes over the
+  part where `p t + t^2/2 <= 50`.
+- Meaning: mean and variance for an interval on one side of `mu`, where the
+  closed form [EQ-DIST-TN-003] loses about `alpha^4` units, and the higher
+  moments and the entropy for all intervals. No term cancels except in the third
+  moment.
+- Code: `stats.distributions._moments.truncated_normal_moments`,
+  `stats.distributions.TruncatedNormal`.
+- Source: derived here from the density [REF-JKB-1994, Chapter 13]; compared with
+  ball arithmetic.
 
 ### EQ-DIST-HYPERGEOM-002 — Hypergeometric moments
 
@@ -16245,6 +16269,136 @@ the posterior under the uniform `Beta(1, 1)` prior.
   large.
 - Code: `visualization.interactive.bayesian_updating_explainer`.
 - Source: [REF-GELMAN-ETAL-2013, Chapter 2].
+
+### EQ-DIST-SHAPE-001 — Skewness and excess kurtosis of continuous laws
+
+| Law | Skewness | Excess kurtosis |
+|---|---|---|
+| normal | `0` | `0` |
+| uniform | `0` | `-6/5` |
+| exponential | `2` | `6` |
+| gamma, shape `k` | `2/sqrt(k)` | `6/k` |
+| chi-square, `nu` | `sqrt(8/nu)` | `12/nu` |
+| logistic | `0` | `6/5` |
+| Gumbel, maxima | `12 sqrt(6) zeta(3)/pi^3` | `12/5` |
+| lognormal, `w = exp(sigma^2)` | `(w + 2) sqrt(w - 1)` | `w^4 + 2 w^3 + 3 w^2 - 6` |
+
+Beta, `s = a + b`: `2 (b - a) sqrt(s + 1)/((s + 2) sqrt(a b))` and
+`6 [(a - b)^2 (s + 1) - a b (s + 2)]/(a b (s + 2) (s + 3))`.
+F, `m = nu1`, `n = nu2`: `(2 m + n - 2) sqrt(8 (n - 4))/((n - 6) sqrt(m (m + n - 2)))`
+for `n > 6` and
+`12 [m (5 n - 22) (m + n - 2) + (n - 4) (n - 2)^2]/(m (n - 6) (n - 8) (m + n - 2))`
+for `n > 8`.
+Generalized Pareto: `2 (1 + xi) sqrt(1 - 2 xi)/(1 - 3 xi)` for `xi < 1/3` and
+`6 (1 + xi - 6 xi^2 - 2 xi^3)/((1 - 3 xi) (1 - 4 xi))` for `xi < 1/4`.
+
+- Domain: a third or fourth moment that diverges gives `inf`, an infinite
+  variance `nan`. A finite value beyond the range of floats is an
+  `OverflowError`.
+- Meaning: shape numbers without a quadrature and without the location and the
+  scale. Fractions whose numerators can cancel are formed in rational arithmetic.
+- Code: the properties `skewness` and `kurtosis` of `stats.distributions.Normal`,
+  `Uniform`, `Exponential`, `Gamma`, `ChiSquare`, `Beta`, `PERT`, `FisherF`,
+  `LogNormal`, `Logistic`, `Gumbel` and `GeneralizedPareto`.
+- Source: classical, not read in a source for this record
+  ([REF-JKB-1994], [REF-JKB-1995] and [REF-HOSKING-WALLIS-1987] as the places
+  where the laws are treated); the tests form them from rational raw moments in
+  `tests/test_moments_and_entropies.py`.
+
+### EQ-DIST-SHAPE-002 — Skewness and excess kurtosis of laws of counts
+
+With `q = 1 - p`:
+
+| Law | Skewness | Excess kurtosis |
+|---|---|---|
+| Bernoulli, binomial (`n` trials) | `(1 - 2 p)/sqrt(n p q)` | `(1 - 6 p q)/(n p q)` |
+| Poisson | `1/sqrt(lam)` | `1/lam` |
+| geometric, negative binomial (`r` successes) | `(2 - p)/sqrt(r q)` | `6/r + p^2/(r q)` |
+
+Hypergeometric, `P = n K (N - K) (N - n)`:
+`(N - 2 K) (N - 2 n) sqrt(N - 1)/((N - 2) sqrt(P))` and
+`{(N - 1) N^2 [N (N + 1) - 6 K (N - K) - 6 n (N - n)] + 6 P (5 N - 6)}/(P (N - 2) (N - 3))`.
+
+- Domain: `nan` for a certain result; populations of two and three by hand.
+- Meaning: the same numbers as sums over all counts, whose number of terms
+  grows with the standard deviation.
+- Code: the properties `skewness` and `kurtosis` of `stats.distributions.Bernoulli`,
+  `Binomial`, `Poisson`, `Geometric`, `NegativeBinomial` and `Hypergeometric`.
+- Source: classical, not read in a source for this record ([REF-JKB-2005] as the
+  place where the laws are treated); the tests form them from rational factorial
+  moments in `tests/test_moments_and_entropies.py`.
+
+### EQ-DIST-SHAPE-003 — Entropies in closed form
+
+`H(F(nu1, nu2)) = H(Beta(a, b)) + log(b/a) + 2 [psi(a + b) - psi(b)]` with
+`a = nu1/2`, `b = nu2/2`, for `a, b >= 2` formed as `log(2 pi (1/a + 1/b))/2 + e(a) + e(b) - e(a + b)
++ (a - 1) L(a) + (b + 1) L(b) - (a + b) L(a + b)` with `e` and `L` of [EQ-INFO-DH-003]; `H(Weibull) = gamma_E (1 - 1/k) + log(lambda/k) + 1`;
+`H(logistic) = log(s) + 2`; `H(Bernoulli) = -p log p - q log q`;
+`H(geometric) = H(Bernoulli)/p`. For a negative binomial law
+`H = -r log p - (r q/p) log q + log (r-1)! - sum_(j=1..r-1) E log(K + j)` with
+`E log(K + j) = int_0^inf [exp(-t) - exp(-j t) (p/(1 - q exp(-t)))^r] dt/t`.
+
+- Domain: every valid parameter; the integral is used for `r <= 50` and a
+  standard deviation of 200 or more.
+- Meaning: the first relation follows from the density of the F law, whose
+  logarithm needs `E log X = log(b/a) + psi(a) - psi(b)` and
+  `E log(1 + a X/b) = psi(a + b) - psi(b)`. The integral uses
+  `log x = int_0^inf (exp(-t) - exp(-x t)) dt/t`; with `y = log t` the
+  trapezoidal rule with the step 0.2 is exact to rounding.
+- Code: the property `entropy` of `stats.distributions.FisherF`, `Weibull`,
+  `Logistic`, `Bernoulli`, `Geometric` and `NegativeBinomial`;
+  `stats.information.differential_entropy`.
+- Source: derived here from the definition [REF-COVER-THOMAS-2006, Chapter 8];
+  compared with ball arithmetic and with sums over all counts.
+
+### EQ-DIST-BASE-008 — Moments of a power of an exponential variable
+
+For a standard exponential `Y`, `E Y^(j h) = exp K(j h)` with
+`K(t) = log Gamma(1 + t)`. With the differences
+`A = K(2h) - 2 K(h)`, `D3 = K(3h) - 3 K(2h) + 3 K(h)`,
+`D4 = K(4h) - 4 K(3h) + 6 K(2h) - 4 K(h)`, `B = 3 A + D3` and
+`C = 6 A + 4 D3 + D4`, the variance, the third and the fourth central moment of
+`Y^h/Gamma(1 + h)` are `exp(A) - 1`, `exp(B) - 3 exp(A) + 2` and
+`exp(C) - 4 exp(B) + 6 exp(A) - 3`.
+
+- Domain: `h > -1/j` for the moment of order `j`.
+- Meaning: a Weibull variable is `scale Y^(1/shape)` and an extreme-value
+  variable `mu - sigma (Y^h - 1)/h` with `h = -xi`. For a small `h` the central
+  moments are of the order `h^2`, `h^3` and `h^4`, and the numbers of which they
+  are differences agree in as many digits. For `|h| <= 1/8` the three
+  differences come from the series of [EQ-NUM-GAMMA-005], in which the terms of
+  lower order are left out, with the logarithms collected: `A = 4 h^2 S(2h) -
+  2 h^2 S(h) - log(1 - h^2/(1+h)^2)`, and `D3` and `D4` alike. Beyond that they are
+  formed in double-double arithmetic. The squares of `A` in the fourth moment
+  cancel by hand.
+- Code: `stats.distributions._moments.power_variance`,
+  `stats.distributions._moments.power_skewness`,
+  `stats.distributions._moments.power_kurtosis`; used by
+  `stats.distributions.Weibull`, `stats.distributions.GeneralizedExtremeValue`
+  and the method of moments.
+- Source: derived here; the series is that of [REF-NIST-DLMF-GAMMA, Section
+  5.7(i)]; compared with ball arithmetic.
+
+### EQ-DIST-BASE-009 — Entropy of a wide law of counts from some of its masses
+
+`-sum_k p_k log p_k ~= -h sum_j p_(jh) log p_(jh)` with a step `h` of a quarter
+of the standard deviation `sigma`.
+
+- Domain: binomial, Poisson and hypergeometric laws, which are sums of
+  independent indicators or limits of such sums, and negative binomial laws with
+  more than 50 successes and a step that depends on `r`.
+- Meaning: the sum of every `h`-th mass, times `h`, differs from one by the
+  characteristic function at the multiples of `2 pi/h`. For a sum of independent
+  indicators this is at most `exp(-2 sigma^2 sin^2(pi/h))` for the first of
+  them, below `exp(-300)`; for a negative binomial law
+  `(1 + 4 sigma^2 sin^2(pi/h)/r)^(-r/2)`. For the terms `p log p` no bound is
+  proved here. They are the same function times a polynomial to leading order,
+  and the measured differences from the full sums are rounding errors.
+- Code: `stats.distributions.DiscreteDistribution.entropy`,
+  `stats.distributions._moments.indicator_counts`.
+- Source: Poisson's summation formula, derived here; that a hypergeometric law is
+  a sum of independent indicators is a known result (its generating polynomial
+  has real zeros only), not read in a source for this record.
 
 ### EQ-DIST-BASE-005 — Density from its logarithm with saturation
 

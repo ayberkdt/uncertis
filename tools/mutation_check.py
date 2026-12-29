@@ -8267,8 +8267,13 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0501_weibull_std_from_the_variance",
         path="uncertis/stats/distributions/positive/weibull.py",
-        old="self.scale * math.sqrt(self._variance_factor()),",
-        new="math.sqrt(self.variance),",
+        old=(
+            '            self.scale * self._relative_deviation(), "Weibull", '
+            '"standard deviation"\n'
+        ),
+        new=(
+            '            math.sqrt(self.variance), "Weibull", "standard deviation"\n'
+        ),
         tests=(
             "test_assurance_guard_distribution_moments.StandardDeviationFromParametersTests.test_std_matches_the_closed_form_at_every_scale",
         ),
@@ -21492,6 +21497,144 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_log_tail_repair.LargeParameterTests",),
         origin="negative control of ADR-0724",
         meaning="The exact offset is left out of one of the two terms.",
+    ),
+    Mutant(
+        name="variance_of_a_narrow_power",
+        path="uncertis/stats/distributions/_moments.py",
+        old=(
+            "        second = 4.0 * twice - 2.0 * first + _log_slope(-h "
+            "* h * part) * part\n"
+        ),
+        new="        second = 4.0 * twice - first + _log_slope(-h * h * part) * part\n",
+        tests=("test_moments_and_entropies.PowersOfAnExponential.test_known_laws",),
+        origin="negative control of ADR-0725",
+        meaning="A narrow Weibull law has another variance.",
+    ),
+    Mutant(
+        name="cubes_of_the_skewness",
+        path="uncertis/stats/distributions/_moments.py",
+        old="            - 3.0 * second * second * second * _exp_rest(small)\n",
+        new="            - 2.0 * second * second * second * _exp_rest(small)\n",
+        tests=("test_moments_and_entropies.PowersOfAnExponential.test_factorials",),
+        origin="negative control of ADR-0725",
+        meaning="The skewness of a power of an exponential number is off.",
+    ),
+    Mutant(
+        name="squares_of_the_kurtosis",
+        path="uncertis/stats/distributions/_moments.py",
+        old="        + h * (6.0 * third * third + 6.0 * second * fourth)\n",
+        new="        + h * (3.0 * third * third + 6.0 * second * fourth)\n",
+        tests=("test_moments_and_entropies.PowersOfAnExponential.test_factorials",),
+        origin="negative control of ADR-0725",
+        meaning="The kurtosis of a power of an exponential number is off.",
+    ),
+    Mutant(
+        name="moments_about_the_end",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    offsets = [t - mean for t in points]\n",
+        new="    offsets = points\n",
+        tests=(
+            "test_moments_and_entropies.TruncatedNormals.test_far_tails_are_exponential",
+        ),
+        origin="negative control of ADR-0725",
+        meaning=(
+            "Moments of a truncated law are taken about the end of its "
+            "interval."
+        ),
+    ),
+    Mutant(
+        name="coarse_waiting_times",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    step = 0.2\n",
+        new="    step = 0.8\n",
+        tests=("test_moments_and_entropies.Entropies.test_waiting_times",),
+        origin="negative control of ADR-0725",
+        meaning="The integral behind an entropy has too few points.",
+    ),
+    Mutant(
+        name="one_mass_for_each_deviation",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    return range(first, last + 1, max(1, int(0.25 * deviation)))\n",
+        new="    return range(first, last + 1, max(1, int(2.0 * deviation)))\n",
+        tests=("test_moments_and_entropies.Entropies.test_few_masses_are_enough",),
+        origin="negative control of ADR-0725",
+        meaning="The entropy of a wide law of counts adds too few masses.",
+    ),
+    Mutant(
+        name="kurtosis_of_a_beta_law",
+        path="uncertis/stats/distributions/_moments.py",
+        old=(
+            '        lead, product * (total + 2) * (total + 3), "the '
+            'excess kurtosis of a beta law"\n'
+        ),
+        new=(
+            '        lead, product * (total + 2) * (total + 2), "the '
+            'excess kurtosis of a beta law"\n'
+        ),
+        tests=("test_moments_and_entropies.Rational.test_gamma_and_beta",),
+        origin="negative control of ADR-0725",
+        meaning="A formula has a wrong denominator.",
+    ),
+    Mutant(
+        name="student_entropy_by_differences",
+        path="uncertis/stats/distributions/location_scale/student_t.py",
+        old=(
+            "        if half >= 2.0:\n"
+            "            beside = half + 0.5\n"
+        ),
+        new=(
+            "        if half >= 1e300:\n"
+            "            beside = half + 0.5\n"
+        ),
+        tests=(
+            "test_moments_and_entropies.Entropies.test_student_near_the_normal_law",
+        ),
+        origin="negative control of ADR-0725",
+        meaning="For many degrees of freedom the entropy is off by up to a half.",
+    ),
+    Mutant(
+        name="remainder_without_its_steps",
+        path="uncertis/stats/distributions/_special.py",
+        old="    return math.fsum(steps) + stirling_error(x)\n",
+        new="    return stirling_error(x)\n",
+        tests=("test_moments_and_entropies.Entropies.test_logarithms_that_cancel",),
+        origin="negative control of ADR-0725",
+        meaning="Entropies for shapes between 2 and 15 are off by up to 0.04.",
+    ),
+    Mutant(
+        name="fisher_entropy_of_the_other_ratio",
+        path="uncertis/stats/distributions/_special.py",
+        old=(
+            "        return value + _entropy_share(a, -1.0) "
+            "+ _entropy_share(b, 1.0)\n"
+        ),
+        new=(
+            "        return value + _entropy_share(a, 1.0) "
+            "+ _entropy_share(b, -1.0)\n"
+        ),
+        tests=("test_moments_and_entropies.Entropies.test_logarithms_that_cancel",),
+        origin="negative control of ADR-0725",
+        meaning="The degrees of freedom of numerator and denominator are exchanged.",
+    ),
+    Mutant(
+        name="triangle_by_subtraction",
+        path="uncertis/stats/distributions/bounded/triangular.py",
+        old="        if above <= 0.5:\n",
+        new="        if True:\n",
+        tests=(
+            "test_moments_and_entropies.NearTheEnds.test_triangular_with_the_mode_at_an_end",
+        ),
+        origin="negative control of ADR-0725",
+        meaning="A small probability is formed as a difference from one.",
+    ),
+    Mutant(
+        name="hypergeometric_kurtosis",
+        path="uncertis/stats/distributions/discrete/hypergeometric.py",
+        old="        lead += 6 * product * (5 * size - 6)\n",
+        new="        lead += 6 * product * (5 * size + 6)\n",
+        tests=("test_moments_and_entropies.Rational.test_hypergeometric",),
+        origin="negative control of ADR-0725",
+        meaning="A formula has a wrong sign.",
     ),
     Mutant(
         name="binned_quantiles_without_the_next_value",

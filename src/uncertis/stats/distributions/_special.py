@@ -2511,7 +2511,82 @@ def beta_continued_fraction(
     return _beta_continued_fraction(a, b, x, complement)
 
 
-_ENTROPY_ASYMPTOTIC_SHAPE = 15.0
+_ENTROPY_ASYMPTOTIC_SHAPE = 2.0
+
+
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.11", relation="background")
+def stirling_remainder(x: float) -> float:
+    """Return the remainder of Stirling's formula to some ``1e-16``.
+
+    From ``x = 15`` on it is :func:`stirling_error`. That function takes the defining
+    difference below, whose terms go up to 40, which is what the prefactors need. Here
+    the argument is lifted with ``e(x) - e(x + 1) = (x + 1/2) log(1 + 1/x) - 1``.
+
+    Args:
+        x: Argument, two or more.
+
+    Equation:
+        [EQ-NUM-STIRLING-001].
+
+    References:
+        [REF-NIST-DLMF-GAMMA, Section 5.11].
+
+    """
+    steps = []
+    while x < STIRLING_SERIES_START:
+        steps.append((x + 0.5) * math.log1p(1.0 / x) - 1.0)
+        x += 1.0
+    return math.fsum(steps) + stirling_error(x)
+
+
+@_equation("EQ-INFO-DH-003")
+def _entropy_share(x: float, step: float) -> float:
+    """Return ``e(x) + (x + step) L(x)``, what is left of a large shape in an entropy.
+
+    Args:
+        x: Shape, two or more.
+        step: Number that comes from the density.
+
+    References:
+        [EQ-INFO-DH-003]. No outside source is needed.
+
+    """
+    return stirling_remainder(x) + (x + step) * log_minus_digamma(x)
+
+
+@_equation("EQ-INFO-DH-003")
+@_equation("EQ-NUM-DIGAMMA-001")
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+@_source("REF-NIST-DLMF-GAMMA", where="Sections 5.2 and 5.11", relation="background")
+def gamma_entropy_nats(shape: float) -> float:
+    """Return the differential entropy of ``Gamma(k, 1)`` in nats.
+
+    ``h = k + log Gamma(k) + (1 - k) psi(k)``. For ``k >= 2`` the terms of size
+    ``k log k`` cancel analytically: with the Stirling remainder ``e(k) = log
+    Gamma(k) - (k - 1/2) log k + k - log sqrt(2 pi)`` and ``L(k) = log k -
+    psi(k)`` it is ``log sqrt(2 pi) + (log k)/2 + e(k) + (k - 1) L(k)``, which
+    keeps its accuracy for every large ``k`` (the direct sum loses all digits
+    near ``k = 1e15``).
+
+    Args:
+        shape: Finite positive shape ``k``.
+
+    Returns:
+        Differential entropy for a unit rate.
+
+    Equation:
+        [EQ-INFO-DH-003], [EQ-NUM-STIRLING-001], [EQ-NUM-DIGAMMA-001].
+
+    References:
+        [REF-COVER-THOMAS-2006, Chapter 8], [REF-NIST-DLMF-GAMMA, Sections
+        5.2 and 5.11].
+
+    """
+    if shape < _ENTROPY_ASYMPTOTIC_SHAPE:
+        return shape + math.lgamma(shape) + (1.0 - shape) * digamma(shape)
+    return _LOG_SQRT_TWO_PI + 0.5 * math.log(shape) + _entropy_share(shape, -1.0)
 
 
 @_equation("EQ-INFO-DH-003")
@@ -2523,7 +2598,7 @@ def beta_entropy_nats(a: float, b: float) -> float:
     """Return the ``Beta(a, b)`` differential entropy in nats.
 
     ``h = log B(a, b) - (a - 1) psi(a) - (b - 1) psi(b) + (a + b - 2) psi(a + b)``.
-    When ``max(a, b) >= 15`` each large argument ``x`` is expanded as
+    When ``max(a, b) >= 2`` each such argument ``x`` is expanded as
     ``log Gamma(x) = (x - 1/2) log x - x + log sqrt(2 pi) + e(x)`` and
     ``psi(x) = log x - L(x)`` (Stirling remainder ``e``, ``L = log - psi``),
     so the terms of size ``x log x`` and ``x`` cancel analytically; the direct
@@ -2564,23 +2639,48 @@ def beta_entropy_nats(a: float, b: float) -> float:
     total = small + large
     # Large-argument part: (log x)/2 + e(x) + (x - 1) L(x) for the larger
     # shape, minus 3 (log s)/2 + e(s) + (s - 2) L(s) for the sum.
-    value = (
-        0.5 * math.log(large)
-        - 1.5 * math.log(total)
-        + stirling_error(large)
-        - stirling_error(total)
-        + (large - 1.0) * log_minus_digamma(large)
-        - (total - 2.0) * log_minus_digamma(total)
-    )
+    value = 0.5 * math.log(large) - 1.5 * math.log(total)
+    value += _entropy_share(large, -1.0) - _entropy_share(total, -2.0)
     if small >= _ENTROPY_ASYMPTOTIC_SHAPE:
         # The linear terms -a - b + s cancel exactly; one log sqrt(2 pi) stays.
-        value += (
-            _LOG_SQRT_TWO_PI
-            + 0.5 * math.log(small)
-            + stirling_error(small)
-            + (small - 1.0) * log_minus_digamma(small)
-        )
+        value += _LOG_SQRT_TWO_PI + 0.5 * math.log(small) + _entropy_share(small, -1.0)
     else:
         # The linear terms -large + s equal the small shape exactly.
         value += math.lgamma(small) - (small - 1.0) * digamma(small) + small
     return value
+
+
+@_equation("EQ-DIST-SHAPE-003")
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+def fisher_entropy_nats(a: float, b: float) -> float:
+    """Return the entropy of the F law with ``2 a`` and ``2 b`` degrees of freedom.
+
+    It is ``H(Beta(a, b)) + log(b/a) + 2 [psi(a + b) - psi(b)]``. For a shape from two
+    on the logarithms of this sum are collected, as in :func:`beta_entropy_nats`. With
+    two such shapes ``log(2 pi (1/a + 1/b))/2`` is left.
+
+    Args:
+        a: Positive first shape.
+        b: Positive second shape.
+
+    Equation:
+        [EQ-DIST-SHAPE-003], [EQ-NUM-STIRLING-001].
+
+    References:
+        [REF-COVER-THOMAS-2006, Chapter 8].
+
+    """
+    total = a + b
+    if max(a, b) < _ENTROPY_ASYMPTOTIC_SHAPE:
+        rise = math.log1p(a / b) + (log_minus_digamma(b) - log_minus_digamma(total))
+        return beta_entropy_nats(a, b) + (math.log(b) - math.log(a)) + 2.0 * rise
+    value = -_entropy_share(total, 0.0)
+    if min(a, b) >= _ENTROPY_ASYMPTOTIC_SHAPE:
+        value += _LOG_SQRT_TWO_PI + 0.5 * math.log(1.0 / a + 1.0 / b)
+        return value + _entropy_share(a, -1.0) + _entropy_share(b, 1.0)
+    if a < b:
+        value += 0.5 * math.log1p(a / b) - math.log(a) + _entropy_share(b, 1.0)
+        return value + math.lgamma(a) - (a - 1.0) * digamma(a) + a
+    value += 0.5 * math.log1p(b / a) + math.log(b) + _entropy_share(a, -1.0)
+    return value + math.lgamma(b) - (b + 1.0) * digamma(b) + b

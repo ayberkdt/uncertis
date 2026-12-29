@@ -48,6 +48,8 @@ LOG_MIN = -744.0
 LOG_MAX = 709.0
 SINH_LIMIT = 710.0
 LOGIT_LIMIT = 744.0
+#: log(2 pi e)/2, the entropy of a standard normal law
+HALF_LOG_TWO_PI_E = 1.4189385332046727
 
 
 @_source(

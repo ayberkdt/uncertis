@@ -33,6 +33,7 @@ from uncertis.stats.distributions._log_tails import (
     log_beta_tail,
     log_unit_pair,
 )
+from uncertis.stats.distributions._moments import waiting_time_entropy
 from uncertis.stats.distributions._saddle import binomial_log_mass
 from uncertis.stats.distributions._special import (
     regularized_beta,
@@ -40,6 +41,11 @@ from uncertis.stats.distributions._special import (
 )
 from uncertis.stats.distributions.constraints import POSITIVE_FINITE, POSITIVE_INTEGER
 from uncertis.stats.distributions.support import IntegerSupport
+
+#: Up to this number of successes, and from this standard deviation on, the entropy is
+#: an integral over the generating function.
+_FEW_SUCCESSES = 50
+_WIDE = 200.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,6 +430,85 @@ class NegativeBinomial(DiscreteDistribution):
             "NegativeBinomial",
             "standard deviation",
         )
+
+    @_equation("EQ-DIST-BASE-009")
+    def _entropy_counts(self) -> range:
+        """Return the counts whose masses the entropy adds.
+
+        The law is a sum of ``r`` geometric variables. The sum over every
+        ``h``-th mass differs from the whole one by a part of at most
+        ``(1 + 4 sigma^2 sin^2(pi/h)/r)^(-r/2)``, which is kept below ``1e-20``.
+
+        References:
+            [EQ-DIST-BASE-009]. No outside source is needed.
+
+        """
+        need = 0.25 * self.r * math.expm1(92.0 / self.r)
+        counts = self._counts()
+        step = max(1, int(math.pi * self.std / math.sqrt(need) * 0.5))
+        return range(counts.start, counts.stop, step)
+
+    @property
+    @_equation("EQ-DIST-BASE-009")
+    @_equation("EQ-DIST-SHAPE-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 2", relation="background")
+    def entropy(self) -> float:
+        """Return the Shannon entropy in nats.
+
+        A wide law with few successes, ``r <= 50``, has too many masses to add
+        and too steep a start to leave some out. Its entropy is an integral over
+        the generating function instead.
+
+        Equation:
+            [EQ-DIST-SHAPE-003], [EQ-DIST-BASE-009].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 2].
+
+        """
+        if self.p == 1.0:
+            return 0.0
+        if self.r > _FEW_SUCCESSES or self.std < _WIDE:
+            counts = self._entropy_counts()
+            terms = [p * math.log(p) for _, p in self._mass_points(counts)]
+            return -math.fsum(terms) * counts.step
+        return waiting_time_entropy(self.r, self.p)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 5", relation="background")
+    def skewness(self) -> float:
+        """Return ``(2 - p)/sqrt(r (1 - p))``, ``nan`` for ``p = 1``.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 5].
+
+        """
+        if self.p == 1.0:
+            return math.nan
+        return (2.0 - self.p) / math.sqrt(self.r * (1.0 - self.p))
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 5", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``6/r + p^2/(r (1 - p))``.
+
+        ``nan`` for ``p = 1``.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 5].
+
+        """
+        if self.p == 1.0:
+            return math.nan
+        return (6.0 + self.p * self.p / (1.0 - self.p)) / self.r
 
     @_equation("EQ-DIST-NBIN-001")
     @_source("REF-DEVROYE-1986", where="Chapter III", relation="background")

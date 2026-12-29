@@ -94,16 +94,16 @@ negative, and it changes under a change of variables.
 | `GPD(sigma = 1.3, xi = 0.3)` | `log sigma + xi + 1` | 1.56236 |
 | `N_2(Sigma = [[1, .5], [.5, 2]])` | `(d log(2 pi e) + log det Sigma)/2` | 3.11768 |
 
-`differential_entropy(law)` accepts the distribution objects listed above.
+`differential_entropy(law)` returns the `entropy` of these and of eleven more laws, 20 in
+all (ADR-0725): Cauchy, chi-square, Fisher, Laplace, logistic, Pareto, PERT, Rayleigh,
+Student, triangular and Weibull laws.
 Each closed form agrees with Simpson integration of `-f log f` to `2e-6`
 (`1e-5` for the heavy-tailed GPD). The bivariate normal agrees with a
 `0.04`-step grid to `1e-6`.
 
-**Design note.** These are functions in `stats.information`, not new `entropy`
-properties on the existing distribution classes. That keeps the change
-non-invasive: no existing distribution module was edited. The one exception
-is the new `GeneralizedPareto`, which carries an `entropy` property. ADR-0036
-records the decision.
+**Design note.** These were functions in `stats.information` and no properties of the
+laws at first (ADR-0036). Since ADR-0725 every law has an `entropy`, and
+`differential_entropy` returns it for the laws with a closed form.
 
 ## 5. KL divergence between Gaussians (EQ-INFO-KLG-001/002)
 

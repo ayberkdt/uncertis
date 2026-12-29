@@ -21,7 +21,11 @@ from uncertis.stats.distributions._base import (
     ContinuousDistribution,
     finite_or_overflow,
 )
-from uncertis.stats.distributions._continuous import density_from_log
+from uncertis.stats.distributions._continuous import (
+    HALF_LOG_TWO_PI_E,
+    density_from_log,
+)
+from uncertis.stats.distributions._moments import exp_slope
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
 from uncertis.stats.distributions.location_scale.normal import Normal
 from uncertis.stats.distributions.support import RealSupport
@@ -488,6 +492,67 @@ class LogNormal(ContinuousDistribution):
             ratio = math.expm1(squared_scale) / squared_scale if squared_scale else 1.0
             log_expm1 = 2.0 * math.log(self.sigma) + math.log(ratio)
         return self.mu + 0.5 * squared_scale + 0.5 * log_expm1
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 14", relation="background")
+    def skewness(self) -> float:
+        """Return ``(exp(s) + 2) sqrt(exp(s) - 1)`` with ``s = sigma^2``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 14].
+
+        """
+        square = self.sigma * self.sigma
+        if square > 470.0:
+            raise OverflowError("LogNormal skewness exceeds float range")
+        root = self.sigma * math.sqrt(exp_slope(square))
+        return (math.exp(square) + 2.0) * root
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 14", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``w^4 + 2 w^3 + 3 w^2 - 6``, ``w = exp(sigma^2)``.
+
+        It is the sum ``(w^4 - 1) + 2 (w^3 - 1) + 3 (w^2 - 1)`` of positive terms.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 14].
+
+        """
+        square = self.sigma * self.sigma
+        if 4.0 * square > 709.0:
+            raise OverflowError("LogNormal excess kurtosis exceeds float range")
+        first, second = math.expm1(4.0 * square), math.expm1(3.0 * square)
+        return first + 2.0 * second + 3.0 * math.expm1(2.0 * square)
+
+    @property
+    @_equation("EQ-INFO-DH-004")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy ``mu + log(2 pi e sigma^2)/2``.
+
+        Equation:
+            [EQ-INFO-DH-004].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        return self.mu + HALF_LOG_TWO_PI_E + math.log(self.sigma)
 
     @_families.drawn
     @_equation("EQ-DIST-LN-003")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -16,6 +17,7 @@ from uncertis.core.validation import (
 )
 from uncertis.stats.distributions._autodiff import admath
 from uncertis.stats.distributions._base import DiscreteDistribution
+from uncertis.stats.distributions._moments import binary_entropy, quotient
 from uncertis.stats.distributions.constraints import PROBABILITY
 from uncertis.stats.distributions.support import IntegerSupport
 
@@ -229,6 +231,62 @@ class Bernoulli(DiscreteDistribution):
 
         """
         return self.p * (1.0 - self.p)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 3", relation="background")
+    def skewness(self) -> float:
+        """Return ``(1 - 2 p)/sqrt(p (1 - p))``, ``nan`` for a certain result.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 3].
+
+        """
+        q = 1.0 - self.p
+        if not 0.0 < self.p < 1.0:
+            return math.nan
+        return (q - self.p) / (math.sqrt(self.p) * math.sqrt(q))
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 3", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``1/(p (1 - p)) - 6``.
+
+        ``nan`` for a certain result.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 3].
+
+        """
+        if not 0.0 < self.p < 1.0:
+            return math.nan
+        product = Fraction(self.p) * (1 - Fraction(self.p))
+        return quotient(1 - 6 * product, product, "Bernoulli excess kurtosis")
+
+    @property
+    @_equation("EQ-DIST-SHAPE-003")
+    @_source("REF-COVER-THOMAS-2006", where="Section 2.1", relation="background")
+    def entropy(self) -> float:
+        """Return ``-p log p - (1 - p) log(1 - p)``, zero for a certain result.
+
+        Equation:
+            [EQ-DIST-SHAPE-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Section 2.1].
+
+        """
+        return binary_entropy(self.p)
 
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

@@ -1267,12 +1267,9 @@ Weibull: `Gamma(1 + 2/k)/Gamma(1 + 1/k)^2 - 1 = v/m^2`,
   moment), searched on `[-50, 1/3)`.
 - Meaning: the squared coefficient of variation decreases strictly in the
   Weibull shape and the GEV skewness increases strictly in `xi` from `-inf`
-  to `+inf`, so each equation has one root (Brent's method). The skewness
-  is evaluated through `a = L2 - 2 L1`, `b = L3 - 3 L1`,
-  `L_j = log g_j`, as `(b - 3a + phi(b) - 3 phi(a))/expm1(a)^(3/2)` times
-  `sign(xi)`, `phi(t) = e^t - 1 - t`, with the log-gamma Maclaurin series
-  for `|xi| < 0.05`; its `xi = 0` value is the Gumbel skewness
-  `12 sqrt(6) zeta(3)/pi^3`.
+  to `+inf`, so each equation has one root (Brent's method). Both sides are
+  evaluated as in [EQ-DIST-BASE-008]; the skewness at `xi = 0` is that of the
+  Gumbel law, `12 sqrt(6) zeta(3)/pi^3`.
 - Code: `stats.inference.estimation.moments._weibull_inverse`,
   `stats.inference.estimation.moments._gev_inverse`,
   `stats.inference.estimation.moments._gev_skewness`.
@@ -1281,6 +1278,8 @@ Weibull: `Gamma(1 + 2/k)/Gamma(1 + 1/k)^2 - 1 = v/m^2`,
   - [REF-JKB-1994](../references.md#ref-jkb-1994): Norman L. Johnson, Samuel Kotz, and N. Balakrishnan. *Continuous Univariate Distributions*, Volume 1. 2nd edition. Wiley, 1994.
   - [REF-COLES-2001](../references.md#ref-coles-2001): Stuart Coles. *An Introduction to Statistical Modeling of Extreme Values*. Springer, 2001. DOI: [10.1007/978-1-4471-3675-0](https://doi.org/10.1007/978-1-4471-3675-0).
   - [REF-NIST-DLMF-GAMMA](../references.md#ref-nist-dlmf-gamma): NIST Digital Library of Mathematical Functions, Chapters 5 and 8, "Gamma Function" and "Incomplete Gamma and Related Functions." National Institute of Standards and Technology. [Chapter 5](https://dlmf.nist.gov/5) and [Chapter 8](https://dlmf.nist.gov/8).
+- See also:
+  - [EQ-DIST-BASE-008](stats.distributions.md#eq-dist-base-008--moments-of-a-power-of-an-exponential-variable) Moments of a power of an exponential variable (register Meaning)
 - Registry: [EQ-INF-MOM-003](../equation-registry.md#eq-inf-mom-003--weibull-and-gev-moment-equations)
 
 ### EQ-INF-MOM-004 — Delta-method covariance of moment estimators

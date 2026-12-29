@@ -31,6 +31,7 @@ from uncertis.stats.distributions._log_tails import (
     log_beta_tail,
     log_unit_pair,
 )
+from uncertis.stats.distributions._moments import indicator_counts, quotient
 from uncertis.stats.distributions._saddle import binomial_log_mass
 from uncertis.stats.distributions._special import regularized_beta_pair
 from uncertis.stats.distributions.constraints import NON_NEGATIVE_INTEGER, PROBABILITY
@@ -458,6 +459,61 @@ class Binomial(DiscreteDistribution):
 
         """
         return self.n * self.p * (1.0 - self.p)
+
+    @_equation("EQ-DIST-BASE-009")
+    def _entropy_counts(self) -> range:
+        """Return the counts whose masses the entropy adds.
+
+        The law is a sum of independent indicators.
+
+        References:
+            [EQ-DIST-BASE-009]. No outside source is needed.
+
+        """
+        return indicator_counts(self.mean, self.std, 0, self.n)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 3", relation="background")
+    def skewness(self) -> float:
+        """Return ``(1 - 2 p)/sqrt(n p (1 - p))``, ``nan`` for a certain result.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 3].
+
+        """
+        if self.n == 0 or not 0.0 < self.p < 1.0:
+            return math.nan
+        q = 1.0 - self.p
+        return (q - self.p) / (math.sqrt(self.n * self.p) * math.sqrt(q))
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 3", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``(1 - 6 p (1 - p))/(n p (1 - p))``.
+
+        ``nan`` for a certain result.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 3].
+
+        """
+        if self.n == 0 or not 0.0 < self.p < 1.0:
+            return math.nan
+        product = Fraction(self.p) * (1 - Fraction(self.p))
+        return quotient(
+            1 - 6 * product, self.n * product, "Binomial excess kurtosis"
+        )
 
     @_source("REF-DEVROYE-1986", where="Chapter X", relation="background")
     def sample(

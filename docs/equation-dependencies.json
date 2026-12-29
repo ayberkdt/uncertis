@@ -3112,6 +3112,40 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-DIST-BASE-001": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-SHAPE-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-SHAPE-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-TN-007",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-DIST-BASE-002": [
       {
         "certain": true,
@@ -3120,6 +3154,24 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIST-BASE-004": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-BASE-009",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-SHAPE-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-DIST-BASE-006": [
@@ -3160,6 +3212,16 @@
       {
         "certain": false,
         "equation": "EQ-NUM-LOGTAIL-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-DIST-BASE-008": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-GAMMA-005",
         "register": [
           "Meaning"
         ],
@@ -3587,6 +3649,23 @@
           "Meaning"
         ],
         "relation": "registry_mention"
+      }
+    ],
+    "EQ-DIST-GEV-003": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.extreme.gev.GeneralizedExtremeValue._relative_deviation",
+            "via": "stats.distributions._moments.power_variance"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "formula"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-DIST-ISF-001": [
@@ -4042,6 +4121,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-DIST-SHAPE-003": [
+      {
+        "certain": true,
+        "equation": "EQ-INFO-DH-003",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-DIST-STT-001": [
       {
         "certain": true,
@@ -4168,6 +4257,23 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-DIST-TN-003": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.bounded.truncated_normal.TruncatedNormal._variance_bracket",
+            "via": "stats.distributions.bounded.truncated_normal.TruncatedNormal._central"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIST-TN-007",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
+      }
+    ],
     "EQ-DIST-TN-006": [
       {
         "certain": true,
@@ -4176,6 +4282,16 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIST-TN-007": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-TN-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-DIST-UNIF-002": [
@@ -4196,6 +4312,23 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIST-WEIB-005": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.positive.weibull.Weibull._relative_deviation",
+            "via": "stats.distributions._moments.power_variance"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-DIST-WEIB-006": [
@@ -6457,6 +6590,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-INF-MOM-003": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-INF-MT-001": [
       {
         "certain": true,
@@ -6806,11 +6949,11 @@
         "code": [
           {
             "symbol": "stats.distributions._special.beta_entropy_nats",
-            "via": "numerics.special.polygamma.log_minus_digamma"
+            "via": "numerics.special.polygamma.digamma"
           },
           {
-            "symbol": "stats.information.differential.gamma_entropy",
-            "via": "numerics.special.polygamma.log_minus_digamma"
+            "symbol": "stats.distributions._special.gamma_entropy_nats",
+            "via": "numerics.special.polygamma.digamma"
           }
         ],
         "code_witnesses": 2,
@@ -6818,20 +6961,12 @@
         "relation": "uses_result"
       },
       {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions._special.beta_entropy_nats",
-            "via": "stats.distributions._special.stirling_error"
-          },
-          {
-            "symbol": "stats.information.differential.gamma_entropy",
-            "via": "stats.distributions._special.stirling_error"
-          }
-        ],
-        "code_witnesses": 2,
+        "certain": false,
         "equation": "EQ-NUM-STIRLING-001",
-        "relation": "uses_result"
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-INFO-KLG-001": [

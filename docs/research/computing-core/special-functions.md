@@ -1,8 +1,9 @@
 # Errors of the special functions and of the laws
 
-How far are the probabilities, quantiles and densities of the library from the exact numbers? This page has the
-answer for 100,000 points of each function, and says which part of it is promised. The decision behind it is
-[ADR-0724](../../adr/ADR-0724-errors-of-the-special-functions.md).
+How far are the probabilities, quantiles, densities and moments of the library from the exact numbers? This page
+has the answer for 100,000 points of each function, and says which part of it is promised. The decisions behind
+it are [ADR-0724](../../adr/ADR-0724-errors-of-the-special-functions.md) and, for moments and entropies,
+[ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md).
 
 ## How it was measured
 
@@ -23,6 +24,9 @@ Two numbers are kept for every point.
   relative change of the argument. Far out in a tail `c` is large, and near a root it has no limit. An argument
   that was rounded once already causes an error of `c` units there, so a function cannot be asked for more than
   a few units of this second kind.
+
+An entropy, a skewness and an excess kurtosis can be zero for no particular reason. Their errors are divided by
+one where the number itself is smaller.
 
 The arguments cover the whole range on purpose: common shapes and points near the middle of a law, shapes from
 `1e-275` to `1e12`, points up to 37 standard deviations from the middle and at any distance from an end. A point
@@ -66,6 +70,25 @@ compares the errors with the limits.
 | `Beta.quantile` | 84,757 | 163,263 | 764.9 | 36.9 |
 | `StudentT.quantile` | 90,746 | 154,596 | 1,015.6 | 55.6 |
 | `FisherF.quantile` | 84,465 | 232,325 | 1,011.3 | 51.4 |
+| `Weibull.std` | 100,000 | 198 | 7.9 | 6.9 |
+| `Weibull.skewness` | 100,000 | 40 | 10.9 | 3.4 |
+| `Weibull.kurtosis` | 100,000 | 170 | 82.0 | 8.1 |
+| `GeneralizedExtremeValue.mean` | 100,000 | 376 | 11.6 | 3.4 |
+| `GeneralizedExtremeValue.std` | 100,000 | 135 | 15.2 | 1.5 |
+| `GeneralizedExtremeValue.skewness` | 100,000 | 16 | 12.4 | 1.8 |
+| `GeneralizedExtremeValue.kurtosis` | 100,000 | 185 | 89.2 | 5.5 |
+| `Beta.skewness` | 99,845 | 5 | 4.5 | 0.9 |
+| `Beta.kurtosis` | 99,979 | 1 | 1.0 | 0.4 |
+| `Beta.entropy` | 100,000 | 22 | 19.3 | 1.4 |
+| `Gamma.entropy` | 100,000 | 10 | 5.6 | 0.9 |
+| `FisherF.entropy` | 100,000 | 1,037 | 14.4 | 1.7 |
+| `StudentT.entropy` | 100,000 | 13 | 12.0 | 1.1 |
+| `TruncatedNormal.mean` | 97,891 | 5,233 | 96.3 | 1.9 |
+| `TruncatedNormal.std` | 100,000 | 74 | 44.4 | 1.6 |
+| `TruncatedNormal.skewness` | 100,000 | 25 | 24.8 | 4.2 |
+| `TruncatedNormal.kurtosis` | 100,000 | 55 | 54.3 | 7.3 |
+| `TruncatedNormal.entropy` | 100,000 | 14 | 11.4 | 1.2 |
+| `Triangular.cdf` | 100,000 | 3 | 1.6 | 0.4 |
 <!-- table: end -->
 
 A second run with other random numbers gave the same picture. The largest error per `1 + c` of the incomplete
@@ -104,6 +127,30 @@ Two results were wrong in all digits, or changed without a visible reason:
 And the logarithm of some tails was minus infinity although it is an ordinary number:
 `StudentT(1e10).log_sf(40)` is -804.608.
 
+### Moments and entropies
+
+The code before ADR-0725 was run at the points of the same campaign, 1,000 of them or as many as it could do in
+a minute. A result counts as wrong if it is off by more than `1e-9`.
+
+| Property | Points | No number | Later than 2 s | Wrong | Largest error |
+|---|---:|---:|---:|---:|---:|
+| `Weibull.std` | 1,000 | 0 | 0 | 235 | 8e6 |
+| `Weibull.skewness` | 1,000 | 171 | 0 | 67 | 1 |
+| `Weibull.kurtosis` | 1,000 | 170 | 0 | 72 | 3 |
+| `Beta.skewness` | 114 | 1 | 21 | 3 | 1e-7 |
+| `Beta.kurtosis` | 123 | 1 | 20 | 6 | 1e-3 |
+| `Gamma.entropy` | 1,000 | 228 | 0 | 0 | 4e-11 |
+| `FisherF.entropy` | 129 | 33 | 28 | 2 | 5e-7 |
+| `StudentT.entropy` | 1,000 | 0 | 0 | 136 | 5e-4 |
+| `TruncatedNormal.mean` | 1,000 | 0 | 0 | 16 | 6e-9 |
+| `TruncatedNormal.std` | 1,000 | 0 | 0 | 115 | 2e4 |
+| `TruncatedNormal.skewness` | 1,000 | 27 | 0 | 94 | 28 |
+| `TruncatedNormal.kurtosis` | 1,000 | 28 | 0 | 93 | 300 |
+| `Triangular.cdf` | 1,000 | 0 | 0 | 66 | 2e-3 |
+
+The moments of the extreme-value law and the entropies of the beta and the truncated normal law were right. The
+points include shapes of `1e12` and intervals of `1e-4` on purpose, so the shares say nothing about ordinary use.
+
 ## Why the largest errors are where they are
 
 - **Incomplete gamma function.** `Q(a, x)` for `a < 1` is a sum of two terms that cancel to about a tenth. Near
@@ -118,6 +165,11 @@ And the logarithm of some tails was minus infinity although it is an ordinary nu
   400 units of the density.
 - **Quantiles** are found by a search on the logarithm of the point. For a quantile of `1e-130` that logarithm
   is -300, with the same effect.
+- **Moments of the Weibull and the extreme-value law.** The fourth central moment is of the order `h^4` for the
+  exponent `h`. Just beyond `h = 1/8`, where the power series ends, it is formed from double-double numbers of
+  the size of one, and 80 units are left.
+- **Mean of a truncated normal law.** For an interval that is nearly symmetric the mean is close to zero, and the
+  two densities at the ends nearly cancel. The absolute error stays small.
 - **Arguments below `1e-280`.** The double-double arithmetic of the exponents needs numbers whose products do
   not underflow. Smaller shapes and points use doubles, with errors up to 700 units. The table does not contain
   them.
@@ -143,6 +195,15 @@ them fails. No bound is proved. The words "at most" in the documentation of a fu
 | `Poisson.cdf`, `Binomial.cdf` | none | 60 |
 | `Gamma.pdf`, `Beta.pdf`, `StudentT.pdf` | none | 4,000 |
 | `Gamma.quantile`, `Beta.quantile`, `StudentT.quantile`, `FisherF.quantile` | none | 2,000 |
+| `Weibull.std`, `Weibull.skewness` | none | 40 |
+| `GeneralizedExtremeValue.mean`, `GeneralizedExtremeValue.std`, `GeneralizedExtremeValue.skewness` | none | 40 |
+| `Beta.skewness`, `Beta.kurtosis` | none | 40 |
+| `Beta.entropy`, `Gamma.entropy`, `FisherF.entropy`, `StudentT.entropy`, `TruncatedNormal.entropy` | none | 40 |
+| `TruncatedNormal.skewness` | none | 60 |
+| `TruncatedNormal.std` | none | 100 |
+| `TruncatedNormal.kurtosis` | none | 120 |
+| `Weibull.kurtosis`, `GeneralizedExtremeValue.kurtosis`, `TruncatedNormal.mean` | none | 200 |
+| `Triangular.cdf` | none | 10 |
 
 Not covered: the noncentral laws, the multivariate laws, the studentized range, and functions of other packages
 that have their own series.

@@ -42,6 +42,7 @@ from uncertis.stats.distributions._continuous import (
 from uncertis.stats.distributions._log_tails import log1pexp, log_beta_tail
 from uncertis.stats.distributions._special import (
     LARGE_SHAPE,
+    fisher_entropy_nats,
     log_beta_function,
     log_beta_kernel,
     regularized_beta_pair,
@@ -756,6 +757,78 @@ class FisherF(ContinuousDistribution):
         return finite_or_overflow(
             ratio * math.sqrt(2.0 * spread), "FisherF", "standard deviation"
         )
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 27", relation="background")
+    def skewness(self) -> float:
+        """Return the skewness for ``nu2 > 6``.
+
+        ``(2 nu1 + nu2 - 2) sqrt(8 (nu2 - 4)) / ((nu2 - 6) sqrt(nu1 (nu1 + nu2
+        - 2)))``; ``inf`` for ``4 < nu2 <= 6``, where the third moment diverges,
+        and ``nan`` for ``nu2 <= 4``, where the variance is infinite.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 27].
+
+        """
+        a, b = self.nu1, self.nu2
+        if b <= 6.0:
+            return math.inf if b > 4.0 else math.nan
+        beside = a + b - 2.0
+        ratio = (a + beside) / (b - 6.0)
+        return ratio * math.sqrt(8.0 * ((b - 4.0) / beside)) / math.sqrt(a)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 27", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis for ``nu2 > 8``.
+
+        ``12 [nu1 (5 nu2 - 22) (nu1 + nu2 - 2) + (nu2 - 4) (nu2 - 2)^2] /
+        (nu1 (nu2 - 6) (nu2 - 8) (nu1 + nu2 - 2))``, a sum of positive terms;
+        ``inf`` for ``4 < nu2 <= 8`` and ``nan`` for ``nu2 <= 4``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 27].
+
+        """
+        a, b = self.nu1, self.nu2
+        if b <= 8.0:
+            return math.inf if b > 4.0 else math.nan
+        first = (5.0 * b - 22.0) / (b - 6.0) / (b - 8.0)
+        second = (b - 4.0) / (b - 6.0) * ((b - 2.0) / (b - 8.0))
+        second *= (b - 2.0) / (a + b - 2.0) / a
+        return finite_or_overflow(
+            12.0 * (first + second), "FisherF", "excess kurtosis"
+        )
+
+    @property
+    @_equation("EQ-DIST-SHAPE-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy, through that of a beta law.
+
+        With ``a = nu1/2`` and ``b = nu2/2`` it is ``H(Beta(a, b)) + log(b/a)
+        + 2 [psi(a + b) - psi(b)]``.
+
+        Equation:
+            [EQ-DIST-SHAPE-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        return fisher_entropy_nats(0.5 * self.nu1, 0.5 * self.nu2)
 
     @_families.drawn
     @_equation("EQ-DIST-F-004")

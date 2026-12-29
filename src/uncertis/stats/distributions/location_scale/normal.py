@@ -21,6 +21,7 @@ from uncertis.stats.distributions._base import (
     finite_or_overflow,
 )
 from uncertis.stats.distributions._continuous import (
+    HALF_LOG_TWO_PI_E,
     density_from_log,
     log_standard_normal_cdf,
     log_standard_normal_sf,
@@ -358,6 +359,51 @@ class Normal(ContinuousDistribution):
 
         """
         return self.sigma
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 13", relation="background")
+    def skewness(self) -> float:
+        """Return ``0``: the law is symmetric.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 13].
+
+        """
+        return 0.0
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 13", relation="background")
+    def kurtosis(self) -> float:
+        """Return ``0``, the excess kurtosis that defines the scale.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 13].
+
+        """
+        return 0.0
+
+    @property
+    @_equation("EQ-INFO-DH-001")
+    @_source("REF-COVER-THOMAS-2006", where="Section 8.1", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy ``log(2 pi e sigma^2)/2``.
+
+        Equation:
+            [EQ-INFO-DH-001].
+
+        References:
+            [REF-COVER-THOMAS-2006, Section 8.1].
+
+        """
+        return HALF_LOG_TWO_PI_E + math.log(self.sigma)
 
     @_families.drawn
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")

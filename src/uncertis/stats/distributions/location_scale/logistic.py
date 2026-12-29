@@ -362,6 +362,51 @@ class Logistic(ContinuousDistribution):
         """
         return math.pi / math.sqrt(3.0) * self.s
 
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 23", relation="background")
+    def skewness(self) -> float:
+        """Return ``0``: the law is symmetric.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 23].
+
+        """
+        return 0.0
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 23", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``6/5``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 23].
+
+        """
+        return 1.2
+
+    @property
+    @_equation("EQ-DIST-SHAPE-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy ``log(s) + 2``.
+
+        Equation:
+            [EQ-DIST-SHAPE-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        return math.log(self.s) + 2.0
+
     @_families.drawn
     @_equation("EQ-DIST-LOGIS-003")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")

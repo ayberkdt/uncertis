@@ -25,6 +25,7 @@ from uncertis.stats.distributions import (
     Gumbel,
     LogNormal,
     Normal,
+    Truncated,
     Uniform,
     Weibull,
 )
@@ -206,8 +207,9 @@ class DifferentialEntropyTests(unittest.TestCase):
         )
         self.assertLess(uniform_entropy(0.0, 0.5), 0.0)
         self.assertAlmostEqual(beta_entropy(1.0, 1.0), 0.0, places=14)
+        self.assertEqual(differential_entropy(Weibull(1.0, 1.0)), 1.0)
         with self.assertRaises(TypeError):
-            differential_entropy(Weibull(2.0, 1.0))
+            differential_entropy(Truncated(Normal(0.0, 1.0), lower=0.0))
         with self.assertRaises(ValueError):
             normal_entropy(0.0)
 

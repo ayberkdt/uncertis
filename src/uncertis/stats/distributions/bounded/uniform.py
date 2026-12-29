@@ -361,6 +361,51 @@ class Uniform(ContinuousDistribution):
             return self.upper / root - self.lower / root
         return width / root
 
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 26", relation="background")
+    def skewness(self) -> float:
+        """Return ``0``: the law is symmetric.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 26].
+
+        """
+        return 0.0
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 26", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``-6/5``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 26].
+
+        """
+        return -1.2
+
+    @property
+    @_equation("EQ-INFO-DH-002")
+    @_source("REF-COVER-THOMAS-2006", where="Section 8.1", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy ``log(upper - lower)``.
+
+        Equation:
+            [EQ-INFO-DH-002].
+
+        References:
+            [REF-COVER-THOMAS-2006, Section 8.1].
+
+        """
+        return math.log(self.width)
+
     @_families.drawn
     @_equation("EQ-DIST-UNIF-005")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")

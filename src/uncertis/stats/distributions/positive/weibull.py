@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.numerics.special.polygamma import EULER_GAMMA
 from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
@@ -21,6 +22,11 @@ from uncertis.stats.distributions._base import (
     finite_or_overflow,
 )
 from uncertis.stats.distributions._continuous import density_from_log
+from uncertis.stats.distributions._moments import (
+    power_kurtosis,
+    power_skewness,
+    power_variance,
+)
 from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
@@ -435,10 +441,8 @@ class Weibull(ContinuousDistribution):
             [REF-NIST-DISTRIBUTIONS, Weibull Distribution].
 
         """
-        factor = self._variance_factor()
-        return finite_or_overflow(
-            self.scale * (self.scale * factor), "Weibull", "variance"
-        )
+        deviation = self.scale * self._relative_deviation()
+        return finite_or_overflow(deviation * deviation, "Weibull", "variance")
 
     @property
     @_equation("EQ-DIST-WEIB-005")
@@ -451,8 +455,7 @@ class Weibull(ContinuousDistribution):
         """Return the standard deviation ``scale sqrt(g2 - g1^2)``.
 
         Raises:
-            OverflowError: If the standard deviation (or the variance factor)
-                exceeds float range.
+            OverflowError: If the standard deviation exceeds float range.
 
         Equation:
             [EQ-DIST-WEIB-005].
@@ -462,39 +465,41 @@ class Weibull(ContinuousDistribution):
 
         """
         return finite_or_overflow(
-            self.scale * math.sqrt(self._variance_factor()),
-            "Weibull",
-            "standard deviation",
+            self.scale * self._relative_deviation(), "Weibull", "standard deviation"
         )
 
+    @_equation("EQ-DIST-BASE-008")
     @_equation("EQ-DIST-WEIB-005")
     @_source(
         "REF-NIST-DISTRIBUTIONS",
         where="Weibull Distribution",
         relation="background",
     )
-    def _variance_factor(self) -> float:
-        """Return ``Gamma(1 + 2/k) - Gamma(1 + 1/k)^2``, the variance over ``scale^2``.
+    def _relative_deviation(self) -> float:
+        """Return ``sqrt(Gamma(1 + 2h) - Gamma(1 + h)^2)``, ``h = 1/shape``.
+
+        For a large shape the two terms agree to about ``h^2``, and their
+        difference is taken from
+        :func:`~uncertis.stats.distributions._moments.power_variance`.
 
         Raises:
             OverflowError: If a gamma factor exceeds float range.
 
         Equation:
-            [EQ-DIST-WEIB-005].
+            [EQ-DIST-WEIB-005], [EQ-DIST-BASE-008].
 
         References:
             [REF-NIST-DISTRIBUTIONS, Weibull Distribution].
 
         """
+        h = 1.0 / self.shape
         try:
-            first = math.gamma(1.0 + 1.0 / self.shape)
-            second = math.gamma(1.0 + 2.0 / self.shape)
-            result = second - first**2
+            result = math.gamma(1.0 + h) * h * math.sqrt(power_variance(h))
         except (OverflowError, ValueError) as error:
             raise OverflowError("Weibull variance exceeds float range") from error
         if not math.isfinite(result):
             raise OverflowError("Weibull variance exceeds float range")
-        return max(0.0, result)
+        return result
 
     @_equation("EQ-DIST-WEIB-006")
     @_source(
@@ -540,6 +545,65 @@ class Weibull(ContinuousDistribution):
             )
         except OverflowError:
             return math.inf
+
+    @property
+    @_equation("EQ-DIST-BASE-008")
+    @_source("REF-JKB-1994", where="Chapter 21", relation="background")
+    def skewness(self) -> float:
+        """Return the skewness of ``Y^h`` for a standard exponential ``Y``.
+
+        ``h = 1/shape``. For a large shape the moments behind it agree in most
+        digits; see
+        :func:`~uncertis.stats.distributions._moments.power_skewness`.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-BASE-008].
+
+        References:
+            [REF-JKB-1994, Chapter 21].
+
+        """
+        return power_skewness(1.0 / self.shape)
+
+    @property
+    @_equation("EQ-DIST-BASE-008")
+    @_source("REF-JKB-1994", where="Chapter 21", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis of ``Y^h`` for a standard exponential ``Y``.
+
+        ``h = 1/shape``; see
+        :func:`~uncertis.stats.distributions._moments.power_kurtosis`.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-BASE-008].
+
+        References:
+            [REF-JKB-1994, Chapter 21].
+
+        """
+        return power_kurtosis(1.0 / self.shape)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return ``gamma_E (1 - 1/shape) + log(scale/shape) + 1``.
+
+        Equation:
+            [EQ-DIST-SHAPE-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        location = math.log(self.scale) - math.log(self.shape)
+        return EULER_GAMMA * (1.0 - 1.0 / self.shape) + location + 1.0
 
     @_families.drawn
     @_equation("EQ-DIST-WEIB-003")

@@ -48,9 +48,13 @@ def load_tool() -> Any:
 TOOL = load_tool()
 
 
-def units(value: float, exact: Fraction) -> float:
-    """Return a relative error in units of ``2^-53``."""
-    return float(abs(Fraction(value) - exact) / abs(exact) / UNIT)
+def units(value: float, exact: Fraction, floor: float = 0.0) -> float:
+    """Return a relative error in units of ``2^-53``.
+
+    An entropy or a kurtosis passes through zero. There the error is divided by a floor.
+    """
+    size = max(abs(exact), Fraction(floor))
+    return float(abs(Fraction(value) - exact) / size / UNIT)
 
 
 class Recorded(unittest.TestCase):
@@ -86,6 +90,7 @@ class Recorded(unittest.TestCase):
         """No region has a larger error than the page allows."""
         for function, found, region, numbers in self.regions():
             with self.subTest(function=function.name, region=region):
+                self.assertEqual(found["floor"], function.floor)
                 self.assertEqual(found["plain_limit"], TOOL.finite(function.plain))
                 self.assertEqual(found["limit"], TOOL.finite(function.limit))
                 self.assertLessEqual(numbers["largest"], function.plain)
@@ -105,7 +110,7 @@ class Recorded(unittest.TestCase):
                         use_kernels(mode),
                     ):
                         value = function.value(*arguments)
-                        error = units(value, Fraction(numbers[exact]))
+                        error = units(value, Fraction(numbers[exact]), function.floor)
                         self.assertLessEqual(error, function.plain)
                         if key == "hardest":
                             size = 1.0 + numbers["condition"]

@@ -21,6 +21,7 @@ from uncertis.stats.distributions._base import (
 )
 from uncertis.stats.distributions._continuous import safe_log
 from uncertis.stats.distributions._log_tails import log_one_minus_exp_neg
+from uncertis.stats.distributions._moments import binary_entropy
 from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import IntegerSupport
 
@@ -340,6 +341,60 @@ class Geometric(DiscreteDistribution):
         """
         return finite_or_overflow(
             math.sqrt(1.0 - self.p) / self.p, "Geometric", "standard deviation"
+        )
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 5", relation="background")
+    def skewness(self) -> float:
+        """Return ``(2 - p)/sqrt(1 - p)``, ``nan`` for ``p = 1``.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 5].
+
+        """
+        if self.p == 1.0:
+            return math.nan
+        return (2.0 - self.p) / math.sqrt(1.0 - self.p)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 5", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``6 + p^2/(1 - p)``, ``nan`` for ``p = 1``.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 5].
+
+        """
+        if self.p == 1.0:
+            return math.nan
+        return 6.0 + self.p * self.p / (1.0 - self.p)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 2", relation="background")
+    def entropy(self) -> float:
+        """Return ``[-p log p - (1 - p) log(1 - p)] / p``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 2].
+
+        """
+        return finite_or_overflow(
+            binary_entropy(self.p) / self.p, "Geometric", "entropy"
         )
 
     @_equation("EQ-DIST-GEOM-002")

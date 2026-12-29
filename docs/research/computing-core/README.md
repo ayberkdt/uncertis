@@ -432,6 +432,10 @@ bound that is proved to hold the exact one.
 | The largest error | written down for every function and region, and why it is there |
 | Errors above what the documentation of a function promises | corrected, or the promise is |
 
+*Added while the work went on:* the first comparisons showed that moments and entropies needed the same
+look. They were not in this list. They are
+[ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md).
+
 ### All examples
 
 Unchanged, with the kernels, under the same profiler: at most 285 s instead of 325 s.

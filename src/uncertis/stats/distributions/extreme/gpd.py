@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -554,6 +555,52 @@ class GeneralizedPareto(ContinuousDistribution):
             "GeneralizedPareto",
             "standard deviation",
         )
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-HOSKING-WALLIS-1987", where="Section 2", relation="background")
+    def skewness(self) -> float:
+        """Return ``2 (1 + xi) sqrt(1 - 2 xi) / (1 - 3 xi)`` for ``xi < 1/3``.
+
+        ``inf`` for ``1/3 <= xi < 1/2``, where the third moment diverges, and
+        ``nan`` for ``xi >= 1/2``, where the variance is infinite.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-HOSKING-WALLIS-1987, Section 2].
+
+        """
+        if self.xi >= 0.5:
+            return math.nan
+        rest = 1 - 3 * Fraction(self.xi)
+        if rest <= 0:
+            return math.inf
+        return 2.0 * (1.0 + self.xi) * math.sqrt(1.0 - 2.0 * self.xi) / float(rest)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-HOSKING-WALLIS-1987", where="Section 2", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis for ``xi < 1/4``.
+
+        ``6 (1 + xi - 6 xi^2 - 2 xi^3) / ((1 - 3 xi) (1 - 4 xi))``, formed in
+        rational arithmetic; ``inf`` for ``1/4 <= xi < 1/2`` and ``nan`` for
+        ``xi >= 1/2``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-HOSKING-WALLIS-1987, Section 2].
+
+        """
+        if self.xi >= 0.25:
+            return math.inf if self.xi < 0.5 else math.nan
+        xi = Fraction(self.xi)
+        numerator = 6 * (1 + xi - 6 * xi**2 - 2 * xi**3)
+        return float(numerator / ((1 - 3 * xi) * (1 - 4 * xi)))
 
     @property
     @_equation("EQ-DIST-GPD-003")

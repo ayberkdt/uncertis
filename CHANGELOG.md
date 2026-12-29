@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0724)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0725)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -58,6 +58,8 @@ the mathematics re-derived.
   probabilities, quantiles, p-values and intervals of gamma, beta, Student, Fisher, binomial and Poisson laws change.
   `tools/special_function_errors.py` compares 29 functions and laws with ball arithmetic at 100,000 points each; the largest errors
   and their reasons are in `docs/research/computing-core/special-functions.md` (ADR-0724).
+- Skewness, excess kurtosis and entropy of 24 laws have closed forms. They take microseconds; for wide laws of counts it was
+  seconds before, or a minute. `stats.information.differential_entropy` accepts 20 laws instead of nine (ADR-0725).
 
 ### Fixed (tails of the laws, ADR-0724)
 
@@ -67,6 +69,18 @@ the mathematics re-derived.
 - `log_cdf` and `log_sf` are right for every probability below the smallest normal double. Between `1e-314` and `2e-308` up to six
   digits were missing. `StudentT(1e10).log_sf(40.0)` was minus infinity and is -804.608; count laws with billions of trials and gamma
   and beta laws with shapes down to `1e-300` keep all digits.
+
+### Fixed (moments and entropies of the laws, ADR-0725)
+
+- Variance, skewness, kurtosis and entropy of narrow laws, of laws far from zero and of laws with very large or very small parameters
+  were wrong, `nan` or zero without a warning. `Weibull(1e8, 1).variance` was 0, `Gumbel(5.6, 6e-22).skewness` was 0 instead of 1.14,
+  and `StudentT(1e16).entropy` was 0.92 instead of 1.42.
+- Standard errors of the method of moments had no digits left for narrow Weibull laws.
+- Third and fourth moments that diverge are `inf` for `FisherF`, `GeneralizedExtremeValue` and `GeneralizedPareto` laws. They were `nan`, or a
+  number from a quadrature.
+- Mean, variance, skewness and kurtosis of a normal law that is truncated far out in its tail keep all digits. The variance had eight
+  digits left at 29 standard deviations.
+- Small probabilities of triangular laws whose mode is an end, and of PERT laws near their upper end, keep all digits.
 
 ### Fixed (reported numbers of evaluations)
 

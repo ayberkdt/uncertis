@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import functools
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
@@ -855,8 +855,8 @@ class DiscreteDistribution:
         return math.sqrt(variance) if variance >= 0.0 else math.nan
 
     @_source("REF-ROSS-2019", where="Chapter 4", relation="background")
-    def _mass_points(self) -> list[tuple[int, float]]:
-        """Return ``(k, p_k)`` over a range holding all but ``1e-17`` of the mass.
+    def _counts(self) -> range:
+        """Return a range of counts that holds all but ``2e-17`` of the mass.
 
         References:
             [REF-ROSS-2019, Chapter 4]. No equation is evaluated.
@@ -866,35 +866,57 @@ class DiscreteDistribution:
         first = max(int(self._call("quantile", 1e-17)), lower)
         last_value = self._call("isf", 1e-17)
         if math.isfinite(last_value):
-            last = int(last_value)
-        elif upper is not None:
-            last = upper
-        else:
-            return []
-        points: list[tuple[int, float]] = []
-        for k in range(first, last + 1):
+            return range(first, int(last_value) + 1)
+        return range(first, upper + 1) if upper is not None else range(0)
+
+    @_source("REF-ROSS-2019", where="Chapter 4", relation="background")
+    def _mass_points(self, counts: range) -> Iterator[tuple[int, float]]:
+        """Yield ``(k, p_k)`` for the counts that have a mass.
+
+        References:
+            [REF-ROSS-2019, Chapter 4]. No equation is evaluated.
+
+        """
+        for k in counts:
             mass = self._call("pmf", float(k))
             if mass > 0.0:
-                points.append((k, mass))
-        return points
+                yield k, mass
+
+    @_equation("EQ-DIST-BASE-009")
+    def _entropy_counts(self) -> range:
+        """Return the counts whose masses :attr:`entropy` adds.
+
+        They are all counts that matter for a law about which nothing is known.
+        A law whose masses are values of a smooth function can leave some out.
+
+        References:
+            [EQ-DIST-BASE-009]. No outside source is needed.
+
+        """
+        return self._counts()
 
     @property
     @_equation("EQ-DIST-BASE-004")
+    @_equation("EQ-DIST-BASE-009")
     @_source("REF-COVER-THOMAS-2006", where="Chapter 2", relation="background")
     def entropy(self) -> float:
         """Return the Shannon entropy ``-sum p_k log p_k`` in nats.
 
         Summed over the support range that carries all but ``2e-17`` of the
-        probability. Families with closed forms override it.
+        probability; a wide binomial, Poisson or hypergeometric law needs about
+        seventy of its masses. Families with closed forms override it. ``nan``
+        if the range has no end.
 
         Equation:
-            [EQ-DIST-BASE-004].
+            [EQ-DIST-BASE-004], [EQ-DIST-BASE-009].
 
         References:
             [REF-COVER-THOMAS-2006, Chapter 2].
 
         """
-        return -math.fsum(p * math.log(p) for _, p in self._mass_points())
+        counts = self._entropy_counts()
+        terms = [p * math.log(p) for _, p in self._mass_points(counts)]
+        return -math.fsum(terms) * counts.step if terms else math.nan
 
     @_equation("EQ-DIST-BASE-004")
     @_source("REF-ROSS-2019", where="Chapter 4", relation="background")
@@ -906,7 +928,8 @@ class DiscreteDistribution:
 
         """
         mean = _number(self, "mean")
-        return math.fsum((k - mean) ** order * p for k, p in self._mass_points())
+        points = self._mass_points(self._counts())
+        return math.fsum((k - mean) ** order * p for k, p in points)
 
     @property
     @_equation("EQ-DIST-BASE-004")

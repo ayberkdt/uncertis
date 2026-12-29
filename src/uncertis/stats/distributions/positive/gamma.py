@@ -42,6 +42,7 @@ from uncertis.stats.distributions._log_tails import (
 )
 from uncertis.stats.distributions._special import (
     LARGE_SHAPE,
+    gamma_entropy_nats,
     log_gamma_kernel,
     regularized_gamma_p,
     regularized_gamma_q,
@@ -516,6 +517,56 @@ class Gamma(ContinuousDistribution):
         return finite_or_overflow(
             math.sqrt(self.shape) / self.rate, "Gamma", "standard deviation"
         )
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 17", relation="background")
+    def skewness(self) -> float:
+        """Return ``2/sqrt(shape)``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 17].
+
+        """
+        return 2.0 / math.sqrt(self.shape)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 17", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``6/shape``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 17].
+
+        """
+        return finite_or_overflow(6.0 / self.shape, "Gamma", "excess kurtosis")
+
+    @property
+    @_equation("EQ-INFO-DH-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return ``k + log Gamma(k) + (1 - k) psi(k) - log(rate)``, ``k = shape``.
+
+        For a large shape the terms of size ``k log k`` cancel analytically.
+
+        Equation:
+            [EQ-INFO-DH-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        return gamma_entropy_nats(self.shape) - math.log(self.rate)
 
     @_families.drawn
     @_equation("EQ-DIST-GAM-005")

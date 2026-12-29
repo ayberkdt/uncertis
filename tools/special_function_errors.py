@@ -63,6 +63,8 @@ class Function:
         limit: The same for the error divided by ``1 + condition``.
         solves: Whether the value is a quantile. Then ``reference`` returns the exact
             quantile near the value and the condition number.
+        floor: Errors are divided by this number where the value is smaller. It is one
+            for an entropy, a skewness and an excess kurtosis, whose zeros mean nothing.
 
     """
 
@@ -73,6 +75,7 @@ class Function:
     plain: float
     limit: float
     solves: bool = False
+    floor: float = 0.0
 
 
 @dataclass(slots=True)
@@ -327,6 +330,71 @@ def far_student(stream: Stream) -> Drawn:
     return f"degrees {span(v, SHAPES)}, {depth(size)}", (t, v)
 
 
+def exponent_point(low: float) -> Any:
+    """Return a maker of exponents ``h`` above a bound, also of tiny ones."""
+
+    def draw(stream: Stream) -> Drawn:
+        """Return one exponent; its sign and size are the region."""
+        kind = stream.random()
+        h = stream.uniform(max(low, -0.5), 1.0)
+        if kind < 0.4:
+            h = stream.choice((-1.0, 1.0)) * power(stream, -30.0, -1.0)
+        elif kind < 0.6:
+            h = power(stream, -1.0, 1.7)
+        if h == 0.0 or h <= low + 1e-9:
+            return None
+        return f"h {'below' if h < 0.0 else 'above'} 0, {size_of(h)}", (h,)
+
+    return draw
+
+
+def size_of(h: float) -> str:
+    """Return whether a number is small, and so whether a series serves it."""
+    return "up to 1/8" if abs(h) <= 0.125 else "beyond"
+
+
+def shapes_of(most: float, *lowest: float) -> Any:
+    """Return a maker of shapes above their bounds."""
+
+    def draw(stream: Stream) -> Drawn:
+        """Return the shapes."""
+        found = tuple(low + shape(stream, most) for low in lowest)
+        if min(found) < 1e-12:
+            return None
+        spread = ", ".join(span(value, SHAPES) for value in found)
+        return spread, found
+
+    return draw
+
+
+def weibull_shape(stream: Stream) -> Drawn:
+    """Return a shape between 1/50 and very large."""
+    k = power(stream, -1.7, 2.0 if stream.random() < 0.7 else 30.0)
+    return f"shape {span(k, (0.0, 1.0, 8.0, 1e4))}", (k,)
+
+
+def interval(stream: Stream) -> Drawn:
+    """Return the ends of a truncated normal law, also of a one-sided one."""
+    lower = stream.gauss(0.0, 3.0)
+    if stream.random() < 0.4:
+        lower = stream.choice((-1.0, 1.0)) * power(stream, -3.0, 4.0)
+    upper = lower + power(stream, -4.0, 1.5) if stream.random() < 0.7 else math.inf
+    if lower == 0.0 or upper == 0.0 or not lower < upper or upper < -1e4:
+        return None
+    side = "in one tail" if lower > 0.0 or upper < 0.0 else "around the middle"
+    return f"{side}, {'one end' if upper == math.inf else 'two ends'}", (lower, upper)
+
+
+def triangle(stream: Stream) -> Drawn:
+    """Return a point on a triangular law on the unit interval, and its mode."""
+    mode = stream.choice((0.0, 1.0, stream.random(), power(stream, -12.0, 0.0)))
+    x = stream.random() if stream.random() < 0.5 else power(stream, -14.0, 0.0)
+    if not 0.0 < x < 1.0 or x == mode:
+        return None
+    where = {0.0: "at 0", 1.0: "at 1"}.get(mode, "between")
+    return f"mode {where}", (x, mode)
+
+
 def probability(stream: Stream) -> float:
     """Return a probability from the middle or from a tail."""
     kind = stream.random()
@@ -466,6 +534,91 @@ def fisher_density(f: Ball, a: float, b: float) -> Ball:
     return beta_density(y, 0.5 * a, 0.5 * b) * y * (1 - y) / f
 
 
+def powers(h: Ball) -> tuple[Ball, Ball, Ball, Ball]:
+    """Return the moments of ``(Y^h - 1)/h`` for a standard exponential ``Y``.
+
+    They are the mean, the standard deviation, the skewness and the excess kurtosis.
+    """
+    g = [(1 + j * h).gamma() for j in range(1, 5)]
+    mean, second = g[0], g[1] - g[0] ** 2
+    third = g[2] - 3 * g[0] * g[1] + 2 * g[0] ** 3
+    fourth = g[3] - 4 * g[0] * g[2] + 6 * g[0] ** 2 * g[1] - 3 * g[0] ** 4
+    sign = 1 if float(h.mid()) > 0.0 else -1
+    spread = second.sqrt()
+    return (
+        (mean - 1) / h,
+        spread / abs(h),
+        sign * third / spread**3,
+        fourth / second**2 - 3,
+    )
+
+
+def beta_shape(a: Ball, b: Ball) -> tuple[Ball, Ball]:
+    """Return the skewness and the excess kurtosis of a beta law."""
+    total = a + b
+    skewness = 2 * (b - a) * (total + 1).sqrt() / ((total + 2) * (a * b).sqrt())
+    lead = 6 * ((a - b) ** 2 * (total + 1) - a * b * (total + 2))
+    return skewness, lead / (a * b * (total + 2) * (total + 3))
+
+
+def beta_entropy(a: Ball, b: Ball) -> Ball:
+    """Return the entropy of a beta law."""
+    total = a + b
+    value = a.lgamma() + b.lgamma() - total.lgamma() + (total - 2) * total.digamma()
+    return value - (a - 1) * a.digamma() - (b - 1) * b.digamma()
+
+
+def fisher_entropy(a: Ball, b: float) -> Ball:
+    """Return the entropy of a Fisher law from the expectations of two logarithms."""
+    p, q = a / 2, arb(b) / 2
+    total = p + q
+    value = p.lgamma() + q.lgamma() - total.lgamma() - p * (p / q).log()
+    value -= (p - 1) * ((q / p).log() + p.digamma() - q.digamma())
+    return value + total * (total.digamma() - q.digamma())
+
+
+def student_entropy(v: Ball) -> Ball:
+    """Return the entropy of a Student law."""
+    h, half = v / 2, arb(1) / 2
+    value = (h + half) * ((h + half).digamma() - h.digamma())
+    return value + v.log() / 2 + h.lgamma() + half.lgamma() - (h + half).lgamma()
+
+
+def truncated(lower: Ball, upper: float) -> tuple[Ball, Ball, Ball, Ball, Ball]:
+    """Return mean, deviation, skewness, excess kurtosis and entropy."""
+    ends = [(lower, 1)] + ([(arb(upper), -1)] if math.isfinite(upper) else [])
+    root = (2 * arb.pi()).sqrt()
+    heights = [(z, sign * (-z * z / 2).exp() / root) for z, sign in ends]
+    if float(lower.mid()) > 0.0:
+        mass = normal_sf(lower) - (normal_sf(arb(upper)) if len(ends) > 1 else 0)
+    else:
+        mass = normal_sf(-arb(upper)) if len(ends) > 1 else arb(1)
+        mass -= normal_sf(-lower)
+    raw = [arb(0), arb(1)]  # the moments of the orders -1 and 0
+    for k in range(1, 5):
+        edge = sum((z ** (k - 1) * height for z, height in heights), arb(0)) / mass
+        raw.append((k - 1) * raw[k - 1] + edge)
+    m1, m2, m3, m4 = raw[2:]
+    second = m2 - m1**2
+    third = m3 - 3 * m1 * m2 + 2 * m1**3
+    fourth = m4 - 4 * m1 * m3 + 6 * m1**2 * m2 - 3 * m1**4
+    entropy = (mass * root).log() + m2 / 2
+    return (
+        m1,
+        second.sqrt(),
+        third / second.sqrt() ** 3,
+        fourth / second**2 - 3,
+        entropy,
+    )
+
+
+def triangular_cdf(x: Ball, mode: float) -> Ball:
+    """Return the distribution function of a triangular law on ``[0, 1]``."""
+    if float(x.mid()) < mode:
+        return x * x / arb(mode)
+    return 1 - (1 - x) ** 2 / (1 - arb(mode))
+
+
 def logarithm(tail: Any) -> Any:
     """Return the reference for the logarithm of a tail."""
     return lambda x, *shapes: tail(x, *shapes).log()
@@ -520,6 +673,11 @@ def functions() -> tuple[Function, ...]:
         """Return the incomplete beta function for one of two complements."""
         point, rest = (x, 1.0 - x) if side == 0.0 else (1.0 - x, x)
         return special.regularized_beta_pair(point, rest, a, b)
+
+    def cut(lower: float, upper: float) -> Any:
+        """Return a truncated standard normal law."""
+        end = upper if math.isfinite(upper) else None
+        return d.TruncatedNormal(0.0, 1.0, lower, end)
 
     sizes = (0.0, 0.1, 1.0, 10.0, 100.0, 1e8)
     return (
@@ -752,13 +910,176 @@ def functions() -> tuple[Function, ...]:
             2000.0,
             solves=True,
         ),
+        Function(
+            "Weibull.std",
+            weibull_shape,
+            lambda k: d.Weibull(k, 1.0).std,
+            lambda k: powers(1 / k)[1] / k,
+            math.inf,
+            40.0,
+        ),
+        Function(
+            "Weibull.skewness",
+            weibull_shape,
+            lambda k: d.Weibull(k, 1.0).skewness,
+            lambda k: powers(1 / k)[2],
+            math.inf,
+            40.0,
+            floor=1.0,
+        ),
+        Function(
+            "Weibull.kurtosis",
+            weibull_shape,
+            lambda k: d.Weibull(k, 1.0).kurtosis,
+            lambda k: powers(1 / k)[3],
+            math.inf,
+            200.0,
+            floor=1.0,
+        ),
+        Function(
+            "GeneralizedExtremeValue.mean",
+            exponent_point(-1.0),
+            lambda h: d.GeneralizedExtremeValue(0.0, 1.0, -h).mean,
+            lambda h: -powers(h)[0],
+            math.inf,
+            40.0,
+        ),
+        Function(
+            "GeneralizedExtremeValue.std",
+            exponent_point(-0.5),
+            lambda h: d.GeneralizedExtremeValue(0.0, 1.0, -h).std,
+            lambda h: powers(h)[1],
+            math.inf,
+            40.0,
+        ),
+        Function(
+            "GeneralizedExtremeValue.skewness",
+            exponent_point(-1.0 / 3.0),
+            lambda h: d.GeneralizedExtremeValue(0.0, 1.0, -h).skewness,
+            lambda h: -powers(h)[2],
+            math.inf,
+            40.0,
+            floor=1.0,
+        ),
+        Function(
+            "GeneralizedExtremeValue.kurtosis",
+            exponent_point(-0.25),
+            lambda h: d.GeneralizedExtremeValue(0.0, 1.0, -h).kurtosis,
+            lambda h: powers(h)[3],
+            math.inf,
+            200.0,
+            floor=1.0,
+        ),
+        Function(
+            "Beta.skewness",
+            shapes_of(12.0, 0.0, 0.0),
+            lambda a, b: d.Beta(a, b).skewness,
+            lambda a, b: beta_shape(a, arb(b))[0],
+            math.inf,
+            40.0,
+        ),
+        Function(
+            "Beta.kurtosis",
+            shapes_of(12.0, 0.0, 0.0),
+            lambda a, b: d.Beta(a, b).kurtosis,
+            lambda a, b: beta_shape(a, arb(b))[1],
+            math.inf,
+            40.0,
+        ),
+        Function(
+            "Beta.entropy",
+            shapes_of(12.0, 0.0, 0.0),
+            lambda a, b: d.Beta(a, b).entropy,
+            lambda a, b: beta_entropy(a, arb(b)),
+            math.inf,
+            40.0,
+            floor=1.0,
+        ),
+        Function(
+            "Gamma.entropy",
+            shapes_of(12.0, 0.0),
+            lambda a: d.Gamma(a, 1.0).entropy,
+            lambda a: a + a.lgamma() + (1 - a) * a.digamma(),
+            math.inf,
+            40.0,
+            floor=1.0,
+        ),
+        Function(
+            "FisherF.entropy",
+            shapes_of(12.0, 0.0, 0.0),
+            lambda a, b: d.FisherF(a, b).entropy,
+            fisher_entropy,
+            math.inf,
+            40.0,
+            floor=1.0,
+        ),
+        Function(
+            "StudentT.entropy",
+            shapes_of(12.0, 0.0),
+            lambda v: d.StudentT(v).entropy,
+            student_entropy,
+            math.inf,
+            40.0,
+            floor=1.0,
+        ),
+        Function(
+            "TruncatedNormal.mean",
+            interval,
+            lambda a, b: cut(a, b).mean,
+            lambda a, b: truncated(a, b)[0],
+            math.inf,
+            200.0,
+        ),
+        Function(
+            "TruncatedNormal.std",
+            interval,
+            lambda a, b: cut(a, b).std,
+            lambda a, b: truncated(a, b)[1],
+            math.inf,
+            100.0,
+        ),
+        Function(
+            "TruncatedNormal.skewness",
+            interval,
+            lambda a, b: cut(a, b).skewness,
+            lambda a, b: truncated(a, b)[2],
+            math.inf,
+            60.0,
+            floor=1.0,
+        ),
+        Function(
+            "TruncatedNormal.kurtosis",
+            interval,
+            lambda a, b: cut(a, b).kurtosis,
+            lambda a, b: truncated(a, b)[3],
+            math.inf,
+            120.0,
+            floor=1.0,
+        ),
+        Function(
+            "TruncatedNormal.entropy",
+            interval,
+            lambda a, b: cut(a, b).entropy,
+            lambda a, b: truncated(a, b)[4],
+            math.inf,
+            40.0,
+            floor=1.0,
+        ),
+        Function(
+            "Triangular.cdf",
+            triangle,
+            lambda x, m: d.Triangular(0.0, m, 1.0).cdf(x),
+            triangular_cdf,
+            math.inf,
+            10.0,
+        ),
     )
 
 
 # -- Measuring -------------------------------------------------------------------------
 
 
-def enclosed(call: Callable[[], Any]) -> Any | None:
+def enclosed(call: Callable[[], Any], floor: float = 0.0) -> Any | None:
     """Return a result whose ball is small, or ``None``."""
     for precision in PRECISIONS:
         ctx.prec = precision
@@ -767,7 +1088,7 @@ def enclosed(call: Callable[[], Any]) -> Any | None:
         except (ArithmeticError, ValueError, MemoryError):
             continue
         ball = found[0] if isinstance(found, tuple) else found
-        size = abs(float(ball.mid()))
+        size = max(abs(float(ball.mid())), floor)
         if ball.is_finite() and float(ball.rad()) < 1e-22 * size and size > 1e-290:
             return found
     return None
@@ -785,15 +1106,16 @@ def measured(function: Function, arguments: tuple[float, ...]) -> Any | None:
             return None
         exact, condition = found
     else:
-        exact = enclosed(lambda: function.reference(arb(point), *rest))
+        exact = enclosed(lambda: function.reference(arb(point), *rest), function.floor)
         if exact is None:
             return None
         moved = function.reference(arb(point) * (1 + arb(STEP)), *rest)
-        condition = abs(float((moved / exact - 1).mid())) / STEP
+        size = max(abs(float(exact.mid())), function.floor)
+        condition = abs(float((moved - exact).mid())) / size / STEP
         if not math.isfinite(condition):
             return None
-    error = float(abs((arb(value) - exact) / exact).upper()) / UNIT
-    return error, condition, exact
+    size = max(abs(float(exact.mid())), function.floor)
+    return float(abs(arb(value) - exact).upper()) / size / UNIT, condition, exact
 
 
 def errors(function: Function, points: int, seed: int) -> dict[str, Found]:
@@ -833,6 +1155,7 @@ def finite(limit: float) -> float | None:
 def as_data(function: Function, regions: dict[str, Found]) -> dict[str, Any]:
     """Return the errors of a function for a JSON file, with points in hexadecimal."""
     return {
+        "floor": function.floor,
         "plain_limit": finite(function.plain),
         "limit": finite(function.limit),
         "regions": {

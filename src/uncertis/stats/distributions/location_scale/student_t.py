@@ -15,7 +15,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
-from uncertis.numerics.special.polygamma import digamma
+from uncertis.numerics.special.polygamma import digamma, log_minus_digamma
 from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
@@ -29,6 +29,7 @@ from uncertis.stats.distributions._base import (
     finite_or_overflow,
 )
 from uncertis.stats.distributions._continuous import (
+    HALF_LOG_TWO_PI_E,
     SINH_LIMIT,
     density_from_log,
     log_standard_gamma_variate,
@@ -41,6 +42,7 @@ from uncertis.stats.distributions._special import (
     log_beta_function,
     log_gamma_ratio,
     regularized_beta_pair,
+    stirling_remainder,
 )
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
@@ -681,7 +683,11 @@ class StudentT(ContinuousDistribution):
         """Return the differential entropy of the location-scale t law.
 
         ``H = (nu+1)/2 [psi((nu+1)/2) - psi(nu/2)] + log(sqrt(nu)
-        B(nu/2, 1/2)) + log sigma``.
+        B(nu/2, 1/2)) + log sigma``. From ``nu = 4`` on both terms are written
+        as their limits and small corrections: with ``h = nu/2``, the Stirling
+        remainder ``e`` and ``L = log - psi`` it is ``log(2 pi e)/2 +
+        log(1 + 1/nu)/2 + e(h) - e(h + 1/2) + (h + 1/2) [L(h) - L(h + 1/2)] +
+        log sigma``. The two differences of the first form lose ``1e-16 nu``.
 
         Equation:
             [EQ-DIST-STT-005].
@@ -691,6 +697,12 @@ class StudentT(ContinuousDistribution):
 
         """
         half = 0.5 * self.nu
+        if half >= 2.0:
+            beside = half + 0.5
+            slope = log_minus_digamma(half) - log_minus_digamma(beside)
+            rest = stirling_remainder(half) - stirling_remainder(beside)
+            rest += 0.5 * math.log1p(1.0 / self.nu) + beside * slope
+            return HALF_LOG_TWO_PI_E + rest + math.log(self.sigma)
         return (
             0.5
             * (self.nu + 1.0)

@@ -36,6 +36,7 @@ from uncertis.stats.distributions._continuous import (
     solve_tail_quantile,
 )
 from uncertis.stats.distributions._log_tails import log_beta_tail, log_unit_pair
+from uncertis.stats.distributions._moments import beta_kurtosis, beta_skewness
 from uncertis.stats.distributions._special import (
     LARGE_SHAPE,
     beta_entropy_nats,
@@ -628,6 +629,43 @@ class Beta(ContinuousDistribution):
         """
         total = self.alpha + self.beta
         return (self.alpha / total) * (self.beta / total) / (total + 1.0)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 25", relation="background")
+    def skewness(self) -> float:
+        """Return ``2 (b - a) sqrt(a + b + 1) / ((a + b + 2) sqrt(a b))``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 25].
+
+        """
+        return beta_skewness(self.alpha, self.beta, self.beta - self.alpha)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 25", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis, a rational function of the shapes.
+
+        ``6 [(a - b)^2 (a + b + 1) - a b (a + b + 2)] / (a b (a + b + 2)
+        (a + b + 3))``, formed in rational arithmetic because the two terms can
+        cancel.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 25].
+
+        """
+        return beta_kurtosis(Fraction(self.alpha), Fraction(self.beta))
 
     @property
     @_equation("EQ-INFO-DH-003")

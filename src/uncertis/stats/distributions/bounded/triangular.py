@@ -164,7 +164,9 @@ class Triangular(ContinuousDistribution):
 
         Returns:
             ``(x-a)^2/((b-a)(c-a))`` left of the mode and
-            ``1 - (b-x)^2/((b-a)(b-c))`` right of it.
+            ``1 - (b-x)^2/((b-a)(b-c))`` right of it. If the mode lies at or
+            near the lower end, this difference is formed as the sum
+            ``(c-a)/(b-a) + (x-c)(2b-c-x)/((b-a)(b-c))``.
 
         Raises:
             TypeError: If ``x`` is not real.
@@ -185,7 +187,11 @@ class Triangular(ContinuousDistribution):
             return 1.0
         if point <= c:
             return ((point - a) / self._width) * ((point - a) / (c - a))
-        return 1.0 - ((b - point) / self._width) * ((b - point) / (b - c))
+        above = ((b - point) / self._width) * ((b - point) / (b - c))
+        if above <= 0.5:
+            return 1.0 - above
+        beyond = ((b - point) + (b - c)) / (b - c)
+        return (c - a) / self._width + (point - c) / self._width * beyond
 
     @_equation("EQ-DIST-TRI-002")
     @_source("REF-KOTZ-VANDORP-2004", where="Chapter 1", relation="background")
@@ -196,7 +202,8 @@ class Triangular(ContinuousDistribution):
             x: Finite real evaluation point.
 
         Returns:
-            ``(b-x)^2/((b-a)(b-c))`` right of the mode, without subtraction.
+            ``(b-x)^2/((b-a)(b-c))`` right of the mode, without subtraction,
+            and the mirror image of :meth:`cdf` left of it.
 
         Raises:
             TypeError: If ``x`` is not real.
@@ -217,7 +224,11 @@ class Triangular(ContinuousDistribution):
             return 0.0
         if point >= c:
             return ((b - point) / self._width) * ((b - point) / (b - c))
-        return 1.0 - ((point - a) / self._width) * ((point - a) / (c - a))
+        below = ((point - a) / self._width) * ((point - a) / (c - a))
+        if below <= 0.5:
+            return 1.0 - below
+        beyond = ((point - a) + (c - a)) / (c - a)
+        return (b - c) / self._width + (c - point) / self._width * beyond
 
     @_equation("EQ-DIST-TRI-003")
     @_source("REF-KOTZ-VANDORP-2004", where="Chapter 1", relation="background")
