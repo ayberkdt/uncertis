@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._dense import rounded_sum
 from uncertis.core.validation import coerce_finite_sample
 
 
@@ -32,7 +33,7 @@ def _sample_mean(sample: tuple[float, ...]) -> float:
     """
     size = len(sample)
     try:
-        return math.fsum(sample) / size
+        return rounded_sum(sample) / size
     except OverflowError:
         shift = size.bit_length()
         scaled = math.fsum(math.ldexp(value, -shift) for value in sample)

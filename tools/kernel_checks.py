@@ -147,6 +147,8 @@ STUDIES = ("test_streamed_propagation.SameStudy", "test_streamed_propagation.Fai
 LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
 RUNS = ("test_model_runs",)
+RESAMPLES = ("test_resampled_rows",)
+PAIRS = ("test_permutation_statistics",)
 #: A module that forms other random numbers than Python is not asked for them.
 USED = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
 THREADS = ("test_kernel_threads",)
@@ -161,14 +163,15 @@ WITH_THREADS = (
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *("test_exact_spread", "test_random_rows"),
+    *("test_exact_spread", "test_random_rows", *RESAMPLES, *PAIRS),
     *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
     *(*POINTS, "test_recorded_models", "test_substitution", *STUDIES),
     "test_binned_counts",
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
-    *(*LOOPS, *LAWS, *RUNS, *POINTS, *STUDIES),
+    *(*LOOPS, *LAWS, *RUNS, *POINTS, *STUDIES, *RESAMPLES),
+    *PAIRS,
 )
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
@@ -1151,6 +1154,73 @@ ERRORS: tuple[PlantedError, ...] = (
         "const Py_ssize_t place = k;",
         ORDINARY,
         "the keys are not in the order of the numbers",
+    ),
+    PlantedError(
+        "sums_without_the_last_number",
+        "dense.c",
+        "    for (Py_ssize_t k = 0; fine && k < size; k++)\n        x[size + k] = 1.0;",
+        "    for (Py_ssize_t k = 0; fine && k < size; k++)\n"
+        "        x[size + k] = k + 1 < size;",
+        ORDINARY,
+        "the mean of a sample leaves out one observation",
+    ),
+    PlantedError(
+        "resamples_that_are_drawn_the_other_way",
+        "resampling.c",
+        "    return way == CHOICES ?",
+        "    return way != CHOICES ?",
+        RESAMPLES,
+        "a resample has other items than the methods of the generator give",
+    ),
+    PlantedError(
+        "shuffles_that_start_again",
+        "resampling.c",
+        "        for (Py_ssize_t i = size - 1; i > 0; i--) {",
+        "        for (Py_ssize_t i = 0; k > 0 && i < size; i++)\n"
+        "            at[i] = PyTuple_GET_ITEM(order, i);\n"
+        "        for (Py_ssize_t i = size - 1; i > 0; i--) {",
+        RESAMPLES,
+        "every shuffle starts with the given order instead of the last one",
+    ),
+    PlantedError(
+        "shuffles_that_forget_the_last_order",
+        "resampling.c",
+        "        PyTuple_SET_ITEM(last, i, Py_NewRef(at[i]));",
+        "        PyTuple_SET_ITEM(last, i, Py_NewRef(PyTuple_GET_ITEM(order, i)));",
+        RESAMPLES,
+        "the next part of a long run starts with another order",
+    ),
+    PlantedError(
+        "pairs_of_a_point_with_itself",
+        "pairs.c",
+        "for (Py_ssize_t q = p + 1; q < size; q++) {",
+        "for (Py_ssize_t q = p; q < size; q++) {",
+        PAIRS,
+        "the diagonal of the matrix enters the sum",
+    ),
+    PlantedError(
+        "permutations_of_the_columns_only",
+        "pairs.c",
+        "EACH row[l] = b + place[k * LANES + l] * n;",
+        "EACH row[l] = b + k * n;",
+        PAIRS,
+        "the rows of the matrix stay where they were",
+    ),
+    PlantedError(
+        "gram_matrices_with_the_diagonal_added_twice",
+        "pairs.c",
+        "2.0 * pairs + (double)(n - 1) + 1.0;",
+        "2.0 * pairs + (double)n + 1.0;",
+        PAIRS,
+        "the inner product is too large by one",
+    ),
+    PlantedError(
+        "distances_with_one_square_missing",
+        "pairs.c",
+        "dot_rounded_once(room, ones, d, &value)",
+        "dot_rounded_once(room, ones, d - 1, &value)",
+        PAIRS,
+        "the last coordinate does not count",
     ),
     PlantedError(
         "studies_that_go_on_with_other_numbers",

@@ -46,7 +46,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import integer_at_least as _int_at_least
 from uncertis.core._checks import positive_real as _positive
-from uncertis.core._draws import normal_rows
+from uncertis.core._draws import normal_rows, picks
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.model_based import _hlrf_iterate
@@ -1016,8 +1016,7 @@ def failure_indicator_sobol(
     if boot > 1:
         generator = resolve_stream(seed).child("failure-sobol").generator()
         replicates: list[Vector] = []
-        for _ in range(boot):
-            pick = [generator.randrange(n) for _ in range(n)]
+        for pick in picks(generator, tuple(range(n)), boot):
             resampled_flags = [flags[j] for j in pick]
             if all(resampled_flags) or not any(resampled_flags):
                 continue

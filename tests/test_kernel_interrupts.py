@@ -40,6 +40,8 @@ LONG = frozenset(
         *("law_draws", "physical_points", "sparse_minimum_degree", "pick_freeze"),
         *("uniform_rows", "normal_rows", "paired_rows", "latin_rows", "digital_rows"),
         *("owen_rows", "halton_rows", "conditional_moves", "metropolis_moves"),
+        *("resampled_rows", "shuffled_rows", "distance_table", "pair_sums"),
+        *("permuted_inners", "permuted_products"),
     }
 )
 

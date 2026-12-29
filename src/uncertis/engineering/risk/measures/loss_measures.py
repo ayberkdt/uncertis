@@ -32,6 +32,7 @@ from uncertis.core import (
     require_finite_real,
     require_probability,
 )
+from uncertis.core._draws import resamples
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.stats.descriptive import quantile
 from uncertis.uq.modeling import standard_normal_cdf, standard_normal_quantile
@@ -612,10 +613,9 @@ def bootstrap_risk_interval(
     if measure not in MEASURES:
         raise ValueError(f"measure must be one of {MEASURES}")
     generator = resolve_stream(seed).child("risk", "bootstrap", measure).generator()
-    size = len(sample)
     replicate_values = [
-        _equal_weight_measure(sorted(generator.choices(sample, k=size)), measure, level)
-        for _ in range(replicates)
+        _equal_weight_measure(sorted(drawn), measure, level)
+        for drawn in resamples(generator, sample, replicates)
     ]
     center = math.fsum(replicate_values) / replicates
     spread = math.sqrt(

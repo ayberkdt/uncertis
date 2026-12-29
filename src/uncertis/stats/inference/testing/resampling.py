@@ -22,6 +22,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
+from uncertis.core._draws import resamples, shuffles
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
@@ -202,24 +203,21 @@ def bootstrap(
 def _resamples(
     items: tuple[T, ...], count: int, stream: RandomStream
 ) -> Iterable[tuple[T, ...]]:
-    """Yield ``count`` resamples with replacement from one generator.
+    """Return ``count`` resamples with replacement from one generator.
 
     Args:
         items: Original observations.
         count: Number of resamples.
         stream: Stream whose ``"bootstrap"`` child drives the draws.
 
-    Yields:
-        Resampled tuples of the original length.
+    Returns:
+        An iterator over resampled tuples of the original length.
 
     References:
         [REF-EFRON-TIBSHIRANI-1993, Chapter 6], [REF-STEELE-LEA-FLOOD-2014].
 
     """
-    generator = stream.child("bootstrap").generator()
-    n = len(items)
-    for _ in range(count):
-        yield tuple(generator.choices(items, k=n))
+    return resamples(stream.child("bootstrap").generator(), items, count)
 
 
 @dataclass(frozen=True, slots=True)
@@ -788,12 +786,8 @@ def permutation_test(
         )
     stream = resolve_stream(seed)
     generator = stream.child("permutation").generator()
-    shuffled = list(pooled)
-    hits = 0
-    for _ in range(draws):
-        generator.shuffle(shuffled)
-        if extreme(difference(math.fsum(shuffled[:m]))):
-            hits += 1
+    chosen_ones = shuffles(generator, pooled, draws, m)
+    hits = sum(map(extreme, map(difference, map(math.fsum, chosen_ones))))
     return PermutationTestResult(
         observed,
         (hits + 1) / (draws + 1),

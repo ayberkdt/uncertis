@@ -24,6 +24,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import non_negative_real
+from uncertis.core._draws import picks
 from uncertis.core.kernels import compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.stats.descriptive import quantile
@@ -427,8 +428,7 @@ def _percentile_intervals(
     generator = stream.generator()
     first_draws: list[list[float]] = [[] for _ in range(dimension)]
     total_draws: list[list[float]] = [[] for _ in range(dimension)]
-    for _ in range(bootstrap):
-        rows = [generator.randrange(size) for _ in range(size)]
+    for rows in picks(generator, tuple(range(size)), bootstrap):
         try:
             replicate_first, replicate_total, _ = _indices(ya, yb, yab, rows, estimator)
         except ValueError:

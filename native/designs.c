@@ -19,16 +19,6 @@ static int load_shape(PyObject *const *sizes, Table *table)
            table->rows <= MOST_NUMBERS / table->columns;
 }
 
-/* (found, state of the generator); takes over the reference to ``found`` */
-static PyObject *with_state(PyObject *found, const Twister *twister)
-{
-    PyObject *state = found == NULL ? NULL : made_state(twister);
-    PyObject *both = state == NULL ? NULL : PyTuple_Pack(2, found, state);
-    Py_XDECREF(found);
-    Py_XDECREF(state);
-    return both;
-}
-
 /* Put the next row into a tuple. 0 with an exception if there is no memory or if the user
  * wants to stop. */
 static int put_row(PyObject *found, Py_ssize_t k, const double *row, Py_ssize_t columns,

@@ -88,6 +88,7 @@ _WITH_SUMS: Final = frozenset(
     {
         "affine_cloud",
         "eliminated_solution",
+        "permuted_products",
         "positive_sequence",
         "series",
         "stage_round",
@@ -105,6 +106,7 @@ _WITH_POWERS: Final = frozenset(
 _WITH_SQUARES: Final = frozenset(
     {
         "centred_products",
+        "distance_table",
         "gp_covariances",
         "gp_likelihood",
         "gp_matrix",
@@ -116,7 +118,7 @@ _WITH_SQUARES: Final = frozenset(
 )
 #: Kernels that form sums of products as ``math.sumprod`` does.
 _WITH_PRODUCTS: Final = frozenset(
-    {"gp_condition", "gp_inverse_columns", "gp_likelihood"}
+    {"gp_condition", "gp_inverse_columns", "gp_likelihood", "permuted_inners"}
 )
 #: Kernels that draw random numbers as ``random.Random`` does.
 _WITH_DRAWS: Final = frozenset(
@@ -127,6 +129,8 @@ _WITH_DRAWS: Final = frozenset(
         "normal_rows",
         "owen_rows",
         "paired_rows",
+        "resampled_rows",
+        "shuffled_rows",
         "uniform_rows",
     }
 )

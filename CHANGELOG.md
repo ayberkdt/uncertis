@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0722)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0723)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -50,6 +50,10 @@ the mathematics re-derived.
 - New: `BinnedCounts` in `stats.descriptive`: two floats with a quantile of the data between them, and intervals for the
   quantile of their law, from counts that can be merged in any order (ADR-0722).
 - `RecordingError` ends a study also if failed runs are left out, because it says something about all results (ADR-0722).
+- Bootstrap intervals and permutation tests draw their rows in kernels, with the same numbers in the same order. The
+  tests with the distance correlation, `hsic_indices`, `energy_distance_test` and `mmd_test` form the statistics of eight
+  permutations side by side. An interval for a variance is 40 times as fast, tests of independence are 13 to 20 times as
+  fast, and `mean` of 200 numbers takes 0.6 microseconds instead of 1.7 (ADR-0723).
 
 ### Fixed (reported numbers of evaluations)
 

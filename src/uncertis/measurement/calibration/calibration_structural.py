@@ -47,6 +47,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
 from uncertis.core._checks import open_level as _level
+from uncertis.core._draws import picks
 from uncertis.measurement.calibration.calibration import deming_slope, ols_line
 from uncertis.measurement.calibration.calibration_bayes import (
     StructuralLineFit,
@@ -556,8 +557,7 @@ def structural_bootstrap(
     n = len(xs)
     draws: list[tuple[float, ...]] = []
     failed = 0
-    for _ in range(reps):
-        idx = [rng.randrange(n) for _ in range(n)]
+    for idx in picks(rng, tuple(range(n)), reps):
         try:
             draws.append(
                 _fit_parameters(

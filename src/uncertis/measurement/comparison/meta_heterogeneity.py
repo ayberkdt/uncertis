@@ -50,6 +50,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import shuffles
 from uncertis.core.random_streams import check_seed
 from uncertis.measurement.comparison.meta_regression import meta_regression
 from uncertis.measurement.quality_control.msa_intervals import (
@@ -1188,10 +1189,8 @@ def moderator_permutation_test(
             raise ValueError("iterations must be positive")
         stream = resolve_stream(seed)
         rng = stream.generator()
-        order_list = list(range(k))
-        for _ in range(iterations):
-            rng.shuffle(order_list)
-            count(order_list)
+        for shuffled in shuffles(rng, tuple(range(k)), iterations):
+            count(shuffled)
         exact, seed_used, extra = False, stream.integer_seed(), 1
     total = n + extra
     double = (

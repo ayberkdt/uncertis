@@ -616,6 +616,25 @@ static PyObject *run_dot_unchecked(PyObject *const *args, Py_ssize_t count, PyOb
     return count == 2 && names == NULL ? inner_product(args[0], args[1], 0) : NULL;
 }
 
+/* (values,): the sum of floats, rounded once, as math.fsum forms it */
+static PyObject *run_rounded_sum(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    double few[512], value = 0.0;
+    const Py_ssize_t size = names == NULL && count == 1 ? length_of(args[0]) : -1;
+    if (size < 0 || size > MOST_TERMS)
+        return NULL;
+    double *x = size <= 256 ? few : doubles(2 * size);
+    if (x == NULL)
+        return NULL;
+    const int fine = load_vector(args[0], size, x, 1);
+    for (Py_ssize_t k = 0; fine && k < size; k++)
+        x[size + k] = 1.0;
+    const int found = fine && dot_rounded_once(x, x + size, size, &value);
+    if (x != few)
+        PyMem_Free(x);
+    return found ? PyFloat_FromDouble(value) : NULL;
+}
+
 static PyObject *run_matvec(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
     Table a;
@@ -1248,6 +1267,7 @@ static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *nam
 const KernelEntry dense_kernels[] = {
     {"dot", run_dot},
     {"dot_unchecked", run_dot_unchecked},
+    {"rounded_sum", run_rounded_sum},
     {"matvec", run_matvec},
     {"matmul", run_matmul},
     {"sandwich", run_sandwich},

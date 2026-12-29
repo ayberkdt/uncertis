@@ -53,6 +53,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import shuffled_blocks
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
@@ -634,26 +635,48 @@ def _permutation_p_values(
     n = len(gram_y.row_sums)
     generator = resolve_stream(seed).child("hsic-permutation").generator()
     exceed = [0] * len(grams)
-    order = list(range(n))
-    for _ in range(permutations):
-        generator.shuffle(order)
-        permuted_rows: list[Sequence[float]] = []
-        for a in range(n - 1):
-            source = gram_y.full[order[a]]
-            tail = order[a + 1 :]
-            if len(tail) > 1:
-                permuted_rows.append(itemgetter(*tail)(source))
-            else:
-                permuted_rows.append((source[tail[0]],))
-        sums = tuple(gram_y.row_sums[index] for index in order)
-        for index, gram_x in enumerate(grams):
-            inner = _upper_inner(gram_x.upper, permuted_rows)
-            value = _statistic(
-                inner, gram_x.row_sums, gram_x.total, sums, gram_y.total, estimator
-            )
-            if value >= observed[index]:
-                exceed[index] += 1
+    uppers = tuple([gram.upper for gram in grams])
+    for orders in shuffled_blocks(generator, tuple(range(n)), permutations):
+        inners = _permuted_inners(uppers, gram_y.full, orders)
+        for order, row in zip(orders, inners, strict=True):
+            sums = tuple(map(gram_y.row_sums.__getitem__, order))
+            for index, (gram_x, inner) in enumerate(zip(grams, row, strict=True)):
+                value = _statistic(
+                    inner, gram_x.row_sums, gram_x.total, sums, gram_y.total, estimator
+                )
+                if value >= observed[index]:
+                    exceed[index] += 1
     return [(1 + count) / (permutations + 1) for count in exceed]
+
+
+@_compiled("permuted_inners")
+@_equation("EQ-SENS-HSIC-001")
+@_equation("EQ-SENS-HSIC-004")
+@_source("REF-GRETTON-ETAL-2008", where=None, relation="background")
+def _permuted_inners(
+    uppers: Sequence[Sequence[array[float]]],
+    full: Sequence[array[float]],
+    orders: Sequence[Sequence[int]],
+) -> tuple[tuple[float, ...], ...]:
+    """Return ``<K, P L P'>`` for every permutation and every matrix ``K``.
+
+    Args:
+        uppers: Rows of the matrices ``K`` behind their unit diagonals.
+        full: Rows of the matrix ``L``.
+        orders: Permutations of the rows of ``L``.
+
+    References:
+        [EQ-SENS-HSIC-001], [EQ-SENS-HSIC-004], [REF-GRETTON-ETAL-2008].
+
+    """
+    found = []
+    for order in orders:
+        rows = [
+            itemgetter(*order[a:])(full[own]) for a, own in enumerate(order[:-2], 1)
+        ]
+        rows.append((full[order[-2]][order[-1]],))
+        found.append(tuple([_upper_inner(upper, rows) for upper in uppers]))
+    return tuple(found)
 
 
 @_equation("EQ-SENS-HSIC-001")

@@ -33,6 +33,8 @@ extern const KernelEntry law_kernels[];
 extern const KernelEntry count_kernels[];
 extern const KernelEntry sample_kernels[];
 extern const KernelEntry design_kernels[];
+extern const KernelEntry resampling_kernels[];
+extern const KernelEntry pair_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {
@@ -49,6 +51,9 @@ int load_count(PyObject *object, Py_ssize_t *into);
 int load_table(PyObject *object, Table *table, int limited);
 int load_triangle(PyObject *object, Py_ssize_t size, enum part part, int exact_rows,
                   double *into);
+/* Look at the numbers of an array.array("d") with ``size`` of them; 0 if it is something else.
+ * PyBuffer_Release the view. */
+int view_row(PyObject *object, Py_ssize_t size, Py_buffer *view);
 PyObject *vector_to_tuple(const double *from, Py_ssize_t size);
 PyObject *table_to_tuple(const double *from, Py_ssize_t rows, Py_ssize_t columns);
 double *doubles(Py_ssize_t count);

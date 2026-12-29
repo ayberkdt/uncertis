@@ -1,9 +1,10 @@
-"""Random laws and designs, and arguments for their kernels (ADR-0718, ADR-0720)."""
+"""Random laws, designs and rows, and arguments for their kernels (ADR-0718 to 0723)."""
 
 from __future__ import annotations
 
 import math
 import random
+from array import array
 from collections.abc import Callable
 from typing import Any
 
@@ -362,6 +363,67 @@ def many_magnitudes(stream: Stream) -> tuple[Any, ...]:
     return values, stream.randrange(1, 13)
 
 
+def items_to_draw(stream: Stream) -> list[Any]:
+    """Return some objects of several kinds, or many numbers."""
+    size = stream.choice((1, 2, 3, 8, 31, 200))
+    if stream.random() < 0.5:
+        return [stream.gauss(0.0, 1.0) for _ in range(size)]
+    return [stream.choice((0.5, 7, "name", None, 2j, True)) for _ in range(size)]
+
+
+def resampled(stream: Stream) -> tuple[Any, ...]:
+    """Return items, the size and the number of resamples, and the way to draw them."""
+    count = stream.choice((0, 1, 2, 9))
+    size = stream.choice((0, 1, 2, 9, 200))
+    return state(stream), items_to_draw(stream), size, count, stream.randrange(2)
+
+
+def shuffled(stream: Stream) -> tuple[Any, ...]:
+    """Return items, how many of the first are wanted, and the number of shuffles."""
+    items = items_to_draw(stream)
+    first = stream.choice((0, 1, len(items) // 2, len(items)))
+    return state(stream), items, first, stream.choice((0, 1, 2, 9))
+
+
+def table(stream: Stream, rows: int, columns: int) -> tuple[tuple[float, ...], ...]:
+    """Return rows of normal numbers."""
+    return tuple(
+        [tuple([stream.gauss(0.0, 1.0) for _ in range(columns)]) for _ in range(rows)]
+    )
+
+
+def orders(stream: Stream, size: int, first: int) -> tuple[tuple[int, ...], ...]:
+    """Return the first indices of some permutations, also of a last group of eight."""
+    count = stream.choice((1, 2, 7, 8, 9, 17))
+    return tuple([tuple(stream.sample(range(size), first)) for _ in range(count)])
+
+
+def parts_of_a_sample(stream: Stream) -> tuple[Any, ...]:
+    """Return a matrix and rows of indices."""
+    size = stream.choice((1, 2, 3, 9, 24))
+    return table(stream, size, size), orders(stream, size, stream.randrange(size + 1))
+
+
+def two_matrices(stream: Stream) -> tuple[Any, ...]:
+    """Return two matrices and permutations for the second one."""
+    size = stream.choice((2, 3, 9, 24))
+    a, b = table(stream, size, size), table(stream, size, size)
+    return a, b, orders(stream, size, size)
+
+
+def gram_matrices(stream: Stream) -> tuple[Any, ...]:
+    """Return parts above the diagonal, a full matrix, and permutations."""
+    size = stream.choice((2, 3, 9, 24))
+    uppers = tuple(
+        [
+            tuple([array("d", row[a:]) for a, row in enumerate(rows[:-1], 1)])
+            for rows in (table(stream, size, size) for _ in range(stream.randint(1, 4)))
+        ]
+    )
+    full = tuple([array("d", row) for row in table(stream, size, size)])
+    return uppers, full, orders(stream, size, size)
+
+
 MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
     "are_vectors": rows_of_floats,
     "binned_counts": many_magnitudes,
@@ -369,6 +431,7 @@ MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
     "both_sides": steps_around,
     "conditional_moves": chains,
     "digital_rows": net,
+    "distance_table": lambda s: (table(s, s.randint(1, 20), s.randint(1, 5)),),
     "halton_rows": halton_axes,
     "latin_rows": lambda s: (state(s), s.random() < 0.5, *sizes(s)),
     "law_draws": draws,
@@ -376,13 +439,18 @@ MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
     "metropolis_moves": metropolis,
     "normal_rows": normal_table,
     "owen_rows": scrambled_net,
+    "pair_sums": parts_of_a_sample,
     "paired_rows": lambda s: (state(s), *sizes(s)),
+    "permuted_inners": gram_matrices,
+    "permuted_products": two_matrices,
     "physical_points": joint_points,
     "pick_freeze": pick_freeze,
     "quotients": results_around,
     "regularized_beta": beta_point,
     "regularized_gamma_p": gamma_point,
     "regularized_gamma_q": gamma_point,
+    "resampled_rows": resampled,
+    "shuffled_rows": shuffled,
     "uniform_rows": lambda s: (state(s), *sizes(s)),
 }
 #: Number of the last arguments that are not spoiled: a law and its description belong
@@ -399,5 +467,7 @@ UNTOUCHED = {
     "owen_rows": 3,
     "paired_rows": 2,
     "physical_points": 2,
+    "resampled_rows": 3,
+    "shuffled_rows": 2,
     "uniform_rows": 2,
 }

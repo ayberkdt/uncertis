@@ -356,7 +356,7 @@ static PyObject *run_gaussian_gram(PyObject *const *args, Py_ssize_t count, PyOb
 }
 
 /* Doubles of an array.array("d"); 0 if it is something else */
-static int view_row(PyObject *object, Py_ssize_t size, Py_buffer *view)
+int view_row(PyObject *object, Py_ssize_t size, Py_buffer *view)
 {
     if (PyObject_GetBuffer(object, view, PyBUF_FORMAT | PyBUF_C_CONTIGUOUS) < 0) {
         PyErr_Clear();

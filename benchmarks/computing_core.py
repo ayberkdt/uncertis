@@ -1181,6 +1181,33 @@ def _permutations() -> Callable[[], Any]:
     return lambda: permutation_test(first, second, permutations=999, seed=5)
 
 
+@case("studies/permuted_dependence")
+def _permuted_dependence() -> Callable[[], Any]:
+    """Prepare two tests of independence with 199 permutations of 100 points."""
+    from uncertis.stats.descriptive import distance_correlation
+    from uncertis.uq.sensitivity import hsic_indices
+
+    points = matrix(100, 3, 1)
+    outputs = [math.sin(a) + 0.3 * b * b + 0.1 * c for a, b, c in points]
+    first = [row[0] for row in points]
+    return lambda: (
+        distance_correlation(first, outputs, permutations=199, seed=5),
+        hsic_indices(points, outputs, test="permutation", permutations=199, seed=5),
+    )
+
+
+@case("studies/two_samples")
+def _two_samples() -> Callable[[], Any]:
+    """Prepare two tests for equal laws with 499 permutations of 80 vectors."""
+    from uncertis.uq.validation import energy_distance_test, mmd_test
+
+    first, second = matrix(40, 3, 1), matrix(40, 3, 2)
+    return lambda: (
+        energy_distance_test(first, second, permutations=499, seed=5),
+        mmd_test(first, second, permutations=499, seed=5),
+    )
+
+
 @case("studies/designs")
 def _designs() -> Callable[[], Any]:
     """Prepare four kinds of designs with 1,024 points in six dimensions."""

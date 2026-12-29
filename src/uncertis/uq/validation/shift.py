@@ -25,8 +25,9 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from itertools import chain
 from numbers import Real
 from typing import cast
 
@@ -40,6 +41,9 @@ from uncertis.core import (
     require_finite_real,
     resolve_stream,
 )
+from uncertis.core._dense import rounded_sum
+from uncertis.core._draws import shuffled_blocks, shuffles
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import require_non_negative_integer
 from uncertis.numerics.quadrature.double_exponential import (
     sign_change_points,
@@ -47,8 +51,10 @@ from uncertis.numerics.quadrature.double_exponential import (
     warn_if_unreliable,
 )
 from uncertis.stats.descriptive import median
+from uncertis.stats.descriptive._pairs import distance_table, mirrored
 
 Points = tuple[tuple[float, ...], ...]
+Table = tuple[tuple[float, ...], ...]
 
 
 @_source(
@@ -96,21 +102,6 @@ def _paired_points(
     if len(a[0]) != len(b[0]):
         raise ValueError("first and second must have the same dimension")
     return a, b
-
-
-@_source("REF-SZEKELY-RIZZO-2013", where=None, relation="background")
-def _distance(first: Sequence[float], second: Sequence[float]) -> float:
-    """Return the Euclidean distance between two points.
-
-    References:
-        [REF-SZEKELY-RIZZO-2013].
-
-    """
-    if len(first) == 1:
-        return abs(first[0] - second[0])
-    return math.sqrt(
-        math.fsum((a - b) ** 2 for a, b in zip(first, second, strict=True))
-    )
 
 
 @_equation("EQ-VAL-SHIFT-ENERGY-001")
@@ -214,14 +205,23 @@ def energy_distance(
             0.0,
             _energy_from_sums(within_x, within_y, total - within_x - within_y, m, n),
         )
-    within_x = math.fsum(
-        _distance(a[i], a[j]) for i in range(m) for j in range(i + 1, m)
+    return max(0.0, _energy_from_sums(*_sums_of_parts(distance_table(a + b), m), m, n))
+
+
+@_equation("EQ-VAL-SHIFT-PERM-001")
+def _sums_of_parts(matrix: Table, m: int) -> tuple[float, float, float]:
+    """Return within-first, within-second, and cross sums for ``m`` first points.
+
+    References:
+        [EQ-VAL-SHIFT-PERM-001].
+
+    """
+    first, second = matrix[:m], matrix[m:]
+    return (
+        math.fsum(chain.from_iterable(row[i:m] for i, row in enumerate(first, 1))),
+        math.fsum(chain.from_iterable(row[i:] for i, row in enumerate(second, m + 1))),
+        math.fsum(chain.from_iterable(row[m:] for row in first)),
     )
-    within_y = math.fsum(
-        _distance(b[i], b[j]) for i in range(n) for j in range(i + 1, n)
-    )
-    cross = math.fsum(_distance(p, q) for p in a for q in b)
-    return max(0.0, _energy_from_sums(within_x, within_y, cross, m, n))
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,44 +288,37 @@ def _p_value(observed: float, draws: Sequence[float]) -> float:
     return (1 + hits) / (1 + len(draws))
 
 
+@_compiled("pair_sums")
 @_equation("EQ-VAL-SHIFT-PERM-001")
-def _block_sum_factory(
-    matrix: Sequence[Sequence[float]],
-) -> Callable[[Sequence[int]], float]:
-    """Return a function summing a symmetric matrix over unordered index pairs.
+def _sums_over_pairs(
+    matrix: Sequence[Sequence[float]], parts: Sequence[Sequence[int]]
+) -> tuple[float, ...]:
+    """Return ``sum_(i<j in part) matrix[i][j]`` for several parts of the sample.
 
     References:
         [EQ-VAL-SHIFT-PERM-001].
 
     """
-
-    def block(indices: Sequence[int]) -> float:
-        """Return ``sum_(i<j in indices) matrix[i][j]``.
-
-        References:
-            [EQ-VAL-SHIFT-PERM-001].
-
-        """
+    found = []
+    for indices in parts:
         total = 0.0
         for position, i in enumerate(indices):
             row = matrix[i]
             for j in indices[position + 1 :]:
                 total += row[j]
-        return total
-
-    return block
+        found.append(total)
+    return tuple(found)
 
 
 @_equation("EQ-VAL-SHIFT-PERM-001")
-def _pair_sums(
-    first: Sequence[int],
-    row_sums: Sequence[float],
-    grand: float,
-    block: Callable[[Sequence[int]], float],
-) -> tuple[float, float, float]:
-    """Return within-first, within-second, and cross sums from one block sum.
+def _permuted_sums(
+    matrix: Sequence[Sequence[float]], m: int, draws: int, generator: random.Random
+) -> Iterator[tuple[float, float, float]]:
+    """Yield within-first, within-second, and cross sums of the pooled sample.
 
-    With off-diagonal row sums ``R_i`` and the unordered total ``T``:
+    The first ones belong to the sample as it is, with ``m`` points in the first
+    part, the others to ``draws`` random relabelings. With off-diagonal row
+    sums ``R_i`` and the unordered total ``T``:
     ``S_XY = sum_(i in X) R_i - 2 S_XX`` and ``S_YY = T - S_XX - S_XY``, so
     only the within-first block costs ``O(m^2)``.
 
@@ -333,9 +326,15 @@ def _pair_sums(
         [EQ-VAL-SHIFT-PERM-001].
 
     """
-    within_first = block(first)
-    cross = math.fsum(row_sums[i] for i in first) - 2.0 * within_first
-    return within_first, grand - within_first - cross, cross
+    row_sums = tuple([math.fsum(row) for row in matrix])
+    grand = 0.5 * math.fsum(row_sums)
+    indices = tuple(range(len(matrix)))
+    given = ((indices[:m],),)
+    for parts in chain(given, shuffled_blocks(generator, indices, draws, m)):
+        for part, within in zip(parts, _sums_over_pairs(matrix, parts), strict=True):
+            of_part = rounded_sum(tuple(map(row_sums.__getitem__, part)))
+            cross = of_part - 2.0 * within
+            yield within, grand - within - cross, cross
 
 
 @_equation("EQ-VAL-SHIFT-ENERGY-001")
@@ -409,35 +408,13 @@ def energy_distance_test(
 
         sorted_labels = [labels[index] for index in order]
         observed = statistic(sorted_labels)
-        results = []
-        for _ in range(draws):
-            generator.shuffle(sorted_labels)
-            results.append(statistic(sorted_labels))
+        results = list(map(statistic, shuffles(generator, sorted_labels, draws)))
     else:
-        size = m + n
-        matrix = [
-            [_distance(pooled[i], pooled[j]) for j in range(size)] for i in range(size)
+        matrix = distance_table(pooled)
+        observed, *results = [
+            factor * _energy_from_sums(*sums, m, n)
+            for sums in _permuted_sums(matrix, m, draws, generator)
         ]
-        row_sums = [math.fsum(row) for row in matrix]
-        grand = 0.5 * math.fsum(row_sums)
-        block = _block_sum_factory(matrix)
-        indices = list(range(size))
-
-        def mv_statistic(first_indices: Sequence[int]) -> float:
-            """Return ``T`` for one choice of first-sample indices.
-
-            References:
-                [EQ-VAL-SHIFT-ENERGY-001].
-
-            """
-            wx, wy, cross = _pair_sums(first_indices, row_sums, grand, block)
-            return factor * _energy_from_sums(wx, wy, cross, m, n)
-
-        observed = mv_statistic(indices[:m])
-        results = []
-        for _ in range(draws):
-            generator.shuffle(indices)
-            results.append(mv_statistic(indices[:m]))
     return TwoSamplePermutationResult(
         observed,
         _p_value(observed, results),
@@ -478,12 +455,18 @@ def median_heuristic_bandwidth(
 
     """
     a, b = _paired_points(first, second)
-    pooled = a + b
-    distances = [
-        _distance(pooled[i], pooled[j])
-        for i in range(len(pooled))
-        for j in range(i + 1, len(pooled))
-    ]
+    return _median_distance(distance_table(a + b))
+
+
+@_source("REF-GRETTON-ETAL-2012", where=None, relation="background")
+def _median_distance(table: Table) -> float:
+    """Return the median of the distances between different points.
+
+    References:
+        [REF-GRETTON-ETAL-2012]. No equation is evaluated.
+
+    """
+    distances = list(chain.from_iterable(row[i:] for i, row in enumerate(table, 1)))
     if not distances:
         raise ValueError("at least two pooled points are required")
     bandwidth = median(distances)
@@ -493,21 +476,22 @@ def median_heuristic_bandwidth(
 
 
 @_equation("EQ-VAL-SHIFT-MMD-001")
-def _kernel_matrix(pooled: Points, bandwidth: float) -> list[list[float]]:
-    """Return the Gaussian kernel matrix with a zeroed diagonal.
+def _kernel_matrix(pooled: Points, bandwidth: float | None) -> tuple[Table, float]:
+    """Return the Gaussian kernel matrix with a zeroed diagonal, and its bandwidth.
 
     References:
         [EQ-VAL-SHIFT-MMD-001].
 
     """
-    size = len(pooled)
-    scale = 2.0 * bandwidth * bandwidth
-    matrix = [[0.0] * size for _ in range(size)]
-    for i in range(size):
-        for j in range(i + 1, size):
-            value = math.exp(-(_distance(pooled[i], pooled[j]) ** 2) / scale)
-            matrix[i][j] = matrix[j][i] = value
-    return matrix
+    given = None if bandwidth is None else _positive_bandwidth(bandwidth)
+    distances = distance_table(pooled)
+    h = _median_distance(distances) if given is None else given
+    scale = 2.0 * h * h
+    exp = math.exp
+    values = [
+        [exp(-(d**2) / scale) for d in row[i:]] for i, row in enumerate(distances, 1)
+    ]
+    return mirrored(values), h
 
 
 @_equation("EQ-VAL-SHIFT-MMD-001")
@@ -528,19 +512,13 @@ def _mmd_from_sums(
 
 
 @_source("REF-GRETTON-ETAL-2012", where=None, relation="background")
-def _bandwidth(
-    bandwidth: float | None,
-    first: Sequence[float] | Sequence[Sequence[float]],
-    second: Sequence[float] | Sequence[Sequence[float]],
-) -> float:
-    """Return a validated bandwidth or the median heuristic.
+def _positive_bandwidth(bandwidth: float) -> float:
+    """Return a validated bandwidth.
 
     References:
         [REF-GRETTON-ETAL-2012]. No equation is evaluated.
 
     """
-    if bandwidth is None:
-        return median_heuristic_bandwidth(first, second)
     value = require_finite_real(bandwidth, name="bandwidth")
     if value <= 0.0:
         raise ValueError("bandwidth must be positive")
@@ -588,14 +566,8 @@ def mmd_squared(
     m, n = len(a), len(b)
     if m < 2 or n < 2:
         raise ValueError("each sample needs at least two points")
-    h = _bandwidth(bandwidth, first, second)
-    matrix = _kernel_matrix(a + b, h)
-    within_x = math.fsum(matrix[i][j] for i in range(m) for j in range(i + 1, m))
-    within_y = math.fsum(
-        matrix[i][j] for i in range(m, m + n) for j in range(i + 1, m + n)
-    )
-    cross = math.fsum(matrix[i][j] for i in range(m) for j in range(m, m + n))
-    return _mmd_from_sums(within_x, within_y, cross, m, n)
+    matrix, _ = _kernel_matrix(a + b, bandwidth)
+    return _mmd_from_sums(*_sums_of_parts(matrix, m), m, n)
 
 
 @_equation("EQ-VAL-SHIFT-MMD-001")
@@ -644,29 +616,12 @@ def mmd_test(
     m, n = len(a), len(b)
     if m < 2 or n < 2:
         raise ValueError("each sample needs at least two points")
-    h = _bandwidth(bandwidth, first, second)
+    matrix, h = _kernel_matrix(a + b, bandwidth)
     draws, stream, generator = _permutation_setup(permutations, seed, "mmd-permutation")
-    matrix = _kernel_matrix(a + b, h)
-    row_sums = [math.fsum(row) for row in matrix]
-    grand = 0.5 * math.fsum(row_sums)
-    block = _block_sum_factory(matrix)
-    indices = list(range(m + n))
-
-    def statistic(first_indices: Sequence[int]) -> float:
-        """Return ``MMD_u^2`` for one choice of first-sample indices.
-
-        References:
-            [EQ-VAL-SHIFT-MMD-001].
-
-        """
-        wx, wy, cross = _pair_sums(first_indices, row_sums, grand, block)
-        return _mmd_from_sums(wx, wy, cross, m, n)
-
-    observed = statistic(indices[:m])
-    results = []
-    for _ in range(draws):
-        generator.shuffle(indices)
-        results.append(statistic(indices[:m]))
+    observed, *results = [
+        _mmd_from_sums(*sums, m, n)
+        for sums in _permuted_sums(matrix, m, draws, generator)
+    ]
     return TwoSamplePermutationResult(
         observed,
         _p_value(observed, results),

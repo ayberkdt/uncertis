@@ -13,17 +13,23 @@ whose population versions are zero exactly under independence:
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from itertools import chain, repeat
+from operator import itemgetter, mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._dense import dot_unchecked, rounded_sum
+from uncertis.core._draws import shuffled_blocks
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
     coerce_finite_sample,
     require_finite_real,
 )
+from uncertis.stats.descriptive._pairs import distance_table, mirrored
 
 _NULL_VARIANCE = 0.4
 _DCOV_NORMAL_SCALE = 1.0 + math.pi / 3.0 - math.sqrt(3.0)
@@ -224,27 +230,55 @@ def _centred_distances(
     top = max(abs(component) for point in points for component in point)
     shift = math.frexp(top)[1] if top > 0.0 else 0
     unit = [tuple(math.ldexp(c, -shift) for c in point) for point in points]
-    distance = [[0.0] * n for _ in range(n)]
-    for k in range(n):
-        for index in range(k + 1, n):
-            value = math.dist(unit[k], unit[index])
-            distance[k][index] = value
-            distance[index][k] = value
-    longest = max(max(row) for row in distance)
+    if len(unit[0]) == 1:
+        distance = distance_table(unit)
+    else:
+        dist = math.dist
+        distance = mirrored(
+            [[dist(p, q) for q in unit[k:]] for k, p in enumerate(unit, 1)]
+        )
+    longest = max(map(max, distance))
     if longest > 0.0:
         again = math.frexp(longest)[1]
         shift += again
-        distance = [[math.ldexp(v, -again) for v in row] for row in distance]
-    row_means = [math.fsum(row) / n for row in distance]
+        distance = tuple(
+            [tuple(map(math.ldexp, row, repeat(-again))) for row in distance]
+        )
+    row_means = [rounded_sum(row) / n for row in distance]
     grand = math.fsum(row_means) / n
     centred = [
-        [
-            distance[k][index] - row_means[k] - row_means[index] + grand
-            for index in range(n)
-        ]
-        for k in range(n)
+        [v - own - other + grand for v, other in zip(row, row_means, strict=True)]
+        for row, own in zip(distance, row_means, strict=True)
     ]
     return centred, shift
+
+
+@_compiled("permuted_products")
+@_equation("EQ-STAT-DEP-004")
+@_source("REF-SZEKELY-RIZZO-BAKIROV-2007", where=None, relation="background")
+def _permuted_products(
+    a: Sequence[Sequence[float]],
+    b: Sequence[Sequence[float]],
+    orders: Sequence[Sequence[int]],
+) -> tuple[float, ...]:
+    """Return ``sum_kl A_kl B_(p(k) p(l))`` for every permutation ``p``.
+
+    Args:
+        a: Rows of the first matrix, at least two.
+        b: Rows of the second matrix.
+        orders: Permutations of the rows and columns of ``b``.
+
+    References:
+        [EQ-STAT-DEP-004], [REF-SZEKELY-RIZZO-BAKIROV-2007].
+
+    """
+    found = []
+    for order in orders:
+        total, permuted = 0.0, itemgetter(*order)
+        for row, other in zip(a, permuted(b), strict=True):
+            total += sum(map(mul, row, permuted(other)))
+        found.append(total)
+    return tuple(found)
 
 
 @_source("REF-SZEKELY-RIZZO-BAKIROV-2007", where=None, relation="background")
@@ -395,12 +429,11 @@ def distance_correlation(
     a, shift_x = _centred_distances(xs)
     b, shift_y = _centred_distances(ys)
     scale = float(n * n)
-    cross = math.fsum(
-        math.fsum(u * v for u, v in zip(a[k], b[k], strict=True)) for k in range(n)
-    )
+    cross = math.fsum(map(dot_unchecked, a, b))
     dcov2 = max(cross / scale, 0.0)
-    dvar2_x = math.fsum(u * u for row in a for u in row) / scale
-    dvar2_y = math.fsum(v * v for row in b for v in row) / scale
+    all_x, all_y = tuple(chain.from_iterable(a)), tuple(chain.from_iterable(b))
+    dvar2_x = dot_unchecked(all_x, all_x) / scale
+    dvar2_y = dot_unchecked(all_y, all_y) / scale
     product = dvar2_x * dvar2_y
     dcor = math.sqrt(dcov2 / math.sqrt(product)) if product > 0.0 else 0.0
     dcov = _scaled_root(dcov2, shift_x + shift_y, name="distance covariance")
@@ -409,18 +442,11 @@ def distance_correlation(
     p_value: float | None = None
     if permutations > 0:
         generator = resolve_stream(seed).child("distance-permutations").generator()
-        order = list(range(n))
         threshold = cross - 1e-12 * abs(cross)
         exceed = 0
-        for _ in range(permutations):
-            generator.shuffle(order)
-            total = 0.0
-            for k in range(n):
-                row_a = a[k]
-                row_b = b[order[k]]
-                total += sum(row_a[index] * row_b[order[index]] for index in range(n))
-            if total >= threshold:
-                exceed += 1
+        for orders in shuffled_blocks(generator, tuple(range(n)), permutations):
+            totals = _permuted_products(a, b, orders)
+            exceed += sum(total >= threshold for total in totals)
         p_value = (1.0 + exceed) / (1.0 + permutations)
     return DistanceCorrelationResult(
         distance_correlation=min(dcor, 1.0),

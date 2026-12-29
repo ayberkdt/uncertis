@@ -405,6 +405,14 @@ for whole batches and a cache work in all of them.
 | `studies/bootstrap_mean` | 7.4 ms | 2.5 |
 | `studies/permutations` | 15.7 ms | 6 |
 
+These three were met. Then two more cases were added, before there was code for them. In them the
+numbers are drawn quickly now, and the statistics of the permuted samples take the time.
+
+| Case | Before this part | With kernels, at least |
+|---|---:|---:|
+| `studies/permuted_dependence`, two tests of independence with 199 permutations | 161 ms | 10 times faster |
+| `studies/two_samples`, two tests for equal laws with 499 permutations | 42 ms | 8 |
+
 ### N. Loops around functions that are not recorded
 
 | Case | Now | With kernels, at least |

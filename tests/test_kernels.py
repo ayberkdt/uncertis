@@ -336,6 +336,7 @@ ARGUMENTS: dict[str, Make] = {
     "symmetrize": of_size(positive),
     "dot": pair,
     "dot_unchecked": pair,
+    "rounded_sum": one_vector,
     "plain_dot": pair,
     "euclidean_norm": one_vector,
     "matvec": lambda s: (matrix(s, size(s), n := size(s)), vector(s, n)),

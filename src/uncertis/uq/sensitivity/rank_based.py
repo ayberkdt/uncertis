@@ -48,6 +48,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import shuffles
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.uq.modeling import ProbabilisticModel
 from uncertis.uq.sensitivity.regression_based import _validated_sample, model_sample
@@ -657,10 +658,8 @@ def chatterjee_indices(
         used = 0
     else:
         generator = stream.child("xi-permutation").generator()
-        arrangement = list(range(n))
         exceed = [0] * len(xi)
-        for _ in range(permutations):
-            generator.shuffle(arrangement)
+        for arrangement in shuffles(generator, tuple(range(n)), permutations):
             value = _xi_from_ranks(ranks, arrangement, scale)
             for i, observed in enumerate(xi):
                 if value >= observed:

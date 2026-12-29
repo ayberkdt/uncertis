@@ -52,6 +52,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import shuffles
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.stats.descriptive import gaussian_kde, kde_bandwidth
 from uncertis.uq.sensitivity.regression_based import _validated_sample
@@ -472,11 +473,7 @@ def borgonovo_delta(
     level = math.nan
     if count:
         generator = resolve_stream(seed).child("delta-permutation").generator()
-        order = list(range(n))
-        null: list[float] = []
-        for _ in range(count):
-            generator.shuffle(order)
-            null.append(estimator(order))
+        null = [estimator(o) for o in shuffles(generator, tuple(range(n)), count)]
         corrected, level, p_values = _null_summary(delta, null)
     return BorgonovoResult(
         labels, delta, corrected, level, p_values, density, classes, used_bins, count, n
@@ -622,11 +619,10 @@ def pawn_indices(
     level = math.nan
     if count:
         generator = resolve_stream(seed).child("pawn-permutation").generator()
-        order = list(range(n))
-        null: list[float] = []
-        for _ in range(count):
-            generator.shuffle(order)
-            null.append(_summary(_class_ks(below, upto, order, edges), statistic))
+        null = [
+            _summary(_class_ks(below, upto, order, edges), statistic)
+            for order in shuffles(generator, tuple(range(n)), count)
+        ]
         corrected, level, p_values = _null_summary(index, null)
     return PawnResult(
         labels,

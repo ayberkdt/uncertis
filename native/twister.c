@@ -141,3 +141,12 @@ PyObject *made_state(const Twister *twister)
     return twister->has_spare ? Py_BuildValue("iNd", VERSION, words, twister->spare)
                               : Py_BuildValue("iNO", VERSION, words, Py_None);
 }
+
+PyObject *with_state(PyObject *found, const Twister *twister)
+{
+    PyObject *state = found == NULL ? NULL : made_state(twister);
+    PyObject *both = state == NULL ? NULL : PyTuple_Pack(2, found, state);
+    Py_XDECREF(found);
+    Py_XDECREF(state);
+    return both;
+}

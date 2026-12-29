@@ -43,6 +43,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_seed, seeded_generator
+from uncertis.core._draws import picks
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.reliability import bivariate_normal_cdf
 from uncertis.engineering.risk.conformity.scalar import _expected_positive_part
@@ -437,8 +438,7 @@ def _regression_value(
     if bootstrap > 0:
         rng = seeded_generator(seed)
         replicates: list[float] = []
-        for _ in range(bootstrap):
-            idx = [rng.randrange(n) for _ in range(n)]
+        for idx in picks(rng, tuple(range(n)), bootstrap):
             xb = [[c[i] for i in idx] for c in x]
             if any(_mean_sd(c)[1] <= 0.0 for c in xb):
                 continue

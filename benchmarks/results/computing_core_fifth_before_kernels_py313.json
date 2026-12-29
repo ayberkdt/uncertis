@@ -837,6 +837,12 @@
    "calls": 1,
    "digest": "713a720f83838ca3"
   },
+  "studies/permuted_dependence": {
+   "best": 0.16126023499964504,
+   "median": 0.16302607100078603,
+   "calls": 1,
+   "digest": "5988b8773282108c"
+  },
   "studies/propagate": {
    "best": 0.03935996699999578,
    "median": 0.04006401500009815,
@@ -884,6 +890,12 @@
    "median": 0.010523431000024175,
    "calls": 1,
    "digest": "713357ed9d2da416"
+  },
+  "studies/two_samples": {
+   "best": 0.04231028057152538,
+   "median": 0.04240820114292936,
+   "calls": 7,
+   "digest": "37cbbd808c2c28e3"
   },
   "transforms/fft_1000": {
    "best": 0.00010977708823515165,

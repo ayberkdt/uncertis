@@ -8,6 +8,7 @@ of a list. The tests also run with the lock, where they are easy to pass.
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 import sys
@@ -432,11 +433,14 @@ class Levels(unittest.TestCase):
                 deepest = 0
                 for seed in range(8):
                     arguments = made(make, seed)
-                    plain = tuple(self.replaced(v, -1) for v in arguments)
-                    for level in range(levels[name] + 4):
-                        changed = tuple(self.replaced(v, level) for v in arguments)
-                        if repr(changed) == repr(plain):
-                            break  # There is nothing at this level.
+                    plain = [self.replaced(v, -1) for v in arguments]
+                    for place, level in itertools.product(
+                        range(len(plain)), range(levels[name] + 4)
+                    ):
+                        one = self.replaced(arguments[place], level)
+                        if repr(one) == repr(plain[place]):
+                            continue  # There is nothing at this level.
+                        changed = [*plain[:place], one, *plain[place + 1 :]]
                         if MODULE.attempt(name, *changed) is not NotImplemented:
                             deepest = max(deepest, level + 1)
                 self.assertLessEqual(deepest, levels[name])

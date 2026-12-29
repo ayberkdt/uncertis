@@ -38,6 +38,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import confidence_level as _check_confidence
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import picks
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector
@@ -664,10 +665,10 @@ class OutputDistribution:
         if resamples < 100:
             raise ValueError("resamples must be at least 100")
         generator = resolve_stream(seed).child("variance-bootstrap").generator()
-        draws = []
-        for _ in range(resamples):
-            sample = [self.values[generator.randrange(size)] for _ in range(size)]
-            draws.append(_exact_spread.variance(sample))
+        draws = [
+            _exact_spread.variance(sample)
+            for sample in picks(generator, tuple(self.values), resamples)
+        ]
         return ConfidenceInterval(
             quantile(draws, tail),
             quantile(draws, 1.0 - tail),

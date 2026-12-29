@@ -9,8 +9,14 @@ A kernel cannot draw from an object of Python without a call for every number. I
 the state of the generator instead, and the generator gets the state behind the last
 number. :func:`drawn_by` does this for all functions that draw.
 
+Resampling methods draw whole rows of items: with replacement for a bootstrap, or in
+another order for a permutation test. :func:`resamples`, :func:`picks` and
+:func:`shuffles` yield these rows. Many rows are drawn at a time, before the first of
+them is used.
+
 Assumptions:
-    A generator serves one thread at a time.
+    A generator serves one thread at a time. While rows of items are used, the
+    generator serves nothing else.
 
 References:
     [REF-MATSUMOTO-NISHIMURA-1998].
@@ -20,8 +26,9 @@ References:
 from __future__ import annotations
 
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from functools import wraps
+from itertools import chain
 from typing import Any, Final, TypeVar, cast
 
 from uncertis._scimeta import source as _source
@@ -32,12 +39,23 @@ __all__ = [
     "normal_and_uniform_rows",
     "normal_rows",
     "open_unit_row",
+    "picks",
+    "resamples",
+    "shuffled_blocks",
+    "shuffles",
     "uniform_rows",
 ]
 
 F = TypeVar("F", bound=Callable[..., Any])
+T = TypeVar("T")
 Row = tuple[float, ...]
 
+Rows = tuple[tuple[Any, ...], ...]
+
+#: Items that are drawn at a time. The memory for their rows is half a megabyte.
+_AT_ONCE: Final = 1 << 16
+#: The two ways in which the module ``random`` draws an index.
+_CHOICES, _PICKS = 0, 1
 #: The smallest distance of a uniform number from 0 and from 1.
 _LEAST: Final = 2.0**-53
 
@@ -231,3 +249,135 @@ def normal_and_uniform_rows(
         normal.append(tuple([z for z, _ in pairs]))
         chances.append(tuple([chance for _, chance in pairs]))
     return tuple(normal), tuple(chances)
+
+
+# -- Rows of items ---------------------------------------------------------------------
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+@drawn_by("resampled_rows", 128, lambda items, size, count, way: size * count)
+def _resampled_rows(
+    generator: random.Random, items: Sequence[Any], size: int, count: int, way: int
+) -> Rows:
+    """Return ``count`` rows of ``size`` items, drawn with replacement.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
+
+    """
+    if way == _CHOICES:
+        return tuple([tuple(generator.choices(items, k=size)) for _ in range(count)])
+    draw, limit = generator.randrange, len(items)
+    return tuple(
+        [tuple([items[draw(limit)] for _ in range(size)]) for _ in range(count)]
+    )
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+@drawn_by("shuffled_rows", 128, lambda items, first, count: len(items) * count)
+def _shuffled_rows(
+    generator: random.Random, items: Sequence[Any], first: int, count: int
+) -> tuple[Rows, tuple[Any, ...]]:
+    """Return the first items after each of ``count`` shuffles, and the last order.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
+
+    """
+    order, rows = list(items), []
+    for _ in range(count):
+        generator.shuffle(order)
+        rows.append(tuple(order[:first]))
+    return tuple(rows), tuple(order)
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+def _blocks(rows: int, size: int) -> Iterator[int]:
+    """Yield numbers of rows that are drawn together.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
+
+    """
+    most = max(1, _AT_ONCE // max(size, 1))
+    for start in range(0, rows, most):
+        yield min(most, rows - start)
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+def resamples(
+    generator: random.Random, items: Sequence[T], rows: int, size: int | None = None
+) -> Iterator[tuple[T, ...]]:
+    """Yield what ``generator.choices(items, k=size)`` returns, again and again.
+
+    Args:
+        generator: Source of the random numbers.
+        items: A tuple or a list; not empty.
+        rows: Number of rows.
+        size: Number of items in a row; by default as many as there are items.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
+
+    """
+    wide = len(items) if size is None else size
+    for count in _blocks(rows, wide):
+        yield from _resampled_rows(generator, items, wide, count, _CHOICES)
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+def picks(
+    generator: random.Random, items: Sequence[T], rows: int, size: int | None = None
+) -> Iterator[tuple[T, ...]]:
+    """Yield rows of ``items[generator.randrange(len(items))]``.
+
+    Args:
+        generator: Source of the random numbers.
+        items: A tuple or a list; not empty.
+        rows: Number of rows.
+        size: Number of items in a row; by default as many as there are items.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
+
+    """
+    wide = len(items) if size is None else size
+    for count in _blocks(rows, wide):
+        yield from _resampled_rows(generator, items, wide, count, _PICKS)
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+def shuffles(
+    generator: random.Random, items: Sequence[T], rows: int, first: int | None = None
+) -> Iterator[tuple[T, ...]]:
+    """Return the items after each of many calls of ``generator.shuffle(order)``.
+
+    Every call shuffles the order that the one before has left.
+
+    Args:
+        generator: Source of the random numbers.
+        items: A tuple or a list with the first order.
+        rows: Number of calls.
+        first: How many of the first items are wanted; by default all.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
+
+    """
+    return chain.from_iterable(shuffled_blocks(generator, items, rows, first))
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+def shuffled_blocks(
+    generator: random.Random, items: Sequence[T], rows: int, first: int | None = None
+) -> Iterator[tuple[tuple[T, ...], ...]]:
+    """Yield the rows of :func:`shuffles` in tuples of many rows.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
+
+    """
+    wide, order = len(items) if first is None else first, tuple(items)
+    for count in _blocks(rows, len(items)):
+        found, order = _shuffled_rows(generator, order, wide, count)
+        yield found

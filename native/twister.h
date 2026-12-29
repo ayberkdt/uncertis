@@ -25,6 +25,8 @@ int start_twister(Twister *twister, PyObject *seed);
 int load_state(Twister *twister, PyObject *state);
 /* What random.Random.setstate() takes, or NULL with an exception */
 PyObject *made_state(const Twister *twister);
+/* (found, state of the generator); takes over the reference to ``found``, which may be NULL */
+PyObject *with_state(PyObject *found, const Twister *twister);
 /* Form the next 624 words. */
 void turn(Twister *twister);
 

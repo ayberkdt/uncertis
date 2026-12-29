@@ -46,7 +46,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._draws import normal_rows
+from uncertis.core._draws import normal_rows, picks
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics import AutodiffUnsupportedError
@@ -476,8 +476,7 @@ def active_subspace_from_gradients(
         generator = resolve_stream(seed).child("active-subspace-bootstrap").generator()
         resampled: list[list[float]] = [[] for _ in range(size)]
         distances: list[list[float]] = [[] for _ in range(size - 1)]
-        for _ in range(bootstrap):
-            draw = [generator.randrange(count) for _ in range(count)]
+        for draw in picks(generator, tuple(range(count)), bootstrap):
             values_b, vectors_b = _descending_eigen(_moment_matrix(outer, draw, size))
             for j, value in enumerate(values_b):
                 resampled[j].append(value)

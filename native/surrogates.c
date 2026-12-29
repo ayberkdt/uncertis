@@ -1,58 +1,12 @@
 /* Gaussian processes with the bits of uncertis.uq.surrogates.gaussian_process. */
 #include "kernels.h"
-#include "exact.h"
+#include "products.h"
 
 #define ROOT3 0x1.bb67ae8584caap+0 /* math.sqrt(3.0) */
 #define ROOT5 0x1.1e3779b97f4a8p+1 /* math.sqrt(5.0) */
 #define LOG_TWO_PI 0x1.d67f1c864beb4p+0 /* math.log(2.0 * math.pi) */
 
-/* -- Sums of products as _sumprod forms them ----------------------------------------------
- *
- * Since Python 3.12 this is math.sumprod: a sum of three doubles that takes the exact error
- * of every product along (Ogita, Rump and Oishi 2005, Algorithm 5.10 with K = 3). Its last
- * digit may depend on the order of the terms. So the terms are added in the order of
- * Python, but many sums advance at the same time. Before 3.12 it is math.fsum of the
- * rounded products, for which exact.h has the rule.
- *
- * In both cases a sum has three numbers: high, low and tiny part, or the sum, the sum of
- * the errors and the sum of their sizes. */
-typedef struct {
-    double *first, *second, *third;
-} Sums;
-
-#if PY_VERSION_HEX >= 0x030C0000
-#define ADD_PRODUCT(first, second, third, v, w)                                        \
-    do {                                                                               \
-        const double p_ = (v) * (w), rest_ = fma((v), (w), -p_);                       \
-        double high_ = (first), low_ = (second), e1_, e2_, e3_;                        \
-        TWO_SUM(high_, p_, e1_);                                                       \
-        TWO_SUM(low_, rest_, e2_);                                                     \
-        TWO_SUM(low_, e1_, e3_);                                                       \
-        (first) = high_;                                                               \
-        (second) = low_;                                                               \
-        (third) = (third) + e2_ + e3_;                                                 \
-    } while (0)
-#define END_SUM(first, second, third, terms, value) (*(value) = three(first, second, third), 1)
-
-static inline double three(double high, double low, double tiny)
-{
-    double rest;
-    TWO_SUM(low, high, rest);
-    return tiny + rest + low;
-}
-#else
-#define ADD_PRODUCT(first, second, third, v, w)                                        \
-    do {                                                                               \
-        const double p_ = (v) * (w);                                                   \
-        double sum_ = (first), error_;                                                 \
-        TWO_SUM(sum_, p_, error_);                                                     \
-        (first) = sum_;                                                                \
-        (second) += error_;                                                            \
-        (third) += fabs(error_);                                                       \
-    } while (0)
-#define END_SUM(first, second, third, terms, value)                                    \
-    settled(first, second, third, (double)(terms) + 8.0, value)
-#endif
+/* -- Sums of products as _sumprod forms them; see products.h ----------------------------- */
 
 WITH_FMA
 static int add_all(const double *x, const double *y, Py_ssize_t n, double *value)

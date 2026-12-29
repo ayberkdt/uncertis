@@ -66,6 +66,30 @@ def dot_unchecked(left: Sequence[float], right: Sequence[float]) -> float:
     return math.fsum(map(operator.mul, left, right))
 
 
+@_compiled("rounded_sum")
+@_source("REF-SHEWCHUK-1997", where=None, relation="background")
+def rounded_sum(values: Sequence[float]) -> float:
+    """Return the sum of floats, formed exactly and rounded once.
+
+    This is :func:`math.fsum` for a tuple or a list of floats. It is meant for
+    samples; for a handful of terms the function of Python is as good.
+
+    Args:
+        values: Floats.
+
+    Returns:
+        The double that is nearest to the exact sum.
+
+    Raises:
+        OverflowError: If a partial sum leaves the range of a double.
+
+    References:
+        [REF-SHEWCHUK-1997]. No named equation is needed.
+
+    """
+    return math.fsum(values)
+
+
 @_compiled("euclidean_norm")
 @_equation("EQ-INV-PDE2-005")
 def euclidean_norm(values: Sequence[float]) -> float:

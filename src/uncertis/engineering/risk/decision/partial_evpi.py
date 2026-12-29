@@ -43,6 +43,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_seed, seeded_generator
 from uncertis.core._checks import positive_integer as _check_size
+from uncertis.core._draws import picks
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.risk.decision.value_of_information import (
     _check_cost,
@@ -378,8 +379,7 @@ def regression_partial_evpi(
     if bootstrap > 0:
         rng = seeded_generator(seed)
         replicates: list[float] = []
-        for _ in range(bootstrap):
-            idx = [rng.randrange(n) for _ in range(n)]
+        for idx in picks(rng, tuple(range(n)), bootstrap):
             xb = [x[i] for i in idx]
             if _mean_sd(xb)[1] <= 0.0:
                 continue
