@@ -96,9 +96,9 @@ for wrapper in cases.MODULE.wrappers:
     make = cases.ARGUMENTS.get(wrapper.kernel)
     if make is None or not wrapper.kernel.startswith(sys.argv[2]):
         continue
-    before = wrapper.taken
+    before, kept = wrapper.taken, cases.UNTOUCHED.get(wrapper.kernel, 0)
     for seed in range(int(sys.argv[3])):
-        for arguments in (cases.made(make, seed), cases.wrong(make, seed)):
+        for arguments in (cases.made(make, seed), cases.wrong(make, seed, kept)):
             with use_kernels("on"):
                 cases.outcome(lambda: wrapper(*arguments))
             calls += 1
