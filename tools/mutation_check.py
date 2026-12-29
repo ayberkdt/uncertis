@@ -21543,6 +21543,18 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="whole_powers_from_logarithms",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    if not 1.0 <= h <= 32.0 or h != int(h):\n",
+        new="    if not 1.0 < h <= 32.0 or h != int(h):\n",
+        tests=(
+            "test_moments_and_entropies.PowersOfAnExponential."
+            "test_an_exponential_law_in_other_names",
+        ),
+        origin="negative control of ADR-0725",
+        meaning="An exponential law with another name has other moments.",
+    ),
+    Mutant(
         name="coarse_waiting_times",
         path="uncertis/stats/distributions/_moments.py",
         old="    step = 0.2\n",

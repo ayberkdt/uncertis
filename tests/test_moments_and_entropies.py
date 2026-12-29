@@ -218,19 +218,28 @@ class PowersOfAnExponential(unittest.TestCase):
     """Weibull and extreme-value laws."""
 
     def test_factorials(self) -> None:
-        """For the exponents 1, 2, 3 all gamma functions are factorials."""
-        for h in (1, 2, 3, 7):
-            raw = [Fraction(math.factorial(h * k)) for k in range(1, 5)]
+        """For whole exponents all gamma functions are factorials."""
+        for h in (1.0, 2.0, 3.0, 7.0, 32.0, 40.0):
+            raw = [Fraction(math.factorial(int(h) * k)) for k in range(1, 5)]
             skewness, kurtosis = shapes(raw)
-            self.assertLess(abs(moments.power_skewness(h) / skewness - 1), 16 * UNIT)
-            self.assertLess(abs(moments.power_kurtosis(h) / kurtosis - 1), 16 * UNIT)
-            square = float(raw[1] / raw[0] ** 2 - 1) / h**2
-            self.assertLess(abs(moments.power_variance(h) / square - 1), 8 * UNIT)
+            square = float((raw[1] / raw[0] ** 2 - 1) / int(h) ** 2)
+            limit = 2 * UNIT if h <= 32.0 else 2000 * UNIT
+            self.assertLess(abs(moments.power_skewness(h) / skewness - 1), limit)
+            self.assertLess(abs(moments.power_kurtosis(h) / kurtosis - 1), limit)
+            self.assertLess(abs(moments.power_variance(h) / square - 1), limit)
+
+    def test_an_exponential_law_in_other_names(self) -> None:
+        """The moments of a Weibull law with the shape one are those exactly."""
+        plain, shaped = d.Exponential(0.25), d.Weibull(1.0, 4.0)
+        reverse = d.GeneralizedExtremeValue(0.0, 4.0, -1.0)
+        self.assertEqual((shaped.mean, shaped.std, shaped.variance), (4.0, 4.0, 16.0))
+        self.assertEqual((plain.std, plain.variance), (4.0, 16.0))
+        for law, sign in ((plain, 1.0), (shaped, 1.0), (reverse, -1.0)):
+            self.assertEqual((law.skewness, law.kurtosis), (2.0 * sign, 6.0))
+        self.assertEqual((reverse.std, reverse.variance), (4.0, 16.0))
 
     def test_known_laws(self) -> None:
-        """Exponential, Rayleigh and Gumbel laws are special cases."""
-        self.assertAlmostEqual(d.Weibull(1.0, 5.0).skewness, 2.0, delta=1e-15)
-        self.assertAlmostEqual(d.Weibull(1.0, 5.0).kurtosis, 6.0, delta=1e-14)
+        """Rayleigh and Gumbel laws are special cases."""
         rayleigh, half = d.Rayleigh(1.0), d.Weibull(2.0, math.sqrt(2.0))
         self.assertAlmostEqual(half.skewness, rayleigh.skewness, delta=2e-15)
         self.assertAlmostEqual(half.kurtosis, rayleigh.kurtosis, delta=1e-14)

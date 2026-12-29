@@ -35,8 +35,9 @@ thousand.
 2. **Weibull and extreme-value laws share one function**, because both are powers of an exponential variable
    (EQ-DIST-BASE-008). Their central moments are differences of the gamma function of the order `h^2`, `h^3` and
    `h^4`. For small `h` they come from a power series in which the terms of lower order are cancelled by hand,
-   and from double-double arithmetic beyond. The method of moments uses the same function, and its own series
-   and one quadrature are gone.
+   and from double-double arithmetic beyond. For whole `h` up to 32 they are quotients of whole numbers, so a
+   Weibull law with the shape one has exactly the moments of an exponential law. The method of moments uses the
+   same function, and its own series and one quadrature are gone.
 3. **A truncated normal law takes its moments about the end where its density is largest** (EQ-DIST-TN-007), by
    a Gauss rule with positive terms. The closed form of mean and variance stays for intervals around `mu`.
 4. **Entropies collect their logarithms.** From a shape of two on, the terms `x log x` of gamma, beta, Fisher

@@ -511,7 +511,8 @@ For a standard exponential `Y`, `E Y^(j h) = exp K(j h)` with
   lower order are left out, with the logarithms collected: `A = 4 h^2 S(2h) -
   2 h^2 S(h) - log(1 - h^2/(1+h)^2)`, and `D3` and `D4` alike. Beyond that they are
   formed in double-double arithmetic. The squares of `A` in the fourth moment
-  cancel by hand.
+  cancel by hand. For a whole `h` the moments `E Y^(j h) = (j h)!` are whole
+  numbers, and the quotients are rounded once.
 - Code: `stats.distributions._moments.power_variance`,
   `stats.distributions._moments.power_skewness`,
   `stats.distributions._moments.power_kurtosis`; used by

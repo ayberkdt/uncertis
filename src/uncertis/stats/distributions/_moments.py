@@ -259,6 +259,40 @@ def log_gamma_shift(t: float) -> float:
 
 
 @_equation("EQ-DIST-BASE-008")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.4(i)", relation="background")
+def _whole_moments(h: float) -> tuple[int, int, int, int] | None:
+    """Return the central moments of ``Y^h`` for a standard exponential ``Y``.
+
+    ``E Y^(k h)`` is ``(k h)!`` for a whole ``h``, so everything is exact: a Weibull law
+    with the shape one has the variance of an exponential law and not a neighbour of it.
+
+    Args:
+        h: The exponent.
+
+    Returns:
+        The mean and the central moments of the orders two to four, or ``None`` if ``h``
+        is not one of the numbers from 1 to 32.
+
+    Equation:
+        [EQ-DIST-BASE-008].
+
+    References:
+        [REF-NIST-DLMF-GAMMA, Section 5.4(i)].
+
+    """
+    if not 1.0 <= h <= 32.0 or h != int(h):
+        return None
+    n = int(h)
+    m, two, three, four = (math.factorial(k * n) for k in range(1, 5))
+    return (
+        m,
+        two - m * m,
+        three - 3 * m * two + 2 * m**3,
+        four - 4 * m * three + 6 * m * m * two - 3 * m**4,
+    )
+
+
+@_equation("EQ-DIST-BASE-008")
 @_source("REF-NIST-DLMF-GAMMA", where="Section 5.7(i)", relation="background")
 def power_variance(h: float) -> float:
     """Return ``[Gamma(1 + 2h)/Gamma(1 + h)^2 - 1] / h^2``.
@@ -282,6 +316,9 @@ def power_variance(h: float) -> float:
         [REF-NIST-DLMF-GAMMA, Section 5.7(i)].
 
     """
+    whole = _whole_moments(h)
+    if whole is not None:
+        return whole[1] / (whole[0] * int(h)) ** 2
     if abs(h) <= 2.0 * _SERIES_STEP:
         square, cube = _LOG_GAMMA_SERIES[0], _LOG_GAMMA_SERIES[1]
         first = square + h * (cube + h * _series_tail(h))
@@ -323,6 +360,9 @@ def power_skewness(h: float) -> float:
         [REF-NIST-DLMF-GAMMA, Section 5.7(i)].
 
     """
+    whole = _whole_moments(h)
+    if whole is not None:
+        return math.sqrt(whole[2] ** 2 / whole[1] ** 3)
     if abs(h) <= _SERIES_STEP:
         second, third, _ = _series_differences(h)
     else:
@@ -378,6 +418,9 @@ def power_kurtosis(h: float) -> float:
         [REF-NIST-DLMF-GAMMA, Section 5.7(i)].
 
     """
+    whole = _whole_moments(h)
+    if whole is not None:
+        return (whole[3] - 3 * whole[1] ** 2) / whole[1] ** 2
     if abs(h) <= _SERIES_STEP:
         second, third, fourth = _series_differences(h)
     else:
