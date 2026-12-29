@@ -186,7 +186,7 @@ static ALWAYS_INLINE int run_lanes(const Record *record, double *restrict v, con
         case TIMES: EACH(out[l] = x[l] * y[l]); break;
         case OVER:
             KEEP_IF(y[l] != 0.0);
-            EACH(out[l] = x[l] / y[l]);
+            EACH(out[l] = x[l] / (y[l] != 0.0 ? y[l] : 1.0));
             break;
         case NEGATIVE: EACH(out[l] = -x[l]); break;
         case ABSOLUTE: EACH(out[l] = fabs(x[l])); break;
