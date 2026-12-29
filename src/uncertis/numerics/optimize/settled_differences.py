@@ -661,46 +661,59 @@ def estimate_hessian(
         basis, volume = axes.basis()
         if frame is not None:
             basis, volume = matmul(frame.basis, basis), frame.log_volume + volume
+        moved = _Along(outputs, point, basis)
         try:
-            now = _second_derivatives(
-                _along(outputs, point, basis), (1.0,) * len(point), _FRAME_STEP
-            )
+            now = _second_derivatives(moved, (1.0,) * len(point), _FRAME_STEP)
         except ValueError:
             break
+        finally:
+            evaluations += moved.calls
         frame = _Frame(basis, volume, now)
-        evaluations += now.evaluations
-    if frame is None:
-        return found
     return replace(found, evaluations=evaluations, frame=frame)
 
 
-@_equation("EQ-OPT-FD-010")
-def _along(function: VectorFunction, point: Vector, basis: Matrix) -> VectorFunction:
-    """Return a function of the coordinates ``w`` with ``x = x_0 + B (w - 1)``.
+class _Along:
+    """A function of the coordinates ``w`` with ``x = x_0 + B (w - 1)``.
 
     Around one a coordinate has a size, so that its unit need not be searched.
 
+    Attributes:
+        calls: How often the function was called.
+
     References:
-        [EQ-OPT-FD-010]. No equation is evaluated.
+        [EQ-OPT-FD-010].
 
     """
 
-    def moved(w: Vector) -> Sequence[float]:
+    __slots__ = ("basis", "calls", "function", "point")
+
+    @_equation("EQ-OPT-FD-010")
+    def __init__(self, function: VectorFunction, point: Vector, basis: Matrix) -> None:
+        """Keep the function and the axes.
+
+        References:
+            [EQ-OPT-FD-010]. No equation is evaluated.
+
+        """
+        self.function, self.point, self.basis = function, point, basis
+        self.calls = 0
+
+    @_equation("EQ-OPT-FD-010")
+    def __call__(self, w: Vector) -> Sequence[float]:
         """Return the outputs at the place of these coordinates.
 
         References:
             [EQ-OPT-FD-010].
 
         """
+        self.calls += 1
         moves = [v - 1.0 for v in w]
-        return function(
+        return self.function(
             tuple(
                 x + math.fsum(b * m for b, m in zip(row, moves, strict=True))
-                for x, row in zip(point, basis, strict=True)
+                for x, row in zip(self.point, self.basis, strict=True)
             )
         )
-
-    return moved
 
 
 @_equation("EQ-OPT-FD-002")

@@ -301,7 +301,7 @@ def minimize_constrained(
     final = constraint_vector(x)
     return ConstrainedResult(
         x=x,
-        value=float(objective(x)),
+        value=objective_value(x),
         constraint_values=final,
         multipliers=tuple(multipliers),
         max_violation=max(0.0, max(final)),
@@ -674,7 +674,7 @@ def rbdo_sora(
             RBDOIteration(
                 cycle=cycle,
                 design=new_design,
-                cost=float(cost(new_design)),
+                cost=ledger.cost(new_design),
                 mptp_margins=tuple(margins),
                 step=norm(change),
             )
@@ -700,7 +700,7 @@ def rbdo_sora(
     return RBDOResult(
         method="sora",
         design=design,
-        cost=float(cost(design)),
+        cost=ledger.cost(design),
         betas=betas,
         target_betas=goals,
         history=tuple(history),
@@ -801,7 +801,7 @@ def rbdo_double_loop(
     return RBDOResult(
         method="double-loop",
         design=sub.x,
-        cost=float(cost(sub.x)),
+        cost=ledger.cost(sub.x),
         betas=betas,
         target_betas=goals,
         history=(

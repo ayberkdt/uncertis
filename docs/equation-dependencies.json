@@ -13014,11 +13014,18 @@
       },
       {
         "certain": true,
+        "code": [
+          {
+            "symbol": "measurement.design.metrology.nonlinear_gain._jacobian",
+            "via": "numerics.optimize.settled_differences.settled_jacobian"
+          }
+        ],
+        "code_witnesses": 1,
         "equation": "EQ-OPT-FD-006",
         "register": [
           "Domain"
         ],
-        "relation": "registry_reference"
+        "relation": "uses_result"
       }
     ],
     "EQ-MEAS-DES-053": [

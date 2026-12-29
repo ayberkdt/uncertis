@@ -395,10 +395,8 @@ def phi2_time_variant(
                 [EQ-REL-TV-002]. No equation is evaluated.
 
             """
-            nonlocal evaluations
-            grad, calls = central_gradient(function, u, relative_step=1e-6)
-            evaluations += calls
-            return grad
+            # ``function`` counts these calls itself.
+            return central_gradient(function, u, relative_step=1e-6)[0]
 
         u, _, grad, _, ok, message = _hlrf_iterate(
             function, guess, gradient, True, limit, tol

@@ -228,12 +228,10 @@ def _form_search(
             [EQ-REL-RSENS-001]. No equation is evaluated.
 
         """
-        nonlocal count
         if gradient_u is not None:
             return as_vector(gradient_u(u, theta), name="gradient")
-        grad, calls = central_gradient(function, u, relative_step=1e-6)
-        count += calls
-        return grad
+        # ``function`` counts these calls itself.
+        return central_gradient(function, u, relative_step=1e-6)[0]
 
     u, _, grad, _, ok, message = _hlrf_iterate(
         function, start, gradient, True, max_iterations, tolerance

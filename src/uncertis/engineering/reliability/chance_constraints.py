@@ -833,7 +833,7 @@ def solve_chance_constrained(
         certificate=certificate,
         converged=solved.converged,
         message=solved.message,
-        evaluations=evaluations,
+        evaluations=evaluations + 1,  # with that of the final design
         scenario_bound=scenario_bound,
         support_constraints=support,
         posterior_bound=posterior,

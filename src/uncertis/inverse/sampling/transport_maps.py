@@ -1316,7 +1316,8 @@ class DensityTransportFit:
         objective: Final training objective ``E_ref[-log pi~(T) - log
             |det grad T|]`` on the reference rule.
         gradient_norm: Final gradient norm of the training objective.
-        target_evaluations: Evaluations of ``log pi~`` during training.
+        target_evaluations: Evaluations of ``log pi~`` during training, with
+            those of the differences for its gradient.
         reference_points: Number of training reference points.
         diagnostic_samples: Independent reference draws used for ``w``.
         log_weight_mean: ``E[w]``, a lower bound of ``log Z`` in
@@ -1629,7 +1630,9 @@ def fit_triangular_map_from_density(
             if len(g) != d:
                 raise ValueError("gradient must have length dimension")
             return g
-        return settled_gradient(log_density, x, relative_step=1e-6)[0]
+        values, used = settled_gradient(log_density, x, relative_step=1e-6)
+        evaluations[0] += used
+        return values
 
     def objective(theta: Vector) -> tuple[float, Vector]:
         """Return the training objective and its gradient.

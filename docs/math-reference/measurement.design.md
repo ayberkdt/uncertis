@@ -2297,7 +2297,7 @@ Equal covariances: `P = Phi(d / 2)`, `d^2 = (mu_a - mu_b)' C^-1 (mu_a - mu_b)`; 
 - Code: `measurement.design.metrology.nonlinear_gain.linearized_correlated_gain`, `measurement.design.metrology.nonlinear_gain.NonlinearGainEstimate`.
 - Source: derived here; checked against the hand formula `1/2 ln(1 + s |L^-1 J|^2)` for one parameter at 1e-8, against the dense closed form for a linear model at 1e-12 and against a quadrature of the exact gain. Experimental, no novelty is claimed.
 - Builds on:
-  - [EQ-OPT-FD-006](numerics.optimize.md#eq-opt-fd-006--steps-of-a-central-difference-that-are-found-from-the-function) Steps of a central difference that are found from the function (register Domain)
+  - [EQ-OPT-FD-006](numerics.optimize.md#eq-opt-fd-006--steps-of-a-central-difference-that-are-found-from-the-function) Steps of a central difference that are found from the function (register Domain; code `measurement.design.metrology.nonlinear_gain._jacobian` via `numerics.optimize.settled_differences.settled_jacobian`)
 - Used by:
   - [EQ-MEAS-DES-053](measurement.design.md#eq-meas-des-053--gauss-newton-laplace-gain-with-a-general-noise-covariance) Gauss-Newton Laplace gain with a general noise covariance (register Domain, Meaning)
 - See also:

@@ -2560,9 +2560,11 @@ def laplace_approximation(
             """
             return reverse_value_and_gradient(negative_tape, point)[1]
 
+    before_search = dual_calls
     optimization = minimize_bfgs(
         negative, start, gradient=negative_gradient, max_iterations=max_iterations
     )
+    dual_calls = before_search  # The search has counted the gradients that it took.
     extra_calls = 0
 
     def curvature(point: Vector) -> tuple[Vector | None, HessianEstimate, str]:

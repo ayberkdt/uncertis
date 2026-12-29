@@ -30,6 +30,18 @@ the mathematics re-derived.
   six inputs 0.35 instead of 4.2 (ADR-0719).
 - An analysis that ends with an error may have made other runs before it than in earlier versions (ADR-0719).
 
+### Fixed (reported numbers of evaluations)
+
+- Nine results reported another number of evaluations than there were calls of the function.
+  Reliability sensitivities and first-passage analyses counted the calls for a gradient twice (102
+  reported for 66 made). The Laplace approximation with automatic derivatives did so as well. The
+  constrained design optimizers left out the calls at the final design. Transport maps left out the
+  calls for differences of the density. `linearized_correlated_gain` and
+  `laplace_correlated_gain` reported a formula, although the steps of the differences are tested
+  with more calls. `estimate_hessian` left out a search along other axes that had failed, and
+  `integrate` the calls before an error of its first rule. All of them count the calls now, and the
+  results themselves have not changed.
+
 ### Added (functions of the user in compiled code, ADR-0715, experimental)
 
 - `numerics.recorded(function, shape)` runs a function once on numbers that write down what
