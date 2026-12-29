@@ -15,7 +15,19 @@ from typing import Any, cast
 
 from uncertis._scimeta import source as _source
 
-__all__ = ["Followed", "on_floats"]
+__all__ = ["Followed", "UnfaithfulFunctionError", "on_floats"]
+
+
+class UnfaithfulFunctionError(RuntimeError):
+    """A function returned other numbers for the same arguments.
+
+    This says something about all results so far and not about one point. So it is no
+    failed run of a model, which may be left out.
+
+    References:
+        [REF-UNCERTIS-VALIDATION].
+
+    """
 
 
 class Followed:

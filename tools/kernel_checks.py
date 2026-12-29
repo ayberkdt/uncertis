@@ -143,6 +143,7 @@ POWERS = ("test_kernel_powers",)
 FLOWS = ("test_kernel_flow",)
 RECORDS = ("test_recorded_functions",)
 POINTS = ("test_recorded_points",)
+STUDIES = ("test_streamed_propagation.SameStudy", "test_streamed_propagation.Failures")
 LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
 RUNS = ("test_model_runs",)
@@ -155,18 +156,19 @@ WITH_THREADS = (
     "test_kernels.SameResults.test_large_products_in_several_threads",
     "test_kernels.Wrapper",
     *("test_kernel_transforms", "test_kernel_sparse", "test_recorded_functions"),
-    *("test_recorded_points", "test_recorded_models"),
+    *("test_recorded_points", "test_recorded_models", *STUDIES),
 )
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
     *("test_exact_spread", "test_random_rows"),
     *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
-    *(*POINTS, "test_recorded_models", "test_substitution"),
+    *(*POINTS, "test_recorded_models", "test_substitution", *STUDIES),
+    "test_binned_counts",
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
-    *(*LOOPS, *LAWS, *RUNS, *POINTS),
+    *(*LOOPS, *LAWS, *RUNS, *POINTS, *STUDIES),
 )
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
@@ -921,7 +923,7 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "errors_of_a_law_that_nobody_sees",
         "samples.c",
-        "    if (found == NULL)\n        return 0;\n    *value",
+        "    if (found == NULL)\n        return -1;\n    *value",
         "    if (found == NULL)\n        return PyErr_Clear(), 1;\n    *value",
         ORDINARY,
         "an error of a law becomes an input",
@@ -1133,6 +1135,62 @@ ERRORS: tuple[PlantedError, ...] = (
         "last[(batch->shared - 1 - i) * TOGETHER + k] = PyFloat_AS_DOUBLE(item);",
         ("test_recorded_models",),
         "two fixed parameters change their places",
+    ),
+    PlantedError(
+        "bins_with_two_zeros",
+        "bins.c",
+        "const double number = x[k] + 0.0;",
+        "const double number = x[k];",
+        STUDIES,
+        "minus zero is a value of its own",
+    ),
+    PlantedError(
+        "bins_of_negative_numbers_that_go_down",
+        "bins.c",
+        "const Py_ssize_t place = negative ? wide - 1 - k : k;",
+        "const Py_ssize_t place = k;",
+        ORDINARY,
+        "the keys are not in the order of the numbers",
+    ),
+    PlantedError(
+        "studies_that_go_on_with_other_numbers",
+        "survey.c",
+        "    if (done < size) {\n        survey->twister = before;",
+        "    if (0) {\n        survey->twister = before;",
+        STUDIES,
+        "the point that Python has to run gets the random numbers of a later one",
+    ),
+    PlantedError(
+        "studies_that_count_the_threshold_itself",
+        "survey.c",
+        "above += y[k] > limit;",
+        "above += y[k] >= limit;",
+        STUDIES,
+        "an output equal to the threshold is not above it",
+    ),
+    PlantedError(
+        "studies_with_an_infinite_output",
+        "survey.c",
+        "if (!isfinite(survey->found[j * CHUNK + k]))",
+        "if (0)",
+        STUDIES,
+        "a run that failed enters the sums",
+    ),
+    PlantedError(
+        "studies_without_correlations",
+        "survey.c",
+        "to_inputs(survey->inputs, survey->lower, own, 1,",
+        "to_inputs(survey->inputs, NULL, own, 1,",
+        STUDIES,
+        "the inputs are independent",
+    ),
+    PlantedError(
+        "studies_that_compare_another_point",
+        "survey.c",
+        "survey->last[i] = survey->x[i * CHUNK + done - 1];",
+        "survey->last[i] = survey->x[i * CHUNK];",
+        STUDIES,
+        "the model is compared at another point than the one that is named",
     ),
     PlantedError(
         "differences_with_one_side",

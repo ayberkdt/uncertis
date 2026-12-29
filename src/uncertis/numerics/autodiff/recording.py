@@ -75,7 +75,7 @@ from typing import Any, Final, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
-from uncertis.core._followed import Followed
+from uncertis.core._followed import Followed, UnfaithfulFunctionError
 from uncertis.core.kernels import compiled_function, compiled_module, confirm
 from uncertis.numerics.autodiff import forward, reverse
 from uncertis.numerics.autodiff._kink_policy import strict_kinks_active
@@ -216,7 +216,7 @@ _TESTS: Final[dict[str, Callable[[float], bool]]] = {
 }
 
 
-class RecordingError(RuntimeError):
+class RecordingError(UnfaithfulFunctionError):
     """A recorded function returned other numbers for the same arguments.
 
     It depends on something else than its arguments, and its record must not be used.

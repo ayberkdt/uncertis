@@ -10,15 +10,17 @@ of the model works on.
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Executor
 from itertools import chain, count, repeat
 from time import perf_counter
 from types import MappingProxyType
-from typing import Any, Final, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import UnfaithfulFunctionError
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.kernels import compiled_module
 from uncertis.numerics.linalg import Vector
@@ -29,6 +31,10 @@ from uncertis.uq import (
     ModelEvaluationError,
     select_outputs,
 )
+from uncertis.uq.modeling.inputs import JointInput
+
+if TYPE_CHECKING:
+    from uncertis.stats.descriptive._kept import Kept
 
 Outcome = tuple[str, Any]
 #: A ``ProbabilisticModel``. Its module imports this one, so the type stays open here.
@@ -74,6 +80,24 @@ class Replayed:
         columns: tuple[list[float], ...],
     ) -> int:
         """Append the outputs at points for which the record holds; return the next one.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        raise NotImplementedError
+
+    @_equation("EQ-AD-REPLAY-001")
+    def survey(
+        self,
+        inputs: JointInput,
+        generator: random.Random,
+        fixed: Mapping[str, Any],
+        size: int,
+        limits: Sequence[Sequence[float]],
+        digits: int,
+    ) -> tuple[int, tuple[Kept, ...]] | None:
+        """Run the record at random points and return what is kept of each output.
 
         References:
             [EQ-AD-REPLAY-001].
@@ -245,10 +269,15 @@ class _Task:
     ) -> None:
         """Record a failed run.
 
+        Raises:
+            UnfaithfulFunctionError: If it is one. Other results may be wrong then.
+
         References:
             [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
 
         """
+        if isinstance(error, UnfaithfulFunctionError):
+            raise error
         failure = self.model._log_failure(
             parameters, error, None if self.alone else index, self.policy
         )

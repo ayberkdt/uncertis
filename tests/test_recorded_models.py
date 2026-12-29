@@ -362,6 +362,31 @@ class Outputs(unittest.TestCase):
                 twin.evaluate_many(points(200))
 
 
+    def test_an_old_record_is_no_failed_run(self) -> None:
+        """A study with a wrong record ends, whatever happens to failed runs."""
+        if not WITH_KERNELS:
+            self.skipTest("the model is run as it is without the compiled kernels")
+        for policy in ("raise", "skip", "record"):
+            for way in ("many", "one", "jobs"):
+                data = [1.0]
+                twin = model(
+                    lambda p, d=data: {"y": p["a"] * d[0], "z": 0.0}, on_failure=policy
+                ).recorded()
+                with self.subTest(policy=policy, way=way), use_kernels("on"):
+                    twin.evaluate_many(points(100))
+                    data[0] = 2.0
+                    with self.assertRaises(RecordingError):
+                        if way == "many":
+                            twin.evaluate_many(points(200))
+                        elif way == "one":
+                            for point in points(200):
+                                twin.evaluate(point)
+                        else:
+                            with ThreadPoolExecutor(max_workers=2) as pool:
+                                twin.evaluate_many(points(200), executor=pool)
+                    self.assertEqual(twin.failed_evaluations, 0)
+
+
 class Changes(Quiet):
     """Other fixed parameters, inputs and outputs, and copies of a model."""
 

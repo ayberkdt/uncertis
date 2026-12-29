@@ -43,12 +43,18 @@ typedef struct {
     PyObject *reference;
 } Paths;
 
+/* A new reference to the records. A search goes through the tuple that it got here, while a
+ * Python function or another thread may put another one in its place. */
+PyObject *records_of(Paths *paths);
+/* A study from random numbers to the sums of the outputs; see survey.c */
+PyObject *run_survey(Paths *self, PyObject *const *args, Py_ssize_t count);
+
 /* x % y and x // y of floats as Python forms them; 0 if it raises an error or if a number is
  * infinite or missing */
 int python_remainder(double x, double y, double *value);
 int python_floor_division(double x, double y, double *value);
 /* The numbers at some places, summed as math.fsum does; 0 if Python has to do it */
-int sum_of(const double *v, const int *places, int count, double *value);
+int sum_at(const double *v, const int *places, int count, double *value);
 
 /* So many points are run at the same time. */
 #define ABREAST 64

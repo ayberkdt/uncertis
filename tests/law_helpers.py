@@ -350,8 +350,21 @@ def results_around(stream: Stream) -> tuple[Any, ...]:
     return found, steps
 
 
+def many_magnitudes(stream: Stream) -> tuple[Any, ...]:
+    """Return numbers from the whole range of floats, and digits for their bins."""
+    size, wide = stream.choice((1, 2, 7, 60)), stream.random() < 0.3
+    values = [
+        stream.gauss(0.0, 1.0) * (10.0 ** stream.randrange(-320, 300) if wide else 1.0)
+        for _ in range(size)
+    ]
+    if stream.random() < 0.3:
+        values[stream.randrange(size)] = stream.choice((0.0, -0.0, 5e-324, -5e-324))
+    return values, stream.randrange(1, 13)
+
+
 MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
     "are_vectors": rows_of_floats,
+    "binned_counts": many_magnitudes,
     "binomial_sum": masses,
     "both_sides": steps_around,
     "conditional_moves": chains,
@@ -375,6 +388,7 @@ MAKERS: dict[str, Callable[[Stream], tuple[Any, ...]]] = {
 #: Number of the last arguments that are not spoiled: a law and its description belong
 #: together, and a sum or a sample of ``2**60`` numbers would not end.
 UNTOUCHED = {
+    "binned_counts": 1,
     "binomial_sum": 1,
     "digital_rows": 2,
     "halton_rows": 2,

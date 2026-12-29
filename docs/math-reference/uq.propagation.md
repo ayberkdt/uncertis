@@ -233,6 +233,7 @@ sample (common to every `j` with common random numbers); statistics
   - [EQ-STAT-QUANT-001](stats.descriptive.md#eq-stat-quant-001--sample-quantile-hyndman-fan-types-1-and-7) Sample quantile (Hyndman-Fan types 1 and 7) (code `uq.propagation.study.order_statistic_interval` via `stats.descriptive.order.quantile`)
 - See also:
   - [EQ-PROP-WILKS-001](uq.propagation.md#eq-prop-wilks-001--wilks-one-sided-order-statistic-bound-of-a-quantile) Wilks one-sided order-statistic bound of a quantile (register Meaning)
+  - [EQ-STAT-BINS-001](stats.descriptive.md#eq-stat-bins-001--counts-of-bins-that-hold-the-sorted-sample) Counts of bins that hold the sorted sample (register Meaning)
 - Registry: [EQ-PROP-QCI-001](../equation-registry.md#eq-prop-qci-001--distribution-free-order-statistic-interval-for-a-quantile)
 
 ### EQ-PROP-RQMC-CI-001 — Student-t interval over randomized replicates

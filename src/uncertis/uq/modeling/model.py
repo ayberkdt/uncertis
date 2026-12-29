@@ -35,6 +35,7 @@ from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import UnfaithfulFunctionError
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector, as_vector
 from uncertis.uq import (
@@ -846,6 +847,8 @@ class ProbabilisticModel:
         try:
             outputs = self.model(MappingProxyType(parameters))
             selected = select_outputs(outputs, self.quantities)
+        except UnfaithfulFunctionError:  # This is not about one point.
+            raise
         except Exception as error:
             failure = self._log_failure(parameters, error, None, self.on_failure)
             if self.on_failure == "raise":
@@ -1201,6 +1204,8 @@ class ModelFunction:
         """
         try:
             return self(point)
+        except UnfaithfulFunctionError:
+            raise
         except Exception as error:
             return error
 

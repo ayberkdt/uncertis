@@ -213,6 +213,16 @@ class ExactMoments:
             count += len(portion)
             total += more
             squares += more_squares
+        self._add(count, total, squares)
+
+    @_equation("EQ-STAT-EXACT-001")
+    def _add(self, count: int, total: int, squares: int) -> None:
+        """Add the sums of some values, in the units of :func:`_float_sums`.
+
+        References:
+            [EQ-STAT-EXACT-001]. Sums of integers.
+
+        """
         self._count += count
         self._total += total
         self._squares += squares

@@ -1092,6 +1092,21 @@ CASES["studies/propagate_latin"] = _propagation(4000, design="lhs")
 CASES["studies/propagate_sobol"] = _propagation(4096, design="sobol")
 
 
+@case("studies/streaming")
+def _streaming() -> Callable[[], Any]:
+    """Prepare 20,000 points of the beam that nobody keeps."""
+    from uncertis.uq.propagation import propagate_streaming
+
+    model = _beam_model(repeated=True)
+    propagate_streaming(model, 1000, seed=5)
+
+    def study() -> Any:
+        found = propagate_streaming(model, 20_000, seed=5).outputs.values()
+        return [(y.mean, y.variance, *y.quantile(0.999)) for y in found]
+
+    return study
+
+
 @case("studies/sobol_indices")
 def _sobol_indices() -> Callable[[], Any]:
     """Prepare sensitivity indices of three results with 8 x 512 runs."""

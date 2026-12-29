@@ -2338,6 +2338,19 @@ class JointInput:
         if self._rosenblatt:
             one = self.from_unit if unit else self.from_standard_normal
             return tuple([one(point) for point in points])
+        asked = points if isinstance(points, list | tuple) else tuple(points)
+        return _physical_points(asked, unit, *self._for_points())
+
+    @_source("REF-LIU-DERKIUREGHIAN-1986", where="Eq. (10)", relation="background")
+    def _for_points(
+        self,
+    ) -> tuple[Matrix | None, tuple[Known | None, ...], tuple[Inverses, ...]]:
+        """Return the last arguments of :func:`_physical_points`.
+
+        References:
+            [REF-LIU-DERKIUREGHIAN-1986, Eq. (10)]. No equation is evaluated.
+
+        """
         found = self._laws.found
         if found is None:
             laws: list[Known | None] = []
@@ -2350,9 +2363,7 @@ class JointInput:
             found = tuple(laws), tuple(inverses)
             if None not in laws:  # A law of the user might change.
                 self._laws.found = found
-        lower = None if self.is_independent else self._lower
-        asked = points if isinstance(points, list | tuple) else tuple(points)
-        return _physical_points(asked, unit, lower, *found)
+        return None if self.is_independent else self._lower, *found
 
     @_equation("EQ-MOD-COP-ROSEN-001")
     @_equation("EQ-MOD-NATAF-001")

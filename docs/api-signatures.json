@@ -5911,6 +5911,7 @@
    "AccumulatorStateError": {"kind": "class", "signature": "unavailable", "stability": "experimental"},
    "BORTKIEWICZ_HORSE_KICKS": {"kind": "constant", "stability": "stable", "type": "DataSet"},
    "BandwidthSelection": {"kind": "class", "signature": "(bandwidth, method, criterion, lower, upper, at_boundary, evaluations)", "stability": "stable"},
+   "BinnedCounts": {"kind": "class", "signature": "(values=(), *, digits=10)", "stability": "stable"},
    "CatoniMeanResult": {"kind": "class", "signature": "(estimate, scale, variance_bound, variance_estimated, residual, iterations, evaluations, converged)", "stability": "stable"},
    "ChatterjeeResult": {"kind": "class", "signature": "(statistic, observations, z_score, p_value, x_ties)", "stability": "stable"},
    "DATASETS": {"kind": "constant", "stability": "stable", "type": "tuple"},
@@ -7455,6 +7456,8 @@
    "PropagationStudy": {"kind": "class", "signature": "(model_name, design, inputs, input_names, outputs, model_evaluations, failures=(), failed_evaluations=0, cache_hits=0, replicates=0)", "stability": "provisional"},
    "QuantileInterval": {"kind": "class", "signature": "(probability, estimate, lower, upper, lower_rank, upper_rank, confidence, coverage)", "stability": "provisional"},
    "Requirement": {"kind": "class", "signature": "(sense, lower=None, upper=None)", "stability": "provisional"},
+   "StreamedOutput": {"kind": "class", "signature": "(name, moments, bins, thresholds=(), above=())", "stability": "provisional"},
+   "StreamedPropagation": {"kind": "class", "signature": "(*, model_name, seed, block_size, points, outputs, failed_evaluations=0, failures=(), failure_types=<_HAS_DEFAULT_FACTORY_CLASS>)", "stability": "provisional"},
    "TechnicalPerformanceMeasure": {"kind": "class", "signature": "(name, unit, requirement, milestones)", "stability": "provisional"},
    "WilksBound": {"kind": "class", "signature": "(bound, rank, order, achieved_confidence, empirical_quantile, size, probability, confidence, sided)", "stability": "provisional"},
    "WilksRank": {"kind": "class", "signature": "(size, probability, confidence, sided, rank, order, achieved_confidence)", "stability": "provisional"},
@@ -7482,6 +7485,7 @@
    "order_statistic_interval": {"kind": "function", "signature": "(values, probability, *, confidence=0.95)", "stability": "provisional"},
    "propagate": {"kind": "function", "signature": "(model, size, *, design='mc', seed=None, confidence=0.95, replicates=None, executor=None, batch=None, cache=None, on_failure=None)", "stability": "provisional"},
    "propagate_samples": {"kind": "function", "signature": "(model, parameter_samples, quantities, *, thresholds=None, confidence=0.95, on_failure='raise')", "stability": "provisional"},
+   "propagate_streaming": {"kind": "function", "signature": "(model, samples, *, seed, thresholds=None, digits=10, first=0, block_size=100000, executor=None, on_failure=None)", "stability": "provisional"},
    "quantify_margin": {"kind": "function", "signature": "(requirement, estimate, *, samples=None, standard_uncertainty=None, mean=None, probability=0.95, confidence=0.95, method='wilks', coverage_factor=None)", "stability": "provisional"},
    "quantify_margin_mixed": {"kind": "function", "signature": "(requirement, estimate, uncertainty, *, probability=0.95)", "stability": "provisional"},
    "replicate_interval": {"kind": "function", "signature": "(estimates, *, confidence=0.95, label='mean')", "stability": "provisional"},
@@ -8034,6 +8038,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7901,
+ "public_names": 7905,
  "schema": 1
 }

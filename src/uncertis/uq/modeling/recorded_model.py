@@ -19,6 +19,7 @@ References:
 
 from __future__ import annotations
 
+import random
 from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from operator import eq
@@ -27,6 +28,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import uniform_rows
 from uncertis.core._followed import Followed
 from uncertis.core.kernels import (
     compiled_module,
@@ -35,7 +37,9 @@ from uncertis.core.kernels import (
     kernels_are_compared,
 )
 from uncertis.numerics.autodiff.recording import RecordedFunction, RecordingReport
+from uncertis.stats.descriptive._kept import Kept, kept_of
 from uncertis.uq.modeling._runs import Replayed
+from uncertis.uq.modeling.inputs import JointInput
 
 __all__ = ["RecordedModel"]
 
@@ -329,6 +333,92 @@ class RecordedModel(Replayed):
         """
         rows = self._record._references([point + shared for point in points])
         return list(zip(*rows, strict=True))
+
+    @_equation("EQ-AD-REPLAY-001")
+    @_equation("EQ-UQ-001")
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def survey(
+        self,
+        inputs: JointInput,
+        generator: random.Random,
+        fixed: Mapping[str, Any],
+        size: int,
+        limits: Sequence[Sequence[float]],
+        digits: int,
+    ) -> tuple[int, tuple[Kept, ...]] | None:
+        """Run the record at random points without Python between them.
+
+        It ends in front of the first point for which no record holds, or whose outputs
+        are not finite, and where the next comparison with the model is due.
+
+        Args:
+            inputs: Joint law of the random inputs.
+            generator: Source of the random numbers. It is left as after the drawing of
+                the points that were run.
+            fixed: The fixed parameters.
+            size: Number of points that are wanted.
+            limits: For each output the limits above which outputs are counted.
+            digits: Binary digits that tell two bins apart.
+
+        Returns:
+            The number of points and what is kept of each output, or ``None`` if the
+            compiled module cannot do it: there is no record yet, the record calls a
+            function of Python, or a law is not known there.
+
+        Raises:
+            RecordingError: If the model depends on something else than its parameters.
+
+        References:
+            [EQ-AD-REPLAY-001], [EQ-UQ-001].
+
+        """
+        paths = self._record._values
+        quick = paths.quick
+        if quick is None or inputs._rosenblatt or not kernel_answers("record"):
+            return None
+        shared = tuple([fixed[name] for name in self.shared])
+        size = min(size, max(quick.check_at - quick.uses, 1))
+        before, laws = generator.getstate(), inputs._for_points()
+        found = quick.survey(before, *laws, shared, size, limits, digits)
+        if found is None:
+            return None
+        done, state, last, kept = found
+        if done:
+            if kernels_are_compared():
+                some = before, inputs, shared, done, limits, digits
+                confirm("record", (state, last, kept), self._kept_by_rows, *some)
+            generator.setstate(state)
+            paths.used(done, last)
+        return done, kept
+
+    @_equation("EQ-AD-REPLAY-001")
+    def _kept_by_rows(
+        self,
+        state: tuple[Any, ...],
+        inputs: JointInput,
+        shared: tuple[float, ...],
+        size: int,
+        limits: Sequence[Sequence[float]],
+        digits: int,
+    ) -> tuple[tuple[Any, ...], tuple[float, ...], tuple[Kept, ...]]:
+        """Return what the compiled module has to return, for the mode ``"check"``.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        generator = random.Random()
+        generator.setstate(state)
+        rows = uniform_rows(generator, size, inputs.dimension)
+        points = inputs.from_unit_many(rows)
+        columns = self._references(points, shared)
+        kept = tuple(
+            [
+                kept_of(y, limit, digits)
+                for y, limit in zip(columns, limits, strict=True)
+            ]
+        )
+        return generator.getstate(), points[-1] + shared, kept
 
     @_equation("EQ-AD-REPLAY-001")
     def report(self) -> RecordingReport:

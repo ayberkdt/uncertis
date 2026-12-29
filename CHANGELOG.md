@@ -14,7 +14,7 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0721)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0722)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -43,6 +43,13 @@ the mathematics re-derived.
   (ADR-0721).
 - A record is kept only if the function returns the same bits for floats. Functions with random numbers have
   none and are called as they are, with a warning; before, their second call raised `RecordingError` (ADR-0721).
+- New: `propagate_streaming` runs any number of random points in constant memory and keeps exact moments, bounds of
+  quantiles and counts above thresholds. A hundred million points of a recorded model take 20 s and 34 MB on one
+  thread and 10 s on two. The result has the same bits for any number of threads or processes, and parts of
+  a study from several computers can be merged (ADR-0722).
+- New: `BinnedCounts` in `stats.descriptive`: two floats with a quantile of the data between them, and intervals for the
+  quantile of their law, from counts that can be merged in any order (ADR-0722).
+- `RecordingError` ends a study also if failed runs are left out, because it says something about all results (ADR-0722).
 
 ### Fixed (reported numbers of evaluations)
 

@@ -30164,6 +30164,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-STAT-BINS-001": [
+      {
+        "certain": false,
+        "equation": "EQ-PROP-QCI-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-STAT-DEP-004": [
       {
         "certain": true,

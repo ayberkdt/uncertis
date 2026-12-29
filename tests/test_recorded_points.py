@@ -28,6 +28,8 @@ from test_recorded_functions import (
 from uncertis.core._followed import on_floats
 from uncertis.core.kernels import compiled_module, use_kernels
 from uncertis.numerics import RecordingError, admath, recorded
+from uncertis.stats.distributions import Normal, Uniform
+from uncertis.uq.modeling import JointInput, RandomInput
 
 
 def neighbours(stream: random.Random, n: int, size: int) -> list[tuple[float, ...]]:
@@ -187,6 +189,23 @@ class Many(Quiet):
 )
 class Interrupts(Quiet):
     """The loops over the points end when the user wants to stop."""
+
+    def test_a_study(self) -> None:
+        """It looks for signals after every 65,536 points."""
+        record = recorded(lambda x: x[0] * x[1], 2)
+        record.many([(0.1, 0.2)] * 3)
+        laws = JointInput(
+            (RandomInput("a", Normal(0.0, 1.0)), RandomInput("b", Uniform(0.0, 1.0)))
+        )._for_points()
+        state = random.Random(1).getstate()
+        paths = record.compiled
+        paths.check_at = 10**9
+        watch(self, 1.0)
+        for size in (100, 200_000):
+            work = partial(paths.survey, state, *laws, (), size, ((),), 10)
+            with use_kernels("on"):
+                self.assertTrue(stopped_inside(self, work))
+                self.assertEqual(work()[0], size)
 
     def test_a_pending_signal(self) -> None:
         """The error of the handler comes out, and the outputs have no gaps."""

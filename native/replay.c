@@ -66,7 +66,7 @@ static int call_with(PyObject *function, const double *v, const int *places, int
     return status;
 }
 
-int sum_of(const double *v, const int *places, int count, double *value)
+int sum_at(const double *v, const int *places, int count, double *value)
 {
     double s = 0.0, c = 0.0, a = 0.0;
     int fine = 1;
@@ -183,7 +183,7 @@ static int run_record(const Record *record, double *v, int depth)
             break;
         case SUMMED: {
             const int *list = record->operand + o->third;
-            if (!sum_of(v, list + 1, list[0], v + o->out))
+            if (!sum_at(v, list + 1, list[0], v + o->out))
                 return 0;
             break;
         }
@@ -252,9 +252,7 @@ static int run_record(const Record *record, double *v, int depth)
     return 1;
 }
 
-/* A new reference to the records. A search goes through the tuple that it got here, while a
- * Python function or another thread may put another one in its place. */
-static PyObject *records_of(Paths *paths)
+PyObject *records_of(Paths *paths)
 {
     PyObject *found;
     Py_BEGIN_CRITICAL_SECTION(paths);
@@ -949,6 +947,9 @@ static PyMethodDef paths_methods[] = {
     {"enter", (PyCFunction)(void (*)(void))run_many, METH_FASTCALL,
      "enter(points, shared, start, stop, columns)\n--\n\nAppend the results to one list each "
      "and return the position of the first point\nwithout finite results."},
+    {"survey", (PyCFunction)(void (*)(void))run_survey, METH_FASTCALL,
+     "survey(state, lower, laws, inverses, shared, size, limits, digits)\n--\n\nDraw points and "
+     "return sums and counts of their outputs."},
     {NULL},
 };
 

@@ -22,6 +22,8 @@ Main entry points:
         covariance ``h^2 R``, Silverman, Scott, or likelihood factor.
     ``ExactMoments``: sum, mean and variance that do not depend on the order or on
         the blocks of the data (experimental, unreleased; ADR-0704).
+    ``BinnedCounts``: bounds of quantiles from counts of bins, the same for every order
+        and every division of the data (experimental, unreleased; ADR-0722).
     ``RunningMoments``: mergeable one-pass mean, variance, skewness, and
         kurtosis.
     ``P2Quantile``: fixed-memory streaming estimate of one quantile.
@@ -106,6 +108,7 @@ if TYPE_CHECKING:
         oversmoothed_bandwidth,
         select_kde_bandwidth,
     )
+    from uncertis.stats.descriptive.binned_counts import BinnedCounts
     from uncertis.stats.descriptive.datasets import (
         BORTKIEWICZ_HORSE_KICKS,
         DATASETS,
@@ -205,6 +208,7 @@ __all__ = [
     "covariance",
     "empirical_cdf",
     "AccumulatorStateError",
+    "BinnedCounts",
     "ExactMoments",
     "ExceedanceCounter",
     "LogWeightAccumulator",

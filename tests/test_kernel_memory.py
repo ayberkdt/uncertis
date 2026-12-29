@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import gc
 import importlib
+import random
 import sys
 import unittest
 from collections.abc import Callable, Iterator
@@ -27,6 +28,8 @@ from uncertis.numerics.ode.taylor_series import TaylorFlow
 from uncertis.numerics.transforms import RealTransformPlan, plan_fft, plan_rfft
 from uncertis.numerics.verified import Interval, compiled_enclosure
 from uncertis.numerics.verified import compiled as boxes
+from uncertis.stats.distributions import Gamma, Normal
+from uncertis.uq.modeling import JointInput, RandomInput
 
 FAIL: Any = None
 try:
@@ -146,6 +149,14 @@ def steps_of_recorded_functions(ready: Call) -> Iterator[tuple[str, Call, Call]]
             yield f"{name}/enter", ready, into
         else:
             yield name, make, ready
+    laws = JointInput(
+        (RandomInput("a", Gamma(2.0, 3.0)), RandomInput("b", Normal(1.0, 2.0))),
+        ((1.0, 0.5), (0.5, 1.0)),
+    )._for_points()
+    study = (random.Random(1).getstate(), *laws, (0.25,), 40, ((0.5,), ()), 3)
+    paths = alone.compiled
+    paths.check_at = 10**9
+    yield "survey", ready, lambda: paths.survey(*study)
     rates, event = fall.compiled, height.compiled
     start, places = (10.0, 1.0), [(0.05, 0.5, 0.0125, 0.5, -0.0125)]
     # The arguments are put together before: Python itself loses memory there.

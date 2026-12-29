@@ -147,6 +147,28 @@ The same holds for transforms: `plan_fft(n)` keeps the roots of unity, and `conv
 
 Your own functions may save memory too. A right-hand side can write into one list and return this list at every call. The library copies what it needs later ([ADR-0709](../adr/ADR-0709-results-of-users-are-copied.md)).
 
+### What if the points do not fit into memory?
+
+`propagate` keeps every point, and a million points of a model with six inputs take 770 MB. `propagate_streaming` keeps sums and counts instead ([ADR-0722](../adr/ADR-0722-studies-in-constant-memory.md)). The mean and the variance come from exact sums. For the quantiles it counts how many outputs lie in each of some thousand narrow bins:
+
+```python
+from uncertis.uq.propagation import propagate_streaming
+
+study = propagate_streaming(quick, 200_000, seed=1, thresholds={"node": [1.0]})
+node = study["node"]
+print(f"{node.mean:.4f} +- {node.standard_error:.4f}")
+print("99 % quantile between", *(f"{x:.4f}" for x in node.quantile(0.99)))
+print("above 1.0:", node.exceedance(1.0).events)
+```
+
+```text
+0.9392 +- 0.0001
+99 % quantile between 1.0088 1.0098
+above 1.0: 7629
+```
+
+With a record and the kernels of the next section a hundred million points of the beam in our benchmarks take 20 seconds and 34 MB. All that is kept are integers, so the result has the same digits for every number of threads or processes (`executor=...`). A study can also go on later or on another computer: `first=200_000` starts behind these points, and `merge` puts both parts together.
+
 ## 3. What do the compiled kernels do?
 
 The inner loops can run in compiled code. The default installation has none; with a C compiler they are built on request:

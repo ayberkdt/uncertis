@@ -46,6 +46,15 @@ static inline double uniform(Twister *twister)
     return ((double)high * 67108864.0 + (double)low) * (1.0 / 9007199254740992.0);
 }
 
+#define LEAST 0x1p-53
+
+/* A coordinate as open_unit_row returns it: min(max(value, 2^-53), 1 - 2^-53) */
+static inline double inside(double value)
+{
+    const double raised = LEAST > value ? LEAST : value;
+    return 1.0 - LEAST < raised ? 1.0 - LEAST : raised;
+}
+
 /* The next number that is not zero */
 static inline double open_unit(Twister *twister)
 {

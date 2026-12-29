@@ -26,6 +26,7 @@ extern const KernelEntry interval_kernels[];
 extern const KernelEntry surrogate_kernels[];
 extern const KernelEntry sparse_kernels[];
 extern const KernelEntry moment_kernels[];
+extern const KernelEntry bin_kernels[];
 extern const KernelEntry statistics_kernels[];
 extern const KernelEntry elimination_kernels[];
 extern const KernelEntry law_kernels[];

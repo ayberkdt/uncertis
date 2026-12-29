@@ -1,6 +1,6 @@
 /* Points of a study: designs, and the way from random numbers to the inputs of a model */
 #include "exact.h"
-#include "laws.h"
+#include "samples.h"
 
 #define ROOT_OF_TWO 0x1.6a09e667f3bcdp+0
 
@@ -16,32 +16,29 @@ static PyObject *row_of(const double *from, Py_ssize_t size)
 
 /* -- From random numbers to inputs -------------------------------------------------------- */
 
-typedef struct {
-    int known;
-    Law law;
-    PyObject *quantile, *survival; /* the methods of the law; the second one may be None */
-} Input;
-
-/* The value of a Python function of one float as a float; 0 with an exception */
+/* The value of a Python function of one float as a float; -1 with an exception, 0 if there
+ * is no function */
 static int ask(PyObject *function, double argument, double *value)
 {
+    if (function == NULL)
+        return 0;
     PyObject *given = PyFloat_FromDouble(argument);
     PyObject *found = given == NULL ? NULL : PyObject_CallOneArg(function, given);
     Py_XDECREF(given);
     if (found == NULL)
-        return 0;
+        return -1;
     *value = PyFloat_CheckExact(found) ? PyFloat_AS_DOUBLE(found) : PyFloat_AsDouble(found);
     Py_DECREF(found);
-    return !(*value == -1.0 && PyErr_Occurred());
+    return *value == -1.0 && PyErr_Occurred() ? -1 : 1;
 }
 
 /* The quantile, or the point with a given upper tail; from Python where the C code does not
- * know the law or steps aside */
+ * know the law or steps aside. Returns what ask() returns. */
 static int input_at(Input *input, double p, int upper, double *x)
 {
     if (input->known && law_quantile(&input->law, p, upper, x))
         return 1;
-    return ask(upper ? input->survival : input->quantile, p, x);
+    return ask(upper && input->quantile != NULL ? input->survival : input->quantile, p, x);
 }
 
 /* The input that belongs to a value of its normal variable */
@@ -55,8 +52,7 @@ static int input_from_latent(Input *input, double z, double *x)
     return input_at(input, p < 1e-300 ? 1e-300 : p > above ? above : p, 0, x);
 }
 
-/* The inputs from (family, parameters) or None, and from pairs of methods */
-static Input *load_inputs(PyObject *laws, PyObject *inverses, Py_ssize_t size)
+Input *load_inputs(PyObject *laws, PyObject *inverses, Py_ssize_t size)
 {
     if (length_of(laws) != size || length_of(inverses) != size)
         return NULL;
@@ -76,20 +72,18 @@ static Input *load_inputs(PyObject *laws, PyObject *inverses, Py_ssize_t size)
     return inputs;
 }
 
-/* One point in place: random numbers or normal variables become inputs. ``lower`` is the
- * factor of the correlations, or NULL. -1 with an exception, 0 if Python has to do it */
-static int to_inputs(Input *inputs, const double *lower, Py_ssize_t size, int unit, double *x,
-                     double *room)
+int to_inputs(Input *inputs, const double *lower, Py_ssize_t size, int unit, double *x,
+              double *room)
 {
+    int status = 1;
     if (unit) {
         for (Py_ssize_t k = 0; k < size; k++)
             if (!(x[k] > 0.0 && x[k] < 1.0))
                 return 0;
         if (lower == NULL) {
-            for (Py_ssize_t k = 0; k < size; k++)
-                if (!input_at(inputs + k, x[k], 0, x + k))
-                    return -1;
-            return 1;
+            for (Py_ssize_t k = 0; status == 1 && k < size; k++)
+                status = input_at(inputs + k, x[k], 0, x + k);
+            return status;
         }
         for (Py_ssize_t k = 0; k < size; k++)
             x[k] = normal_quantile(x[k], 0.0, 1.0);
@@ -101,10 +95,9 @@ static int to_inputs(Input *inputs, const double *lower, Py_ssize_t size, int un
                 return 0;
         latent = room;
     }
-    for (Py_ssize_t k = 0; k < size; k++)
-        if (!input_from_latent(inputs + k, latent[k], x + k))
-            return -1;
-    return 1;
+    for (Py_ssize_t k = 0; status == 1 && k < size; k++)
+        status = input_from_latent(inputs + k, latent[k], x + k);
+    return status;
 }
 
 /* (points, unit, lower, laws, inverses): the inputs that belong to the points */

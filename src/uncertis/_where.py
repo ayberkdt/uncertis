@@ -3482,6 +3482,7 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "BandwidthSelection kde_bcv kde_loo_log_likelihood kde_ucv "
             "oversmoothed_bandwidth select_kde_bandwidth"
         ),
+        "uncertis.stats.descriptive.binned_counts": "BinnedCounts",
         "uncertis.stats.descriptive.datasets": (
             "BORTKIEWICZ_HORSE_KICKS DATASETS DataColumn DataSet "
             "LIEBLEIN_ZELEN_BALL_BEARINGS NEWCOMB_PASSAGE_TIMES "
@@ -4415,6 +4416,8 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "nested_propagation"
         ),
         "uncertis.uq.propagation.regions": "EventRegion EventRegions certify_regions",
+        "uncertis.uq.propagation.streamed_study": "StreamedOutput StreamedPropagation",
+        "uncertis.uq.propagation.streaming": "propagate_streaming",
         "uncertis.uq.propagation.study": (
             "DESIGNS OutputDistribution PropagationStudy QuantileInterval "
             "compare_designs make_design order_statistic_interval propagate "

@@ -75,6 +75,7 @@ EXPECTED = {
     "studies/propagate_recorded": {"_physical_points", "record"},
     "studies/propagate_sobol": {"_digital_rows", "_physical_points"},
     "studies/sobol_indices": {"_physical_points", "_saltelli_indices", "record"},
+    "studies/streaming": {"record"},
     "studies/subset_simulation": {
         *("_physical_points", "_metropolis_moves", "record"),
         "normal_and_uniform_rows_from_state",

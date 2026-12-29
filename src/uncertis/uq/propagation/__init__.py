@@ -7,6 +7,8 @@ statistics.
 Main entry points:
     ``propagate``: push a model's joint input law through every QoI with a
         named design (``"mc"``, ``"lhs"``, ``"halton"``, ``"sobol"``).
+    ``propagate_streaming``: any number of random points in constant memory; what is
+        left are exact moments, bounds of quantiles and counts above thresholds.
     ``PropagationStudy``: the propagated sample; indexing by QoI name gives an
         ``OutputDistribution``.
     ``OutputDistribution``: one QoI sample with moments, type-7 quantiles,
@@ -129,6 +131,11 @@ if TYPE_CHECKING:
         EventRegions,
         certify_regions,
     )
+    from uncertis.uq.propagation.streamed_study import (
+        StreamedOutput,
+        StreamedPropagation,
+    )
+    from uncertis.uq.propagation.streaming import propagate_streaming
     from uncertis.uq.propagation.study import (
         DESIGNS,
         OutputDistribution,
@@ -174,6 +181,9 @@ else:
     __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
+    "StreamedOutput",
+    "StreamedPropagation",
+    "propagate_streaming",
     "response_from_coefficients",
     "certify_response",
     "ErrorPart",

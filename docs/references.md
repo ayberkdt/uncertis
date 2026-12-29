@@ -12633,6 +12633,19 @@ on Computers* 64(7), 2060-2070, 2015. DOI:
 Radford M. Neal. "Fast Exact Summation Using Small and Large Superaccumulators."
 Preprint, 2015. [arXiv:1505.05571](https://arxiv.org/abs/1505.05571).
 
+## REF-MASSON-RIM-LEE-2019
+
+Charles Masson, Jee E. Rim, and Homin K. Lee. "DDSketch: A Fast and Fully-Mergeable
+Quantile Sketch with Relative-Error Guarantees." *Proceedings of the VLDB Endowment*
+12(12), 2195-2205, 2019. DOI:
+[10.14778/3352063.3352135](https://doi.org/10.14778/3352063.3352135).
+
+## REF-HARTMANN-SCHLOSSNAGLE-2020
+
+Heinrich Hartmann and Theo Schlossnagle. "Circllhist: A Log-Linear Histogram Data
+Structure for IT Infrastructure Monitoring." Preprint, 2020.
+[arXiv:2001.06561](https://arxiv.org/abs/2001.06561).
+
 ## REF-PEP-562
 
 Ivan Levkivskyi. "PEP 562 – Module __getattr__ and __dir__." Python Enhancement

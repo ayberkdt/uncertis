@@ -95,7 +95,7 @@ static void summed(const int *list, const double (*restrict v)[ABREAST],
             row[k] = v[list[1 + k]][l];
             places[k] = k;
         }
-        holds[l] = done && sum_of(row, places, list[0], found + l) ? holds[l] : 0;
+        holds[l] = done && sum_at(row, places, list[0], found + l) ? holds[l] : 0;
         if (places != in_turn)
             free(places);
         if (row != few)

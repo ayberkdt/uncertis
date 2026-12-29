@@ -11027,6 +11027,15 @@ Every finite double is `x_i = m_i 2^-1074` with an integer `m_i`. The state is `
 - Code: `stats.descriptive.exact_moments.ExactMoments`.
 - Source: derived here (ADR-0704). Python divides two integers with a single rounding. For the root, `floor(sqrt(N 2^k / D))` with at least 65 binary digits and one more digit that says whether anything is left have the same nearest double as the exact root, because no root lies on a tie that these digits do not show. A sum in one long integer is the idea of a superaccumulator, see [REF-NEAL-2015]; [REF-DEMMEL-NGUYEN-2015] reach independence of the order without exactness (neither consulted beyond the abstract for this record). Checked against rational arithmetic, also at both ends of the range.
 
+### EQ-STAT-BINS-001 — Counts of bins that hold the sorted sample
+
+Let `b(x)` be the integer with the bits of a double `x >= 0`, and `k(x) = floor(b(x) / 2^(52 - d))` for `x >= 0` and `k(x) = -1 - k(-x)` for `x < 0`, with `-0` taken as `0`. All doubles with the same `k` form a bin, an interval without gaps. The state is the number `c_k` of values in each bin, the smallest and the largest value. The state of two sets of data together has the sums of the counts. With `C_k = sum_(j <= k) c_j`, the value `x_(r)` of rank `r` in the sorted sample lies in the bin with `C_(k-1) < r <= C_k`. So it lies between the smallest and the largest double of this bin.
+
+- Domain: finite doubles, `1 <= d <= 20`. For `|x| >= 2^-1022` a bin is narrower than `2^-d` times each of its numbers; below, its width is `2^(-1022 - d)`.
+- Meaning: two floats with an order statistic between them, whatever the data are, and the same state for every order and every division of the data. A sample quantile lies between two neighbours of the sorted sample and so between the outer ends of their bins. An interval between the order statistics of [EQ-PROP-QCI-001] keeps its coverage if each of its ends moves outwards to the end of the bin. The number of values above a threshold lies between the counts without and with the bin of the threshold.
+- Code: `stats.descriptive.binned_counts.BinnedCounts`.
+- Source: derived here (ADR-0722). The exponent stands in front of the mantissa in the bits of a double, so `b` is increasing, and `k` as well; the doubles of a bin differ only in their last `52 - d` digits. Bins with a relative width whose counts can be added are the idea of the sketches of [REF-MASSON-RIM-LEE-2019], with bins that are uniform in the logarithm, and [REF-HARTMANN-SCHLOSSNAGLE-2020], with bins that are uniform between powers of ten (neither consulted beyond the abstract for this record). Checked against sorted samples from the whole range of doubles.
+
 ## Continuous-time Markov chains and Markov reliability models
 
 ### EQ-PROC-CTMC-001 — Generator and Kolmogorov forward equation

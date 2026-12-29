@@ -9,14 +9,6 @@
 
 #define MOST_COLUMNS 10000
 #define MOST_NUMBERS ((Py_ssize_t)1 << 40)
-#define LEAST 0x1p-53
-
-/* A coordinate as open_unit_row returns it: min(max(value, 2^-53), 1 - 2^-53) */
-static inline double inside(double value)
-{
-    const double raised = LEAST > value ? LEAST : value;
-    return 1.0 - LEAST < raised ? 1.0 - LEAST : raised;
-}
 
 /* The numbers of rows and columns of a table */
 static int load_shape(PyObject *const *sizes, Table *table)
