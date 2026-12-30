@@ -28,6 +28,9 @@ Common pitfalls:
       are 210.
     - The remainder belongs to the whole box. A smaller box needs a new model,
       not the old polynomial.
+    - An operation with two models of different orders has the smaller order. The
+      terms above it are bounded and go to the remainder.
+    - A model does not know its box. Models of different boxes must not be combined.
 
 References:
     [EQ-VER-TM-001], [EQ-VER-TM-002], [EQ-VER-TM-003],
@@ -313,17 +316,42 @@ class TaylorModel(_TapeOperand):
     # -- arithmetic -----------------------------------------------------------
 
     @_equation("EQ-VER-TM-001")
+    @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+    def _lowered(self, order: int) -> TaylorModel:
+        """Return the model with an order that is not larger than ``order``.
+
+        The bound of the terms above it goes to the remainder.
+
+        References:
+            [EQ-VER-TM-001], [REF-MAKINO-BERZ-1999].
+
+        """
+        if self.order <= order:
+            return self
+        series = self.polynomial
+        above: dict[Sequence[int], float | Fraction] = {
+            alpha: c for alpha, c in self._terms() if sum(alpha) > order
+        }
+        rest = TaylorModel(TruncatedSeries(series.basis, above), self.remainder)
+        basis = monomial_basis(series.dimension, order)
+        return TaylorModel(series._restricted(basis), rest.bound())
+
+    @_equation("EQ-VER-TM-001")
     def _plus(self, other: object, sign: float) -> TaylorModel | None:
         """Return ``self + sign other``, or ``None`` for an unknown operand.
 
         A sum of two coefficients has an error of at most ``2**-53`` of its
-        size.
+        size. The sum of two models has the smaller one of their orders.
 
         References:
             [EQ-VER-TM-001]. The coefficients are added.
 
         """
         if isinstance(other, TaylorModel):
+            if self.order != other.order:
+                return self._lowered(other.order)._plus(
+                    other._lowered(self.order), sign
+                )
             poly = (
                 self.polynomial + other.polynomial
                 if sign > 0.0
@@ -429,7 +457,7 @@ class TaylorModel(_TapeOperand):
     @_equation("EQ-VER-TM-001")
     @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
     def __mul__(self, other: object) -> TaylorModel:
-        """Return the product.
+        """Return the product, with the smaller order of both models.
 
         The products of terms above the order are bounded degree by degree and
         go to the remainder, together with the rounding error of the
@@ -444,6 +472,8 @@ class TaylorModel(_TapeOperand):
 
         """
         if isinstance(other, TaylorModel):
+            if self.order != other.order:
+                return self._lowered(other.order) * other._lowered(self.order)
             poly = self.polynomial * other.polynomial
             left, right = self._degrees(), other._degrees()
             top = self.order

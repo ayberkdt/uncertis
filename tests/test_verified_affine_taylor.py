@@ -310,6 +310,44 @@ class TaylorModels(unittest.TestCase):
         self.assertTrue(model.bound().contains(Interval(0, 1)))
         self.assertTrue(model.evaluate([1.0]).contains(1.0))
 
+    def test_models_of_different_orders(self) -> None:
+        """The terms above the smaller order are not lost: exact values lie inside."""
+        rng = random.Random(44)
+
+        def model(order: int) -> tuple[TaylorModel, dict, Interval]:
+            basis, terms = monomial_basis(2, order), {}
+            for alpha in basis.exponents:
+                if rng.random() < 0.6:
+                    terms[alpha] = rng.choice((1.0, -1.0, rng.gauss(0.0, 2.0)))
+            rest = Interval(*sorted(rng.uniform(-0.1, 0.1) for _ in range(2)))
+            return TaylorModel(TruncatedSeries(basis, terms), rest), terms, rest
+
+        def exact(terms: dict, rest: Interval, point: list[Fraction]) -> Fraction:
+            value = Fraction(rng.choice((rest.lo, rest.hi)))
+            for (i, j), c in terms.items():
+                value += Fraction(c) * point[0] ** i * point[1] ** j
+            return value
+
+        for _ in range(150):
+            low, high = rng.sample(range(7), 2)
+            (a, first, one), (b, second, two) = model(low), model(high)
+            if rng.random() < 0.5:
+                (a, first, one), (b, second, two) = (b, second, two), (a, first, one)
+            found = a + b, a - b, a * b, b * a
+            for part in found:
+                self.assertEqual(part.order, min(low, high))
+            for _ in range(5):
+                s = [rng.choice((-1.0, 1.0, rng.uniform(-1.0, 1.0))) for _ in "xy"]
+                point = [Fraction(v) for v in s]
+                x, y = exact(first, one, point), exact(second, two, point)
+                for part, value in zip(
+                    found, (x + y, x - y, x * y, x * y), strict=True
+                ):
+                    here = part.evaluate(s)
+                    self.assertTrue(Fraction(here.lo) <= value <= Fraction(here.hi))
+                    whole = part.bound()
+                    self.assertTrue(Fraction(whole.lo) <= value <= Fraction(whole.hi))
+
     def test_domain(self) -> None:
         """A divisor with a zero and a point outside the box are refused."""
         with self.assertRaises(ZeroDivisionError):

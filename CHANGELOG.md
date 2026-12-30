@@ -68,6 +68,11 @@ the mathematics re-derived.
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
 
+### Fixed (Taylor models, ADR-0744)
+
+- Sums, differences, products and quotients of two Taylor models with **different orders** lost the terms above the smaller order, so their bounds did not contain the function although they are
+  said to be proved. These terms go to the remainder now. Models of the same order, and all functions of the library, were not affected.
+
 ### Fixed (stiff equations, ADR-0742)
 
 - `integrate_stiff` used a wrong derivative if two unknowns of a large system were coupled only from some time on. The results were right, but a stiff system needed as many steps

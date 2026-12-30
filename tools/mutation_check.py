@@ -22725,6 +22725,17 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="terms_that_a_smaller_order_loses",
+        path="uncertis/numerics/verified/taylor_model.py",
+        old="        return TaylorModel(series._restricted(basis), rest.bound())\n",
+        new="        return TaylorModel(series._restricted(basis), self.remainder)\n",
+        tests=(
+            "test_verified_affine_taylor.TaylorModels.test_models_of_different_orders",
+        ),
+        origin="negative control of ADR-0744",
+        meaning="A bound that is said to be proved does not contain the function.",
+    ),
+    Mutant(
         name="patterns_of_one_triangle",
         path="uncertis/numerics/linalg/sparse_lu.py",
         old="            for i in rows:\n                near[i].add(j)\n",
