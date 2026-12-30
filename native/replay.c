@@ -31,6 +31,9 @@ static PyTypeObject *record_type, *paths_type;
 #define DEEPEST 40
 /* A run with at most this many numbers has them on the stack. */
 #define ON_STACK 1024
+/* What a record returns if Python has to perform one of its operations, for example because a
+ * power is too small. Its comparisons may come out as they were recorded. */
+#define UNSURE 2
 
 static int run_paths(Paths *paths, const double *point, double *found, int depth);
 
@@ -141,7 +144,7 @@ static int run_listed(const Record *record, const Operation *o, double *v, int d
     case SUMMED: {
         const int *list = record->listed + o->third;
         if (!sum_at(v, list + 1, list[0], v + o->out))
-            return 0;
+            return UNSURE;
         break;
     }
     case SUMMED_IN_TURN: { /* the built-in sum; the first number is its start */
@@ -162,7 +165,7 @@ static int run_listed(const Record *record, const Operation *o, double *v, int d
         }
         const double length = fine ? python_length(few, list[0]) : -1.0;
         if (!(length >= 0.0) || length > DBL_MAX)
-            return 0;
+            return UNSURE;
         v[o->out] = length;
         break;
     }
@@ -171,7 +174,7 @@ static int run_listed(const Record *record, const Operation *o, double *v, int d
         const int status = call_with(PyTuple_GET_ITEM(record->called, list[1]), v,
                                      list + 2, list[0], v + o->out);
         if (status != 1)
-            return status;
+            return status == 0 ? UNSURE : status;
         break;
     }
     case STEP_INSIDE: {
@@ -179,7 +182,7 @@ static int run_listed(const Record *record, const Operation *o, double *v, int d
         Paths *inner = (Paths *)PyTuple_GET_ITEM(record->called, list[1]);
         double few[16], *given = few;
         if (depth >= DEEPEST || list[0] != inner->inputs)
-            return 0;
+            return UNSURE;
         if (list[0] > 16 && (given = doubles(list[0])) == NULL)
             return -1;
         for (int k = 0; k < list[0]; k++)
@@ -188,16 +191,16 @@ static int run_listed(const Record *record, const Operation *o, double *v, int d
         if (given != few)
             PyMem_Free(given);
         if (status != 1)
-            return status;
+            return status == 0 ? UNSURE : status;
         break;
     }
-    default: return 0;
+    default: return UNSURE;
     }
     return 1;
 }
 
 /* Perform the operations. v holds the inputs and the constants. 1 if the record holds, 0 if
- * a comparison comes out in another way or Python has to look at an operation, -1 with an
+ * a comparison comes out in another way, UNSURE if Python has to perform an operation, -1 with an
  * exception. */
 static int run_record(const Record *record, double *v, int depth)
 {
@@ -217,20 +220,21 @@ static int run_record(const Record *record, double *v, int depth)
         case PLUS: EACH(v[o->out] = x + y);
         case MINUS: EACH(v[o->out] = x - y);
         case TIMES: EACH(v[o->out] = x * y);
-        case OVER: EACH(if (y == 0.0) return 0; v[o->out] = x / y);
+        case OVER: EACH(if (y == 0.0) return UNSURE; v[o->out] = x / y);
         case NEGATIVE: EACH((void)y; v[o->out] = -x);
         case ABSOLUTE: EACH((void)y; v[o->out] = fabs(x));
-        case POWERED: EACH(if (!python_power(x, y, v + o->out)) return 0);
+        case POWERED: EACH(if (!python_power(x, y, v + o->out)) return UNSURE);
         case APPLIED:
             EACH((void)y; const double value = python_function(o->third, x);
-                 if (!is_finite(x) || !is_finite(value)) return 0; v[o->out] = value);
+                 if (!is_finite(x) || !is_finite(value)) return UNSURE;
+                 v[o->out] = value);
         case DIRECTION:
-            EACH(if (!is_finite(x) || !is_finite(y)) return 0; v[o->out] = atan2(x, y));
+            EACH(if (!is_finite(x) || !is_finite(y)) return UNSURE; v[o->out] = atan2(x, y));
         case ACCUMULATED:
             /* The reverse mode does not look at a node whose adjoint is zero. */
             EACH(v[o->out] = y == 0.0 ? x : x + y * v[o->third]);
-        case REMAINDER: EACH(if (!python_remainder(x, y, v + o->out)) return 0);
-        case FLOORED: EACH(if (!python_floor_division(x, y, v + o->out)) return 0);
+        case REMAINDER: EACH(if (!python_remainder(x, y, v + o->out)) return UNSURE);
+        case FLOORED: EACH(if (!python_floor_division(x, y, v + o->out)) return UNSURE);
         case IF_LESS: ONLY_IF(x < y);
         case IF_NOT_LESS: ONLY_IF(!(x < y));
         case IF_AT_MOST: ONLY_IF(x <= y);
@@ -309,11 +313,12 @@ static int to_front(Paths *paths, PyObject *known, Py_ssize_t k)
     return replace_records(paths, known, with_front(known, PyTuple_GET_ITEM(known, k), k));
 }
 
-/* Ask the records one after the other. 1 with the results, 0 if none holds, -1 with an
- * exception. */
+/* Ask the records one after the other. 1 with the results, 0 if none holds, UNSURE if one of them
+ * may hold, -1 with an exception. */
 static int ask_records(Paths *paths, PyObject *records, const double *point, double *found,
                        int depth)
 {
+    int left = 0;
     for (Py_ssize_t k = 0; k < PyTuple_GET_SIZE(records); k++) {
         const Record *record = (Record *)PyTuple_GET_ITEM(records, k);
         double few[ON_STACK];
@@ -331,18 +336,29 @@ static int ask_records(Paths *paths, PyObject *records, const double *point, dou
             PyMem_Free(v);
         if (status == 1 && k > 0 && to_front(paths, records, k) < 0)
             return -1;
-        if (status != 0)
+        if (status == UNSURE)
+            left = UNSURE;
+        else if (status != 0)
             return status;
     }
-    return 0;
+    return left;
 }
 
-static int run_paths(Paths *paths, const double *point, double *found, int depth)
+/* The same for the records of an object */
+static int look_in_records(Paths *paths, const double *point, double *found, int depth)
 {
     PyObject *records = records_of(paths);
     const int status = ask_records(paths, records, point, found, depth);
     Py_DECREF(records);
     return status;
+}
+
+/* 1 with the results, 0 if Python has to do it, -1 with an exception */
+
+static int run_paths(Paths *paths, const double *point, double *found, int depth)
+{
+    const int status = look_in_records(paths, point, found, depth);
+    return status == UNSURE ? 0 : status;
 }
 
 /* -- For loops in other files ---------------------------------------------------------------- */
@@ -580,7 +596,8 @@ static int numbers_of(const Paths *self, PyObject *const *args, double *into)
     return 1;
 }
 
-/* The results at a point, False if Python has to call the function, or NULL. The numbers
+/* The results at a point, False if no record holds, True if one may hold and Python has to perform
+ * one of its operations, or NULL. The numbers
  * are in the arguments of the function, or in one vector if there are none. */
 static PyObject *ask(Paths *self, PyObject *const *args, PyObject *point)
 {
@@ -592,13 +609,13 @@ static PyObject *ask(Paths *self, PyObject *const *args, PyObject *point)
     int status = args == NULL ? floats_of(point, self->inputs, room)
                               : numbers_of(self, args, room);
     if (status == 1)
-        status = run_paths(self, room, room + self->inputs, 0);
+        status = look_in_records(self, room, room + self->inputs, 0);
     if (status == 1)
         result = results_of(self, room + self->inputs);
-    else if (status == 0)
-        result = Py_NewRef(Py_False);
-    if (status == 0)
+    else if (status >= 0) {
+        result = Py_NewRef(status == UNSURE ? Py_True : Py_False);
         COUNT_UP(passed_on[RECORD], 1);
+    }
     if (status == 1 && result != NULL) {
         COUNT_UP(answered[RECORD], 1);
         COUNT_UP(self->uses, 1);

@@ -61,7 +61,7 @@ import struct
 import sys
 import warnings
 from array import array
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
@@ -920,12 +920,15 @@ class _Record:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        return (
-            self.outputs == other.outputs
-            and self.scalar == other.scalar
-            and len(self.entries) == len(other.entries)
-            and repr(self.entries) == repr(other.entries)
-        )
+        if (self.outputs, self.scalar) != (other.outputs, other.scalar):
+            return False
+        if len(self.entries) != len(other.entries):
+            return False
+        for own, another in zip(self.entries, other.entries, strict=True):
+            if own != another and repr(own) != repr(another):
+                return False
+        # The signs of zeros count as well.
+        return repr(self.entries) == repr(other.entries)
 
     @_equation("EQ-AD-REPLAY-001")
     def __call__(self, point: Results) -> Results | None:
@@ -1252,6 +1255,8 @@ class _Paths:
         records: The paths, the newest in front.
         quick: The same paths as an object of the compiled module, or ``None``.
         called: How often the function itself was called.
+        copied: Whether the function has to be copied to take other numbers than floats;
+            ``None`` if this is not known.
         refusals: Why points were not recorded, and how often.
         width: Number of results; zero as long as it is not known.
         scalar: Whether the function returns one number and not a sequence.
@@ -1266,7 +1271,6 @@ class _Paths:
         "_changes",
         "_closed",
         "_crowded",
-        "_copied",
         "_derivatives",
         "_function",
         "_next_check",
@@ -1274,6 +1278,7 @@ class _Paths:
         "_shape",
         "_uses",
         "called",
+        "copied",
         "quick",
         "records",
         "refusals",
@@ -1304,8 +1309,7 @@ class _Paths:
 
         """
         self._function = function
-        #: Whether the function has to be copied to be followed; None if not known.
-        self._copied: bool | None = None
+        self.copied: bool | None = None
         self._shape = shape
         self._derivatives = derivatives
         self._patience = patience
@@ -1347,7 +1351,9 @@ class _Paths:
 
         """
         found = None if self.quick is None else self.quick.run(point)
-        if found is None:  # There is no compiled module, or it is switched off.
+        # There is no compiled module, or it is switched off, or it leaves an operation
+        # of a record to Python.
+        if found is None or found is True:
             results = self._translated(point)
             if AT_THE_SAME_TIME:
                 with self._changes:
@@ -1464,6 +1470,9 @@ class _Paths:
         self._calls()
         if self._closed or (not self.records and self.called <= self._patience):
             return self._plain(point)
+        if len(self.records) >= MOST_PATHS:
+            self._pass_by()
+            return self._plain(point)
         return self._followed(point)
 
     @_equation("EQ-AD-REPLAY-001")
@@ -1475,7 +1484,7 @@ class _Paths:
 
         """
         if self._derivatives:
-            found = _plain_derivatives(self._for_all_numbers(), point)
+            found = _plain_derivatives(self.for_all_numbers(), point)
         else:
             found = _plain_values(self._function, point)
         results, scalar, count = found
@@ -1483,7 +1492,7 @@ class _Paths:
         return results
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
-    def _for_all_numbers(self) -> Callable[[tuple[Any, ...]], Any]:
+    def for_all_numbers(self) -> Callable[[tuple[Any, ...]], Any]:
         """Return the function, or a new copy of it if it uses ``math``.
 
         A copy knows the global names as they are now, so it is made for every use.
@@ -1492,10 +1501,10 @@ class _Paths:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        if self._copied is False:
+        if self.copied is False:
             return self._function
         found = with_admath(self._function)
-        self._copied = found is not self._function
+        self.copied = found is not self._function
         return found
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
@@ -1536,7 +1545,7 @@ class _Paths:
 
         """
         follow = _follow_derivatives if self._derivatives else _follow_values
-        return follow(self._for_all_numbers(), point, log)
+        return follow(self.for_all_numbers(), point, log)
 
     @_equation("EQ-AD-REPLAY-001")
     def _followed(self, point: Results) -> Results:
@@ -1591,19 +1600,31 @@ class _Paths:
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def _keep(self, record: _Record) -> None:
-        """Keep a new path, unless there are too many.
+        """Keep a new path.
 
         References:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
         with self._changes:  # Two threads may come with the same path.
-            if any(record.same_as(other) for other in self.records):
-                return
-            if len(self.records) < MOST_PATHS:
+            if len(self.records) < MOST_PATHS and not any(
+                record.same_as(other) for other in self.records
+            ):
                 self._add_compiled(record)
                 self.records = [record, *self.records]
-                return
+
+    @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+    def _pass_by(self) -> None:
+        """Count a point on a path for which there is no more room.
+
+        Another record would cost much more than the call of the function. If most
+        points take other paths, nobody looks for them in the records any more.
+
+        References:
+            [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
+
+        """
+        with self._changes:
             self._crowded += 1
         if self._crowded > MOST_PATHS and self._crowded > self.answered:
             self._closed = True
@@ -1721,12 +1742,15 @@ class RecordedFunction:
     It may be used where the function is used. With floats it returns floats: one for a
     function that returns a single number, else a tuple. Inside of another recorded
     function, and in the reverse mode, it is one step with derivatives of its own. All
-    other operands, for example intervals, go to the function itself.
+    other operands, for example dual numbers, go to the function itself, or to its copy
+    by :func:`~uncertis.numerics.with_admath` if it uses ``math``.
 
     Attributes:
         function: The function.
         shape: For every argument the length of the vector, or ``None`` for a number.
         dimension: Count of all numbers in the arguments.
+        kept: What other parts of the package found out about the function, for example
+            the entries of its derivative. They find it here at the next use.
 
     References:
         [EQ-AD-REPLAY-001], [REF-GRIEWANK-WALTHER-2008].
@@ -1735,12 +1759,14 @@ class RecordedFunction:
 
     __slots__ = (
         "_derivatives",
+        "_floats_only",
         "_one_vector",
         "_strict",
         "_values",
         "_wait",
         "dimension",
         "function",
+        "kept",
         "shape",
     )
 
@@ -1794,6 +1820,9 @@ class RecordedFunction:
         self._strict = _Paths(flat, lengths, derivatives=True, patience=wait)
         for paths in (self._values, self._derivatives, self._strict):
             paths.warn = warn
+        self.kept: dict[Hashable, Any] = {}
+        #: Whether the function is known to need a copy for other numbers than floats
+        self._floats_only = False
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def __reduce__(self) -> tuple[Any, ...]:
@@ -1859,7 +1888,7 @@ class RecordedFunction:
         quick = self._values.quick
         if quick is not None:
             found = quick(*arguments)
-            if found is not None and found is not False:
+            if found is not None and found.__class__ is not bool:
                 return found
         operands = self._flat(arguments)
         kinds = set(map(type, operands))
@@ -1869,12 +1898,34 @@ class RecordedFunction:
             results = self._step(self._values, operands)
         elif ReverseVariable in kinds and kinds <= _VARIABLE_OR_PLAIN:
             nodes = self._in_reverse(operands)
-            return self.function(*arguments) if nodes is None else nodes
+            return self._called(arguments) if nodes is None else nodes
         elif all(isinstance(v, float | int) for v in operands):
             results = self._values.run(tuple(map(float, operands)))
         else:
-            return self.function(*arguments)
+            return self._called(arguments)
         return results[0] if self._values.scalar else tuple(results)
+
+    @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+    def _called(self, arguments: Sequence[Any]) -> Any:
+        """Call the function itself, for numbers that have no record.
+
+        The functions of ``math`` refuse them. Then a copy is called that uses
+        :class:`~uncertis.numerics.admath`.
+
+        References:
+            [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
+
+        """
+        if not self._floats_only:
+            try:
+                return self.function(*arguments)
+            except TypeError:
+                self._values.for_all_numbers()
+                if not self._values.copied:
+                    raise
+        found = self._values.for_all_numbers()(self._flat(arguments))
+        self._floats_only = True
+        return found
 
     @_equation("EQ-AD-REPLAY-001")
     def _step(self, paths: _Paths, operands: Sequence[Any]) -> list[FollowedNumber]:

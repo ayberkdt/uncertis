@@ -601,7 +601,7 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "records_that_divide_by_zero",
         "replay.c",
-        "EACH(if (y == 0.0) return 0; v[o->out] = x / y);",
+        "EACH(if (y == 0.0) return UNSURE; v[o->out] = x / y);",
         "EACH(v[o->out] = x / y);",
         RECORDS,
         "an infinite number instead of an error",
@@ -609,8 +609,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "records_of_functions_outside_of_their_domain",
         "replay.c",
-        "if (!is_finite(x) || !is_finite(value)) return 0; v[o->out] = value);",
-        "if (!is_finite(x)) return 0; v[o->out] = value);",
+        "if (!is_finite(x) || !is_finite(value)) return UNSURE;",
+        "if (!is_finite(x)) return UNSURE;",
         RECORDS,
         "the logarithm of a negative number is a missing number and no error",
     ),
@@ -2026,6 +2026,14 @@ ERRORS: tuple[PlantedError, ...] = (
         ),
         ORDINARY,
         "a vector that is too long is cut",
+    ),
+    PlantedError(
+        "operations_that_look_like_other_paths",
+        "replay.c",
+        "Py_NewRef(status == UNSURE ? Py_True : Py_False)",
+        "Py_NewRef(Py_False)",
+        RECORDS,
+        "a number that is too small for a kernel makes every point a new recording",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.

@@ -212,6 +212,24 @@ class SyntheticRepositoryTests(unittest.TestCase):
         self.assertEqual([r.verdict for r in results], ["error", "killed"])
         self.assertIn("baseline", results[0].detail)
 
+    def test_a_mutant_that_needs_kernels(self) -> None:
+        """It runs with the kernels, and it is left out where there are none."""
+        tests = ("test_calc.AddTests",)
+        usual = self.mutant("u", "return a + b", "return a - b", tests)
+        needs = dataclasses.replace(usual, name="n", kernels=True)
+        for made, verdict in ((False, "left out"), (True, "killed")):
+            if made:
+                core = self.root / "src" / "uncertis" / "core"
+                core.mkdir()
+                (core / "_compiled.pyd").write_bytes(b"")
+            results = mc.check_mutants(
+                (usual, needs), self.root, scratch=Path(self._tmp.name)
+            )
+            self.assertEqual([r.verdict for r in results], ["killed", verdict])
+        for kernels, value in ((False, "off"), (True, "on")):
+            env = mc._environment(self.root, self.root, kernels=kernels)
+            self.assertEqual(env["UNCERTIS_KERNELS"], value)
+
     def test_all_skipped_test_set_is_an_error_not_a_survivor(self) -> None:
         """A set whose tests are all skipped executes nothing: baseline error."""
         gated = self.mutant(

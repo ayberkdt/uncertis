@@ -109,6 +109,8 @@ class Mutant:
         registry_key: Key of the in-memory defect of
             ``tests/oracle_mutations.py`` that this mutant models in source
             text (empty when there is none); :func:`catalogue` resolves it.
+        kernels: Whether the mutant changes Python code around a compiled loop. Its
+            tests need the compiled module; without one the mutant is left out.
 
     """
 
@@ -121,6 +123,7 @@ class Mutant:
     origin: str = ""
     meaning: str = ""
     registry_key: str = ""
+    kernels: bool = False
 
 
 @dataclass(frozen=True)
@@ -129,7 +132,8 @@ class MutantResult:
 
     Attributes:
         name: The mutant's name.
-        verdict: ``killed``, ``survived``, ``invalid`` or ``error``.
+        verdict: ``killed``, ``survived``, ``invalid``, ``error``, or ``left out`` if
+            the tests need the compiled module and there is none.
         detail: Why (the first failing test, the reason it was invalid, ...).
         tests_run: Number of tests the mutated run executed (0 if unknown).
         failures: Number of failures plus errors reported on the mutant.
@@ -249,12 +253,13 @@ _FAIL = re.compile(r"^(?:FAIL|ERROR): (\S+) \(([^)]*)\)", re.MULTILINE)
 _SUMMARY = re.compile(r"^FAILED \((.*)\)", re.MULTILINE)
 
 
-def _environment(src: Path, root: Path) -> dict[str, str]:
+def _environment(src: Path, root: Path, *, kernels: bool = False) -> dict[str, str]:
     """Return the environment of a test subprocess (copy first on the path)."""
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join((str(src), str(root / "tests")))
-    # The errors are planted in Python functions, so no compiled kernel may answer.
-    env["UNCERTIS_KERNELS"] = "off"
+    # The errors are planted in Python functions, so no compiled kernel may answer. For
+    # the code around a compiled loop it has to answer.
+    env["UNCERTIS_KERNELS"] = "on" if kernels else "off"
     env.pop("PYTHONDONTWRITEBYTECODE", None)
     # Bytecode of the copy and of the real tests goes to a folder beside the
     # copy, never into the source or test tree; importing without it costs
@@ -278,8 +283,19 @@ def _write(path: Path, data: bytes) -> None:
     os.utime(path, (stamp, stamp))
 
 
+def _has_kernels(src: Path) -> bool:
+    """Return whether a source tree has a compiled module."""
+    return any((src / "uncertis" / "core").glob("_compiled.*"))
+
+
 def _run_tests(
-    src: Path, root: Path, tests: Sequence[str], python: str, timeout: float
+    src: Path,
+    root: Path,
+    tests: Sequence[str],
+    python: str,
+    timeout: float,
+    *,
+    kernels: bool = False,
 ) -> tuple[int, str, float]:
     """Run unittest ids against ``src``; return (code, combined output, seconds)."""
     started = time.perf_counter()
@@ -287,7 +303,7 @@ def _run_tests(
         done = subprocess.run(
             [python, "-c", _DRIVER, *tests],
             cwd=root,
-            env=_environment(src, root),
+            env=_environment(src, root, kernels=kernels),
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -371,6 +387,8 @@ def _judge(
     mutant: Mutant, src: Path, root: Path, python: str, timeout: float
 ) -> MutantResult:
     """Apply ``mutant`` to the copy ``src``, run its tests, restore the file."""
+    if mutant.kernels and not _has_kernels(src):
+        return MutantResult(mutant.name, "left out", "there is no compiled module")
     target = (src / mutant.path).resolve()
     if not target.is_relative_to(src.resolve()):
         return MutantResult(
@@ -393,7 +411,9 @@ def _judge(
             )
         except py_compile.PyCompileError as error:
             return MutantResult(mutant.name, "invalid", f"does not compile: {error}")
-        code, output, seconds = _run_tests(src, root, mutant.tests, python, timeout)
+        code, output, seconds = _run_tests(
+            src, root, mutant.tests, python, timeout, kernels=mutant.kernels
+        )
     finally:
         _write(target, original)
     return _verdict(mutant, code, output, seconds)
@@ -454,19 +474,25 @@ def check_mutants(
 
     """
     listed = tuple(mutants)
-    baseline: dict[tuple[str, ...], str | None] = {}
+    baseline: dict[tuple[tuple[str, ...], bool], str | None] = {}
     results: list[MutantResult] = []
     with tempfile.TemporaryDirectory(dir=scratch, prefix="mutants_") as tmp:
         src = _copy_src(root, Path(tmp))
         _probe_copy(src, root, python)
         for mutant in listed:
-            if mutant.tests in baseline:
+            key = mutant.tests, mutant.kernels
+            if key in baseline:
                 continue
-            code, output, _ = _run_tests(src, root, mutant.tests, python, timeout)
+            if mutant.kernels and not _has_kernels(src):
+                baseline[key] = None  # The mutant is left out.
+                continue
+            code, output, _ = _run_tests(
+                src, root, mutant.tests, python, timeout, kernels=mutant.kernels
+            )
             ok = code == 0 and _tests_run(output) > 0
-            baseline[mutant.tests] = None if ok else output[-300:]
+            baseline[key] = None if ok else output[-300:]
         for mutant in listed:
-            problem = baseline[mutant.tests]
+            problem = baseline[mutant.tests, mutant.kernels]
             if problem is not None:
                 results.append(
                     MutantResult(mutant.name, "error", "baseline fails: " + problem)
@@ -22500,6 +22526,44 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="the preconditioner of the correction is not counted",
     ),
     Mutant(
+        name="math_functions_without_a_copy",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="                if not self._values.copied:\n",
+        new="                if True:\n",
+        tests=("test_recorded_functions.InsideOfOthers.test_math_with_dual_numbers",),
+        origin="negative control of ADR-0741",
+        meaning="A recorded function with math has no exact derivative.",
+    ),
+    Mutant(
+        name="operations_that_nobody_performs",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="        if found is None or found is True:\n",
+        new="        if found is None:\n",
+        tests=(
+            "test_recorded_functions.Paths.test_operations_that_are_left_to_python",
+        ),
+        origin="negative control of ADR-0741",
+        meaning="A tiny power in a record makes every point a new recording.",
+        kernels=True,
+    ),
+    Mutant(
+        name="records_without_room",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "        if len(self.records) >= MOST_PATHS:\n"
+            "            self._pass_by()\n"
+        ),
+        new=(
+            "        if False:\n"
+            "            self._pass_by()\n"
+        ),
+        tests=(
+            "test_recorded_functions.Paths.test_paths_that_are_not_kept",
+        ),
+        origin="negative control of ADR-0741",
+        meaning="Every point on another path is recorded in vain.",
+    ),
+    Mutant(
         name="patterns_of_one_triangle",
         path="uncertis/numerics/linalg/sparse_lu.py",
         old="            for i in rows:\n                near[i].add(j)\n",
@@ -22645,7 +22709,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         Path(args.json).write_text(
             json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8"
         )
-    clean = before == after and all(r.verdict == "killed" for r in results)
+    clean = before == after and all(
+        r.verdict in ("killed", "left out") for r in results
+    )
     return 0 if clean else 1
 
 

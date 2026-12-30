@@ -34,8 +34,10 @@ from uncertis.numerics import (
     RecordingError,
     UnresolvedEventError,
     admath,
+    hessian,
     integrate_fixed_step,
     integrate_to_event,
+    jacobian,
     recorded,
     reverse_value_and_gradient,
     reverse_value_gradient_and_hessian,
@@ -377,6 +379,49 @@ class Paths(Quiet):
         self.assertEqual(len(said), 1)
         self.assertIn("function of its own", str(said[0].message))
 
+    def test_paths_that_are_not_kept(self) -> None:
+        """A point on such a path costs one call of the function."""
+        calls = [0]
+
+        def function(x: Any) -> Any:
+            calls[0] += 1
+            total = x[0]
+            for k in range(200):
+                if x[0] > k:
+                    total = total + 1.0
+            return total * 1.5
+
+        record = recorded(function, 1)
+        for k in range(recording.MOST_PATHS):
+            record((k + 0.5,))
+        for _ in range(300):  # Most points have records.
+            record((3.5,))
+        calls[0] = 0
+        for k in range(70, 190):
+            self.assertEqual(record((k + 0.5,)), 1.5 * (2.0 * k + 1.5))
+        self.assertLessEqual(calls[0], 120 + 2)
+        self.assertEqual(record.report().paths, recording.MOST_PATHS)
+
+    def test_operations_that_are_left_to_python(self) -> None:
+        """The record holds, although a power is too small for the compiled module."""
+        calls = [0]
+
+        def function(x: Any) -> Any:
+            calls[0] += 1
+            part = x[0] ** 40 + 1.0 if x[1] > 0.0 else x[0]
+            return part, x[1] / x[0] if x[0] else x[1]
+
+        for mode in ("off", "on", "check"):
+            record = recorded(function, 2)
+            with use_kernels(mode):
+                for sign in (1.0, -1.0):  # Python also finds the right path.
+                    calls[0] = 0
+                    for k in range(1, 200):
+                        point = 1e-12 * k, sign * k
+                        self.assertEqual(record(point), function(point))
+                    self.assertLess(calls[0] - 199, 16)
+            self.assertEqual(record.report().paths, 2)
+
     def test_part_with_the_comparison(self) -> None:
         """The advice of the warning: two paths for any number of data."""
         limits = [0.01 * k for k in range(300)]
@@ -661,6 +706,31 @@ class InsideOfOthers(Quiet):
         self.assertEqual(
             reverse_value_gradient_and_hessian(record, point),
             reverse_value_gradient_and_hessian(function, point),
+        )
+
+    def test_math_with_dual_numbers(self) -> None:
+        """The derivatives of a function with ``math`` are those with ``admath``."""
+
+        def plain(t: Any, y: Any) -> Any:
+            speed = 1e3 * math.exp(-5.0 / (1.0 + y[1]))
+            return -speed * y[0], speed * y[0] - math.sin(t) * float(y[1])
+
+        def other(t: Any, y: Any) -> Any:
+            speed = 1e3 * admath.exp(-5.0 / (1.0 + y[1]))
+            return -speed * y[0], speed * y[0] - admath.sin(t) * y[1]
+
+        function, point = recorded(plain, (None, 2)), (0.3, 0.7)
+        with self.assertRaises(TypeError):
+            jacobian(partial(plain, 0.4), point)
+        self.assertEqual(
+            jacobian(partial(function, 0.4), point),
+            jacobian(partial(other, 0.4), point),
+        )
+        # The reverse mode asks for second derivatives in this way.
+        single = recorded(lambda y: math.exp(y[0] * y[1]), 2)
+        self.assertEqual(
+            hessian(single, point),
+            hessian(lambda y: admath.exp(y[0] * y[1]), point),
         )
 
     def test_kinks(self) -> None:
