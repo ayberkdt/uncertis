@@ -21246,6 +21246,24 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="A function that depends on something else is never found.",
     ),
     Mutant(
+        name="discrepancy_with_the_deviation_as_variance",
+        path="uncertis/uq/validation/koh_emulator.py",
+        old="        kernel, variance = self.discrepancy_kernel, sigma * sigma\n",
+        new="        kernel, variance = self.discrepancy_kernel, sigma\n",
+        tests=("test_koh_emulator",),
+        origin="negative control of ADR-0729",
+        meaning="The covariances of the discrepancy have the wrong size.",
+    ),
+    Mutant(
+        name="discrepancy_between_runs_of_the_simulator",
+        path="uncertis/uq/validation/koh_emulator.py",
+        old="                    row[self._runs + j] += extra[j]\n",
+        new="                    row[j] += extra[j]\n",
+        tests=("test_koh_emulator",),
+        origin="negative control of ADR-0729",
+        meaning="The discrepancy is added to runs and not to measurements.",
+    ),
+    Mutant(
         name="runs_that_two_threads_count_at_once",
         path="uncertis/uq/modeling/model.py",
         old=(

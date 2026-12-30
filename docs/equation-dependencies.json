@@ -32958,7 +32958,7 @@
         "code": [
           {
             "symbol": "uq.validation.koh_emulator.KOHEmulatorCalibration._delta",
-            "via": "uq.surrogates.gaussian_process.kernel_value"
+            "via": "uq.surrogates.gaussian_process._cross_covariance"
           }
         ],
         "code_witnesses": 1,
@@ -32970,7 +32970,7 @@
         "code": [
           {
             "symbol": "uq.validation.koh_emulator.KOHEmulatorCalibration._delta",
-            "via": "uq.surrogates.gaussian_process.kernel_value"
+            "via": "uq.surrogates.gaussian_process._cross_covariance"
           }
         ],
         "code_witnesses": 1,
@@ -32982,7 +32982,7 @@
         "code": [
           {
             "symbol": "uq.validation.koh_emulator.KOHEmulatorCalibration._delta",
-            "via": "uq.surrogates.gaussian_process.kernel_value"
+            "via": "uq.surrogates.gaussian_process._cross_covariance"
           }
         ],
         "code_witnesses": 1,

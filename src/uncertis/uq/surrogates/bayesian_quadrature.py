@@ -46,7 +46,10 @@ from uncertis.core._checks import integer_at_least, known_number
 from uncertis.core.random_streams import RandomStream, check_seed
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector, as_vector, cholesky, cholesky_solve
-from uncertis.uq.surrogates.gaussian_process import fit_gaussian_process, kernel_value
+from uncertis.uq.surrogates.gaussian_process import (
+    _cross_covariance,
+    fit_gaussian_process,
+)
 
 _SQRT_HALF_PI = math.sqrt(0.5 * math.pi)
 _SQRT_TWO = math.sqrt(2.0)
@@ -447,10 +450,7 @@ def bayesian_quadrature(
         centre = require_finite_real(prior_mean, name="prior_mean")
     rows = []
     for i, left in enumerate(x):
-        row = [
-            kernel_value("squared_exponential", left, right, scales, signal)
-            for right in x
-        ]
+        row = list(_cross_covariance("squared_exponential", left, x, scales, signal))
         row[i] += noise
         rows.append(tuple(row))
     try:

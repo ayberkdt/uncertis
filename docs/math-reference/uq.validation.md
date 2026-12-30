@@ -457,9 +457,9 @@ fixed at the simulator-only maximum-likelihood fit to `z_j = eta(w_j)`.
   - [REF-KENNEDY-OHAGAN-2001](../references.md#ref-kennedy-ohagan-2001): Marc C. Kennedy and Anthony O'Hagan. "Bayesian Calibration of Computer Models." *Journal of the Royal Statistical Society: Series B* 63(3), 425-464, 2001. DOI: [10.1111/1467-9868.00294](https://doi.org/10.1111/1467-9868.00294).
   - [REF-HIGDON-ETAL-2004](../references.md#ref-higdon-etal-2004): Dave Higdon, Marc Kennedy, James C. Cavendish, John A. Cafeo, and Robert D. Ryne. "Combining Field Data and Computer Simulations for Calibration and Prediction." *SIAM Journal on Scientific Computing* 26(2), 448-466, 2004. DOI: [10.1137/S1064827503426693](https://doi.org/10.1137/S1064827503426693).
 - Builds on:
-  - [EQ-SUR-GP-001](uq.surrogates.md#eq-sur-gp-001--squared-exponential-ard-kernel) Squared-exponential ARD kernel (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process.kernel_value`)
-  - [EQ-SUR-GP-002](uq.surrogates.md#eq-sur-gp-002--matern-52-ard-kernel) Matern-5/2 ARD kernel (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process.kernel_value`)
-  - [EQ-SUR-GP-008](uq.surrogates.md#eq-sur-gp-008--matern-32-ard-kernel) Matern-3/2 ARD kernel (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process.kernel_value`)
+  - [EQ-SUR-GP-001](uq.surrogates.md#eq-sur-gp-001--squared-exponential-ard-kernel) Squared-exponential ARD kernel (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process._cross_covariance`)
+  - [EQ-SUR-GP-002](uq.surrogates.md#eq-sur-gp-002--matern-52-ard-kernel) Matern-5/2 ARD kernel (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process._cross_covariance`)
+  - [EQ-SUR-GP-008](uq.surrogates.md#eq-sur-gp-008--matern-32-ard-kernel) Matern-3/2 ARD kernel (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process._cross_covariance`)
 - Used by:
   - [EQ-VAL-KOHEM-003](uq.validation.md#eq-val-kohem-003--conditional-form-used-for-evaluation) Conditional form used for evaluation (register Domain)
 - Registry: [EQ-VAL-KOHEM-002](../equation-registry.md#eq-val-kohem-002--joint-likelihood-of-simulator-runs-and-field-data)

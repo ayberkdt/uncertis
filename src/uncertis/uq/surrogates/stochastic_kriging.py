@@ -42,9 +42,16 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
-from uncertis.numerics.linalg import Matrix, Vector, as_vector, cholesky, cholesky_solve
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    as_vector,
+    cholesky,
+    cholesky_solve,
+    dot,
+)
 from uncertis.numerics.optimize import multi_start
-from uncertis.uq.surrogates.gaussian_process import KERNELS, kernel_value
+from uncertis.uq.surrogates.gaussian_process import KERNELS, _cross_covariance
 
 _LOG_TWO_PI = math.log(2.0 * math.pi)
 
@@ -66,7 +73,7 @@ def _covariance(
     """
     rows = []
     for i, left in enumerate(points):
-        row = [kernel_value(kernel, left, right, scales, signal) for right in points]
+        row = list(_cross_covariance(kernel, left, points, scales, signal))
         row[i] += intrinsic[i]
         rows.append(tuple(row))
     return tuple(rows)
@@ -242,23 +249,14 @@ class StochasticKriging:
         point = as_vector(x, name="x")
         if len(point) != len(self.points[0]):
             raise ValueError("x must have the design dimension")
-        cross = tuple(
-            kernel_value(
-                self.kernel, point, train, self.length_scales, self.signal_variance
-            )
-            for train in self.points
+        cross = _cross_covariance(
+            self.kernel, point, self.points, self.length_scales, self.signal_variance
         )
-        mean = self.trend + math.fsum(
-            a * b for a, b in zip(cross, self._alpha, strict=True)
-        )
+        mean = self.trend + dot(cross, self._alpha)
         solved = cholesky_solve(self._lower, cross)
-        variance = self.signal_variance - math.fsum(
-            a * b for a, b in zip(cross, solved, strict=True)
-        )
+        variance = self.signal_variance - dot(cross, solved)
         if self.trend_estimated:
-            gap = 1.0 - math.fsum(
-                a * b for a, b in zip(cross, self._solved_ones, strict=True)
-            )
+            gap = 1.0 - dot(cross, self._solved_ones)
             variance += gap * gap / self._ones_total
         return mean, max(variance, 0.0)
 

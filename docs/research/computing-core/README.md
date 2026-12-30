@@ -437,6 +437,21 @@ look ([ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md)), a
 and the distances between laws ([ADR-0726](../../adr/ADR-0726-quadratic-forms-from-one-integral.md)). They
 were not in this list.
 
+### P. Covariances of other models
+
+This part was added on 2026-12-30, when the others were done and before there was code for it. A new profile of the
+examples showed 6 million covariances of two points that were formed one after the other in Python. The Gaussian process
+itself has had a kernel for all covariances of a point since the first part. The other models that rest on it did not use it: the
+calibration with an emulator, stochastic kriging, processes with sampled parameters, the emulators of whole fields and Bayesian
+quadrature. The discrepancy of a model in the package `inverse` has covariances of its own. That package lies below the one with
+the kernel, so they stay as they are.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `models/calibration`, a posterior density at four parameter vectors, 40 runs and 15 measurements | 3.5 ms | 4 times faster |
+| `models/stochastic_kriging`, 30 points and 40 predictions | 2.0 ms | 4 |
+| `models/sampled_process`, eight steps of a sampler for a process on 20 points | 84 ms | 8 |
+
 ### All examples
 
 Unchanged, with the kernels, under the same profiler: at most 285 s instead of 325 s.

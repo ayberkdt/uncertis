@@ -76,6 +76,9 @@ the mathematics re-derived.
   points for all of them at once. `RecordedFunction.outcomes` returns values and errors at many points, and a recorded function calls `exp` and
   the like again only where the argument has changed (ADR-0727).
 
+- With the kernels, the calibration with an emulator, stochastic kriging, processes with sampled parameters, emulators of fields and Bayesian
+  quadrature are about five times as fast, with the same bits (ADR-0729).
+
 ### Fixed (tails of the laws, ADR-0724)
 
 - Far lower tails of beta, Fisher and binomial laws with one large shape were too small, in one case by a factor of five

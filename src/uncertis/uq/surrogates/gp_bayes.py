@@ -66,16 +66,25 @@ from uncertis.core._checks import finite_entries, integer_at_least, positive_rea
 from uncertis.core._dense import dot_unchecked as _dot
 from uncertis.core._scalar import logistic as _sigmoid
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
-from uncertis.numerics.linalg import Vector, as_vector
+from uncertis.numerics.linalg import (
+    Matrix,
+    Vector,
+    as_vector,
+    solve_lower,
+    solve_lower_many,
+    solve_upper,
+    transpose,
+)
 from uncertis.numerics.optimize import minimize_nelder_mead
 from uncertis.stats.distributions import ChiSquare, FisherF, Normal, StudentT
 from uncertis.stats.inference import MCMCResult, slice_sampler
 from uncertis.uq.surrogates.gaussian_process import (
     KERNELS,
     GaussianProcessRegression,
+    _cross_covariance,
     _fast_cholesky,
+    _kernel_rows,
     fit_gaussian_process,
-    kernel_value,
 )
 
 __all__ = [
@@ -129,8 +138,22 @@ def _cholesky(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
         [REF-GOLUB-VANLOAN-2013, Section 4.2]. No equation is evaluated.
 
     """
+    return _factor([list(row[: i + 1]) for i, row in enumerate(matrix)])
+
+
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
+def _factor(rows: list[list[float]]) -> list[list[float]]:
+    """Return the factor of a matrix that is given as ragged rows of its own.
+
+    Raises:
+        ValueError: If a pivot is not strictly positive and finite.
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 4.2]. No equation is evaluated.
+
+    """
     try:
-        lower = _fast_cholesky([list(row[: i + 1]) for i, row in enumerate(matrix)])
+        lower = _fast_cholesky(rows)
     except ValueError:
         raise ValueError("matrix must be positive definite") from None
     if not all([math.isfinite(row[-1]) for row in lower]):
@@ -139,33 +162,37 @@ def _cholesky(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
-def _forward(lower: Sequence[Sequence[float]], rhs: Sequence[float]) -> list[float]:
+def _square(lower: Sequence[Sequence[float]]) -> Matrix:
+    """Return a ragged lower-triangular matrix with the zeros above its diagonal.
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 3.1]. No equation is evaluated.
+
+    """
+    zeros = (0.0,) * len(lower)
+    return tuple([(*row, *zeros[len(row) :]) for row in lower])
+
+
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
+def _forward(lower: Sequence[Sequence[float]], rhs: Sequence[float]) -> Vector:
     """Solve ``L x = b`` for ragged lower-triangular ``L``.
 
     References:
         [REF-GOLUB-VANLOAN-2013, Section 3.1]. No equation is evaluated.
 
     """
-    solution: list[float] = []
-    for i, row in enumerate(lower):
-        solution.append((rhs[i] - _dot(row[:i], solution)) / row[i])
-    return solution
+    return solve_lower(_square(lower), tuple(rhs))
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
-def _backward(lower: Sequence[Sequence[float]], rhs: Sequence[float]) -> list[float]:
+def _backward(lower: Sequence[Sequence[float]], rhs: Sequence[float]) -> Vector:
     """Solve ``L' x = b`` for ragged lower-triangular ``L``.
 
     References:
         [REF-GOLUB-VANLOAN-2013, Section 3.1]. No equation is evaluated.
 
     """
-    size = len(lower)
-    solution = [0.0] * size
-    for i in range(size - 1, -1, -1):
-        tail = math.fsum(lower[k][i] * solution[k] for k in range(i + 1, size))
-        solution[i] = (rhs[i] - tail) / lower[i][i]
-    return solution
+    return solve_upper(transpose(_square(lower)), tuple(rhs))
 
 
 @_source("REF-RASMUSSEN-WILLIAMS-2006", where="Chapter 2", relation="background")
@@ -257,7 +284,7 @@ class _Conditioned:
         signal: Signal variance.
         scales: Length scales.
         noise: Total diagonal variance.
-        lower: Ragged Cholesky factor of ``K + noise I``.
+        lower: Cholesky factor of ``K + noise I`` with the zeros above its diagonal.
         alpha: ``K^-1 y``.
         half_log_det: ``log det(L)`` (half the log-determinant of ``K``).
         quad: ``y' K^-1 y``.
@@ -272,10 +299,40 @@ class _Conditioned:
     signal: float
     scales: Vector
     noise: float
-    lower: list[list[float]]
-    alpha: list[float]
+    lower: Matrix
+    alpha: Vector
     half_log_det: float
     quad: float
+
+
+@_source(
+    "REF-RASMUSSEN-WILLIAMS-2006",
+    where="Algorithm 2.1",
+    review="locator_checked",
+    relation="background",
+    note="Locator read in the archived open-access copy (gaussianprocess.org).",
+)
+def _whitened_targets(
+    kernel: str,
+    points: tuple[Vector, ...],
+    targets: Sequence[float],
+    signal: float,
+    scales: Vector,
+    noise: float,
+) -> tuple[Matrix, Vector, float]:
+    """Factorize ``K + noise I`` and return ``L``, ``L^-1 y`` and ``log det(L)``.
+
+    Raises:
+        ValueError: If the matrix is not positive definite.
+
+    References:
+        [REF-RASMUSSEN-WILLIAMS-2006, Algorithm 2.1].
+
+    """
+    rows = _factor(_kernel_rows(points, scales, signal, noise, kernel))
+    lower = _square(rows)
+    logarithm = math.fsum([math.log(row[-1]) for row in rows])
+    return lower, solve_lower(lower, tuple(targets)), logarithm
 
 
 @_source(
@@ -302,16 +359,10 @@ def _condition(
         [REF-RASMUSSEN-WILLIAMS-2006, Algorithm 2.1].
 
     """
-    count = len(points)
-    rows = [
-        [kernel_value(kernel, points[i], points[j], scales, signal) for j in range(i)]
-        + [signal + noise]
-        for i in range(count)
-    ]
-    # ``_cholesky`` reads only the lower triangle (``source[j]`` for ``j <= i``).
-    lower = _cholesky(rows)
-    whitened = _forward(lower, targets)
-    alpha = _backward(lower, whitened)
+    lower, whitened, logarithm = _whitened_targets(
+        kernel, points, targets, signal, scales, noise
+    )
+    alpha = solve_upper(transpose(lower), whitened)
     return _Conditioned(
         kernel,
         points,
@@ -320,7 +371,7 @@ def _condition(
         noise,
         lower,
         alpha,
-        math.fsum(math.log(row[-1]) for row in lower),
+        logarithm,
         _dot(whitened, whitened),
     )
 
@@ -339,12 +390,9 @@ def _predict_point(core: _Conditioned, x: Sequence[float]) -> tuple[float, float
         [REF-RASMUSSEN-WILLIAMS-2006, Algorithm 2.1].
 
     """
-    cross = [
-        kernel_value(core.kernel, x, train, core.scales, core.signal)
-        for train in core.points
-    ]
+    cross = _cross_covariance(core.kernel, x, core.points, core.scales, core.signal)
     mean = _dot(cross, core.alpha)
-    whitened = _forward(core.lower, cross)
+    whitened = solve_lower(core.lower, cross)
     return mean, max(core.signal - _dot(whitened, whitened), 0.0)
 
 
@@ -367,22 +415,16 @@ def _predict_joint(
         [REF-RASMUSSEN-WILLIAMS-2006, Eqs. (2.23) and (2.24)].
 
     """
-    cross = [
-        [
-            kernel_value(core.kernel, x, train, core.scales, core.signal)
-            for train in core.points
-        ]
-        for x in xs
-    ]
+    kernel, scales, signal = core.kernel, core.scales, core.signal
+    cross = [_cross_covariance(kernel, x, core.points, scales, signal) for x in xs]
     mean = [_dot(row, core.alpha) for row in cross]
-    whitened = [_forward(core.lower, row) for row in cross]
+    whitened = solve_lower_many(core.lower, cross)
     size = len(xs)
     covariance = [[0.0] * size for _ in range(size)]
     for i in range(size):
+        prior = _cross_covariance(kernel, xs[i], xs[: i + 1], scales, signal)
         for j in range(i + 1):
-            value = kernel_value(
-                core.kernel, xs[i], xs[j], core.scales, core.signal
-            ) - _dot(whitened[i], whitened[j])
+            value = prior[j] - _dot(whitened[i], whitened[j])
             covariance[i][j] = value
             covariance[j][i] = value
         if include_noise:
@@ -398,8 +440,13 @@ def _predict_joint(
     relation="background",
     note="Conditional Gaussian likelihood at fixed hyperparameters.",
 )
-def _gp_log_likelihood(core: _Conditioned) -> float:
+def _gp_log_likelihood(count: int, half_log_det: float, quad: float) -> float:
     """Return ``log N(y | 0, K)`` of a conditioned GP.
+
+    Args:
+        count: Number of targets.
+        half_log_det: ``log det(L)`` of the factor of ``K``.
+        quad: ``y' K^-1 y``.
 
     Equation:
         [EQ-SUR-GPB-001].
@@ -408,8 +455,7 @@ def _gp_log_likelihood(core: _Conditioned) -> float:
         [REF-RASMUSSEN-WILLIAMS-2006, Eq. 2.30].
 
     """
-    count = len(core.points)
-    return -0.5 * core.quad - core.half_log_det - 0.5 * count * _LOG_TWO_PI
+    return -0.5 * quad - half_log_det - 0.5 * count * _LOG_TWO_PI
 
 
 @_source("REF-RASMUSSEN-WILLIAMS-2006", where="Chapter 3", relation="background")
@@ -571,8 +617,10 @@ class GPHyperPrior:
         if len(theta) != len(mean):
             raise ValueError(f"theta must have length {len(mean)}")
         return math.fsum(
-            -0.5 * ((t - m) / s) ** 2 - math.log(s) - 0.5 * _LOG_TWO_PI
-            for t, m, s in zip(theta, mean, sd, strict=True)
+            [
+                -0.5 * ((t - m) / s) ** 2 - math.log(s) - 0.5 * _LOG_TWO_PI
+                for t, m, s in zip(theta, mean, sd, strict=True)
+            ]
         )
 
     @_equation("EQ-SUR-GPB-001")
@@ -735,13 +783,17 @@ class _LogPosterior:
         scales = tuple(math.exp(v) for v in theta[1 : 1 + self.dimension])
         noise = self.nugget + math.exp(theta[-1])
         try:
-            core = _condition(
+            _, whitened, logarithm = _whitened_targets(
                 self.kernel, self.points, self.targets, signal, scales, noise
             )
         except ValueError:
             self.failures += 1
             return -math.inf
-        return _gp_log_likelihood(core) + self.prior.log_density(theta)
+        quad = _dot(whitened, whitened)
+        if not math.isfinite(quad):  # The targets are far outside of the model.
+            return -math.inf
+        likelihood = _gp_log_likelihood(len(self.points), logarithm, quad)
+        return likelihood + self.prior.log_density(theta)
 
 
 @dataclass(frozen=True, slots=True)
@@ -2047,14 +2099,12 @@ def _kernel_matrix(
         evaluated.
 
     """
-    count = len(points)
-    matrix = [[0.0] * count for _ in range(count)]
-    for i in range(count):
-        for j in range(i + 1):
-            value = kernel_value(kernel, points[i], points[j], scales, signal)
-            matrix[i][j] = value
-            matrix[j][i] = value
-        matrix[i][i] += nugget
+    matrix = [
+        list(_cross_covariance(kernel, point, points, scales, signal))
+        for point in points
+    ]
+    for i, row in enumerate(matrix):
+        row[i] += nugget
     return matrix
 
 
@@ -2197,12 +2247,9 @@ class LaplaceGPClassifier:
         point = as_vector(x, name="x")
         if len(point) != len(self.points[0]):
             raise ValueError("x must have the training input dimension")
-        cross = [
-            kernel_value(
-                self.kernel, point, train, self.length_scales, self.signal_variance
-            )
-            for train in self.points
-        ]
+        cross = _cross_covariance(
+            self.kernel, point, self.points, self.length_scales, self.signal_variance
+        )
         gradient = [
             label - _sigmoid(f)
             for label, f in zip(self.labels, self.latent_mode, strict=True)

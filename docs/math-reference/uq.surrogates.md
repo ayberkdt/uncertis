@@ -144,7 +144,7 @@ the weights `w` by Adam [EQ-OPT-ADAM-002] on mini-batches.
 - Used by:
   - [EQ-SUR-GP-002](uq.surrogates.md#eq-sur-gp-002--matern-52-ard-kernel) Matern-5/2 ARD kernel (register Domain)
   - [EQ-SUR-GP-008](uq.surrogates.md#eq-sur-gp-008--matern-32-ard-kernel) Matern-3/2 ARD kernel (register Domain)
-  - [EQ-VAL-KOHEM-002](uq.validation.md#eq-val-kohem-002--joint-likelihood-of-simulator-runs-and-field-data) Joint likelihood of simulator runs and field data (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process.kernel_value`)
+  - [EQ-VAL-KOHEM-002](uq.validation.md#eq-val-kohem-002--joint-likelihood-of-simulator-runs-and-field-data) Joint likelihood of simulator runs and field data (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process._cross_covariance`)
 - Registry: [EQ-SUR-GP-001](../equation-registry.md#eq-sur-gp-001--squared-exponential-ard-kernel)
 
 ### EQ-SUR-GP-002 — Matern-5/2 ARD kernel
@@ -160,7 +160,7 @@ the weights `w` by Adam [EQ-OPT-ADAM-002] on mini-batches.
 - Builds on:
   - [EQ-SUR-GP-001](uq.surrogates.md#eq-sur-gp-001--squared-exponential-ard-kernel) Squared-exponential ARD kernel (register Domain)
 - Used by:
-  - [EQ-VAL-KOHEM-002](uq.validation.md#eq-val-kohem-002--joint-likelihood-of-simulator-runs-and-field-data) Joint likelihood of simulator runs and field data (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process.kernel_value`)
+  - [EQ-VAL-KOHEM-002](uq.validation.md#eq-val-kohem-002--joint-likelihood-of-simulator-runs-and-field-data) Joint likelihood of simulator runs and field data (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process._cross_covariance`)
 - Registry: [EQ-SUR-GP-002](../equation-registry.md#eq-sur-gp-002--matern-52-ard-kernel)
 
 ### EQ-SUR-GP-003 — GP predictive mean and variance
@@ -288,7 +288,7 @@ number is `||K||_1 ||K^-1||_1`.
 - Builds on:
   - [EQ-SUR-GP-001](uq.surrogates.md#eq-sur-gp-001--squared-exponential-ard-kernel) Squared-exponential ARD kernel (register Domain)
 - Used by:
-  - [EQ-VAL-KOHEM-002](uq.validation.md#eq-val-kohem-002--joint-likelihood-of-simulator-runs-and-field-data) Joint likelihood of simulator runs and field data (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process.kernel_value`)
+  - [EQ-VAL-KOHEM-002](uq.validation.md#eq-val-kohem-002--joint-likelihood-of-simulator-runs-and-field-data) Joint likelihood of simulator runs and field data (code `uq.validation.koh_emulator.KOHEmulatorCalibration._delta` via `uq.surrogates.gaussian_process._cross_covariance`)
 - Registry: [EQ-SUR-GP-008](../equation-registry.md#eq-sur-gp-008--matern-32-ard-kernel)
 
 ## `uncertis.uq.surrogates.gp_advanced`

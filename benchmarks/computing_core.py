@@ -1262,6 +1262,67 @@ def _recorded_fit() -> Callable[[], Any]:
     return lambda: least_squares(repeated, (1.0, 1.0, 1.0, 1.0)).x
 
 
+@case("models/calibration")
+def _calibration() -> Callable[[], Any]:
+    """Prepare a posterior density with an emulator, for four parameter vectors."""
+    from uncertis.uq.surrogates.gaussian_process import fit_gaussian_process
+    from uncertis.uq.validation.koh_emulator import KOHEmulatorCalibration
+
+    runs, places = matrix(40, 3, 21), matrix(15, 2, 22)
+    outputs = [math.sin(a) + 0.4 * b * t for a, b, t in runs]
+    emulator = fit_gaussian_process(
+        runs, outputs, optimize=False, initial_log_parameters=(0.0, 0.3, 0.2, 0.1)
+    )
+    problem = KOHEmulatorCalibration(
+        [r[:2] for r in runs],
+        [r[2:] for r in runs],
+        outputs,
+        places,
+        [math.sin(a) + 0.2 * b + 0.05 for a, b in places],
+        theta_bounds=((-3.0, 3.0),),
+        noise_sd=0.05,
+        emulator=emulator,
+    )
+    asked = [(0.2 * k, -1.0, 0.1 * k, 0.3) for k in range(4)]
+    return lambda: [problem.log_posterior(phi) for phi in asked]
+
+
+@case("models/stochastic_kriging")
+def _kriging() -> Callable[[], Any]:
+    """Prepare a metamodel of a random simulation, and its predictions."""
+    from uncertis.uq.surrogates.stochastic_kriging import fit_stochastic_kriging
+
+    points, noise, places = matrix(30, 2, 23), matrix(30, 5, 24), matrix(40, 2, 25)
+    replicates = [
+        [math.sin(a) + 0.5 * b + 0.1 * e for e in row]
+        for (a, b), row in zip(points, noise, strict=True)
+    ]
+
+    def run() -> Any:
+        model = fit_stochastic_kriging(
+            points, replicates, signal_variance=1.0, length_scales=(1.2, 0.9)
+        )
+        return [model.predict_with_variance(p) for p in places]
+
+    return run
+
+
+@case("models/sampled_process")
+def _sampled_process() -> Callable[[], Any]:
+    """Prepare the posterior of the parameters of a Gaussian process."""
+    from uncertis.uq.surrogates.gp_bayes import fit_bayesian_gp
+
+    points = matrix(20, 2, 26)
+    values = [math.sin(a) + 0.5 * b * b for a, b in points]
+    places = matrix(5, 2, 27)
+
+    def run() -> Any:
+        model = fit_bayesian_gp(points, values, draws=4, warmup=4, seed=1)
+        return [model.predict(p) for p in places]
+
+    return run
+
+
 # -- Measurement -------------------------------------------------------------------
 
 
@@ -1354,7 +1415,11 @@ def main(arguments: list[str] | None = None) -> int:
     for name in sorted(CASES):
         if not any(part in name for part in options.only):
             continue
-        found = measure(CASES[name], options.repeats, options.budget)
+        try:
+            found = measure(CASES[name], options.repeats, options.budget)
+        except ImportError as error:  # An older library does not have everything.
+            print(f"{name:34s} left out: {error}", file=sys.stderr)
+            continue
         report["cases"][name] = {
             "best": found.best,
             "median": found.median,
