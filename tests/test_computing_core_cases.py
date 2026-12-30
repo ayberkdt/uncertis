@@ -1,4 +1,4 @@
-"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0727).
+"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0729).
 
 Times depend on the machine, so ``benchmarks/computing_core.py`` measures them, and no
 test does. What can be tested is that a result does not depend on the kernels, and

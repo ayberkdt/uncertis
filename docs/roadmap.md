@@ -476,9 +476,11 @@ covariance has to pass.
   every bit of the Python function or step aside, sums that do not depend on the order of the
   data, long runs with a journal, a check of the arithmetic on which proofs rest, copies of what
   the functions of a user return, solves with many right-hand sides, both tails of the
-  normal law, modules that are loaded when they are needed, functions of the user in compiled
-  code, and kernels on other systems and without the global lock of Python (ADR-0699 to
-  ADR-0717); report in [research/computing-core](research/computing-core/verification.md).
+  normal law, modules that are loaded when they are needed, functions and models of the user in
+  compiled code, kernels on other systems and without the global lock of Python, studies that
+  do not fit into memory, resampling, and special functions that were compared with proved
+  enclosures at 100,000 points each (ADR-0699 to ADR-0729); report in
+  [research/computing-core](research/computing-core/verification.md).
 - [ ] An independent review of the new areas, and promotion of the names that proved
   useful from experimental to provisional.
 - [ ] Contracts for the new public functions in the YKN registry.

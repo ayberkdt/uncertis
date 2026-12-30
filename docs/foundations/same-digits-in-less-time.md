@@ -8,7 +8,7 @@ A faster program is often a slightly different program: it adds in another order
 - build the compiled kernels, and
 - check that the digits stay the same, on your machine and for your data.
 
-The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0721](../adr/ADR-0721-recorded-models.md), the measurements in
+The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0729](../adr/ADR-0729-covariances-of-a-point-with-all-others.md), the measurements in
 [research/computing-core](../research/computing-core/README.md).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/times-as-fast-dark.png"><img alt="For eleven kinds of work two marks on a logarithmic scale show how many times as fast it is than before, in Python alone and with compiled kernels" src="../images/guides/times-as-fast.png"></picture>
@@ -73,7 +73,7 @@ True
 2
 ```
 
-`loss` can be used where `pressure_loss` was used. In a sampler the option `gradient="recorded"` does the same for a log density. `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their right-hand side is recorded.
+`loss` can be used where `pressure_loss` was used. In a sampler the option `gradient="recorded"` does the same for a log density. `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their right-hand side is recorded. `least_squares` and the other methods that form differences ask a recorded function for all of them at once. The points differ from each other in one coordinate, so a function such as `exp` is called again only where its argument has changed ([ADR-0727](../adr/ADR-0727-fits-in-compiled-code.md)).
 
 A record cannot know whether a function reads a clock, a random number or a list that changes. So the function is called with plain numbers as well before a record is kept, and again after 1, 2, 4, 8, ... uses. If the first call returns something else, there is no record. If a later one does, `RecordingError` says so.
 
@@ -181,14 +181,18 @@ UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayb
 
 | Work | Gain |
 |---|---:|
-| Linear system with 30 unknowns | 105 |
-| Eigenvalues of a 30 by 30 matrix | 60 |
+| Linear system with 30 unknowns | 92 |
+| Eigenvalues of a 30 by 30 matrix | 74 |
+| Fourier transform of 1,000 numbers | 56 |
 | Product of two 30 by 30 matrices | 45 |
-| Fourier transform of 1,000 numbers | 37 |
-| Factor of a sparse matrix with 1,600 unknowns | 14 |
-| Fit of a Gaussian process to 30 points | 13 |
-| Kalman filter with 6 states | 4.4 |
-| Recorded program with 178 operations | 2.6 |
+| Quantiles of a gamma law | 31 |
+| Bootstrap interval for a variance | 21 |
+| Fit of a Gaussian process to 30 points | 17 |
+| Factor of a sparse matrix with 1,600 unknowns | 12 |
+| 4,000 runs of a recorded model with six inputs | 11 |
+| Fit of a curve with recorded residuals | 8 |
+| Kalman filter with 6 states | 4.3 |
+| Recorded program with 178 operations | 3.0 |
 
 Work that is spread over many small Python functions gains little, unless these functions are recorded (section 1).
 

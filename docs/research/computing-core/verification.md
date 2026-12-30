@@ -1,6 +1,6 @@
 # Computing core: verification
 
-What was measured, against the targets of sections 4, 6, 7 and 8 of the [measurements](README.md). The targets were fixed before the code
+What was measured, against the targets of sections 4 and 6 to 9 of the [measurements](README.md). The targets were fixed before the code
 and have not been changed. The sections up to the third part have the state after that part. In them times are the smallest of 45 rounds
 on one machine with two cores (Xeon, 2.8 GHz, AVX2), CPython 3.13 and GCC 13.3, and "before" is the library at `40f68f91`. The files
 `computing_core_*.json` in `benchmarks/results/` have the times and digests for Python 3.11, 3.12 and 3.13.
@@ -14,9 +14,11 @@ python tools/kernel_checks.py sums --millions 100 --digits 6
 python tools/kernel_checks.py memory
 python tools/kernel_checks.py unwritten
 python tools/kernel_checks.py compilers
+python tools/kernel_checks.py functions
 python tools/kernel_checks.py planted
 python tools/kernel_checks.py powers --millions 300
 python tools/kernel_checks.py races   # with a Python built for it, see native/README.md
+python tools/special_function_errors.py --points 100000   # needs python-flint
 UNCERTIS_KERNELS=check python -m unittest discover -s tests
 ```
 
@@ -243,6 +245,189 @@ and the tests on ARM and Windows were repeated. What the checks of this part fou
 - **Tests.** Five knew the last digits of one library only. Three needed NumPy and one the compiled module without saying so, and one relied
   on older files in `__pycache__`. A guide printed an error that rounding changes by half.
 
+## Fifth part: studies, laws, resampling, fits, and whether the laws are right
+
+"Before" is the library after the fourth part (`df1109ec`). It was measured again on the same evening as the present one, in turns with it.
+Times are the smallest of 63 rounds in nine processes, or of 28 rounds in four on Python 3.11 and 3.12. They are in
+`computing_core_fifth_before_again_*.json`, `computing_core_fifth_after_*.json` and `computing_core_fifth_after_kernels_*.json` in
+`benchmarks/results/`.
+
+| Target for every change | Measured | |
+|---|---|---|
+| The same digest for every benchmark case | 156 cases on Python 3.11, 3.12 and 3.13, without and with kernels. 151 are the same as before. The other 5 contain quantiles and probabilities of beta, Student, Fisher and binomial laws, whose errors were corrected ([ADR-0724](../../adr/ADR-0724-errors-of-the-special-functions.md)); they change by at most `4e-15` of their value | met |
+| No other case more than 5 % slower | With kernels the largest ratio of times is 1.044. Without them ten cases look 5 to 7 % slower; measured again in turns none is slower by more than 4.1 % | met |
+| Random input, old code against new code | 1.26 million calls of 42 kinds, on Python 3.13 without and with kernels and on 3.11 with them. The results and errors are the same, except for 13 fits whose residuals are near `1e307`: they end with `converged=False` now, and one of them was reported as converged before | met |
+
+One solve with a triangle of 30 rows had become 12 % slower although its code was the same: the loop had moved in the memory. The build
+now gives functions and loops fixed places.
+
+### J. Laws in compiled code
+
+In milliseconds, with kernels.
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| 50 quantiles of a gamma law | 30 | 4.48 | 0.14 | 33 | met | 1.04 |
+| the same with the shape 64 | 30 | 7.60 | 0.14 | 55 | met | 0.98 |
+| 50 quantiles of a beta law | 20 | 7.91 | 0.20 | 39 | met | 0.97 |
+| of a Student law | 20 | 7.40 | 0.18 | 40 | met | 1.6 |
+| of a Fisher law | 20 | 8.88 | 0.22 | 41 | met | 1.01 |
+| of a normal law with one end | 5 | 0.99 | 0.057 | 17.3 | met | 0.96 |
+| of a Poisson law | 5 | 1.53 | 0.19 | 8.0 | met | 1.08 |
+| Both tails of four laws at 80 points, 40 binomial tails | 10 | 18.1 | 0.46 | 39 | met | 0.99 |
+| 5,000 normal and 5,000 gamma draws | 5 | 4.19 | 0.46 | 9.1 | met | 0.98 |
+
+### K. Many points at once
+
+In milliseconds, with kernels.
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| 4,000 points of the beam | 6 | 40.7 | 3.87 | 10.5 | met | 1.5 |
+| the same with a record | 15 | 40.6 | 2.48 | 16.3 | met | 1.5 |
+| with correlated inputs | 6 | 55.2 | 4.86 | 11.3 | met | 1.3 |
+| 100 points with laws whose quantiles need an iteration | 20 | 54.2 | 1.05 | 52 | met | 1.2 |
+| a Latin hypercube | 6 | 45.3 | 4.05 | 11.2 | met | 1.5 |
+| a Sobol sequence | 6 | 46.9 | 3.84 | 12.2 | met | 1.5 |
+| Sobol' indices, 4,096 runs with a record | 10 | 36.5 | 2.18 | 16.7 | met | 1.4 |
+| Importance sampling, 2,000 runs with a record | 8 | 23.5 | 2.31 | 10.2 | met | 1.4 |
+| Subset simulation with a record | 6 | 10.4 | 1.44 | 7.2 | met | 1.2 |
+| Search for a design point with a record | 3 | 1.28 | 0.40 | 3.2 | met | 1.06 |
+| Four designs with 1,024 points in six dimensions | 4 | 8.13 | 0.82 | 9.9 | met | 1.05 |
+
+| | Target | Before | Now | |
+|---|---|---:|---:|---|
+| A million points of the beam with a record, all of them kept | 1.2 s, 800 MB | 12.4 s, 1,452 MB | 1.0 to 1.2 s, 770 MB | met |
+| Sobol' indices of a model that waits 5 ms, eight threads against one | 6 times faster | 1.0 | 7.7 | met |
+| Results, counts and errors of every method | those of one point after the other | | 211 pairs of a method and a model, with kernels, without them and compared: the same | met |
+
+### L. Studies that do not fit into memory
+
+| Target | Limit | Measured | |
+|---|---|---|---|
+| Mean, variance, probabilities and quantile bounds from 100 million points | 60 s on one thread, 100 MB | 23 s, 34 MB | met |
+| Two threads on two cores | 1.7 times faster | 13.6 s instead of 23.4: 1.7 times faster. When the code was written, on a quieter machine, 10.3 instead of 20.2 s | met |
+| Any division of the work into threads and processes, any order | the same bits | the same bits | met |
+
+### M. Resampling
+
+In milliseconds, with kernels.
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| Interval for a variance, 200 resamples of 500 numbers | 20 | 73.0 | 1.81 | 40 | met | 1.9 |
+| Interval for a mean, 500 resamples of 200 numbers | 2.5 | 7.04 | 1.53 | 4.6 | met | 0.97 |
+| Comparison of two means, 999 permutations | 6 | 15.5 | 2.14 | 7.2 | met | 0.98 |
+| Two tests of independence, 199 permutations of 100 points | 10 | 166 | 10.9 | 15.1 | met | 1.3 |
+| Two tests for equal laws, 499 permutations of 80 vectors | 8 | 42.3 | 4.45 | 9.5 | met | 1.2 |
+
+### N. Loops around functions that are not recorded
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| A fall with drag until the ground, functions in Python | 1.8 | 1.70 | 1.71 | 0.99 | **missed** | 1.04 |
+| Least squares with recorded residuals, four parameters | 3 | 0.85 | 0.25 | 3.4 | met | 1.03 |
+
+The fall was not made faster. A loop in compiled code that does nothing but make the numbers for its two Python functions and call them takes
+half of the time, and it would have to repeat what the integrator does with results that are no lists of floats. With `recorded` the same fall
+takes 0.31 ms. [ADR-0727](../../adr/ADR-0727-fits-in-compiled-code.md) gives the numbers.
+
+A look at all earlier measurements showed one kernel that had become slower without being noticed: transforms with odd factors, 109
+instead of 45 microseconds for 1,000 numbers, since the loop had been adapted to Python 3.14. They take 24 microseconds now
+([ADR-0706](../../adr/ADR-0706-fourier-transforms-in-compiled-code.md)).
+
+### O. Are the laws right?
+
+| Target | Measured | |
+|---|---|---|
+| At least 100,000 points for each function, over the whole range of its arguments | 54 functions, 100,000 points each, twice with other points: 10.6 million comparisons with a ball that is proved to hold the exact value | met |
+| The largest error is written down for every function and region, with its reason | [special-functions.md](special-functions.md), and the points with the largest errors in `benchmarks/results/special_function_errors.json`, which a test evaluates again | met |
+| Errors above what the documentation of a function promises are corrected, or the promise is | the list below | met |
+
+What was wrong and is corrected:
+
+- **Incomplete beta and gamma functions** (Student, F, beta, gamma, binomial and Poisson laws): errors of up to 17,000 and 434 units of `2^-53`, now
+  67 and 95. A far tail of the first one was `6.8e-181` instead of `3.3e-180`
+  ([ADR-0724](../../adr/ADR-0724-errors-of-the-special-functions.md)).
+- **Moments and entropies.** Of 1,000 random parameters the standard deviation of a Weibull law was wrong or missing at 235, the entropy of a
+  gamma law at 228 and that of a Student law at 136 ([ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md)).
+- **Noncentral laws.** Noncentral chi-square probabilities were up to 3.3 % too large for noncentralities above 60, and small tails of
+  noncentral F laws were returned as zero ([ADR-0726](../../adr/ADR-0726-quadratic-forms-from-one-integral.md)).
+- **Differences of nearly equal numbers** in divergences, distances and corrections for small samples: up to 0.8 % for a Rényi divergence next to
+  the order one, and 7.4 instead of 1 for a correction with `1e15` degrees of freedom (ADR-0726).
+
+Four small functions take longer because of that: the Rényi divergence of two normal laws 13 instead of 7 microseconds, an alpha divergence 7
+instead of 4, the information of a beta law 7 instead of 3, and the correction of Hedges for many degrees of freedom 1.3 instead of 0.5.
+
+### P. Covariances of other models
+
+In milliseconds, with kernels.
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| Posterior density of a calibration with an emulator, four parameter vectors | 4 | 3.02 | 0.53 | 5.7 | met | 1.1 |
+| Stochastic kriging, 30 points and 40 predictions | 4 | 1.87 | 0.38 | 4.9 | met | 1.1 |
+| Eight steps of a sampler for a process on 20 points | 8 | 25.1 | 4.72 | 5.3 | **missed** | 1.01 |
+
+These models use the functions that the Gaussian process has ([ADR-0729](../../adr/ADR-0729-covariances-of-a-point-with-all-others.md)).
+The target of the last case came from a measurement beside other programs, 84 ms. One density of the sampler takes 25 microseconds
+now, and 14 of them are the covariances and the factor of the matrix.
+
+### All examples
+
+| | Before | At most | Now | |
+|---|---:|---:|---:|---|
+| Under the profiler, without drawing | 317 s | 285 s | 264 s | met |
+
+16 of the 58 examples take less than 80 % of their time before, the largest differences being an analysis of risks (0.42), of the sensitivity of a
+flood model (0.43) and of input data (0.53). None is slower: one that seemed to take longer was run three more times in turns with the code
+before.
+
+### Checks of this part
+
+| Check | Extent | Result |
+|---|---|---|
+| Random calls with the library before this part and with the present one (`tools/same_results.py`) | 1.26 million calls of 42 kinds, one in three with a spoiled argument | the same results and errors, except for the 13 fits above |
+| Random and spoiled arguments for every kernel | 720,000 calls of 89 functions on Python 3.13, 3.11 and 3.14 without the global lock, and 10,800 with numbers and arrays of NumPy | no difference |
+| Every benchmark case in four threads at once | Python 3.13, and 3.14 without the lock | the results of one thread |
+| Every sum of three numbers with 5 digits, and random sums; squares and cubes without `pow` | 43,243,551 and 30 million; 300 million of each | no wrong one |
+| GCC 13.3 and Clang 18.1, `-O0` to `-O3`, for any x86-64 processor, for this one, and with one version of every loop | 24 modules | the same digests |
+| Addresses and undefined behaviour (GCC) | the tests of the kernels, with one version of every loop and for this processor | no report, after a correction |
+| Memory that is read before it is written (Valgrind) | 5,400 ordinary and spoiled calls | no report; a planted error is reported |
+| Races (GCC, with a Python 3.14.6 that was built for it) | the tests that start threads | no report about the module; a planted race is reported |
+| A C library whose functions have other last digits (`tools/kernel_checks.py functions`) | twelve modules in which one function returns the next number, and one in which 19 functions do | no difference, after two corrections |
+| Python 3.11, 3.12, 3.14 and 3.15.3, and 3.14 and 3.15.3 without the lock | the tests of the kernels; on 3.11 and 3.12 every request for memory fails once | passed |
+| Other processors, in an emulator (QEMU 8.2) with Python 3.13 | the tests of the kernels and the benchmark cases on ARM and on s390x | no difference; the cases that start a second Python cannot run there |
+| Windows, Python 3.13 in Wine | the same tests with a module that uses the functions of Python, and with one that has those of MinGW | passed, the second after a correction |
+| Whole test suite, every result of a kernel compared with its function | 1,055 test files on Python 3.13 | no difference between the two; one test of a law failed, see below |
+| Whole test suite without the module | 1,055 test files on Python 3.11 and on 3.15.3 | passed, after the correction of five tests and of two errors below |
+| The last state of this part | the whole test suite, 1,056 test files, on Python 3.13 with kernels; without them, on 3.11 and 3.14, the 277 that use what had changed since the runs above | passed |
+| Errors planted into the C files | 151, and six that only show without the lock | all found |
+| Errors planted into the Python code | all 1,725 that the repository has | all found, ten of them only with the module; four after their tests had been extended |
+
+What the checks of this part found is corrected:
+
+- **Counts without the global lock.** Threads that ran one model on Python 3.13t or later reported fewer runs than there were, and could pass a
+  limit of runs: `count += 1` is three steps there ([ADR-0717](../../adr/ADR-0717-other-systems-and-no-global-lock.md)).
+- **Functions of another library.** A module that MinGW builds for Windows has an `exp` of its own, so the kernels that call it are left out.
+  Studies in constant memory did not ask for that. The table of the functions that each kernel calls also missed three entries. Both can be
+  checked on Linux now (ADR-0717).
+- **Moments of whole powers.** `Weibull(1, 2).variance` was `3.9999999999999973` after the change of this part. For whole powers the moments are
+  quotients of whole numbers now ([ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md)).
+- **Fits beyond the range.** `least_squares` returned its start as converged if the norm of a column of the Jacobian was no finite float
+  ([ADR-0727](../../adr/ADR-0727-fits-in-compiled-code.md)).
+- **Attributes that are no methods.** A function of the user with an attribute `many` or `outcomes` that cannot be called was asked for many
+  points at once ([ADR-0719](../../adr/ADR-0719-runs-at-many-points.md)).
+- **Undefined behaviour.** The loops for many points divided by zero at points whose results nobody uses
+  ([ADR-0721](../../adr/ADR-0721-recorded-models.md)). No result changed.
+- **Speed that was lost without notice.** Fourier transforms with odd factors, as described above. A fit with recorded residuals was 5 to 7 %
+  slower without kernels and is 3 % faster now. A dense solve was 12 % slower because its loop had moved in memory.
+- **New functions of Python 3.15.** Its module `math` has five functions that recorded and differentiated functions did not know
+  ([ADR-0728](../../adr/ADR-0728-python-3-15.md)).
+- **Tests and checks.** Five tests of the differences of records needed the module without saying so. Four planted errors were not found any more,
+  because other code answers the cases of their tests today: in the integral for the moments of a user's law, in the general formula for those of
+  a Weibull law, and in the tail of two correlated normal variables. The program for Valgrind asked for `2**60` random numbers.
+
 ## Do the kernels return the bits of Python?
 
 | Check | Extent | Result |
@@ -336,5 +521,8 @@ tried at the end: the module was refused, but Clang had changed the arithmetic o
 
 - A function of the user has to be handed over with `recorded`. Derivatives of functions that are not recorded gain nothing. A record takes
   numbers one by one: functions that calculate with arrays of NumPy cannot be recorded.
-- The solver for stiff equations and the fits still call the function of the user from Python, also if it is recorded.
+- The solver for stiff equations still calls the function of the user from Python, also if it is recorded, and so does every loop around a
+  function that is not recorded.
+- The laws of test statistics (Kolmogorov, Cramér and von Mises, Anderson and Darling) and the noncentral Student law were compared with
+  references of 30 to 150 digits at some hundred points, but not with ball arithmetic at 100,000.
 - The wheels with kernels are not published. Everybody else who wants the kernels needs a compiler.

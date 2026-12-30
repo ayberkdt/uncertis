@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, fifth part, ADR-0718 to ADR-0727)
+### Changed (computing core, fifth part, ADR-0718 to ADR-0729)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
   fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
@@ -69,7 +69,7 @@ the mathematics re-derived.
   fast, and `mean` of 200 numbers takes 0.6 microseconds instead of 1.7 (ADR-0723).
 - The incomplete gamma and beta functions, the digamma function and its derivatives have smaller errors, and last digits of
   probabilities, quantiles, p-values and intervals of gamma, beta, Student, Fisher, binomial and Poisson laws change.
-  `tools/special_function_errors.py` compares 29 functions and laws with ball arithmetic at 100,000 points each; the largest errors
+  `tools/special_function_errors.py` compares 54 functions with ball arithmetic at 100,000 points each; the largest errors
   and their reasons are in `docs/research/computing-core/special-functions.md` (ADR-0724).
 - `gaussian_ball_probability` turns to a contour integral where Ruben's series would need more terms than allowed, instead of a result with
   `converged=False`. `BallProbability.method` is `"contour-integral"` where it was `"isotropic-poisson"` (ADR-0726).
@@ -80,7 +80,6 @@ the mathematics re-derived.
 - `least_squares` with recorded residuals is two to three times as fast, with the same bits. `central_jacobian` asks a function that takes many
   points for all of them at once. `RecordedFunction.outcomes` returns values and errors at many points, and a recorded function calls `exp` and
   the like again only where the argument has changed (ADR-0727).
-
 - With the kernels, the calibration with an emulator, stochastic kriging, processes with sampled parameters, emulators of fields and Bayesian
   quadrature are about five times as fast, with the same bits (ADR-0729).
 

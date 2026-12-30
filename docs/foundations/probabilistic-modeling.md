@@ -335,7 +335,10 @@ source still accounts for every run of the shared simulator.
   other, but the chains of one level of subset simulation and the rays of
   directional simulation run side by side. `model.evaluate_all(points)`
   does the same for a method of your own, and `model.scalar_function(name)`
-  returns a function with a method `many(points)`.
+  returns a function with a method `many(points)`. A model has one counter
+  of its runs. Analyses that use the same model at the same time, each in a
+  thread of its own, have the right results, but each reports the runs of
+  all; give each of them its own model.
 - **Accuracy.** `propagate(..., replicates=r)` gives Student-t intervals over
   `r` independent randomizations [EQ-PROP-RQMC-CI-001], the honest error bar
   for LHS and QMC; `quantile_interval` is the distribution-free
