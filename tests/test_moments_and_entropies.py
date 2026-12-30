@@ -8,6 +8,7 @@ quadrature stand beside them.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import random
 import unittest
@@ -218,15 +219,26 @@ class PowersOfAnExponential(unittest.TestCase):
     """Weibull and extreme-value laws."""
 
     def test_factorials(self) -> None:
-        """For whole exponents all gamma functions are factorials."""
+        """For whole exponents all gamma functions are factorials.
+
+        The library uses that up to 32. The formula for all other exponents has to give
+        the same numbers, up to its rounding errors.
+        """
         for h in (1.0, 2.0, 3.0, 7.0, 32.0, 40.0):
             raw = [Fraction(math.factorial(int(h) * k)) for k in range(1, 5)]
             skewness, kurtosis = shapes(raw)
             square = float((raw[1] / raw[0] ** 2 - 1) / int(h) ** 2)
-            limit = 2 * UNIT if h <= 32.0 else 2000 * UNIT
-            self.assertLess(abs(moments.power_skewness(h) / skewness - 1), limit)
-            self.assertLess(abs(moments.power_kurtosis(h) / kurtosis - 1), limit)
-            self.assertLess(abs(moments.power_variance(h) / square - 1), limit)
+            general = mock.patch.object(moments, "_whole_moments", lambda h: None)
+            for way in (contextlib.nullcontext(), general):
+                exact = way is not general and h <= 32.0
+                limit = 2 * UNIT if exact else 16 * UNIT
+                with self.subTest(h=h, exact=exact), way:
+                    for found, expected in (
+                        (moments.power_skewness(h), skewness),
+                        (moments.power_kurtosis(h), kurtosis),
+                        (moments.power_variance(h), square),
+                    ):
+                        self.assertLess(abs(found / expected - 1), limit)
 
     def test_an_exponential_law_in_other_names(self) -> None:
         """The moments of a Weibull law with the shape one are those exactly."""
