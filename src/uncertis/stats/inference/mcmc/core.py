@@ -49,6 +49,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core._dense import sorted_floats
 from uncertis.core._dense import symmetric_part as _average_transpose
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -83,7 +84,7 @@ from uncertis.numerics.optimize import (
     estimate_hessian,
     minimize_bfgs,
 )
-from uncertis.stats.descriptive import median, quantile, ranks
+from uncertis.stats.descriptive import median, quantile, quantiles, ranks
 from uncertis.stats.distributions import Beta
 
 LogDensity = Callable[[Vector], float]
@@ -1357,8 +1358,12 @@ def _pooled_mean(values: Sequence[float]) -> float:
         [EQ-MC-MEAN-001]. The arithmetic mean.
 
     """
-    shift = _binary_exponent(max(abs(v) for v in values))
-    total = math.fsum(math.ldexp(v, -shift) for v in values)
+    shift = _binary_exponent(max(map(abs, values)))
+    if abs(shift) <= 1022:
+        factor = 2.0**-shift  # the same numbers as with ldexp
+        total = math.fsum([v * factor for v in values])
+    else:
+        total = math.fsum([math.ldexp(v, -shift) for v in values])
     return math.ldexp(total / len(values), shift)
 
 
@@ -1380,10 +1385,11 @@ def _pooled_variance(values: Sequence[float]) -> tuple[float, int]:
 
     """
     deviations, _, exponent = _standardized((values,))
-    variance = math.fsum(d**2 for d in deviations[0]) / (len(values) - 1)
+    variance = math.fsum([d**2 for d in deviations[0]]) / (len(values) - 1)
     return variance, exponent
 
 
+@_compiled("scale_reduction")
 @_equation("EQ-MCMC-RHAT-001")
 @_source("REF-GELMAN-RUBIN-1992", where=None, relation="background")
 def _potential_scale_reduction(chains: tuple[tuple[float, ...], ...]) -> float:
@@ -1450,51 +1456,55 @@ def split_rhat(chains: Sequence[Sequence[float]]) -> float:
     return _potential_scale_reduction(_split_chains(checked))
 
 
-@_equation("EQ-MCMC-RHAT-002")
-@_source("REF-VEHTARI-ETAL-2021", where="Section 4.1", relation="background")
-class _NormalScores(dict[float, float]):
-    """The normal scores of the average ranks among a number of draws.
+#: Every parameter of a run has the same number of draws, so few sizes are in use.
+@lru_cache(maxsize=4)
+@_source("REF-VEHTARI-ETAL-2021", where=None, relation="background")
+def _known_scores(size: int) -> Vector:
+    """Return the normal scores of the ranks ``1, 1.5, 2, ..., size``.
 
-    Those of whole ranks are formed at once, those of equal draws when they are used.
+    Equal draws have the mean of their ranks, which may lie between two whole numbers.
+
+    Args:
+        size: Number of draws.
+
+    References:
+        [REF-VEHTARI-ETAL-2021]. No new equation is introduced.
+
+    """
+    score = _STANDARD_NORMAL.inv_cdf
+    return tuple(
+        [score((0.5 * k - 0.375) / (size + 0.25)) for k in range(2, 2 * size + 1)]
+    )
+
+
+_MOST_KNOWN_SCORES = 100_000
+
+
+@_compiled("normal_scores")
+@_equation("EQ-MCMC-RHAT-002")
+@_source("REF-VEHTARI-ETAL-2021", where=None, relation="background")
+def _looked_up(
+    chains: tuple[tuple[float, ...], ...], scores: Vector, centre: float | None
+) -> tuple[tuple[float, ...], ...]:
+    """Return the scores of the ranks among the draws of all chains.
+
+    Args:
+        chains: Validated equal-length chains.
+        scores: What :func:`_known_scores` returns for the number of all draws.
+        centre: Take the ranks of the distances from this number.
 
     References:
         [EQ-MCMC-RHAT-002], [REF-VEHTARI-ETAL-2021].
 
     """
-
-    @_source("REF-UNCERTIS-API", where=None, relation="background")
-    def __init__(self, size: int) -> None:
-        """Form the scores of the ranks ``1 .. size``.
-
-        References:
-            [EQ-MCMC-RHAT-002].
-
-        """
-        self._size = size
-        score = _STANDARD_NORMAL.inv_cdf
-        super().__init__(
-            {
-                float(rank): score((float(rank) - 0.375) / (size + 0.25))
-                for rank in range(1, size + 1)
-            }
-        )
-
-    @_source("REF-UNCERTIS-API", where=None, relation="background")
-    def __missing__(self, rank: float) -> float:
-        """Return the score of a rank between two whole numbers, and keep it.
-
-        References:
-            [EQ-MCMC-RHAT-002].
-
-        """
-        score = _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (self._size + 0.25))
-        self[rank] = score
-        return score
-
-
-#: Every parameter of a run has the same number of draws, so few sizes are in use.
-_known_scores = lru_cache(maxsize=4)(_NormalScores)
-_MOST_KNOWN_SCORES = 100_000
+    pooled = [value for chain in chains for value in chain]
+    if centre is not None:
+        pooled = [abs(value - centre) for value in pooled]
+    found = [scores[int(2.0 * rank) - 2] for rank in ranks(pooled)]
+    length = len(chains[0])
+    return tuple(
+        tuple(found[k * length : (k + 1) * length]) for k in range(len(chains))
+    )
 
 
 @_equation("EQ-MCMC-RHAT-002")
@@ -1505,23 +1515,27 @@ _MOST_KNOWN_SCORES = 100_000
     relation="background",
 )
 def _rank_normalize(
-    chains: tuple[tuple[float, ...], ...],
+    chains: tuple[tuple[float, ...], ...], centre: float | None = None
 ) -> tuple[tuple[float, ...], ...]:
     """Replace pooled draws by normal scores of their average ranks.
+
+    Args:
+        chains: Validated equal-length chains.
+        centre: Take the ranks of the distances from this number.
 
     References:
         [EQ-MCMC-RHAT-002], [REF-VEHTARI-ETAL-2021].
 
     """
-    pooled = [value for chain in chains for value in chain]
-    size = len(pooled)
+    size = len(chains) * len(chains[0])
     if size <= _MOST_KNOWN_SCORES:
-        scores = list(map(_known_scores(size).__getitem__, ranks(pooled)))
-    else:
-        scores = [
-            _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (size + 0.25))
-            for rank in ranks(pooled)
-        ]
+        return _looked_up(chains, _known_scores(size), centre)
+    if centre is not None:
+        chains = tuple(tuple([abs(v - centre) for v in chain]) for chain in chains)
+    scores = [
+        _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (size + 0.25))
+        for rank in ranks([value for chain in chains for value in chain])
+    ]
     length = len(chains[0])
     return tuple(
         tuple(scores[k * length : (k + 1) * length]) for k in range(len(chains))
@@ -1566,8 +1580,7 @@ def rank_normalized_rhat(chains: Sequence[Sequence[float]]) -> float:
     checked = _split_chains(_validated_chains(chains, minimum=4))
     bulk = _potential_scale_reduction(_rank_normalize(checked))
     center = median([value for chain in checked for value in chain])
-    folded = tuple(tuple(abs(value - center) for value in chain) for chain in checked)
-    tail = _potential_scale_reduction(_rank_normalize(folded))
+    tail = _potential_scale_reduction(_rank_normalize(checked, center))
     if math.isnan(bulk) or math.isnan(tail):
         return math.nan
     return max(bulk, tail)
@@ -1686,6 +1699,7 @@ def _positive_sequence(
     return tuple(found)
 
 
+@_compiled("geyer_size")
 @_equation("EQ-MCMC-ESS-001")
 @_source(
     "REF-BURKNER-ETAL-POSTERIOR",
@@ -1706,7 +1720,9 @@ def _positive_sequence(
     review="locator_checked",
     relation="background",
 )
-def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
+def _geyer_size(
+    checked: tuple[tuple[float, ...], ...], least: float, limit: float | None
+) -> float:
     """Return the Geyer effective sample size of already validated chains.
 
     With within-chain autocovariances ``c_{t,m}`` (divisor ``n``), ``W`` the
@@ -1732,6 +1748,8 @@ def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
 
     Args:
         checked: Validated equal-length chains (at least two draws each).
+        least: Lower bound of ``tau``.
+        limit: Take the chains of the indicators ``I(x <= limit)``.
 
     Returns:
         Effective sample size; ``nan`` if every draw is identical.
@@ -1747,6 +1765,11 @@ def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
     """
     m = len(checked)
     n = len(checked[0])
+    if limit is not None:
+        checked = tuple(
+            tuple([1.0 if value <= limit else 0.0 for value in chain])
+            for chain in checked
+        )
     centered, offsets, _ = _standardized(checked)
     between = math.fsum(o**2 for o in offsets) / (m - 1) if m > 1 else 0.0
     rho_hat = list(_positive_sequence(centered, between))
@@ -1771,8 +1794,44 @@ def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
     # Safety bound of the reference code: tau >= 1 / log10(M n), so the ESS
     # is positive and at most M n log10(M n) even for strongly antithetic
     # chains (lag-one autocorrelation near -1, as static HMC can produce).
-    tau = max(tau, 1.0 / math.log10(m * n))
+    tau = max(tau, least)
     return m * n / tau
+
+
+@_equation("EQ-MCMC-ESS-001")
+@_source(
+    "REF-BURKNER-ETAL-POSTERIOR",
+    where="function ``.ess`` in R/convergence.R",
+    relation="background",
+)
+@_source(
+    "REF-GELMAN-ETAL-2013",
+    where="Section 11.5",
+    review="locator_checked",
+    relation="background",
+    note="Locator read in the archived open-access copy (sites.stat.columbia.edu).",
+)
+@_source("REF-GEYER-1992", where=None, relation="background")
+@_source(
+    "REF-VEHTARI-ETAL-2021",
+    where="Section 3.2 (author manuscript)",
+    review="locator_checked",
+    relation="background",
+)
+def _ess(
+    checked: tuple[tuple[float, ...], ...], limit: float | None = None
+) -> float:
+    """Return the effective sample size of validated chains; see :func:`_geyer_size`.
+
+    Args:
+        checked: Validated equal-length chains (at least two draws each).
+        limit: Take the chains of the indicators ``I(x <= limit)``.
+
+    References:
+        [EQ-MCMC-ESS-001], [REF-VEHTARI-ETAL-2021], [REF-BURKNER-ETAL-POSTERIOR].
+
+    """
+    return _geyer_size(checked, 1.0 / math.log10(len(checked) * len(checked[0])), limit)
 
 
 @_equation("EQ-MCMC-MCSE-001")
@@ -1875,8 +1934,7 @@ def bulk_effective_sample_size(chains: Sequence[Sequence[float]]) -> float:
 
     """
     checked = _split_chains(_validated_chains(chains, minimum=4))
-    pooled = [value for chain in checked for value in chain]
-    if min(pooled) == max(pooled):
+    if min(map(min, checked)) == max(map(max, checked)):
         return math.nan
     return _ess(_z_scale(checked))
 
@@ -1943,16 +2001,8 @@ def quantile_effective_sample_size(
     pooled = [value for chain in checked for value in chain]
     if level == 1.0:
         level = (len(pooled) - 0.5) / len(pooled)
-    threshold = _sample_quantile(pooled, level)
-    indicators = tuple(
-        tuple(1.0 if value <= threshold else 0.0 for value in chain)
-        for chain in checked
-    )
-    split = _split_chains(indicators)
-    flat = [value for chain in split for value in chain]
-    if min(flat) == max(flat):
-        return math.nan
-    return _ess(split)
+    # Equal indicators have no autocorrelations, and the size is not a number then.
+    return _ess(_split_chains(checked), _sample_quantile(pooled, level))
 
 
 @_equation("EQ-MCMC-ESS-002")
@@ -1989,8 +2039,10 @@ def tail_effective_sample_size(chains: Sequence[Sequence[float]]) -> float:
         [REF-VEHTARI-ETAL-2021], [REF-BURKNER-ETAL-POSTERIOR, ``ess_tail``].
 
     """
-    lower = quantile_effective_sample_size(chains, 0.05)
-    upper = quantile_effective_sample_size(chains, 0.95)
+    checked = _validated_chains(chains, minimum=4)
+    limits = quantiles([value for chain in checked for value in chain], (0.05, 0.95))
+    split = _split_chains(checked)
+    lower, upper = [_ess(split, limit) for limit in limits]
     if math.isnan(lower) or math.isnan(upper):
         return math.nan
     return min(lower, upper)
@@ -2033,14 +2085,15 @@ def mcse_quantile(chains: Sequence[Sequence[float]], probability: float) -> floa
         [REF-VEHTARI-ETAL-2021], [REF-BURKNER-ETAL-POSTERIOR, ``mcse_quantile``].
 
     """
-    ess = quantile_effective_sample_size(chains, probability)
+    checked = _validated_chains(chains, minimum=4)
+    ess = quantile_effective_sample_size(checked, probability)
     if math.isnan(ess):
         return math.nan
     level = float(probability)
     law = Beta(ess * level + 1.0, ess * (1.0 - level) + 1.0)
     lower_level = law.quantile(_ONE_SIGMA_LEVELS[0])
     upper_level = law.quantile(_ONE_SIGMA_LEVELS[1])
-    ordered = sorted(value for chain in chains for value in chain)
+    ordered = sorted_floats([value for chain in checked for value in chain])
     size = len(ordered)
     low_index = max(math.floor(lower_level * size), 1)
     high_index = min(math.ceil(upper_level * size), size)
@@ -2102,7 +2155,7 @@ def summarize_draws(
 
     """
     checked = _validated_chains(chains, minimum=4)
-    pooled = sorted(value for chain in checked for value in chain)
+    pooled = sorted_floats([value for chain in checked for value in chain])
     center = _pooled_mean(pooled)
     variance, exponent = _pooled_variance(pooled)
     deviation = _restore_scale(math.sqrt(variance), exponent)

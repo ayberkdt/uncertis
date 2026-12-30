@@ -42,7 +42,7 @@ LONG = frozenset(
         *("uniform_rows", "normal_rows", "paired_rows", "latin_rows", "digital_rows"),
         *("owen_rows", "halton_rows", "conditional_moves", "metropolis_moves"),
         *("resampled_rows", "shuffled_rows", "distance_table", "pair_sums"),
-        *("permuted_inners", "permuted_products"),
+        *("permuted_inners", "permuted_products", "geyer_size", "normal_scores"),
     }
 )
 

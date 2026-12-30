@@ -89,6 +89,7 @@ _WITH_SUMS: Final = frozenset(
     {
         "affine_cloud",
         "eliminated_solution",
+        "geyer_size",
         "permuted_products",
         "positive_sequence",
         "series",
@@ -108,11 +109,13 @@ _WITH_SQUARES: Final = frozenset(
     {
         "centred_products",
         "distance_table",
+        "geyer_size",
         "gp_covariances",
         "gp_likelihood",
         "gp_matrix",
         "pick_freeze",
         "rotated_columns",
+        "scale_reduction",
         "steps",
         "symmetric_eigen",
     }

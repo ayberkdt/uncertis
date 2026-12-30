@@ -46,7 +46,7 @@ EXPECTED = {
     "loops/chaos_predict": {"_basis_row", "normal_tail"},
     "loops/curve_fit": {"_reduced_system", "_trial_step"},
     "loops/dependence": {"_gaussian_gram", "_centred_products"},
-    "loops/effective_sample_size": {"_average_ranks", "_positive_sequence"},
+    "loops/effective_sample_size": {"_geyer_size", "_looked_up"},
     "loops/optimal_particles": {"_affine_cloud"},
     "loops/recorded_fit": {"_reduced_system", "_trial_step", "_central_rows", "record"},
     "many/inverse_30": {"_lu_solve_many_with_floor"},

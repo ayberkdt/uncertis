@@ -9,6 +9,7 @@ from typing import Any
 
 from uncertis.numerics.ode import _elimination, _radau
 from uncertis.numerics.optimize.least_squares import nonlinear_least_squares
+from uncertis.stats.inference.mcmc import core
 
 Rows = list[dict[int, Any]]
 
@@ -271,7 +272,41 @@ def rows_of_a_step(stream: random.Random) -> tuple[Any, ...]:
     return gaussian(stream, size), rows, weights, list(gaussian(stream, size))
 
 
+def chains(stream: random.Random) -> tuple[tuple[float, ...], ...]:
+    """Return chains of equal length; draws may repeat, as they do after rejections."""
+    size = stream.choice((2, 3, 7, 8, 9, 16, 41, 200))
+    keep, again = stream.choice((0.0, 0.8, -0.95)), stream.choice((0.0, 0.7))
+    scale = stream.choice((1.0, 1.0, 1.0, 1e-250, 1e200, 0.0))
+    level = stream.choice((0.0, 5.0))
+    found = []
+    for _ in range(stream.randint(1, 5)):
+        value, chain = 0.0, []
+        for _ in range(size):
+            if stream.random() >= again:
+                value = keep * value + stream.gauss(0.0, 1.0)
+            chain.append(scale * (value + level))
+        found.append(tuple(chain))
+    return tuple(found)
+
+
+def sizes(stream: random.Random) -> tuple[Any, ...]:
+    """Return chains, a bound of the time, and a limit for indicators or none."""
+    found = chains(stream)
+    limit = stream.choice((None, stream.choice(found[0])))
+    return found, 1.0 / math.log10(len(found) * len(found[0]) + 1), limit
+
+
+def ranked(stream: random.Random) -> tuple[Any, ...]:
+    """Return chains, the scores of their ranks, and a centre or none."""
+    found = chains(stream)
+    scores = core._known_scores(len(found) * len(found[0]))
+    return found, scores, stream.choice((None, 0.25, found[0][0]))
+
+
 MAKERS = {
+    "geyer_size": sizes,
+    "normal_scores": ranked,
+    "scale_reduction": lambda stream: (chains(stream),),
     "average_ranks": with_equal_values,
     "scaled_moments": measurements,
     "squared_spread": measurements,

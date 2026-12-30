@@ -1441,6 +1441,8 @@ folded draws `|x - median(x)|` (tail); report the maximum.
   - [REF-VEHTARI-ETAL-2021](../references.md#ref-vehtari-etal-2021): Aki Vehtari, Andrew Gelman, Daniel Simpson, Bob Carpenter, and Paul-Christian Bürkner. "Rank-Normalization, Folding, and Localization: An Improved R-hat for Assessing Convergence of MCMC (with Discussion)." *Bayesian Analysis* 16(2), 667-718, 2021. DOI: [10.1214/20-BA1221](https://doi.org/10.1214/20-BA1221).
 - Builds on:
   - [EQ-MCMC-RHAT-001](stats.inference.md#eq-mcmc-rhat-001--split-potential-scale-reduction-factor) Split potential scale reduction factor (register Domain, formula)
+- Used by:
+  - [EQ-MCMC-ESS-002](stats.inference.md#eq-mcmc-ess-002--split-bulk-and-tail-effective-sample-size) Split, bulk, and tail effective sample size (code `stats.inference.mcmc.core.convergence_warnings` via `stats.inference.mcmc.core.rank_normalized_rhat`)
 - Registry: [EQ-MCMC-RHAT-002](../equation-registry.md#eq-mcmc-rhat-002--rank-normalized-and-folded-split-r-hat)
 
 ### EQ-MCMC-ESS-001 — Effective sample size by Geyer's initial monotone sequence
@@ -1531,6 +1533,7 @@ Quantile ESS at level `p`: [EQ-MCMC-ESS-001] on the split indicator chains
   - [REF-BURKNER-ETAL-POSTERIOR](../references.md#ref-burkner-etal-posterior): Paul-Christian Bürkner, Jonah Gabry, Matthew Kay, and Aki Vehtari. *posterior: Tools for Working with Posterior Distributions*. R package (version 1.7.1 consulted), stan-dev. DOI: [10.32614/CRAN.package.posterior](https://doi.org/10.32614/CRAN.package.posterior). The internal function `.ess` in `R/convergence.R` implements Geyer's initial positive and monotone sequences with the improved estimate `tau = -1 + 2 sum_{t < T} rho_t + rho_T` and the bound `tau >= 1 / log10(M n)`. [https://github.com/stan-dev/posterior](https://github.com/stan-dev/posterior).
 - Builds on:
   - [EQ-MCMC-ESS-001](stats.inference.md#eq-mcmc-ess-001--effective-sample-size-by-geyers-initial-monotone-sequence) Effective sample size by Geyer's initial monotone sequence (register formula; code `stats.inference.mcmc.core.quantile_effective_sample_size` via `stats.inference.mcmc.core._ess`)
+  - [EQ-MCMC-RHAT-002](stats.inference.md#eq-mcmc-rhat-002--rank-normalized-and-folded-split-r-hat) Rank-normalized and folded split R-hat (code `stats.inference.mcmc.core.convergence_warnings` via `stats.inference.mcmc.core.rank_normalized_rhat`)
 - Used by:
   - [EQ-MCMC-MCSE-002](stats.inference.md#eq-mcmc-mcse-002--monte-carlo-standard-error-of-a-quantile) Monte Carlo standard error of a quantile (register formula)
 - Registry: [EQ-MCMC-ESS-002](../equation-registry.md#eq-mcmc-ess-002--split-bulk-and-tail-effective-sample-size)

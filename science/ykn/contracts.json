@@ -112912,7 +112912,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.chains_and_level_valid": "ess = quantile_effective_sample_size(chains, probability)"
+        "C.chains_and_level_valid": "ess = quantile_effective_sample_size(checked, probability)"
       },
       "x_review": "model_reviewed"
     }

@@ -182,6 +182,7 @@ LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
 RUNS = ("test_model_runs",)
 RESAMPLES = ("test_resampled_rows",)
+DIAGNOSTICS = (*ORDINARY, "test_convergence_kernels")
 CALLED = ("test_kernel_interrupts.FunctionsOfPython",)
 PAIRS = ("test_permutation_statistics",)
 #: A module that forms other random numbers than Python is not asked for them.
@@ -408,7 +409,7 @@ ERRORS: tuple[PlantedError, ...] = (
     ),
     PlantedError(
         "equal_values_with_the_rank_of_the_first",
-        "statistics.c",
+        "ranks.c",
         "const double mean = 0.5 * (double)(start + stop) + 1.0;",
         "const double mean = (double)start + 1.0;",
         ORDINARY,
@@ -416,7 +417,7 @@ ERRORS: tuple[PlantedError, ...] = (
     ),
     PlantedError(
         "chains_without_their_last_product",
-        "statistics.c",
+        "convergence.c",
         "i < size - lag; i++",
         "i < size - lag - 1; i++",
         ORDINARY,
@@ -424,7 +425,7 @@ ERRORS: tuple[PlantedError, ...] = (
     ),
     PlantedError(
         "sequences_that_keep_the_last_pair",
-        "statistics.c",
+        "convergence.c",
         "const int stored = kept == 0 || even + odd >= 0.0;",
         "const int stored = 1;",
         ORDINARY,
@@ -840,6 +841,22 @@ ERRORS: tuple[PlantedError, ...] = (
         "    return 0;\n",
         RECORDS,
         "a function is called where its own comparison would have stopped it",
+    ),
+    PlantedError(
+        "scores_of_the_next_rank",
+        "convergence.c",
+        "(Py_ssize_t)(2.0 * x[c * size + k]) - 2;",
+        "(Py_ssize_t)(2.0 * x[c * size + k]) - 2 + (x[c * size + k] < 2.0);",
+        DIAGNOSTICS,
+        "the smallest draw has the score of another one",
+    ),
+    PlantedError(
+        "indicators_without_their_limit",
+        "convergence.c",
+        "*value = *value <= limit ? 1.0 : 0.0;",
+        "*value = *value < limit ? 1.0 : 0.0;",
+        DIAGNOSTICS,
+        "the draw at the limit counts as larger",
     ),
     PlantedError(
         "masked_arrays_that_are_read",

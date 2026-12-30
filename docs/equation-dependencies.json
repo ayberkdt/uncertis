@@ -10541,6 +10541,18 @@
           "formula"
         ],
         "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.inference.mcmc.core.convergence_warnings",
+            "via": "stats.inference.mcmc.core.rank_normalized_rhat"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MCMC-RHAT-002",
+        "relation": "uses_result"
       }
     ],
     "EQ-MCMC-MCSE-001": [

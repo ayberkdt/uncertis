@@ -7750,8 +7750,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0501_mcmc_pooled_mean_not_prescaled",
         path="uncertis/stats/inference/mcmc/core.py",
-        old="    shift = _binary_exponent(max(abs(v) for v in values))\n    total",
-        new="    shift = 0\n    total",
+        old="    shift = _binary_exponent(max(map(abs, values)))\n    if",
+        new="    shift = 0\n    if",
         tests=(
             "test_assurance_guard_mcmc_diagnostics.SummariesCarryTheUnit.test_result_mean_survives_values_near_the_double_limit",
         ),
@@ -21278,6 +21278,15 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="A recorded function inside of another one may change unnoticed.",
     ),
     Mutant(
+        name="tails_from_the_lower_end_only",
+        path="uncertis/stats/inference/mcmc/core.py",
+        old="chain in checked for value in chain], (0.05, 0.95))\n",
+        new="chain in checked for value in chain], (0.05, 0.05))\n",
+        tests=("test_convergence_kernels.Diagnostics",),
+        origin="negative control of ADR-0733",
+        meaning="A chain that is slow in its upper tail is not noticed.",
+    ),
+    Mutant(
         name="products_with_32_bits",
         path="uncertis/numerics/linalg/dense.py",
         old=(
@@ -22052,8 +22061,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="scores_between_two_ranks_of_another_size",
         path="uncertis/stats/inference/mcmc/core.py",
-        old="inv_cdf((rank - 0.375) / (self._size + 0.25))",
-        new="inv_cdf((rank - 0.375) / (self._size + 1.25))",
+        old="[score((0.5 * k - 0.375) / (size + 0.25)) for k",
+        new="[score((0.5 * k - 0.375) / (size + 1.25)) for k",
         tests=("test_kernel_loops.Samples.test_normal_scores_are_kept_and_right",),
         origin="negative control of ADR-0716",
         meaning="Equal draws get the score of a longer chain.",
