@@ -36,12 +36,14 @@ class Interrupted(int):
     """A number that is read by another thread while something is added to it."""
 
     meanwhile: Callable[[], Any]
+    other: threading.Thread | None = None
 
     def __add__(self, more: int) -> int:
         """Let the other thread count, and return the sum with the old number."""
-        self.other = threading.Thread(target=self.meanwhile)
-        self.other.start()
-        self.other.join(0.2)  # It has to wait if the count is locked.
+        if self.other is None:  # That thread must not start one more.
+            self.other = threading.Thread(target=self.meanwhile)
+            self.other.start()
+            self.other.join(0.2)  # It has to wait if the count is locked.
         return int(self) + int(more)
 
 
@@ -97,6 +99,7 @@ class Counts(unittest.TestCase):
                 number.meanwhile = call
                 setattr(owner, count, number)
                 call()
+                assert number.other is not None
                 number.other.join(5.0)
                 self.assertFalse(number.other.is_alive())
                 self.assertEqual(getattr(owner, count), 2)
