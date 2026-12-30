@@ -79,6 +79,8 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
             "fifth_before_kernels": (313,),
             "fifth_before_again": (313,),
             "fifth_before_again_kernels": (313,),
+            "sixth_before": (313,),
+            "sixth_before_kernels": (313,),
             "fifth_after": (311, 312, 313),
             "fifth_after_kernels": (311, 312, 313),
         }.items()

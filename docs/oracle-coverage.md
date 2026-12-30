@@ -125,6 +125,8 @@ Stored JSON files that are not registered as oracles:
 - `benchmarks/results/computing_core_second_before_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
 - `benchmarks/results/computing_core_second_before_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
 - `benchmarks/results/computing_core_second_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_before_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
 - `benchmarks/results/computing_core_third_before_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
 - `benchmarks/results/computing_core_third_before_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
 - `benchmarks/results/computing_core_third_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.

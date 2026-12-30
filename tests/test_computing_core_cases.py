@@ -1,4 +1,4 @@
-"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0729).
+"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0730).
 
 Times depend on the machine, so ``benchmarks/computing_core.py`` measures them, and no
 test does. What can be tested is that a result does not depend on the kernels, and
@@ -102,6 +102,19 @@ ASIDE = {
 }
 
 
+#: Cases of the sixth part that wait for their kernels
+TARGETS = {
+    *(f"inference/{name}" for name in ("langevin", "metropolis", "no_u_turn")),
+    *(f"inference/{name}" for name in ("program", "slices", "walkers")),
+    *(f"input/array_{name}" for name in ("eigen_20", "sample_5000", "solve_30")),
+    *("input/array_transform_4096", "input/smooth_process_fit", "input/whole_numbers"),
+    *("matrices/eigen_24", "matrices/exponential_24", "matrices/lyapunov_16"),
+    *("matrices/riccati_6", "matrices/roots_and_logarithms_16", "matrices/schur_24"),
+    *("ode/stiff_reactions", "ode/stiff_recorded", "sparse/conjugate_gradient_1600"),
+    *("sparse/lu_900", "sparse/minimal_residual_900", "verified/taylor_products"),
+}
+
+
 def load() -> Any:
     """Return the benchmark as a module, with all of its cases."""
     spec = importlib.util.spec_from_file_location("computing_core_cases", PATH)
@@ -127,6 +140,10 @@ class Cases(unittest.TestCase):
         for name, prepare in sorted(benchmark.CASES.items()):
             with self.subTest(case=name), warnings.catch_warnings():
                 warnings.simplefilter("ignore")
+                try:
+                    prepare()
+                except ImportError:  # Some cases need NumPy.
+                    continue
                 with use_kernels("off"):
                     expected = benchmark.digest(prepare()())
                 with use_kernels("on"):
@@ -148,7 +165,7 @@ class Cases(unittest.TestCase):
                 aside = [
                     kernel for kernel in aside if kernel not in ASIDE.get(name, ())
                 ]
-                if name != "models/gaussian_process_fit":
+                if name != "models/gaussian_process_fit" and name not in TARGETS:
                     # Its optimizer tries parameters whose matrix is not definite. That
                     # is an error, and errors belong to Python.
                     self.assertEqual(aside, [])

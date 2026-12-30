@@ -458,3 +458,132 @@ Unchanged, with the kernels, under the same profiler: at most 285 s instead of 3
 
 The rules of section 2 and the limits for every change in section 4 hold here as well. Cases
 that this part does not improve may become 5 % slower at most, also without kernels.
+
+## 10. Sixth part, written on 2026-12-30 after the fifth part and before its own code
+
+### What was measured
+
+The benchmark has 157 cases, and all of them hand over tuples and lists of floats that the benchmark made itself. Three
+questions were left out: what happens with the numbers that users really have, which methods have no kernel at all, and
+which kernels are passed over in ordinary work.
+
+**Numbers in arrays.** Most measurements live in arrays of NumPy. A kernel accepts only the floats of Python, so it steps
+aside, and the function runs in Python:
+
+| Work | From tuples | From an array of NumPy |
+|---|---:|---:|
+| Product of two matrices of 20 rows | 8.6 µs | 827 µs |
+| Linear system with 20 unknowns | 2.5 µs | 419 µs |
+| Eigenvalues of a symmetric matrix of 20 rows | 91 µs | 5,796 µs |
+| Fourier transform of 4,096 numbers | 78 µs | 2,430 µs |
+| Mean of 5,000 numbers | 24 µs | 2,168 µs |
+
+Lists of numbers of NumPy and matrices of whole numbers have the same fate.
+
+**Matrices without a factor.** While a Gaussian process is fitted, some trial parameters give a covariance that has no
+factor of Cholesky. The kernel finds this out and steps aside, and the Python function forms the whole matrix again, only to
+find out the same. For 60 points of a smooth surface this happens at 346 of 454 evaluations, and the fit takes 0.3 s
+instead of about 0.02.
+
+**Probabilistic programs.** They take most of the time of the examples now. A program with a regression on 60 measurements
+takes 1.5 s for 400 draws. The gradient can be recorded since the fourth part, but only if it is asked for by name.
+
+**General matrices.** Symmetric matrices have had kernels since the first part, matrices without symmetry have none. The
+table compares with SciPy 1.18, only to show the size of the gap:
+
+| Matrix with 100 rows | Library | SciPy |
+|---|---:|---:|
+| Eigenvalues and vectors | 7,211 ms | 4.8 ms |
+| Triangular form of Schur | 871 ms | 4.1 ms |
+| Exponential | 1,049 ms | 0.5 ms |
+
+The equation of Lyapunov is solved as one linear system for all entries, so its cost grows with the sixth power of the
+size: 2.6 ms for ten states, 122 ms for twenty, and minutes for fifty.
+
+**Sparse systems.** The product of a sparse matrix and a vector has a kernel, but the methods around it do not. For 3,600
+unknowns the method of conjugate gradients takes 293 ms (SciPy: 7 ms) and a factor without symmetry 1,025 ms (6 ms).
+
+The times below are those of the code before this part on CPython 3.13, with the kernels
+(`benchmarks/results/computing_core_sixth_before_kernels_py313.json`; without them
+`computing_core_sixth_before_py313.json`).
+
+### Q. Numbers as users have them
+
+Arrays of floats or whole numbers, lists of numbers of NumPy and whole numbers in lists reach the kernels. The results are
+those of the same numbers as floats of Python, and they are floats of Python. An array with missing or infinite numbers
+raises the same error as before.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `input/array_solve_30`, product, factor and solution | 4.3 ms | 40 times faster |
+| `input/array_eigen_20`, symmetric eigenvalues and vectors | 5.9 ms | 30 |
+| `input/array_sample_5000`, mean, standard deviation and quantiles | 5.4 ms | 10 |
+| `input/array_transform_4096`, a Fourier transform | 1.4 ms | 10 |
+| `input/whole_numbers`, probabilities and a matrix product | 1.6 ms | 8 |
+| `input/smooth_process_fit`, a Gaussian process for a smooth surface | 286 ms | 8 |
+
+### R. Samplers
+
+A probabilistic program records its gradient without being asked. The transitions of the samplers run in compiled code if
+the density has a record. The draws keep their bits.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `inference/program`, a regression with 60 measurements | 1,495 ms | 25 times faster |
+| `inference/no_u_turn`, a recorded density with four parameters | 66.5 ms | 6 |
+| `inference/langevin` | 9.1 ms | 4 |
+| `inference/metropolis` | 15.0 ms | 4 |
+| `inference/slices` | 4.8 ms | 3 |
+| `inference/walkers` | 3.6 ms | 3 |
+
+### S. General matrices
+
+One triangular form for real matrices, in real arithmetic, takes the place of three reductions that the library has now.
+Eigenvectors come from it and not from one linear system each. The equation of Lyapunov is solved with it. The last digits
+of these results change; part W says by how much they may.
+
+| Case | Now | Without kernels, at least | With kernels, at least |
+|---|---:|---:|---:|
+| `matrices/eigen_24` | 38.5 ms | 3 times faster | 60 times faster |
+| `matrices/schur_24` | 9.8 ms | 1 | 30 |
+| `matrices/exponential_24`, the same bits | 18.2 ms | 1 | 50 |
+| `matrices/roots_and_logarithms_16` | 10.7 ms | 1 | 10 |
+| `matrices/lyapunov_16` | 27.5 ms | 5 | 40 |
+| `matrices/riccati_6` | 4.4 ms | 1 | 5 |
+
+### T. Large sparse systems
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `sparse/conjugate_gradient_1600` | 36.5 ms | 20 times faster |
+| `sparse/minimal_residual_900`, GMRES | 146 ms | 20 |
+| `sparse/lu_900`, factors without symmetry | 97.9 ms | 20 |
+
+### U. Stiff equations with a record
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `ode/stiff_recorded`, the reaction of Robertson | 7.5 ms | 4 times faster |
+| `ode/stiff_reactions`, two substances on a line, 20 states | 11.6 ms | 4 |
+
+### V. Taylor models
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `verified/taylor_products` | 0.39 ms | 4 times faster |
+
+### W. Are the answers right?
+
+| Target | Limit |
+|---|---|
+| Eigenvalues, exponentials, roots and logarithms of random matrices of several kinds, compared with ball arithmetic | at least 10,000 matrices of each kind; the largest error is written down |
+| Errors of the new triangular form | on every one of these matrices at most as large as a change of the matrix by 100 rounding errors for each row |
+| Draws of every sampler for laws that are known exactly | at least 10 million for each sampler and law; means, spreads and quantiles within the limits of chance |
+| The same check with an error planted into a sampler | finds it |
+
+### All examples
+
+Unchanged, with the kernels: at most 70 % of the processor time that they take now, 366 s.
+
+The rules of section 2 and the limits for every change in section 4 hold here as well. Cases that this part does not
+improve may become 5 % slower at most, also without kernels. The order of work is that of the letters.
