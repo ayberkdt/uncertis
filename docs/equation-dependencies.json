@@ -9772,6 +9772,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-LINALG-EXACT-002": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-EXACT-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-LINALG-FACT-001": [
       {
         "certain": true,

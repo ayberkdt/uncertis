@@ -177,6 +177,7 @@ def _scaled_euclidean_norm(values: Sequence[float]) -> float:
         return math.inf
 
 
+@_compiled("norm")
 @_equation("EQ-INV-GOAL-001")
 def hypot_norm(vector: Sequence[float]) -> float:
     """Return the Euclidean norm without overflow.
@@ -185,7 +186,7 @@ def hypot_norm(vector: Sequence[float]) -> float:
         [EQ-INV-GOAL-001].
 
     """
-    return math.hypot(*vector) if vector else 0.0
+    return math.hypot(*vector)
 
 
 @_equation("EQ-INV-THERM-002")

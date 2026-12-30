@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0737)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0738)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -54,6 +54,8 @@ the mathematics re-derived.
 - `BirkhoffNormalForm.coefficients` lists all powers of the actions, also those with the coefficient zero (ADR-0736).
 - `solve_continuous_lyapunov` works with the triangular form of the drift: 0.42 ms instead of 32 for 16 states. `matrix_exponential` takes 0.22 ms instead of 23 for
   24 rows, with the same bits, and `solve_continuous_riccati` is five times as fast (ADR-0737).
+- Lengths of vectors, and sums whose terms cancel, are formed with twice the digits before a kernel takes its slow way. `norm` takes 1.5 microseconds instead of
+  5.9 for 1,000 numbers, and products of nearly orthogonal vectors are ten times as fast, with the same digits (ADR-0738).
 
 ### Fixed (reduced models, ADR-0735)
 

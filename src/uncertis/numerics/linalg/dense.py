@@ -320,6 +320,7 @@ def _scaled_dot(left: Vector, right: Vector) -> float:
     return total
 
 
+@_compiled("norm")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 2.2, pp. 68-71",

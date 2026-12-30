@@ -296,66 +296,11 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
 
 /* -- Norms as Python forms them ----------------------------------------------------- */
 
-/* math.hypot(x[0], x[step], ...). The algorithm of the interpreter this file is compiled
- * for (vector_norm in mathmodule.c); the module compares it with math.hypot when it is
- * loaded. -1 if the largest component is so small that Python takes another path. */
+/* math.hypot(x[0], x[step], ...) of the interpreter this file is compiled for; the module compares
+ * it with math.hypot when it is loaded. -1 if Python has to form it */
 static double norm(const double *x, Py_ssize_t step, Py_ssize_t size)
 {
-    double largest = 0.0, total = 1.0, first = 0.0, second = 0.0, scale;
-    unsigned long long bits;
-    for (Py_ssize_t k = 0; k < size; k++)
-        if (fabs(x[k * step]) > largest)
-            largest = fabs(x[k * step]);
-    if (largest == 0.0 || size <= 1 || largest > DBL_MAX)
-        return largest;
-    if (largest < 0x1p-1000)
-        return -1.0;
-    /* The power of two that brings the largest component into [0.5, 1). */
-    memcpy(&bits, &largest, sizeof bits);
-    bits = (2045ULL - (bits >> 52)) << 52;
-    memcpy(&scale, &bits, sizeof scale);
-#if PY_VERSION_HEX < 0x030C0000
-    const double splitter = 134217729.0;
-    double third = 0.0;
-#define ADD_TERM(term, rest)                                                           \
-    do {                                                                               \
-        const double p_ = (term), old_ = total;                                        \
-        total += p_;                                                                   \
-        (rest) += (old_ - total) + p_;                                                 \
-    } while (0)
-    for (Py_ssize_t k = 0; k < size; k++) {
-        const double v = fabs(x[k * step]) * scale, t = v * splitter;
-        const double high = t - (t - v), low = v - high;
-        ADD_TERM(high * high, first);
-        ADD_TERM(2.0 * high * low, second);
-        third += low * low;
-    }
-    const double h = sqrt(total - 1.0 + (first + second + third));
-    const double t = h * splitter, high = t - (t - h), low = h - high;
-    ADD_TERM(-high * high, first);
-    ADD_TERM(-2.0 * high * low, second);
-    ADD_TERM(-low * low, third);
-    const double rest = total - 1.0 + (first + second + third);
-    return (h + rest / (2.0 * h)) / scale;
-#undef ADD_TERM
-#else
-#define ADD_SQUARE(u, v)                                                               \
-    do {                                                                               \
-        const double p_ = (u) * (v), old_ = total;                                     \
-        total = old_ + p_;                                                             \
-        first += fma((u), (v), -p_);                                                   \
-        second += (old_ - total) + p_;                                                 \
-    } while (0)
-    for (Py_ssize_t k = 0; k < size; k++) {
-        const double v = fabs(x[k * step]) * scale;
-        ADD_SQUARE(v, v);
-    }
-    const double h = sqrt(total - 1.0 + (first + second));
-    ADD_SQUARE(-h, h);
-    const double rest = total - 1.0 + (first + second);
-    return (h + rest / (2.0 * h)) / scale;
-#undef ADD_SQUARE
-#endif
+    return length_as_python(x, step, size, PY_VERSION_HEX < 0x030C0000);
 }
 
 /* -- Eigenvalues -------------------------------------------------------------------- */
@@ -1373,7 +1318,7 @@ double python_length(const double *x, Py_ssize_t size)
     return norm(x, 1, size);
 }
 
-/* (values): math.hypot(*values), only to compare this file with the interpreter */
+/* (values): math.hypot(*values) */
 static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
     const Py_ssize_t size = count == 1 && names == NULL ? length_of(args[0]) : -1;
@@ -1414,6 +1359,6 @@ const KernelEntry dense_kernels[] = {
     {"rotated_columns", run_rotated_columns},
     {"reflected_columns", run_reflected_columns},
     {"reduced_system", run_reduced_system},
-    {"norm", run_norm},
+    {"norm", run_norm, 0, 1},
     {NULL, NULL},
 };

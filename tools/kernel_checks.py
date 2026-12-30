@@ -166,6 +166,7 @@ class PlantedError:
 
 
 SUMS = ("test_kernels.RoundedOnce",)
+LENGTHS = ("test_kernels.LengthsOfPython",)
 ORDINARY = ("test_kernels.SameResults.test_every_kernel_on_ordinary_arguments",)
 SPOILED = ("test_kernels.SameResults.test_every_kernel_on_spoiled_arguments",)
 USERS = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
@@ -312,8 +313,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "sums_without_the_last_terms",
         "exact.c",
-        "for (ptrdiff_t k = blocks * LANES; k < n; k++) {",
-        "for (ptrdiff_t k = blocks * LANES + 1; k < n; k++) {",
+        "k = blocks * LANES; k < n; k++) {\n        const double p = x[k] * y[k];",
+        "k = blocks * LANES + 1; k < n; k++) {\n        const double p = x[k] * y[k];",
         SUMS,
         "the first term that fills no lane is lost",
     ),
@@ -324,6 +325,54 @@ ERRORS: tuple[PlantedError, ...] = (
         "if (twice == up - high && n < 0)",
         SUMS,
         "a tie is not decided by what is left",
+    ),
+    PlantedError(
+        "sums_with_more_digits_that_lose_a_rest",
+        "exact.c",
+        "return (Parts){s[0], d[0] + rest, a[0] + fabs(rest)};",
+        "return (Parts){s[0], d[0], a[0] + fabs(rest)};",
+        SUMS,
+        "the error of adding both sums is lost",
+    ),
+    PlantedError(
+        "sums_with_more_digits_without_a_bound",
+        "exact.c",
+        "return (Parts){s[0], d[0] + rest, a[0] + fabs(rest)};",
+        "return (Parts){s[0], d[0] + rest, 0.0 * a[0]};",
+        SUMS,
+        "ties and sums of zero are decided by the errors of the errors",
+    ),
+    PlantedError(
+        "lengths_without_a_bound",
+        "exact.h",
+        "return 0x1p-100 * (size + 8.0) * (size + 8.0);",
+        "return 0.0 * size;",
+        LENGTHS,
+        "a length beside a tie counts as certain",
+    ),
+    PlantedError(
+        "lengths_without_the_errors_of_squares",
+        "exact.c",
+        "e[l] += fma(v_, v_, -p_);",
+        "e[l] += 0.0 * p_;",
+        LENGTHS,
+        "the length in lanes has the digits of a rounded sum of squares",
+    ),
+    PlantedError(
+        "lengths_without_the_last_numbers",
+        "exact.c",
+        "for (int l = 0; l < left; l++)",
+        "for (int l = 1; l < left; l++)",
+        LENGTHS,
+        "a number that fills no lane is lost",
+    ),
+    PlantedError(
+        "columns_that_are_settled_without_a_bound",
+        "exact.c",
+        "if (!settled(s[l], c[l], a[l], (double)count, sums + first + l) &&",
+        "if (!settled(s[l], c[l], 0.0 * a[l], (double)count, sums + first + l) &&",
+        SUMS,
+        "the last digits of eight sums side by side count as certain",
     ),
     PlantedError(
         "products_without_the_errors",

@@ -408,8 +408,8 @@ def _same_lengths(module: Any) -> bool:
 
     """
     for k in range(60):
-        size = 10.0 ** (k % 5)
-        x = tuple(math.sin(1.0 + 7 * k + 3 * j) * size for j in range(2 + k % 7))
+        size, terms = 10.0 ** (k % 5), 2 + k % 7 + (20 if k % 20 == 0 else 0)
+        x = tuple(math.sin(1.0 + 7 * k + 3 * j) * size for j in range(terms))
         if module.attempt("norm", x) != math.hypot(*x):
             return False
     return True

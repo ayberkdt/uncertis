@@ -514,7 +514,8 @@ static PyObject *set_error(PyObject *module, PyObject *type)
 }
 
 /* sum_products(x, y, way): (sum, whether the rounding test decided). way 0: as the
- * kernels do it; 1: the exact sum alone; 2: the test alone, one lane.
+ * kernels do it; 1: the sum without errors alone; 2: the test alone, one lane; 4: the test with
+ * twice the digits alone; 5: in one of eight columns, and in the last one the opposite sum.
  * sum_products(x, y, 3, limit): (sum, False), or (0.0, True) if the sum is certain to be
  * at most ``limit`` in size. */
 static PyObject *sum_products(PyObject *module, PyObject *args)
@@ -548,7 +549,19 @@ static PyObject *sum_products(PyObject *module, PyObject *args)
     if (way == 0)
         fine = dot_rounded_once(room, room + size, size, &value);
     else if (way == 1)
-        fine = exact_sum(room, 1, room + size, size, &value);
+        fine = sum_of_parts(room, 1, room + size, size, &value);
+    else if (way == 4)
+        decided = sum_with_more_digits(room, 1, room + size, size, &value);
+    else if (way == 5) {
+        double sums[LANES] = {0.0}, *rows = doubles(LANES * size);
+        fine = rows != NULL;
+        for (Py_ssize_t k = 0; fine && k < LANES * size; k++)
+            rows[k] = k % LANES == 2 ? room[k / LANES] : k % LANES == 7 ? -room[k / LANES] : 1.0;
+        fine = fine && sums_of_columns(rows, LANES, size, 2, 8, room + size, sums);
+        PyMem_Free(rows);
+        value = sums[2];
+        decided = value == -sums[7];
+    }
     else if (way == 3) {
         fine = dot_unless_small(room, room + size, size, limit, &value);
         decided = fine == 2;
@@ -559,6 +572,30 @@ static PyObject *sum_products(PyObject *module, PyObject *args)
     if (!fine)
         return PyErr_NoMemory();
     return Py_BuildValue("(dO)", value, decided ? Py_True : Py_False);
+}
+
+/* length_in_lanes(x): (length, whether its last digit is certain) */
+static PyObject *length_in_lanes(PyObject *module, PyObject *vector)
+{
+    const Py_ssize_t size = length_of(vector);
+    double value = 0.0, largest = 0.0, *x = size < 1 ? NULL : doubles(size);
+    (void)module;
+    int fine = x != NULL && load_vector(vector, size, x, 1), exponent;
+    for (Py_ssize_t k = 0; fine && k < size; k++)
+        largest = fabs(x[k]) > largest ? fabs(x[k]) : largest;
+    fine = fine && largest > LEAST_LENGTH;
+    if (fine) {
+        frexp(largest, &exponent);
+        fine = 1 + quick_length(x, 1, size, ldexp(1.0, -exponent), &value);
+        value = ldexp(value, exponent);
+    }
+    PyMem_Free(x);
+    if (!fine) {
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_ValueError, "a vector of moderate floats is needed");
+        return NULL;
+    }
+    return Py_BuildValue("(dO)", value, fine == 2 ? Py_True : Py_False);
 }
 
 /* python_sum(x, y): the sum of products as math.sumprod or math.fsum forms it */
@@ -734,6 +771,8 @@ static PyMethodDef functions_of_module[] = {
     {"look_after", look_after, METH_O,
      "look_after(operations)\n--\n\nSet how often long loops look for signals; return the "
      "number before."},
+    {"length_in_lanes", length_in_lanes, METH_O,
+     "length_in_lanes(x)\n--\n\nReturn the length and whether its last digit is certain."},
     {"sum_products", sum_products, METH_VARARGS,
      "sum_products(x, y, way)\n--\n\nReturn the sum and whether the rounding test decided."},
     {"python_sum", python_sum, METH_VARARGS,

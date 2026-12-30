@@ -8,7 +8,7 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
 [ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
 [ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
-[ADR-0737](../docs/adr/ADR-0737-fast-and-slow-states-in-one-equation.md)). The library works
+[ADR-0738](../docs/adr/ADR-0738-sums-that-cancel-and-lengths-of-vectors.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -95,7 +95,7 @@ Shared by all others:
 | `tables.c` | From Python sequences to arrays of doubles and back |
 | `plain.c` | Arrays of NumPy, their numbers and whole numbers as floats |
 | `checks.c` | Checks of numbers, vectors and matrices |
-| `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
+| `exact.h`, `exact.c` | The sum of products, rounded once, the length of a vector, and the tests of their last digits |
 | `products.h`, `sums.h`, `complexes.h` | `math.sumprod`, the built-in `sum`, and complex numbers, as this version of Python has them |
 | `powers.h`, `powers.c` | Squares and cubes that `pow` certainly returns, and all other powers |
 | `twofold.h`, `twofold.c` | Numbers that are the sum of two doubles, with their logarithms |
@@ -146,8 +146,8 @@ Laws, random numbers and studies:
 only has to be compared with a limit is certain to be smaller. That both are right is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
 The proof covers the operations, not the C text, so there is also a program that looks for a
 counterexample: in number formats with 4 to 6 digits it tries every sum of three numbers, and
-with doubles it compares random sums with a sum in one long integer. A wrong result ends it
-with an exit code other than 0.
+with doubles it compares random sums with a sum in one long integer, and lengths of whole numbers with the
+exact sum of their squares. A wrong result ends it with an exit code other than 0.
 
 ## Checks
 

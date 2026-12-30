@@ -434,7 +434,7 @@ class Levels(unittest.TestCase):
         """
         load_users()
         levels = MODULE.kernel_names()
-        self.assertEqual(set(ARGUMENTS), set(levels) - {"norm", "finite_real"})
+        self.assertEqual(set(ARGUMENTS), set(levels) - {"finite_real"})
         for name, make in ARGUMENTS.items():
             with self.subTest(kernel=name):
                 deepest = 0

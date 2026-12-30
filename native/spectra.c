@@ -8,7 +8,7 @@
 
 #include "complexes.h"
 
-#define TOGETHER 8
+#define TOGETHER LANES
 #define EPSILON 0x1p-52
 /* Entries of the matrices. Nothing overflows then, and the inner products are exact. */
 #define MODERATE 0x1p300
@@ -194,43 +194,15 @@ static Roots roots_of(double a, double b, double c, double d)
     return (Roots){far, far != 0.0 ? -sign * (coupling / far) * coupling : 0.0, 0.0};
 }
 
-/* sums[j] = the inner product of v and the column j of the rows from ``start`` on, rounded once */
-FOR_THIS_PROCESSOR
-static int column_sums(const Square *matrix, Py_ssize_t start, Py_ssize_t begin, const double *v,
-                       double *sums)
-{
-    const Py_ssize_t size = matrix->size - start, wide = matrix->wide;
-    const double *rows = matrix->at + start * wide;
-    for (Py_ssize_t first = begin / TOGETHER * TOGETHER; first < matrix->size;
-         first += TOGETHER) {
-        double s[TOGETHER], c[TOGETHER], a[TOGETHER];
-        for (int l = 0; l < TOGETHER; l++)
-            s[l] = c[l] = a[l] = 0.0;
-        for (Py_ssize_t i = 0; i < size; i++) {
-            const double *line = rows + i * wide + first;
-            for (int l = 0; l < TOGETHER; l++) {
-                const double p = v[i] * line[l];
-                double error;
-                TWO_SUM(s[l], p, error);
-                c[l] += error;
-                a[l] += fabs(error);
-            }
-        }
-        for (int l = 0; l < TOGETHER; l++)
-            if (!settled(s[l], c[l], a[l], (double)size, sums + first + l) &&
-                !exact_sum(rows + first + l, wide, v, size, sums + first + l))
-                return 0;
-    }
-    return 1;
-}
-
 /* rows <- (1 - share v v') rows, for the columns from ``begin`` on */
 FOR_THIS_PROCESSOR
 static int reflect_rows(Form *form, const Square *matrix, Py_ssize_t start, Py_ssize_t begin,
                         double share)
 {
     double *restrict sums = form->sums;
-    if (!column_sums(matrix, start, begin, form->v, sums))
+    const Py_ssize_t count = matrix->size - start;
+    if (!sums_of_columns(row_of(matrix, start), matrix->wide, count, begin, matrix->size,
+                         form->v, sums))
         return 0;
     for (Py_ssize_t j = begin; j < matrix->wide; j++)
         sums[j] = share * sums[j];

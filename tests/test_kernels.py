@@ -342,6 +342,7 @@ ARGUMENTS: dict[str, Make] = {
     "rounded_sum": one_vector,
     "plain_dot": pair,
     "euclidean_norm": one_vector,
+    "norm": lambda s: (vector(s, s.choice((0, 1, 2, 3, 15, 16, 17, 40))),),
     "matvec": lambda s: (matrix(s, size(s), n := size(s)), vector(s, n)),
     "matmul": chain,
     "sandwich": framed,
@@ -454,14 +455,14 @@ class SameResults(unittest.TestCase):
         """No kernel is there without a function and without a test."""
         names = set(MODULE.kernel_names())
         excluded = kernels._layer.excluded
-        used = names - {"norm"} - excluded
+        used = names - excluded
         self.assertEqual({w.kernel for w in MODULE.wrappers}, used)
         if platform.machine() == "x86_64" and "GCC" in sys.version:
             self.assertEqual(excluded, set())  # Nothing differs from Python here.
         if not kernels._layer.different:  # The functions behind them are the same.
             self.assertFalse(excluded & kernels._WITH_DRAWS)
             self.assertFalse(excluded & kernels._WITH_NORMAL_QUANTILES)
-        self.assertEqual(set(ARGUMENTS), names - {"norm", "finite_real"})
+        self.assertEqual(set(ARGUMENTS), names - {"finite_real"})
 
     def test_every_kernel_on_ordinary_arguments(self) -> None:
         """The kernel answers and returns the same bits."""
@@ -641,7 +642,7 @@ class RoundedOnce(unittest.TestCase):
         n = stream.randint(1, 60)
         x = [stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-60, 60) for _ in range(n)]
         y = [stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-60, 60) for _ in range(n)]
-        kind = stream.randrange(5)
+        kind = stream.randrange(6)
         if kind == 0:  # everything cancels except one small product
             x, y = [*x, *x, 1.0], [*y, *(-v for v in y), 2.0 ** -stream.randint(1, 900)]
         elif kind == 1:  # a tie, broken by a number far below
@@ -655,24 +656,35 @@ class RoundedOnce(unittest.TestCase):
             x = [float(stream.randint(-3, 3)) for _ in range(n)]
             y = [2.0 ** -stream.randint(50, 56) for _ in range(n)]
             x, y = [*x, 1.0], [*y, 1.0]
+        elif kind == 4:  # the errors of the additions are left
+            total = 0.0
+            for v, w in zip(x, y, strict=True):
+                total += v * w
+            x, y = [*x, -total], [*y, 1.0]
         order = list(range(len(x)))
         stream.shuffle(order)
         return [x[k] for k in order], [y[k] for k in order]
 
     def test_against_fsum(self) -> None:
         """All ways return the sum of the rounded products, rounded once."""
-        stream, decided = random.Random(11), 0
+        stream, decided, later = random.Random(11), 0, 0
         for _ in range(20_000):
             x, y = self.hard(stream)
             expected = math.fsum(map(mul, x, y))
-            for way in (0, 1):
+            for way in (0, 1, 5):
                 self.assertEqual(MODULE.sum_products(x, y, way)[0], expected)
+            self.assertTrue(MODULE.sum_products(x, y, 5)[1])
             value, sure = MODULE.sum_products(x, y, 2)
             if sure:
                 decided += 1
                 self.assertEqual(value, expected)
+            value, still = MODULE.sum_products(x, y, 4)
+            if still:
+                later += not sure
+                self.assertEqual(value, expected)
         self.assertGreater(decided, 5_000)
-        self.assertLess(decided, 19_000)
+        self.assertLess(decided, 15_000)
+        self.assertGreater(later, 2_500)  # Twice the digits decide what cancels.
 
     def test_comparison_with_a_limit(self) -> None:
         """A sum is called small only if it is; otherwise it has every digit."""
@@ -752,6 +764,85 @@ class RoundedOnce(unittest.TestCase):
             MODULE.sum_products([2.0**500], [1.0], 0)
         with self.assertRaisesRegex(ValueError, "moderate"):
             MODULE.sum_products([1.0], [1.0, 1.0], 0)
+
+
+def beside_a_tie(stream: random.Random) -> list[float]:
+    """Return numbers whose length nearly is the middle between two doubles.
+
+    They are whole numbers, so the sum of their squares is known.
+    """
+    while True:
+        spread = 2 ** stream.randint(1, 50)
+        x = [stream.randrange(spread) for _ in range(stream.randint(8, 60))]
+        middle = 2 * stream.randrange(2**52, 2**53) + 1
+        beside = stream.randrange(2 ** stream.randint(1, 62))
+        left = middle * middle - sum(v * v for v in x)
+        left += stream.choice((0, beside, -beside))
+        while left > 0 and len(x) < 90:
+            x.append(min(math.isqrt(left), 2**53 - 1))
+            left -= x[-1] ** 2
+        if left == 0:
+            stream.shuffle(x)
+            unit = 2.0 ** stream.randint(-300, 300)
+            return [v * unit for v in x]
+
+
+@needs_kernels
+class LengthsOfPython(unittest.TestCase):
+    """The length of a vector in lanes, and the test of its last digit."""
+
+    def test_against_hypot(self) -> None:
+        """All numbers of terms and all sizes of the terms."""
+        stream, sure = random.Random(31), 0
+        for k in range(6_000):
+            size = stream.choice((k % 40, stream.randint(16, 300)))
+            spread = stream.choice((0, 3, 40, 300))
+            x = [
+                stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-spread, spread)
+                for _ in range(size)
+            ]
+            self.assertEqual(MODULE.attempt("norm", x), math.hypot(*x))
+            if size and any(x):
+                value, certain = MODULE.length_in_lanes(x)
+                sure += certain
+                if certain:
+                    self.assertEqual(value, math.hypot(*x))
+        self.assertGreater(sure, 5_500)
+
+    def test_beside_a_tie(self) -> None:
+        """What is not certain is left to the loop of Python, and it is not much."""
+        stream, sure = random.Random(32), 0
+        for _ in range(4_000):
+            x = beside_a_tie(stream)
+            expected = math.hypot(*x)
+            self.assertEqual(MODULE.attempt("norm", x), expected)
+            value, certain = MODULE.length_in_lanes(x)
+            sure += certain
+            if certain:
+                self.assertEqual(value, expected)
+        self.assertGreater(sure, 1_500)
+        self.assertLess(sure, 3_500)
+
+    def test_the_ends_of_the_range(self) -> None:
+        """The largest and the smallest numbers, zeros and no numbers."""
+        largest = 1.7976931348623157e308
+        cases = [[largest] * 20, [largest, 1.0], [0.0] * 30, [], [-3.0]]
+        cases += [
+            [2.0**exponent] * size
+            for size in (2, 20)
+            for exponent in (1023, 1021, 1020, -999, -1000, -1022, -1074)
+        ]
+        for x in cases:
+            with use_kernels("check"):
+                self.assertEqual(dense.norm(tuple(x)), math.hypot(*x))
+        for x in ([0.0] * 30, [], [-3.0], [1.0] + [2.0**-1000 * k for k in range(40)]):
+            self.assertEqual(MODULE.attempt("norm", x), math.hypot(*x))
+
+    def test_moderate_numbers_only(self) -> None:
+        """The way in lanes is asked for vectors that it is made for."""
+        for x in ([], [0.0], [2.0**-1010] * 20, [math.inf] * 20, "text"):
+            with self.assertRaisesRegex(ValueError, "moderate"):
+                MODULE.length_in_lanes(x)
 
 
 @needs_kernels
