@@ -186,13 +186,22 @@ PAIRS = ("test_permutation_statistics",)
 #: A module that forms other random numbers than Python is not asked for them.
 USED = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
 THREADS = ("test_kernel_threads",)
-#: Everything that uses several threads
+#: Everything that uses several threads. The race detector takes ten times as long, so
+#: only the tests that start threads are here.
 WITH_THREADS = (
     *THREADS,
     "test_kernels.SameResults.test_large_products_in_several_threads",
     "test_kernels.Wrapper",
-    *("test_kernel_transforms", "test_kernel_sparse", "test_recorded_functions"),
-    *("test_recorded_points", "test_recorded_models", *STUDIES),
+    "test_kernel_transforms.SameResults.test_several_threads",
+    "test_kernel_sparse.Factorizations.test_large_factors_in_several_threads",
+    "test_recorded_functions.Objects.test_threads",
+    "test_recorded_points.Many.test_threads",
+    "test_recorded_points.Many.test_differences_in_threads",
+    "test_recorded_models.Outputs.test_an_old_record_is_no_failed_run",
+    "test_recorded_models.Settings.test_threads",
+    "test_streamed_propagation.SameStudy.test_threads_and_processes",
+    "test_streamed_propagation.Failures",
+    *RUNS,
 )
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
@@ -1799,7 +1808,7 @@ def races(timeout: float) -> int:
     if status or places:
         print("REPORT  ", line if status else ", ".join(sorted(places)))
     else:
-        print("clean   ", ", ".join(WITH_THREADS))
+        print("clean   ", len(WITH_THREADS), "groups of tests that start threads")
     print("found   " if planted_places else "SURVIVED", race.name)
     return int(status != 0 or bool(places) or not planted_places)
 

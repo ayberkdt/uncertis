@@ -21246,10 +21246,32 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="A function that depends on something else is never found.",
     ),
     Mutant(
+        name="runs_that_two_threads_count_at_once",
+        path="uncertis/uq/modeling/model.py",
+        old=(
+            "        locked = AT_THE_SAME_TIME and COUNTING.acquire()\n"
+            "        try:\n"
+            "            self.check(amount)\n"
+        ),
+        new="        locked = False\n        try:\n            self.check(amount)\n",
+        tests=("test_counts_in_threads.Counts.test_an_event_in_between",),
+        origin="negative control of ADR-0717",
+        meaning="Without the global lock a counter of runs forgets some of them.",
+    ),
+    Mutant(
+        name="uses_that_two_threads_count_at_once",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="            with self._changes:\n                self._uses += count\n",
+        new="            if self._changes:\n                self._uses += count\n",
+        tests=("test_counts_in_threads.Counts.test_an_event_in_between",),
+        origin="negative control of ADR-0717",
+        meaning="Without the global lock a record forgets some of its uses.",
+    ),
+    Mutant(
         name="uses_inside_of_loops_do_not_count",
         path="uncertis/numerics/autodiff/recording.py",
-        old="            self.quick.uses += count\n",
-        new="            self.quick.uses += 0 * count\n",
+        old="                self._uses += count\n",
+        new="                self._uses += 0 * count\n",
         tests=("test_recorded_functions.Integrators",),
         origin="negative control of ADR-0715 (needs the compiled kernels)",
         meaning=(

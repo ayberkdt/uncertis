@@ -75,6 +75,7 @@ from typing import Any, Final, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._counting import AT_THE_SAME_TIME
 from uncertis.core._followed import Followed, UnfaithfulFunctionError
 from uncertis.core.kernels import compiled_function, compiled_module, confirm
 from uncertis.numerics.autodiff import forward, reverse
@@ -1308,8 +1309,8 @@ class _Paths:
         self._uses = 0
         self._crowded = 0
         self._closed = False
-        #: Held while the records change. The list itself is replaced and never changed,
-        #: so that another thread can go through it meanwhile.
+        #: Held while the records or the counts change. The list itself is replaced and
+        #: never changed, so that another thread can go through it meanwhile.
         self._changes = Lock()
         self.records: list[_Record] = []
         self.quick: Any = None
@@ -1344,7 +1345,11 @@ class _Paths:
         found = None if self.quick is None else self.quick.run(point)
         if found is None:  # There is no compiled module, or it is switched off.
             results = self._translated(point)
-            self._uses += results is not None
+            if AT_THE_SAME_TIME:
+                with self._changes:
+                    self._uses += results is not None
+            else:
+                self._uses += results is not None
         else:
             results = None if found is False else self._listed(found)
         if results is None:
@@ -1370,7 +1375,10 @@ class _Paths:
 
         """
         if self.quick is not None:
-            self.quick.uses += count
+            # The compiled module counts its own uses, also while this one is added.
+            with self._changes:
+                self._uses += count
+                self.quick.check_at = max(1, self._next_check - self._uses)
             if self.answered >= self._next_check:
                 self.run(point)
 
@@ -1417,6 +1425,17 @@ class _Paths:
         single = self.scalar and not self._derivatives
         return results[0] if single and results is not None else results
 
+    @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+    def _calls(self) -> None:
+        """Count a call of the function.
+
+        References:
+            [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
+
+        """
+        with self._changes:
+            self.called += 1
+
     @_equation("EQ-AD-REPLAY-001")
     def _missed(self, point: Results) -> Results:
         """Return the results at a point for which there is no record.
@@ -1425,7 +1444,7 @@ class _Paths:
             [EQ-AD-REPLAY-001].
 
         """
-        self.called += 1
+        self._calls()
         if self._closed or (not self.records and self.called <= self._patience):
             return self._plain(point)
         return self._followed(point)
@@ -1521,7 +1540,7 @@ class _Paths:
             # Either the function fails at this point, then it fails again below, or it
             # cannot be recorded.
             log.spoil(f"{type(error).__name__}: {error}")
-        self.called += 1
+        self._calls()
         results = self._plain(point)
         places, scalar, _ = run
         if not log.reason:
@@ -1548,9 +1567,10 @@ class _Paths:
                 RuntimeWarning,
                 stacklevel=_frames_of_the_library(),
             )
-        self.refusals[reason] = self.refusals.get(reason, 0) + 1
-        if not self.records and sum(self.refusals.values()) >= MOST_REFUSALS:
-            self._closed = True
+        with self._changes:
+            self.refusals[reason] = self.refusals.get(reason, 0) + 1
+            if not self.records and sum(self.refusals.values()) >= MOST_REFUSALS:
+                self._closed = True
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def _keep(self, record: _Record) -> None:
@@ -1610,7 +1630,7 @@ class _Paths:
             [EQ-AD-REPLAY-001].
 
         """
-        self.called += 1
+        self._calls()
         try:
             same = _bits(self._plain(point)) == _bits(found)
         except Exception:

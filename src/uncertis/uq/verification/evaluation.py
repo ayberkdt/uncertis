@@ -38,6 +38,7 @@ from types import MappingProxyType
 from typing import Any, Literal, TypeVar
 
 from uncertis._scimeta import source as _source
+from uncertis.core._counting import AT_THE_SAME_TIME, COUNTING
 
 FailurePolicy = Literal["raise", "skip", "record"]
 FAILURE_POLICIES: tuple[str, ...] = ("raise", "skip", "record")
@@ -324,9 +325,10 @@ class FailureLog:
             [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
 
         """
-        self.count += 1
-        if len(self.records) < self.max_records:
-            self.records.append(failure)
+        with COUNTING:  # A failure costs far more than the lock.
+            self.count += 1
+            if len(self.records) < self.max_records:
+                self.records.append(failure)
 
 
 class ModelEvaluationError(RuntimeError):
@@ -531,11 +533,28 @@ class EvaluationCache:
         found = None if key is None else self._store.get(key)
         if found is not None and any(name not in found for name in required):
             found = None
-        if found is None:
-            self.misses += 1
-        else:
-            self.hits += 1
+        locked = AT_THE_SAME_TIME and COUNTING.acquire()
+        try:
+            if found is None:
+                self.misses += 1
+            else:
+                self.hits += 1
+        finally:
+            if locked:
+                COUNTING.release()
         return found
+
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def _found_after_all(self) -> None:
+        """Count a miss as a hit: an equal point of the same request had the answer.
+
+        References:
+            [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
+
+        """
+        with COUNTING:
+            self.hits += 1
+            self.misses -= 1
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def put(self, key: Hashable | None, outputs: Mapping[str, float]) -> None:

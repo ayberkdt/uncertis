@@ -35,6 +35,7 @@ from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._counting import AT_THE_SAME_TIME, COUNTING
 from uncertis.core._followed import UnfaithfulFunctionError
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector, as_vector
@@ -157,11 +158,16 @@ class EvaluationCounter:
         """
         if amount < 0:
             raise ValueError("amount must be non-negative")
-        self.check(amount)
-        node: EvaluationCounter | None = self
-        while node is not None:
-            node.count += amount
-            node = node.parent
+        locked = AT_THE_SAME_TIME and COUNTING.acquire()
+        try:
+            self.check(amount)
+            node: EvaluationCounter | None = self
+            while node is not None:
+                node.count += amount
+                node = node.parent
+        finally:
+            if locked:
+                COUNTING.release()
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def add_failed(self, amount: int = 1) -> None:
@@ -179,10 +185,15 @@ class EvaluationCounter:
         """
         if amount < 0:
             raise ValueError("amount must be non-negative")
-        node: EvaluationCounter | None = self
-        while node is not None:
-            node.failed += amount
-            node = node.parent
+        locked = AT_THE_SAME_TIME and COUNTING.acquire()
+        try:
+            node: EvaluationCounter | None = self
+            while node is not None:
+                node.failed += amount
+                node = node.parent
+        finally:
+            if locked:
+                COUNTING.release()
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def add_cache_hits(self, amount: int = 1) -> None:
@@ -200,10 +211,15 @@ class EvaluationCounter:
         """
         if amount < 0:
             raise ValueError("amount must be non-negative")
-        node: EvaluationCounter | None = self
-        while node is not None:
-            node.cache_hits += amount
-            node = node.parent
+        locked = AT_THE_SAME_TIME and COUNTING.acquire()
+        try:
+            node: EvaluationCounter | None = self
+            while node is not None:
+                node.cache_hits += amount
+                node = node.parent
+        finally:
+            if locked:
+                COUNTING.release()
 
     @contextmanager
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")

@@ -126,6 +126,8 @@ the mathematics re-derived.
   with more calls. `estimate_hessian` left out a search along other axes that had failed, and
   `integrate` the calls before an error of its first rule. All of them count the calls now, and the
   results themselves have not changed.
+- On a Python without the global lock (3.13t and later), threads that shared a model or a cache reported fewer runs,
+  failures and hits than there were, and could pass a limit of runs. The counts are exact now (ADR-0717).
 
 ### Added (functions of the user in compiled code, ADR-0715, experimental)
 

@@ -588,8 +588,7 @@ def _in_jobs(
                 results[index] = results[origin]
                 runs.hits += 1
                 if cache is not None:
-                    cache.hits += 1
-                    cache.misses -= 1
+                    cache._found_after_all()
             else:
                 known = runs.failures[origin]
                 runs.failures[index] = FailedEvaluation(

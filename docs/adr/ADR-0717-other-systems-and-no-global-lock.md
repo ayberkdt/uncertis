@@ -93,6 +93,13 @@ place. Six errors that only show without the lock are planted by `tools/kernel_c
 of lists, of rows and of signals, a counter that loses calls, records that two threads move, and a module that
 brings the lock back. The tests find all of them.
 
+**Counts of runs.** On 2026-12-30 a test failed in the build with the race detector, without a race in the module. Two threads
+ran one model, and its counter had forgotten runs. `count += 1` reads, adds and writes, and without the global lock another
+thread can come in between. Four threads that counted 20,000 events each left 62,314 of 80,000 in the counter of a
+model and 21,775 in that of a cache. The limit of the runs rests on the same counter. The counts of runs, failures and cache
+hits, and those of the records of functions, change under a lock there (`core/_counting.py`). On a Python with the global
+lock no other thread comes in between, and nothing takes longer.
+
 **Several values at once.** Clang can be told to do in loops what the compiler of Microsoft does by itself
 (`-fveclib=libmvec -fno-math-errno`). In a loop over a million numbers `exp` then has other last digits at 435,248 of
 them. Called through the pointer it has none. In the loops of the kernels Clang did not do this in the first place.
