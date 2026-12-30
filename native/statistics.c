@@ -3,6 +3,7 @@
 #include "kernels.h"
 #include "exact.h"
 #include "sums.h"
+#include <stdint.h>
 
 #define Real double
 #define CHOOSE(condition, yes, no) ((condition) ? (yes) : (no))
@@ -594,7 +595,155 @@ end:
     return found;
 }
 
+/* -- Spread and order of a sample ----------------------------------------------------------- */
+
+/* The steps of _scaled_moments in uncertis.stats.descriptive: subtract a refined mean, divide
+ * by a power of two so that the largest number lies in [0.5, 1), and add the squares. ``x``
+ * becomes the scaled deviations. */
+static int scaled_moments(double *x, double *other, Py_ssize_t n, double *total, int *exponent)
+{
+    double sum, rest, largest = 0.0, squares;
+    double *ones = other + n;
+    for (Py_ssize_t k = 0; k < n; k++)
+        ones[k] = 1.0;
+    if (!sum_once(x, ones, n, &sum))
+        return 0;
+    const double first = sum / (double)n;
+    for (Py_ssize_t k = 0; k < n; k++)
+        other[k] = x[k] - first;
+    if (!sum_once(other, ones, n, &rest))
+        return 0;
+    const double centre = first + rest / (double)n;
+    for (Py_ssize_t k = 0; k < n; k++) {
+        x[k] = x[k] - centre;
+        largest = fabs(x[k]) > largest ? fabs(x[k]) : largest;
+    }
+    *exponent = 0;
+    if (largest > 0.0)
+        frexp(largest, exponent);
+    /* The product with a power of two is rounded as ldexp rounds it. */
+    const double scale = ldexp(1.0, -*exponent);
+    for (Py_ssize_t k = 0; k < n; k++)
+        x[k] = x[k] * scale;
+    if (!sum_once(x, ones, n, &sum) || !dot_rounded_once(x, x, n, &squares))
+        return 0;
+    const double found = squares - sum * sum / (double)n;
+    *total = found > 0.0 ? found : 0.0;
+    return 1;
+}
+
+static PyObject *moments_of(PyObject *const *args, Py_ssize_t count, PyObject *names, int all)
+{
+    const Py_ssize_t n = names == NULL && count == 1 ? length_of(args[0]) : -1;
+    double *x = n < 1 || n > MOST_TERMS ? NULL : doubles(3 * n), total;
+    int exponent;
+    PyObject *found = NULL;
+    if (x != NULL && load_vector(args[0], n, x, 1) &&
+        scaled_moments(x, x + n, n, &total, &exponent))
+        found = all ? Py_BuildValue("(Ndi)", vector_to_tuple(x, n), total, exponent)
+                    : Py_BuildValue("(di)", total, exponent);
+    PyMem_Free(x);
+    return found;
+}
+
+/* (sample,): the scaled deviations, the sum of their squares and the exponent */
+static PyObject *run_scaled_moments(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return moments_of(args, count, names, 1);
+}
+
+/* (sample,): the same without the deviations */
+static PyObject *run_squared_spread(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return moments_of(args, count, names, 0);
+}
+
+/* A double as an integer without a sign in the same order. The two zeros are equal. */
+static inline uint64_t rank_of(double value)
+{
+    uint64_t bits;
+    const double plain = value + 0.0; /* -0.0 becomes 0.0 */
+    memcpy(&bits, &plain, sizeof bits);
+    return bits ^ (bits >> 63 ? ~(uint64_t)0 : (uint64_t)1 << 63);
+}
+
+static inline double of_rank(uint64_t rank)
+{
+    const uint64_t bits = rank ^ (rank >> 63 ? (uint64_t)1 << 63 : ~(uint64_t)0);
+    double value;
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+/* Sort by eleven binary places after the other, from the last ones on. Places that all numbers
+ * share are left out. The sorted ranks are where the result says. */
+enum { PLACES = 11, TURNS = 6, HEAPS = 1 << PLACES };
+static uint64_t *by_places(uint64_t *given, uint64_t *other, Py_ssize_t n, Py_ssize_t *heaps)
+{
+    memset(heaps, 0, sizeof(*heaps) * TURNS * HEAPS);
+    for (Py_ssize_t k = 0; k < n; k++)
+        for (int turn = 0; turn < TURNS; turn++)
+            heaps[turn * HEAPS + (given[k] >> (turn * PLACES) & (HEAPS - 1))]++;
+    for (int turn = 0; turn < TURNS; turn++) {
+        Py_ssize_t *heap = heaps + turn * HEAPS, start = 0;
+        const int shift = turn * PLACES;
+        if (heap[given[0] >> shift & (HEAPS - 1)] == n)
+            continue;
+        for (int h = 0; h < HEAPS; h++) {
+            const Py_ssize_t many = heap[h];
+            heap[h] = start;
+            start += many;
+        }
+        for (Py_ssize_t k = 0; k < n; k++)
+            other[heap[given[k] >> shift & (HEAPS - 1)]++] = given[k];
+        uint64_t *swap = given;
+        given = other;
+        other = swap;
+    }
+    return given;
+}
+
+/* (sample,): the numbers in increasing order, as a list. This is sorted() for floats. */
+static PyObject *run_sorted_floats(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    const Py_ssize_t n = names == NULL && count == 1 ? length_of(args[0]) : -1;
+    if (n < 256 || n > PY_SSIZE_T_MAX / 64)
+        return NULL; /* sorted() is as fast */
+    PyObject *made = NULL;
+    double *x = doubles(3 * n);
+    Py_ssize_t *heaps = PyMem_Malloc(sizeof(*heaps) * TURNS * HEAPS);
+    if (x != NULL && heaps == NULL)
+        PyErr_NoMemory();
+    if (x != NULL && heaps != NULL && load_vector(args[0], n, x, 0)) {
+        uint64_t *ranks = (uint64_t *)(void *)(x + n);
+        for (Py_ssize_t k = 0; k < n; k++)
+            ranks[k] = rank_of(x[k]);
+        ranks = by_places(ranks, ranks + n, n, heaps);
+        made = PyList_New(n);
+        Py_ssize_t zero = 0; /* zeros of both signs keep their order */
+        for (Py_ssize_t k = 0; made != NULL && k < n; k++) {
+            double value = of_rank(ranks[k]);
+            if (value == 0.0) {
+                while (x[zero] != 0.0)
+                    zero++;
+                value = x[zero++];
+            }
+            PyObject *number = PyFloat_FromDouble(value);
+            if (number == NULL)
+                Py_CLEAR(made);
+            else
+                PyList_SET_ITEM(made, k, number);
+        }
+    }
+    PyMem_Free(heaps);
+    PyMem_Free(x);
+    return made;
+}
+
 const KernelEntry statistics_kernels[] = {
+    {"scaled_moments", run_scaled_moments},
+    {"squared_spread", run_squared_spread},
+    {"sorted_floats", run_sorted_floats},
     {"average_ranks", run_average_ranks},
     {"positive_sequence", run_positive_sequence},
     {"gaussian_rows", run_gaussian_rows},

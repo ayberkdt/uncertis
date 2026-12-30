@@ -28,6 +28,7 @@ EXPECTED = {
     "filters/ensemble_transform": {"symmetric_eigen", "matmul"},
     "filters/particles": {"solve_lower_many"},
     "input/array_eigen_20": {"symmetric_eigen"},
+    "input/array_sample_5000": {"_squared_spread", "_sorted_floats"},
     "input/array_solve_30": {"_lu_solve_with_floor"},
     "input/array_transform_4096": {"transform"},
     "input/smooth_process_fit": {"_likelihood_parts", "_kernel_rows"},
@@ -111,7 +112,6 @@ ASIDE = {
 TARGETS = {
     *(f"inference/{name}" for name in ("langevin", "metropolis", "no_u_turn")),
     *(f"inference/{name}" for name in ("program", "slices", "walkers")),
-    "input/array_sample_5000",
     *("matrices/eigen_24", "matrices/exponential_24", "matrices/lyapunov_16"),
     *("matrices/riccati_6", "matrices/roots_and_logarithms_16", "matrices/schur_24"),
     *("ode/stiff_reactions", "ode/stiff_recorded", "sparse/conjugate_gradient_1600"),

@@ -8,7 +8,7 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
 [ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
 [ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
-[ADR-0730](../docs/adr/ADR-0730-numbers-as-users-have-them.md)). The library works
+[ADR-0731](../docs/adr/ADR-0731-spread-and-order-of-a-sample.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -133,7 +133,7 @@ Laws, random numbers and studies:
 | `bins.h`, `bins.c` | Counts of floats in bins that are given by their leading digits |
 | `resampling.c` | Resamples and permutations of any objects |
 | `pairs.c` | Distances between points, and sums over the pairs of permuted samples |
-| `statistics.c` | Ranks, autocorrelations, sums of Gaussian terms, the tails of the normal law, clouds of particles |
+| `statistics.c` | Spread, order and ranks of a sample, autocorrelations, sums of Gaussian terms, the tails of the normal law, clouds of particles |
 | `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process, and the basis of a polynomial chaos |
 
 `exact.h` decides with a bound whether the last digit of a sum is certain, and whether a sum that

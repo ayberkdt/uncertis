@@ -17,6 +17,7 @@ Vector = tuple[float, ...]
 #: its largest square above ``2**-960 / n``, so the squares that are subnormal
 #: or underflow are below its rounding.
 _SQUARES_REPRESENTABLE = 2.0**-960
+_MANY_VALUES = 256
 
 
 @_compiled("dot")
@@ -88,6 +89,33 @@ def rounded_sum(values: Sequence[float]) -> float:
 
     """
     return math.fsum(values)
+
+
+@_compiled("sorted_floats")
+@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+def _sorted_floats(values: Sequence[float]) -> list[float]:
+    """Return ``sorted(values)``.
+
+    References:
+        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+    """
+    return sorted(values)
+
+
+@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+def sorted_floats(values: Sequence[float]) -> list[float]:
+    """Return floats in increasing order: ``sorted`` for a tuple or a list of floats.
+
+    Args:
+        values: Floats without missing numbers.
+
+    References:
+        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+    """
+    # The kernel sorts by the digits of the numbers. That pays for many of them only.
+    return sorted(values) if len(values) < _MANY_VALUES else _sorted_floats(values)
 
 
 @_compiled("euclidean_norm")

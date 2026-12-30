@@ -33,6 +33,25 @@ def with_equal_values(stream: random.Random) -> tuple[Any, ...]:
     return (tuple(found) if stream.random() < 0.7 else found,)
 
 
+def measurements(stream: random.Random) -> tuple[Any, ...]:
+    """Return a sample around a large, a small or no level; it may be constant."""
+    level = stream.choice((0.0, 3.0, -1e8, 1e-7))
+    scale = stream.choice((1.0, 1e-9, 1e120, 0.0))
+    size = stream.choice((1, 2, 3, 10, 17, 40, 200))
+    return (tuple([level + scale * v for v in gaussian(stream, size)]),)
+
+
+def many_values(stream: random.Random) -> tuple[Any, ...]:
+    """Return enough numbers for the kernel that sorts, often with zeros and ties."""
+    digits = stream.choice((0, 2, 17))
+    spread = stream.choice((0, 0, 200))
+    found = [
+        round(v, digits) * 10.0 ** stream.randint(-spread, spread)
+        for v in gaussian(stream, stream.choice((256, 257, 400, 900)))
+    ]
+    return (tuple(found) if stream.random() < 0.7 else found,)
+
+
 def deviations(stream: random.Random) -> tuple[Any, ...]:
     """Return centred chains, slow and fast ones, and the variance of their means."""
     chains, size = stream.randint(1, 4), stream.choice((2, 5, 8, 9, 12, 15, 40, 77))
@@ -254,6 +273,9 @@ def rows_of_a_step(stream: random.Random) -> tuple[Any, ...]:
 
 MAKERS = {
     "average_ranks": with_equal_values,
+    "scaled_moments": measurements,
+    "squared_spread": measurements,
+    "sorted_floats": many_values,
     "positive_sequence": deviations,
     "gaussian_rows": distances,
     "unbiased_sums": lambda s: validation(s, math.sqrt(8.0)),

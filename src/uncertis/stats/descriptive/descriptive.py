@@ -9,6 +9,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import rounded_sum
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import coerce_finite_sample
 
 
@@ -152,6 +153,7 @@ def _check_ddof(ddof: int, size: int, noun: str) -> None:
         raise ValueError(f"ddof must satisfy 0 <= ddof < number of {noun}")
 
 
+@_compiled("scaled_moments")
 @_source("REF-CHAN-GOLUB-LEVEQUE-1983", where=None, relation="background")
 @_source("REF-NIST-EDA", where="Section 1.3.5.2", relation="background")
 def _scaled_moments(
@@ -175,6 +177,22 @@ def _scaled_moments(
     """
     scaled, exponent = _scaled_deviations(sample, _refined_center(sample))
     return scaled, max(0.0, _corrected_cross_sum(scaled, scaled)), exponent
+
+
+@_compiled("squared_spread")
+@_source("REF-CHAN-GOLUB-LEVEQUE-1983", where=None, relation="background")
+def _squared_spread(sample: tuple[float, ...]) -> tuple[float, int]:
+    """Return the sum of squares and the exponent of :func:`_scaled_moments`.
+
+    Args:
+        sample: Validated non-empty tuple of finite floats.
+
+    References:
+        [REF-CHAN-GOLUB-LEVEQUE-1983]. No equation is evaluated here.
+
+    """
+    _, total, exponent = _scaled_moments(sample)
+    return total, exponent
 
 
 @_equation("EQ-STAT-001")
@@ -267,7 +285,7 @@ def variance(values: Iterable[float], *, ddof: int = 0) -> float:
     """
     sample = coerce_finite_sample(values)
     _check_ddof(ddof, len(sample), "observations")
-    _, total, exponent = _scaled_moments(sample)
+    total, exponent = _squared_spread(sample)
     try:
         return math.ldexp(total / (len(sample) - ddof), 2 * exponent)
     except OverflowError:
@@ -321,7 +339,7 @@ def standard_deviation(values: Iterable[float], *, ddof: int = 0) -> float:
     """
     sample = coerce_finite_sample(values)
     _check_ddof(ddof, len(sample), "observations")
-    _, total, exponent = _scaled_moments(sample)
+    total, exponent = _squared_spread(sample)
     try:
         return math.ldexp(math.sqrt(total / (len(sample) - ddof)), exponent)
     except OverflowError:

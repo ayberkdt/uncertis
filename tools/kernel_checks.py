@@ -876,6 +876,22 @@ ERRORS: tuple[PlantedError, ...] = (
         "a matrix with a small pivot counts as a matrix without a factor",
     ),
     PlantedError(
+        "zeros_that_lose_their_order",
+        "statistics.c",
+        "                value = x[zero++];\n",
+        "",
+        ORDINARY,
+        "a sorted sample has a zero of the other sign",
+    ),
+    PlantedError(
+        "spread_around_the_first_mean",
+        "statistics.c",
+        "const double centre = first + rest / (double)n;",
+        "const double centre = first + 0.0 * rest;",
+        ORDINARY,
+        "the variance has the error of the rounded mean",
+    ),
+    PlantedError(
         "comparison_that_ignores_types",
         "kernels.c",
         "    if (Py_TYPE(a) != Py_TYPE(b))\n        return 0;",
