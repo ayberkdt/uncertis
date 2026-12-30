@@ -8,7 +8,7 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
 [ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
 [ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
-[ADR-0738](../docs/adr/ADR-0738-sums-that-cancel-and-lengths-of-vectors.md)). The library works
+[ADR-0739](../docs/adr/ADR-0739-sparse-factors-in-compiled-code.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -109,7 +109,8 @@ Linear algebra, integration and recorded functions:
 | `dense.c` | Products, factorizations, solves, exponentials, eigenvalues of symmetric matrices, singular values |
 | `spectra.c` | General real matrices: balancing, the Schur form, eigenvectors, the complex triangle |
 | `triangles.c` | Matrices of complex numbers: products, equations with triangles, the root of a triangle |
-| `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
+| `sparse.h`, `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
+| `sparse_lu.c` | Matching, pattern, factors and solves of sparse matrices without symmetry |
 | `elimination.c` | Narrow linear systems of floats and complex numbers, and a round of the iteration for implicit steps |
 | `transforms.c` | Discrete Fourier transforms of complex and real numbers |
 | `fits.c` | The steps of a fit by least squares, and Jacobians from differences |

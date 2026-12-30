@@ -703,8 +703,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="sparse_lu_transpose_upper_sign",
         path="uncertis/numerics/linalg/sparse_lu.py",
-        old="s -= ux[p] * w[ui[p]]",
-        new="s += ux[p] * w[ui[p]]",
+        old="s -= ux[p] * z[ui[p]]",
+        new="s += ux[p] * z[ui[p]]",
         tests=("test_sparse_lu",),
         origin="wave M5, ADR-0459: numerics/linalg/sparse_lu.py",
         meaning="the transposed solve with U adds the update",
@@ -22432,6 +22432,15 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_units.OptimizationTests",),
         origin="negative control of ADR-0628",
         meaning="the sizes of the variables are not taken from the coefficients",
+    ),
+    Mutant(
+        name="patterns_of_one_triangle",
+        path="uncertis/numerics/linalg/sparse_lu.py",
+        old="            for i in rows:\n                near[i].add(j)\n",
+        new="            for i in rows[:0]:\n                near[i].add(j)\n",
+        tests=("test_compiled_solvers", "test_sparse_lu",),
+        origin="negative control of ADR-0739",
+        meaning="the order of the columns comes from A instead of A + A'",
     ),
 )
 

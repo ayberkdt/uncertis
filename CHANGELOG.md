@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0738)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0739)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -56,6 +56,8 @@ the mathematics re-derived.
   24 rows, with the same bits, and `solve_continuous_riccati` is five times as fast (ADR-0737).
 - Lengths of vectors, and sums whose terms cancel, are formed with twice the digits before a kernel takes its slow way. `norm` takes 1.5 microseconds instead of
   5.9 for 1,000 numbers, and products of nearly orthogonal vectors are ten times as fast, with the same digits (ADR-0738).
+- Sparse factors without symmetry and the orders of their columns have kernels. `sparse_lu_factor` and a solution take 3.5 ms instead of 89 for a matrix with
+  900 rows, and 80 instead of 135 without kernels (ADR-0739).
 
 ### Fixed (reduced models, ADR-0735)
 

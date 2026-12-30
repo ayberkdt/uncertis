@@ -47,7 +47,7 @@ LONG = frozenset(
         *("metropolis_walk", "slice_sweeps", "stretch_moves", "balanced", "real_schur"),
         *("complex_product", "complex_triangle", "exponential_series", "schur_vectors"),
         *("rounded_products", "triangular_root", "triangular_sylvester"),
-        *("upper_solved",),
+        *("upper_solved", "lu_columns", "matched_columns", "ordering_pattern"),
     }
 )
 

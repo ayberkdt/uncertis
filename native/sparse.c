@@ -4,70 +4,10 @@
  * All sums are formed one term after the other, as the Python functions do. The places come
  * from Python objects, so every one of them is checked before it is used; if one does not
  * fit, the kernel steps aside. */
-#include "kernels.h"
 #include "exact.h"
+#include "sparse.h"
 
-#include <limits.h>
-
-#define MOST_ENTRIES (INT_MAX / 8)
-
-/* Integers from ``low`` to ``high`` - 1; 0 for everything else */
-static int load_places(PyObject *object, Py_ssize_t size, int low, Py_ssize_t high, int *into)
-{
-    if (length_of(object) != size)
-        return 0;
-    PyObject *const *items = items_of(object);
-    for (Py_ssize_t k = 0; k < size; k++) {
-        int beyond = 0;
-        if (!PyLong_CheckExact(items[k]))
-            return 0;
-        const long value = PyLong_AsLongAndOverflow(items[k], &beyond);
-        if (beyond || value < low || value >= high)
-            return 0;
-        into[k] = (int)value;
-    }
-    return 1;
-}
-
-/* Pointers to ``slices`` slices of ``entries`` entries, which begin at 0 and do not shrink */
-static int load_pointers(PyObject *object, Py_ssize_t slices, Py_ssize_t entries, int *into)
-{
-    if (!load_places(object, slices + 1, 0, entries + 1, into) || into[0] != 0 ||
-        into[slices] != entries)
-        return 0;
-    for (Py_ssize_t k = 0; k < slices; k++)
-        if (into[k] > into[k + 1])
-            return 0;
-    return 1;
-}
-
-static PyObject *places_to_tuple(const int *from, Py_ssize_t size)
-{
-    PyObject *made = PyTuple_New(size);
-    for (Py_ssize_t k = 0; made != NULL && k < size; k++) {
-        PyObject *value = PyLong_FromLong(from[k]);
-        if (value == NULL)
-            Py_CLEAR(made);
-        else
-            PyTuple_SET_ITEM(made, k, value);
-    }
-    return made;
-}
-
-/* Space for integers and for doubles in one block that begins with the doubles */
-static double *space(Py_ssize_t numbers, Py_ssize_t integers, int **places)
-{
-    double *room = doubles(numbers + integers / 2 + 1);
-    *places = room == NULL ? NULL : (int *)(room + numbers);
-    return room;
-}
-
-/* The length of a tuple or list, or -1 if it is too long for this file */
-static Py_ssize_t count_of(PyObject *object)
-{
-    const Py_ssize_t size = length_of(object);
-    return size <= MOST_ENTRIES ? size : -1;
-}
+#include <stdint.h>
 
 /* -- Products and transposition ----------------------------------------------------------- */
 
@@ -365,6 +305,92 @@ static void settle(long long *tree, Py_ssize_t size, Py_ssize_t leaf, long long 
         tree[at] = tree[2 * at] < tree[2 * at + 1] ? tree[2 * at] : tree[2 * at + 1];
 }
 
+/* The number of neighbours and the node in one number */
+static inline long long degree_of(int neighbours, Py_ssize_t node)
+{
+    return (long long)neighbours << 32 | (long long)node;
+}
+
+static void start_tree(long long *tree, Py_ssize_t size)
+{
+    for (Py_ssize_t k = size - 1; k > 0; k--)
+        tree[k] = tree[2 * k] < tree[2 * k + 1] ? tree[2 * k] : tree[2 * k + 1];
+}
+
+#define WORD 64
+/* Up to this size a graph has one bit for every pair of nodes: 8 MB at most. */
+#define MOST_NODES_IN_BITS 8192
+
+static inline int bits_in(uint64_t word)
+{
+#if defined(__GNUC__) || defined(__clang__)
+    return __builtin_popcountll(word);
+#else
+    word = word - ((word >> 1) & 0x5555555555555555u);
+    word = (word & 0x3333333333333333u) + ((word >> 2) & 0x3333333333333333u);
+    return (int)((((word + (word >> 4)) & 0x0f0f0f0f0f0f0f0fu) * 0x0101010101010101u) >> 56);
+#endif
+}
+
+/* Join the neighbours of ``node``, whose row is ``row``. 0 if one of them is gone already */
+FOR_THIS_PROCESSOR
+static int join_in_bits(uint64_t *bits, Py_ssize_t words, Py_ssize_t size, int node,
+                        long long *tree)
+{
+    const uint64_t *restrict clique = bits + node * words;
+    for (Py_ssize_t w = 0; w < words; w++)
+        for (uint64_t left = clique[w]; left != 0; left &= left - 1) {
+            const Py_ssize_t other = w * WORD + bits_in((left & (0 - left)) - 1);
+            uint64_t *restrict row = bits + other * words;
+            int neighbours = 0;
+            for (Py_ssize_t k = 0; k < words; k++)
+                row[k] |= clique[k];
+            row[node / WORD] &= ~((uint64_t)1 << (node % WORD));
+            row[w] &= ~(left & (0 - left));
+            for (Py_ssize_t k = 0; k < words; k++)
+                neighbours += bits_in(row[k]);
+            if (tree[size + other] == LLONG_MAX)
+                return 0;
+            settle(tree, size, other, degree_of(neighbours, other));
+        }
+    return 1;
+}
+
+/* The same ordering as below, with one bit for every pair of nodes */
+static int order_in_bits(const int *pointer, const int *index, const double *data,
+                         Py_ssize_t size, int *order, long long *tree)
+{
+    const Py_ssize_t words = (size + WORD - 1) / WORD;
+    uint64_t *bits = PyMem_Calloc((size_t)(size * words), sizeof(uint64_t));
+    double work = 0.0;
+    int fine = bits != NULL;
+    if (!fine)
+        PyErr_NoMemory();
+    for (int k = 0; fine && k < size; k++) {
+        int neighbours = 0;
+        for (int p = pointer[k]; fine && p < pointer[k + 1]; p++) {
+            fine = p == pointer[k] || index[p - 1] < index[p];
+            if (index[p] != k && data[p] != 0.0) {
+                bits[k * words + index[p] / WORD] |= (uint64_t)1 << (index[p] % WORD);
+                neighbours++;
+            }
+        }
+        tree[size + k] = degree_of(neighbours, k);
+    }
+    if (fine)
+        start_tree(tree, size);
+    for (Py_ssize_t k = 0; fine && k < size; k++) {
+        const int node = (int)(tree[1] & 0xffffffffLL);
+        const double neighbours = (double)(tree[1] >> 32);
+        order[k] = node;
+        settle(tree, size, node, LLONG_MAX);
+        fine = go_on(&work, neighbours * (double)(words + 20)) &&
+               join_in_bits(bits, words, size, node, tree);
+    }
+    PyMem_Free(bits);
+    return fine;
+}
+
 /* (indptr, indices, data): the nodes in the order of their elimination. The next one has the
  * fewest neighbours, and among those the lowest number; its neighbours are joined then. */
 static PyObject *run_minimum_degree(PyObject *const *args, Py_ssize_t count, PyObject *names)
@@ -376,6 +402,17 @@ static PyObject *run_minimum_degree(PyObject *const *args, Py_ssize_t count, PyO
         return NULL;
     int *room;
     double *data = space(entries + 2 * size, size + 1 + entries + 2 * size, &room), work = 0.0;
+    if (data != NULL && size <= MOST_NODES_IN_BITS) {
+        int *pointer = room, *index = pointer + size + 1, *order = index + entries;
+        const int fine = load_pointers(args[0], size, entries, pointer) &&
+                         load_places(args[1], entries, 0, size, index) &&
+                         load_vector(args[2], entries, data, 0) &&
+                         order_in_bits(pointer, index, data, size, order,
+                                       (long long *)(void *)(data + entries));
+        PyObject *result = fine ? places_to_tuple(order, size) : NULL;
+        PyMem_Free(data);
+        return result;
+    }
     Neighbours *row = data == NULL ? NULL : PyMem_Calloc((size_t)size, sizeof(Neighbours));
     if (row == NULL) {
         if (data != NULL)
@@ -403,11 +440,10 @@ static PyObject *run_minimum_degree(PyObject *const *args, Py_ssize_t count, PyO
                 row[k].at[row[k].count++] = index[p];
         }
     }
-    /* The number of neighbours and the node in one number */
     for (Py_ssize_t k = 0; fine && k < size; k++)
-        tree[size + k] = (long long)row[k].count << 32 | (long long)k;
-    for (Py_ssize_t k = size - 1; fine && k > 0; k--)
-        tree[k] = tree[2 * k] < tree[2 * k + 1] ? tree[2 * k] : tree[2 * k + 1];
+        tree[size + k] = degree_of(row[k].count, k);
+    if (fine)
+        start_tree(tree, size);
     for (Py_ssize_t k = 0; fine && k < size; k++) {
         const int node = (int)(tree[1] & 0xffffffffLL);
         order[k] = node;
@@ -420,7 +456,7 @@ static PyObject *run_minimum_degree(PyObject *const *args, Py_ssize_t count, PyO
             /* A node that is gone already is no neighbour if the matrix is symmetric. */
             fine = fine && tree[size + other] != LLONG_MAX;
             if (fine)
-                settle(tree, size, other, (long long)row[other].count << 32 | other);
+                settle(tree, size, other, degree_of(row[other].count, other));
         }
         row[node].count = 0;
     }

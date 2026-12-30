@@ -173,6 +173,10 @@ USERS = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
 PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
+SOLVERS = (
+    *("test_compiled_solvers", "test_kernels.SameResults"),
+    "test_kernel_interrupts.Interrupts",
+)
 INTERRUPTS = ("test_kernel_interrupts",)
 POWERS = ("test_kernel_powers",)
 FLOWS = ("test_kernel_flow",)
@@ -575,7 +579,7 @@ ERRORS: tuple[PlantedError, ...] = (
         "sparse.c",
         "count += next != node && next != itself;",
         "count += next != itself;",
-        ORDINARY,
+        SOLVERS,
         "an eliminated node still counts as a neighbour",
     ),
     PlantedError(
@@ -786,6 +790,81 @@ ERRORS: tuple[PlantedError, ...] = (
         "return digits > 0;",
         TRANSFORMS,
         "large numbers overflow inside a transform",
+    ),
+    PlantedError(
+        "degrees_without_the_last_nodes",
+        "sparse.c",
+        "neighbours += bits_in(row[k]);",
+        "neighbours += k + 1 < words || words == 1 ? bits_in(row[k]) : 0;",
+        SOLVERS,
+        "a node has too few neighbours if there are more than 64 nodes",
+    ),
+    PlantedError(
+        "joined_neighbours_that_stay",
+        "sparse.c",
+        "row[node / WORD] &= ~((uint64_t)1 << (node % WORD));",
+        "row[node / WORD] &= ~(uint64_t)0;",
+        SOLVERS,
+        "an eliminated node still counts as a neighbour in the table of pairs",
+    ),
+    PlantedError(
+        "a_matching_with_old_visits",
+        "sparse_lu.c",
+        "while (p < end && visited[index[p]] == turn)",
+        "while (p < end && visited[index[p]] >= 0)",
+        SOLVERS,
+        "a search does not enter the rows of an earlier search",
+    ),
+    PlantedError(
+        "patterns_without_the_diagonal",
+        "sparse_lu.c",
+        "int *at = list.at + list.size, many = joined(at, 0, &j, 1, mark, j);",
+        "int *at = list.at + list.size, many = joined(at, 0, &j, 0, mark, j);",
+        SOLVERS,
+        "a column without entries is missing in the pattern",
+    ),
+    PlantedError(
+        "pivots_with_the_largest_row",
+        "sparse_lu.c",
+        "if (size > best || (size == best && row < chosen)) {",
+        "if (size > best || (size == best && row > chosen)) {",
+        SOLVERS,
+        "of two equal candidates the other one is taken",
+    ),
+    PlantedError(
+        "pivots_that_ignore_the_threshold",
+        "sparse_lu.c",
+        "fabs(e->work[k]) >= e->threshold * best)",
+        "fabs(e->work[k]) >= best)",
+        SOLVERS,
+        "a diagonal entry that is large enough is passed over",
+    ),
+    PlantedError(
+        "columns_in_the_wrong_order",
+        "sparse_lu.c",
+        "for (int m = found - 1; m >= 0; m--) {\n            const int c = "
+        "e->place[e->reach[m]];",
+        "for (int m = 0; m < found; m++) {\n            const int c = "
+        "e->place[e->reach[m]];",
+        SOLVERS,
+        "a column is used before it is complete",
+    ),
+    PlantedError(
+        "ratios_of_the_candidate",
+        "sparse_lu.c",
+        "const double scale = candidate != 0.0 ? candidate : of_rows != 0.0 ? "
+        "of_rows : column;",
+        "const double scale = candidate != 0.0 ? candidate : column;",
+        SOLVERS,
+        "a pivot that only comes from other rows is compared with another number",
+    ),
+    PlantedError(
+        "transposed_solutions_without_a_diagonal",
+        "sparse_lu.c",
+        "z[j] = s / diagonal[j];\n        }",
+        "z[j] = s;\n        }",
+        SOLVERS,
+        "the last step of a transposed triangle is missing",
     ),
     PlantedError(
         "sparse_ordering_that_leaves_nodes_out",

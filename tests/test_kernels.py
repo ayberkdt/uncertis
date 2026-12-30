@@ -38,6 +38,7 @@ import chain_helpers
 import law_helpers
 import loop_helpers
 import matrix_helpers
+import solver_helpers
 import sparse_helpers
 
 from uncertis.core import kernels
@@ -379,6 +380,7 @@ ARGUMENTS: dict[str, Make] = {
     **law_helpers.MAKERS,
     **chain_helpers.MAKERS,
     **matrix_helpers.MAKERS,
+    **solver_helpers.MAKERS,
 }
 #: Number of the last arguments that are not spoiled. The largest degree of a polynomial
 #: is one: with 2**60 the Python function would not end.
