@@ -20,8 +20,10 @@ Assumptions:
 
 Common pitfalls:
     - Two eigenvalues on both sides of the cut of ``log`` or ``sqrt``, for example a
-      pair near the negative axis, have no common power series there. The functions here
-      refuse such a matrix.
+      pair near the negative axis, have no common power series there. They are kept in
+      two blocks, and the closer they are, the larger are the errors.
+      ``matrix_function_with_error`` tells how large, and without a digit left the
+      functions raise ``ArithmeticError``.
     - A small residual is not a small error. ``function_condition`` tells the size of
       the error that rounding of ``A`` alone causes.
 
@@ -44,6 +46,11 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.differential_algebra import complex_expansion
+from uncertis.numerics.differential_algebra.complex_series import (
+    Places,
+    expansion_beside_cuts,
+    on_two_sides,
+)
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.spectral import _matrices as m
 from uncertis.numerics.spectral.schur import ordered, triangularized
@@ -149,13 +156,7 @@ def matrix_function_with_error(
 
     """
     t, q = triangularized(m.checked(matrix))
-    value, error, _ = _triangular_function(function, t, q)
-    if not math.isfinite(m.size(value)):
-        raise ArithmeticError("the function is not finite at an eigenvalue")
-    if not error <= 0.1 * m.size(value) and error > 0.0:
-        raise ArithmeticError(
-            "the eigenvalues are too close and the matrix is too far from normal"
-        )
+    value, error = _with_digits(function, t, q)
     return _realized(_back(q, value), matrix, function), error
 
 
@@ -229,6 +230,7 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
     Raises:
         BranchCutError: If the exponent is not whole and an eigenvalue is zero or on the
             negative real axis.
+        ArithmeticError: If the rounding errors would leave no digit.
 
     References:
         [EQ-SPEC-FUN-003], [REF-HIGHAM-2008].
@@ -254,7 +256,7 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
         return m.as_result(found, m.is_real(matrix))
     t, q = triangularized(rows)
     _off_the_cut(t, "power")
-    value, _, _ = _triangular_function(lambda x: x**exponent, t, q)
+    value, _ = _with_digits(lambda x: x**exponent, t, q)
     return _realized(_back(q, value), matrix, None)
 
 
@@ -424,6 +426,27 @@ def _back(q: Rows, middle: Rows) -> Rows:
 
 
 @_equation("EQ-SPEC-FUN-001")
+def _with_digits(function: Analytic, t: Rows, q: Rows) -> tuple[Rows, float]:
+    """Return a function of an upper triangular matrix and an estimate of its errors.
+
+    Raises:
+        ArithmeticError: If no digit is left.
+
+    References:
+        [EQ-SPEC-FUN-001]. No other equation is evaluated.
+
+    """
+    value, error, _ = _triangular_function(function, t, q)
+    if not math.isfinite(m.size(value)):
+        raise ArithmeticError("the function is not finite at an eigenvalue")
+    if not error <= 0.1 * m.size(value) and error > 0.0:
+        raise ArithmeticError(
+            "the eigenvalues are too close and the matrix is too far from normal"
+        )
+    return value, error
+
+
+@_equation("EQ-SPEC-FUN-001")
 def _is_real_function(function: Analytic, t: Rows) -> bool:
     """Return whether a function has conjugate values at conjugate eigenvalues.
 
@@ -444,6 +467,15 @@ def _is_real_function(function: Analytic, t: Rows) -> bool:
 def _realized(found: Rows, matrix: Any, function: Analytic | None) -> Result:
     """Return a result with real numbers if its imaginary parts are rounding errors.
 
+    Args:
+        found: The result.
+        matrix: The matrix that it belongs to.
+        function: The function, or ``None`` for one of those here, which are real for
+            every real matrix that they accept.
+
+    Raises:
+        ArithmeticError: If a real result has large imaginary parts.
+
     References:
         [EQ-SPEC-FUN-001]. No other equation is evaluated.
 
@@ -454,6 +486,11 @@ def _realized(found: Rows, matrix: Any, function: Analytic | None) -> Result:
         rest = math.hypot(*(v.imag for row in found for v in row))
         limit = 1e-6 if function is not None else 1e-3
         real = rest <= limit * whole
+        if not real and function is None:
+            raise ArithmeticError(
+                "the eigenvalues are too close and the matrix is too far from normal: "
+                "a real result has large imaginary parts"
+            )
     return m.as_result(found, real)
 
 
@@ -601,29 +638,73 @@ def _copies(t: Rows) -> tuple[Rows, Rows]:
 
 
 @_equation("EQ-SPEC-FUN-001")
-def _reach(function: Analytic, center: complex) -> float:
-    """Return about the radius of the power series at a number.
+def _reach(terms: Sequence[complex]) -> float:
+    """Return about the radius of a power series with 24 terms.
 
     References:
         [EQ-SPEC-FUN-001]. No other equation is evaluated.
 
     """
-    terms = complex_expansion(function, center, 24)
     top = max(abs(c) ** (1.0 / k) if c else 0.0 for k, c in enumerate(terms) if k >= 20)
     return 1.0 / max(top, 1e-6)
 
 
-@_equation("EQ-SPEC-FUN-001")
-def _groups(values: Sequence[complex], reach: Sequence[float]) -> tuple[int, ...]:
-    """Return the number of the group of each eigenvalue; close ones share a group.
-
-    Two eigenvalues are close if their distance is below the reach of both of them.
+@dataclass(frozen=True, slots=True)
+class _Germ:
+    """The power series of a function at a number, and its position beside the cuts.
 
     References:
         [EQ-SPEC-FUN-001]. No other equation is evaluated.
 
     """
-    n = len(values)
+
+    center: complex
+    terms: tuple[complex, ...]
+    places: Places
+
+    @_equation("EQ-SPEC-FUN-001")
+    def continues_to(self, other: _Germ) -> bool:
+        """Return whether the series has the value of the function at another number.
+
+        It has another value if a branch cut lies between them. A cut that cancels
+        later in the program, as in ``sqrt(x) * sqrt(x)``, does no harm.
+
+        References:
+            [EQ-SPEC-FUN-001]. No other equation is evaluated.
+
+        """
+        if not on_two_sides(self.places, other.places):
+            return True
+        step = other.center - self.center
+        parts = [c * step**k for k, c in enumerate(self.terms)]
+        sizes = list(map(abs, parts))
+        allowed = 1e-12 * sum(sizes) + 4.0 * max(sizes[-4:])
+        return abs(sum(parts) - other.terms[0]) <= allowed
+
+
+@_equation("EQ-SPEC-FUN-001")
+def _germ(function: Analytic, center: complex, order: int) -> _Germ:
+    """Return the power series of a function at a number.
+
+    References:
+        [EQ-SPEC-FUN-001]. No other equation is evaluated.
+
+    """
+    return _Germ(center, *expansion_beside_cuts(function, center, order))
+
+
+@_equation("EQ-SPEC-FUN-001")
+def _groups(germs: Sequence[_Germ], reach: Sequence[float]) -> tuple[int, ...]:
+    """Return the number of the group of each eigenvalue; close ones share a group.
+
+    Two eigenvalues are close if their distance is below the reach of both of them and
+    no branch cut of the function lies between them.
+
+    References:
+        [EQ-SPEC-FUN-001]. No other equation is evaluated.
+
+    """
+    n = len(germs)
     parent = list(range(n))
 
     @_equation("EQ-SPEC-FUN-001")
@@ -640,7 +721,8 @@ def _groups(values: Sequence[complex], reach: Sequence[float]) -> tuple[int, ...
 
     for i in range(n):
         for j in range(i):
-            if abs(values[i] - values[j]) <= min(reach[i], reach[j]):
+            distance = abs(germs[i].center - germs[j].center)
+            if distance <= min(reach[i], reach[j]) and germs[i].continues_to(germs[j]):
                 parent[root(i)] = root(j)
     names: dict[int, int] = {}
     return tuple(names.setdefault(root(i), len(names)) for i in range(n))
@@ -660,11 +742,11 @@ def _triangular_function(
 
     """
     n = len(t)
-    values = [t[i][i] for i in range(n)]
-    reach = [_reach(function, v) for v in values]
+    germs = [_germ(function, t[i][i], 24) for i in range(n)]
+    reach = [_reach(germ.terms) for germ in germs]
     ways = []
     for share, most in ((0.1, 1.0), (0.1, math.inf), (0.4, math.inf), (0.02, 1.0)):
-        way = _groups(values, [share * min(most, r) for r in reach])
+        way = _groups(germs, [share * min(most, r) for r in reach])
         if way not in ways:
             ways.append(way)
     best: tuple[Rows, Rows, Rows, tuple[int, ...]] | None = None
@@ -780,7 +862,8 @@ def _atomic(function: Analytic, t: Rows) -> tuple[Rows, Rows]:
         rest[i][i] -= center
     sizes = [[complex(abs(v)) for v in row] for row in rest]
     order = n + 8
-    terms = complex_expansion(function, center, order)
+    germ = _germ(function, center, order)
+    terms = germ.terms
     total = m.scaled(m.unit(n), terms[0])
     errors = m.scaled(m.unit(n), abs(terms[0]))
     power, moduli = m.unit(n), m.unit(n)
@@ -794,7 +877,8 @@ def _atomic(function: Analytic, t: Rows) -> tuple[Rows, Rows]:
                 raise ArithmeticError(
                     "the power series does not converge on close eigenvalues"
                 )
-            terms = complex_expansion(function, center, order)
+            germ = _germ(function, center, order)
+            terms = germ.terms
         power = m.product(power, rest)
         size = m.size(power)
         if size == 0.0:
@@ -805,6 +889,10 @@ def _atomic(function: Analytic, t: Rows) -> tuple[Rows, Rows]:
             errors = m.combined(errors, moduli, abs(terms[k]))
         small = abs(terms[k]) * size <= m.UNIT * m.size(total)
         quiet = quiet + 1 if small else 0
+    if germ.places:
+        ends = [_germ(function, t[i][i], 0) for i in range(n)]
+        if not all(map(germ.continues_to, ends)):
+            raise ArithmeticError("a branch cut lies between close eigenvalues")
     return total, m.scaled(errors, n * m.UNIT)
 
 

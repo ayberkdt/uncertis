@@ -9,6 +9,7 @@ import unittest
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 from typing import Any
+from unittest import mock
 
 from uncertis.numerics import AutodiffUnsupportedError, admath
 from uncertis.numerics.differential_algebra import ComplexSeries, complex_expansion
@@ -17,6 +18,7 @@ from uncertis.numerics.spectral import (
     BranchCutError,
     function_condition,
     function_derivative,
+    functions,
     matrix_function,
     matrix_function_with_error,
     matrix_logarithm,
@@ -26,6 +28,7 @@ from uncertis.numerics.spectral import (
     schur_form,
     spectral_projector,
 )
+from uncertis.numerics.spectral.functions import _atomic, _realized
 
 UNIT = 2.0**-53
 Rows = Sequence[Sequence[Any]]
@@ -398,6 +401,135 @@ class FunctionTests(unittest.TestCase):
             matrix_power([[1.0]], math.inf)
         root = matrix_square_root([[0.0, 1.0], [0.0, 4.0]])
         self.assertEqual(root, ((0.0, 0.5), (0.0, 2.0)))
+
+
+class BranchCutTests(unittest.TestCase):
+    """Eigenvalues on two sides of a branch cut (ADR-0746)."""
+
+    #: Functions, their values, and a number on the cut
+    CASES: tuple[tuple[str, Callable[[Any], Any], Callable[[Any], Any], complex], ...]
+    CASES = (
+        ("log", admath.log, cmath.log, -2.0),
+        ("log2", admath.log2, lambda z: cmath.log(z) / math.log(2.0), -0.3),
+        ("log1p", admath.log1p, lambda z: cmath.log(1.0 + z), -3.0),
+        ("sqrt", admath.sqrt, cmath.sqrt, -2.0),
+        ("power", lambda x: x ** (1.0 / 3.0), lambda z: z ** (1.0 / 3.0), -0.7),
+        ("tiny power", lambda x: x**1e-9, lambda z: z**1e-9, -0.7),
+        ("atan", admath.atan, cmath.atan, 2.0j),
+        ("atan", admath.atan, cmath.atan, -1.5j),
+        ("asin", admath.asin, cmath.asin, 1.7),
+        ("acos", admath.acos, cmath.acos, -1.2),
+        ("inside", lambda x: admath.sqrt(1.0 - x * x), None, 1.4),
+    )
+
+    def test_triangles_with_two_eigenvalues(self) -> None:
+        """The corner is a quotient of differences of the function values."""
+        for name, program, values, place in self.CASES:
+            value = values or (lambda z: cmath.sqrt(1.0 - z * z))
+            across = 1.0 if name == "atan" else 1.0j
+            for distance in (0.2, 1e-2, 1e-4, 1e-6):
+                one, two = place + distance * across, place - distance * across
+                given = ((one, 3.0), (0.0, two))
+                corner = 3.0 * (value(one) - value(two)) / (one - two)
+                exact = ((value(one), corner), (0.0, value(two)))
+                found, error = matrix_function_with_error(program, given)
+                with self.subTest(name=name, distance=distance):
+                    allowed = 1e-14 * (size(exact) + size(given) / distance)
+                    self.assertLess(size(minus(found, exact)), allowed)
+                    self.assertLess(error, 10.0 * allowed)
+
+    def test_real_matrices_with_pairs(self) -> None:
+        """Planes in which a matrix turns by almost half a turn, mixed with others."""
+        rng = random.Random(7)
+        third = 1.0 / 3.0
+        for closeness in (0.3, 0.03, 1e-3, 1e-5):
+            angles = [math.pi - closeness, math.pi - 0.4, 0.7]
+            whole, logarithm, power = ([[0.0] * 6 for _ in range(6)] for _ in range(3))
+            for k, angle in enumerate(angles):
+                length, stretch = rng.uniform(0.5, 2.0), rng.uniform(0.5, 2.0)
+                turns = (
+                    (whole, length * cmath.exp(1j * angle)),
+                    (logarithm, complex(math.log(length), angle)),
+                    (power, length**third * cmath.exp(1j * third * angle)),
+                )
+                for rows, v in turns:
+                    rows[2 * k][2 * k : 2 * k + 2] = [v.real, -v.imag * stretch]
+                    rows[2 * k + 1][2 * k : 2 * k + 2] = [v.imag / stretch, v.real]
+            v = [rng.gauss(0.0, 1.0) for _ in range(6)]
+            length = math.fsum(x * x for x in v)
+            mirror = [
+                [float(i == j) - 2.0 * v[i] * v[j] / length for j in range(6)]
+                for i in range(6)
+            ]
+            given, exact_logarithm, exact_power = (
+                times(times(mirror, rows), mirror) for rows in (whole, logarithm, power)
+            )
+            allowed = 2e-14 / closeness
+            with self.subTest(closeness=closeness):
+                for found in (
+                    matrix_logarithm(given),
+                    matrix_function(admath.log, given),
+                ):
+                    self.assertLess(size(minus(found, exact_logarithm)), allowed)
+                cube_root = matrix_power(given, third)
+                self.assertIsInstance(cube_root[0][0], float)
+                self.assertLess(size(minus(cube_root, exact_power)), allowed)
+                root = matrix_function(admath.sqrt, given)
+                self.assertLess(size(minus(root, matrix_square_root(given))), allowed)
+
+    def test_a_cut_that_cancels(self) -> None:
+        """Close eigenvalues stay together if the whole program has no cut."""
+        gap = 1e-9j
+        given = ((-1.0 + gap, 1.0), (0.0, -1.0 - gap))
+        for program in (
+            lambda x: admath.sqrt(x) * admath.sqrt(x),
+            lambda x: admath.exp(admath.log(x)),
+            lambda x: (x**0.25) ** 4,
+        ):
+            found = matrix_function(program, given)
+            self.assertLess(size(minus(found, given)), 1e-13)
+
+    def test_series_across_a_cut_are_refused(self) -> None:
+        """A block whose eigenvalues lie on two sides has no common power series."""
+        block = [[-1.0 + 0.01j, 1.0 + 0j], [0.0j, -1.0 - 0.01j]]
+        for program in (admath.log, lambda x: x**0.5):
+            with self.assertRaisesRegex(ArithmeticError, "branch cut"):
+                _atomic(program, block)
+        found, _ = _atomic(admath.exp, block)
+        self.assertAlmostEqual(found[0][0], cmath.exp(block[0][0]), delta=1e-15)
+
+    def test_derivative_beside_a_cut(self) -> None:
+        """A change in the direction of the matrix itself has a simple effect."""
+        for closeness in (0.2, 1e-2, 1e-4):
+            angle = math.pi - closeness
+            c, s = math.cos(angle), math.sin(angle)
+            given = ((c, -2.0 * s), (0.5 * s, c))
+            found = function_derivative(lambda x: x**0.4, given, given)
+            exact = [[0.4 * v for v in row] for row in matrix_power(given, 0.4)]
+            with self.subTest(closeness=closeness):
+                self.assertLess(size(minus(found, exact)), 1e-13 / closeness)
+                changes = []
+                for k in range(4):
+                    change = [[float(2 * i + j == k) for j in range(2)] for i in (0, 1)]
+                    image = function_derivative(lambda x: x**0.4, given, change)
+                    changes.append([v for row in image for v in row])
+                rows = tuple(map(tuple, turned(changes)))
+                largest = singular_value_decomposition(rows).singular_values[0]
+                condition = function_condition(lambda x: x**0.4, given)
+                self.assertLess(condition.absolute, 1.000001 * largest)
+                self.assertGreater(condition.absolute, 0.95 * largest)
+
+    def test_a_real_matrix_has_a_real_root(self) -> None:
+        """Imaginary parts that are no rounding errors are an error, not a result."""
+        with self.assertRaisesRegex(ArithmeticError, "imaginary"):
+            _realized([[1.0 + 0.1j]], ((1.0,),), None)
+        self.assertEqual(_realized([[1.0 + 1e-9j]], ((1.0,),), None), ((1.0,),))
+        # The value of another function may be complex.
+        self.assertEqual(_realized([[1j]], ((1.0,),), admath.sqrt), ((1j,),))
+        with mock.patch.object(functions, "_triangular_function") as method:
+            method.return_value = ([[1.0 + 0j]], 0.5, (0,))
+            with self.assertRaisesRegex(ArithmeticError, "too close"):
+                matrix_power(((2.0,),), 0.5)
 
 
 class ChangeTests(unittest.TestCase):

@@ -71,6 +71,13 @@ the mathematics re-derived.
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
 
+### Fixed (functions of matrices beside a branch cut, ADR-0746)
+
+- `matrix_power` with an exponent that is not whole, and `matrix_function` with `log`, `sqrt`, such powers, `asin`, `acos` or `atan`, returned **wrong matrices without a warning** if two eigenvalues lay
+  close to each other on two sides of a branch cut. For a real matrix these are pairs near the negative real axis, such as -1 ± 0.05i. The derivatives and condition numbers of such functions were wrong as
+  well. `matrix_logarithm` and `matrix_square_root` were right.
+- The logarithm, roots, powers and the sign of a real matrix raise `ArithmeticError` instead of returning a matrix with large imaginary parts.
+
 ### Fixed (Taylor models, ADR-0744)
 
 - Sums, differences, products and quotients of two Taylor models with **different orders** lost the terms above the smaller order, so their bounds did not contain the function although they are
