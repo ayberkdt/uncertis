@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Builds on: ADR-0069, ADR-0090, ADR-0619, ADR-0700, ADR-0701
-- Points 6 and 7 were changed by ADR-0721, point 7 also by a correction on 2026-12-30
+- Points 6 and 7 were changed by ADR-0721, point 7 also by a correction on 2026-12-30, point 3 by ADR-0734
 
 ## Context
 

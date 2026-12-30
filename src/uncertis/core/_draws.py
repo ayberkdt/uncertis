@@ -85,7 +85,12 @@ def _named_after(function: Callable[..., Any]) -> Callable[[F], F]:
 
 
 @_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
-def drawn_by(name: str, fewest: int, numbers: Callable[..., int]) -> Callable[[F], F]:
+def drawn_by(
+    name: str,
+    fewest: int,
+    numbers: Callable[..., int],
+    error: Exception | None = None,
+) -> Callable[[F], F]:
     """Return a decorator that lets a kernel draw for a function.
 
     The function takes a generator and other arguments. The kernel takes the state of
@@ -98,6 +103,7 @@ def drawn_by(name: str, fewest: int, numbers: Callable[..., int]) -> Callable[[F
         name: Name of the kernel.
         fewest: The smallest number of numbers for which it is asked.
         numbers: Returns from the other arguments how many numbers are needed.
+        error: What the function raises where the kernel refuses.
 
     References:
         [REF-MATSUMOTO-NISHIMURA-1998]. No equation is evaluated.
@@ -114,7 +120,7 @@ def drawn_by(name: str, fewest: int, numbers: Callable[..., int]) -> Callable[[F
         """
 
         @_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
-        @compiled(name)
+        @compiled(name, error)
         @_named_after(function)
         def from_state(state: Any, *arguments: Any) -> tuple[Any, Any]:
             """Return what the function draws from a state, and the next state.

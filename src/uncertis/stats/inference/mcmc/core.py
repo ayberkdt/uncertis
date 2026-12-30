@@ -43,6 +43,7 @@ import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from random import Random
 from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
@@ -51,6 +52,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core._dense import sorted_floats
 from uncertis.core._dense import symmetric_part as _average_transpose
+from uncertis.core._draws import drawn_by
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
@@ -61,6 +63,7 @@ from uncertis.numerics import (
     GRADIENT_OPTIONS,
     AutodiffUnsupportedError,
     Dual,
+    RecordedFunction,
     ReverseVariable,
     reverse_value_and_gradient,
     reverse_value_gradient_and_hessian,
@@ -703,32 +706,59 @@ class LaplaceApproximation:
 # ---------------------------------------------------------------------------
 
 
-@_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
-def _checked_log_density(function: LogDensity) -> LogDensity:
-    """Wrap a log-density so NaN and ``+inf`` raise instead of misleading.
+class _CheckedDensity:
+    """A log-density whose NaN and ``+inf`` raise instead of misleading.
 
     References:
-        [REF-ROBERT-CASELLA-2004, Section 7.3]. No equation is evaluated.
+        [REF-ROBERT-CASELLA-2004, Section 7.3].
 
     """
-    if not callable(function):
-        raise TypeError("log_density must be callable")
 
-    def checked(point: Vector) -> float:
-        """Evaluate and validate one log-density value.
+    __slots__ = ("function",)
+
+    @_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
+    def __init__(self, function: LogDensity) -> None:
+        """Store the function.
+
+        Raises:
+            TypeError: If it cannot be called.
 
         References:
-            [REF-ROBERT-CASELLA-2004, Section 7.3]. No equation is evaluated.
+            [REF-ROBERT-CASELLA-2004, Section 7.3].
 
         """
-        value = float(function(point))
+        if not callable(function):
+            raise TypeError("log_density must be callable")
+        self.function = function
+
+    @_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
+    def __call__(self, point: Vector) -> float:
+        """Evaluate and validate one log-density value.
+
+        Raises:
+            ValueError: If it is NaN or plus infinity.
+
+        References:
+            [REF-ROBERT-CASELLA-2004, Section 7.3].
+
+        """
+        value = float(self.function(point))
         if math.isnan(value):
             raise ValueError("log_density returned NaN")
         if value == math.inf:
             raise ValueError("log_density returned +inf")
         return value
 
-    return checked
+    @_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
+    def record(self) -> object:
+        """Return the compiled record of a recorded density, or ``None``.
+
+        References:
+            [REF-ROBERT-CASELLA-2004, Section 7.3].
+
+        """
+        function = self.function
+        return function.compiled if isinstance(function, RecordedFunction) else None
 
 
 @_source("REF-GELMAN-RUBIN-1992", where=None, relation="background")
@@ -809,6 +839,114 @@ def _sample_covariance(points: Sequence[Vector], center: Vector) -> Matrix:
     return tuple(tuple(row) for row in entries)
 
 
+@drawn_by("metropolis_walk", 8, lambda *given: sum(given[-1][:2]))
+@_equation("EQ-MCMC-AM-001")
+@_equation("EQ-MCMC-MH-001")
+@_source("REF-HAARIO-SAKSMAN-TAMMINEN-2001", where=None, relation="background")
+@_source(
+    "REF-METROPOLIS-ETAL-1953",
+    where="Eq. (6)",
+    review="locator_checked",
+    relation="background",
+    note="Locator read in the archived open-access copy (www.osti.gov).",
+)
+def _walk(
+    generator: Random,
+    log_density: LogDensity,
+    state: Vector,
+    current: float,
+    covariance: Matrix,
+    lower: Matrix,
+    adaptation: tuple[float, float, int, int] | None,
+    factorize: Callable[[Matrix], Matrix],
+    plan: tuple[int, int, int],
+) -> tuple[list[Vector], list[float], int, int, Matrix]:
+    """Run the iterations of a random-walk Metropolis chain.
+
+    Args:
+        generator: Source of the random numbers.
+        log_density: The checked log-density.
+        state: Starting point.
+        current: Log-density there.
+        covariance: Covariance of the proposals.
+        lower: Its Cholesky factor.
+        adaptation: Scale, number that is added to the diagonal, first history length
+            and interval of the adaptation, or ``None`` for a fixed covariance.
+        factorize: Returns the Cholesky factor of a covariance.
+        plan: Kept draws, warm-up iterations and thinning.
+
+    Returns:
+        Kept points, their log-densities, accepted moves during and after warm-up, and
+        the last covariance.
+
+    References:
+        [EQ-MCMC-MH-001], [EQ-MCMC-AM-001], [REF-METROPOLIS-ETAL-1953, Eq. (6)],
+        [REF-HAARIO-SAKSMAN-TAMMINEN-2001].
+
+    """
+    draws, warmup, thin = plan
+    scale, regularization, first, interval = adaptation or (1.0, 0.0, 2, 1)
+    dimension = len(state)
+    gauss = generator.gauss
+    uniform = generator.random
+    log = math.log
+    fsum = math.fsum
+    mul = operator.mul
+    add = operator.add
+    axes = range(dimension)
+    running_mean = list(state)
+    scatter = [[0.0] * dimension for _ in axes]
+    history = 1
+    warm_accepted = 0
+    kept_accepted = 0
+    samples: list[Vector] = []
+    trace: list[float] = []
+    for iteration in range(warmup + draws * thin):
+        z = [gauss(0.0, 1.0) for _ in axes]
+        # ``lower`` is dimension x dimension and ``z`` has ``dimension``
+        # entries, so ``matvec``'s length check cannot fire; the rows are the
+        # same exactly rounded ``fsum`` of products ``matvec`` takes.
+        proposal = tuple(map(add, state, [fsum(map(mul, row, z)) for row in lower]))
+        proposed = log_density(proposal)
+        accepted = log(1.0 - uniform()) < proposed - current
+        if accepted:
+            state, current = proposal, proposed
+        if iteration < warmup:
+            warm_accepted += accepted
+            if adaptation is not None:
+                history += 1
+                delta = [state[i] - running_mean[i] for i in axes]
+                for i in axes:
+                    running_mean[i] += delta[i] / history
+                after = [state[i] - running_mean[i] for i in axes]
+                for i in axes:
+                    for j in axes:
+                        scatter[i][j] += delta[i] * after[j]
+                if history >= first and (iteration + 1) % interval == 0:
+                    candidate = tuple(
+                        tuple(
+                            scale
+                            * (
+                                0.5 * (scatter[i][j] + scatter[j][i]) / (history - 1)
+                                + (regularization if i == j else 0.0)
+                            )
+                            for j in axes
+                        )
+                        for i in axes
+                    )
+                    try:
+                        lower = factorize(candidate)
+                        covariance = candidate
+                    except ValueError:
+                        pass
+        else:
+            kept_accepted += accepted
+            if (iteration - warmup + 1) % thin == 0:
+                samples.append(state)
+                trace.append(current)
+    return samples, trace, warm_accepted, kept_accepted, covariance
+
+
 @_equation("EQ-MCMC-AM-001")
 @_equation("EQ-MCMC-MH-001")
 @_source("REF-HAARIO-SAKSMAN-TAMMINEN-2001", where=None, relation="background")
@@ -820,24 +958,20 @@ def _sample_covariance(points: Sequence[Vector], center: Vector) -> Matrix:
     note="Locator read in the archived open-access copy (www.osti.gov).",
 )
 def _run_chain(
-    log_density: LogDensity,
+    log_density: _CheckedDensity,
     start: Vector,
     *,
     draws: int,
     warmup: int,
     thin: int,
     covariance: Matrix,
-    adapt: bool,
-    scale: float,
-    regularization: float,
-    adaptation_start: int,
-    adaptation_interval: int,
+    adaptation: tuple[float, float, int, int] | None,
     stream: RandomStream,
 ) -> MarkovChain:
     """Run one random-walk Metropolis chain, optionally adapting in warm-up.
 
     The proposal is ``x' = x + L z`` with ``z ~ N(0, I)`` and ``L L' = C``. The
-    move is accepted when ``log U < log p(x') - log p(x)``. With ``adapt``, the
+    move is accepted when ``log U < log p(x') - log p(x)``. With ``adaptation``, the
     covariance becomes ``s_d (Cov(history) + eps I)`` during warm-up only.
 
     References:
@@ -845,86 +979,28 @@ def _run_chain(
         [REF-HAARIO-SAKSMAN-TAMMINEN-2001].
 
     """
-    generator = stream.generator()
-    dimension = len(start)
-    gauss = generator.gauss
-    uniform = generator.random
-    log = math.log
-    fsum = math.fsum
-    mul = operator.mul
-    add = operator.add
-    axes = range(dimension)
-
-    state = start
-    evaluations = 1
-    current = log_density(state)
+    current = log_density(start)
     if not math.isfinite(current):
         raise ValueError("initial point must have a finite log-density")
-    lower = cholesky(covariance)
-    proposal_covariance = covariance
-    running_mean = list(state)
-    scatter = [[0.0] * dimension for _ in range(dimension)]
-    history = 1
-    warm_accepted = 0
-    kept_accepted = 0
-    samples: list[Vector] = []
-    trace: list[float] = []
-    total = warmup + draws * thin
-    for iteration in range(total):
-        z = [gauss(0.0, 1.0) for _ in axes]
-        # ``lower`` is dimension x dimension and ``z`` has ``dimension``
-        # entries, so ``matvec``'s length check cannot fire; the rows are the
-        # same exactly rounded ``fsum`` of products ``matvec`` takes.
-        proposal = tuple(map(add, state, [fsum(map(mul, row, z)) for row in lower]))
-        evaluations += 1
-        proposed = log_density(proposal)
-        accepted = log(1.0 - uniform()) < proposed - current
-        if accepted:
-            state, current = proposal, proposed
-        if iteration < warmup:
-            warm_accepted += accepted
-            if adapt:
-                history += 1
-                delta = [state[i] - running_mean[i] for i in range(dimension)]
-                for i in range(dimension):
-                    running_mean[i] += delta[i] / history
-                after = [state[i] - running_mean[i] for i in range(dimension)]
-                for i in range(dimension):
-                    for j in range(dimension):
-                        scatter[i][j] += delta[i] * after[j]
-                if (
-                    history >= adaptation_start
-                    and (iteration + 1) % adaptation_interval == 0
-                ):
-                    candidate = tuple(
-                        tuple(
-                            scale
-                            * (
-                                0.5 * (scatter[i][j] + scatter[j][i]) / (history - 1)
-                                + (regularization if i == j else 0.0)
-                            )
-                            for j in range(dimension)
-                        )
-                        for i in range(dimension)
-                    )
-                    try:
-                        lower = cholesky(candidate)
-                        proposal_covariance = candidate
-                    except ValueError:
-                        pass
-        else:
-            kept_accepted += accepted
-            if (iteration - warmup + 1) % thin == 0:
-                samples.append(state)
-                trace.append(current)
+    samples, trace, warm_accepted, kept_accepted, final = _walk(
+        stream.generator(),
+        log_density,
+        start,
+        current,
+        covariance,
+        cholesky(covariance),
+        adaptation,
+        cholesky,
+        (draws, warmup, thin),
+    )
     kept_iterations = draws * thin
     return MarkovChain(
         tuple(samples),
         tuple(trace),
         kept_accepted / kept_iterations,
         warm_accepted / warmup if warmup else math.nan,
-        proposal_covariance,
-        evaluations,
+        final,
+        1 + warmup + kept_iterations,
         stream.seed,
     )
 
@@ -1032,7 +1108,7 @@ def random_walk_metropolis(
         [REF-ROBERT-CASELLA-2004, Section 7.5].
 
     """
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)
     starts = _initial_points(initial, chains)
     dimension = len(starts[0])
@@ -1046,11 +1122,7 @@ def random_walk_metropolis(
             warmup=warmup,
             thin=thin,
             covariance=covariance,
-            adapt=False,
-            scale=1.0,
-            regularization=0.0,
-            adaptation_start=0,
-            adaptation_interval=1,
+            adaptation=None,
             stream=stream,
         )
         for start, stream in zip(starts, streams, strict=True)
@@ -1129,7 +1201,7 @@ def adaptive_metropolis(
         [REF-METROPOLIS-ETAL-1953].
 
     """
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)
     if warmup == 0:
         raise ValueError("adaptive_metropolis needs a positive warmup")
@@ -1169,11 +1241,7 @@ def adaptive_metropolis(
             warmup=warmup,
             thin=thin,
             covariance=covariance,
-            adapt=True,
-            scale=factor,
-            regularization=epsilon,
-            adaptation_start=start_at,
-            adaptation_interval=interval,
+            adaptation=(factor, epsilon, start_at, interval),
             stream=stream,
         )
         for start, stream in zip(starts, streams, strict=True)
@@ -2470,7 +2538,9 @@ def laplace_approximation(
         initial: Starting point with finite log-density.
         gradient: ``"auto"``, ``"auto-reverse"``, ``"autodiff"``/``"forward"``,
             ``"reverse"``, ``"finite-difference"``/``"finite"``, an analytic
-            gradient of ``log p``, or ``None`` (same as ``"auto"``).
+            gradient of ``log p``, or ``None`` (same as ``"auto"``). The search needs
+            few gradients, so ``"auto-recorded"`` and ``"recorded"`` mean
+            ``"auto-reverse"`` and ``"reverse"``.
         relative_step: First step of a finite-difference Hessian relative to
             ``max(1, |x_i|)``; a step that does not fit is replaced.
         max_iterations: BFGS iteration limit.
@@ -2499,7 +2569,7 @@ def laplace_approximation(
 
     """
     known_number(relative_step, "relative_step")
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     start = as_vector(initial, name="initial")
     if not start:
         raise ValueError("initial must be non-empty")
@@ -2514,8 +2584,9 @@ def laplace_approximation(
             + ", ".join(map(repr, GRADIENT_OPTIONS))
             + ", a callable, or None"
         )
-    if option == "recorded":
-        option = "reverse"  # The same bits; there are too few gradients for a record.
+    if option in ("recorded", "auto-recorded"):
+        # The same bits; there are too few gradients for a record.
+        option = "reverse" if option == "recorded" else "auto-reverse"
     if option == "forward":
         option = "autodiff"
     elif option == "finite":

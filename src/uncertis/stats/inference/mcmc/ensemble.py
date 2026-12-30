@@ -70,6 +70,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.core._draws import drawn_by
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector, as_vector
@@ -77,7 +78,7 @@ from uncertis.stats.inference.mcmc.core import (
     LogDensity,
     MarkovChain,
     MCMCResult,
-    _checked_log_density,
+    _CheckedDensity,
     _initial_points,
     _names,
     _validate_run,
@@ -266,6 +267,74 @@ def _walker_matrix(initial: Sequence[Sequence[float]]) -> list[Vector]:
     return walkers
 
 
+@drawn_by("stretch_moves", 2, lambda *given: sum(given[-1][:2]))
+@_equation("EQ-INF-STRETCH-001")
+@_source(
+    "REF-GOODMAN-WEARE-2010",
+    where="Section 2, Eq. (7)",
+    review="equation_read",
+    relation="background",
+    note="Locator read in the archived open-access copy (msp.org).",
+)
+def _stretch_moves(
+    generator: random.Random,
+    log_density: LogDensity,
+    states: Sequence[Vector],
+    values: Sequence[float],
+    scale: float,
+    plan: tuple[int, int, int],
+) -> tuple[list[list[Vector]], list[list[float]], list[int]]:
+    """Move all walkers, one half after the other.
+
+    Args:
+        generator: Source of the random numbers.
+        log_density: The checked log-density.
+        states: The walkers.
+        values: Their log-densities.
+        scale: Largest factor of a stretch.
+        plan: Kept draws, warm-up iterations and thinning.
+
+    Returns:
+        For every walker its kept points, their log-densities, and the number of moves
+        that were accepted after the warm-up.
+
+    References:
+        [EQ-INF-STRETCH-001], [REF-GOODMAN-WEARE-2010, Section 2, Eq. (7)].
+
+    """
+    draws, warmup, thin = plan
+    states, values = list(states), list(values)
+    count, dimension = len(states), len(states[0])
+    half = count // 2
+    halves = (
+        (tuple(range(half)), tuple(range(half, count))),
+        (tuple(range(half, count)), tuple(range(half))),
+    )
+    accepted = [0] * count
+    kept: list[list[Vector]] = [[] for _ in range(count)]
+    trace: list[list[float]] = [[] for _ in range(count)]
+    for iteration in range(warmup + draws * thin):
+        for active, complement in halves:
+            for k in active:
+                partner = states[complement[generator.randrange(len(complement))]]
+                z = ((scale - 1.0) * generator.random() + 1.0) ** 2 / scale
+                proposal = tuple(
+                    p + z * (x - p) for p, x in zip(partner, states[k], strict=True)
+                )
+                value = log_density(proposal)
+                log_ratio = (dimension - 1) * math.log(z) + value - values[k]
+                if math.log(1.0 - generator.random()) < log_ratio:
+                    states[k] = proposal
+                    values[k] = value
+                    if iteration >= warmup:
+                        accepted[k] += 1
+        if iteration >= warmup and (iteration - warmup + 1) % thin == 0:
+            for k in range(count):
+                kept[k].append(states[k])
+                trace[k].append(values[k])
+    return kept, trace, accepted
+
+
 @_equation("EQ-INF-STRETCH-001")
 @_source(
     "REF-GOODMAN-WEARE-2010",
@@ -329,7 +398,7 @@ def stretch_move_sampler(
         [REF-GOODMAN-WEARE-2010, Section 2, Eq. (7)].
 
     """
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     draws, warmup, _, thin = _validate_run(draws, warmup, 1, thin)
     scale = require_finite_real(stretch, name="stretch")
     if scale <= 1.0:
@@ -340,37 +409,15 @@ def stretch_move_sampler(
     values = [checked(state) for state in states]
     if not all(math.isfinite(value) for value in values):
         raise ValueError("every initial walker must have a finite log-density")
-    evaluations = count
     stream = resolve_stream(seed)
-    generator = stream.generator()
-    half = count // 2
-    halves = (
-        (tuple(range(half)), tuple(range(half, count))),
-        (tuple(range(half, count)), tuple(range(half))),
+    kept, trace, accepted = _stretch_moves(
+        stream.generator(),
+        checked,
+        states,
+        values,
+        scale,
+        (draws, warmup, thin),
     )
-    accepted = [0] * count
-    kept: list[list[Vector]] = [[] for _ in range(count)]
-    trace: list[list[float]] = [[] for _ in range(count)]
-    for iteration in range(warmup + draws * thin):
-        for active, complement in halves:
-            for k in active:
-                partner = states[complement[generator.randrange(len(complement))]]
-                z = ((scale - 1.0) * generator.random() + 1.0) ** 2 / scale
-                proposal = tuple(
-                    p + z * (x - p) for p, x in zip(partner, states[k], strict=True)
-                )
-                value = checked(proposal)
-                evaluations += 1
-                log_ratio = (dimension - 1) * math.log(z) + value - values[k]
-                if math.log(1.0 - generator.random()) < log_ratio:
-                    states[k] = proposal
-                    values[k] = value
-                    if iteration >= warmup:
-                        accepted[k] += 1
-        if iteration >= warmup and (iteration - warmup + 1) % thin == 0:
-            for k in range(count):
-                kept[k].append(states[k])
-                trace[k].append(values[k])
     checked_names = _names(names, dimension)
     if len(checked_names) != dimension or len(set(checked_names)) != dimension:
         raise ValueError("names must be distinct and match the dimension")
@@ -382,7 +429,7 @@ def stretch_move_sampler(
         scale,
         warmup,
         thin,
-        evaluations,
+        count * (1 + warmup + draws * thin),
         stream.seed,
     )
 
@@ -722,8 +769,8 @@ def parallel_tempering(
 
     """
     finite_entries((proposal_scale,), "proposal_scale")
-    likelihood = _checked_log_density(log_likelihood)
-    prior = _checked_log_density(log_prior)
+    likelihood = _CheckedDensity(log_likelihood)
+    prior = _CheckedDensity(log_prior)
     draws, warmup, _, thin = _validate_run(draws, warmup, 1, thin)
     ladder = _checked_betas(betas)
     levels = len(ladder)

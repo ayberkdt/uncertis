@@ -456,9 +456,9 @@ class EvaluatorGradientProvider:
         step: The step the injected difference rule uses, as declared by the
             caller; reported on approximate results.
         exact_only: Refuse approximations. An explicit finite-difference
-            option is refused at construction; a fallback of ``"auto"`` or
-            ``"auto-reverse"`` is refused when it happens (before the
-            difference work; at a point where the float value is not finite
+            option is refused at construction; a fallback of ``"auto"``,
+            ``"auto-reverse"`` or ``"auto-recorded"`` is refused when it happens (before
+            the difference work; at a point where the float value is not finite
             there is no difference work, and the request is refused after the
             float evaluation). The error carries the fallback reason of that
             request. A refusal is per request: the next request is tried in

@@ -114,9 +114,9 @@ MOST_PATHS: Final = 64
 #: Longer records are not translated into Python: its compiler needs about two kilobytes
 #: of memory for every operation.
 MOST_OPERATIONS: Final = 50_000
-#: Gradients by the reverse mode before the function is recorded. Writing down takes
-#: about as long as this number of gradients.
-PATIENCE: Final = 10
+#: Gradients by the reverse mode before the function is recorded. Writing down takes as
+#: long as ten of them, but who asks for a record needs thousands, or a single one.
+PATIENCE: Final = 1
 #: Points without a record after which nothing more is tried.
 MOST_REFUSALS: Final = 8
 #: Why there is no record if the function on floats has other results.
@@ -2200,6 +2200,19 @@ class RecordedFunction:
 
         """
         return None if compiled_module("record") is None else self._values.quick
+
+    @property
+    @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+    def compiled_slopes(self) -> Any | None:
+        """The records of the values together with their derivatives, like ``compiled``.
+
+        References:
+            [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+        """
+        if compiled_module("record") is None:
+            return None
+        return (self._strict if strict_kinks_active() else self._derivatives).quick
 
     @_equation("EQ-AD-REPLAY-001")
     def used(self, count: int, *arguments: Any) -> None:

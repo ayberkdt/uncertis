@@ -182,6 +182,7 @@ LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
 RUNS = ("test_model_runs",)
 RESAMPLES = ("test_resampled_rows",)
+CHAINS = ("test_compiled_chains",)
 DIAGNOSTICS = (*ORDINARY, "test_convergence_kernels")
 CALLED = ("test_kernel_interrupts.FunctionsOfPython",)
 PAIRS = ("test_permutation_statistics",)
@@ -841,6 +842,83 @@ ERRORS: tuple[PlantedError, ...] = (
         "    return 0;\n",
         RECORDS,
         "a function is called where its own comparison would have stopped it",
+    ),
+    PlantedError(
+        "chains_with_a_record_that_does_not_hold",
+        "chains.c",
+        "    const int status = replay_at(density->paths, x, density->found);\n"
+        "    if (status != 1)",
+        "    const int status = replay_at(density->paths, x, density->found);\n"
+        "    if (status < 0)",
+        CHAINS,
+        "the density of another branch is used",
+    ),
+    PlantedError(
+        "chains_that_never_compare_with_the_function",
+        "replay.c",
+        "return COUNT_OF(paths->uses) + (unsigned long long)points < "
+        "COUNT_OF(paths->check_at);",
+        "return points > 0 && paths != NULL;",
+        CHAINS,
+        "a density that has changed is not noticed",
+    ),
+    PlantedError(
+        "walks_that_learn_after_the_warm_up",
+        "chains.c",
+        "if (turn < plan.warmup && args[6] != Py_None)",
+        "if (args[6] != Py_None)",
+        CHAINS,
+        "the proposals adapt for ever, and the chain has another law",
+    ),
+    PlantedError(
+        "walks_with_an_old_factor",
+        "chains.c",
+        "        memcpy(lower, next, sizeof(*lower) * (size_t)size * (size_t)size);\n",
+        "",
+        CHAINS,
+        "a new covariance is reported and the old one is used",
+    ),
+    PlantedError(
+        "walkers_with_a_partner_that_moves",
+        "chains.c",
+        "const Py_ssize_t others = many - count, other = late ? 0 : middle;",
+        "const Py_ssize_t others = middle, other = late ? middle : 0;",
+        CHAINS,
+        "a partner comes from the half that moves",
+    ),
+    PlantedError(
+        "trees_that_turn_too_late",
+        "chains.c",
+        "const int going = half->going ? apart(chain, &tree->minus, &tree->plus) : 0;",
+        "const int going = half->going;",
+        CHAINS,
+        "a trajectory goes on after it has turned",
+    ),
+    PlantedError(
+        "trees_with_the_wrong_end",
+        "chains.c",
+        "!build(chain, direction < 0 ? &tree->minus : &tree->plus, "
+        "direction, depth - 1, half))",
+        "!build(chain, &tree->plus, direction, depth - 1, half))",
+        CHAINS,
+        "a trajectory backwards goes on from its first end",
+    ),
+    PlantedError(
+        "large_sums_without_python",
+        "chains.c",
+        "        fine = moderate(x[i]) && moderate(y[i]);\n"
+        "    if (fine && dot_rounded_once(x, y, size, value))",
+        "        fine = 1;\n    if (fine && dot_rounded_once(x, y, size, value))",
+        CHAINS,
+        "the energy of a trajectory out of control is not a number",
+    ),
+    PlantedError(
+        "slices_that_stay_at_their_last_try",
+        "chains.c",
+        "        if (!(left < right))\n            break;\n    }\n    x[k] = origin;\n",
+        "        if (!(left < right))\n            break;\n    }\n",
+        CHAINS,
+        "a point that was refused is kept",
     ),
     PlantedError(
         "scores_of_the_next_rank",

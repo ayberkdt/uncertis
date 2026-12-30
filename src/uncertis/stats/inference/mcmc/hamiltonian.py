@@ -66,7 +66,9 @@ Gradients and cost
     arithmetic cost does not grow with ``d`` (forward mode costs about ``d``
     float evaluations per gradient), so it is the faster choice from a few
     dimensions upward. ``"auto-reverse"`` is reverse mode with the same
-    finite-difference fallback. ``"autodiff"`` (alias ``"forward"``),
+    finite-difference fallback. ``"auto-recorded"`` is the same again, repeated from a
+    record of its operations if there is one (ADR-0734); the log-density must depend on
+    its argument alone then. ``"autodiff"`` (alias ``"forward"``),
     ``"reverse"`` and ``"finite-difference"`` (alias ``"finite"``) force one
     method; a callable is an analytic gradient. The default stays
     ``"auto"`` (ADR-0069): for one or two coordinates forward mode is as fast,
@@ -85,12 +87,14 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from random import Random
-from typing import Literal
+from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import drawn_by
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -631,12 +635,25 @@ class _Metric:
             [EQ-HMC-H-001], [REF-NEAL-2011, arXiv:1206.1901, Section 3, Eq. (3.5)].
 
         """
-        z = tuple(generator.gauss(0.0, 1.0) for _ in self.diagonal)
+        return self.momentum(tuple([generator.gauss(0.0, 1.0) for _ in self.diagonal]))
+
+    @_equation("EQ-HMC-H-001")
+    @_source("REF-NEAL-2011", where=None, relation="background")
+    def momentum(self, normal: Vector) -> Vector:
+        """Return the momentum ``L^-T z`` for standard normal numbers ``z``.
+
+        Args:
+            normal: One number for every coordinate.
+
+        References:
+            [EQ-HMC-H-001], [REF-NEAL-2011].
+
+        """
         if self.lower is None:
             return tuple(
-                v / math.sqrt(m) for v, m in zip(z, self.diagonal, strict=True)
+                v / math.sqrt(m) for v, m in zip(normal, self.diagonal, strict=True)
             )
-        return solve_upper(transpose(self.lower), z)
+        return solve_upper(transpose(self.lower), normal)
 
 
 class _Target:
@@ -647,7 +664,8 @@ class _Target:
     values, ``ArithmeticError``, and ``ValueError`` raised by the user
     callables at a *trajectory* point are mapped to ``log p = -inf`` so that
     the sampler can flag a divergence instead of crashing. Every call of the
-    user log-density (float or dual) is counted once.
+    user log-density (float or dual) is counted once; see :attr:`counts_records` for
+    evaluations by a record of it.
 
     References:
         [REF-HOFFMAN-GELMAN-2014], [EQ-OPT-FD-001], [EQ-AD-DUAL-001].
@@ -702,6 +720,42 @@ class _Target:
             self._call, gradient, finite_difference=finite_difference
         )
 
+    @property
+    @_source("REF-NEAL-2011", where=None, relation="background")
+    def counts_records(self) -> bool:
+        """Return whether an evaluation by the record counts as one of the density.
+
+        It does for ``"auto-recorded"``, where the user did not ask for a record. With
+        ``"recorded"`` the counts are those of the calls of the function.
+
+        References:
+            [REF-NEAL-2011]. No equation is evaluated.
+
+        """
+        evaluator = self.evaluator
+        return evaluator.repeats and evaluator.requested == "auto-recorded"
+
+    @property
+    @_source("REF-NEAL-2011", where=None, relation="background")
+    def counts_calls(self) -> bool:
+        """Return whether a record leaves out calls that would have been counted.
+
+        References:
+            [REF-NEAL-2011]. No equation is evaluated.
+
+        """
+        return self.evaluator.repeats and not self.counts_records
+
+    @_source("REF-NEAL-2011", where=None, relation="background")
+    def record(self) -> object:
+        """Return the compiled record of value and gradient, or ``None``.
+
+        References:
+            [REF-NEAL-2011]. No equation is evaluated.
+
+        """
+        return self.evaluator.compiled()
+
     @_source("REF-NEAL-2011", where=None, relation="background")
     def _call(self, x: Sequence[object]) -> object:
         """Call and count the user log-density (floats or duals).
@@ -742,11 +796,15 @@ class _Target:
         """
         self.failure = None
         self.missing = False
+        calls = self.density_calls
         try:
             value, gradient = self.evaluator.value_and_gradient(x)
         except (ArithmeticError, ValueError) as error:
             self.failure = f"{type(error).__name__}: {error}"
             return -math.inf, None
+        finally:
+            if self.counts_records:
+                self.density_calls = calls + 1
         self.missing = math.isnan(value) and all(map(math.isfinite, x))
         if gradient is None or not math.isfinite(value):
             return -math.inf, None
@@ -755,6 +813,25 @@ class _Target:
             self.missing = any(map(math.isnan, gradient))
             return -math.inf, None
         return value, gradient
+
+    @_source("REF-NEAL-2011", where=None, relation="background")
+    def proposed(self, x: Vector) -> tuple[float, Vector | None]:
+        """Evaluate a proposal, raising if the density or its gradient is NaN there.
+
+        Args:
+            x: The proposal.
+
+        Raises:
+            ValueError: If the density or its gradient is NaN at a finite point.
+
+        References:
+            [REF-NEAL-2011]. No equation is evaluated.
+
+        """
+        found = self.evaluate(x)
+        if self.missing:
+            raise ValueError("log_density or its gradient returned NaN")
+        return found
 
     @_source(
         "REF-UNCERTIS-VALIDATION",
@@ -769,16 +846,17 @@ class _Target:
             No equation is evaluated.
 
         """
+        evaluated, gradient = self.evaluate(x)
+        if gradient is not None:
+            return evaluated, gradient
+        # The value alone says what is wrong, or it raises the error of the function.
+        failure = _gradient_failure(self, "the initial point")
         value = self._density(x)
         if math.isnan(value):
             raise ValueError("log_density returned NaN at the initial point")
         if not math.isfinite(value):
             raise ValueError("initial point must have a finite log-density")
-        self.density_calls -= 1
-        evaluated, gradient = self.evaluate(x)
-        if gradient is None:
-            raise ValueError(_gradient_failure(self, "the initial point"))
-        return evaluated, gradient
+        raise ValueError(failure)
 
 
 @_source(
@@ -1082,6 +1160,33 @@ class _DualAveraging:
         self.h_bar = 0.0
         self.log_eps = math.log(step_size)
         self.log_eps_bar = 0.0
+
+    @classmethod
+    @_source("REF-HOFFMAN-GELMAN-2014", where="Algorithm 5", relation="background")
+    def resumed(cls, numbers: tuple[Any, ...]) -> _DualAveraging:
+        """Continue from what :meth:`numbers` returned.
+
+        Args:
+            numbers: The state in the order of the attributes.
+
+        References:
+            [REF-HOFFMAN-GELMAN-2014, Algorithm 5]. No equation is evaluated.
+
+        """
+        found = cls.__new__(cls)
+        for name, number in zip(cls.__slots__, numbers, strict=True):
+            setattr(found, name, number)
+        return found
+
+    @_source("REF-HOFFMAN-GELMAN-2014", where="Algorithm 5", relation="background")
+    def numbers(self) -> tuple[Any, ...]:
+        """Return the state in the order of the attributes.
+
+        References:
+            [REF-HOFFMAN-GELMAN-2014, Algorithm 5]. No equation is evaluated.
+
+        """
+        return tuple([getattr(self, name) for name in self.__slots__])
 
     @_equation("EQ-HMC-DA-001")
     @_source("REF-HOFFMAN-GELMAN-2014", where="Algorithm 5", relation="background")
@@ -1666,6 +1771,114 @@ class _Settings:
     max_energy_error: float
     variant: NutsVariant = "multinomial"
 
+    @_source("REF-HOFFMAN-GELMAN-2014", where=None, relation="background")
+    def manner(self) -> tuple[str, int, int, float, float]:
+        """Return the algorithm with its limits, as :func:`_stretch` takes them.
+
+        References:
+            [REF-HOFFMAN-GELMAN-2014]. No equation is evaluated.
+
+        """
+        return (
+            "hmc" if self.algorithm == "hmc" else self.variant,
+            self.leapfrog_steps,
+            self.max_tree_depth,
+            self.step_size_jitter,
+            self.max_energy_error,
+        )
+
+
+@drawn_by("hamiltonian_stretch", 2, lambda *given: given[-1][0])
+@_equation("EQ-HMC-DA-001")
+@_source("REF-HOFFMAN-GELMAN-2014", where="Algorithm 5", relation="background")
+@_source("REF-NEAL-2011", where=None, relation="background")
+def _stretch(
+    generator: Random,
+    target: _Target,
+    metric: _Metric,
+    start: tuple[Vector, float, Vector],
+    step: float,
+    numbers: tuple[Any, ...] | None,
+    manner: tuple[str, int, int, float, float],
+    plan: tuple[int, int],
+) -> tuple[Any, ...]:
+    """Run iterations of HMC or NUTS with one metric.
+
+    Args:
+        generator: Source of the random numbers.
+        target: The log-density with its gradient.
+        metric: The inverse mass matrix.
+        start: Point, log-density and gradient.
+        step: Step size.
+        numbers: State of the dual averaging, or ``None`` for a fixed step size.
+        manner: What :meth:`_Settings.manner` returns.
+        plan: Number of iterations, and every how many of them a point is kept.
+
+    Returns:
+        Kept points and their log-densities; for every iteration its acceptance
+        statistic, energy, number of steps, tree depth and whether it diverged; the last
+        point with its log-density and gradient; the next step size; the next state of
+        the averaging; and how often the density and its gradient were evaluated.
+
+    References:
+        [EQ-HMC-DA-001], [REF-HOFFMAN-GELMAN-2014, Algorithm 5], [REF-NEAL-2011].
+
+    """
+    algorithm, steps, max_depth, jitter, max_energy_error = manner
+    calls, slopes = target.density_calls, target.gradient_calls
+    averaging = None if numbers is None else _DualAveraging.resumed(numbers)
+    x, log_density, gradient = start
+    current = _Point(x, x, log_density, gradient)
+    points: list[Vector] = []
+    values: list[float] = []
+    rates: list[float] = []
+    energies: list[float] = []
+    taken: list[int] = []
+    depths: list[int] = []
+    divergent: list[bool] = []
+    for iteration in range(plan[0]):
+        if algorithm == "hmc":
+            eps = step
+            if jitter > 0.0:
+                eps *= 1.0 + jitter * (2.0 * generator.random() - 1.0)
+            outcome = _hmc_transition(
+                target, metric, current, eps, steps, max_energy_error, generator
+            )
+        else:
+            transition = (
+                _nuts_transition
+                if algorithm == "slice"
+                else _multinomial_nuts_transition
+            )
+            outcome = transition(
+                target, metric, current, step, max_depth, max_energy_error, generator
+            )
+        current = outcome.point
+        rates.append(outcome.acceptance)
+        energies.append(outcome.energy)
+        taken.append(outcome.steps)
+        depths.append(outcome.depth)
+        divergent.append(outcome.divergent)
+        if averaging is not None:
+            step = averaging.update(outcome.acceptance)
+        if (iteration + 1) % plan[1] == 0:
+            points.append(current.x)
+            values.append(current.log_density)
+    return (
+        points,
+        values,
+        rates,
+        energies,
+        taken,
+        depths,
+        divergent,
+        (current.x, current.log_density, current.gradient),
+        step,
+        None if averaging is None else averaging.numbers(),
+        target.density_calls - calls,
+        target.gradient_calls - slopes,
+    )
+
 
 @_equation("EQ-HMC-DA-001")
 @_equation("EQ-HMC-METRIC-001")
@@ -1684,6 +1897,7 @@ def _run_hamiltonian_chain(
         [REF-NEAL-2011].
 
     """
+    before, sweeps = target.density_calls, target.gradient_calls
     generator = stream.generator()
     dense = settings.metric == "dense"
     metric = _Metric(settings.inverse_metric, dense=dense)
@@ -1694,97 +1908,73 @@ def _run_hamiltonian_chain(
     else:
         step = _find_reasonable_step_size(target, metric, current, 1.0, generator)
     averaging = _DualAveraging(step, settings.target_acceptance)
-    initial, _, window_ends = adaptation_windows(settings.warmup)
-    adapt_metric = settings.adapt_metric and settings.metric != "unit"
-    window_start = initial
-    window_points: list[Vector] = []
-    remaining_ends = list(window_ends) if adapt_metric else []
 
-    def transition(point: _Point, eps: float) -> _Transition:
-        """Run one iteration of the configured sampler.
+    def run(count: int, thin: int, adapts: bool) -> tuple[Any, ...]:
+        """Run iterations with one metric and return what they leave behind.
+
+        Args:
+            count: Number of iterations.
+            thin: Every how many of them a point is kept.
+            adapts: Whether the step size is adapted.
 
         References:
-            [REF-HOFFMAN-GELMAN-2014], [REF-NEAL-2011].
+            [EQ-HMC-DA-001], [REF-HOFFMAN-GELMAN-2014]. No new equation is introduced.
 
         """
-        if settings.algorithm == "nuts" and settings.variant == "multinomial":
-            return _multinomial_nuts_transition(
-                target,
-                metric,
-                point,
-                eps,
-                settings.max_tree_depth,
-                settings.max_energy_error,
-                generator,
-            )
-        if settings.algorithm == "nuts":
-            return _nuts_transition(
-                target,
-                metric,
-                point,
-                eps,
-                settings.max_tree_depth,
-                settings.max_energy_error,
-                generator,
-            )
-        if settings.step_size_jitter > 0.0:
-            eps *= 1.0 + settings.step_size_jitter * (2.0 * generator.random() - 1.0)
-        return _hmc_transition(
-            target,
-            metric,
-            point,
-            eps,
-            settings.leapfrog_steps,
-            settings.max_energy_error,
+        nonlocal averaging, current, step
+        assert current.gradient is not None
+        calls, slopes = target.density_calls, target.gradient_calls
+        *found, last, step, numbers, more, others = _stretch(
             generator,
+            target,
+                metric,
+            (current.x, current.log_density, current.gradient),
+            step,
+            averaging.numbers() if adapts else None,
+            settings.manner(),
+            (count, thin),
         )
+        # The checked mode of the kernels runs the iterations twice.
+        target.density_calls = calls + more
+        target.gradient_calls = slopes + others
+        current = _Point(last[0], current.p, last[1], last[2])
+        if adapts:
+            averaging = _DualAveraging.resumed(numbers)
+        return tuple(found)
 
+    initial, _, window_ends = adaptation_windows(settings.warmup)
     warm_acceptance: list[float] = []
     warm_divergences = 0
-    for iteration in range(settings.warmup):
-        outcome = transition(current, step)
-        current = outcome.point
-        warm_acceptance.append(outcome.acceptance)
-        warm_divergences += outcome.divergent
-        if settings.adapt_step_size:
-            step = averaging.update(outcome.acceptance)
-        if remaining_ends and window_start <= iteration < remaining_ends[0]:
-            window_points.append(current.x)
-        if remaining_ends and iteration + 1 == remaining_ends[0]:
-            remaining_ends.pop(0)
-            updated = _window_metric(window_points, dense)
+    done = 0
+    if settings.adapt_metric and settings.metric != "unit":
+        for first, end in pairwise((initial, *window_ends)):
+            if done < first:
+                _, _, rates, *_, lost = run(first - done, 1, settings.adapt_step_size)
+                warm_acceptance += rates
+                warm_divergences += sum(lost)
+            points, _, rates, *_, lost = run(end - first, 1, settings.adapt_step_size)
+            warm_acceptance += rates
+            warm_divergences += sum(lost)
+            done = end
+            updated = _window_metric(points, dense)
             if updated is not None:
                 metric = _Metric(updated, dense=dense)
-            window_points = []
-            window_start = iteration + 1
             if settings.adapt_step_size:
                 step = _find_reasonable_step_size(
                     target, metric, current, step, generator
                 )
                 averaging = _DualAveraging(step, settings.target_acceptance)
+    if done < settings.warmup:
+        _, _, rates, *_, lost = run(settings.warmup - done, 1, settings.adapt_step_size)
+        warm_acceptance += rates
+        warm_divergences += sum(lost)
     if settings.adapt_step_size and settings.warmup > 0:
         step = averaging.final()
 
-    samples: list[Vector] = []
-    trace: list[float] = []
-    acceptance: list[float] = []
-    depths: list[int] = []
-    steps_taken: list[int] = []
-    energies: list[float] = []
-    divergent_at: list[int] = []
-    for iteration in range(settings.draws * settings.thin):
-        outcome = transition(current, step)
-        current = outcome.point
-        acceptance.append(outcome.acceptance)
-        steps_taken.append(outcome.steps)
-        energies.append(outcome.energy)
-        if settings.algorithm == "nuts":
-            depths.append(outcome.depth)
-        if outcome.divergent:
-            divergent_at.append(iteration)
-        if (iteration + 1) % settings.thin == 0:
-            samples.append(current.x)
-            trace.append(current.log_density)
+    samples, trace, acceptance, energies, steps_taken, depths, lost = run(
+        settings.draws * settings.thin, settings.thin, False
+    )
+    divergent_at = [k for k, divergent in enumerate(lost) if divergent]
     mean_acceptance = math.fsum(acceptance) / len(acceptance)
     warm_rate = (
         math.fsum(warm_acceptance) / len(warm_acceptance)
@@ -1797,7 +1987,7 @@ def _run_hamiltonian_chain(
         mean_acceptance,
         warm_rate,
         metric.matrix(),
-        target.density_calls,
+        target.density_calls - before,
         stream.seed,
     )
     statistics = HamiltonianChainStatistics(
@@ -1807,12 +1997,12 @@ def _run_hamiltonian_chain(
         tuple(divergent_at),
         warm_divergences,
         tuple(acceptance),
-        tuple(depths),
+        tuple(depths) if settings.algorithm == "nuts" else (),
         tuple(steps_taken),
         tuple(energies),
         settings.max_tree_depth if settings.algorithm == "nuts" else 0,
-        target.gradient_calls,
-        target.density_calls,
+        target.gradient_calls - sweeps,
+        target.density_calls - before,
         target.evaluator.method,
         target.evaluator.fallback_reason,
     )
@@ -1956,8 +2146,10 @@ def _sample(
     streams = resolve_stream(seed).spawn(checked_chains, label=label)
     chains_out: list[MarkovChain] = []
     statistics: list[HamiltonianChainStatistics] = []
+    target = _Target(log_density, option, h)
     for start, stream in zip(starts, streams, strict=True):
-        target = _Target(log_density, option, h)
+        if not target.evaluator.repeats:  # A record serves all chains.
+            target = _Target(log_density, option, h)
         chain, record = _run_hamiltonian_chain(target, start, settings, stream)
         chains_out.append(chain)
         statistics.append(record)
@@ -2134,7 +2326,8 @@ def hamiltonian_monte_carlo(
         gradient: ``"auto"`` (forward-mode autodiff, falling back to central
             differences when the log-density rejects dual numbers; ``None``
             means the same), ``"auto-reverse"`` (reverse mode with the same
-            fallback), ``"autodiff"``/``"forward"``, ``"reverse"``,
+            fallback), ``"auto-recorded"`` (the same, repeated without Python),
+            ``"autodiff"``/``"forward"``, ``"reverse"``,
             ``"recorded"`` (the same bits as reverse mode, repeated without
             Python; ``log p`` must depend on ``x`` alone),
             ``"finite-difference"``/``"finite"`` (``2 d`` extra density
@@ -2295,7 +2488,8 @@ def no_u_turn_sampler(
         initial: One start shared by all chains, or one start per chain.
         gradient: ``"auto"`` (forward-mode autodiff with finite-difference
             fallback; ``None`` means the same), ``"auto-reverse"`` (reverse
-            mode with fallback), ``"autodiff"``/``"forward"``, ``"reverse"``,
+            mode with fallback), ``"auto-recorded"`` (the same, repeated without
+            Python), ``"autodiff"``/``"forward"``, ``"reverse"``,
             ``"recorded"`` (the same bits as reverse mode, repeated without
             Python; ``log p`` must depend on ``x`` alone),
             ``"finite-difference"``/``"finite"``, or an analytic

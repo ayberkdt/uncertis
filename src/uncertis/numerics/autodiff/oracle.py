@@ -14,6 +14,10 @@ Options (``GRADIENT_OPTIONS``)
         to finite differences and record the reason.
     ``"auto-reverse"``
         the same with reverse mode.
+    ``"auto-recorded"``
+        the same with reverse mode that is repeated from a record where the function has
+        one, with the same bits. The function must depend on its argument alone. The
+        method is still ``"reverse"``, because this is what the record contains.
     ``"autodiff"`` / ``"forward"``
         forward mode only (raises if unsupported).
     ``"reverse"``
@@ -57,6 +61,7 @@ FiniteDifference = Callable[
 GRADIENT_OPTIONS: tuple[str, ...] = (
     "auto",
     "auto-reverse",
+    "auto-recorded",
     "autodiff",
     "forward",
     "reverse",
@@ -65,7 +70,11 @@ GRADIENT_OPTIONS: tuple[str, ...] = (
     "finite",
 )
 _ALIASES = {"forward": "autodiff", "finite": "finite-difference"}
-_AUTOMATIC = {"auto": "autodiff", "auto-reverse": "reverse"}
+_AUTOMATIC = {
+    "auto": "autodiff",
+    "auto-reverse": "reverse",
+    "auto-recorded": "reverse",
+}
 _EXACT = ("autodiff", "reverse", "recorded")
 
 
@@ -74,7 +83,8 @@ class GradientEvaluator:
 
     ``option`` selects the gradient (see the module docstring for the full
     list): ``"auto"`` (default, forward mode with finite-difference
-    fallback), ``"auto-reverse"`` (reverse mode with fallback), ``"autodiff"``
+    fallback), ``"auto-reverse"`` (reverse mode with fallback), ``"auto-recorded"`` (the
+    same, repeated from a record), ``"autodiff"``
     or ``"forward"`` and ``"reverse"`` (one mode, no fallback), ``"recorded"``
     (reverse mode, repeated from a record),
     ``"finite-difference"`` or ``"finite"``, or a callable analytic gradient.
@@ -92,8 +102,8 @@ class GradientEvaluator:
         function: Scalar function of a tuple of numbers.
         option: Gradient choice (see above).
         finite_difference: ``(f, x) -> grad`` used by the finite-difference
-            modes (required for ``"auto"``, ``"auto-reverse"`` and the
-            finite-difference options).
+            modes (required for ``"auto"``, ``"auto-reverse"``, ``"auto-recorded"`` and
+            the finite-difference options).
 
     Raises:
         TypeError: If ``function`` or a callable ``option`` is not callable.
@@ -113,6 +123,7 @@ class GradientEvaluator:
         "fallback_reason",
         "gradient_evaluations",
         "method",
+        "repeats",
         "requested",
     )
 
@@ -141,6 +152,8 @@ class GradientEvaluator:
         self._finite_difference = finite_difference
         self._analytic: GradientCallable | None = None
         self._record: RecordedFunction | None = None
+        #: Whether a record may take the place of calls of the function.
+        self.repeats = False
         self.fallback_reason: str | None = None
         self.gradient_evaluations = 0
         if callable(option):
@@ -158,6 +171,25 @@ class GradientEvaluator:
             raise ValueError("finite_difference is required for this option")
         self.requested = requested
         self.method = _AUTOMATIC.get(requested, requested)
+        self.repeats = requested in ("recorded", "auto-recorded")
+
+    @_source(
+        "REF-UNCERTIS-API",
+        where="docs/references.md#ref-uncertis-api",
+        relation="background",
+    )
+    def compiled(self) -> object:
+        """Return the record of value and gradient for a loop in compiled code.
+
+        ``None`` if there is none, or if the kernels are absent or off.
+
+        References:
+            Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
+
+        """
+        if not self.repeats or self._record is None:
+            return None
+        return self._record.compiled_slopes
 
     @_source(
         "REF-UNCERTIS-API",
@@ -195,10 +227,13 @@ class GradientEvaluator:
             [REF-GRIEWANK-WALTHER-2008, Chapter 3].
 
         """
-        if self.method == "recorded":
+        if self.repeats:
             if self._record is None or self._record.dimension != len(x):
                 self._record = RecordedFunction(
-                    self._function, len(x), patience=PATIENCE
+                    self._function,
+                    len(x),
+                    patience=PATIENCE,
+                    warn=self.method == "recorded",
                 )
             return self._record.value_and_gradient(x)
         if self.method == "reverse":
@@ -270,7 +305,7 @@ class GradientEvaluator:
                         f"function does not support {mode}: {error}"
                     ) from error
                 value = self._float_value(point)
-                self.method = "finite-difference"
+                self.method, self.repeats = "finite-difference", False
                 self.fallback_reason = f"{type(error).__name__}: {error}"
             else:
                 if grad is None:

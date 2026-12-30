@@ -39,11 +39,12 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import drawn_by
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -61,7 +62,7 @@ from uncertis.stats.inference.mcmc.core import (
     LogDensity,
     MarkovChain,
     MCMCResult,
-    _checked_log_density,
+    _CheckedDensity,
     _initial_points,
     _names,
     _validate_run,
@@ -71,6 +72,11 @@ from uncertis.stats.inference.mcmc.core import (
 _STEP_GUARD = 100_000
 _SHRINK_GUARD = 1_000
 _TWO_PI = 2.0 * math.pi
+_NO_END = (
+    "stepping out did not end after 100000 steps: the density does "
+    "not decay along a coordinate (improper target?) or the width is "
+    "far too small"
+)
 
 
 class _Counter:
@@ -120,6 +126,7 @@ def _slice_coordinate(
     width: float,
     max_steps: int | None,
     generator: random.Random,
+    guards: tuple[int, int] = (_STEP_GUARD, _SHRINK_GUARD),
 ) -> tuple[Vector, float]:
     """Update one coordinate by stepping out and shrinkage.
 
@@ -143,7 +150,7 @@ def _slice_coordinate(
     left = origin - width * generator.random()
     right = left + width
     if max_steps is None:
-        left_budget = right_budget = _STEP_GUARD
+        left_budget = right_budget = guards[0]
     else:
         left_budget = int(math.floor(max_steps * generator.random()))
         right_budget = max_steps - 1 - left_budget
@@ -154,12 +161,8 @@ def _slice_coordinate(
         right += width
         right_budget -= 1
     if max_steps is None and (left_budget == 0 or right_budget == 0):
-        raise ValueError(
-            "stepping out did not end after 100000 steps: the density does "
-            "not decay along a coordinate (improper target?) or the width is "
-            "far too small"
-        )
-    for _ in range(_SHRINK_GUARD):
+        raise ValueError(_NO_END)
+    for _ in range(guards[1]):
         candidate = left + (right - left) * generator.random()
         point, value = at(candidate)
         if value > level:
@@ -175,10 +178,57 @@ def _slice_coordinate(
     return state, current
 
 
+@drawn_by("slice_sweeps", 8, lambda *given: sum(given[-1][:2]), ValueError(_NO_END))
+@_equation("EQ-INF-SLICE-001")
+@_source("REF-NEAL-2003", where="Figures 3 and 5", relation="background")
+def _sweeps(
+    generator: random.Random,
+    log_density: LogDensity,
+    state: Vector,
+    current: float,
+    widths: Vector,
+    max_steps: int | None,
+    guards: tuple[int, int],
+    plan: tuple[int, int, int],
+) -> tuple[list[Vector], list[float], int]:
+    """Run the coordinate-wise sweeps of a chain.
+
+    Args:
+        generator: Source of the random numbers.
+        log_density: The checked log-density.
+        state: Starting point.
+        current: Log-density there.
+        widths: First width of the slice for every coordinate.
+        max_steps: Most steps of the stepping-out, or ``None``.
+        guards: Most steps of an unlimited stepping-out, and of the shrinkage.
+        plan: Kept draws, warm-up iterations and thinning.
+
+    Returns:
+        Kept points, their log-densities, and the number of evaluations.
+
+    References:
+        [EQ-INF-SLICE-001], [REF-NEAL-2003, Figures 3 and 5].
+
+    """
+    draws, warmup, thin = plan
+    target = _Counter(log_density)
+    samples: list[Vector] = []
+    trace: list[float] = []
+    for iteration in range(warmup + draws * thin):
+        for index, width in enumerate(widths):
+            state, current = _slice_coordinate(
+                target, state, current, index, width, max_steps, generator, guards
+            )
+        if iteration >= warmup and (iteration - warmup + 1) % thin == 0:
+            samples.append(state)
+            trace.append(current)
+    return samples, trace, target.calls
+
+
 @_equation("EQ-INF-SLICE-001")
 @_source("REF-NEAL-2003", where="Figures 3 and 5", relation="background")
 def _run_slice_chain(
-    log_density: LogDensity,
+    log_density: _CheckedDensity,
     start: Vector,
     *,
     draws: int,
@@ -194,22 +244,19 @@ def _run_slice_chain(
         [EQ-INF-SLICE-001], [REF-NEAL-2003].
 
     """
-    generator = stream.generator()
-    target = _Counter(log_density)
-    state = start
-    current = target(state)
+    current = log_density(start)
     if not math.isfinite(current):
         raise ValueError("initial point must have a finite log-density")
-    samples: list[Vector] = []
-    trace: list[float] = []
-    for iteration in range(warmup + draws * thin):
-        for index, width in enumerate(widths):
-            state, current = _slice_coordinate(
-                target, state, current, index, width, max_steps, generator
-            )
-        if iteration >= warmup and (iteration - warmup + 1) % thin == 0:
-            samples.append(state)
-            trace.append(current)
+    samples, trace, calls = _sweeps(
+        stream.generator(),
+        log_density,
+        start,
+        current,
+        widths,
+        max_steps,
+        (_STEP_GUARD, _SHRINK_GUARD),
+        (draws, warmup, thin),
+    )
     dimension = len(start)
     covariance = tuple(
         tuple(widths[i] ** 2 if i == j else 0.0 for j in range(dimension))
@@ -221,7 +268,7 @@ def _run_slice_chain(
         1.0,
         1.0 if warmup else math.nan,
         covariance,
-        target.calls,
+        1 + calls,
         stream.seed,
     )
 
@@ -291,7 +338,7 @@ def slice_sampler(
         [REF-NEAL-2003].
 
     """
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)
     starts = _initial_points(initial, chains)
     dimension = len(starts[0])
@@ -328,6 +375,7 @@ def slice_sampler(
     return _with_convergence_check(result, check_convergence)
 
 
+@drawn_by("ellipse_sweeps", 8, lambda *given: sum(given[-1][:2]))
 @_equation("EQ-INF-SLICE-002")
 @_source(
     "REF-MURRAY-ADAMS-MACKAY-2010",
@@ -336,42 +384,50 @@ def slice_sampler(
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
-def _run_elliptical_chain(
+def _ellipses(
+    generator: random.Random,
     log_likelihood: LogDensity,
-    start: Vector,
-    *,
-    draws: int,
-    warmup: int,
-    thin: int,
+    state: Vector,
+    current: float,
     mean: Vector,
-    covariance: Matrix,
     factor: Matrix,
-    stream: RandomStream,
-) -> MarkovChain:
-    """Run one elliptical slice sampling chain.
+    product: Callable[[Matrix, Vector], Vector],
+    guard: int,
+    plan: tuple[int, int, int],
+) -> tuple[list[Vector], list[float], int]:
+    """Run the iterations of an elliptical slice sampler.
+
+    Args:
+        generator: Source of the random numbers.
+        log_likelihood: The checked log-likelihood.
+        state: Starting point.
+        current: Log-likelihood there.
+        mean: Mean of the normal prior.
+        factor: Cholesky factor of its covariance.
+        product: Returns the product of a matrix and a vector.
+        guard: Most points on one ellipse.
+        plan: Kept draws, warm-up iterations and thinning.
+
+    Returns:
+        Kept points, their log-likelihoods, and the number of evaluations.
 
     References:
         [EQ-INF-SLICE-002], [REF-MURRAY-ADAMS-MACKAY-2010, Figure 2].
 
     """
-    generator = stream.generator()
+    draws, warmup, thin = plan
     target = _Counter(log_likelihood)
-    dimension = len(start)
-    state = start
-    current = target(state)
-    if not math.isfinite(current):
-        raise ValueError("initial point must have a finite log-likelihood")
     samples: list[Vector] = []
     trace: list[float] = []
     for iteration in range(warmup + draws * thin):
-        normal = tuple(generator.gauss(0.0, 1.0) for _ in range(dimension))
-        auxiliary = matvec(factor, normal)
+        normal = tuple(generator.gauss(0.0, 1.0) for _ in mean)
+        auxiliary = product(factor, normal)
         level = current + math.log(1.0 - generator.random())
         angle = _TWO_PI * generator.random()
         lower = angle - _TWO_PI
         upper = angle
         centered = tuple(x - m for x, m in zip(state, mean, strict=True))
-        for _ in range(_SHRINK_GUARD):
+        for _ in range(guard):
             cosine = math.cos(angle)
             sine = math.sin(angle)
             proposal = tuple(
@@ -390,13 +446,56 @@ def _run_elliptical_chain(
         if iteration >= warmup and (iteration - warmup + 1) % thin == 0:
             samples.append(state)
             trace.append(current)
+    return samples, trace, target.calls
+
+
+@_equation("EQ-INF-SLICE-002")
+@_source(
+    "REF-MURRAY-ADAMS-MACKAY-2010",
+    where="Figure 2",
+    review="locator_checked",
+    relation="background",
+    note="Locator read in the archived arXiv copy.",
+)
+def _run_elliptical_chain(
+    log_likelihood: _CheckedDensity,
+    start: Vector,
+    *,
+    draws: int,
+    warmup: int,
+    thin: int,
+    mean: Vector,
+    covariance: Matrix,
+    factor: Matrix,
+    stream: RandomStream,
+) -> MarkovChain:
+    """Run one elliptical slice sampling chain.
+
+    References:
+        [EQ-INF-SLICE-002], [REF-MURRAY-ADAMS-MACKAY-2010, Figure 2].
+
+    """
+    current = log_likelihood(start)
+    if not math.isfinite(current):
+        raise ValueError("initial point must have a finite log-likelihood")
+    samples, trace, calls = _ellipses(
+        stream.generator(),
+        log_likelihood,
+        start,
+        current,
+        mean,
+        factor,
+        matvec,
+        _SHRINK_GUARD,
+        (draws, warmup, thin),
+    )
     return MarkovChain(
         tuple(samples),
         tuple(trace),
         1.0,
         1.0 if warmup else math.nan,
         covariance,
-        target.calls,
+        1 + calls,
         stream.seed,
     )
 
@@ -473,7 +572,7 @@ def elliptical_slice_sampler(
         [REF-MURRAY-ADAMS-MACKAY-2010].
 
     """
-    checked = _checked_log_density(log_likelihood)
+    checked = _CheckedDensity(log_likelihood)
     draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)
     starts = _initial_points(initial, chains)
     dimension = len(starts[0])

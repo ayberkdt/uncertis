@@ -102,7 +102,10 @@ _WITH_COMPLEX: Final = frozenset(
 )
 #: Kernels that form powers as ``x ** 3`` does.
 _WITH_POWERS: Final = frozenset(
-    {"biased_sums", "flow", "law_draws", "physical_points", "pow"}
+    {
+        *("biased_sums", "flow", "hamiltonian_stretch", "law_draws"),
+        *("physical_points", "pow"),
+    }
 )
 #: Kernels that form squares as ``x ** 2`` does.
 _WITH_SQUARES: Final = frozenset(
@@ -113,10 +116,12 @@ _WITH_SQUARES: Final = frozenset(
         "gp_covariances",
         "gp_likelihood",
         "gp_matrix",
+        "langevin_walk",
         "pick_freeze",
         "rotated_columns",
         "scale_reduction",
         "steps",
+        "stretch_moves",
         "symmetric_eigen",
     }
 )
@@ -127,14 +132,20 @@ _WITH_PRODUCTS: Final = frozenset(
 #: Kernels that draw random numbers as ``random.Random`` does.
 _WITH_DRAWS: Final = frozenset(
     {
+        "ellipse_sweeps",
         "halton_rows",
+        "hamiltonian_stretch",
+        "langevin_walk",
         "latin_rows",
         "law_draws",
+        "metropolis_walk",
         "normal_rows",
         "owen_rows",
         "paired_rows",
         "resampled_rows",
         "shuffled_rows",
+        "slice_sweeps",
+        "stretch_moves",
         "uniform_rows",
     }
 )
@@ -145,14 +156,18 @@ _OF_TAILS: Final = {"erf", "erfc", "exp", "expm1", "log", "log1p", "sinh"}
 _WITH_FUNCTIONS: Final = {
     "biased_sums": {"exp"},
     "binomial_sum": {"exp", "log", "log1p"},
+    "ellipse_sweeps": {"cos", "log", "sin"},
     "gaussian_gram": {"exp"},
     "gaussian_rows": {"exp", "log"},
     "gp_covariances": {"exp"},
     "gp_likelihood": {"exp", "log"},
     "gp_matrix": {"exp"},
+    "hamiltonian_stretch": {"cos", "exp", "log", "log1p", "sin"},
+    "langevin_walk": {"cos", "log", "sin"},
     "law_draws": _OF_TAILS | {"cos", "sin", "tan"},
     "law_inverse": _OF_TAILS,
     "metropolis_moves": {"exp"},
+    "metropolis_walk": {"cos", "log", "sin"},
     "normal_rows": {"cos", "log", "sin"},
     "normal_tail": {"erfc", "exp"},
     "paired_rows": {"cos", "log", "sin"},
@@ -160,6 +175,8 @@ _WITH_FUNCTIONS: Final = {
     "regularized_beta": {"exp", "expm1", "log", "log1p"},
     "regularized_gamma_p": {"erfc", "exp"},
     "regularized_gamma_q": {"erfc", "exp", "expm1", "log", "log1p"},
+    "slice_sweeps": {"log"},
+    "stretch_moves": {"log"},
     "unbiased_sums": {"exp"},
 }
 

@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0733)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0734)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -41,6 +41,13 @@ the mathematics re-derived.
   gradient 2.9 instead of 3.7 (ADR-0732).
 - The diagnostics of Markov chains have kernels. For two chains of 500 draws and four parameters `convergence_warnings` takes 1.5 ms instead of 6.4, and
   `MCMCResult.summary` 4.8 instead of 14.1 (ADR-0733).
+- Probabilistic programs repeat their operations from a record by default, with the same draws. A regression with 60 data takes 31 ms instead of 1,414, without kernels
+  172 instead of 1,500. A model that depends on something else than its data raises `RecordingError`; `gradient="auto-reverse"` runs it for every
+  gradient as before (ADR-0734).
+- New gradient option `"auto-recorded"`: reverse mode with its fallback, repeated from a record where the function has one (ADR-0734).
+- Six loops of Markov chains have kernels: Metropolis, Langevin, slices along coordinates and ellipses, Hamiltonian trajectories and stretch moves. For a recorded density
+  short runs are 1.8 to 4.9 times as fast, and 2,000 iterations without U-turns 6 times (ADR-0734).
+- With `gradient="recorded"` all chains of a run share one record, so fewer calls of the log density are reported than before (ADR-0734).
 
 ### Fixed (recorded functions, ADR-0715)
 

@@ -59,7 +59,7 @@ from uncertis.stats.inference.mcmc.core import (
     LogDensity,
     MarkovChain,
     MCMCResult,
-    _checked_log_density,
+    _CheckedDensity,
     _initial_points,
     _names,
     _validate_run,
@@ -251,7 +251,7 @@ def preconditioned_crank_nicolson(
         [REF-ANDRIEU-THOMS-2008].
 
     """
-    checked = _checked_log_density(log_likelihood)
+    checked = _CheckedDensity(log_likelihood)
     draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)
     beta = require_finite_real(step, name="step")
     if not 0.0 < beta <= 1.0:

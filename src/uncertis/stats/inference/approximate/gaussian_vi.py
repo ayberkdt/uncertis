@@ -461,7 +461,8 @@ def advi(
             gradient sample, falling back to central differences with ``3 d``
             extra calls or more when ``log p`` rejects dual numbers; ``None`` means
             the same), ``"auto-reverse"`` (reverse mode with the same
-            fallback), ``"autodiff"``/``"forward"``, ``"reverse"``,
+            fallback), ``"auto-recorded"`` (the same, repeated without Python),
+            ``"autodiff"``/``"forward"``, ``"reverse"``,
             ``"recorded"`` (the same bits as reverse mode, repeated without
             Python; ``log p`` must depend on ``x`` alone),
             ``"finite-difference"``/``"finite"``, or an analytic

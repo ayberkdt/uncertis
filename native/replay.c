@@ -345,6 +345,42 @@ static int run_paths(Paths *paths, const double *point, double *found, int depth
     return status;
 }
 
+/* -- For loops in other files ---------------------------------------------------------------- */
+
+Paths *paths_of(PyObject *object, Py_ssize_t inputs, Py_ssize_t outputs)
+{
+    Paths *paths = (Paths *)object;
+    const int fits = object != NULL && Py_TYPE(object) == paths_type &&
+                     paths->inputs == inputs && paths->outputs == outputs;
+    return fits ? paths : NULL;
+}
+
+double operations_of(Paths *paths)
+{
+    PyObject *records = records_of(paths);
+    double most = 0.0;
+    if (PyTuple_GET_SIZE(records) > 0)
+        most = (double)((Record *)PyTuple_GET_ITEM(records, 0))->operations;
+    Py_DECREF(records);
+    return most;
+}
+
+int may_replay(Paths *paths, Py_ssize_t points)
+{
+    return COUNT_OF(paths->uses) + (unsigned long long)points < COUNT_OF(paths->check_at);
+}
+
+int replay_at(Paths *paths, const double *point, double *found)
+{
+    return may_replay(paths, 1) ? run_paths(paths, point, found, 0) : 0;
+}
+
+void count_replay(Paths *paths)
+{
+    COUNT_UP(answered[RECORD], 1);
+    COUNT_UP(paths->uses, 1);
+}
+
 /* -- Record: a list of operations -------------------------------------------------------- */
 
 /* Integers from an array of C ints; NULL with an exception */

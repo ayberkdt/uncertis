@@ -2844,7 +2844,7 @@
         "C.adaptation_start_non_negative": "require_non_negative_integer(adaptation_start, name=\"adaptation_start\")",
         "C.covariance_matches_state": "covariance = _checked_covariance(initial_covariance, dimension)",
         "C.initial_nonempty": "starts = _initial_points(initial, chains)",
-        "C.log_density_callable": "checked = _checked_log_density(log_density)",
+        "C.log_density_callable": "checked = _CheckedDensity(log_density)",
         "C.positive_warmup": "if warmup == 0:",
         "C.regularization_is_finite": "epsilon = require_finite_real(regularization, name=\"regularization\")",
         "C.regularization_positive": "if epsilon <= 0.0:",
@@ -37103,7 +37103,7 @@
         "C.initial_is_vector": "start = as_vector(initial, name=\"initial\")",
         "C.initial_nonempty": "if not start:",
         "C.known_gradient_option": "if not callable(option) and option not in GRADIENT_OPTIONS:",
-        "C.log_density_callable": "checked = _checked_log_density(log_density)"
+        "C.log_density_callable": "checked = _CheckedDensity(log_density)"
       },
       "x_review": "model_reviewed"
     }
@@ -183585,7 +183585,7 @@
       "x_research": [],
       "x_condition_basis": {
         "A.spanning_walkers": "points must span the space (not lie in a common hyperplane);",
-        "C.callable_log_density": "checked = _checked_log_density(log_density)",
+        "C.callable_log_density": "checked = _CheckedDensity(log_density)",
         "C.distinct_names": "if len(checked_names) != dimension or len(set(checked_names)) != dimension:",
         "C.finite_initial_density": "if not all(math.isfinite(value) for value in values):",
         "C.run_lengths": "draws, warmup, _, thin = _validate_run(draws, warmup, 1, thin)",
@@ -348986,8 +348986,8 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.likelihood_checked": "likelihood = _checked_log_density(log_likelihood)",
-        "C.prior_checked": "prior = _checked_log_density(log_prior)",
+        "C.likelihood_checked": "likelihood = _CheckedDensity(log_likelihood)",
+        "C.prior_checked": "prior = _CheckedDensity(log_prior)",
         "C.run_arguments_valid": "draws, warmup, _, thin = _validate_run(draws, warmup, 1, thin)",
         "C.beta_ladder_valid": "ladder = _checked_betas(betas)",
         "C.scale_per_temperature": "if len(scales) != levels:",
@@ -358085,7 +358085,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.log_density_checked": "checked = _checked_log_density(log_density)",
+        "C.log_density_checked": "checked = _CheckedDensity(log_density)",
         "C.run_arguments_valid": "draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)",
         "C.initial_points_match_chains": "starts = _initial_points(initial, chains)",
         "C.covariance_matches_dimension": "covariance = _checked_covariance(proposal_covariance, dimension)"

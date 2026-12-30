@@ -87,8 +87,15 @@ from typing import Any, Literal, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import Followed
 from uncertis.core.random_streams import RandomStream
-from uncertis.numerics import Dual, GradientEvaluator, ReverseVariable, admath
+from uncertis.numerics import (
+    Dual,
+    GradientEvaluator,
+    RecordedFunction,
+    ReverseVariable,
+    admath,
+)
 from uncertis.numerics.linalg import Vector, as_vector
 from uncertis.numerics.optimize import settled_gradient
 from uncertis.stats.distributions import Normal, RealSupport
@@ -125,7 +132,8 @@ The assignment is ``None`` for the first branch of an iteration.
 """
 
 _LOG_SQRT_TWO_PI = 0.5 * math.log(2.0 * math.pi)
-_DIFFERENTIABLE = (Dual, ReverseVariable)
+#: Numbers that carry more than their value and must not become floats
+_CARRIERS = (Dual, ReverseVariable, Followed)
 _NUMERIC_ERRORS = (ValueError, ArithmeticError)
 GLOBAL_DEPTH_LIMIT = 64
 """Most discrete sites outside plates declared in one execution.
@@ -522,7 +530,7 @@ def _log_density(distribution: Any, value: Any) -> float:
             "nor log_pmf"
         )
     result = method(value)
-    if isinstance(result, _DIFFERENTIABLE):
+    if isinstance(result, _CARRIERS):
         return result  # type: ignore[return-value]
     return float(result)
 
@@ -2732,7 +2740,7 @@ class ModelHandle:
         if isinstance(value, Sequence) and not isinstance(value, str):
             try:
                 elements = tuple(
-                    v if density and isinstance(v, _DIFFERENTIABLE) else float(v)
+                    v if density and isinstance(v, _CARRIERS) else float(v)
                     for v in value
                 )
             except (TypeError, ValueError):
@@ -2745,7 +2753,7 @@ class ModelHandle:
                 raise ModelSpecificationError(
                     f"deterministic site {site!r} must be non-empty"
                 )
-        elif density and isinstance(value, _DIFFERENTIABLE):
+        elif density and isinstance(value, _CARRIERS):
             packed = value  # type: ignore[assignment]
             size = None
         else:
@@ -3980,8 +3988,8 @@ class ModelIR:
     ) -> GradientEvaluator:
         """Return a gradient oracle for :meth:`log_density`.
 
-        ``"auto"`` (and ``None``) mean reverse mode with a
-        finite-difference fallback (``"auto-reverse"`` of
+        ``"auto"`` (and ``None``) mean reverse mode, repeated from a record, with a
+        finite-difference fallback (``"auto-recorded"`` of
         :class:`~uncertis.numerics.GradientEvaluator`).
 
         Args:
@@ -4061,6 +4069,31 @@ class ModelIR:
 
         """
         return flatten(self.constrain(u), self.value_sites)
+
+    @_source(
+        "REF-UNCERTIS-API",
+        where="docs/references.md#ref-uncertis-api",
+        relation="background",
+    )
+    def repeated(
+        self, function: Callable[[Sequence[float]], Any]
+    ) -> Callable[[Sequence[float]], Any]:
+        """Return a function of the unconstrained vector that is repeated from a record.
+
+        A program depends on its random choices alone, so its operations at one point
+        are those at every point on the same side of its branches. The results have the
+        bits of the function, which is called where no record holds.
+
+        Args:
+            function: A function of this program, such as :meth:`log_density`.
+
+        References:
+            Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
+
+        """
+        if self.dimension == 0:
+            return function
+        return RecordedFunction(function, self.dimension, warn=False)
 
     @_source(
         "REF-UNCERTIS-API",
@@ -4151,8 +4184,9 @@ class ModelIR:
 def ppl_gradient_option(option: object) -> object:
     """Map the PPL gradient option to the engine option.
 
-    ``"auto"`` and ``None`` become ``"auto-reverse"`` (reverse mode with a
-    finite-difference fallback); every other value is passed on unchanged.
+    ``"auto"`` and ``None`` become ``"auto-recorded"``: reverse mode, repeated from a
+    record, with a finite-difference fallback. A program depends on its random choices
+    alone, so a record of it holds. Every other value is passed on unchanged.
 
     Args:
         option: Gradient option given to a PPL entry point.
@@ -4166,7 +4200,7 @@ def ppl_gradient_option(option: object) -> object:
 
     """
     if option is None or option == "auto":
-        return "auto-reverse"
+        return "auto-recorded"
     return option
 
 
@@ -4188,10 +4222,10 @@ def flatten(values: Mapping[str, SiteValue], sites: Sequence[SiteInfo]) -> Vecto
         if site.structure is not None:
             flat.extend(site.structure.flatten(value))
         elif isinstance(value, tuple):
-            flat.extend(float(v) for v in value)  # type: ignore[arg-type]
+            flat.extend(value)  # type: ignore[arg-type]
         else:
-            flat.append(float(value))
-    return tuple(flat)
+            flat.append(value)
+    return tuple([v if isinstance(v, Followed) else float(v) for v in flat])
 
 
 @_equation("EQ-PPL-DYNAMIC-001")

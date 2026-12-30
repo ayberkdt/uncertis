@@ -1465,6 +1465,14 @@ def _decay() -> Callable[[Any], Any]:
 _START = (2.0, 0.3, 2.1, 0.4)
 
 
+def _draws(chains: Any) -> Any:
+    """Return draws and rates of chains, but not how often the function was called."""
+    return [
+        (c.samples, c.log_density, c.acceptance_rate, c.proposal_covariance)
+        for c in chains
+    ]
+
+
 @case("inference/no_u_turn")
 def _no_u_turn() -> Callable[[], Any]:
     """Prepare the sampler without U-turns for a recorded density."""
@@ -1472,7 +1480,7 @@ def _no_u_turn() -> Callable[[], Any]:
 
     options = {"draws": 100, "warmup": 100, "chains": 2, "seed": 1}
     density, way = _decay(), _gradients()
-    return lambda: (
+    return lambda: _draws(
         no_u_turn_sampler(density, _START, gradient=way, **options).mcmc.chains
     )
 
@@ -1484,7 +1492,7 @@ def _langevin() -> Callable[[], Any]:
 
     options = {"draws": 500, "step_size": 0.02, "seed": 1}
     density, way = _decay(), _gradients()
-    return lambda: (
+    return lambda: _draws(
         metropolis_adjusted_langevin(density, _START, gradient=way, **options).chains
     )
 

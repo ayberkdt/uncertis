@@ -62,7 +62,8 @@ static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interv
                                             bin_kernels, statistics_kernels, elimination_kernels,
                                             law_kernels, count_kernels, sample_kernels,
                                             design_kernels, resampling_kernels, pair_kernels,
-                                            fit_kernels, convergence_kernels, NULL};
+                                            fit_kernels, chain_kernels, convergence_kernels,
+                                            NULL};
 
 #define LEVELS_OF(kernel) ((kernel)->levels > 0 ? (kernel)->levels : 2)
 
@@ -237,7 +238,7 @@ static PyObject *answer_for_plain_numbers(const KernelEntry *kernel, PyObject *f
 /* The same type of error with the same text and the same causes, as a new object */
 static PyObject *copied_error(PyObject *error)
 {
-    PyObject *args = PyObject_GetAttrString(error, "args"), *made = NULL;
+    PyObject *args = attribute(error, "args"), *made = NULL;
     PyObject *cause = PyException_GetCause(error);
     if (args != NULL)
         made = PyObject_Call((PyObject *)Py_TYPE(error), args, NULL);
@@ -258,8 +259,8 @@ static int same_errors(PyObject *one, PyObject *other)
 {
     if (Py_TYPE(one) != Py_TYPE(other))
         return 0;
-    PyObject *a = PyObject_GetAttrString(one, "args");
-    PyObject *b = PyObject_GetAttrString(other, "args");
+    PyObject *a = attribute(one, "args");
+    PyObject *b = attribute(other, "args");
     PyObject *c = PyException_GetCause(one), *d = PyException_GetCause(other);
     int same = a != NULL && b != NULL && PyObject_RichCompareBool(a, b, Py_EQ) == 1;
     if (same)
@@ -348,7 +349,7 @@ static PyObject *bind_wrapper(PyObject *self, PyObject *object, PyObject *type)
 static PyObject *reduce_wrapper(PyObject *self, PyObject *unused)
 {
     (void)unused;
-    return PyObject_GetAttrString(self, "__qualname__");
+    return attribute(self, "__qualname__");
 }
 
 static int visit_wrapper(Wrapper *self, visitproc visit, void *arg)
@@ -637,6 +638,23 @@ int look(double *work)
     const int stopped = PyErr_CheckSignals() < 0;
     PyGILState_Release(state);
     return !stopped;
+}
+
+PyObject *attribute(PyObject *object, const char *name)
+{
+    PyObject *key = PyUnicode_InternFromString(name);
+    PyObject *found = key == NULL ? NULL : PyObject_GetAttr(object, key);
+    Py_XDECREF(key);
+    return found;
+}
+
+PyObject *call_method(PyObject *object, const char *name, PyObject *argument)
+{
+    PyObject *method = attribute(object, name), *found = NULL;
+    if (method != NULL)
+        found = PyObject_Vectorcall(method, &argument, argument != NULL, NULL);
+    Py_XDECREF(method);
+    return found;
 }
 
 int taken_back(void)

@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import chain_helpers
 import law_helpers
 import loop_helpers
 import sparse_helpers
@@ -70,7 +71,8 @@ def load_users() -> None:
     """
     source = ROOT / "src"
     for path in sorted(source.rglob("*.py")):
-        if "core.kernels import" in path.read_text(encoding="utf-8"):
+        text = path.read_text(encoding="utf-8")
+        if "core.kernels import" in text or "core._draws import" in text:
             names = path.relative_to(source).with_suffix("").parts
             importlib.import_module(".".join(names).removesuffix(".__init__"))
 
@@ -373,10 +375,11 @@ ARGUMENTS: dict[str, Make] = {
     **sparse_helpers.MAKERS,
     **loop_helpers.MAKERS,
     **law_helpers.MAKERS,
+    **chain_helpers.MAKERS,
 }
 #: Number of the last arguments that are not spoiled. The largest degree of a polynomial
 #: is one: with 2**60 the Python function would not end.
-UNTOUCHED = {"basis_row": 1, **law_helpers.UNTOUCHED}
+UNTOUCHED = {"basis_row": 1, **law_helpers.UNTOUCHED, **chain_helpers.UNTOUCHED}
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (
     *(0.0, -0.0, math.inf, -math.inf, math.nan, 5e-324, 1e-310, 2.0**-537, 1e200),

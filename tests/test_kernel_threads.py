@@ -316,6 +316,8 @@ class AllKernels(unittest.TestCase):
             wrong = []
             for at in order:
                 name, given = jobs[at]
+                if name in COUNTING:
+                    given = made(ARGUMENTS[name], at % 6)
                 found = outcome(lambda n=name, a=given: MODULE.attempt(n, *a))
                 if found != expected[at]:
                     wrong.append(name)
@@ -328,6 +330,10 @@ class AllKernels(unittest.TestCase):
             if found != outcome(lambda: NotImplemented)
         }
         self.assertEqual(answered, set(ARGUMENTS))
+
+
+#: Kernels with an object that counts its calls. Every chain has one of its own.
+COUNTING = {"hamiltonian_stretch", "langevin_walk"}
 
 
 @needs_kernels
@@ -442,7 +448,11 @@ class Levels(unittest.TestCase):
                         if repr(one) == repr(plain[place]):
                             continue  # There is nothing at this level.
                         changed = [*plain[:place], one, *plain[place + 1 :]]
-                        if MODULE.attempt(name, *changed) is not NotImplemented:
+                        try:
+                            found = MODULE.attempt(name, *changed)
+                        except ValueError:  # from the density of a chain
+                            found = None
+                        if found is not NotImplemented:
                             deepest = max(deepest, level + 1)
                 self.assertLessEqual(deepest, levels[name])
                 if levels[name] != 2:  # what counts for most kernels

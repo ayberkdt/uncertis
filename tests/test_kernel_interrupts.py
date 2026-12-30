@@ -43,6 +43,8 @@ LONG = frozenset(
         *("owen_rows", "halton_rows", "conditional_moves", "metropolis_moves"),
         *("resampled_rows", "shuffled_rows", "distance_table", "pair_sums"),
         *("permuted_inners", "permuted_products", "geyer_size", "normal_scores"),
+        *("ellipse_sweeps", "hamiltonian_stretch", "langevin_walk"),
+        *("metropolis_walk", "slice_sweeps", "stretch_moves"),
     }
 )
 
@@ -84,10 +86,10 @@ def symmetric(size: int) -> tuple[tuple[float, ...], ...]:
 
 
 def is_answered(name: str, arguments: tuple[Any, ...]) -> bool:
-    """Return whether a kernel has a result; it passes on what a law raises."""
+    """Return whether a kernel has a result; it passes on what a function raises."""
     try:
         return MODULE.attempt(name, *arguments) is not NotImplemented
-    except ArithmeticError:
+    except (ArithmeticError, ValueError):
         return False
 
 

@@ -52,6 +52,7 @@ extern const KernelEntry design_kernels[];
 extern const KernelEntry resampling_kernels[];
 extern const KernelEntry pair_kernels[];
 extern const KernelEntry fit_kernels[];
+extern const KernelEntry chain_kernels[];
 extern const KernelEntry convergence_kernels[];
 
 /* Matrices as rows of doubles. */
@@ -217,6 +218,13 @@ static inline int go_on(double *work, double more)
     *work += more;
     return *work < between_looks || look(work);
 }
+
+/* An attribute, or a method, by the one string that Python has for a name. The cache of Python
+ * for the attributes of types keeps the strings: with a new one at every call it fills up with
+ * entries that nobody finds again. */
+PyObject *attribute(PyObject *object, const char *name);
+/* What the method returns for one argument, or without one if it is NULL */
+PyObject *call_method(PyObject *object, const char *name, PyObject *argument);
 
 /* After a function of Python that has failed. The caller leaves the work to Python, which meets
  * the same exception there, so it is taken back. 0 if it has to go on: the user wants to stop,

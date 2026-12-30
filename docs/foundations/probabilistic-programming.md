@@ -116,7 +116,7 @@ model executions per coordinate) otherwise. The method and the reason for a
 fallback are recorded in `posterior.gradient_method` and
 `posterior.gradient_fallback_reason`.
 
-*Reverse mode* (ADR-0069, the PPL default). The model is executed once on
+*Reverse mode* (ADR-0069). The model is executed once on
 `uncertis.numerics.ReverseVariable` inputs. Every arithmetic operation and
 every `uncertis.numerics.admath` function appends a node to a tape: the
 indices of its operands and its local partial derivatives `c_ij`. One
@@ -129,14 +129,17 @@ Section 3.2]). Recording the tape on dual numbers and sweeping once gives the
 Hessian used by `laplace` (forward over reverse, [EQ-AD-FOR-001],
 [REF-PEARLMUTTER-1994]).
 
-*The same, recorded* (`gradient="recorded"`, ADR-0715). The tape of the
+*The same, recorded* (ADR-0715, the PPL default since ADR-0734). The tape of the
 reverse mode is written once for every way through the model and then repeated
 without Python objects. The gradients, and so the draws, have the bits of the
-reverse mode. Two chains of eight schools with 100 + 100 transitions take 0.10
-instead of 0.71 s with the compiled kernels and 0.14 s without them. A model
-whose log-density depends on something else than its parameters is refused with
-`RecordingError`: the model is run again after 1, 2, 4, 8, ... gradients and has
-to return the same.
+reverse mode. Two chains of a regression with 60 data and 100 + 100 transitions
+take 0.03 instead of 1.4 s with the compiled kernels and 0.17 s without them. The
+model is run again after 1, 2, 4, 8, ... gradients and has to return the same. A
+model whose log-density depends on something else than its data and its latent
+values, such as on a counter outside of it, raises `RecordingError` then. With
+`gradient="auto-reverse"` the model is run for every gradient. If a program
+cannot be recorded, the reverse mode is used without a word;
+`gradient="recorded"` gives a warning with the reason.
 
 *Forward mode* (`gradient="autodiff"` or `"forward"`, ADR-0065) carries a
 length-`d` tangent through every operation ([EQ-AD-DUAL-001]). It also needs
