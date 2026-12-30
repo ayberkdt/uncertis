@@ -80526,7 +80526,7 @@
         "C.finite_relative_nugget": "tau = require_finite_real(relative_nugget, name=\"relative_nugget\")",
         "C.known_kernel": "if kernel not in KERNELS:",
         "C.nonnegative_relative_nugget": "if tau < 0.0:",
-        "C.positive_definite_kernel_matrix": "kernel matrix is not positive definite; increase the nugget"
+        "C.positive_definite_kernel_matrix": "raise ValueError(_NO_LIKELIHOOD)"
       },
       "x_review": "model_reviewed"
     }
@@ -131236,7 +131236,7 @@
       "x_condition_basis": {
         "C.method_range": "if isinstance(method, bool) or method not in range(1, 10):",
         "C.probability_range": "p = require_probability(probability, name=\"probability\")",
-        "C.sample_nonempty": "ordered = _sorted_sample(values)"
+        "C.sample_nonempty": "return _quantile_in_order(_sorted_sample(values), probability, method)"
       },
       "x_review": "model_reviewed"
     }
