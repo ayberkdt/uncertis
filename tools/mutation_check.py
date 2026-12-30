@@ -22526,6 +22526,87 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="the preconditioner of the correction is not counted",
     ),
     Mutant(
+        name="directions_that_nobody_compares",
+        path="uncertis/numerics/autodiff/sparse/compression.py",
+        old=(
+            "                if abs(sum(terms)) > _PROBE_TOLERANCE * "
+            "sum(map(abs, terms)):\n"
+            "                    raise MissingEntryError"
+        ),
+        new=(
+            "                if False:\n"
+            "                    raise MissingEntryError"
+        ),
+        tests=("test_stiff_records.EntriesThatAppearLater",),
+        origin="negative control of ADR-0742",
+        meaning=(
+            "A coupling that appears later leaves the matrix of a stiff system "
+            "wrong."
+        ),
+    ),
+    Mutant(
+        name="records_without_a_look",
+        path="uncertis/numerics/ode/_rows_by_duals.py",
+        old="            if type(time) is float and not complete:\n",
+        new="            if False:\n",
+        tests=("test_stiff_records.EntriesThatAppearLater",),
+        origin="negative control of ADR-0742",
+        meaning="A recorded derivative keeps a path that lacks an entry.",
+    ),
+    Mutant(
+        name="entries_in_place_of_the_known_ones",
+        path="uncertis/numerics/ode/_rows_by_duals.py",
+        old="            pattern = known.seen.union(pattern)\n",
+        new="",
+        tests=("test_stiff_records.EntriesThatAppearLater",),
+        origin="negative control of ADR-0742",
+        meaning=(
+            "The entries of the first branch are lost when a second one shows "
+            "others."
+        ),
+    ),
+    Mutant(
+        name="entries_that_are_the_same_everywhere",
+        path="uncertis/numerics/ode/_rows_by_duals.py",
+        old="                if not found.value_dependent:\n",
+        new="                if True:\n",
+        tests=("test_stiff_records.EntriesThatAppearLater",),
+        origin="negative control of ADR-0742",
+        meaning="The first branch of a recorded function is taken for all of them.",
+    ),
+    Mutant(
+        name="unknowns_without_units",
+        path="uncertis/numerics/ode/_rows_by_duals.py",
+        old="units=self._sizes(state))",
+        new="units=[1.0] * self._size)",
+        tests=(
+            "test_stiff_records.EntriesThatAppearLater.test_unknowns_with_their_own_units",
+        ),
+        origin="negative control of ADR-0742",
+        meaning="An entry beside one of another unit is not seen.",
+    ),
+    Mutant(
+        name="rounding_taken_for_an_entry",
+        path="uncertis/numerics/ode/_rows_by_duals.py",
+        old=(
+            "            values = forward_entries(self._function, "
+            "entries.plan)(time, state)\n"
+        ),
+        new="            values = self._values(entries, time, state)\n",
+        tests=("test_stiff_records.EntriesThatAppearLater.test_sums_that_cancel",),
+        origin="negative control of ADR-0742",
+        meaning="A sum that cancels ends the integration.",
+    ),
+    Mutant(
+        name="records_that_know_no_strict_kinks",
+        path="uncertis/numerics/ode/_rows_by_duals.py",
+        old="        if entries.record is not None and not strict_kinks_active():\n",
+        new="        if entries.record is not None:\n",
+        tests=("test_stiff_records.EntriesThatAppearLater.test_strict_kinks",),
+        origin="negative control of ADR-0742",
+        meaning="A record has a derivative at a kink where none is wanted.",
+    ),
+    Mutant(
         name="math_functions_without_a_copy",
         path="uncertis/numerics/autodiff/recording.py",
         old="                if not self._values.copied:\n",

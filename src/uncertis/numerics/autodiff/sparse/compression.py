@@ -39,7 +39,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import cast
+from operator import mul
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -742,6 +743,85 @@ def sparse_jacobian(
         pattern_source=source,
         value_dependent=None if detected is None else detected.value_dependent,
     )
+
+
+class MissingEntryError(ValueError):
+    """A derivative has an entry that its plan does not know.
+
+    References:
+        [EQ-AD-COMPRESS-001]. No equation is evaluated.
+
+    """
+
+
+@_equation("EQ-AD-COMPRESS-001")
+@_source("REF-GEBREMEDHIN-MANNE-POTHEN-2005", where=None, relation="background")
+def forward_entries(
+    function: Callable[..., Sequence[object]], plan: CompressionPlan
+) -> Callable[..., tuple[float, ...]]:
+    """Return a function whose values are the entries of a Jacobian, row by row.
+
+    It takes the arguments of ``function``, and the derivatives are those by the last
+    one. The digits are those of :func:`sparse_jacobian` with the same plan. It only
+    uses arithmetic, so it can be recorded.
+
+    A call with ``units``, a positive size for every operand, follows one more direction
+    and compares the derivative in this direction with the sum of the entries. It finds
+    an entry that is missing in the plan if its share of this sum is larger than
+    ``1e-9``.
+
+    Args:
+        function: Function of some arguments and a tuple of operands returning a
+            sequence.
+        plan: A plan with forward directions only.
+
+    Equation:
+        [EQ-AD-COMPRESS-001].
+
+    References:
+        [REF-GEBREMEDHIN-MANNE-POTHEN-2005].
+
+    """
+    directions, places = plan.forward_directions, plan.pattern.rows
+    seeds = seed_matrix(plan.column_colors, directions)
+    colors = [[plan.column_colors[j] for j in row] for row in places]
+    probe = _probe_direction(plan.pattern.shape[1])
+
+    @_equation("EQ-AD-COMPRESS-001")
+    def entries(*arguments: Any, units: Sequence[float] = ()) -> tuple[float, ...]:
+        """Return the entries.
+
+        Raises:
+            MissingEntryError: If a sum with ``units`` does not fit.
+
+        Equation:
+            [EQ-AD-COMPRESS-001].
+
+        References:
+            [REF-GEBREMEDHIN-MANNE-POTHEN-2005].
+
+        """
+        weights = list(map(mul, probe, units))
+        rows: Sequence[Sequence[float]] = seeds
+        if weights:
+            rows = [(*row, w) for row, w in zip(seeds, weights, strict=True)]
+        inputs = _directional_seeds(arguments[-1], rows)
+        order = inputs[0].order
+        with _differentiation(order):
+            outputs = _sequence(function(*arguments[:-1], inputs), len(colors))
+        found: list[float] = []
+        for i, (item, own) in enumerate(zip(outputs, colors, strict=True)):
+            tangent = _first_order(item, directions + bool(weights), order)[1]
+            line = [tangent[c] for c in own]
+            found += line
+            if weights:
+                terms = [v * weights[j] for v, j in zip(line, places[i], strict=True)]
+                terms.append(-tangent[-1])
+                if abs(sum(terms)) > _PROBE_TOLERANCE * sum(map(abs, terms)):
+                    raise MissingEntryError(f"the row {i} has an unknown entry")
+        return tuple(found)
+
+    return entries
 
 
 @_source(

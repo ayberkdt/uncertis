@@ -167,7 +167,7 @@ The method needs the derivative of the right-hand side by the unknowns. It is ex
 - **An absolute tolerance for everything.** Concentrations of 1e-12 need another one than temperatures. Give one number for each unknown.
 - **Values between the steps.** `at` reads a polynomial that is less accurate than the ends of the steps. Name important times as `stops`.
 - **Short events.** The sign of an event function is looked at nine times in a step. Two zeros in between are missed. Use `longest_step`.
-- **Jumps in the function.** A right-hand side with an `if` on the time is not smooth. Integrate the pieces one after the other, or use an event.
+- **Jumps in the function.** A right-hand side with an `if` on the time is not smooth if its value jumps there. Integrate the pieces one after the other, or use an event. A valve that opens gradually needs nothing.
 - **A tolerance below rounding.** With `relative=1e-14` nothing improves any more.
 - **Derivatives after jumps.** They can be very large for a moment and make steps short. Without `parameters` the same run is faster.
 
