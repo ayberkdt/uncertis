@@ -588,6 +588,25 @@ class InsideOfOthers(Quiet):
         """Return two numbers, on two paths."""
         return (u * v, u / (1.0 + v * v)) if u > v else (u - v, admath.exp(v - u))
 
+    def test_a_function_inside_that_changes(self) -> None:
+        """A comparison of the outer function calls the inner one as well."""
+        shift = [0.0]
+
+        def inside(x: float) -> float:
+            return x * x + shift[0]
+
+        for mode in MODES[:2]:
+            shift[0] = 0.0
+            inner = recorded(inside, (None,))
+            outer = recorded(lambda x, f=inner: 1.0 + f(x), (None,))
+            with use_kernels(mode), self.subTest(mode=mode):
+                for k in range(10):
+                    self.assertEqual(outer(0.1 * k), 1.0 + (0.1 * k) ** 2)
+                shift[0] = 0.5  # The next comparison is due at the sixteenth use.
+                with self.assertRaisesRegex(RecordingError, "inside"):
+                    for k in range(20):
+                        outer(0.1 * k)
+
     def test_values_and_gradients(self) -> None:
         """The same bits as without any record."""
         stream = random.Random(3)

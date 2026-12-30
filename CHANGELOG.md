@@ -38,6 +38,11 @@ the mathematics re-derived.
 - Variances, standard deviations and the order of a sample have kernels, and all quantiles of one call come from one sort, as the
   documentation says (ADR-0731).
 
+### Fixed (recorded functions, ADR-0715)
+
+- With the kernels, a recorded function that is used inside of another one is compared with its Python function as often as the outer one. Until
+  now this happened less and less often: 6 times in 4,096 uses instead of 14. A change of what it depends on was noticed too late.
+
 ### Changed (computing core, fifth part, ADR-0718 to ADR-0729)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as

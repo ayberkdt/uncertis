@@ -881,6 +881,7 @@ class _Record:
 
     Attributes:
         entries: The operations that are needed.
+        inside: The records of other functions among them.
         outputs: Places of the results.
         size: Number of inputs.
         scalar: Whether the function returned one number and not a sequence.
@@ -890,7 +891,7 @@ class _Record:
 
     """
 
-    __slots__ = ("_translated", "entries", "outputs", "scalar", "size")
+    __slots__ = ("_translated", "entries", "inside", "outputs", "scalar", "size")
 
     @_equation("EQ-AD-REPLAY-001")
     def __init__(
@@ -904,6 +905,9 @@ class _Record:
         """
         entries, self.outputs = _shared(log.entries, outputs)
         self.entries = tuple(_needed(entries, self.outputs))
+        self.inside: tuple[_Paths, ...] = tuple(
+            [data for name, _, _, data in self.entries if name == "unit"]
+        )
         self.size = size
         self.scalar = scalar
         self._translated: Callable[[Sequence[float]], Results | None] | None = None
@@ -1382,6 +1386,19 @@ class _Paths:
             if self.answered >= self._next_check:
                 self.run(point)
 
+    @_equation("EQ-AD-REPLAY-001")
+    def compare_next(self) -> None:
+        """Compare the next result of a record with the function.
+
+        References:
+            [EQ-AD-REPLAY-001].
+
+        """
+        with self._changes:
+            self._next_check = 0
+            if self.quick is not None:
+                self.quick.check_at = 1
+
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def _listed(self, found: Any) -> Results:
         """Return results of the compiled module as a tuple.
@@ -1621,7 +1638,8 @@ class _Paths:
     def _check(self, point: Results, found: Results) -> None:
         """Compare the results of a record with a new run of the function on floats.
 
-        For derivatives this is a run of the reverse mode without a record.
+        For derivatives this is a run of the reverse mode without a record. Recorded
+        functions that are used inside of it are compared as well.
 
         Raises:
             RecordingError: If the bits differ.
@@ -1631,8 +1649,13 @@ class _Paths:
 
         """
         self._calls()
+        for record in self.records:
+            for paths in record.inside:
+                paths.compare_next()
         try:
             same = _bits(self._plain(point)) == _bits(found)
+        except RecordingError:
+            raise
         except Exception:
             same = False
         if not same:

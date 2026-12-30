@@ -21266,6 +21266,18 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The discrepancy is added to runs and not to measurements.",
     ),
     Mutant(
+        name="comparisons_that_stop_at_the_outer_function",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="                paths.compare_next()\n",
+        new="                paths.records\n",
+        tests=(
+            "test_recorded_functions.InsideOfOthers."
+            "test_a_function_inside_that_changes",
+        ),
+        origin="negative control of ADR-0715",
+        meaning="A recorded function inside of another one may change unnoticed.",
+    ),
+    Mutant(
         name="products_with_32_bits",
         path="uncertis/numerics/linalg/dense.py",
         old=(
