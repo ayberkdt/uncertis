@@ -43,5 +43,7 @@ and this is what programs usually report.
 - The bound compares two models. The distance of the large model from the real system is a different
   question.
 - Nonlinear systems, systems with parameters and discrete time are not covered.
+- For systems with singular values below `1e-16` of the first one the values were too large until ADR-0735, and the models
+  were not the balanced ones.
 - Models from `project` with a rough input have a pessimistic bound: 54 sine waves on the plate have a bound
   of `4e-4` and a measured error of `1e-6`.

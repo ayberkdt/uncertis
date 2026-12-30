@@ -329,11 +329,19 @@ def _leading(rows: Block) -> tuple[list[list[float]], float]:
         if length <= 1e-16 * top:
             break
         q = [v / length for v in left[k]]
-        for other in found:
-            share = inner(other, q)
-            q = [x - share * y for x, y in zip(q, other, strict=True)]
-        length = math.hypot(*q)
-        q = [v / length for v in q]
+        # The last columns are mostly rounding errors, which point along the others too.
+        # Their parts are taken away until a column keeps its length.
+        length = 0.0
+        while length < 0.5:
+            for other in found:
+                share = inner(other, q)
+                q = [x - share * y for x, y in zip(q, other, strict=True)]
+            length = math.hypot(*q)
+            if length <= UNIT:
+                break
+            q = [v / length for v in q]
+        if length <= UNIT:
+            break
         found.append(q)
         for m, c in enumerate(left):
             share = inner(q, c)

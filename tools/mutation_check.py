@@ -22206,6 +22206,18 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="the iteration stops at a cyclic permutation",
     ),
     Mutant(
+        name="balancing_with_one_pass",
+        path="uncertis/dynamics/reduction/balancing.py",
+        old="        while length < 0.5:\n",
+        new="        while length == 0.0:\n",
+        tests=("test_model_reduction.BalancedTests.test_values_that_fall_fast",),
+        origin="negative control of ADR-0735",
+        meaning=(
+            "the singular values are too large and a bound of the error "
+            "is broken"
+        ),
+    ),
+    Mutant(
         name="units_matrix_not_balanced",
         path="uncertis/numerics/linalg/nonsymmetric.py",
         old="            if smaller >= _BALANCED * (column + across):\n",

@@ -13,7 +13,13 @@ from uncertis.dynamics.reduction import (
     balanced_truncation,
     project,
 )
-from uncertis.numerics.linalg import COOBuilder, CSRMatrix, symmetric_eigen
+from uncertis.numerics.linalg import (
+    COOBuilder,
+    CSRMatrix,
+    matmul,
+    solve_continuous_lyapunov,
+    symmetric_eigen,
+)
 from uncertis.numerics.matrix_equations import StableForm, lyapunov_factor
 from uncertis.numerics.spectral import h_infinity_norm
 
@@ -143,6 +149,52 @@ class BalancedTests(unittest.TestCase):
         found = balanced_truncation(system, order=2)
         for value in found.singular_values:
             self.assertAlmostEqual(value, 1.0, delta=1e-14)
+
+    def test_values_that_fall_fast(self) -> None:
+        """Rods with 24 cells have a few large values and many rounding errors.
+
+        The squares of the values are the eigenvalues of the product of both Gramians,
+        so that the traces of its powers are known without the pairing of the factors.
+        One pass of orthogonalization left columns that were contained in others. The
+        first value was up to 41 percent too large and a bound was broken. Which rods
+        are hit depends on the last digits of the factors, so there are many of them.
+        """
+        n = 24
+        for step in range(-6, 7):
+            ratio = 10.0 ** (0.25 * step)
+            parts = [ratio if n <= 3 * i < 2 * n else 1.0 for i in range(n + 1)]
+            a = [[0.0] * n for _ in range(n)]
+            for i in range(n):
+                a[i][i] = -float(n**2) * (parts[i] + parts[i + 1])
+                if i + 1 < n:
+                    a[i][i + 1] = a[i + 1][i] = float(n**2) * parts[i + 1]
+            b = [[float(n) * (i == 0)] for i in range(n)]
+            c = [[float(j == k) for j in range(n)] for k in (n // 2, n - 3)]
+            system = LinearSystem(a, b, c)
+            reached = solve_continuous_lyapunov(
+                a, [[p[0] * q[0] for q in b] for p in b]
+            )
+            seen = solve_continuous_lyapunov(
+                a, [[sum(r[i] * r[j] for r in c) for j in range(n)] for i in range(n)]
+            )
+            square = matmul(reached, seen)
+            fourth = matmul(square, square)
+            values = balanced_truncation(system, order=1).singular_values
+            for power, matrix in ((2, square), (4, fourth)):
+                with self.subTest(ratio=ratio, power=power):
+                    total = math.fsum(row[i] for i, row in enumerate(matrix))
+                    self.assertAlmostEqual(
+                        math.fsum(v**power for v in values) / total, 1.0, delta=1e-10
+                    )
+            for order in (1, 2, 4, 6) if step % 4 == 0 else ():
+                with self.subTest(ratio=ratio, order=order):
+                    found = balanced_truncation(system, order=order)
+                    self.assertTrue(found.proved)
+                    errors = [
+                        distance(system, found.model, 1j * w)
+                        for w in (0.0, *(10.0 ** (0.5 * k) for k in range(8)))
+                    ]
+                    self.assertLessEqual(max(errors), found.error)
 
     def test_tolerance(self) -> None:
         """The smallest order that satisfies a tolerance is taken."""

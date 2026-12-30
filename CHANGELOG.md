@@ -49,6 +49,11 @@ the mathematics re-derived.
   short runs are 1.8 to 4.9 times as fast, and 2,000 iterations without U-turns 6 times (ADR-0734).
 - With `gradient="recorded"` all chains of a run share one record, so fewer calls of the log density are reported than before (ADR-0734).
 
+### Fixed (reduced models, ADR-0735)
+
+- `balanced_truncation` returned singular values that were up to 41 percent too large if they fall fast, because its basis was not orthonormal. The models were not the
+  balanced ones, and in one case the error was above a bound with `proved=True`. Models of systems with more than about ten states should be formed again.
+
 ### Fixed (recorded functions, ADR-0715)
 
 - With the kernels, a recorded function that is used inside of another one is compared with its Python function as often as the outer one. Until
