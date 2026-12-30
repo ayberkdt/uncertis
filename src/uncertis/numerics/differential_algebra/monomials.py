@@ -50,8 +50,10 @@ References:
 from __future__ import annotations
 
 import math
+from array import array
 from collections.abc import Sequence
 from functools import lru_cache
+from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -245,8 +247,11 @@ class MonomialBasis:
         "_degrees",
         "_dimension",
         "_exponents",
+        "_kinds",
+        "_natures",
         "_offsets",
         "_order",
+        "_packed",
         "_positions",
         "_rows",
     )
@@ -311,6 +316,11 @@ class MonomialBasis:
         self._offsets = tuple(offsets)
         self._positions = {alpha: k for k, alpha in enumerate(exponents)}
         self._rows: list[tuple[int, ...] | None] = [None] * len(exponents)
+        #: The rows, and the degrees and kinds of all monomials, as C integers for the
+        #: compiled kernels. They are made when a kernel misses them.
+        self._packed: list[bytes | None] = [None] * len(exponents)
+        self._natures: bytes | None = None
+        self._kinds: tuple[int, ...] = ()
 
     @staticmethod
     @_equation("EQ-DA-BASIS-001")
@@ -478,6 +488,20 @@ class MonomialBasis:
         """
         return hash(self._key())
 
+    @_equation("EQ-DA-BASIS-001")
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Describe the basis without its tables.
+
+        A copy, also in another process, is the shared basis of this size.
+
+        References:
+            [EQ-DA-BASIS-001], [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        limit = max(self.size, DEFAULT_MAX_COEFFICIENTS)
+        return _cached_basis, (self._dimension, self._order, self._caps, limit)
+
     # -- indexing ----------------------------------------------------------
 
     @_equation("EQ-DA-BASIS-001")
@@ -578,6 +602,49 @@ class MonomialBasis:
                 )
             self._rows[position] = row
         return row
+
+    @_equation("EQ-DA-PRODUCT-001")
+    def pack(self, positions: Sequence[int]) -> None:
+        """Make the rows of some monomials for the compiled kernels.
+
+        Args:
+            positions: Positions of the monomials.
+
+        References:
+            [EQ-DA-PRODUCT-001]. No equation is evaluated.
+
+        """
+        packed = self._packed
+        for k in positions:
+            if packed[k] is None:
+                packed[k] = array("i", self.product_row(k)).tobytes()
+
+    @property
+    @_equation("EQ-DA-BASIS-001")
+    def kinds(self) -> tuple[int, ...]:
+        """Return a number for each monomial that says which values it can have.
+
+        For variables between -1 and 1 the constant monomial has the kind 0, one whose
+        exponents are all even the kind 2, and others the kind 1. A variable ``i`` alone
+        has the kind ``3 + 2 i`` and its square ``4 + 2 i``.
+
+        References:
+            [EQ-DA-BASIS-001]. No equation is evaluated.
+
+        """
+        if not self._kinds:
+            kinds = []
+            for alpha, degree in zip(self._exponents, self._degrees, strict=True):
+                if 1 <= degree <= 2 and max(alpha) == degree:
+                    kinds.append(2 + degree + 2 * alpha.index(degree))
+                elif degree:
+                    kinds.append(1 if any(a % 2 for a in alpha) else 2)
+                else:
+                    kinds.append(0)
+            pairs = [v for pair in zip(self._degrees, kinds, strict=True) for v in pair]
+            self._natures = array("i", pairs).tobytes()
+            self._kinds = tuple(kinds)
+        return self._kinds
 
     @_equation("EQ-DA-BASIS-001")
     @_source("REF-BERZ-1999", where=None, relation="background")

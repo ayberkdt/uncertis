@@ -174,6 +174,7 @@ PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
 STIFF = ("test_stiff_records",)
+TAYLOR = ("test_taylor_kernels",)
 SOLVERS = (
     *("test_compiled_solvers", "test_kernels.SameResults"),
     "test_kernel_interrupts.Interrupts",
@@ -737,7 +738,7 @@ ERRORS: tuple[PlantedError, ...] = (
     ),
     PlantedError(
         "interval_sums_to_nearest",
-        "intervals.c",
+        "enclosures.h",
         "return below(s);",
         "return s;",
         ORDINARY,
@@ -745,7 +746,7 @@ ERRORS: tuple[PlantedError, ...] = (
     ),
     PlantedError(
         "interval_products_to_nearest",
-        "intervals.c",
+        "enclosures.h",
         "return (Pair){below(lo), above(hi)};",
         "return (Pair){lo, hi};",
         ORDINARY,
@@ -753,7 +754,7 @@ ERRORS: tuple[PlantedError, ...] = (
     ),
     PlantedError(
         "interval_quotients_that_contain_zero",
-        "intervals.c",
+        "enclosures.h",
         "if (c <= 0.0 && d >= 0.0)",
         "if (c < 0.0 && d > 0.0)",
         ORDINARY,
@@ -2174,6 +2175,94 @@ ERRORS: tuple[PlantedError, ...] = (
         "factor->tail, sizeof(Number) * (size_t)(old_tails / 2));",
         STIFF,
         "more memory without all of the old entries",
+    ),
+    PlantedError(
+        "products_of_constants_that_are_lost",
+        "taylor.c",
+        "if (k >= 0) /* else the product",
+        "if (k > 0) /* else the product",
+        TAYLOR,
+        "the constant of a product is missing",
+    ),
+    PlantedError(
+        "products_above_the_order_that_nobody_bounds",
+        "taylor.c",
+        "const Py_ssize_t from = order - i + 1;",
+        "const Py_ssize_t from = order - i + 2;",
+        TAYLOR,
+        "the bound forgets the products one degree above the order",
+    ),
+    PlantedError(
+        "rounding_errors_that_nobody_bounds",
+        "taylor.c",
+        "around_zero((beyond + rounding) * slack + 1e-300)",
+        "around_zero(beyond * slack + 0.0 * rounding)",
+        TAYLOR,
+        "the bound of a product ignores the rounding of its coefficients",
+    ),
+    PlantedError(
+        "rounding_errors_of_sums_that_nobody_bounds",
+        "taylor.c",
+        "const double lost = UNIT * size_from(total, rest, made);",
+        "const double lost = 0.0 * size_from(total, rest, made);",
+        TAYLOR,
+        "the bound of a sum ignores the rounding of its coefficients",
+    ),
+    PlantedError(
+        "vertices_that_nobody_looks_at",
+        "taylor.c",
+        "if (fabs(a) < 2.0 * fabs(b)) {",
+        "if (fabs(a) < 0.5 * fabs(b)) {",
+        TAYLOR,
+        "a parabola is bounded by its ends although its vertex lies inside",
+    ),
+    PlantedError(
+        "intervals_that_count_as_their_middle",
+        "taylor.c",
+        "if (fine && by.lo < by.hi) {",
+        "if (fine && by.lo > by.hi) {",
+        TAYLOR,
+        "a model times an interval is the model times a number",
+    ),
+    PlantedError(
+        "intervals_that_shift_by_their_middle",
+        "taylor.c",
+        "product(difference(by, point(middle)), point(sign)));",
+        "point(0.0));",
+        TAYLOR,
+        "a model plus an interval is the model plus a number",
+    ),
+    PlantedError(
+        "remainders_that_do_not_multiply",
+        "taylor.c",
+        "        rest = sum(rest, product(a->rest, b->rest));\n",
+        "",
+        TAYLOR,
+        "the product of both remainders is missing",
+    ),
+    PlantedError(
+        "sums_in_the_other_order",
+        "taylor.c",
+        "const int turned = a.series.count > b.series.count;",
+        "const int turned = 0;",
+        ORDINARY,
+        "the last bits of a coefficient differ from those of Python",
+    ),
+    PlantedError(
+        "zeros_among_the_terms",
+        "taylor.c",
+        "if (room[k] == 0.0 || (k > 0",
+        "if ((k > 0",
+        SPOILED,
+        "terms with the coefficient zero vanish that Python keeps",
+    ),
+    PlantedError(
+        "memory_of_large_bases_that_is_lost",
+        "taylor.c",
+        "    if (pairs != few)\n        PyMem_Free(pairs);\n    *found = total;",
+        "    *found = total;",
+        TAYLOR,
+        "bounds with more than 16 variables lose memory",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.

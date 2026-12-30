@@ -117,11 +117,15 @@ EXPECTED = {
     "transforms/rfft_1024": {"transform"},
     "verified/flow": {"interval_dot", "interval_product"},
     "verified/solve": {"interval_dot", "interval_product"},
+    "verified/taylor_products": {
+        *("product_of_models", "sum_of_models", "scaled_model", "shifted_model"),
+        "bound_of_polynomial",
+    },
 }
 _ONE_NUMBER = "uncertis.core.validation.require_finite_real"
 #: Kernels that may step aside in a case. The numbers that write down what happens to
 #: them are no floats, counts are integers, and at a point that takes a new path the
-#: function is called.
+#: function is called. The first product of a Taylor model makes the table of its basis.
 ASIDE = {
     "inference/program": {_ONE_NUMBER},
     "laws/poisson_quantiles": {_ONE_NUMBER},
@@ -129,12 +133,11 @@ ASIDE = {
     "recorded/schools_sampling": {_ONE_NUMBER},
     "stats/gev_fit": {_ONE_NUMBER, "record"},
     "stats/program_sampling": {_ONE_NUMBER},
-}
-
-
-#: Cases of the sixth part that wait for their kernels
-TARGETS = {
-    "verified/taylor_products",
+    "verified/taylor_products": {
+        "uncertis.numerics.verified._models.product_of_models",
+        "uncertis.numerics.verified._models.scaled_model",
+        "uncertis.numerics.differential_algebra.series.truncated_product",
+    },
 }
 
 
@@ -188,8 +191,7 @@ class Cases(unittest.TestCase):
                 aside = [
                     kernel for kernel in aside if kernel not in ASIDE.get(name, ())
                 ]
-                if name not in TARGETS:
-                    self.assertEqual(aside, [])
+                self.assertEqual(aside, [])
                 used = {
                     k.rsplit(".", 1)[-1] for k, (taken, _) in changed.items() if taken
                 }

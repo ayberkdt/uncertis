@@ -65,7 +65,7 @@ static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interv
                                             design_kernels, resampling_kernels, pair_kernels,
                                             fit_kernels, chain_kernels, convergence_kernels,
                                             spectral_kernels, triangle_kernels, sparse_lu_kernels,
-                                            krylov_kernels, NULL};
+                                            krylov_kernels, taylor_kernels, NULL};
 
 #define LEVELS_OF(kernel) ((kernel)->levels > 0 ? (kernel)->levels : 2)
 

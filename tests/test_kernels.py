@@ -38,6 +38,7 @@ import chain_helpers
 import law_helpers
 import loop_helpers
 import matrix_helpers
+import series_helpers
 import solver_helpers
 import sparse_helpers
 
@@ -381,6 +382,7 @@ ARGUMENTS: dict[str, Make] = {
     **chain_helpers.MAKERS,
     **matrix_helpers.MAKERS,
     **solver_helpers.MAKERS,
+    **series_helpers.MAKERS,
 }
 #: Number of the last arguments that are not spoiled. The largest degree of a polynomial
 #: is one: with 2**60 the Python function would not end.
@@ -390,6 +392,7 @@ UNTOUCHED = {
     **chain_helpers.UNTOUCHED,
     **matrix_helpers.UNTOUCHED,
     **solver_helpers.UNTOUCHED,
+    **series_helpers.UNTOUCHED,
 }
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (

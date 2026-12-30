@@ -49,6 +49,7 @@ LONG = frozenset(
         *("rounded_products", "triangular_root", "triangular_sylvester"),
         *("upper_solved", "conjugate_steps", "arnoldi_steps", "ilu0_values"),
         *("ic0_values", "lu_columns", "matched_columns", "ordering_pattern"),
+        *("series_product", "model_product"),
     }
 )
 

@@ -73,10 +73,12 @@ from bisect import bisect_left
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from fractions import Fraction
 from numbers import Real
-from typing import cast
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
+from uncertis.core.kernels import kernel_answers
 from uncertis.numerics.autodiff._kink_policy import NonDifferentiableError
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
@@ -1881,10 +1883,11 @@ def _multiply(
 ) -> TruncatedSeries:
     """Return the truncated product of two series of one basis.
 
-    The outer loop runs over the operand with fewer stored terms. For each
-    of its monomials the admissible partners are a prefix of the basis order
-    (all monomials of degree at most ``order - |alpha|``), so no pair that is
-    truncated is ever visited.
+    Args:
+        basis: Their basis.
+        small: The operand with fewer stored terms.
+        large: The other one.
+        exact: Whether their coefficients are fractions.
 
     Equation:
         [EQ-DA-PRODUCT-001].
@@ -1895,33 +1898,100 @@ def _multiply(
     """
     if not small._positions:
         return small
-    positions = large._positions
-    values = large._values
+    product: Callable[..., Any] = _product_of_terms if exact else truncated_product
+    positions, values = product(
+        small._positions, small._values, large._positions, large._values, basis
+    )
+    return _make(basis, positions, values, exact)
+
+
+@_equation("EQ-DA-PRODUCT-001")
+@_source("REF-BERZ-1999", where=None, relation="background")
+def _product_of_terms(
+    small: tuple[int, ...],
+    factors: tuple[Any, ...],
+    large: tuple[int, ...],
+    values: tuple[Any, ...],
+    basis: MonomialBasis,
+) -> tuple[tuple[int, ...], tuple[Any, ...]]:
+    """Return the positions and the nonzero coefficients of a truncated product.
+
+    The outer loop runs over the operand with fewer stored terms. For each
+    of its monomials the admissible partners are a prefix of the basis order
+    (all monomials of degree at most ``order - |alpha|``), so no pair that is
+    truncated is ever visited.
+
+    Args:
+        small: Positions of the operand with fewer terms.
+        factors: Its coefficients.
+        large: Positions of the other operand.
+        values: Its coefficients.
+        basis: The monomials.
+
+    Equation:
+        [EQ-DA-PRODUCT-001].
+
+    References:
+        [REF-BERZ-1999].
+
+    """
     boxed = basis.max_degrees is not None
-    work = len(small._positions) * len(positions)
-    if 4 * work >= basis.size:
-        dense: list[Coefficient | int] = [0] * basis.size
-        for i, a in zip(small._positions, small._values, strict=True):
+    if 4 * len(small) * len(large) >= basis.size:
+        dense: list[Any] = [0] * basis.size
+        for i, a in zip(small, factors, strict=True):
             row = basis.product_row(i)
-            cut = bisect_left(positions, len(row))
+            cut = bisect_left(large, len(row))
             if boxed:
                 for t in range(cut):
-                    k = row[positions[t]]
+                    k = row[large[t]]
                     if k >= 0:
                         dense[k] += a * values[t]
             else:
                 for t in range(cut):
-                    dense[row[positions[t]]] += a * values[t]
-        return _from_dense(basis, dense, exact)
-    terms: dict[int, Coefficient | int] = {}
-    for i, a in zip(small._positions, small._values, strict=True):
+                    dense[row[large[t]]] += a * values[t]
+        positions = tuple([k for k, value in enumerate(dense) if value != 0])
+        return positions, tuple([dense[k] for k in positions])
+    terms: dict[int, Any] = {}
+    for i, a in zip(small, factors, strict=True):
         row = basis.product_row(i)
-        cut = bisect_left(positions, len(row))
+        cut = bisect_left(large, len(row))
         for t in range(cut):
-            k = row[positions[t]]
+            k = row[large[t]]
             if k >= 0:
                 terms[k] = terms.get(k, 0) + a * values[t]
-    return _from_mapping(basis, terms, exact)
+    positions = tuple(sorted(k for k, value in terms.items() if value != 0))
+    return positions, tuple([terms[k] for k in positions])
+
+
+@_compiled("series_product")
+@_equation("EQ-DA-PRODUCT-001")
+def truncated_product(
+    small: tuple[int, ...],
+    factors: tuple[float, ...],
+    large: tuple[int, ...],
+    values: tuple[float, ...],
+    basis: MonomialBasis,
+) -> tuple[tuple[int, ...], tuple[float, ...]]:
+    """Return the positions and the nonzero coefficients of a product of floats.
+
+    Args:
+        small: Positions of the operand with fewer terms.
+        factors: Its coefficients.
+        large: Positions of the other operand.
+        values: Its coefficients.
+        basis: The monomials.
+
+    Equation:
+        [EQ-DA-PRODUCT-001].
+
+    References:
+        [EQ-DA-PRODUCT-001].
+
+    """
+    found = _product_of_terms(small, factors, large, values, basis)
+    if kernel_answers("series_product"):
+        basis.pack(small)  # The kernel finds the rows at the next product.
+    return found
 
 
 @_equation("EQ-DA-QUOTIENT-001")
