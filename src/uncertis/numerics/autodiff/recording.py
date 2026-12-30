@@ -1372,10 +1372,11 @@ class _Paths:
         return results
 
     @_equation("EQ-AD-REPLAY-001")
-    def used(self, count: int, point: Results) -> None:
+    def used(self, count: int, point: Results | None) -> None:
         """Count the uses of a record by a loop in compiled code.
 
-        If a comparison with the function is due, it takes place at the point.
+        If a comparison with the function is due, it takes place at the point. Without a
+        point it waits for the next use.
 
         Raises:
             RecordingError: If the function returns other bits than its record.
@@ -1389,7 +1390,7 @@ class _Paths:
             with self._changes:
                 self._uses += count
                 self.quick.check_at = max(1, self._next_check - self._uses)
-            if self.answered >= self._next_check:
+            if point is not None and self.answered >= self._next_check:
                 self.run(point)
 
     @_equation("EQ-AD-REPLAY-001")
@@ -2272,7 +2273,8 @@ class RecordedFunction:
         Args:
             count: How often the loop used them.
             arguments: Arguments of one of the uses. The function is called with them if
-                a comparison with the records is due.
+                a comparison with the records is due. Without them the comparison waits
+                for the next use.
 
         Raises:
             RecordingError: If the function returns other bits.
@@ -2281,7 +2283,8 @@ class RecordedFunction:
             [EQ-AD-REPLAY-001].
 
         """
-        self._values.used(count, tuple(map(float, self._flat(arguments))))
+        point = tuple(map(float, self._flat(arguments))) if arguments else None
+        self._values.used(count, point)
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def report(self, *, derivatives: bool = False) -> RecordingReport:

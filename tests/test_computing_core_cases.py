@@ -73,6 +73,8 @@ EXPECTED = {
     "models/sampled_process": {"_kernel_rows", "_fast_cholesky", "solve_upper"},
     "models/stochastic_kriging": {"_cross_covariance", "cholesky_solve"},
     "ode/stiff": {"_eliminated", "_round", "_solution"},
+    "ode/stiff_reactions": {"record", "stiff"},
+    "ode/stiff_recorded": {"record", "stiff"},
     "ode/taylor": {"flow"},
     "recorded/many_orbits": {"flow"},
     "recorded/orbit_fixed_steps": {"steps"},
@@ -132,7 +134,7 @@ ASIDE = {
 
 #: Cases of the sixth part that wait for their kernels
 TARGETS = {
-    *("ode/stiff_reactions", "ode/stiff_recorded", "verified/taylor_products"),
+    "verified/taylor_products",
 }
 
 

@@ -20,6 +20,7 @@
 int add_programs(PyObject *module);
 int add_powers(PyObject *module);
 int add_replay(PyObject *module);
+int add_stiff(PyObject *module);
 int add_intervals(PyObject *module);
 int add_transforms(PyObject *module);
 int add_laws(PyObject *module);
@@ -838,9 +839,9 @@ PyMODINIT_FUNC PyInit__compiled(void)
         PyModule_AddStringConstant(module, "COMPILER", BUILT_BY) < 0 ||
         PyModule_AddIntConstant(module, "OWN_FUNCTIONS", OWN_FUNCTIONS) < 0 ||
         PyModule_AddIntConstant(module, "LANES", LANES) < 0 || add_programs(module) < 0 ||
-        add_powers(module) < 0 || add_replay(module) < 0 || add_intervals(module) < 0 ||
-        add_transforms(module) < 0 || add_laws(module) < 0 || add_samples(module) < 0 ||
-        add_sources(module) < 0) {
+        add_powers(module) < 0 || add_replay(module) < 0 || add_stiff(module) < 0 ||
+        add_intervals(module) < 0 || add_transforms(module) < 0 || add_laws(module) < 0 ||
+        add_samples(module) < 0 || add_sources(module) < 0) {
         Py_DECREF(module);
         return NULL;
     }

@@ -28,7 +28,7 @@ from uncertis.numerics.ode._elimination import (
 )
 from uncertis.numerics.ode._implicit_system import ImplicitSystem, OutsideError, Rows
 
-__all__ = ["NODES", "Newton", "Piece", "stage_derivatives"]
+__all__ = ["COEFFICIENTS", "NODES", "Newton", "Piece", "stage_derivatives"]
 
 Matrix = tuple[tuple[float, ...], ...]
 _ROOT6 = math.sqrt(6.0)
@@ -131,6 +131,8 @@ _BASES = tuple(
     c * math.prod(c - v for k, v in enumerate(NODES) if k != j)
     for j, c in enumerate(NODES)
 )
+#: All coefficients in the order in which the compiled loop reads them
+COEFFICIENTS = NODES, _BASES, _WEIGHTS, _BACK, _TURN, _REAL, _PAIR
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,9 +228,34 @@ class Newton:
         self.length = 0.0
         self.rate = 1.0
         self.rounds = 0
-        self._trust = 1.0
+        self.trust = 1.0
         self.real: PivotedFactor | None = None
         self._pair: PivotedFactor | None = None
+        #: Whether a compiled loop had the factors for the length and kept them
+        self.known = False
+
+    @_equation("EQ-ODE-RADAU-001")
+    def forget(self) -> None:
+        """Leave the factors, because the matrices are others now.
+
+        References:
+            [EQ-ODE-RADAU-001]. No equation is evaluated.
+
+        """
+        self.real, self.known = None, False
+
+    @_equation("EQ-ODE-RADAU-001")
+    def recall(self, rows: Rows) -> None:
+        """Form the factors again that a compiled loop had; this is not counted.
+
+        References:
+            [EQ-ODE-RADAU-001].
+
+        """
+        if self.known:
+            trust, count = self.trust, self.factorizations
+            self.prepare(rows, self.length)
+            self.trust, self.factorizations = trust, count
 
     @_equation("EQ-ODE-RADAU-001")
     def prepare(self, rows: Rows, step: float) -> bool:
@@ -238,7 +265,7 @@ class Newton:
             [EQ-ODE-RADAU-001].
 
         """
-        self.length, self._trust = step, 1.0
+        self.length, self.trust, self.known = step, 1.0, False
         self.factorizations += 1
         try:
             self.real = self.system.combined(_REAL / step, rows)
@@ -271,7 +298,7 @@ class Newton:
         size = system.size
         stages: Matrix = tuple([tuple(z) for z in guess])
         turned = mixed_rows(stages, _BACK)
-        self._trust = max(self._trust, 1e-16) ** 0.8
+        self.trust = max(self.trust, 1e-16) ** 0.8
         self.rate, before, before_rate = 1e-3, 0.0, 0.0
         shares = _REAL / step, _PAIR / step
         calm = False
@@ -306,11 +333,11 @@ class Newton:
                 before_rate = quotient
                 if self.rate >= 0.99:
                     return stages if calm else None
-                self._trust = self.rate / (1.0 - self.rate)
+                self.trust = self.rate / (1.0 - self.rate)
                 left = self.rate ** (_LIMIT - 1 - k)
-                if self._trust * norm * left > self.tolerance and not calm:
+                if self.trust * norm * left > self.tolerance and not calm:
                     return None
-            if self._trust * norm <= self.tolerance:
+            if self.trust * norm <= self.tolerance:
                 return stages
             before = max(norm, 1e-300)
         return stages if calm else None

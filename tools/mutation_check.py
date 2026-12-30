@@ -22645,6 +22645,86 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="Every point on another path is recorded in vain.",
     ),
     Mutant(
+        name="derivatives_that_nobody_asked_for",
+        path="uncertis/numerics/ode/_stiff_loop.py",
+        old="slopes.used(derivatives, *((time, state) if current else ()))",
+        new="slopes.used(derivatives, time, state)",
+        tests=(
+            "test_stiff_records.StepsInCompiledCode.test_a_derivative_that_is_missing",
+        ),
+        origin="negative control of ADR-0743",
+        kernels=True,
+        meaning=(
+            "The comparison of a record fails where the function has no "
+            "derivative."
+        ),
+    ),
+    Mutant(
+        name="a_loop_with_the_old_entries",
+        path="uncertis/numerics/ode/stiff.py",
+        old="        if loop is None or loop.entries_of is not entries:\n",
+        new="        if loop is None:\n",
+        tests=(
+            "test_stiff_records.StepsInCompiledCode.test_new_entries_make_a_new_loop",
+        ),
+        origin="negative control of ADR-0743",
+        kernels=True,
+        meaning="After a new entry all steps are made in Python.",
+    ),
+    Mutant(
+        name="factors_that_are_counted_twice",
+        path="uncertis/numerics/ode/_radau.py",
+        old="            self.trust, self.factorizations = trust, count\n",
+        new="            self.trust = trust\n",
+        tests=("test_stiff_records.StepsInCompiledCode.test_random_problems",),
+        origin="negative control of ADR-0743",
+        kernels=True,
+        meaning="The factors that a loop had count again when Python needs them.",
+    ),
+    Mutant(
+        name="events_after_several_steps",
+        path="uncertis/numerics/ode/stiff.py",
+        old="        most = 1 if self.events else tries\n",
+        new="        most = tries\n",
+        tests=("test_stiff_records.StepsInCompiledCode.test_random_problems",),
+        origin="negative control of ADR-0743",
+        kernels=True,
+        meaning="Events between the steps of a loop are not found.",
+    ),
+    Mutant(
+        name="steps_that_are_left_out",
+        path="uncertis/numerics/ode/stiff.py",
+        old="                walker.pieces += pieces[:-1]\n",
+        new="",
+        tests=("test_stiff_records.StepsInCompiledCode.test_random_problems",),
+        origin="negative control of ADR-0743",
+        kernels=True,
+        meaning="The solution has no values between the steps of a loop.",
+    ),
+    Mutant(
+        name="python_without_the_factors",
+        path="uncertis/numerics/ode/stiff.py",
+        old="            self.newton.recall(here.rows)\n",
+        new="",
+        tests=("test_stiff_records.StepsInCompiledCode.test_random_problems",),
+        origin="negative control of ADR-0743",
+        kernels=True,
+        meaning="Python forms the factors again and counts them.",
+    ),
+    Mutant(
+        name="constraints_in_the_comparison",
+        path="uncertis/numerics/ode/stiff.py",
+        old="        limited, system.left = bool(system.left), []\n",
+        new="        limited = bool(system.left)\n",
+        tests=("test_stiff_records.StepsInCompiledCode.test_constraints_that_end",),
+        origin="negative control of ADR-0743",
+        kernels=True,
+        meaning=(
+            "The checked mode reports a difference where both end with the same "
+            "error."
+        ),
+    ),
+    Mutant(
         name="patterns_of_one_triangle",
         path="uncertis/numerics/linalg/sparse_lu.py",
         old="            for i in rows:\n                near[i].add(j)\n",

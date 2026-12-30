@@ -70,6 +70,8 @@ double operations_of(Paths *paths);
  * or because a comparison with the function is due, or -1 with an exception. Whoever uses the
  * results calls count_replay. */
 int replay_at(Paths *paths, const double *point, double *found);
+/* The same without a look at the comparisons, for a loop whose uses are counted at its end */
+int replay_in_loop(Paths *paths, const double *point, double *found);
 /* Whether so many points may be run before the next comparison with the function */
 int may_replay(Paths *paths, Py_ssize_t points);
 void count_replay(Paths *paths);

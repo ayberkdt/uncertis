@@ -605,8 +605,8 @@ static PyObject *program_calls(PyObject *module, PyObject *unused)
 {
     (void)module;
     (void)unused;
-    static const char *const names[LOOPS] = {"program", "series", "flow",  "record",
-                                             "steps",   "boxes",  "transform"};
+    static const char *const names[LOOPS] = {"program", "series", "flow",      "record",
+                                             "steps",   "boxes",  "transform", "stiff"};
     PyObject *calls = PyDict_New();
     for (int k = 0; calls != NULL && k < LOOPS; k++) {
         PyObject *pair = Py_BuildValue("(KK)", COUNT_OF(answered[k]), COUNT_OF(passed_on[k]));

@@ -16,13 +16,14 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.numerics.autodiff._kink_policy import strict_kinks_active
 from uncertis.numerics.autodiff.forward import jacobian as _dense_jacobian
 from uncertis.numerics.autodiff.sparse import SparsityPattern
 from uncertis.numerics.linalg._subspaces import null_space
 from uncertis.numerics.linalg.sparse import COOBuilder
 from uncertis.numerics.linalg.sparse_factorization import reverse_cuthill_mckee
 from uncertis.numerics.ode._elimination import PivotedFactor, SingularMatrixError
-from uncertis.numerics.ode._rows_by_duals import Rows, RowsByDuals
+from uncertis.numerics.ode._rows_by_duals import Entries, Rows, RowsByDuals
 
 __all__ = ["ConstraintFactor", "ImplicitSystem", "OutsideError", "Rows"]
 
@@ -240,6 +241,20 @@ class ImplicitSystem:
             [{j: v for j, v in enumerate(row[:size]) if v != 0.0} for row in rows],
             [list(row[size:]) for row in rows],
         )
+
+    @property
+    @_equation("EQ-ODE-DAE-001")
+    def recorded(self) -> Entries | None:
+        """Return the entries of the derivative if they are taken from a record.
+
+        References:
+            [EQ-ODE-DAE-001]. No equation is evaluated.
+
+        """
+        if self._given is not None or not self.exact or strict_kinks_active():
+            return None
+        entries = self.slopes.entries
+        return None if entries is None or entries.record is None else entries
 
     @_equation("EQ-ODE-DAE-001")
     def _differentiated(self, time: float, point: tuple[float, ...]) -> Rows:

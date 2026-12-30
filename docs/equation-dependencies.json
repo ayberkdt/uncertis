@@ -25720,17 +25720,17 @@
         "relation": "registry_reference"
       }
     ],
-    "EQ-ODE-RADAU-002": [
+    "EQ-ODE-RADAU-001": [
       {
         "certain": true,
         "code": [
           {
-            "symbol": "numerics.ode._radau.Newton.error",
-            "via": "numerics.ode._implicit_system.ImplicitSystem.solved"
+            "symbol": "numerics.ode.stiff._Walker.tried",
+            "via": "numerics.ode.stiff._Walker.widths"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-ODE-RADAU-001",
+        "equation": "EQ-ODE-RADAU-002",
         "relation": "uses_result"
       }
     ],

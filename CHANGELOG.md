@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0742)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0743)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -62,6 +62,8 @@ the mathematics re-derived.
   preconditioners. A system with 1,600 unknowns takes 1.3 ms instead of 37, and 900 unknowns with GMRES 3.8 instead of 119. The incomplete factors have kernels as well (ADR-0740).
 - Conjugate gradients no longer apply the preconditioner once more after the last step that is allowed, so `preconditioner_applications` is smaller by one
   if they stop at `max_iterations` (ADR-0740).
+- `integrate_stiff` makes whole steps in compiled code if the right-hand side is a recorded function: Robertson's reaction takes 0.52 ms instead of 9.4, and a reaction with
+  diffusion between 20 unknowns 1.1 instead of 14.6, with the same bits (ADR-0743).
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).

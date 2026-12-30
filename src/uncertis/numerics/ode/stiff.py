@@ -41,9 +41,11 @@ References:
 from __future__ import annotations
 
 import bisect
+import copy
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
@@ -54,7 +56,9 @@ from uncertis.core._checks import (
     integer_at_least,
     positive_real,
 )
+from uncertis.core.kernels import kernel_answers
 from uncertis.numerics.autodiff.forward import jacobian as _dense_jacobian
+from uncertis.numerics.autodiff.recording import RecordedFunction
 from uncertis.numerics.ode._elimination import PivotedFactor
 from uncertis.numerics.ode._implicit_system import ImplicitSystem, OutsideError, Rows
 from uncertis.numerics.ode._radau import (
@@ -64,6 +68,7 @@ from uncertis.numerics.ode._radau import (
     rows_ahead,
     stage_derivatives,
 )
+from uncertis.numerics.ode._stiff_loop import StiffLoop, Told
 
 __all__ = [
     "FoundEvent",
@@ -397,6 +402,8 @@ class _Walker:
         self.found: list[FoundEvent] = []
         self.rejected = 0
         self.fresh: Sequence[int] = ()
+        self._recorded = isinstance(system.rhs, RecordedFunction)
+        self._loop: StiffLoop | None = None
 
     @_equation("EQ-ODE-RADAU-002")
     def widths(self, *states: Sequence[float]) -> list[float]:
@@ -764,7 +771,7 @@ class _Walker:
             length = 0.01 * min(level / speed, span) if speed else 1e-6 * span
         else:
             length = positive_real(first_step, "first_step")
-        self.newton.real = None
+        self.newton.forget()
         return _Place(time, state, value, rows, tangents, parts, length)
 
     @_equation("EQ-ODE-RADAU-001")
@@ -807,7 +814,7 @@ class _Walker:
             guess = rows_ahead(near.state, near.stages, places, here.state)
         stages = newton.stages(here.time, here.state, guess, self.widths(here.state))
         if stages is None:
-            newton.real = None
+            newton.forget()
             if here.current:
                 here.length, here.refused = 0.5 * length, True
                 self.rejected += 1
@@ -837,7 +844,7 @@ class _Walker:
         if size >= 1.0:
             here.length = length * max(0.2, min(share, 0.9))
             here.refused = True
-            newton.real = None
+            newton.forget()
             self.rejected += 1
             return None
         if here.before is not None:
@@ -858,7 +865,7 @@ class _Walker:
             share = 1.0
         next_length = length * share
         if renewed or next_length != length:
-            newton.real = None
+            newton.forget()
         if length < wanted:
             next_length = max(next_length, wanted)
         here.before = length, max(size, 1e-2)
@@ -867,6 +874,142 @@ class _Walker:
         here.parts, here.near = parts, piece
         here.length, here.current, here.refused = next_length, renewed, False
         return piece
+
+    @_equation("EQ-ODE-RADAU-001")
+    def several(
+        self, here: _Place, way: tuple[float, float, float], tries: int
+    ) -> tuple[list[Piece], int]:
+        """Try as many steps as compiled code can make, or one in Python.
+
+        Args:
+            here: The place, which moves on.
+            way: The time to reach, the sign of the steps and their largest length.
+            tries: The largest number of tries.
+
+        Returns:
+            The steps, and the number of tries.
+
+        References:
+            [EQ-ODE-RADAU-001].
+
+        """
+        if self._recorded and here.tangents is None and kernel_answers("stiff"):
+            found = self._compiled(here, way, tries)
+            if found is not None:
+                return self._moved(here, found)
+            self.newton.recall(here.rows)
+        piece = self.tried(here, *way)
+        return [] if piece is None else [piece], 1
+
+    @_equation("EQ-ODE-RADAU-001")
+    def _compiled(
+        self, here: _Place, way: tuple[float, float, float], tries: int
+    ) -> Told | None:
+        """Return the steps of compiled code, or ``None`` if Python has to make one.
+
+        References:
+            [EQ-ODE-RADAU-001].
+
+        """
+        entries, loop = self.system.recorded, self._loop
+        if entries is None:
+            return None
+        if loop is None or loop.entries_of is not entries:
+            known = self.thresholds, self.relative, self.newton.tolerance
+            loop = self._loop = StiffLoop(self.system, entries, *known)
+        records = loop.records()
+        if records is None:
+            return None
+        # Events are looked for after every step.
+        most = 1 if self.events else tries
+        begin, python = self._begin(here), partial(self._in_python, here, way)
+        return loop.run(records, begin, way, tries, most, python)
+
+    @_equation("EQ-ODE-RADAU-001")
+    def _begin(self, here: _Place) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+        """Return the numbers from which a compiled loop starts.
+
+        References:
+            [EQ-ODE-RADAU-001]. No equation is evaluated.
+
+        """
+        newton, near = self.newton, here.near
+        if self._loop is None:
+            raise RuntimeError("there is no compiled loop")
+        place = (
+            *(here.time, here.state, here.value, self._loop.entries(here.rows)),
+            *(here.length, here.current, here.refused),
+            None if near is None else (near.step, near.state, near.stages),
+            here.before,
+        )
+        factored = newton.known or newton.real is not None
+        sizes = newton.length, newton.trust, newton.rate, newton.rounds
+        return place, (*sizes, factored)
+
+    @_equation("EQ-ODE-RADAU-001")
+    def _moved(self, here: _Place, found: Told) -> tuple[list[Piece], int]:
+        """Go to the place at which a compiled loop has ended.
+
+        References:
+            [EQ-ODE-RADAU-001]. No equation is evaluated.
+
+        """
+        system, newton = self.system, self.newton
+        steps, place, iteration, counts = found
+        tries, refused, evaluations, derivatives, factorizations, look = counts
+        here.time, here.state, here.value, entries, *rest = place
+        here.length, here.current, here.refused, here.before = rest
+        if derivatives and self._loop is not None:
+            here.rows = self._loop.rows(entries)
+        pieces = [Piece(*step) for step in steps]
+        if pieces:
+            here.near = pieces[-1]
+        newton.forget()
+        newton.length, newton.trust, newton.rate, newton.rounds = iteration[:4]
+        newton.known = iteration[4]
+        self.rejected += refused
+        system.evaluations += evaluations
+        system.jacobians += derivatives
+        newton.factorizations += factorizations
+        if look:
+            system.constraint_factor(here.rows, here.time)
+        return pieces, tries
+
+    @_equation("EQ-ODE-RADAU-001")
+    def _in_python(
+        self, here: _Place, way: tuple[float, float, float], tries: int
+    ) -> Told:
+        """Return what a compiled loop has to return after some tries.
+
+        References:
+            [EQ-ODE-RADAU-001].
+
+        """
+        walker, place = copy.copy(self), copy.copy(here)
+        walker.system = system = copy.copy(self.system)
+        walker.newton = newton = copy.copy(self.newton)
+        newton.system = system
+        # The look at the constraints that ends a loop comes after the comparison.
+        limited, system.left = bool(system.left), []
+        newton.recall(here.rows)
+        steps, look = [], 0
+        for _ in range(tries):
+            derivatives = system.jacobians
+            piece = walker.tried(place, *way)
+            if piece is not None:
+                steps.append((piece.time, piece.step, piece.state, piece.stages))
+                look = int(limited and system.jacobians > derivatives)
+        (time, state, value, entries, *rest), iteration = walker._begin(place)
+        counts = (
+            *(tries, walker.rejected - self.rejected),
+            system.evaluations - self.system.evaluations,
+            system.jacobians - self.system.jacobians,
+            newton.factorizations - self.newton.factorizations,
+            look,
+        )
+        length, current, refused, _, before = rest
+        end = time, state, value, entries, length, current, refused, before
+        return steps, end, iteration, counts
 
     @_equation("EQ-ODE-RADAU-004")
     def with_tangents(
@@ -924,7 +1067,7 @@ class _Walker:
         for part, number in self.crossings(piece, fresh):
             event = self.events[number]
             step, stages = self.refined(number, piece, part, here.rows)
-            self.newton.real = None
+            self.newton.forget()
             short = Piece(piece.time, step, piece.state, stages, piece.tangents)
             time = piece.time + step
             state = short.at(1.0)
@@ -1066,16 +1209,21 @@ def integrate_stiff(
     stopped, tries = False, 0
     for target in targets:
         while here.time != target and not stopped:
-            tries += 1
-            if tries > limit:
+            if tries == limit:
                 raise ArithmeticError(
                     f"the end was not reached in {limit} steps; the time is "
                     f"{here.time:.9g}"
                 )
-            piece = walker.tried(here, target, sign, longest_step)
-            if piece is None:
+            way = target, sign, longest_step
+            pieces, count = walker.several(here, way, limit - tries)
+            tries += count
+            if not pieces:
                 continue
-            piece, jump, stopped = walker.met(piece, here)
+            if len(pieces) > 1:
+                walker.pieces += pieces[:-1]
+                times += [piece.time for piece in pieces[1:]]
+                states += [piece.state for piece in pieces[1:]]
+            piece, jump, stopped = walker.met(pieces[-1], here)
             walker.pieces.append(piece)
             last = piece.time + piece.step if jump or stopped else here.time
             times.append(last)

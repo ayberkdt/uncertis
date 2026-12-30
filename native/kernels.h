@@ -139,7 +139,7 @@ int confirmed(const char *name, PyObject *function, PyObject *const *args, size_
               PyObject *names, PyObject *found);
 
 /* Calls of all objects of one type: answered, passed on to Python */
-enum loop { PROGRAM, SERIES, FLOW, RECORD, STEPS, BOXES, TRANSFORM, LOOPS };
+enum loop { PROGRAM, SERIES, FLOW, RECORD, STEPS, BOXES, TRANSFORM, STIFF, LOOPS };
 extern unsigned long long answered[LOOPS], passed_on[LOOPS];
 
 /* 1 or 0 for two intervals with the same bits or not; -1 if they are something else */

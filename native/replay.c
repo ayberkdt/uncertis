@@ -391,6 +391,11 @@ int replay_at(Paths *paths, const double *point, double *found)
     return may_replay(paths, 1) ? run_paths(paths, point, found, 0) : 0;
 }
 
+int replay_in_loop(Paths *paths, const double *point, double *found)
+{
+    return run_paths(paths, point, found, 0);
+}
+
 void count_replay(Paths *paths)
 {
     COUNT_UP(answered[RECORD], 1);

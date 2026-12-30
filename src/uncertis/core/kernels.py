@@ -98,13 +98,14 @@ _WITH_SUMS: Final = frozenset(
         "positive_sequence",
         "series",
         "stage_round",
+        "stiff",
     }
 )
 #: Kernels that calculate with complex numbers.
 _WITH_COMPLEX: Final = frozenset(
     {
         *("complex_combined", "complex_product", "complex_triangle", "eliminated"),
-        *("eliminated_solution", "schur_vectors", "stage_round", "transform"),
+        *("eliminated_solution", "schur_vectors", "stage_round", "stiff", "transform"),
         *("triangular_root", "triangular_sylvester", "upper_solved"),
     }
 )
@@ -112,7 +113,7 @@ _WITH_COMPLEX: Final = frozenset(
 _WITH_POWERS: Final = frozenset(
     {
         *("biased_sums", "flow", "hamiltonian_stretch", "law_draws"),
-        *("physical_points", "pow"),
+        *("physical_points", "pow", "stiff"),
     }
 )
 #: Kernels that form squares as ``x ** 2`` does.
@@ -129,6 +130,7 @@ _WITH_SQUARES: Final = frozenset(
         "rotated_columns",
         "scale_reduction",
         "steps",
+        "stiff",
         "stretch_moves",
         "symmetric_eigen",
     }
@@ -600,8 +602,9 @@ def compiled_module(part: str) -> Any | None:
 
     Args:
         part: ``"program"``, ``"series"``, ``"flow"``, ``"record"``, ``"steps"``,
-            ``"intervals"``, ``"boxes"`` or ``"transform"``, or an operation that
-            depends on the mathematical library: ``"norm"``, ``"pow"``, ``"atan2"``.
+            ``"stiff"``, ``"intervals"``, ``"boxes"`` or ``"transform"``, or an
+            operation that depends on the mathematical library: ``"norm"``, ``"pow"``,
+            ``"atan2"``.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
