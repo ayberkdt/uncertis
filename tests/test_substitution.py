@@ -39,8 +39,10 @@ ONE = (
 )
 TWO = (
     *("atan2", "copysign", "fmod", "hypot", "log", "nextafter", "pow", "remainder"),
-    "isclose",
+    *("fmax", "fmin", "isclose"),
 )
+#: Tests of one number; the last three came with Python 3.15.
+TESTS = ("isfinite", "isinf", "isnan", "isnormal", "issubnormal", "signbit")
 SPECIAL = (
     *(0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 2.0, 3.0, 1e-300, 5e-324, 1e300, -1e300),
     *(math.inf, -math.inf, math.nan, 0.1, 0.7, 1.5, 709.0, 710.0, -745.0, 171.5),
@@ -252,7 +254,7 @@ class Rules(unittest.TestCase):
 
     def test_floats_have_the_same_results_and_errors(self) -> None:
         """What takes the place of a function is that function for floats."""
-        for name in (*ONE, "isfinite", "isinf", "isnan"):
+        for name in (*ONE, *TESTS):
             if not hasattr(math, name):
                 continue
             function = called(name, 1)
@@ -268,7 +270,7 @@ class Rules(unittest.TestCase):
 
     def test_records_have_the_same_results_and_errors(self) -> None:
         """A function of ``math`` is one operation of a record, or a call."""
-        for name, count in [*((n, 1) for n in ONE), *((n, 2) for n in TWO)]:
+        for name, count in [*((n, 1) for n in (*ONE, *TESTS)), *((n, 2) for n in TWO)]:
             if not hasattr(math, name):
                 continue
             function = called(name, count)
@@ -289,6 +291,36 @@ class Rules(unittest.TestCase):
                             outcome(partial(record, point)),
                             outcome(partial(function, point)),
                         )
+
+    def test_what_came_with_python_3_15(self) -> None:
+        """Derivatives go through the larger number, and tests are comparisons."""
+        larger, smaller = substitution._larger, substitution._smaller
+        for function, expected in (
+            (lambda x: larger(2.0 * x[0], x[1]), (2.0, 0.0)),
+            (lambda x: larger(x[1], 2.0 * x[0]), (2.0, 0.0)),
+            (lambda x: smaller(2.0 * x[0], x[1]), (0.0, 1.0)),
+            (lambda x: smaller(x[1] * x[0], math.nan), (1.5, 1.0)),
+            (lambda x: larger(math.nan, x[1] * x[0]), (1.5, 1.0)),
+        ):
+            for slopes in (gradient, reverse_gradient):
+                self.assertEqual(tuple(slopes(function, (1.0, 1.5))), expected)
+
+        def tested(x: Sequence[Any]) -> Any:
+            """Use the outcome of all tests as factors."""
+            normal = substitution._is_normal(x[0])
+            tiny = substitution._is_subnormal(x[0])
+            minus = substitution._has_minus(x[0])
+            return x[1] * (1.0 + normal + 2.0 * tiny + 4.0 * minus)
+
+        for value, factor in (
+            *((1.5, 2.0), (-1.5, 6.0), (0.0, 1.0), (-0.0, 5.0), (5e-324, 3.0)),
+            *((-1e-310, 7.0), (2.0**-1022, 2.0), (-math.inf, 5.0), (math.nan, 1.0)),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(tested((value, 2.0)), 2.0 * factor)
+                for slopes in (gradient, reverse_gradient):
+                    if math.isfinite(value):
+                        self.assertEqual(slopes(tested, (value, 2.0))[1], factor)
 
     def test_gradients_have_the_rules_of_admath(self) -> None:
         """Both modes of differentiation go through a copy."""

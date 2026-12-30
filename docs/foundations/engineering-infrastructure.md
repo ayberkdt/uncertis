@@ -1200,9 +1200,9 @@ so that it does not depend on the platform:
 - a function wrapped by `functools.cache` is recorded with the signature of the
   wrapped function.
 
-The file was identical on Windows and Linux and on Python 3.11 to 3.13 when
-checked. Python 3.14 is untested, and the private `typing` class names that
-the file records for constants may differ there.
+The file was identical on Windows and Linux when checked, and it is the same
+on Python 3.11 to 3.15. The private `typing` class names that it records for
+constants may differ on a later version.
 
 `tests/test_release_evidence.py` compares the file with the code. A changed,
 removed or added stable or provisional name fails. The message for a removal

@@ -14,6 +14,11 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Added (Python 3.15, ADR-0728)
+
+- Python 3.15 is supported and tested. Functions that use `fmax`, `fmin`, `isnormal`, `issubnormal` or `signbit`, which are new in its module `math`,
+  can be recorded and differentiated.
+
 ### Added (laws of quadratic forms, ADR-0726)
 
 - `stats.multivariate.NormalQuadraticForm` is the law of `X' A X + b' X + c` for a normal vector `X`, or of a weighted sum of noncentral

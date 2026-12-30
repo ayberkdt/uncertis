@@ -49,8 +49,11 @@ __all__ = ["with_admath"]
 F = TypeVar("F", bound=Callable[..., Any])
 
 _TRACKED: Final = (Dual, _TapeOperand)
-#: Python 3.11 does not have it, and then nobody asks for it.
+#: The first one is missing in Python 3.11, and the others came with 3.15. Nobody asks
+#: for them where they are missing.
 _SUMPROD: Final[Callable[..., Any]] = getattr(math, "sumprod", sum)
+_FMAX: Final[Callable[..., Any]] = getattr(math, "fmax", max)
+_FMIN: Final[Callable[..., Any]] = getattr(math, "fmin", min)
 
 
 # -- What takes the place of math, sum and float ---------------------------------------
@@ -180,6 +183,76 @@ def _is_close(a: Any, b: Any, *, rel_tol: Any = 1e-09, abs_tol: Any = 0.0) -> bo
         return False
     gap = abs(b - a)
     return bool(gap <= abs(rel_tol * b) or gap <= abs(rel_tol * a) or gap <= abs_tol)
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _larger(x: Any, y: Any) -> Any:
+    """Return ``math.fmax(x, y)``: a NaN counts as a missing number.
+
+    References:
+        [REF-PYTHON-MATH]. No named equation is needed.
+
+    """
+    if any(isinstance(v, Followed) for v in (x, y)):
+        return on_floats(_FMAX, x, y)
+    if not any(_is_tracked(v) for v in (x, y)):
+        return _FMAX(x, y)
+    if admath.isnan(x) or admath.isnan(y):
+        return y if admath.isnan(x) else x
+    return y if y > x else x
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _smaller(x: Any, y: Any) -> Any:
+    """Return ``math.fmin(x, y)``: a NaN counts as a missing number.
+
+    References:
+        [REF-PYTHON-MATH]. No named equation is needed.
+
+    """
+    if any(isinstance(v, Followed) for v in (x, y)):
+        return on_floats(_FMIN, x, y)
+    if not any(_is_tracked(v) for v in (x, y)):
+        return _FMIN(x, y)
+    if admath.isnan(x) or admath.isnan(y):
+        return y if admath.isnan(x) else x
+    return y if y < x else x
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _is_normal(x: Any) -> bool:
+    """Return ``math.isnormal(x)`` by comparisons.
+
+    References:
+        [REF-PYTHON-MATH]. No named equation is needed.
+
+    """
+    return bool(sys.float_info.min <= abs(x) <= sys.float_info.max)
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _is_subnormal(x: Any) -> bool:
+    """Return ``math.issubnormal(x)`` by comparisons.
+
+    References:
+        [REF-PYTHON-MATH]. No named equation is needed.
+
+    """
+    return bool(0.0 < abs(x) < sys.float_info.min)
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _has_minus(x: Any) -> bool:
+    """Return ``math.signbit(x)``, which tells the zeros apart.
+
+    References:
+        [REF-PYTHON-MATH]. No named equation is needed.
+
+    """
+    if _is_tracked(x) and not isinstance(x, Followed):
+        # The angle of (-1, x) has the sign of x.
+        return bool(admath.atan2(x, -1.0) < 0.0)
+    return bool(on_floats(partial(math.copysign, 1.0), x) < 0.0)
 
 
 @_source("REF-PYTHON-MATH", where=None, relation="background")
@@ -363,12 +436,17 @@ _RULES: Final[dict[str, Any]] = {
     },
     "degrees": _degrees,
     "dist": _distance,
+    "fmax": _larger,
+    "fmin": _smaller,
     "isclose": _is_close,
+    "isnormal": _is_normal,
+    "issubnormal": _is_subnormal,
     "ldexp": _shifted,
     "modf": _parts,
     "pow": _power,
     "prod": _product,
     "radians": _radians,
+    "signbit": _has_minus,
     "sumprod": _inner_product,
 }
 

@@ -43,7 +43,7 @@ recorded, for example ``<GaussianProcessRegularization>``, and the marker of a
 dataclass default factory), the value of a constant (only its type), a float
 default below ten significant digits, methods and attributes of classes,
 annotations, and behaviour behind an unchanged signature. The text was
-checked on Python 3.11 to 3.14. A constant that holds a ``typing`` alias records
+checked on Python 3.11 to 3.15. A constant that holds a ``typing`` alias records
 a private class name that may differ in a later version.
 
 References:
