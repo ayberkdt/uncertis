@@ -16801,8 +16801,8 @@ errors of a few `2^-104`; `exp(x_h + x_l) = exp(x_h) (1 + x_l)`.
 - Meaning: carries about 106 bits through the exponent of a special-function
   prefactor or the argument of `erfc`, so that the outer function does not
   amplify a rounding of its argument.
-- Code: `numerics.special._double_double.two_sum`,
-  `numerics.special._double_double.two_product`, `numerics.special._double_double.dd_add`,
+- Code: `core._exact.two_sum`, `core._exact.two_product`,
+  `numerics.special._double_double.dd_add`,
   `numerics.special._double_double.dd_mul`, `numerics.special._double_double.dd_div`,
   `numerics.special._double_double.dd_exp`,
   `stats.distributions._continuous.standardized_double_double`.
@@ -45112,12 +45112,12 @@ For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x
 
 ### EQ-LINALG-LTI-003 — Continuous Lyapunov equation and stationary covariance
 
-`F P + P F' + Q_c = 0`, solved as a linear system in the `n (n + 1) / 2` entries of the symmetric unknown `P`. For a stable `F` the solution is the stationary covariance `P = int_0^inf exp(F s) Q_c exp(F' s) ds`, and `Q(h) = P - A(h) P A(h)'` for the quantities of [EQ-LINALG-LTI-002].
+`F P + P F' + Q_c = 0`. In floating point `F = D B D^(-1)` is balanced by powers of two ([EQ-LINALG-BAL-001]) and `B = U T U*` is made triangular ([EQ-SPEC-SCHUR-001]). With `P = D U Y U* D` the matrix `Y` solves `T Y + Y T* = -U* D^(-1) Q_c D^(-1) U`, one entry after the other ([EQ-SPEC-SCHUR-002]). The same steps applied to the residual correct the solution, until a correction is below `2^(-40) (p_ii p_jj)^(1/2)` for every entry `p_ij`. In rational arithmetic the equation is a linear system in the `n (n + 1) / 2` entries of the symmetric unknown `P`. For a stable `F` the solution is the stationary covariance `P = int_0^inf exp(F s) Q_c exp(F' s) ds`, and `Q(h) = P - A(h) P A(h)'` for the quantities of [EQ-LINALG-LTI-002].
 
-- Domain: a unique solution exists exactly when no two eigenvalues of `F` sum to zero; a singular system is refused. The solution is a covariance when `F` is stable and `Q_c` is positive semidefinite; a solution that is not positive semidefinite is refused where a covariance is asked for.
-- Meaning: meant for the state dimension of a model, not for the number of observations: the dense system has `O(n^2)` unknowns and costs `O(n^6)` operations.
+- Domain: a unique solution exists exactly when no two eigenvalues of `F` sum to zero; a singular system is refused. If the computed triangle belongs to `F + E`, a correction is the error times the relative size of `E`. So the corrections do not become small if the equation is singular up to rounding errors, and it is refused then as well. If two eigenvalues sum nearly to zero, this is tested with a second right-hand side that has a part in every direction. The solution is a covariance when `F` is stable and `Q_c` is positive semidefinite; a solution that is not positive semidefinite is refused where a covariance is asked for, with every state measured by its own variance.
+- Meaning: meant for the state dimension of a model, not for the number of observations: the cost is `O(n^3)` in floating point and `O(n^6)` in rational arithmetic. States with small variances have as many digits as the others.
 - Code: `numerics.linalg.solve_continuous_lyapunov`, `numerics.linalg.stationary_covariance`, `numerics.linalg.lyapunov_residual`.
-- Source: the stationary covariance of a linear stochastic differential equation is treated in [REF-SARKKA-2013] (not consulted for this record); the condition of unique solvability is the spectrum of the Kronecker sum `F (x) I + I (x) F`, whose eigenvalues are the pairwise sums. Checked in rational arithmetic by the residual.
+- Source: the stationary covariance of a linear stochastic differential equation is treated in [REF-SARKKA-2013] (not consulted for this record); the condition of unique solvability is the spectrum of the Kronecker sum `F (x) I + I (x) F`, whose eigenvalues are the pairwise sums. The triangular form is used as in [REF-BARTELS-STEWART-1972] (not consulted for this record). Checked in rational arithmetic by the residual, and in floating point against the rational solutions of systems whose rates and units differ by up to `10^18`.
 
 ### EQ-SUR-SSGP-001 — Covariance function of a stationary state-space model
 
@@ -45839,7 +45839,7 @@ closed forms or against a second method.
 
 ### EQ-CTL-LQR-001 — Discrete Riccati equation by doubling
 
-`P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
+`P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. The iteration ends when no entry `h_ij` changes by more than `10^(-15) (h_ii h_jj)^(1/2)`, so that the cost of a slow mode settles too. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
 
 - Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite. States and controls get units, powers of two, in which the entries of `A`, `G` and `Q` that rise and fall with a unit are of the same size.
 - Meaning: after `k` steps `H` is the cost of `2^k` stages, so the convergence is quadratic.
@@ -45848,7 +45848,7 @@ closed forms or against a second method.
 
 ### EQ-CTL-LQR-002 — Continuous Riccati equation
 
-`A'P + P A - P G P + Q = 0`, `K = R^(-1) B'P`. With `A_c = A - c I` and `W = A_c + G A_c'^(-1) Q` the start `A_0 = I + 2 c W^(-1)`, `G_0 = 2 c A_c^(-1) G W^(-T)`, `H_0 = 2 c W^(-T) Q A_c^(-1)` leads to the iteration of [EQ-CTL-LQR-001] with the same limit. The Newton step solves `A_k'E + E A_k + M = 0` for the closed loop `A_k` by the same transformation.
+`A'P + P A - P G P + Q = 0`, `K = R^(-1) B'P`. With `A_c = A - c I` and `W = A_c + G A_c'^(-1) Q` the start `A_0 = I + 2 c W^(-1)`, `G_0 = 2 c A_c^(-1) G W^(-T)`, `H_0 = 2 c W^(-T) Q A_c^(-1)` leads to the iteration of [EQ-CTL-LQR-001] with the same limit. The Newton step solves `A_k'E + E A_k + M = 0` for the closed loop `A_k` ([EQ-LINALG-LTI-003]).
 
 - Domain: as above for the left half plane; `c > 0` larger than the norm of `A`.
 - Meaning: a Cayley transformation maps the stable half plane into the unit circle.

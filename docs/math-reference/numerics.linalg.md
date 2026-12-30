@@ -1154,16 +1154,21 @@ For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x
 
 ### EQ-LINALG-LTI-003 — Continuous Lyapunov equation and stationary covariance
 
-`F P + P F' + Q_c = 0`, solved as a linear system in the `n (n + 1) / 2` entries of the symmetric unknown `P`. For a stable `F` the solution is the stationary covariance `P = int_0^inf exp(F s) Q_c exp(F' s) ds`, and `Q(h) = P - A(h) P A(h)'` for the quantities of [EQ-LINALG-LTI-002].
+`F P + P F' + Q_c = 0`. In floating point `F = D B D^(-1)` is balanced by powers of two ([EQ-LINALG-BAL-001]) and `B = U T U*` is made triangular ([EQ-SPEC-SCHUR-001]). With `P = D U Y U* D` the matrix `Y` solves `T Y + Y T* = -U* D^(-1) Q_c D^(-1) U`, one entry after the other ([EQ-SPEC-SCHUR-002]). The same steps applied to the residual correct the solution, until a correction is below `2^(-40) (p_ii p_jj)^(1/2)` for every entry `p_ij`. In rational arithmetic the equation is a linear system in the `n (n + 1) / 2` entries of the symmetric unknown `P`. For a stable `F` the solution is the stationary covariance `P = int_0^inf exp(F s) Q_c exp(F' s) ds`, and `Q(h) = P - A(h) P A(h)'` for the quantities of [EQ-LINALG-LTI-002].
 
-- Domain: a unique solution exists exactly when no two eigenvalues of `F` sum to zero; a singular system is refused. The solution is a covariance when `F` is stable and `Q_c` is positive semidefinite; a solution that is not positive semidefinite is refused where a covariance is asked for.
-- Meaning: meant for the state dimension of a model, not for the number of observations: the dense system has `O(n^2)` unknowns and costs `O(n^6)` operations.
+- Domain: a unique solution exists exactly when no two eigenvalues of `F` sum to zero; a singular system is refused. If the computed triangle belongs to `F + E`, a correction is the error times the relative size of `E`. So the corrections do not become small if the equation is singular up to rounding errors, and it is refused then as well. If two eigenvalues sum nearly to zero, this is tested with a second right-hand side that has a part in every direction. The solution is a covariance when `F` is stable and `Q_c` is positive semidefinite; a solution that is not positive semidefinite is refused where a covariance is asked for, with every state measured by its own variance.
+- Meaning: meant for the state dimension of a model, not for the number of observations: the cost is `O(n^3)` in floating point and `O(n^6)` in rational arithmetic. States with small variances have as many digits as the others.
 - Code: `numerics.linalg.solve_continuous_lyapunov`, `numerics.linalg.stationary_covariance`, `numerics.linalg.lyapunov_residual`.
-- Source: the stationary covariance of a linear stochastic differential equation is treated in [REF-SARKKA-2013] (not consulted for this record); the condition of unique solvability is the spectrum of the Kronecker sum `F (x) I + I (x) F`, whose eigenvalues are the pairwise sums. Checked in rational arithmetic by the residual.
+- Source: the stationary covariance of a linear stochastic differential equation is treated in [REF-SARKKA-2013] (not consulted for this record); the condition of unique solvability is the spectrum of the Kronecker sum `F (x) I + I (x) F`, whose eigenvalues are the pairwise sums. The triangular form is used as in [REF-BARTELS-STEWART-1972] (not consulted for this record). Checked in rational arithmetic by the residual, and in floating point against the rational solutions of systems whose rates and units differ by up to `10^18`.
   - [REF-SARKKA-2013](../references.md#ref-sarkka-2013): Simo Särkkä. *Bayesian Filtering and Smoothing*. Institute of Mathematical Statistics Textbooks. Cambridge University Press, 2013. DOI: [10.1017/CBO9781139344203](https://doi.org/10.1017/CBO9781139344203). The author's PDF, made available with the publisher's permission for personal use: <https://users.aalto.fi/~ssarkka/pub/cup_book_online_20131111.pdf>.
+  - [REF-BARTELS-STEWART-1972](../references.md#ref-bartels-stewart-1972): R. H. Bartels and G. W. Stewart. "Algorithm 432: Solution of the matrix equation AX + XB = C." *Communications of the ACM* 15(9), 820-826, 1972. DOI: [10.1145/361573.361582](https://doi.org/10.1145/361573.361582).
 - Builds on:
+  - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register formula; code `numerics.linalg.lyapunov._by_triangles` via `numerics.linalg.nonsymmetric._prepared`)
   - [EQ-LINALG-LTI-002](numerics.linalg.md#eq-linalg-lti-002--discretization-of-a-linear-stochastic-differential-equation) Discretization of a linear stochastic differential equation (register formula)
+  - [EQ-SPEC-SCHUR-001](numerics.spectral.md#eq-spec-schur-001--triangular-form-of-a-matrix) Triangular form of a matrix (register formula; code `numerics.linalg.lyapunov._Triangle.of` via `numerics.linalg._real_schur.complex_triangle`)
+  - [EQ-SPEC-SCHUR-002](numerics.spectral.md#eq-spec-schur-002--projection-on-an-invariant-space) Projection on an invariant space (register formula)
 - Used by:
+  - [EQ-CTL-LQR-002](dynamics.control.md#eq-ctl-lqr-002--continuous-riccati-equation) Continuous Riccati equation (register formula)
   - [EQ-SUR-SSGP-001](uq.surrogates.md#eq-sur-ssgp-001--covariance-function-of-a-stationary-state-space-model) Covariance function of a stationary state-space model (register formula)
   - [EQ-SUR-SSGP-003](uq.surrogates.md#eq-sur-ssgp-003--stationary-covariance-of-the-matern-state) Stationary covariance of the Matern state (register Source)
 - See also:
@@ -1353,6 +1358,7 @@ balanced first ([EQ-LINALG-BAL-001]).
 - Used by:
   - [EQ-DYN-ORB-001](dynamics.md#eq-dyn-orb-001--newtons-method-for-a-periodic-orbit) Newton's method for a periodic orbit (register formula; code `dynamics.orbits._sizes` via `numerics.linalg.nonsymmetric.typical_sizes`)
   - [EQ-DYN-STAB-001](dynamics.md#eq-dyn-stab-001--stability-from-two-sums-of-squares) Stability from two sums of squares (code `dynamics.stability._state_sizes` via `numerics.linalg.nonsymmetric.balance`)
+  - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula; code `numerics.linalg.lyapunov._by_triangles` via `numerics.linalg.nonsymmetric._prepared`)
   - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula; code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.schur_vectors`)
 - Registry: [EQ-LINALG-BAL-001](../equation-registry.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two)
 

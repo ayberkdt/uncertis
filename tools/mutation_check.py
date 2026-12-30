@@ -22162,9 +22162,9 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="control_riccati_residual_rounded",
-        path="uncertis/dynamics/control/riccati.py",
-        old="        terms += two_product(x, y)\n",
-        new="        terms.append(two_product(x, y)[0])\n",
+        path="uncertis/numerics/linalg/_rounded_products.py",
+        old="                    terms += two_product(x, y)\n",
+        new="                    terms.append(two_product(x, y)[0])\n",
         tests=("test_optimal_control.RiccatiTests",),
         origin="negative control of ADR-0622",
         meaning="Newton's method sees the rounding errors of the products",
@@ -22285,6 +22285,78 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
             "the entry beside a pair is wrong if its block has two "
             "different heads"
         ),
+    ),
+    Mutant(
+        name="lyapunov_without_a_correction",
+        path="uncertis/numerics/linalg/lyapunov.py",
+        old="            if settled:\n                return found\n",
+        new="            return found\n",
+        tests=("test_general_matrices.Equations",),
+        origin="negative control of ADR-0737",
+        meaning="a solution without certain digits is returned after one correction",
+    ),
+    Mutant(
+        name="lyapunov_measured_by_the_largest_state",
+        path="uncertis/numerics/linalg/lyapunov.py",
+        old="        max(math.sqrt(abs(row[i])), top / root)\n",
+        new="        root\n",
+        tests=("test_general_matrices.Equations",),
+        origin="negative control of ADR-0737",
+        meaning="states with small variances lose their digits",
+    ),
+    Mutant(
+        name="lyapunov_without_the_second_right_hand_side",
+        path="uncertis/numerics/linalg/lyapunov.py",
+        old="    if equation.doubtful:\n",
+        new="    if False:\n",
+        tests=("test_general_matrices.Equations",),
+        origin="negative control of ADR-0737",
+        meaning="a singular equation is solved if the diffusion does not show it",
+    ),
+    Mutant(
+        name="lyapunov_diffusion_lost_in_other_units",
+        path="uncertis/numerics/linalg/lyapunov.py",
+        old="    top = max(tops, default=0)\n",
+        new="    top = 0\n",
+        tests=("test_general_matrices.Equations",),
+        origin="negative control of ADR-0737",
+        meaning="small numbers of the diffusion become zero",
+    ),
+    Mutant(
+        name="lyapunov_slow_states_first",
+        path="uncertis/numerics/linalg/lyapunov.py",
+        old=(
+            "    order = sorted(range(n), key=lambda i: -max(map(abs, "
+            "balanced[i])))\n"
+        ),
+        new=(
+            "    order = sorted(range(n), key=lambda i: max(map(abs, "
+            "balanced[i])))\n"
+        ),
+        tests=("test_general_matrices.Equations",),
+        origin="negative control of ADR-0737",
+        meaning="small numbers stand where the rounding errors are large",
+    ),
+    Mutant(
+        name="covariance_measured_by_the_largest_state",
+        path="uncertis/numerics/linalg/lyapunov.py",
+        old=(
+            "    roots = [math.sqrt(max(abs(row[i]), least)) for i, row "
+            "in enumerate(floats)]\n"
+        ),
+        new="    roots = [math.sqrt(top)] * len(floats)\n",
+        tests=("test_general_matrices.Equations",),
+        origin="negative control of ADR-0737",
+        meaning="a negative variance hides behind a large one of another state",
+    ),
+    Mutant(
+        name="riccati_ends_with_the_fast_mode",
+        path="uncertis/dynamics/control/riccati.py",
+        old="            abs(v) <= 1e-15 * one * two\n",
+        new="            abs(v) <= 1e-15 * largest(h)\n",
+        tests=("test_optimal_control.RiccatiTests.test_a_slow_mode_beside_a_fast_one",),
+        origin="negative control of ADR-0737",
+        meaning="the cost of a slow mode has not settled",
     ),
     Mutant(
         name="balancing_with_one_pass",

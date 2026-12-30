@@ -20,14 +20,13 @@ from collections.abc import Callable
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._exact import two_product, two_sum
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.special._double_double import (
     INV_SQRT_TWO,
     LOG_SQRT_TWO_PI,
     DoubleDouble,
     erfc_double_double,
-    two_product,
-    two_sum,
 )
 
 _EPSILON = math.ulp(1.0)

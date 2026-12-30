@@ -385,6 +385,7 @@ UNTOUCHED = {
     "basis_row": 1,
     **law_helpers.UNTOUCHED,
     **chain_helpers.UNTOUCHED,
+    **matrix_helpers.UNTOUCHED,
 }
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (

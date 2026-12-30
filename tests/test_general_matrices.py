@@ -1,4 +1,4 @@
-"""The real Schur form and what is built on it (ADR-0736).
+"""The real Schur form and what is built on it (ADR-0736, ADR-0737).
 
 The checks do not use the way of the library: products are formed in rational
 arithmetic, and equations of Lyapunov are compared with their rational solutions.
@@ -10,6 +10,7 @@ import math
 import random
 import unittest
 from fractions import Fraction
+from operator import mul
 from typing import Any
 
 import matrix_helpers
@@ -20,6 +21,9 @@ from uncertis.numerics.linalg import (
     balance,
     eigen_nonsymmetric,
     eigenvalues_nonsymmetric,
+    matrix_exponential,
+    solve_continuous_lyapunov,
+    stationary_covariance,
 )
 from uncertis.numerics.linalg._real_schur import (
     block_roots,
@@ -28,10 +32,13 @@ from uncertis.numerics.linalg._real_schur import (
     real_schur,
     schur_vectors,
 )
+from uncertis.numerics.linalg._rounded_products import rounded_products
+from uncertis.numerics.linalg.lyapunov import _is_settled
 from uncertis.numerics.spectral import schur_form
 
 MODES = ("off", "on", "check") if MODULE is not None else ("off",)
 UNIT = 2.0**-53
+UNIT_MATRIX = ((1.0, 0.0), (0.0, 1.0))
 Matrix = tuple[tuple[float, ...], ...]
 
 
@@ -55,6 +62,27 @@ def distance(a: Any, b: Any) -> float:
         [Fraction(x) - Fraction(y) for x, y in zip(r, s, strict=True)]
         for r, s in zip(a, b, strict=True)
     )
+
+
+def graded(stream: random.Random) -> tuple[Any, Any]:
+    """Return a drift and a diffusion with rates and units that are far apart."""
+    n = stream.randint(1, 4)
+    units, rates = (
+        [10.0 ** stream.uniform(low, high) for _ in range(n)]
+        for low, high in ((-9, 9), (-9, 3))
+    )
+    f = [
+        [
+            0.3 * stream.gauss(0.0, 1.0) * math.sqrt(a * b) * u / v
+            for b, v in zip(rates, units, strict=True)
+        ]
+        for a, u in zip(rates, units, strict=True)
+    ]
+    for i, rate in enumerate(rates):
+        f[i][i] = -rate * (0.1 + 3.0 * abs(stream.gauss(0.0, 1.0)))
+    width = stream.choice((1, n))
+    noise = [[stream.gauss(0.0, 1.0) * u for _ in range(width)] for u in units]
+    return f, [[math.fsum(map(mul, a, b)) for b in noise] for a in noise]
 
 
 def matrices(count: int, start: int = 0) -> list[Matrix]:
@@ -211,6 +239,232 @@ class Eigenvectors(unittest.TestCase):
             factor = x[0] / back[0]
             for v, w in zip(x, back, strict=True):
                 self.assertAlmostEqual(v, w * factor, delta=1e-13)
+
+
+class Equations(unittest.TestCase):
+    """Lyapunov equations and exponentials."""
+
+    @staticmethod
+    def problem(seed: int) -> tuple[Matrix, Matrix]:
+        """Return a stable matrix and a symmetric one, with whole numbers."""
+        stream = random.Random(seed)
+        n = stream.randint(1, 6)
+        rows = [[float(stream.randint(-3, 3)) for _ in range(n)] for _ in range(n)]
+        for i in range(n):
+            rows[i][i] -= 1.0 + sum(map(abs, rows[i]))
+        root = [[float(stream.randint(-2, 2)) for _ in range(n)] for _ in range(n)]
+        weight = [
+            [sum(root[i][k] * root[j][k] for k in range(n)) for j in range(n)]
+            for i in range(n)
+        ]
+        return tuple(map(tuple, rows)), tuple(map(tuple, weight))
+
+    def test_against_rational_solutions(self) -> None:
+        """Every entry is right to a few units of the largest one."""
+        for seed in range(40):
+            f, q = self.problem(seed)
+            exact = solve_continuous_lyapunov(f, q, exact=True)
+            top = max(abs(float(v)) for row in exact for v in row)
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(seed=seed, mode=mode):
+                    found = solve_continuous_lyapunov(f, q)
+                    self.assertLessEqual(distance(found, exact), 1e-14 * (top + 1e-300))
+                    self.assertEqual(found, tuple(zip(*found, strict=True)))
+
+    def test_units_of_the_states(self) -> None:
+        """Another unit of a state changes its row and its column and no digit."""
+        f, q = ((-1.0, 2.0), (0.5, -3.0)), ((2.0, 0.3), (0.3, 1.0))
+        plain = solve_continuous_lyapunov(f, q)
+        u = (2.0**60, 1.0)
+        found = solve_continuous_lyapunov(
+            [[f[i][j] * u[i] / u[j] for j in range(2)] for i in range(2)],
+            [[q[i][j] * u[i] * u[j] for j in range(2)] for i in range(2)],
+        )
+        for i in range(2):
+            for j in range(2):
+                self.assertAlmostEqual(
+                    found[i][j] / (u[i] * u[j]), plain[i][j], delta=1e-15
+                )
+
+    def test_no_unique_solution(self) -> None:
+        """Eigenvalues whose sum is zero, also up to rounding errors."""
+        cases = {
+            "zero": ((0.0, 1.0), (0.0, 0.0)),
+            "turn": ((0.0, 1.0), (-1.0, 0.0)),
+            "opposite": ((1.0, 0.3), (0.0, -1.0)),
+            # The triangular form of these two has a sum near 1e-16 instead of zero.
+            "whirl": ((-2.0, 1.0, 1.0), (1.0, -2.0, 1.0), (1.0, 1.0, -2.0)),
+            "turned": ((0.75, 1.0, 0.5), (1.0, -0.75, 0.0), (0.0, 0.0, -2.0)),
+        }
+        for name, f in cases.items():
+            for mode in MODES:
+                with (
+                    use_kernels(mode),
+                    self.subTest(case=name, mode=mode),
+                    self.assertRaisesRegex(ValueError, "no unique solution"),
+                ):
+                    n = len(f)
+                    solve_continuous_lyapunov(
+                        f, [[float(i == j) for j in range(n)] for i in range(n)]
+                    )
+
+    def test_nearly_singular(self) -> None:
+        """Two slow states close to the limit of stability keep their digits."""
+        f = ((-1e-9, 1.0), (0.0, -2e-9))
+        q = ((0.0, 0.0), (0.0, 1.0))
+        exact = solve_continuous_lyapunov(f, q, exact=True)
+        found = stationary_covariance(f, q)
+        for row, other in zip(found, exact, strict=True):
+            for v, w in zip(row, other, strict=True):
+                self.assertLessEqual(abs(Fraction(v) - w), abs(w) * Fraction(1, 10**6))
+
+    def test_solutions_that_are_not_the_only_ones(self) -> None:
+        """An eigenvalue is zero, and the diffusion has no part in its direction.
+
+        Every solution plus a multiple of one matrix is a solution as well. The residual
+        does not show this, so the drift is tested with a second right-hand side.
+        """
+        for seed in range(60):
+            stream = random.Random(seed)
+            n = stream.randint(2, 4)
+            root = [[stream.randint(-3, 3) for _ in range(n)] for _ in range(n - 1)]
+            shares = [stream.randint(-2, 2) for _ in range(n - 1)]
+            f = [
+                [-float(sum(row[i] * row[j] for row in root)) for j in range(n)]
+                for i in range(n)
+            ]
+            c = [sum(map(mul, shares, column)) for column in zip(*root, strict=True)]
+            q = [[float(a * b) for b in c] for a in c]
+            with self.assertRaisesRegex(ValueError, "no unique solution"):
+                solve_continuous_lyapunov(f, q, exact=True)
+            for mode in MODES:
+                with (
+                    use_kernels(mode),
+                    self.subTest(seed=seed, mode=mode),
+                    self.assertRaisesRegex(ValueError, "no unique solution"),
+                ):
+                    solve_continuous_lyapunov(f, q)
+
+    def test_corrections_are_measured_state_by_state(self) -> None:
+        """What is little beside one state can be all of another one."""
+        found = ((1e-12, 0.0), (0.0, 1.0))
+        self.assertFalse(_is_settled(found, ((1e-15, 0.0), (0.0, 0.0))))
+        self.assertFalse(_is_settled(found, ((0.0, 1e-15), (1e-15, 0.0))))
+        self.assertTrue(_is_settled(found, ((1e-25, 1e-19), (1e-19, 1e-13))))
+        beside = ((0.0, 1.0), (1.0, 0.0))  # No covariance: the drift is not stable.
+        self.assertTrue(_is_settled(beside, ((1e-13, 1e-13), (1e-13, 0.0))))
+        self.assertFalse(_is_settled(beside, ((0.0, 1e-9), (1e-9, 0.0))))
+
+    def test_slow_and_fast_states(self) -> None:
+        """Rates and units between 1e-9 and 1e9 do not cost a state its digits.
+
+        Every entry is measured by the deviations of its two states. Before ADR-0737 one
+        in five of these systems was refused, and errors reached 6e-5.
+        """
+        for seed in range(60):
+            f, q = graded(random.Random(seed))
+            n = len(f)
+            exact = solve_continuous_lyapunov(f, q, exact=True)
+            roots = [math.sqrt(abs(float(exact[i][i]))) for i in range(n)]
+            for mode in MODES:
+                with use_kernels(mode):
+                    found = solve_continuous_lyapunov(f, q)
+                for i in range(n):
+                    for j in range(n):
+                        with self.subTest(seed=seed, mode=mode, i=i, j=j):
+                            error = abs(float(Fraction(found[i][j]) - exact[i][j]))
+                            size = max(roots[i] * roots[j], abs(float(exact[i][j])))
+                            self.assertLessEqual(error, 1e-12 * size)
+
+    def test_rates_far_apart(self) -> None:
+        """States without a connection, and with a weak one in both directions."""
+        for f in (
+            ((-1.0, 0.0), (0.0, -1e-18)),
+            ((-1e-18, 0.0), (0.0, -1.0)),
+            ((-1e6, 1.0), (1e-9, -1e-12)),
+            ((-1e-12, 1e-9), (1.0, -1e6)),
+            ((-1e-17, 1.0), (-1.0, -1e-17)),
+        ):
+            exact = solve_continuous_lyapunov(f, UNIT_MATRIX, exact=True)
+            found = stationary_covariance(f, UNIT_MATRIX)
+            size = math.sqrt(float(exact[0][0]) * float(exact[1][1]))
+            with self.subTest(f=f):
+                for i in range(2):
+                    self.assertAlmostEqual(
+                        found[i][i] / float(exact[i][i]), 1.0, delta=1e-13
+                    )
+                self.assertAlmostEqual(
+                    found[0][1] / size, float(exact[0][1]) / size, delta=1e-13
+                )
+
+    def test_numbers_of_very_different_size(self) -> None:
+        """A small diffusion is not lost in the units in which the drift is balanced."""
+        f = ((-2.0, 2.0**1000), (2.0**-1000, -2.0))
+        q = ((2.0**-100, 0.0), (0.0, 0.0))
+        exact = solve_continuous_lyapunov(f, q, exact=True)
+        found = solve_continuous_lyapunov(f, q)
+        self.assertAlmostEqual(found[0][0] / float(exact[0][0]), 1.0, delta=1e-14)
+        with self.assertRaises(OverflowError):
+            solve_continuous_lyapunov(f, UNIT_MATRIX)
+
+    def test_a_state_that_grows_is_found(self) -> None:
+        """Its negative variance does not hide behind the large one of another state."""
+        for grows, slow in ((0.5, 5e-15), (5e9, 5e-11), (1e-3, 1e-9)):
+            f = ((grows, 0.0), (0.0, -slow))
+            with (
+                self.subTest(f=f),
+                self.assertRaisesRegex(ValueError, "not positive semidefinite"),
+            ):
+                stationary_covariance(f, UNIT_MATRIX)
+
+    def test_states_without_noise(self) -> None:
+        """Their variance is zero, with a rounding error of either sign."""
+        plain = stationary_covariance(((-1.0, 1.0), (0.0, -2.0)), ((1.0, 0), (0, 0.0)))
+        self.assertEqual(plain[0][0], 0.5)
+        self.assertLess(abs(plain[1][1]), 1e-20)
+        for seed in range(40):
+            stream = random.Random(seed)
+            n = stream.randint(2, 6)
+            f = [[stream.gauss(0.0, 0.2) for _ in range(n)] for _ in range(n)]
+            for i in range(n):
+                f[i][i] -= 2.0
+                f[-1][i] *= float(i == n - 1)  # Nothing acts on the last state.
+            noise = [[stream.gauss(0.0, 1.0) for _ in range(2)] for _ in range(n)]
+            noise[-1] = [0.0, 0.0]
+            q = [[sum(map(mul, a, b)) for b in noise] for a in noise]
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(seed=seed, mode=mode):
+                    self.assertLess(abs(stationary_covariance(f, q)[-1][-1]), 1e-20)
+
+    def test_arrays(self) -> None:
+        """Arrays are matrices as well."""
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("NumPy is not installed")
+        f, q = self.problem(4)
+        self.assertEqual(
+            solve_continuous_lyapunov(numpy.array(f), numpy.array(q)),
+            solve_continuous_lyapunov(f, q),
+        )
+        self.assertEqual(matrix_exponential(numpy.array(f)), matrix_exponential(f))
+
+
+class Products(unittest.TestCase):
+    """Sums of products that are rounded once."""
+
+    def test_against_rational_numbers(self) -> None:
+        """The exact number, rounded to the nearest float."""
+        for seed in range(200):
+            start, factors = matrix_helpers.products(random.Random(seed))
+            total = [[Fraction(v) for v in row] for row in start]
+            for a, b in factors:
+                for row, more in zip(total, product(a, b), strict=True):
+                    row[:] = [x + y for x, y in zip(row, more, strict=True)]
+            expected = tuple(tuple(float(v) for v in row) for row in total)
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(seed=seed, mode=mode):
+                    self.assertEqual(rounded_products(start, factors), expected)
 
 
 if __name__ == "__main__":

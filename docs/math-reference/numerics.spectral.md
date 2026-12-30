@@ -176,6 +176,7 @@ In the direction `u` the largest eigenvalue of `(conj(u) A + u A*)/2` is the lar
 - Builds on:
   - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula)
 - Used by:
+  - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula; code `numerics.linalg.lyapunov._Triangle.of` via `numerics.linalg._real_schur.complex_triangle`)
   - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.real_schur`; uncertain)
 - Registry: [EQ-SPEC-SCHUR-001](../equation-registry.md#eq-spec-schur-001--triangular-form-of-a-matrix)
 
@@ -190,4 +191,6 @@ With the wanted eigenvalues first, `T = [[A, C], [0, B]]`, and `A X - X B = C` t
   - [REF-KATO-1995](../references.md#ref-kato-1995): Tosio Kato. *Perturbation Theory for Linear Operators*. Classics in Mathematics, Springer, 1995. DOI: [10.1007/978-3-642-66282-9](https://doi.org/10.1007/978-3-642-66282-9).
   - [REF-BARTELS-STEWART-1972](../references.md#ref-bartels-stewart-1972): R. H. Bartels and G. W. Stewart. "Algorithm 432: Solution of the matrix equation AX + XB = C." *Communications of the ACM* 15(9), 820-826, 1972. DOI: [10.1145/361573.361582](https://doi.org/10.1145/361573.361582).
   - [REF-HIGHAM-2008](../references.md#ref-higham-2008): Nicholas J. Higham. *Functions of Matrices: Theory and Computation*. Society for Industrial and Applied Mathematics, 2008. DOI: [10.1137/1.9780898717778](https://doi.org/10.1137/1.9780898717778).
+- Used by:
+  - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula)
 - Registry: [EQ-SPEC-SCHUR-002](../equation-registry.md#eq-spec-schur-002--projection-on-an-invariant-space)

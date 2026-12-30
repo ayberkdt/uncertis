@@ -5,6 +5,7 @@ from __future__ import annotations
 import cmath
 import random
 from collections.abc import Callable
+from operator import mul
 from typing import Any
 
 from loop_helpers import gaussian
@@ -141,15 +142,55 @@ def root(stream: random.Random) -> tuple[Any, ...]:
     return rows, [cmath.sqrt(row[i]) for i, row in enumerate(rows)]
 
 
+def exponential(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix, the degree of the polynomial and the number of squarings."""
+    size = 10.0 ** stream.choice((-2, 0, 0, 1))
+    rows = tuple(tuple(size * v for v in row) for row in square(stream))
+    return rows, stream.choice((0, 1, 18)), stream.choice((0, 1, 3, 8))
+
+
+def remainder(a: Matrix, b: Matrix) -> Matrix:
+    """Return ``-A B`` as floats give it, so that ``A B`` leaves its rounding errors."""
+    turned = tuple(zip(*b, strict=True))
+    return tuple(tuple(-sum(map(mul, row, c)) for c in turned) for row in a)
+
+
+def products(stream: random.Random) -> tuple[Any, ...]:
+    """Return a matrix and pairs of matrices whose products have its shape."""
+    rows, columns = stream.randint(1, 5), stream.randint(1, 5)
+    pairs = []
+    for _ in range(stream.randint(0, 3)):
+        inner = stream.randint(1, 6)
+        pairs.append((table(stream, rows, inner), table(stream, inner, columns)))
+    if pairs and stream.random() < 0.5:
+        return remainder(*pairs[0]), tuple(pairs[:1])
+    return table(stream, rows, columns), tuple(pairs)
+
+
+def products_of_any_size(stream: random.Random) -> tuple[Any, ...]:
+    """Return the same, sometimes with products whose errors are no floats."""
+    start, pairs = products(stream)
+    if not pairs or stream.random() < 0.8:
+        return start, pairs
+    small = 2.0 ** -stream.choice((440, 500, 530))
+    a, b = (tuple(tuple(small * v for v in row) for row in m) for m in pairs[0])
+    return remainder(a, b), ((a, b),)
+
+
 MAKERS: dict[str, Callable[[random.Random], tuple[Any, ...]]] = {
     "balanced": lambda stream: (square(stream),),
     "complex_combined": combined,
     "complex_product": pair_of_grids,
     "complex_size": lambda stream: (grid(stream, stream.randint(1, 7), 5),),
     "complex_triangle": schur,
+    "exponential_series": exponential,
     "real_schur": lambda stream: (square(stream), stream.random() < 0.7),
+    "rounded_products": products_of_any_size,
     "schur_vectors": vectors,
     "triangular_root": root,
     "triangular_sylvester": sylvester,
     "upper_solved": solved,
 }
+
+#: The last arguments say how much is to be done. With 2**60 the function would not end.
+UNTOUCHED = {"exponential_series": 2}

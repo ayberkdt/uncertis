@@ -212,6 +212,25 @@ class RiccatiTests(unittest.TestCase):
             self.assertLess(largest(error), 1e-13 * max(exact))
             self.assertLess(found.residual, 1e-12)
 
+    def test_a_slow_mode_beside_a_fast_one(self) -> None:
+        """An integrator with the cost ``e^2 x^2 + u^2`` has the gain ``e``.
+
+        The fast mode settles at once. With ``e = 1e-18`` the iteration ended with it,
+        and the cost of the slow one was too small by sixteen digits.
+        """
+        for power in (4, 8, 14, 18, 24):
+            e = 10.0**-power
+            for beside in (0.0, 0.5):
+                with self.subTest(e=e, beside=beside):
+                    found = solve_continuous_riccati(
+                        [[-1.0, beside], [0.0, 0.0]],
+                        [[0.0], [1.0]],
+                        [[1.0 - 2.0 * beside, 0.0], [0.0, e * e]],
+                        [[1.0]],
+                    )
+                    self.assertAlmostEqual(found.cost[1][1] / e, 1.0, delta=1e-12)
+                    self.assertAlmostEqual(found.gain[0][1] / e, 1.0, delta=1e-12)
+
     def test_all_digits_of_badly_scaled_problems(self) -> None:
         """Strengths of the control between 0.01 and 1e9, against sixty digits.
 

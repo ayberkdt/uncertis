@@ -59,6 +59,9 @@ EXPECTED = {
     "many/points_4_500": {"solve_lower_many"},
     "many/positive_30": {"cholesky_solve_many"},
     "matrices/eigen_24": {"_prepared", "real_schur", "schur_vectors"},
+    "matrices/exponential_24": {"_exponential"},
+    "matrices/lyapunov_16": {"complex_triangle", "product", "triangular_sylvester"},
+    "matrices/riccati_6": {"matmul", "rounded_products", "triangular_sylvester"},
     "matrices/roots_and_logarithms_16": {
         *("complex_triangle", "combined", "size", "_root_above", "_upper_solved"),
     },
@@ -123,7 +126,6 @@ ASIDE = {
 
 #: Cases of the sixth part that wait for their kernels
 TARGETS = {
-    *("matrices/exponential_24", "matrices/lyapunov_16", "matrices/riccati_6"),
     *("ode/stiff_reactions", "ode/stiff_recorded", "sparse/conjugate_gradient_1600"),
     *("sparse/lu_900", "sparse/minimal_residual_900", "verified/taylor_products"),
 }

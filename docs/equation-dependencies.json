@@ -2212,6 +2212,14 @@
           "formula"
         ],
         "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-003",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-CTL-OCP-001": [
@@ -4056,7 +4064,7 @@
         "code": [
           {
             "symbol": "stats.distributions._continuous.standardized_double_double",
-            "via": "numerics.special._double_double.two_product"
+            "via": "core._exact.two_product"
           }
         ],
         "code_witnesses": 1,
@@ -9890,7 +9898,45 @@
     "EQ-LINALG-LTI-003": [
       {
         "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.linalg.lyapunov._by_triangles",
+            "via": "numerics.linalg.nonsymmetric._prepared"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
         "equation": "EQ-LINALG-LTI-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.linalg.lyapunov._Triangle.of",
+            "via": "numerics.linalg._real_schur.complex_triangle"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-SCHUR-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-SCHUR-002",
         "register": [
           "formula"
         ],

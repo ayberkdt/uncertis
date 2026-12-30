@@ -679,6 +679,112 @@ static PyObject *run_matmul(PyObject *const *args, Py_ssize_t count, PyObject *n
     return result;
 }
 
+/* (M, terms, s): the Taylor polynomial of M / 2^s with so many terms, squared s times */
+static PyObject *run_exponential(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table m = {0, 0, NULL};
+    Py_ssize_t terms, squarings;
+    if (names != NULL || count != 3 || !load_count(args[1], &terms) ||
+        !load_count(args[2], &squarings) || squarings > 1000 || !load_table(args[0], &m, 1))
+        return NULL;
+    const Py_ssize_t n = m.rows, cells = n * n;
+    double *room = m.columns == n ? doubles(3 * cells) : NULL;
+    PyObject *result = NULL;
+    if (room != NULL) {
+        double *total = room, *term = room + cells, *next = room + 2 * cells;
+        const double factor = ldexp(1.0, -(int)squarings);
+        int fine = 1;
+        for (Py_ssize_t k = 0; k < cells; k++) {
+            m.at[k] = m.at[k] * factor;
+            total[k] = term[k] = k % (n + 1) == 0 ? 1.0 : 0.0;
+        }
+        for (Py_ssize_t turn = 1; fine && turn <= terms + squarings; turn++) {
+            const int squared = turn > terms;
+            UNLOCKED_IF((double)cells * (double)n > LONG_WORK,
+                        fine = squared ? multiply(total, n, n, total, n, next)
+                                       : multiply(term, n, n, m.at, n, next));
+            for (Py_ssize_t k = 0; fine && k < cells; k++) {
+                if (!squared) {
+                    next[k] = next[k] / (double)turn;
+                    total[k] = total[k] + next[k];
+                }
+                fine = moderate(next[k]) && moderate(total[k]);
+            }
+            double **old = squared ? &total : &term, *other = *old;
+            *old = next;
+            next = other;
+        }
+        if (fine)
+            result = table_to_tuple(total, n, n);
+    }
+    PyMem_Free(room);
+    PyMem_Free(m.at);
+    return result;
+}
+
+/* The products x[k] y[k step] and their errors behind the ``*count`` numbers in ``terms``. 0 if
+ * one of them is so small that its error may not be a double. */
+WITH_FMA
+static int split_products(const double *x, const double *y, Py_ssize_t step, Py_ssize_t size,
+                          double *terms, Py_ssize_t *count)
+{
+    int fine = 1;
+    for (Py_ssize_t k = 0; k < size; k++) {
+        const double a = x[k], b = y[k * step], p = a * b;
+        fine &= fabs(p) > 0x1p-900 || a == 0.0 || b == 0.0;
+        terms[(*count)++] = p;
+        terms[(*count)++] = fma(a, b, -p);
+    }
+    return fine;
+}
+
+/* (S, ((A, B), ...)): S + A B + ..., every entry rounded once */
+static PyObject *run_rounded_products(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    enum { MOST_PAIRS = 8 };
+    Table s, a[MOST_PAIRS], b[MOST_PAIRS];
+    const Py_ssize_t pairs = names == NULL && count == 2 ? length_of(args[1]) : -1;
+    if (pairs < 0 || pairs > MOST_PAIRS || !load_table(args[0], &s, 1))
+        return NULL;
+    Py_ssize_t loaded = 0, longest = 1;
+    int fine = 1;
+    for (; fine && loaded < pairs; loaded++) {
+        PyObject *pair = items_of(args[1])[loaded];
+        a[loaded].at = b[loaded].at = NULL;
+        fine = length_of(pair) == 2 && load_table(items_of(pair)[0], a + loaded, 1) &&
+               load_table(items_of(pair)[1], b + loaded, 1) && a[loaded].rows == s.rows &&
+               b[loaded].columns == s.columns && a[loaded].columns == b[loaded].rows;
+        longest += fine ? 2 * a[loaded].columns : 0;
+    }
+    fine = fine && longest <= MOST_TERMS;
+    double *terms = fine ? doubles(2 * longest) : NULL, work = 0.0;
+    PyObject *result = NULL;
+    fine = terms != NULL;
+    for (Py_ssize_t k = 0; fine && k < longest; k++)
+        terms[longest + k] = 1.0;
+    for (Py_ssize_t i = 0; fine && i < s.rows; i++) {
+        fine = go_on(&work, 4.0 * (double)longest * (double)s.columns);
+        for (Py_ssize_t j = 0; fine && j < s.columns; j++) {
+            double *entry = s.at + i * s.columns + j;
+            Py_ssize_t many = 1;
+            terms[0] = *entry;
+            for (Py_ssize_t k = 0; fine && k < pairs; k++)
+                fine = split_products(a[k].at + i * a[k].columns, b[k].at + j, b[k].columns,
+                                      a[k].columns, terms, &many);
+            fine = fine && dot_rounded_once(terms, terms + longest, many, entry);
+        }
+    }
+    if (fine)
+        result = table_to_tuple(s.at, s.rows, s.columns);
+    PyMem_Free(terms);
+    for (Py_ssize_t k = 0; k < loaded; k++) {
+        PyMem_Free(a[k].at);
+        PyMem_Free(b[k].at);
+    }
+    PyMem_Free(s.at);
+    return result;
+}
+
 /* H S H' and the mean of the result and its transpose */
 static PyObject *run_sandwich(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
@@ -1288,6 +1394,8 @@ const KernelEntry dense_kernels[] = {
     {"rounded_sum", run_rounded_sum, 0, 1},
     {"matvec", run_matvec, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
     {"matmul", run_matmul, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"exponential_series", run_exponential},
+    {"rounded_products", run_rounded_products, 4},
     {"sandwich", run_sandwich, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
     {"quadratic_form", run_quadratic_form, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
     {"cholesky", run_cholesky, 0, 1 | BY_THE_FIRST},

@@ -386,7 +386,7 @@ Lentz continued fraction of `Q`.
   `tests/test_distribution_tail_parity.py`.
   - [REF-NIST-DLMF-GAMMA](../references.md#ref-nist-dlmf-gamma): NIST Digital Library of Mathematical Functions, Chapters 5 and 8, "Gamma Function" and "Incomplete Gamma and Related Functions." National Institute of Standards and Technology. [Chapter 5](https://dlmf.nist.gov/5) and [Chapter 8](https://dlmf.nist.gov/8).
 - Builds on:
-  - [EQ-NUM-DD-001](numerics.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (code `stats.distributions._special.log_gamma_prefactor` via `stats.distributions._special._gamma_exponent`)
+  - [EQ-NUM-DD-001](core.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (code `stats.distributions._special.log_gamma_prefactor` via `stats.distributions._special._gamma_exponent`)
   - [EQ-NUM-GAMMA-001](stats.distributions.md#eq-num-gamma-001--regularized-incomplete-gamma-functions) Regularized incomplete gamma functions (register Meaning, Source)
   - [EQ-NUM-STIRLING-001](stats.distributions.md#eq-num-stirling-001--stirling-difference-prefactors-for-large-parameters) Stirling-difference prefactors for large parameters (code `stats.distributions._special.log_gamma_prefactor` via `stats.distributions._special._gamma_exponent`)
 - See also:
@@ -425,7 +425,7 @@ continued fraction of [EQ-NUM-BETA-001], evaluated through its even part
   - [EQ-NUM-BETA-001](stats.distributions.md#eq-num-beta-001--regularized-incomplete-beta-function) Regularized incomplete beta function (register Source, formula)
   - [EQ-NUM-BETA-003](stats.distributions.md#eq-num-beta-003--double-double-prefactor-of-the-incomplete-beta-ratio) Double-double prefactor of the incomplete beta ratio (code `stats.distributions._special.log_beta_prefactor` via `stats.distributions._special._shared_out`)
   - [EQ-NUM-BETA-004](stats.distributions.md#eq-num-beta-004--even-part-of-the-continued-fraction-of-the-incomplete-beta-ratio) Even part of the continued fraction of the incomplete beta ratio (register formula)
-  - [EQ-NUM-DD-001](numerics.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (code `stats.distributions._special.log_beta_prefactor` via `stats.distributions._special._beta_exponent`)
+  - [EQ-NUM-DD-001](core.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (code `stats.distributions._special.log_beta_prefactor` via `stats.distributions._special._beta_exponent`)
   - [EQ-NUM-STIRLING-001](stats.distributions.md#eq-num-stirling-001--stirling-difference-prefactors-for-large-parameters) Stirling-difference prefactors for large parameters (code `stats.distributions._special.log_beta_prefactor` via `stats.distributions._special._beta_exponent`)
 - See also:
   - [EQ-DIST-BASE-007](stats.distributions.md#eq-dist-base-007--log-tails-of-count-laws-through-incomplete-functions) Log tails of count laws through incomplete functions (register Meaning)
@@ -779,7 +779,7 @@ the exponential by [EQ-NUM-DD-001].
   - [REF-NIST-DLMF-GAMMA](../references.md#ref-nist-dlmf-gamma): NIST Digital Library of Mathematical Functions, Chapters 5 and 8, "Gamma Function" and "Incomplete Gamma and Related Functions." National Institute of Standards and Technology. [Chapter 5](https://dlmf.nist.gov/5) and [Chapter 8](https://dlmf.nist.gov/8).
   - [REF-DEKKER-1971](../references.md#ref-dekker-1971): T. J. Dekker. "A Floating-Point Technique for Extending the Available Precision." *Numerische Mathematik* 18(3), 224-242, 1971. The exact product of two floats by splitting (with Veltkamp's splitting), the exact sum, and double-length addition, multiplication, and division. DOI: [10.1007/BF01397083](https://doi.org/10.1007/BF01397083).
 - Builds on:
-  - [EQ-NUM-DD-001](numerics.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (register formula)
+  - [EQ-NUM-DD-001](core.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (register formula)
   - [EQ-NUM-DD-002](numerics.md#eq-num-dd-002--table-driven-double-double-logarithm-and-stirling-remainder) Table-driven double-double logarithm and Stirling remainder (register formula)
   - [EQ-NUM-GAMMA-001](stats.distributions.md#eq-num-gamma-001--regularized-incomplete-gamma-functions) Regularized incomplete gamma functions (code `stats.distributions._special.regularized_gamma_p` via `stats.distributions._special._gamma_continued_fraction_q`; code `stats.distributions._special.regularized_gamma_q` via `stats.distributions._special._gamma_continued_fraction_q`)
   - [EQ-NUM-GAMMA-004](stats.distributions.md#eq-num-gamma-004--temmes-uniform-expansion-with-thirteen-coefficients) Temme's uniform expansion with thirteen coefficients (code `stats.distributions._special.regularized_gamma_p` via `stats.distributions._special._gamma_temme`; code `stats.distributions._special.regularized_gamma_q` via `stats.distributions._special._gamma_temme`)
@@ -2301,7 +2301,7 @@ ratio continued fraction `R` and `z^2` formed exactly.
   - [REF-DEKKER-1971](../references.md#ref-dekker-1971): T. J. Dekker. "A Floating-Point Technique for Extending the Available Precision." *Numerische Mathematik* 18(3), 224-242, 1971. The exact product of two floats by splitting (with Veltkamp's splitting), the exact sum, and double-length addition, multiplication, and division. DOI: [10.1007/BF01397083](https://doi.org/10.1007/BF01397083).
 - Builds on:
   - [EQ-DIST-NORM-001](stats.distributions.md#eq-dist-norm-001--normal-pdf) Normal PDF (register Domain)
-  - [EQ-NUM-DD-001](numerics.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (register formula; code `stats.distributions._continuous.standardized_double_double` via `numerics.special._double_double.two_product`)
+  - [EQ-NUM-DD-001](core.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic) Error-free transformations and double-double arithmetic (register formula; code `stats.distributions._continuous.standardized_double_double` via `core._exact.two_product`)
   - [EQ-NUM-DD-003](numerics.md#eq-num-dd-003--complementary-error-function-at-a-double-double-argument) Complementary error function at a double-double argument (register formula)
 - Used by:
   - [EQ-DES-BO-004](measurement.design.md#eq-des-bo-004--constrained-expected-improvement) Constrained expected improvement (code `measurement.design.bayesian.optimization._log_feasibility` via `stats.distributions.location_scale.normal.Normal.log_cdf`)
@@ -2846,7 +2846,7 @@ Mean `alpha x_m/(alpha-1)` (`alpha > 1`), variance
 These records also name `uncertis.stats.distributions` in their `- Code:` line.
 
 - [EQ-INFO-DH-003](stats.information.md#eq-info-dh-003--gamma-and-beta-differential-entropy): Gamma and beta differential entropy
-- [EQ-NUM-DD-001](numerics.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic): Error-free transformations and double-double arithmetic
+- [EQ-NUM-DD-001](core.md#eq-num-dd-001--error-free-transformations-and-double-double-arithmetic): Error-free transformations and double-double arithmetic
 - [EQ-MVN-QUAD-001](stats.multivariate.md#eq-mvn-quad-001--quadratic-function-of-normal-variables): Quadratic function of normal variables
 - [EQ-MEAS-DES-137](measurement.design.md#eq-meas-des-137--log-mass-of-a-gaussian-bin-and-the-derivatives-of-its-logarithm-accurate-in-the-far-tails): Log mass of a Gaussian bin and the derivatives of its logarithm, accurate in the far tails
 - [EQ-MEAS-DES-138](measurement.design.md#eq-meas-des-138--censored-interval-and-truncated-selection-renormalised-gaussian-log-likelihoods): Censored (interval) and truncated (selection-renormalised) Gaussian log-likelihoods

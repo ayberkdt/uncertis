@@ -30,17 +30,24 @@ References:
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from operator import mul
-from typing import Final
+from itertools import chain
+from typing import Final, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.numerics.linalg import as_matrix
-from uncertis.numerics.linalg.dense import cholesky_semidefinite, symmetric_eigen
-from uncertis.numerics.linalg.nonsymmetric import eigen_nonsymmetric
-from uncertis.numerics.special._double_double import two_product
+from uncertis.core._dense import symmetric_part
+from uncertis.numerics.linalg._rounded_products import rounded_products
+from uncertis.numerics.linalg.dense import (
+    as_matrix,
+    cholesky_semidefinite,
+    lu_solve_many,
+    matmul,
+    symmetric_eigen,
+)
+from uncertis.numerics.linalg.lyapunov import solve_continuous_lyapunov
+from uncertis.numerics.linalg.nonsymmetric import eigenvalues_nonsymmetric
 
 __all__ = [
     "RiccatiSolution",
@@ -51,6 +58,12 @@ __all__ = [
 Matrix = tuple[tuple[float, ...], ...]
 Rows = Sequence[Sequence[float]]
 
+# Newton's method ends when the residual is this small relative to its terms: the last
+# digit of the solution leaves more. One step is always made, because it takes the
+# errors away that the residual of a badly conditioned equation does not show.
+_SETTLED: Final = 2.0**-50
+# So many doublings cover the time constants of every float beside another one.
+_MOST_DOUBLINGS: Final = 120
 _NO_SOLUTION: Final = (
     "there is no stabilizing solution: a mode cannot be controlled or is not seen "
     "by the cost"
@@ -76,39 +89,18 @@ def times(a: Rows, b: Rows) -> Matrix:
         [REF-LAUB-1979]. No mathematical equation is evaluated.
 
     """
-    columns = list(zip(*b, strict=True))
-    return tuple(tuple(math.fsum(map(mul, row, c)) for c in columns) for row in a)
-
-
-@_source("REF-DEKKER-1971", where=None, relation="background")
-def rounded_once(factors: Iterable[tuple[float, float]], start: float = 0.0) -> float:
-    """Return ``start`` plus a sum of products with a single rounding at the end.
-
-    The residual of a nearly correct solution is a small difference of large
-    products. Only without their rounding errors can Newton's method improve it.
-
-    References:
-        [REF-DEKKER-1971]. No equation is evaluated.
-
-    """
-    terms = [start]
-    for x, y in factors:
-        terms += two_product(x, y)
-    return math.fsum(terms)
+    return matmul(cast(Matrix, a), cast(Matrix, b))
 
 
 @_source("REF-LAUB-1979", where=None, relation="background")
-def careful_times(a: Rows, b: Rows) -> Matrix:
+def careful_times(a: Matrix, b: Matrix) -> Matrix:
     """Return a matrix product whose entries are rounded once.
 
     References:
         [REF-LAUB-1979]. No equation is evaluated.
 
     """
-    columns = list(zip(*b, strict=True))
-    return tuple(
-        tuple(rounded_once(zip(row, c, strict=True)) for c in columns) for row in a
-    )
+    return rounded_products(((0.0,) * len(b[0]),) * len(a), ((a, b),))
 
 
 @_source("REF-LAUB-1979", where=None, relation="background")
@@ -120,9 +112,22 @@ def plus(a: Rows, b: Rows, factor: float = 1.0) -> Matrix:
 
     """
     return tuple(
-        tuple(x + factor * y for x, y in zip(row, other, strict=True))
-        for row, other in zip(a, b, strict=True)
+        [
+            tuple([x + factor * y for x, y in zip(row, other, strict=True)])
+            for row, other in zip(a, b, strict=True)
+        ]
     )
+
+
+@_source("REF-LAUB-1979", where=None, relation="background")
+def negative(a: Rows) -> Matrix:
+    """Return ``-a``.
+
+    References:
+        [REF-LAUB-1979]. No mathematical equation is evaluated.
+
+    """
+    return tuple([tuple([-v for v in row]) for row in a])
 
 
 @_source("REF-LAUB-1979", where=None, relation="background")
@@ -133,10 +138,7 @@ def shifted(a: Rows, shift: float) -> Matrix:
         [REF-LAUB-1979]. No mathematical equation is evaluated.
 
     """
-    return tuple(
-        tuple(v + shift if i == j else v for j, v in enumerate(row))
-        for i, row in enumerate(a)
-    )
+    return tuple([(*row[:i], row[i] + shift, *row[i + 1 :]) for i, row in enumerate(a)])
 
 
 @_source("REF-LAUB-1979", where=None, relation="background")
@@ -147,9 +149,7 @@ def even(a: Rows) -> Matrix:
         [REF-LAUB-1979]. No mathematical equation is evaluated.
 
     """
-    return tuple(
-        tuple(0.5 * (a[i][j] + a[j][i]) for j in range(len(a))) for i in range(len(a))
-    )
+    return symmetric_part(cast(Matrix, a))
 
 
 @_source("REF-LAUB-1979", where=None, relation="background")
@@ -160,7 +160,7 @@ def largest(a: Rows) -> float:
         [REF-LAUB-1979]. No mathematical equation is evaluated.
 
     """
-    return max((abs(v) for row in a for v in row), default=0.0)
+    return max(map(abs, chain.from_iterable(a)), default=0.0)
 
 
 @_source("REF-LAUB-1979", where=None, relation="background")
@@ -174,33 +174,18 @@ def divided(a: Rows, b: Rows) -> Matrix:
         [REF-LAUB-1979]. No equation of the registry is evaluated.
 
     """
-    n = len(a)
-    work = []
-    for row, right in zip(a, b, strict=True):
+    left, right = [], []
+    for row, other in zip(a, b, strict=True):
         top = max(map(abs, row))
         if not 0.0 < top < math.inf:
             raise ArithmeticError("the matrix is singular")
-        work.append([*(v / top for v in row), *(v / top for v in right)])
-    for k in range(n):
-        p = max(range(k, n), key=lambda i: abs(work[i][k]))
-        work[k], work[p] = work[p], work[k]
-        if abs(work[k][k]) < 1e-300:
-            raise ArithmeticError("the matrix is singular")
-        for i in range(k + 1, n):
-            factor = work[i][k] / work[k][k]
-            if factor:
-                work[i] = [
-                    u - factor * v for u, v in zip(work[i], work[k], strict=True)
-                ]
-    solution: list[list[float]] = [[] for _ in range(n)]
-    for i in reversed(range(n)):
-        line = work[i][n:]
-        for j in range(i + 1, n):
-            factor = work[i][j]
-            if factor:
-                line = [u - factor * v for u, v in zip(line, solution[j], strict=True)]
-        solution[i] = [v / work[i][i] for v in line]
-    return tuple(map(tuple, solution))
+        left.append(tuple([v / top for v in row]))
+        right.append(tuple([v / top for v in other]))
+    try:
+        columns = lu_solve_many(tuple(left), tuple(zip(*right, strict=True)))
+    except ValueError:
+        raise ArithmeticError("the matrix is singular") from None
+    return tuple(zip(*columns, strict=True))
 
 
 @dataclass(frozen=True, slots=True)
@@ -352,7 +337,7 @@ class _Regulator:
             cost=_in_units(cost, inverse, inverse),
             gain=_in_units(plus(gain, self.shift), controls, inverse),
             closed_loop=_in_units(closed, states, inverse),
-            poles=tuple(eigen_nonsymmetric(closed)[0]),
+            poles=eigenvalues_nonsymmetric(closed),
             residual=residual,
             iterations=steps,
         )
@@ -439,8 +424,11 @@ def _regulator(
 
 @_equation("EQ-CTL-LQR-001")
 @_source("REF-CHU-FAN-LIN-2005", where=None, relation="background")
-def _double(a: Matrix, g: Matrix, h: Matrix, limit: int) -> tuple[Matrix, int]:
+def _double(a: Matrix, g: Matrix, h: Matrix) -> tuple[Matrix, int]:
     """Return the limit of the doubling iteration.
+
+    It ends when no entry changes beside the costs of its two states. The cost of a slow
+    state grows for a long time after that of a fast one has settled.
 
     Raises:
         ArithmeticError: If it does not converge.
@@ -452,41 +440,31 @@ def _double(a: Matrix, g: Matrix, h: Matrix, limit: int) -> tuple[Matrix, int]:
         [EQ-CTL-LQR-001], [REF-CHU-FAN-LIN-2005].
 
     """
-    for k in range(1, limit + 1):
+    n = len(a)
+    for k in range(1, _MOST_DOUBLINGS + 1):
         w = shifted(times(g, h), 1.0)
+        beside = times(g, transposed(a))
         try:
-            left = divided(w, a)
-            right = divided(w, times(g, transposed(a)))
+            both = divided(w, [(*x, *y) for x, y in zip(a, beside, strict=True)])
         except ArithmeticError:
             break
+        left, right = tuple([row[:n] for row in both]), tuple([row[n:] for row in both])
         fresh = plus(h, times(transposed(a), times(h, left)))
         g = even(plus(g, times(a, right)))
         a = times(a, left)
-        change = largest(plus(fresh, h, -1.0))
+        change = plus(fresh, h, -1.0)
         h = even(fresh)
-        if not change < math.inf:
+        if not largest(change) < math.inf:
             break
-        if change <= 1e-15 * largest(h) or largest(a) < 1e-17:
+        roots = [math.sqrt(abs(row[i])) for i, row in enumerate(h)]
+        settled = all(
+            abs(v) <= 1e-15 * one * two
+            for row, one in zip(change, roots, strict=True)
+            for v, two in zip(row, roots, strict=True)
+        )
+        if settled or largest(a) < 1e-17:
             return h, k
     raise ArithmeticError(_NO_SOLUTION)
-
-
-@_equation("EQ-CTL-LQR-001")
-def _closed(a: Matrix, b: Matrix, gain: Matrix) -> Matrix:
-    """Return ``A - B K`` with entries that are rounded once.
-
-    References:
-        [EQ-CTL-LQR-001]. The closed loop is formed.
-
-    """
-    columns = list(zip(*gain, strict=True))
-    return tuple(
-        tuple(
-            rounded_once(((-x, y) for x, y in zip(row, column, strict=True)), start)
-            for start, column in zip(line, columns, strict=True)
-        )
-        for line, row in zip(a, b, strict=True)
-    )
 
 
 @_equation("EQ-CTL-LQR-001")
@@ -545,8 +523,9 @@ def solve_discrete_riccati(
     """
     data = _regulator(transition, control, state_cost, control_cost, cross_cost)
     a, b, q, r, g = data.a, data.b, data.q, data.r, data.g
-    p, steps = _double(a, g, q, 60)
+    p, steps = _double(a, g, q)
     turned = transposed(b)
+    against = negative(b)
 
     @_equation("EQ-CTL-LQR-001")
     def policy(p: Matrix) -> tuple[Matrix, Matrix, Matrix]:
@@ -558,14 +537,14 @@ def solve_discrete_riccati(
         """
         size = plus(r, careful_times(turned, careful_times(p, b)))
         gain = divided(size, careful_times(turned, careful_times(p, a)))
-        closed = _closed(a, b, gain)
+        closed = rounded_products(a, ((against, gain),))
         # The form with K'R K has no cancellation of large terms.
         cost = plus(q, times(transposed(gain), times(r, gain)))
         carried = careful_times(transposed(closed), careful_times(p, closed))
         return gain, closed, plus(plus(carried, cost), p, -1.0)
 
     gain, closed, residual = policy(p)
-    poles = eigen_nonsymmetric(closed)[0]
+    poles = eigenvalues_nonsymmetric(closed)
     if max(map(abs, poles)) >= 1.0:
         raise ArithmeticError(_NO_SOLUTION)
     # Newton's method squares the error in every step from a stabilizing start.
@@ -576,6 +555,8 @@ def solve_discrete_riccati(
             break
         p = better
         gain, closed, residual = trial
+        if largest(residual) <= _SETTLED * max(largest(p), largest(q)):
+            break
     error = largest(residual) / max(largest(p), largest(q))
     return data.solution(p, gain, closed, error, steps)
 
@@ -640,9 +621,9 @@ def solve_continuous_riccati(
         start,
         even(tuple(tuple(2.0 * gamma * v for v in row) for row in first)),
         even(tuple(tuple(2.0 * gamma * v for v in row) for row in second)),
-        60,
     )
     turned = transposed(b)
+    against = negative(b)
 
     @_equation("EQ-CTL-LQR-002")
     def policy(p: Matrix) -> tuple[Matrix, Matrix, Matrix, float]:
@@ -654,42 +635,29 @@ def solve_continuous_riccati(
         """
         seen = careful_times(turned, p)
         gain = divided(r, seen)
-        total = tuple(
-            tuple(
-                rounded_once(
-                    [
-                        *((a[k][i], p[k][j]) for k in range(n)),
-                        *((p[i][k], a[k][j]) for k in range(n)),
-                        *((-u[i], v[j]) for u, v in zip(seen, gain, strict=True)),
-                    ],
-                    q[i][j],
-                )
-                for j in range(n)
-            )
-            for i in range(n)
-        )
-        pushed = largest(times(transposed(seen), gain))
+        less = negative(transposed(seen))
+        total = rounded_products(q, ((transposed(a), p), (p, a), (less, gain)))
+        pushed = largest(times(less, gain))
         size = max(largest(times(transposed(a), p)), largest(q), pushed)
-        return gain, _closed(a, b, gain), total, size
+        return gain, rounded_products(a, ((against, gain),)), total, size
 
     gain, closed, residual, size = policy(p)
-    poles = eigen_nonsymmetric(closed)[0]
+    poles = eigenvalues_nonsymmetric(closed)
     if max(v.real for v in poles) >= 0.0:
         raise ArithmeticError(_NO_SOLUTION)
     # Newton's method squares the error in every step from a stabilizing start.
     for _ in range(20):
-        # A'E + E A + M = 0 becomes E = T'E T + 2 c W'M W with W = (c - A)^(-1).
-        rate = max(map(abs, poles))
-        away = divided(
-            shifted(tuple(tuple(-v for v in row) for row in closed), rate), unit
-        )
-        carried = times(shifted(closed, rate), away)
-        source = times(transposed(away), times(residual, away))
-        source = tuple(tuple(2.0 * rate * v for v in row) for row in source)
-        better = even(plus(p, _summed(carried, source)))
+        # A'E + E A + M = 0 for the closed loop A and the residual M.
+        try:
+            change = solve_continuous_lyapunov(transposed(closed), even(residual))
+        except (ValueError, OverflowError):
+            raise ArithmeticError(_NO_SOLUTION) from None
+        better = even(plus(p, cast(Matrix, change)))
         trial = policy(better)
         if largest(trial[2]) >= largest(residual):
             break
         p = better
         gain, closed, residual, size = trial
+        if largest(residual) <= _SETTLED * size:
+            break
     return data.solution(p, gain, closed, largest(residual) / size, steps)

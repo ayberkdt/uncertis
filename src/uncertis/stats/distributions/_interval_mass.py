@@ -48,6 +48,7 @@ import math
 from typing import NamedTuple
 
 from uncertis._scimeta import equation as _equation
+from uncertis.core._exact import two_product
 from uncertis.numerics.quadrature.gauss_kronrod import (
     G7_WEIGHTS,
     K15_NODES,
@@ -57,7 +58,6 @@ from uncertis.numerics.special._double_double import (
     LOG_SQRT_TWO_PI,
     dd_add,
     dd_div,
-    two_product,
 )
 from uncertis.stats.distributions._continuous import (
     standard_normal_sf_dd,

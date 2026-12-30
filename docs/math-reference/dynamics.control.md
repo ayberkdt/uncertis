@@ -179,7 +179,7 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
 
 ### EQ-CTL-LQR-001 — Discrete Riccati equation by doubling
 
-`P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
+`P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. The iteration ends when no entry `h_ij` changes by more than `10^(-15) (h_ii h_jj)^(1/2)`, so that the cost of a slow mode settles too. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
 
 - Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite. States and controls get units, powers of two, in which the entries of `A`, `G` and `Q` that rise and fall with a unit are of the same size.
 - Meaning: after `k` steps `H` is the cost of `2^k` stages, so the convergence is quadratic.
@@ -194,7 +194,7 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
 
 ### EQ-CTL-LQR-002 — Continuous Riccati equation
 
-`A'P + P A - P G P + Q = 0`, `K = R^(-1) B'P`. With `A_c = A - c I` and `W = A_c + G A_c'^(-1) Q` the start `A_0 = I + 2 c W^(-1)`, `G_0 = 2 c A_c^(-1) G W^(-T)`, `H_0 = 2 c W^(-T) Q A_c^(-1)` leads to the iteration of [EQ-CTL-LQR-001] with the same limit. The Newton step solves `A_k'E + E A_k + M = 0` for the closed loop `A_k` by the same transformation.
+`A'P + P A - P G P + Q = 0`, `K = R^(-1) B'P`. With `A_c = A - c I` and `W = A_c + G A_c'^(-1) Q` the start `A_0 = I + 2 c W^(-1)`, `G_0 = 2 c A_c^(-1) G W^(-T)`, `H_0 = 2 c W^(-T) Q A_c^(-1)` leads to the iteration of [EQ-CTL-LQR-001] with the same limit. The Newton step solves `A_k'E + E A_k + M = 0` for the closed loop `A_k` ([EQ-LINALG-LTI-003]).
 
 - Domain: as above for the left half plane; `c > 0` larger than the norm of `A`.
 - Meaning: a Cayley transformation maps the stable half plane into the unit circle.
@@ -204,6 +204,7 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
   - [REF-CHU-FAN-LIN-2005](../references.md#ref-chu-fan-lin-2005): E. K.-W. Chu, H.-Y. Fan, and W.-W. Lin. "A structure-preserving doubling algorithm for continuous-time algebraic Riccati equations." *Linear Algebra and its Applications* 396, 55-80, 2005. DOI: [10.1016/j.laa.2004.10.010](https://doi.org/10.1016/j.laa.2004.10.010).
 - Builds on:
   - [EQ-CTL-LQR-001](dynamics.control.md#eq-ctl-lqr-001--discrete-riccati-equation-by-doubling) Discrete Riccati equation by doubling (register formula; code `dynamics.control.riccati.solve_continuous_riccati` via `dynamics.control.riccati._Regulator.solution`)
+  - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula)
 - Registry: [EQ-CTL-LQR-002](../equation-registry.md#eq-ctl-lqr-002--continuous-riccati-equation)
 
 ## `uncertis.dynamics.control.safety_filter`

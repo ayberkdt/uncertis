@@ -112085,7 +112085,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.finite_result": "if not all(math.isfinite(cast(float, value)) for row in result for value in row):",
+        "C.finite_result": "if not all(map(math.isfinite, chain.from_iterable(found))):",
         "C.nilpotent_when_exact": "\"the matrix is not nilpotent; its exponential is not computed in \"",
         "C.square_matrix": "base = _square(matrix, use_exact, \"matrix\")"
       },
@@ -175895,7 +175895,7 @@
     "dependency_files": [],
     "spec": {
       "revision": 1,
-      "summary": "Symmetric solution P of the continuous Lyapunov equation F P + P F' + Q_c = 0, by a linear solve in the entries of P, in floats or exact rationals.",
+      "summary": "Symmetric solution P of the continuous Lyapunov equation F P + P F' + Q_c = 0, from the triangular form of F in floats, or by a linear solve in the entries of P in exact rationals.",
       "inputs": [
         {
           "name": "drift",
@@ -175997,7 +175997,7 @@
         "C.square_diffusion": "q = _square(diffusion, use_exact, \"diffusion\")",
         "C.square_drift": "f = _square(drift, use_exact, \"drift\")",
         "C.symmetric_diffusion": "_check_symmetric(q, \"diffusion\")",
-        "C.unique_solution": "entries = _solve_linear(system, rhs, use_exact)"
+        "C.unique_solution": "\"the Lyapunov equation has no unique solution: two eigenvalues of \""
       },
       "x_review": "model_reviewed"
     }

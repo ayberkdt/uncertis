@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0736)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0737)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -52,6 +52,8 @@ the mathematics re-derived.
   0.21 ms instead of 46, without kernels 9 instead of 38; for 100 rows it is 5.6 ms instead of seven seconds. Last digits change (ADR-0736).
 - New: `numerics.linalg.eigenvalues_nonsymmetric`, the eigenvalues alone in half the time (ADR-0736).
 - `BirkhoffNormalForm.coefficients` lists all powers of the actions, also those with the coefficient zero (ADR-0736).
+- `solve_continuous_lyapunov` works with the triangular form of the drift: 0.42 ms instead of 32 for 16 states. `matrix_exponential` takes 0.22 ms instead of 23 for
+  24 rows, with the same bits, and `solve_continuous_riccati` is five times as fast (ADR-0737).
 
 ### Fixed (reduced models, ADR-0735)
 
@@ -62,6 +64,13 @@ the mathematics re-derived.
 
 - `eigen_nonsymmetric` raised an error for some matrices that have no basis of eigenvectors, such as `[[2, -1], [1, 0]]`, and returned inaccurate vectors for eigenvalues that
   occur more than once.
+
+### Fixed (fast and slow states together, ADR-0737)
+
+- `solve_continuous_lyapunov` and `stationary_covariance` refused stable systems whose rates or units differ by many powers of ten, and small variances lost digits. Now every
+  entry has about twelve digits relative to the deviations of its two states.
+- `stationary_covariance` returned a covariance with a negative variance if a state that grows stands beside a slow one with a large variance. It raises `ValueError` now.
+- `solve_continuous_riccati` returned a cost that was far too small for a mode that is `1e16` times slower than another one.
 
 ### Fixed (recorded functions, ADR-0715)
 
