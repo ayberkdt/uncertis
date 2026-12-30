@@ -21397,15 +21397,6 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
-        name="records_without_a_gradient_are_kept",
-        path="uncertis/numerics/autodiff/recording.py",
-        old="            elif len(places) == self.width:\n",
-        new="            elif places:\n",
-        tests=("test_recorded_functions.Paths",),
-        origin="negative control of ADR-0715 (needs the compiled kernels)",
-        meaning="A point outside of the support is kept as a path.",
-    ),
-    Mutant(
         name="records_that_the_function_does_not_confirm",
         path="uncertis/numerics/autodiff/recording.py",
         old=(
@@ -22873,6 +22864,39 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_matrix_functions.BranchCutTests",),
         origin="negative control of ADR-0746",
         meaning="The logarithm of a real matrix may come back with imaginary parts.",
+    ),
+    Mutant(
+        name="derivatives_of_infinite_values",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="if self._shorter and not all(map(math.isfinite, results",
+        new="if self._shorter and all(map(math.isfinite, results",
+        tests=("test_recorded_functions.InfiniteValues",),
+        origin="negative control of ADR-0747",
+        meaning="A point without a density has a gradient, and the others have none.",
+        kernels=True,
+    ),
+    Mutant(
+        name="paths_of_infinite_values_that_fail",
+        path="uncertis/numerics/autodiff/recording.py",
+        old='f" if len(found) != {data.width}: return None"',
+        new='""',
+        tests=("test_recorded_functions.InfiniteValues",),
+        origin="negative control of ADR-0747",
+        meaning="A record that does not hold hides the ones behind it.",
+        kernels=True,
+    ),
+    Mutant(
+        name="infinite_values_that_spoil_a_record",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="        if len(results) != paths.width:\n            return None\n",
+        new=(
+            "        if len(results) != paths.width:\n"
+            '            raise log.refuse("it")\n'
+        ),
+        tests=("test_compiled_chains.SameChains.test_densities_with_walls",),
+        origin="negative control of ADR-0747",
+        meaning="A density with walls is called again at every point behind them.",
+        kernels=True,
     ),
     Mutant(
         name="patterns_of_one_triangle",

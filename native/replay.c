@@ -34,6 +34,9 @@ static PyTypeObject *record_type, *paths_type;
 /* What a record returns if Python has to perform one of its operations, for example because a
  * power is too small. Its comparisons may come out as they were recorded. */
 #define UNSURE 2
+/* The status of a function inside of another one whose value is infinite, so that it has no
+ * derivatives */
+#define INFINITE_VALUE 3
 
 static int run_paths(Paths *paths, const double *point, double *found, int depth);
 
@@ -190,6 +193,8 @@ static int run_listed(const Record *record, const Operation *o, double *v, int d
         const int status = run_paths(inner, given, v + o->out, depth + 1);
         if (given != few)
             PyMem_Free(given);
+        if (status == INFINITE_VALUE)
+            return 0;
         if (status != 1)
             return status == 0 ? UNSURE : status;
         break;
@@ -328,10 +333,14 @@ static int ask_records(Paths *paths, PyObject *records, const double *point, dou
         memcpy(v, point, sizeof(double) * (size_t)record->inputs);
         memcpy(v + record->inputs, record->constant,
                sizeof(double) * (size_t)record->constants);
-        const int status = run_record(record, v, depth);
+        int status = run_record(record, v, depth);
+        /* Where a value is infinite there are no derivatives, and a function that uses this one
+         * goes another way there. */
+        if (status == 1 && depth > 0 && record->outputs < paths->outputs)
+            status = INFINITE_VALUE;
         if (status == 1)
-            for (Py_ssize_t j = 0; j < record->outputs; j++)
-                found[j] = v[record->found[j]];
+            for (Py_ssize_t j = 0; j < paths->outputs; j++)
+                found[j] = j < record->outputs ? v[record->found[j]] : Py_NAN;
         if (v != few)
             PyMem_Free(v);
         if (status == 1 && k > 0 && to_front(paths, records, k) < 0)
@@ -969,11 +978,14 @@ static PyObject *add_record(Paths *self, PyObject *given)
 {
     Record *record = (Record *)given;
     if (Py_TYPE(given) != record_type || record->inputs != self->inputs ||
-        record->outputs != self->outputs) {
-        PyErr_SetString(PyExc_ValueError, "a record with the same numbers of inputs and "
-                                          "results is needed");
+        record->outputs > self->outputs) {
+        PyErr_SetString(PyExc_ValueError, "a record with the same number of inputs and not "
+                                          "more results is needed");
         return NULL;
     }
+    /* Loops over many points know no results that are missing. */
+    if (record->outputs < self->outputs)
+        record->alone = 0;
     int done = 0;
     while (done == 0) {
         PyObject *known = records_of(self);

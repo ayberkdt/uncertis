@@ -845,7 +845,11 @@ def _python(
         elif name == "unit":
             space[f"u{n}"] = data.run
             names = ", ".join(f"v{place + j}" for j in range(data.width))
-            lines.append(f" {names}, = u{n}(({', '.join(parts)},))")
+            lines.append(f" found = u{n}(({', '.join(parts)},))")
+            # Another path of this function belongs to an infinite value without
+            # derivatives.
+            lines.append(f" if len(found) != {data.width}: return None")
+            lines.append(f" {names}, = found")
             text.update({place + j: f"v{place + j}" for j in range(data.width)})
             continue
         elif name == "polygamma":
@@ -1270,12 +1274,14 @@ class _Paths:
     __slots__ = (
         "_changes",
         "_closed",
+        "_count",
         "_crowded",
         "_derivatives",
         "_function",
         "_next_check",
         "_patience",
         "_shape",
+        "_shorter",
         "_uses",
         "called",
         "copied",
@@ -1317,6 +1323,10 @@ class _Paths:
         self._uses = 0
         self._crowded = 0
         self._closed = False
+        #: Number of values of the function, and whether some records have no
+        #: derivatives because a value is infinite
+        self._count = 1
+        self._shorter = False
         #: Held while the records or the counts change. The list itself is replaced and
         #: never changed, so that another thread can go through it meanwhile.
         self._changes = Lock()
@@ -1414,7 +1424,10 @@ class _Paths:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        return cast(Results, found if type(found) is tuple else (found,))
+        results = cast(Results, found if type(found) is tuple else (found,))
+        if self._shorter and not all(map(math.isfinite, results[: self._count])):
+            return results[: self._count]
+        return results
 
     @_equation("EQ-AD-REPLAY-001")
     def _translated(self, point: Results) -> Results | None:
@@ -1446,8 +1459,11 @@ class _Paths:
 
         """
         results = self._translated(point)
-        single = self.scalar and not self._derivatives
-        return results[0] if single and results is not None else results
+        if results is None:
+            return None
+        if self.scalar and not self._derivatives:
+            return results[0]
+        return (*results, *(math.nan,) * (self.width - len(results)))
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def _calls(self) -> None:
@@ -1530,6 +1546,7 @@ class _Paths:
         width = count * (size + 1) if self._derivatives else count
         if not self.width:
             self.scalar = scalar  # Another thread looks at the width first.
+            self._count = count
             self.width = width
         elif (self.width, self.scalar) != (width, scalar):
             raise RecordingError(
@@ -1573,8 +1590,7 @@ class _Paths:
         if not log.reason:
             if _bits(results) != _bits(tuple([log.numbers[k] for k in places])):
                 log.spoil(_OTHER_BITS)
-            elif len(places) == self.width:
-                # A log density of minus infinity has no derivatives and no record.
+            else:
                 self._keep(_Record(log, places, len(point), scalar))
         if log.reason:
             self._refused(log.reason)
@@ -1611,6 +1627,7 @@ class _Paths:
             if len(self.records) < MOST_PATHS and not any(
                 record.same_as(other) for other in self.records
             ):
+                self._shorter |= len(record.outputs) < self.width
                 self._add_compiled(record)
                 self.records = [record, *self.records]
 
@@ -1896,7 +1913,7 @@ class RecordedFunction:
         if kinds == {float}:
             results: Sequence[Any] = self._values.run(operands)
         elif FollowedNumber in kinds and kinds <= _FOLLOWED_OR_PLAIN:
-            results = self._step(self._values, operands)
+            results = cast(Results, self._step(self._values, operands))
         elif ReverseVariable in kinds and kinds <= _VARIABLE_OR_PLAIN:
             nodes = self._in_reverse(operands)
             return self._called(arguments) if nodes is None else nodes
@@ -1929,8 +1946,14 @@ class RecordedFunction:
         return found
 
     @_equation("EQ-AD-REPLAY-001")
-    def _step(self, paths: _Paths, operands: Sequence[Any]) -> list[FollowedNumber]:
+    def _step(
+        self, paths: _Paths, operands: Sequence[Any]
+    ) -> list[FollowedNumber] | None:
         """Return the results inside of another recording, as one step of it.
+
+        Returns:
+            ``None`` if derivatives are missing because a value is infinite. The other
+            record then gets the operations of the function itself.
 
         References:
             [EQ-AD-REPLAY-001].
@@ -1940,7 +1963,7 @@ class RecordedFunction:
         pairs = [cast(tuple[int, float], log.operand(v)) for v in operands]
         results = paths.run(tuple([number for _, number in pairs]))
         if len(results) != paths.width:
-            raise log.refuse("a recorded function without a record of its own")
+            return None
         return log.step(paths, tuple([place for place, _ in pairs]), results)
 
     @_equation("EQ-AD-REPLAY-001")
@@ -1963,7 +1986,10 @@ class RecordedFunction:
         paths = self._strict if strict_kinks_active() else self._derivatives
         found: Sequence[Any]
         if any(v.__class__ is FollowedNumber for v in plain):
-            found = self._step(paths, plain)
+            steps = self._step(paths, plain)
+            if steps is None:
+                return None
+            found = steps
         elif all(isinstance(v, float | int) for v in plain):
             found = paths.run(tuple(map(float, plain)))
         else:

@@ -21,10 +21,13 @@ typedef struct {
     Py_ssize_t size, outputs;
     double *found; /* room for the results of a record */
     double cost, work;
-    long long answered, asked; /* evaluations by the record, and by the function */
+    /* evaluations by the record, those of them without a slope, and by the function */
+    long long answered, outside, asked;
     double *lanes;             /* room for several points at the same time */
     Py_ssize_t wide;
 } Density;
+
+#define NO_SLOPE 2
 
 /* Ask for the records of the density; 0 with an exception */
 static int find_record(Density *density)
@@ -65,8 +68,8 @@ static void close_density(Density *density)
     PyMem_Free(density->lanes);
 }
 
-/* The results of the record: 1 if they are finite numbers, 0 if Python has to look at the
- * point, -1 with an exception. A value of minus infinity is fine where no slope is asked. */
+/* The results of the record: 1 if they are numbers, NO_SLOPE for a value of minus infinity where a
+ * slope is asked, 0 if Python has to look at the point, -1 with an exception. */
 static int recorded_at(Density *density, const double *x)
 {
     if (density->paths == NULL)
@@ -74,14 +77,18 @@ static int recorded_at(Density *density, const double *x)
     const int status = replay_at(density->paths, x, density->found);
     if (status != 1)
         return status;
-    int fine = density->outputs > 1 || density->found[0] < Py_HUGE_VAL;
-    for (Py_ssize_t k = 0; density->outputs > 1 && k < density->outputs; k++)
+    int fine = density->found[0] < Py_HUGE_VAL;
+    const int outside = density->outputs > 1 && density->found[0] == -Py_HUGE_VAL;
+    for (Py_ssize_t k = 1; !outside && k < density->outputs; k++)
         fine = fine && isfinite(density->found[k]);
     if (!fine)
         return 0;
     count_replay(density->paths);
     density->answered++;
-    return go_on(&density->work, density->cost) ? 1 : -1;
+    density->outside += outside;
+    if (!go_on(&density->work, density->cost))
+        return -1;
+    return outside ? NO_SLOPE : 1;
 }
 
 /* The floats that a function of Python has returned, also infinite and missing ones; 0 with an
@@ -195,8 +202,9 @@ static int slopes_at(Density *density, const double *x, double *value, double *s
     int status = recorded_at(density, x);
     if (status != 0) {
         *value = density->found[0];
-        memcpy(slope, density->found + 1, sizeof(*slope) * (size_t)size);
-        return status;
+        if (status == 1)
+            memcpy(slope, density->found + 1, sizeof(*slope) * (size_t)size);
+        return status == NO_SLOPE ? 0 : status;
     }
     PyObject *result = asked(density, x);
     if (result == NULL)
@@ -258,15 +266,15 @@ static int open_target(Target *target, PyObject *object, const char *evaluate)
 }
 
 /* From now on the counts are those of this loop: what the object has counted meanwhile, and
- * the evaluations by the record, each of which has a value and a gradient */
-static int count_calls(Target *target, long long answered)
+ * the evaluations by the record, each of which has a value, and a gradient if it is finite */
+static int count_calls(Target *target, const Density *density)
 {
     const long long calls = target->calls, slopes = target->slopes;
     if (!read_count(target->object, "density_calls", &target->calls) ||
         !read_count(target->object, "gradient_calls", &target->slopes))
         return 0;
-    target->calls += (target->counts ? answered : 0) - calls;
-    target->slopes += answered - slopes;
+    target->calls += (target->counts ? density->answered : 0) - calls;
+    target->slopes += density->answered - density->outside - slopes;
     return 1;
 }
 
@@ -604,7 +612,7 @@ static PyObject *run_langevin(PyObject *const *args, Py_ssize_t count, PyObject 
             if (is_kept(&plan, turn))
                 fine = fine && keep_state(&kept, x, n, value, &moved);
         }
-        if (fine && count_calls(&target, density.answered))
+        if (fine && count_calls(&target, &density))
             found = Py_BuildValue("(OOnnL)", kept.points, kept.values, warm, late,
                                   target.calls);
     }
@@ -1269,7 +1277,7 @@ static PyObject *run_iterations(Chain *chain, Target *target, PyObject *start, P
         if (fine && (turn + 1) % thin == 0)
             fine = keep_state(&kept, chain->current.x, n, chain->current.value, &moved);
     }
-    fine = fine && count_calls(target, chain->density.answered);
+    fine = fine && count_calls(target, &chain->density);
     if (fine) {
         PyObject *point = moved ? vector_to_tuple(chain->current.x, n) : Py_NewRef(kept.point);
         PyObject *slope = vector_to_tuple(chain->current.slope, n);

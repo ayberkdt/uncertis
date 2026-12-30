@@ -8,7 +8,7 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
 [ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
 [ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
-[ADR-0745](../docs/adr/ADR-0745-taylor-models-in-compiled-code.md)). The library works
+[ADR-0747](../docs/adr/ADR-0747-densities-with-walls.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build

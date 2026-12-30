@@ -2264,6 +2264,14 @@ ERRORS: tuple[PlantedError, ...] = (
         TAYLOR,
         "bounds with more than 16 variables lose memory",
     ),
+    PlantedError(
+        "gradients_that_nobody_formed",
+        "chains.c",
+        "density->outside += outside;",
+        "density->outside += 0 * outside;",
+        CHAINS,
+        "points without a density count as evaluations of the gradient",
+    ),
 )
 #: These change nothing as long as the interpreter has a global lock.
 ERRORS_WITHOUT_LOCK: tuple[PlantedError, ...] = (

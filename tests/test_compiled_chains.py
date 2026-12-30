@@ -84,6 +84,14 @@ def banana(point: Any) -> Any:
     return -0.5 * (x * x + 4.0 * bend * bend) + walls + 0.2 * admath.sin(x + y)
 
 
+def walled(point: Any) -> Any:
+    """Return the logarithm of a density that is zero outside of a region."""
+    x, y = point
+    if x <= -0.4 or x + y > 1.5:
+        return -math.inf
+    return admath.log(x + 0.4) - 1.5 * x - 0.5 * y * y
+
+
 def everything(result: Any) -> Any:
     """Return all numbers of a result, with the counts of evaluations."""
     chains = getattr(result, "mcmc", result)
@@ -169,6 +177,28 @@ class SameChains(unittest.TestCase):
                 self.assertEqual(
                     everything(SAMPLERS[name](banana, "auto-recorded")), plain
                 )
+
+    def test_densities_with_walls(self) -> None:
+        """Points without a density have a record as well, but no gradient."""
+        for name in ("langevin", "hmc", "nuts", "nuts with slices"):
+            for wrapped in (False, True):
+                found, calls = [], []
+                for mode in MODES:
+                    function = Counting(walled)
+                    asked = recorded(function, 2) if wrapped else function
+                    with use_kernels(mode):
+                        result = SAMPLERS[name](asked, "auto-recorded")
+                    found.append(everything(result))
+                    calls.append(function.calls)
+                with self.subTest(sampler=name, recorded=wrapped):
+                    self.assertEqual(found, found[:1] * len(MODES))
+                    plain = SAMPLERS[name](walled, "auto-reverse")
+                    self.assertEqual(found[0], everything(plain))
+                    # Three paths, and comparisons that become rarer and rarer
+                    chains = getattr(result, "mcmc", result).chains
+                    asked_for = sum(chain.evaluations for chain in chains)
+                    self.assertLess(max(calls), 60)
+                    self.assertGreater(asked_for, 40)
 
     def test_the_function_is_called_as_often_as_reported(self) -> None:
         """A loop in compiled code never asks for the same step twice."""

@@ -745,6 +745,84 @@ class InsideOfOthers(Quiet):
             self.assertEqual(value, (3.0, (-1.0, 1.0)))
 
 
+def walled(x: Any) -> Any:
+    """Return the logarithm of a density that is zero outside of a region."""
+    if x[0] <= 0.0 or x[0] + x[1] > 2.0:
+        return -math.inf
+    return admath.log(x[0]) - x[1] * x[1]
+
+
+class InfiniteValues(Quiet):
+    """Where a value is infinite there is a record, but no derivative (ADR-0747)."""
+
+    def test_values_and_gradients(self) -> None:
+        """Every path is recorded once, also those without a gradient."""
+        for mode in MODES:
+            calls = Counter[str]()
+
+            def counted(x: Any, calls: Counter[str] = calls) -> Any:
+                calls["all"] += 1
+                return walled(x)
+
+            stream = random.Random(3)
+            with use_kernels(mode), self.subTest(mode=mode):
+                function = recorded(counted, 2)
+                kinds = set()
+                for _ in range(500):
+                    x = (stream.gauss(0.5, 1.0), stream.gauss(0.0, 1.0))
+                    value, slopes = function.value_and_gradient(x)
+                    self.assertEqual(value, walled(x))
+                    kinds.add(slopes is None)
+                    if slopes is None:
+                        self.assertEqual(value, -math.inf)
+                    else:
+                        found = reverse_value_and_gradient(walled, x)
+                        self.assertEqual((value, slopes), found)
+                self.assertEqual(kinds, {True, False})
+                self.assertEqual(function.report(derivatives=True).paths, 3)
+                self.assertLess(calls["all"], 30)
+
+    def test_a_function_of_an_infinite_value(self) -> None:
+        """A function that uses such a value has derivatives of its own."""
+
+        def outside(value: Callable[[Any], Any]) -> Callable[[Any], Any]:
+            def function(x: Any) -> Any:
+                density = value((x[0], x[1]))
+                return admath.exp(density) * x[0] + 3.0 * x[1]
+
+            return function
+
+        for mode in MODES:
+            inner = recorded(walled, 2)
+            function = recorded(outside(inner), 2)
+            stream = random.Random(4)
+            with use_kernels(mode), self.subTest(mode=mode):
+                for _ in range(300):
+                    x = (stream.gauss(0.5, 1.0), stream.gauss(0.0, 1.0))
+                    # The inner function is one step of the reverse mode here as well.
+                    expected = reverse_value_and_gradient(outside(inner), x)
+                    self.assertEqual(function.value_and_gradient(x), expected)
+                    plain = reverse_value_and_gradient(outside(walled), x)
+                    self.assertAlmostEqual(expected[0], plain[0], delta=1e-13)
+                    for one, two in zip(expected[1], plain[1], strict=True):
+                        self.assertAlmostEqual(one, two, delta=1e-13)
+
+    def test_one_infinite_result_of_several(self) -> None:
+        """A row of derivatives is missing only where a value is infinite."""
+
+        def both(x: Any) -> tuple[Any, Any]:
+            return x[0] * x[1], (x[0] if x[1] > 0.0 else math.inf)
+
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(mode=mode):
+                paths = recorded(both, 2)._derivatives
+                for sign in (1.0, -1.0) * 20:
+                    found = paths.run((3.0, 2.0 * sign))
+                    expected = (6.0, 3.0, 2.0, 3.0, 1.0, 0.0)
+                    self.assertEqual(found, expected if sign > 0 else (-6.0, math.inf))
+                self.assertEqual(len(paths.records), 2)
+
+
 def rates(t: Any, y: Any) -> tuple[Any, ...]:
     """Return a fall with a parachute that opens at a height, and with wind."""
     speed = admath.hypot(y[2], y[3])
