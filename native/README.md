@@ -139,6 +139,7 @@ python tools/kernel_checks.py memory      # addresses and undefined behaviour (G
 python tools/kernel_checks.py unwritten   # memory that is read before it is written (Valgrind)
 python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors, -ffast-math
 python tools/kernel_checks.py planted     # do the tests find errors in the C files?
+python tools/kernel_checks.py functions   # a system where exp and the like have other last digits
 python tools/kernel_checks.py races       # memory that two threads use at the same time
 ```
 
@@ -174,3 +175,8 @@ They build in a temporary folder and write nothing into the repository.
 8. Plant an error into the new code: an entry in `ERRORS` of `tools/kernel_checks.py`. The
    program changes one text in one C file and runs the tests with the module that comes out.
    One of them has to fail.
+9. If the kernel uses a function of the C library, it calls the pointer to it that `powers.c`
+   holds, and its entry in `_WITH_FUNCTIONS` of `src/uncertis/core/kernels.py` names the function.
+   Where Python has another one, the kernel is left out then. `python tools/kernel_checks.py
+   functions` finds an entry that is missing. A function that runs several kernels at once asks
+   `kernel_answers` for each of them.

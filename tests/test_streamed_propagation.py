@@ -16,9 +16,10 @@ from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from fractions import Fraction
 from typing import Any
+from unittest import mock
 
-from uncertis.core import RandomStream, derive_seed
-from uncertis.core.kernels import compiled_module, use_kernels
+from uncertis.core import RandomStream, derive_seed, kernels
+from uncertis.core.kernels import compiled_module, kernel_report, use_kernels
 from uncertis.numerics import RecordingError
 from uncertis.stats.descriptive import AccumulatorStateError, BinnedCounts
 from uncertis.stats.distributions import (
@@ -187,6 +188,20 @@ class SameStudy(Quiet):
                         self.assertEqual(study.evaluations, 2500)
                         self.assertEqual(found.points, ((0, 2500),))
 
+    def test_other_random_numbers_or_quantiles(self) -> None:
+        """Where the module has others than Python, no study runs in it."""
+        if not WITH_KERNELS or kernel_report().excluded:
+            self.skipTest("needs all kernels")
+        study = model(branched).recorded()
+        propagate_streaming(study, 100, seed=1)  # There is a record now.
+        asked = study.inputs, random.Random(1), study.fixed, 50, ((), ()), 10
+        with use_kernels("on"):
+            self.assertIsNotNone(study.model.survey(*asked))
+            for name in ("record", "uniform_rows", "physical_points"):
+                left = mock.patch.object(kernels._layer, "excluded", {name})
+                with self.subTest(left_out=name), left:
+                    self.assertIsNone(study.model.survey(*asked))
+
     def test_other_inputs(self) -> None:
         """Correlations, copulas, counts, and laws of the user."""
         links = ((1.0, 0.5, 0.2), (0.5, 1.0, 0.0), (0.2, 0.0, 1.0))
@@ -288,8 +303,8 @@ class SameStudy(Quiet):
 
     def test_memory(self) -> None:
         """It does not grow with the number of points."""
-        if not WITH_KERNELS:
-            self.skipTest("this takes long without the compiled kernels")
+        if not WITH_KERNELS or kernel_report().excluded:
+            self.skipTest("this takes minutes where kernels step aside")
         study = model(smooth).recorded()
         peaks = []
         with use_kernels("on"):

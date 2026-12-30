@@ -261,7 +261,8 @@ class BeforeTheFirstDraw(unittest.TestCase):
             self.assertEqual(layer.compared, {"draws"})
         finally:
             layer.compared, layer.excluded = before
-        self.assertNotIn("law_draws", layer.excluded)
+        if not layer.different:  # The functions behind the draws are those of Python.
+            self.assertNotIn("law_draws", layer.excluded)
 
     def test_the_kernels_answer(self) -> None:
         """They do not leave ordinary laws to Python."""

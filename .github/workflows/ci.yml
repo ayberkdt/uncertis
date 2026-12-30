@@ -133,6 +133,9 @@ jobs:
       - name: Do the tests find errors in the C files?
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python-version == '3.13' }}
         run: python tools/kernel_checks.py planted
+      - name: A system where exp and the like have other last digits
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python-version == '3.13' }}
+        run: python tools/kernel_checks.py functions
       - name: Do they find errors that only show without the global lock?
         if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.python-version == '3.14t' }}
         run: python tools/kernel_checks.py planted --without-lock

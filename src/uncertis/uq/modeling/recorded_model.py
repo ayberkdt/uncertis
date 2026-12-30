@@ -24,7 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from operator import eq
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -42,6 +42,9 @@ from uncertis.uq.modeling._runs import Replayed
 from uncertis.uq.modeling.inputs import JointInput
 
 __all__ = ["RecordedModel"]
+
+#: The kernels that a study without Python between its points consists of.
+_SURVEY: Final = ("record", "uniform_rows", "physical_points")
 
 
 class _OtherOutput(Exception):  # noqa: N818
@@ -363,7 +366,8 @@ class RecordedModel(Replayed):
         Returns:
             The number of points and what is kept of each output, or ``None`` if the
             compiled module cannot do it: there is no record yet, the record calls a
-            function of Python, or a law is not known there.
+            function of Python, a law is not known there, or its random numbers or
+            quantiles are others than those of Python.
 
         Raises:
             RecordingError: If the model depends on something else than its parameters.
@@ -374,7 +378,7 @@ class RecordedModel(Replayed):
         """
         paths = self._record._values
         quick = paths.quick
-        if quick is None or inputs._rosenblatt or not kernel_answers("record"):
+        if quick is None or inputs._rosenblatt or not all(map(kernel_answers, _SURVEY)):
             return None
         shared = tuple([fixed[name] for name in self.shared])
         size = min(size, max(quick.check_at - quick.uses, 1))

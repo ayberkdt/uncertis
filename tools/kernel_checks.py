@@ -8,6 +8,7 @@ two. This program checks the C code itself, and the tests::
     python tools/kernel_checks.py unwritten  # memory that is read before it is written
     python tools/kernel_checks.py races      # memory that two threads use at once
     python tools/kernel_checks.py compilers  # GCC and Clang, all levels of optimization
+    python tools/kernel_checks.py functions  # a system with other last digits of exp
     python tools/kernel_checks.py sums       # native/tests/verify.c
     python tools/kernel_checks.py powers     # native/tests/powers.c
 
@@ -18,6 +19,12 @@ to fail, the process has to break off, or the module has to be refused, as a who
 part, by the test that the library makes when it loads it. ``--only TEXT`` chooses
 names, ``--list`` prints
 them. The last ones need a Python without the global lock (3.13t or later).
+
+``functions``: the kernels call ``exp``, ``log`` and the like from the C library. Where
+its last digits are others than those of Python, these kernels are left out. A table in
+the library says which ones they are. Here one function after the other returns the next
+number, and every kernel whose results change has to be in the table. Then all of them
+do it at once, and the tests have to pass.
 
 The exit status is 0 if everything is as it should be. Nothing is written into the
 repository.
@@ -109,6 +116,33 @@ print(calls, "calls,", answers, "answers of a kernel")
 """
 
 
+#: Looks for kernels whose results change with one function of the C library while none
+#: is left out, and compares them with those that the library would leave out.
+DEPENDENT = """
+from uncertis.core import kernels
+kernels._layer.excluded, kernels._Layer.compare = frozenset(), lambda self, name: None
+import test_kernels as cases
+cases.load_users()
+changed, name = set(), sys.argv[2]
+for wrapper in cases.MODULE.wrappers:
+    make = cases.ARGUMENTS.get(wrapper.kernel)
+    for seed in range(int(sys.argv[3]) if make else 0):
+        results = []
+        for mode in ("off", "on"):
+            with kernels.use_kernels(mode):
+                results.append(cases.outcome(lambda: wrapper(*cases.made(make, seed))))
+        if results[0] != results[1]:
+            changed.add(wrapper.kernel)
+            break
+listed = {kernel for kernel, used in kernels._WITH_FUNCTIONS.items() if name in used}
+if name == "pow":
+    listed = kernels._WITH_POWERS | kernels._WITH_SQUARES
+if changed - listed:
+    sys.exit("missing in the table: " + ", ".join(sorted(changed - listed)))
+print(len(changed), "kernels use it, and all of them would be left out")
+"""
+
+
 @dataclass(frozen=True)
 class PlantedError:
     """One changed text in one C file.
@@ -167,6 +201,15 @@ ALL_TESTS = (
     *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
     *(*POINTS, "test_recorded_models", "test_substitution", *STUDIES),
     "test_binned_counts",
+)
+#: Functions that only the programs and records of the user call
+OTHER_FUNCTIONS = ("asin", "acos", "atan", "cosh", "tanh", "log2", "log10")
+#: Whatever calls functions of the C library
+WITH_FUNCTIONS = (
+    *("test_kernels", "test_kernel_laws", "test_kernel_programs", "test_kernel_flow"),
+    *("test_kernel_loops", "test_recorded_functions", "test_recorded_points"),
+    *("test_recorded_models", "test_random_rows", "test_streamed_propagation"),
+    *("test_model_runs", "test_computing_core_cases"),
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
@@ -1556,6 +1599,33 @@ class Workshop:
             path.write_text(text, encoding="utf-8")
             self._objects = before
 
+    def with_other_functions(self, names: Sequence[str]) -> Path:
+        """Return a module in which functions of the C library return other numbers."""
+        lines = ['#include "native/kernels.h"']
+        for name in names:
+            two = name in ("pow", "atan2")
+            taken, given = ("double a, double b", "a, b") if two else ("double a", "a")
+            lines.append(
+                f"static inline double other_{name}({taken}) {{ "
+                f"const double y = {name}({given}); "
+                "return y - y == 0.0 && y != 0.0 ? nextafter(y, HUGE_VAL) : y; }"
+            )
+        lines += [f"#define {name} other_{name}" for name in names]
+        label = f"other_{'_'.join(names)}"[:40]
+        header = self.folder / f"{label}.h"
+        header.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        used = re.compile(rf"\b({'|'.join(names)})\b")
+        before, flags = dict(self._objects), self._flags
+        try:
+            self._flags = [*flags, "-include", str(header)]
+            for path in sorted(self.sources.glob("*.c")):
+                if used.search(path.read_text(encoding="utf-8")):
+                    target = self.folder / f"{label}_{path.stem}.o"
+                    self._objects[path.name] = self._compile(path.name, target)
+            return self.module(label)
+        finally:
+            self._objects, self._flags = before, flags
+
 
 def run_tests(
     module: Path,
@@ -1789,6 +1859,26 @@ def search(name: str, sources: tuple[str, ...], *options: float) -> int:
         return subprocess.run([program, *map(str, options)]).returncode
 
 
+def functions(samples: int, timeout: float) -> int:
+    """Return 1 if kernels would return other bits than Python on another system."""
+    text = (NATIVE / "powers.c").read_text(encoding="utf-8")
+    names = re.findall(r"\(\*volatile const library_(\w+)\)", text)
+    failed = 0
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        workshop = Workshop(Path(folder))
+        runs = [((name,), (name, str(samples)), DEPENDENT) for name in names]
+        everything = (*names, *OTHER_FUNCTIONS)
+        runs += [(everything, (test,), TESTS) for test in WITH_FUNCTIONS]
+        for changed, given, driver in runs:
+            module = workshop.with_other_functions(changed)
+            status, line = run_tests(module, given, timeout, driver)
+            failed += status != 0
+            line = line if status or driver == DEPENDENT else ""
+            verdict = "REPORT  " if status else "clean   "
+            print(f"{verdict} {given[0]:26s} {line}".rstrip(), flush=True)
+    return int(failed > 0)
+
+
 def main(arguments: list[str] | None = None) -> int:
     """Run one of the checks and return its exit status."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
@@ -1807,6 +1897,8 @@ def main(arguments: list[str] | None = None) -> int:
     of_unwritten.add_argument("--samples", type=int, default=25, help="per kernel")
     checks.add_parser("races", help="what two threads do at the same time")
     checks.add_parser("compilers", help="GCC and Clang at all levels")
+    of_functions = checks.add_parser("functions", help="another C library")
+    of_functions.add_argument("--samples", type=int, default=40, help="per kernel")
     of_sums = checks.add_parser("sums", help="search for a wrong rounding")
     of_sums.add_argument("--millions", type=float, default=1.0, help="random sums")
     of_sums.add_argument("--digits", type=int, default=5, help="largest small format")
@@ -1825,6 +1917,8 @@ def main(arguments: list[str] | None = None) -> int:
         return races(options.timeout)
     if options.check == "compilers":
         return compilers(options.timeout)
+    if options.check == "functions":
+        return functions(options.samples, options.timeout)
     if options.check == "powers":
         return search("powers", (), options.millions)
     return search("verify", ("exact.c",), options.millions, options.digits)

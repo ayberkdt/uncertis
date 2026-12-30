@@ -27,12 +27,23 @@ from test_recorded_functions import (
     random_function,
 )
 
+from uncertis.core import kernels
 from uncertis.core._followed import on_floats
 from uncertis.core.kernels import compiled_module, use_kernels
 from uncertis.numerics import RecordingError, admath, recorded
 from uncertis.numerics.optimize import central_jacobian
 from uncertis.stats.distributions import Normal, Uniform
 from uncertis.uq.modeling import JointInput, RandomInput
+
+needs_kernels = unittest.skipIf(
+    compiled_module("record") is None, "the compiled kernels are not built"
+)
+#: Whether records with functions have differences: there is a module, and its functions
+#: are those of Python. One that MinGW has built for Windows has others.
+WITH_FUNCTIONS = compiled_module("record") is not None and not kernels._layer.different
+needs_functions = unittest.skipUnless(
+    WITH_FUNCTIONS, "there is no module with the functions of Python"
+)
 
 
 def neighbours(stream: random.Random, n: int, size: int) -> list[tuple[float, ...]]:
@@ -137,7 +148,8 @@ class Many(Quiet):
                                 for u, v in zip(above, below, strict=True)
                             ]
                             self.assertEqual(bits([r[i] for r in rows]), bits(expected))
-            self.assertGreater(answered, 150 if mode != "off" else -1, mode)
+            least = 150 if WITH_FUNCTIONS and mode != "off" else -1
+            self.assertGreater(answered, least, mode)
 
     def test_differences_for_many_inputs(self) -> None:
         """They are formed in blocks, and most functions depend on two inputs."""
@@ -157,8 +169,10 @@ class Many(Quiet):
                     record.outcomes([x] * 400)
                     self.assertEqual(central_jacobian(record, x), plain)
                     found = differences(record, x, (1e-6,) * n)
-                    self.assertEqual(found is None, mode == "off")
+                    answers = WITH_FUNCTIONS and mode != "off"
+                    self.assertEqual(found is not None, answers)
 
+    @needs_functions
     def test_a_centre_without_a_value(self) -> None:
         """The sides are enough, and they share a function with the centre."""
 
@@ -173,6 +187,7 @@ class Many(Quiet):
             found = differences(record, (1.0, 1.0), (0.125, 0.125))
         self.assertEqual(found, (slope, other))
 
+    @needs_functions
     def test_where_there_are_no_differences(self) -> None:
         """Without kernels, before a comparison, at a kink, and for wrong arguments."""
 
@@ -309,6 +324,7 @@ class Many(Quiet):
             for found in pool.map(record.many, [where] * 8):
                 self.assertEqual(found, expected)
 
+    @needs_kernels
     def test_differences_in_threads(self) -> None:
         """A long record gives the lock back for every block of inputs."""
 

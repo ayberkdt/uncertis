@@ -97,6 +97,15 @@ brings the lock back. The tests find all of them.
 (`-fveclib=libmvec -fno-math-errno`). In a loop over a million numbers `exp` then has other last digits at 435,248 of
 them. Called through the pointer it has none. In the loops of the kernels Clang did not do this in the first place.
 
+**Another C library on the same machine.** A kernel that calls `exp` has to be left out where `exp` has other last digits,
+and a table says which kernels call what. `python tools/kernel_checks.py functions` checks the table since 2026-12-30.
+For each of the twelve functions it builds a module in which this one returns the next number, runs all kernels, and looks up
+those whose results change. Three entries were missing, of `log`, `log1p` and `expm1` in the incomplete beta and gamma functions.
+In a last module all functions return other numbers. This is the case of MinGW on Windows, and the tests of the kernels have
+to pass with it. They found that studies in constant memory
+([ADR-0722](ADR-0722-studies-in-constant-memory.md)) had asked only whether the record of the model can be used, and not
+whether the laws and random numbers are those of Python. Both is corrected.
+
 **Tests that knew only one C library.** 26 test files of the callers ran in Wine as well, with every result compared.
 Two tests failed because of the C library, not of a kernel. One expected two sums of logarithms in different orders to be
 equal in the last digit. The other one expected an optimizer to confirm its result where the last digits

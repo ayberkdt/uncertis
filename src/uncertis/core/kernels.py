@@ -153,9 +153,9 @@ _WITH_FUNCTIONS: Final = {
     "normal_tail": {"erfc", "exp"},
     "paired_rows": {"cos", "log", "sin"},
     "physical_points": _OF_TAILS | {"tan"},
-    "regularized_beta": {"exp"},
+    "regularized_beta": {"exp", "expm1", "log", "log1p"},
     "regularized_gamma_p": {"erfc", "exp"},
-    "regularized_gamma_q": {"erfc", "exp", "expm1", "log"},
+    "regularized_gamma_q": {"erfc", "exp", "expm1", "log", "log1p"},
     "unbiased_sums": {"exp"},
 }
 
