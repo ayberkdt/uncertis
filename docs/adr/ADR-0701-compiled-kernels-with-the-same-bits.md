@@ -48,6 +48,9 @@ judgement of any result.
    matrices (ADR-0707), the exact sums of ADR-0704 and solves with many right-hand sides
    (ADR-0710) followed. Kernels with much work release the lock of the interpreter. Those that
    can take long look for signals several times per second, so Ctrl-C works as it does in Python.
+   If it is pressed while a kernel is inside of a function of Python, the interrupt goes on to the
+   caller. Until 2026-12-30 recorded programs, enclosures and Taylor series took it back like
+   an error of that function and started the work again in Python.
 6. **The machine is tested when the module is loaded**: rounding to nearest, no fused
    operations, no loss of small numbers, `fsum`, `hypot`, `sum`, complex numbers, and 18
    functions of `math` at 39 points each. What differs is not used, and `kernel_report()` names

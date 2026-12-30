@@ -283,7 +283,7 @@ static void raise_refusal(Wrapper *self, int checked, PyObject *const *args, siz
         comparing = 0;
         if (found == NULL && (!PyErr_ExceptionMatches(PyExc_Exception) ||
                               PyErr_ExceptionMatches(PyExc_MemoryError)))
-            return; /* an interrupt or a lack of memory */
+            return; /* see taken_back() */
         PyErr_Fetch(&type, &value, &trace);
         PyErr_NormalizeException(&type, &value, &trace);
         const int same = value != NULL && same_errors(value, self->error);
@@ -637,6 +637,16 @@ int look(double *work)
     const int stopped = PyErr_CheckSignals() < 0;
     PyGILState_Release(state);
     return !stopped;
+}
+
+int taken_back(void)
+{
+    if (PyErr_Occurred() == NULL)
+        return 1;
+    if (!PyErr_ExceptionMatches(PyExc_Exception) || PyErr_ExceptionMatches(PyExc_MemoryError))
+        return 0;
+    PyErr_Clear();
+    return 1;
 }
 
 static PyObject *look_after(PyObject *module, PyObject *number)

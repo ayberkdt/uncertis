@@ -58,7 +58,8 @@ static int is_finite(double value)
     return value - value == 0.0;
 }
 
-/* Call a Python function of one float. 0 if it fails or returns something else. */
+/* Call a Python function of one float. 0 if it fails or returns something else, also with an
+ * exception that has to go on. */
 static int call_python(PyObject *function, double argument, double *value)
 {
     PyObject *given = PyFloat_FromDouble(argument);
@@ -67,7 +68,7 @@ static int call_python(PyObject *function, double argument, double *value)
     if (fine)
         *value = PyFloat_AS_DOUBLE(found);
     else
-        PyErr_Clear();
+        taken_back();
     Py_XDECREF(given);
     Py_XDECREF(found);
     return fine;
@@ -228,7 +229,7 @@ static PyObject *results_at(Program *self, PyObject *given)
     PyObject *result = NULL;
     if (fine)
         result = PyTuple_New(self->outputs);
-    else
+    else if (PyErr_Occurred() == NULL)
         result = Py_NewRef(Py_None);
     for (Py_ssize_t k = 0; fine && result != NULL && k < self->outputs; k++) {
         const int place = self->output[k];
@@ -405,7 +406,11 @@ static PyObject *expanded(Series *self, PyObject *const *args)
     if (fine)
         grow_alone(self, s, order, &lost);
     fine = fine && !lost;
-    PyObject *result = fine ? PyList_New(self->states) : Py_NewRef(Py_None);
+    PyObject *result = NULL;
+    if (fine)
+        result = PyList_New(self->states);
+    else if (PyErr_Occurred() == NULL)
+        result = Py_NewRef(Py_None);
     for (Py_ssize_t j = 0; fine && result != NULL && j < self->states; j++) {
         PyObject *line = PyList_New(wide);
         if (line != NULL)

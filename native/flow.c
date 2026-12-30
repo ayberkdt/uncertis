@@ -389,6 +389,7 @@ static void run_lanes(const Problem *p, double *values, Py_ssize_t count, char *
 {
     const double each = work_of(p) * (double)lanes;
     const Py_ssize_t n = p->states;
+    const int calls = PyTuple_GET_SIZE(p->series->called) > 0;
     for (;;) {
         int busy = 0;
         for (Py_ssize_t l = 0; l < lanes; l++) {
@@ -402,6 +403,8 @@ static void run_lanes(const Problem *p, double *values, Py_ssize_t count, char *
                 if (prepare_lane(p, lane + l, c + l, lanes))
                     break;
                 lane[l].index = -1; /* Python has to integrate this one. */
+                if (calls && PyErr_Occurred())
+                    return;
             }
             busy += lane[l].index >= 0;
         }
@@ -491,9 +494,11 @@ static PyObject *solutions(PyObject *given, PyObject *args)
             run_lanes(&p, values, count, done, lane, lanes, c, &work, limit, &next);
             Py_END_ALLOW_THREADS;
         }
-        if (work < limit)
+        if (PyErr_Occurred())
+            status = -1;
+        else if (work < limit)
             break;
-        if (PyErr_Occurred() || !look(&work))
+        else if (!look(&work))
             status = -1;
     }
     if (status == 0)

@@ -405,7 +405,8 @@ static PyObject *new_pair(Pair value)
     return made;
 }
 
-/* Apply a Python function of one or two intervals; 0 if it fails. */
+/* Apply a Python function of one or two intervals. 0 if it fails, also with an exception that
+ * has to go on. */
 static int call_rule(PyObject *rule, Pair x, const Pair *y, Pair *value)
 {
     PyObject *given[2] = {new_interval(x), y != NULL ? new_interval(*y) : NULL};
@@ -413,7 +414,7 @@ static int call_rule(PyObject *rule, Pair x, const Pair *y, Pair *value)
     if (given[0] != NULL && (y == NULL || given[1] != NULL))
         found = PyObject_Vectorcall(rule, given, y != NULL ? 2 : 1, NULL);
     const int fine = found != NULL && read_interval(found, value);
-    PyErr_Clear();
+    taken_back();
     Py_XDECREF(given[0]);
     Py_XDECREF(given[1]);
     Py_XDECREF(found);
@@ -453,7 +454,11 @@ static PyObject *results_in(Boxes *self, PyObject *box)
                              step->second != step->out ? &y : NULL, out);
         }
     }
-    PyObject *result = fine ? PyList_New(self->outputs) : Py_NewRef(Py_None);
+    PyObject *result = NULL;
+    if (fine)
+        result = PyList_New(self->outputs);
+    else if (PyErr_Occurred() == NULL)
+        result = Py_NewRef(Py_None);
     for (Py_ssize_t k = 0; fine && result != NULL && k < self->outputs; k++) {
         PyObject *value = new_pair(v[self->output[k]]);
         if (value == NULL)

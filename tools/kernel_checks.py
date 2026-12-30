@@ -182,6 +182,7 @@ LOOPS = ("test_kernel_loops",)
 LAWS = ("test_kernel_laws",)
 RUNS = ("test_model_runs",)
 RESAMPLES = ("test_resampled_rows",)
+CALLED = ("test_kernel_interrupts.FunctionsOfPython",)
 PAIRS = ("test_permutation_statistics",)
 #: A module that forms other random numbers than Python is not asked for them.
 USED = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
@@ -806,6 +807,24 @@ ERRORS: tuple[PlantedError, ...] = (
         "function = now == OFF ? self->function : NULL;",
         ("test_kernels.Wrapper",),
         "the comparison with the Python function never happens",
+    ),
+    PlantedError(
+        "interrupts_that_are_taken_back",
+        "kernels.c",
+        "    if (!PyErr_ExceptionMatches(PyExc_Exception) || "
+        "PyErr_ExceptionMatches(PyExc_MemoryError))\n        return 0;\n"
+        "    PyErr_Clear();\n",
+        "    PyErr_Clear();\n",
+        CALLED,
+        "the user presses Ctrl-C, and the work starts again in Python",
+    ),
+    PlantedError(
+        "solutions_that_go_on_after_an_interrupt",
+        "flow.c",
+        "                if (calls && PyErr_Occurred())\n                    return;\n",
+        "",
+        CALLED,
+        "a function is called again although the user wants to stop",
     ),
     PlantedError(
         "masked_arrays_that_are_read",

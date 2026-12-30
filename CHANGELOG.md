@@ -43,6 +43,11 @@ the mathematics re-derived.
 - With the kernels, a recorded function that is used inside of another one is compared with its Python function as often as the outer one. Until
   now this happened less and less often: 6 times in 4,096 uses instead of 14. A change of what it depends on was noticed too late.
 
+### Fixed (Ctrl-C, ADR-0701)
+
+- Ctrl-C is no longer lost if it is pressed while compiled code is inside of a function of Python, such as a special function in a
+  recorded program or the rule of an enclosure. The same holds for a lack of memory there.
+
 ### Changed (computing core, fifth part, ADR-0718 to ADR-0729)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as

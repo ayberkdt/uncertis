@@ -217,6 +217,11 @@ static inline int go_on(double *work, double more)
     return *work < between_looks || look(work);
 }
 
+/* After a function of Python that has failed. The caller leaves the work to Python, which meets
+ * the same exception there, so it is taken back. 0 if it has to go on: the user wants to stop,
+ * or there is no memory. Also 1 if there is no exception. */
+int taken_back(void);
+
 /* 2^500: products of smaller numbers and sums of a million of them stay finite. */
 #define LARGEST 0x1p500
 

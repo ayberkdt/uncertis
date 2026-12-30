@@ -14,6 +14,7 @@ import threading
 import time
 import unittest
 from collections.abc import Callable
+from contextlib import suppress
 from functools import partial
 from operator import call
 from types import FrameType
@@ -173,6 +174,123 @@ class Interrupts(unittest.TestCase):
         finally:
             signal.setitimer(signal.ITIMER_PROF, 0.0)
             signal.signal(signal.SIGPROF, previous)
+
+
+def steps(name: str, *numbers: int) -> tuple[Any, ...]:
+    """Return an operation of a program with two places."""
+    return (MODULE.OPERATIONS[name], *numbers, 0, 0, 0, 0.0)
+
+
+def users_of(function: Callable[..., Any]) -> dict[str, Callable[[], Any]]:
+    """Return calls of everything compiled that calls a function of Python."""
+    program = MODULE.Program(
+        numbers=[0.0, 0.0],
+        steps=[steps("called", 1, 0, 0)],
+        inputs=[0],
+        outputs=[1],
+        constants=(None,),
+        called=(function,),
+        reference=lambda x: (function(x[0]),),
+    )
+    boxes = MODULE.Boxes(
+        constants=((0.0, 0.0),) * 2,
+        steps=((MODULE.BOX_OPERATIONS["called"], 1, 0, 1, 0),),
+        inputs=(0,),
+        outputs=(1,),
+        called=(function,),
+        reference=lambda box: [function(box[0])],
+    )
+    series = MODULE.Series(
+        numbers=[0.0, 0.0],
+        starts=[steps("called", 1, 0, 0)],
+        steps=[],
+        inputs=[-1, 0],
+        states=[0],
+        slopes=[1],
+        clock=-1,
+        moving=[],
+        called=(function,),
+        reference=lambda values, order: [[values[1], function(values[1])]],
+    )
+    whole = (0.0, 1.0, 1, 0, 8, 1e-9, 100)
+    return {
+        "program": lambda: program((0.5,)),
+        "boxes": lambda: boxes([(0.5, 0.75)]),
+        "series": lambda: series.expand((0.0, 0.5), 1),
+        "flow": lambda: series.flow((0.5,), ((),), *whole, False),
+        "flows": lambda: series.flows(((0.5,),) * 9, ((),), *whole),
+    }
+
+
+@needs_kernels
+class FunctionsOfPython(unittest.TestCase):
+    """What a function raises that compiled code calls."""
+
+    def setUp(self) -> None:
+        """Use the kernels."""
+        self.enterContext(use_kernels("on"))
+
+    def test_a_float_goes_into_the_result(self) -> None:
+        """So the tests below ask programs that call the function."""
+        calls: list[Any] = []
+
+        def twice(x: Any) -> Any:
+            calls.append(x)
+            return 2.0 * x if isinstance(x, float) else x
+
+        for name, call_it in users_of(twice).items():
+            with self.subTest(user=name):
+                calls.clear()
+                self.assertNotIn(call_it(), (None, (None,) * 9))
+                self.assertGreater(len(calls), 0)
+
+    def test_an_error_leaves_the_work_to_python(self) -> None:
+        """The Python path meets the same error, or it does without the function."""
+
+        def refuses(x: Any) -> Any:
+            raise ValueError("not here")
+
+        for name, call_it in users_of(refuses).items():
+            with self.subTest(user=name):
+                self.assertIn(call_it(), (None, (None,) * 9))
+
+    def test_the_user_can_stop(self) -> None:
+        """An interrupt and a lack of memory are not an error of the numbers."""
+        for error in (KeyboardInterrupt, StopError, MemoryError):
+
+            def stops(x: Any, error: Any = error) -> Any:
+                raise error
+
+            for name, call_it in users_of(stops).items():
+                with self.subTest(user=name, error=error), self.assertRaises(error):
+                    call_it()
+
+    def test_no_more_work_after_an_interrupt(self) -> None:
+        """Of nine solutions the first one ends the loop."""
+        calls: list[float] = []
+
+        def stops(x: float) -> float:
+            calls.append(x)
+            raise StopError
+
+        with self.assertRaises(StopError):
+            users_of(stops)["flows"]()
+        self.assertEqual(len(calls), 1)
+
+    def test_nothing_is_left_behind(self) -> None:
+        """The number of blocks in use does not grow with the number of errors."""
+        for error in (ValueError, StopError):
+
+            def fails(x: Any, error: Any = error) -> Any:
+                raise error
+
+            def quietly(work: Callable[[], Any]) -> None:
+                with suppress(StopError):
+                    work()
+
+            for name, call_it in users_of(fails).items():
+                with self.subTest(user=name, error=error):
+                    self.assertFalse(loses_memory(partial(quietly, call_it), 50))
 
 
 if __name__ == "__main__":
