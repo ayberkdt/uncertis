@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 and ADR-0731)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0732)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -37,6 +37,8 @@ the mathematics re-derived.
   process is fitted 12 times as fast (ADR-0730).
 - Variances, standard deviations and the order of a sample have kernels, and all quantiles of one call come from one sort, as the
   documentation says (ADR-0731).
+- The operations of a recorded function are repeated in runs of equal ones. A log density with 40 data takes 1.1 microseconds instead of 1.4, with its
+  gradient 2.9 instead of 3.7 (ADR-0732).
 
 ### Fixed (recorded functions, ADR-0715)
 

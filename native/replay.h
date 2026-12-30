@@ -21,6 +21,11 @@ typedef struct {
     int code, out, first, second, third;
 } Operation;
 
+/* Equal operations one after the other, up to the one in front of ``stop`` */
+typedef struct {
+    int code, stop;
+} Run;
+
 typedef struct {
     PyObject_HEAD
     /* The numbers of a run: inputs, constants, then the results of operations. */
@@ -30,6 +35,12 @@ typedef struct {
     int *operand, *output;
     PyObject *called; /* functions and Paths */
     int alone;        /* whether nothing is called, so that Python is not needed */
+    /* The same operations in runs of equal ones, for one point; see arrange.c. Every result
+     * has a place of its own there, so there are more places. */
+    Operation *arranged;
+    Run *run;
+    int *listed, *found;
+    Py_ssize_t runs, room;
 } Record;
 
 typedef struct {
@@ -42,6 +53,10 @@ typedef struct {
     PyObject *shape; /* the length of every argument, or -1 for a number */
     PyObject *reference;
 } Paths;
+
+/* Bring the operations of a new record into runs. 0 with an exception, or without one if a
+ * place is read before it is written */
+int arrange(Record *record);
 
 /* A new reference to the records. A search goes through the tuple that it got here, while a
  * Python function or another thread may put another one in its place. */

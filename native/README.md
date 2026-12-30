@@ -8,7 +8,7 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
 [ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
 [ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
-[ADR-0731](../docs/adr/ADR-0731-spread-and-order-of-a-sample.md)). The library works
+[ADR-0732](../docs/adr/ADR-0732-operations-in-runs.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -115,6 +115,7 @@ Linear algebra, integration and recorded functions:
 | `recurrence.h` | The recurrences, for one solution and for several at the same time |
 | `flow.c` | Taylor integration: the loop over the steps, for one solution and for many |
 | `replay.h`, `replay.c` | Functions of the user, repeated from their records, and loops over fixed steps with them |
+| `arrange.c` | The operations of a record in runs of equal ones |
 | `abreast.c` | The same records at 64 points at the same time |
 | `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
 

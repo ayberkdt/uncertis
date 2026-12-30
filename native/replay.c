@@ -30,7 +30,7 @@ static PyTypeObject *record_type, *paths_type;
 /* Recorded functions inside of recorded functions, at most this deep */
 #define DEEPEST 40
 /* A run with at most this many numbers has them on the stack. */
-#define ON_STACK 256
+#define ON_STACK 1024
 
 static int run_paths(Paths *paths, const double *point, double *found, int depth);
 
@@ -134,120 +134,124 @@ int python_floor_division(double x, double y, double *value)
     return is_finite(whole);
 }
 
+/* An operation with a list of operands: 1, or 0 or -1 as below */
+static int run_listed(const Record *record, const Operation *o, double *v, int depth)
+{
+    switch ((enum replayed)o->code) {
+    case SUMMED: {
+        const int *list = record->listed + o->third;
+        if (!sum_at(v, list + 1, list[0], v + o->out))
+            return 0;
+        break;
+    }
+    case SUMMED_IN_TURN: { /* the built-in sum; the first number is its start */
+        const int *list = record->listed + o->third;
+        double total = v[list[1]], rest = 0.0;
+        for (int k = 1; k < list[0]; k++)
+            PLUS_TERM(total, rest, v[list[1 + k]]);
+        v[o->out] = WITH_REST(total, rest);
+        break;
+    }
+    case LENGTH: {
+        const int *list = record->listed + o->third;
+        double few[8];
+        int fine = list[0] <= 8;
+        for (int k = 0; fine && k < list[0]; k++) {
+            few[k] = v[list[1 + k]];
+            fine = is_finite(few[k]);
+        }
+        const double length = fine ? python_length(few, list[0]) : -1.0;
+        if (!(length >= 0.0) || length > DBL_MAX)
+            return 0;
+        v[o->out] = length;
+        break;
+    }
+    case CALLED_FUNCTION: {
+        const int *list = record->listed + o->third;
+        const int status = call_with(PyTuple_GET_ITEM(record->called, list[1]), v,
+                                     list + 2, list[0], v + o->out);
+        if (status != 1)
+            return status;
+        break;
+    }
+    case STEP_INSIDE: {
+        const int *list = record->listed + o->third;
+        Paths *inner = (Paths *)PyTuple_GET_ITEM(record->called, list[1]);
+        double few[16], *given = few;
+        if (depth >= DEEPEST || list[0] != inner->inputs)
+            return 0;
+        if (list[0] > 16 && (given = doubles(list[0])) == NULL)
+            return -1;
+        for (int k = 0; k < list[0]; k++)
+            given[k] = v[list[2 + k]];
+        const int status = run_paths(inner, given, v + o->out, depth + 1);
+        if (given != few)
+            PyMem_Free(given);
+        if (status != 1)
+            return status;
+        break;
+    }
+    default: return 0;
+    }
+    return 1;
+}
+
 /* Perform the operations. v holds the inputs and the constants. 1 if the record holds, 0 if
  * a comparison comes out in another way or Python has to look at an operation, -1 with an
  * exception. */
 static int run_record(const Record *record, double *v, int depth)
 {
-    const Operation *o = record->operation, *end = o + record->operations;
-    for (; o < end; o++) {
-        const double x = v[o->first], y = v[o->second];
-        switch ((enum replayed)o->code) {
-        case PLUS: v[o->out] = x + y; break;
-        case MINUS: v[o->out] = x - y; break;
-        case TIMES: v[o->out] = x * y; break;
-        case OVER:
-            if (y == 0.0)
-                return 0;
-            v[o->out] = x / y;
-            break;
-        case NEGATIVE: v[o->out] = -x; break;
-        case ABSOLUTE: v[o->out] = fabs(x); break;
-        case POWERED:
-            if (!python_power(x, y, v + o->out))
-                return 0;
-            break;
-        case APPLIED: {
-            const double value = python_function(o->third, x);
-            if (!is_finite(x) || !is_finite(value))
-                return 0;
-            v[o->out] = value;
-            break;
-        }
+    const Operation *o = record->arranged;
+    const Run *run = record->run, *last = run + record->runs;
+    for (; run < last; run++) {
+        const Operation *stop = record->arranged + run->stop;
+/* The operations of a run, with the operands x and y */
+#define EACH(statement)                                                                    \
+    for (; o < stop; o++) {                                                            \
+        const double x = v[o->first], y = v[o->second];                                    \
+        statement;                                                                         \
+    }                                                                                      \
+    break
+#define ONLY_IF(condition) EACH(if (!(condition)) return 0)
+        switch ((enum replayed)run->code) {
+        case PLUS: EACH(v[o->out] = x + y);
+        case MINUS: EACH(v[o->out] = x - y);
+        case TIMES: EACH(v[o->out] = x * y);
+        case OVER: EACH(if (y == 0.0) return 0; v[o->out] = x / y);
+        case NEGATIVE: EACH((void)y; v[o->out] = -x);
+        case ABSOLUTE: EACH((void)y; v[o->out] = fabs(x));
+        case POWERED: EACH(if (!python_power(x, y, v + o->out)) return 0);
+        case APPLIED:
+            EACH((void)y; const double value = python_function(o->third, x);
+                 if (!is_finite(x) || !is_finite(value)) return 0; v[o->out] = value);
         case DIRECTION:
-            if (!is_finite(x) || !is_finite(y))
-                return 0;
-            v[o->out] = atan2(x, y);
-            break;
+            EACH(if (!is_finite(x) || !is_finite(y)) return 0; v[o->out] = atan2(x, y));
         case ACCUMULATED:
             /* The reverse mode does not look at a node whose adjoint is zero. */
-            v[o->out] = y == 0.0 ? x : x + y * v[o->third];
-            break;
-        case REMAINDER:
-            if (!python_remainder(x, y, v + o->out))
-                return 0;
-            break;
-        case FLOORED:
-            if (!python_floor_division(x, y, v + o->out))
-                return 0;
-            break;
-        case SUMMED: {
-            const int *list = record->operand + o->third;
-            if (!sum_at(v, list + 1, list[0], v + o->out))
-                return 0;
-            break;
-        }
-        case SUMMED_IN_TURN: { /* the built-in sum; the first number is its start */
-            const int *list = record->operand + o->third;
-            double total = v[list[1]], rest = 0.0;
-            for (int k = 1; k < list[0]; k++)
-                PLUS_TERM(total, rest, v[list[1 + k]]);
-            v[o->out] = WITH_REST(total, rest);
-            break;
-        }
-        case LENGTH: {
-            const int *list = record->operand + o->third;
-            double few[8];
-            int fine = list[0] <= 8;
-            for (int k = 0; fine && k < list[0]; k++) {
-                few[k] = v[list[1 + k]];
-                fine = is_finite(few[k]);
+            EACH(v[o->out] = y == 0.0 ? x : x + y * v[o->third]);
+        case REMAINDER: EACH(if (!python_remainder(x, y, v + o->out)) return 0);
+        case FLOORED: EACH(if (!python_floor_division(x, y, v + o->out)) return 0);
+        case IF_LESS: ONLY_IF(x < y);
+        case IF_NOT_LESS: ONLY_IF(!(x < y));
+        case IF_AT_MOST: ONLY_IF(x <= y);
+        case IF_NOT_AT_MOST: ONLY_IF(!(x <= y));
+        case IF_EQUAL: ONLY_IF(x == y);
+        case IF_NOT_EQUAL: ONLY_IF(x != y);
+        case IF_FINITE: ONLY_IF(((void)y, is_finite(x)));
+        case IF_NOT_FINITE: ONLY_IF(((void)y, !is_finite(x)));
+        case IF_MISSING: ONLY_IF(((void)y, x != x));
+        case IF_NOT_MISSING: ONLY_IF(((void)y, x == x));
+        case IF_INFINITE: ONLY_IF(((void)y, x == x && !is_finite(x)));
+        case IF_NOT_INFINITE: ONLY_IF(((void)y, x != x || is_finite(x)));
+        default:
+            for (; o < stop; o++) {
+                const int status = run_listed(record, o, v, depth);
+                if (status != 1)
+                    return status;
             }
-            const double length = fine ? python_length(few, list[0]) : -1.0;
-            if (!(length >= 0.0) || length > DBL_MAX)
-                return 0;
-            v[o->out] = length;
-            break;
         }
-        case CALLED_FUNCTION: {
-            const int *list = record->operand + o->third;
-            const int status = call_with(PyTuple_GET_ITEM(record->called, list[1]), v,
-                                         list + 2, list[0], v + o->out);
-            if (status != 1)
-                return status;
-            break;
-        }
-        case STEP_INSIDE: {
-            const int *list = record->operand + o->third;
-            Paths *inner = (Paths *)PyTuple_GET_ITEM(record->called, list[1]);
-            double few[16], *given = few;
-            if (depth >= DEEPEST || list[0] != inner->inputs)
-                return 0;
-            if (list[0] > 16 && (given = doubles(list[0])) == NULL)
-                return -1;
-            for (int k = 0; k < list[0]; k++)
-                given[k] = v[list[2 + k]];
-            const int status = run_paths(inner, given, v + o->out, depth + 1);
-            if (given != few)
-                PyMem_Free(given);
-            if (status != 1)
-                return status;
-            break;
-        }
-        case IF_LESS: if (!(x < y)) return 0; break;
-        case IF_NOT_LESS: if (x < y) return 0; break;
-        case IF_AT_MOST: if (!(x <= y)) return 0; break;
-        case IF_NOT_AT_MOST: if (x <= y) return 0; break;
-        case IF_EQUAL: if (!(x == y)) return 0; break;
-        case IF_NOT_EQUAL: if (x == y) return 0; break;
-        case IF_FINITE: if (!is_finite(x)) return 0; break;
-        case IF_NOT_FINITE: if (is_finite(x)) return 0; break;
-        case IF_MISSING: if (x == x) return 0; break;
-        case IF_NOT_MISSING: if (x != x) return 0; break;
-        case IF_INFINITE: if (x != x || is_finite(x)) return 0; break;
-        case IF_NOT_INFINITE: if (x == x && !is_finite(x)) return 0; break;
-        default: return 0;
-        }
+#undef EACH
+#undef ONLY_IF
     }
     return 1;
 }
@@ -313,7 +317,7 @@ static int ask_records(Paths *paths, PyObject *records, const double *point, dou
     for (Py_ssize_t k = 0; k < PyTuple_GET_SIZE(records); k++) {
         const Record *record = (Record *)PyTuple_GET_ITEM(records, k);
         double few[ON_STACK];
-        double *v = record->places <= ON_STACK ? few : doubles(record->places);
+        double *v = record->room <= ON_STACK ? few : doubles(record->room);
         if (v == NULL)
             return -1;
         memcpy(v, point, sizeof(double) * (size_t)record->inputs);
@@ -322,7 +326,7 @@ static int ask_records(Paths *paths, PyObject *records, const double *point, dou
         const int status = run_record(record, v, depth);
         if (status == 1)
             for (Py_ssize_t j = 0; j < record->outputs; j++)
-                found[j] = v[record->output[j]];
+                found[j] = v[record->found[j]];
         if (v != few)
             PyMem_Free(v);
         if (status == 1 && k > 0 && to_front(paths, records, k) < 0)
@@ -444,6 +448,7 @@ static PyObject *new_record(PyTypeObject *type, PyObject *args, PyObject *names)
             self->alone &= o->code != CALLED_FUNCTION && o->code != STEP_INSIDE;
         }
     }
+    fine = fine && !PyErr_Occurred() && arrange(self);
     if (!fine && !PyErr_Occurred())
         PyErr_SetString(PyExc_ValueError, "an operation names a place that is not there");
     if (PyErr_Occurred())
@@ -461,7 +466,7 @@ static int visit_record(Record *self, visitproc visit, void *arg)
 static int clear_record(Record *self)
 {
     /* The operations refer to the callables by their position. */
-    self->operations = 0;
+    self->operations = self->runs = 0;
     Py_CLEAR(self->called);
     return 0;
 }
@@ -474,6 +479,10 @@ static void free_record(Record *self)
     PyMem_Free(self->operation);
     PyMem_Free(self->operand);
     PyMem_Free(self->output);
+    PyMem_Free(self->arranged);
+    PyMem_Free(self->run);
+    PyMem_Free(self->listed);
+    PyMem_Free(self->found);
     clear_record(self);
     type->tp_free((PyObject *)self);
     Py_DECREF(type);

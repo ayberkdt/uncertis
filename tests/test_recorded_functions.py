@@ -24,6 +24,7 @@ from typing import Any
 
 from test_kernel_interrupts import stopped_inside, watch
 
+from uncertis.core._followed import on_floats
 from uncertis.core.kernels import kernel_answers, use_kernels
 from uncertis.numerics import (
     Dual,
@@ -606,6 +607,27 @@ class InsideOfOthers(Quiet):
                 with self.assertRaisesRegex(RecordingError, "inside"):
                     for k in range(20):
                         outer(0.1 * k)
+
+    def test_a_call_behind_a_comparison(self) -> None:
+        """A function that takes only floats is not called on the other branch."""
+        table = {1.0: 3.0, 2.0: 5.0}
+
+        def look_up(x: float) -> float:
+            return table[x]
+
+        def function(x: Any, y: Any) -> Any:
+            most = x * y + math.sin(y)
+            if most * y < 0.0:
+                return most
+            found = on_floats(look_up, x)
+            return found + most if found > 4.0 else found - y
+
+        for mode in MODES[:2]:
+            wrapped = recorded(function, (None, None))
+            with use_kernels(mode), self.subTest(mode=mode):
+                for x in (1.0, 2.0, 1.0, -1.0, 2.0, -7.0, 1.0):
+                    self.assertEqual(wrapped(x, 0.3), function(x, 0.3))
+                self.assertEqual(wrapped.report().paths, 3)
 
     def test_values_and_gradients(self) -> None:
         """The same bits as without any record."""
