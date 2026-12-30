@@ -81,12 +81,14 @@ EXPECTED = {
     "recorded/schools_gradient": {"record"},
     "recorded/schools_sampling": {"record"},
     "sparse/cholesky_1600": {"_cholesky_values", "_triangular_solve", "_patterns"},
+    "sparse/conjugate_gradient_1600": {"_conjugate_steps"},
     "sparse/ldl_300": {"_ldl_values"},
     "sparse/lu_900": {
         *("_factors_solved", "_lu_columns", "_match_columns", "_minimum_degree"),
         "_ordering_pattern",
     },
     "sparse/matvec_3600": {"_slice_sums", "_spread_sums"},
+    "sparse/minimal_residual_900": {"_arnoldi_steps"},
     "stats/exact_moments_10000": {"_float_sums"},
     "stats/gev_fit": {"record"},
     "studies/bootstrap_variance": {"_float_sums"},
@@ -130,8 +132,7 @@ ASIDE = {
 
 #: Cases of the sixth part that wait for their kernels
 TARGETS = {
-    *("ode/stiff_reactions", "ode/stiff_recorded", "sparse/conjugate_gradient_1600"),
-    *("sparse/minimal_residual_900", "verified/taylor_products"),
+    *("ode/stiff_reactions", "ode/stiff_recorded", "verified/taylor_products"),
 }
 
 

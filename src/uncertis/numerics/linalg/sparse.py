@@ -79,7 +79,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.kernels import compiled
 from uncertis.numerics.linalg.dense import Matrix, Vector
-from uncertis.numerics.linalg.operators import _vector
+from uncertis.numerics.linalg.operators import Parts, _vector
 
 SparseFormat: TypeAlias = Literal["csr", "csc"]
 ExplicitZeros: TypeAlias = Literal["keep", "drop"]
@@ -753,6 +753,19 @@ class _CompressedMatrix:
 
         """
         return self._data
+
+    @_equation("EQ-LINALG-SPARSE-002")
+    def _loop_parts(self) -> Parts | None:
+        """Return the arrays of the matrix for a compiled loop.
+
+        References:
+            [EQ-LINALG-SPARSE-002]. No equation is evaluated.
+
+        """
+        if type(self) not in (CSRMatrix, CSCMatrix):
+            return None
+        kind = "rows" if self._ROW_MAJOR else "columns"
+        return (kind, *self._shape, self._indptr, self._indices, self._data, ())
 
     @property
     @_equation("EQ-LINALG-SPARSE-001")

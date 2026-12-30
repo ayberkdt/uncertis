@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0739)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0740)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -58,6 +58,10 @@ the mathematics re-derived.
   5.9 for 1,000 numbers, and products of nearly orthogonal vectors are ten times as fast, with the same digits (ADR-0738).
 - Sparse factors without symmetry and the orders of their columns have kernels. `sparse_lu_factor` and a solution take 3.5 ms instead of 89 for a matrix with
   900 rows, and 80 instead of 135 without kernels (ADR-0739).
+- `conjugate_gradient` and `gmres` run their loops in compiled code for sparse and dense matrices, also with Jacobi, incomplete LU and incomplete Cholesky
+  preconditioners. A system with 1,600 unknowns takes 1.3 ms instead of 37, and 900 unknowns with GMRES 3.8 instead of 119. The incomplete factors have kernels as well (ADR-0740).
+- Conjugate gradients no longer apply the preconditioner once more after the last step that is allowed, so `preconditioner_applications` is smaller by one
+  if they stop at `max_iterations` (ADR-0740).
 
 ### Fixed (reduced models, ADR-0735)
 

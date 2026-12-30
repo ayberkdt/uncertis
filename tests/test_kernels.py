@@ -389,6 +389,7 @@ UNTOUCHED = {
     **law_helpers.UNTOUCHED,
     **chain_helpers.UNTOUCHED,
     **matrix_helpers.UNTOUCHED,
+    **solver_helpers.UNTOUCHED,
 }
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (

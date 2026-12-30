@@ -54,7 +54,7 @@ from dataclasses import dataclass
 from functools import cache
 from itertools import islice, repeat
 from operator import add, mul, sub, truediv
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -62,9 +62,13 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real as _real
 from uncertis.core._checks import integer_at_least
 from uncertis.core.kernels import compiled
-from uncertis.numerics.linalg.dense import Matrix, Vector
+from uncertis.numerics.linalg.dense import Matrix, Vector, matvec
 
 _DEFAULT_MATERIALIZE_LIMIT = 1_000_000
+
+Parts = tuple[str, int, int, Any, Any, Any, Any]
+"""An operator for a compiled loop: its kind, the numbers of rows and columns, pointers,
+places and values of a sparse matrix, and a diagonal or the rows of a full matrix."""
 
 
 @_source(
@@ -298,6 +302,19 @@ class OperatorBase:
 
         """
         return self._shape
+
+    @_equation("EQ-LINALG-OP-001")
+    def _loop_parts(self) -> Parts | None:
+        """Return the numbers of the operator for a compiled loop, if it has them.
+
+        A class that returns something here applies exactly the function that belongs to
+        the kind of its parts; a subclass with another function must not inherit it.
+
+        References:
+            [EQ-LINALG-OP-001]. No equation is evaluated.
+
+        """
+        return None
 
     @_equation("EQ-LINALG-OP-001")
     def matvec(self, vector: Sequence[float]) -> Vector:
@@ -549,9 +566,19 @@ class DenseOperator(OperatorBase):
             [EQ-LINALG-OP-001].
 
         """
-        # ``vector`` was validated to the row width, so ``map`` pairs every
-        # entry (the former ``zip(strict=True)`` could not raise here).
-        return tuple(math.fsum(map(mul, row, vector)) for row in self._rows)
+        return matvec(self._rows, vector)
+
+    @_equation("EQ-LINALG-OP-001")
+    def _loop_parts(self) -> Parts | None:
+        """Return the matrix for a compiled loop.
+
+        References:
+            [EQ-LINALG-OP-001]. No equation is evaluated.
+
+        """
+        if type(self) is not DenseOperator:
+            return None
+        return ("dense", *self._shape, (), (), (), self._rows)
 
     @_equation("EQ-LINALG-OP-001")
     def _transpose(self, vector: Vector) -> Sequence[float]:
@@ -561,7 +588,7 @@ class DenseOperator(OperatorBase):
             [EQ-LINALG-OP-001].
 
         """
-        return tuple(math.fsum(map(mul, column, vector)) for column in self._columns)
+        return matvec(self._columns, vector)
 
 
 class IdentityOperator(OperatorBase):
@@ -1931,6 +1958,44 @@ class CountingOperator(OperatorBase):
 
         """
         return OperatorCounts(self._forward_calls, self._transpose_calls)
+
+    @_equation("EQ-LINALG-OP-001")
+    def _loop_parts(self) -> Parts | None:
+        """Return the numbers of the base for a compiled loop, if it has them.
+
+        An object whose product was replaced does not count, because the loop would
+        not call that product.
+
+        References:
+            [EQ-LINALG-OP-001]. No equation is evaluated.
+
+        """
+        find = getattr(self.base, "_loop_parts", None)
+        own = getattr(self.base, "__dict__", ())
+        if find is None or "matvec" in own or "_forward" in own:
+            return None
+        parts: Parts | None = find()
+        return parts
+
+    @_equation("EQ-LINALG-OP-001")
+    def _caught_up(self, forward: int) -> None:
+        """Count the applications that a compiled loop made without this object.
+
+        Args:
+            forward: The number of forward applications that should be counted now.
+
+        References:
+            Project work-accounting policy [REF-UNCERTIS-API], [EQ-LINALG-OP-001].
+
+        """
+        missing = forward - self._forward_calls
+        if missing > 0:
+            self._forward_calls = forward
+            base = self.base
+            if isinstance(base, CountingOperator):
+                base._caught_up(base._forward_calls + missing)
+            elif hasattr(base, "applications"):
+                base.applications += missing
 
     @_equation("EQ-LINALG-OP-001")
     def _plain(self, name: str) -> OperatorBase | None:

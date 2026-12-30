@@ -83,7 +83,8 @@ _OUTDATED: Final = "it was built from other files than those in native/; build i
 #: Kernels that form lengths as ``math.hypot`` does.
 _WITH_LENGTHS: Final = frozenset(
     {
-        *("balanced", "complex_size", "complex_triangle", "norm", "real_schur"),
+        *("arnoldi_steps", "balanced", "complex_size", "complex_triangle"),
+        *("conjugate_steps", "norm", "real_schur"),
         *("reduced_system", "reflected_columns", "rotated_columns", "schur_vectors"),
     }
 )

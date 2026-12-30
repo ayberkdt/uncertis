@@ -90456,8 +90456,8 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.finite_factor_entries": "if not all(math.isfinite(v) for v in val[ptr[i] : ptr[i + 1]]):",
-        "C.pivot_not_refused": "if not math.isfinite(pivot) or abs(pivot) <= tol * scale[i]:",
+        "C.finite_factor_entries": "if not all(map(math.isfinite, val[start:end])):",
+        "C.pivot_not_refused": "if not math.isfinite(pivot) or abs(pivot) <= tol * scale:",
         "C.positive_pivot_tolerance": "tol = _finite_positive(pivot_tolerance, \"pivot_tolerance\")",
         "C.sparse_square_matrix": "a = _as_csr(matrix, \"matrix\")",
         "C.stored_diagonal": "if position < 0:"
