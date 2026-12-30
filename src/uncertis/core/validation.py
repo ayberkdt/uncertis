@@ -11,6 +11,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import Followed
+from uncertis.core._plain import floats_of, plain
 from uncertis.core.kernels import compiled as _compiled
 
 _FLOAT = frozenset({float})
@@ -121,12 +122,14 @@ def require_finite_real(value: object, *, name: str) -> float:
     if type(value) is float and math.isfinite(value):
         # Fast path for the common case; the ABC check below is slow.
         return value
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise TypeError(f"{name} must be a real number")
-    if isinstance(value, Followed):
-        if not value.is_finite():
-            raise ValueError(f"{name} must be finite")
-        return cast(float, value)
+    # The test for a real number is slow; numbers of NumPy and integers pass without it.
+    if not isinstance(value, float) and type(value) is not int:
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise TypeError(f"{name} must be a real number")
+        if isinstance(value, Followed):
+            if not value.is_finite():
+                raise ValueError(f"{name} must be finite")
+            return cast(float, value)
     result = float(value)
     if not math.isfinite(result):
         raise ValueError(f"{name} must be finite")
@@ -231,7 +234,9 @@ def coerce_finite_sample(
         does not itself evaluate a statistical equation.
 
     """
-    given: tuple[Any, ...] = tuple(values)
+    given: tuple[Any, ...] = tuple(plain(values))
+    if len(given) >= _MANY and not _FLOAT.issuperset(map(type, given)):
+        given = floats_of(given)
     if (
         len(given) >= _MANY
         and _FLOAT.issuperset(map(type, given))

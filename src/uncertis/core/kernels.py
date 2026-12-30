@@ -10,7 +10,8 @@ kernel asks the kernel first.
 The Python function stays the definition. A kernel returns exactly what the function
 would return, bit for bit, or it steps aside and the function runs with the same
 arguments. It steps aside for infinite and missing numbers, numbers near the end of the
-range, wrong shapes and everything that raises an error.
+range, wrong shapes and most of what raises an error. Arrays of NumPy, their numbers and
+whole numbers are read as floats where the function does the same (ADR-0730).
 
 How that is made sure:
 
@@ -531,7 +532,7 @@ _layer: Final = _Layer()
 
 
 @_source("REF-UNCERTIS-API", where=None, relation="background")
-def compiled(name: str) -> Callable[[F], F]:
+def compiled(name: str, error: Exception | None = None) -> Callable[[F], F]:
     """Return a decorator that puts a kernel in front of a function.
 
     Without the compiled module, or if the kernel is not used on this machine, the
@@ -539,6 +540,9 @@ def compiled(name: str) -> Callable[[F], F]:
 
     Args:
         name: Name of the kernel.
+        error: What the function raises for the numbers that the kernel refuses, for
+            example a matrix without a factor. Without it the function runs and finds
+            out by itself, which takes much longer.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
@@ -556,7 +560,7 @@ def compiled(name: str) -> Callable[[F], F]:
         _layer.compare(name)
         if _layer.module is None or name in _layer.excluded:
             return function
-        wrapped = _layer.module.wrap(name, function)
+        wrapped = _layer.module.wrap(name, function, error)
         return cast(F, functools.update_wrapper(wrapped, function))
 
     return put_in_front

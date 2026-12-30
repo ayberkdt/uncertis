@@ -11,13 +11,29 @@
  * reference to the result, or NULL. NULL without an exception means that the kernel steps
  * aside; the Python function then runs with the same arguments. So a kernel never raises
  * an error of its own, except when memory runs out. A long loop passes on what the handler
- * of a signal raises. */
+ * of a signal raises.
+ *
+ * REFUSED instead of a result says that the function raises its error for these numbers, such
+ * as "matrix must be positive definite". The text of the error comes from Python, together
+ * with the function. Without a text REFUSED means the same as NULL. */
 typedef PyObject *(*Kernel)(PyObject *const *args, Py_ssize_t positional, PyObject *names);
+extern PyObject refused;
+#define REFUSED (&refused)
 
+/* Which other numbers than floats of Python a kernel may read, because the function forms the
+ * same results with them; see plain.c. Bit k of ``numbers`` stands for argument k. Without a
+ * further bit the function reads all numbers with float().
+ * BY_THE_FIRST: it does so only if the first number is no float of Python.
+ * IF_DOUBLE: it uses the numbers as they are, so they have to be doubles, or whole numbers of
+ * Python below 2^53. With WHOLE_ARRAYS it reads an argument that is an array with float(). */
+#define BY_THE_FIRST 0x100
+#define IF_DOUBLE 0x200
+#define WHOLE_ARRAYS 0x400
 typedef struct {
     const char *name;
     Kernel run;
     int levels; /* how many containers lie inside of each other in an argument; 0: two */
+    int numbers;
 } KernelEntry;
 
 extern const KernelEntry dense_kernels[];
@@ -87,6 +103,11 @@ static inline PyObject *const *items_of(PyObject *object)
  * With the global lock only a comparison needs copies: the Python function that it runs lets
  * other threads go on, and would find another list than the kernel. */
 PyObject *copied(PyObject *object, int levels);
+/* An argument with its numbers as floats of Python; see plain.c. */
+PyObject *plain_argument(PyObject *object, int levels, int numbers, int *changed);
+/* Read ``size`` numbers of an array, a tuple or a list as float() does, or with two ``parts`` for
+ * each number as complex() does. 0 for everything else, also with an exception */
+int load_numbers(PyObject *object, Py_ssize_t size, int parts, double *into);
 #ifdef Py_GIL_DISABLED
 #define own_copy(object, levels) copied(object, levels)
 #define COUNT_UP(counter, more)                                                        \
@@ -118,9 +139,11 @@ extern unsigned long long answered[LOOPS], passed_on[LOOPS];
 /* 1 or 0 for two intervals with the same bits or not; -1 if they are something else */
 int same_intervals(PyObject *a, PyObject *b);
 
-/* The factor of Cholesky of a (lower triangle), rounded as in Python; 0 if there is none,
- * if a number leaves the range, if there is no memory or if the user wants to stop. */
-int factor(const double *a, Py_ssize_t size, double *lower);
+/* The factor of Cholesky of a (lower triangle), rounded as in Python. Without it: NO_FACTOR if
+ * the matrix is not positive definite, or STOPPED if a number leaves the range, if there is no
+ * memory or if the user wants to stop. */
+enum factored { STOPPED, FACTORED, NO_FACTOR };
+enum factored factor(const double *a, Py_ssize_t size, double *lower);
 
 /* The sum of x[k] * y[k] as math.sumprod forms it, before Python 3.12 as math.fsum does;
  * 0 if there is no memory */

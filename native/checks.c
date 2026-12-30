@@ -172,13 +172,13 @@ static PyObject *run_symmetrize(PyObject *const *args, Py_ssize_t count, PyObjec
 }
 
 const KernelEntry check_kernels[] = {
-    {"finite_real", run_finite_real},
-    {"finite_sample", run_finite_sample},
-    {"as_vector", run_as_vector},
-    {"vector_of_size", run_vector_of_size},
-    {"as_matrix", run_as_matrix},
+    {"finite_real", run_finite_real, 0, 1},
+    {"finite_sample", run_finite_sample, 0, 1},
+    {"as_vector", run_as_vector, 0, 1},
+    {"vector_of_size", run_vector_of_size, 0, 1},
+    {"as_matrix", run_as_matrix, 0, 1},
     {"plain_dot", run_plain_dot},
-    {"euclidean_norm", run_euclidean_norm},
-    {"symmetrize", run_symmetrize},
+    {"euclidean_norm", run_euclidean_norm, 0, 1 | IF_DOUBLE},
+    {"symmetrize", run_symmetrize, 0, 1},
     {NULL, NULL},
 };

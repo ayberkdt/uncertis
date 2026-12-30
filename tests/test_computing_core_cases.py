@@ -27,6 +27,11 @@ EXPECTED = {
     "dense/householder_qr/6": {"_reflected_columns"},
     "filters/ensemble_transform": {"symmetric_eigen", "matmul"},
     "filters/particles": {"solve_lower_many"},
+    "input/array_eigen_20": {"symmetric_eigen"},
+    "input/array_solve_30": {"_lu_solve_with_floor"},
+    "input/array_transform_4096": {"transform"},
+    "input/smooth_process_fit": {"_likelihood_parts", "_kernel_rows"},
+    "input/whole_numbers": {"matmul"},
     "laws/normal_draws": {"_law_draws"},
     "laws/probabilities": {
         *("_mass_between", "regularized_beta_pair"),
@@ -106,8 +111,7 @@ ASIDE = {
 TARGETS = {
     *(f"inference/{name}" for name in ("langevin", "metropolis", "no_u_turn")),
     *(f"inference/{name}" for name in ("program", "slices", "walkers")),
-    *(f"input/array_{name}" for name in ("eigen_20", "sample_5000", "solve_30")),
-    *("input/array_transform_4096", "input/smooth_process_fit", "input/whole_numbers"),
+    "input/array_sample_5000",
     *("matrices/eigen_24", "matrices/exponential_24", "matrices/lyapunov_16"),
     *("matrices/riccati_6", "matrices/roots_and_logarithms_16", "matrices/schur_24"),
     *("ode/stiff_reactions", "ode/stiff_recorded", "sparse/conjugate_gradient_1600"),
@@ -165,9 +169,7 @@ class Cases(unittest.TestCase):
                 aside = [
                     kernel for kernel in aside if kernel not in ASIDE.get(name, ())
                 ]
-                if name != "models/gaussian_process_fit" and name not in TARGETS:
-                    # Its optimizer tries parameters whose matrix is not definite. That
-                    # is an error, and errors belong to Python.
+                if name not in TARGETS:
                     self.assertEqual(aside, [])
                 used = {
                     k.rsplit(".", 1)[-1] for k, (taken, _) in changed.items() if taken

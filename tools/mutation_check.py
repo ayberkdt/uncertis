@@ -1326,9 +1326,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old=(
             "    size = len(matrix)\n"
             '    _require_square_rows(matrix, size, "matrix")\n'
-            "    if symmetry_tolerance is not None:\n"
+            "    if size and type(matrix[0][0]) is not float:\n"
         ),
-        new=("    size = len(matrix)\n    if symmetry_tolerance is not None:\n"),
+        new=(
+            "    size = len(matrix)\n    if size and type(matrix[0][0]) is not float:\n"
+        ),
         tests=("test_assurance_dense_scale",),
         origin="defect 12 of ADR-0479",
         meaning=(
@@ -21103,8 +21105,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="solves_that_keep_infinite_components",
         path="uncertis/numerics/linalg/dense.py",
-        old="        if math.isfinite(sum(solution)):\n",
-        new="        if solution:\n",
+        old="        if math.isfinite(found) and type(found) is float:\n",
+        new="        if solution and type(found) is float:\n",
         tests=("test_assurance_guard_range_edge", "test_assurance_dense_scale"),
         origin="negative control of ADR-0699",
         meaning=(
@@ -21262,6 +21264,39 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_koh_emulator",),
         origin="negative control of ADR-0729",
         meaning="The discrepancy is added to runs and not to measurements.",
+    ),
+    Mutant(
+        name="products_with_32_bits",
+        path="uncertis/numerics/linalg/dense.py",
+        old=(
+            "    if type(left) is not tuple or type(right) is not tuple:\n"
+            "        left, right = plain(left), plain(right)\n"
+            "    size, columns"
+        ),
+        new="    size, columns",
+        tests=(
+            "test_numbers_of_users.PublicFunctions.test_products_of_small_types",
+        ),
+        origin="negative control of ADR-0730",
+        meaning="Products of an array with 32 bits are rounded to 32 bits.",
+    ),
+    Mutant(
+        name="solutions_in_the_numbers_of_numpy",
+        path="uncertis/numerics/linalg/dense.py",
+        old="        if math.isfinite(found) and type(found) is float:\n",
+        new="        if math.isfinite(found):\n",
+        tests=("test_numbers_of_users.PublicFunctions.test_arrays",),
+        origin="negative control of ADR-0730",
+        meaning="A solution has numbers of NumPy instead of floats of Python.",
+    ),
+    Mutant(
+        name="truth_values_that_count_as_numbers",
+        path="uncertis/core/_plain.py",
+        old="    if kind is int or issubclass(kind, float):\n",
+        new="    if issubclass(kind, int | float):\n",
+        tests=("test_numbers_of_users.PublicFunctions.test_text_and_large_integers",),
+        origin="negative control of ADR-0730",
+        meaning="A vector with True is accepted as one with 1.0.",
     ),
     Mutant(
         name="runs_that_two_threads_count_at_once",

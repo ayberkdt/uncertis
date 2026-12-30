@@ -18,6 +18,7 @@ import time
 import unittest
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from fractions import Fraction
 from typing import Any
 
 from test_kernel_programs import same
@@ -348,7 +349,7 @@ class SharedObjects(unittest.TestCase):
 
     def test_no_call_is_lost(self) -> None:
         """The counters of a kernel and of the objects count every call."""
-        x, y = (1.0, 2.0), (3.0, 4.0)
+        x, y, fractions = (1.0, 2.0), (3.0, 4.0), (Fraction(3), Fraction(4))
         wrapper: Any = dense.dot
         record = recorded(lambda v: v[0] * v[1], 2)
         self.assertEqual(record(x), 2.0)
@@ -357,7 +358,7 @@ class SharedObjects(unittest.TestCase):
         def work(k: int) -> None:
             for _ in range(calls):
                 wrapper(x, y)
-                wrapper(x, (3, 4))  # Integers are left to the Python function.
+                wrapper(x, fractions)  # They are left to the Python function.
 
         before = wrapper.taken, wrapper.declined
         with use_kernels("on"):

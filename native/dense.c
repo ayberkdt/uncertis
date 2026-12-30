@@ -182,7 +182,7 @@ static int backward_wide(const double *upper, Py_ssize_t size, double *x)
 
 /* The factor of Cholesky of a, of which only the lower triangle is read. */
 FOR_THIS_PROCESSOR
-int factor(const double *a, Py_ssize_t size, double *lower)
+enum factored factor(const double *a, Py_ssize_t size, double *lower)
 {
     double work = 0.0;
     memset(lower, 0, sizeof(double) * (size_t)size * (size_t)size);
@@ -190,23 +190,23 @@ int factor(const double *a, Py_ssize_t size, double *lower)
         double *row = lower + i * size;
         double total;
         if (!go_on(&work, 0.5 * (double)i * (double)i))
-            return 0;
+            return STOPPED;
         for (Py_ssize_t j = 0; j < i; j++) {
             const double *other = lower + j * size;
             if (!dot_rounded_once(row, other, j, &total))
-                return 0;
+                return STOPPED;
             row[j] = (a[i * size + j] - total) / other[j];
             if (!moderate(row[j]))
-                return 0;
+                return STOPPED;
         }
         if (!dot_rounded_once(row, row, i, &total))
-            return 0;
+            return STOPPED;
         const double rest = a[i * size + i] - total;
         if (!(rest > 0.0))
-            return 0;
+            return rest <= 0.0 ? NO_FACTOR : STOPPED;
         row[i] = sqrt(rest);
     }
-    return 1;
+    return FACTORED;
 }
 
 /* The mean of X and X', where L L' X = I. ``work`` has room for 2 size^2 + WIDE size
@@ -252,7 +252,9 @@ static int invert(const double *lower, Py_ssize_t size, double *work, double *in
 
 /* Eliminate below the diagonal with the largest pivot of every column. ``threshold``
  * is the size at which a pivot counts as zero. Return the number of exchanged rows, or
- * -1 for a pivot that counts as zero and if the user wants to stop. */
+ * SINGULAR for a pivot that counts as zero, or INTERRUPTED if the user wants to stop and if
+ * a number is missing. */
+enum { INTERRUPTED = -1, SINGULAR = -2 };
 FOR_THIS_PROCESSOR
 static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
                             double threshold, double **line)
@@ -263,7 +265,7 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
         line[i] = work + i * columns;
     for (Py_ssize_t k = 0; k < rows; k++) {
         if (!go_on(&done, (double)(rows - k) * (double)(columns - k)))
-            return -1;
+            return INTERRUPTED;
         Py_ssize_t best = k;
         double largest = fabs(line[k][k]);
         for (Py_ssize_t i = k + 1; i < rows; i++)
@@ -272,7 +274,7 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
                 best = i;
             }
         if (!(largest > threshold))
-            return -1;
+            return largest <= threshold ? SINGULAR : INTERRUPTED;
         if (best != k) {
             double *swap = line[k];
             line[k] = line[best];
@@ -782,11 +784,13 @@ static PyObject *run_cholesky(PyObject *const *args, Py_ssize_t count, PyObject 
         return NULL;
     PyObject *result = NULL;
     if (load_triangle(args[0], size, LOWER, 1, a)) {
-        int fine;
+        enum factored found;
         UNLOCKED_IF((double)size * (double)size * (double)size > 6 * LONG_WORK,
-                    fine = factor(a, size, a + size * size));
-        if (fine)
+                    found = factor(a, size, a + size * size));
+        if (found == FACTORED)
             result = triangle_to_tuple(a + size * size, size);
+        else if (found == NO_FACTOR)
+            result = REFUSED;
     }
     PyMem_Free(a);
     return result;
@@ -906,8 +910,12 @@ static PyObject *inverse(PyObject *matrix, int factored)
                (!factored || floats_above(matrix, size));
     if (fine) {
         const int large = (double)size * (double)size * (double)size > LONG_WORK;
+        enum factored found = FACTORED;
         if (!factored)
-            UNLOCKED_IF(large, fine = factor(a, size, lower));
+            UNLOCKED_IF(large, found = factor(a, size, lower));
+        fine = found == FACTORED;
+        if (found == NO_FACTOR)
+            result = REFUSED;
         if (fine)
             UNLOCKED_IF(large, fine = invert(lower, size, lower + 2 * cells, lower + cells));
         if (fine)
@@ -966,6 +974,8 @@ static PyObject *solve_general(PyObject *const *args, Py_ssize_t count, PyObject
         Py_ssize_t swaps;
         UNLOCKED_IF(large, swaps = eliminate(work, size, wide, 1e-14 * largest, line));
         fine = swaps >= 0;
+        if (swaps == SINGULAR)
+            result = REFUSED;
     }
     for (Py_ssize_t i = 0; fine && i < size; i++) {
         memcpy(upper + i * size, line[i], sizeof(double) * (size_t)size);
@@ -1016,6 +1026,8 @@ static PyObject *run_lu_diagonal(PyObject *const *args, Py_ssize_t count, PyObje
         PyObject *diagonal = fine ? vector_to_tuple(pivots, a.rows) : NULL;
         if (diagonal != NULL)
             result = Py_BuildValue("(Nn)", diagonal, swaps);
+        else if (swaps == SINGULAR)
+            result = Py_NewRef(Py_None);
     }
     PyMem_Free(pivots);
     PyMem_Free(line);
@@ -1271,26 +1283,26 @@ static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *nam
 }
 
 const KernelEntry dense_kernels[] = {
-    {"dot", run_dot},
-    {"dot_unchecked", run_dot_unchecked},
-    {"rounded_sum", run_rounded_sum},
-    {"matvec", run_matvec},
-    {"matmul", run_matmul},
-    {"sandwich", run_sandwich},
-    {"quadratic_form", run_quadratic_form},
-    {"cholesky", run_cholesky},
-    {"solve_lower", run_solve_lower},
-    {"solve_upper", run_solve_upper},
-    {"cholesky_solve", run_cholesky_solve},
-    {"solve_lower_many", run_solve_lower_many},
-    {"solve_upper_many", run_solve_upper_many},
-    {"cholesky_solve_many", run_cholesky_solve_many},
-    {"lu_solve_many", run_lu_solve_many},
-    {"inverse_spd", run_inverse_spd},
-    {"inverse_from_cholesky", run_inverse_from_cholesky},
-    {"lu_solve", run_lu_solve},
-    {"lu_diagonal", run_lu_diagonal},
-    {"symmetric_eigen", run_symmetric_eigen},
+    {"dot", run_dot, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"dot_unchecked", run_dot_unchecked, 0, 3 | IF_DOUBLE},
+    {"rounded_sum", run_rounded_sum, 0, 1},
+    {"matvec", run_matvec, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"matmul", run_matmul, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"sandwich", run_sandwich, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"quadratic_form", run_quadratic_form, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"cholesky", run_cholesky, 0, 1 | BY_THE_FIRST},
+    {"solve_lower", run_solve_lower, 0, 3 | BY_THE_FIRST},
+    {"solve_upper", run_solve_upper, 0, 3 | BY_THE_FIRST},
+    {"cholesky_solve", run_cholesky_solve, 0, 3 | BY_THE_FIRST},
+    {"solve_lower_many", run_solve_lower_many, 0, 3 | BY_THE_FIRST},
+    {"solve_upper_many", run_solve_upper_many, 0, 3 | BY_THE_FIRST},
+    {"cholesky_solve_many", run_cholesky_solve_many, 0, 3 | BY_THE_FIRST},
+    {"lu_solve_many", run_lu_solve_many, 0, 7 | BY_THE_FIRST},
+    {"inverse_spd", run_inverse_spd, 0, 1 | BY_THE_FIRST},
+    {"inverse_from_cholesky", run_inverse_from_cholesky, 0, 1 | BY_THE_FIRST},
+    {"lu_solve", run_lu_solve, 0, 7 | BY_THE_FIRST},
+    {"lu_diagonal", run_lu_diagonal, 0, 1},
+    {"symmetric_eigen", run_symmetric_eigen, 0, 1},
     {"rotated_columns", run_rotated_columns},
     {"reflected_columns", run_reflected_columns},
     {"reduced_system", run_reduced_system},

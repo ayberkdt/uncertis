@@ -27,6 +27,15 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
+### Changed (computing core, sixth part, ADR-0730)
+
+- The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
+  with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
+- Results for arrays are floats of Python and calculated with 64 bits. Until now products of arrays with 32 bits were rounded to 32 bits, and
+  products of whole numbers of NumPy could overflow (ADR-0730).
+- A matrix without a Cholesky factor or a singular matrix is no longer factored a second time in Python to raise the same error. A smooth Gaussian
+  process is fitted 12 times as fast (ADR-0730).
+
 ### Changed (computing core, fifth part, ADR-0718 to ADR-0729)
 
 - Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as

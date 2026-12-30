@@ -1253,7 +1253,7 @@ class Layer(unittest.TestCase):
         with use_kernels("on"):
             taken, declined = kernel_report().calls[name]
             dense.matvec(((1.0, 2.0),), (3.0, 4.0))
-            dense.matvec(((1, 2),), (3, 4))
+            dense.matvec(((1.0, 2.0),), (Fraction(3), 4.0))
             self.assertEqual(kernel_report().calls[name], (taken + 1, declined + 1))
             self.assertEqual(kernel_report().state, "on")
         with use_kernels("off"):

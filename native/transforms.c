@@ -345,6 +345,9 @@ static PyObject *perform_task(Transform *self, PyObject *values, enum task task,
     PyObject *result = NULL;
     int fine = task == FORWARD ? load_vector(values, n, data, 0)
                                : load_complex(values, in / 2, plan, (Complex *)data);
+    if (!fine && plan) /* an array of NumPy, or whole numbers */
+        fine = task == FORWARD ? load_numbers(values, n, 1, data)
+                               : load_numbers(values, in / 2, 2, data);
     if (fine && (plan || self->kind == DIRECT))
         fine = in_range(data, in, n);
     if (fine && plan && task == BACKWARD)

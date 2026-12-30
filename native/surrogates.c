@@ -233,8 +233,8 @@ static int solve_factored(const double *lower, Py_ssize_t n, const double *y, do
 }
 
 /* The likelihood and the sums of its gradient. ``work`` has room for 6 n^2 + 9 n numbers
- * and for the squares of all pairs. */
-static int likelihood(const Model *model, const double *y, double *work, double *value,
+ * and for the squares of all pairs. NO_FACTOR if the matrix is not positive definite */
+static enum factored likelihood(const Model *model, const double *y, double *work, double *value,
                       double *trace, double *signal_sum, double *axis_sums)
 {
     const Py_ssize_t n = model->points.rows, d = model->points.columns, cells = n * n;
@@ -243,9 +243,11 @@ static int likelihood(const Model *model, const double *y, double *work, double 
     double *room = work + 5 * cells, *alpha = room + 5 * n, *half = alpha + n;
     double *line = half + n, *spare = line + n, *squares = spare + n;
     double total, done = 0.0;
-    if (!assemble(model, matrix, squares, values, slopes) || !factor(matrix, n, lower) ||
-        !solve_factored(lower, n, y, half, alpha))
-        return 0;
+    if (!assemble(model, matrix, squares, values, slopes))
+        return STOPPED;
+    const enum factored found = factor(matrix, n, lower);
+    if (found != FACTORED || !solve_factored(lower, n, y, half, alpha))
+        return found == NO_FACTOR ? NO_FACTOR : STOPPED;
     for (Py_ssize_t i = 0; i < n; i++)
         line[i] = library_log(lower[i * n + i]);
     if (!plain_sum(line, model->ones, n, &total))
@@ -308,12 +310,14 @@ static PyObject *run_likelihood(PyObject *const *args, Py_ssize_t count, PyObjec
             work = doubles(5 * n * n + 10 * n + d + n * (n - 1) / 2 * d);
         if (work != NULL) {
             double value, trace, signal_sum, *y = work, *axis_sums = work + n;
-            int fine = load_vector(args[1], n, y, 1);
-            if (fine)
+            enum factored found = STOPPED;
+            if (load_vector(args[1], n, y, 1))
                 UNLOCKED_IF(cells * (double)n > LONG_WORK,
-                            fine = likelihood(&model, y, axis_sums + d, &value, &trace,
-                                              &signal_sum, axis_sums));
-            PyObject *sums = fine ? PyList_New(d) : NULL;
+                            found = likelihood(&model, y, axis_sums + d, &value, &trace,
+                                               &signal_sum, axis_sums));
+            if (found == NO_FACTOR)
+                result = REFUSED;
+            PyObject *sums = found == FACTORED ? PyList_New(d) : NULL;
             for (Py_ssize_t k = 0; sums != NULL && k < d; k++) {
                 PyObject *number = PyFloat_FromDouble(axis_sums[k]);
                 if (number == NULL)
@@ -430,11 +434,13 @@ static PyObject *run_factor_rows(PyObject *const *args, Py_ssize_t count, PyObje
     PyObject *result = NULL;
     double *lower = doubles(n * n);
     if (lower != NULL) {
-        int fine;
+        enum factored found;
         UNLOCKED_IF((double)n * (double)n * (double)n > 6 * LONG_WORK,
-                    fine = factor(matrix, n, lower));
-        if (fine)
+                    found = factor(matrix, n, lower));
+        if (found == FACTORED)
             result = triangle_to_lists(lower, n);
+        else if (found == NO_FACTOR)
+            result = REFUSED;
     }
     PyMem_Free(lower);
     PyMem_Free(matrix);

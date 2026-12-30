@@ -68,6 +68,11 @@ _SQRT3 = math.sqrt(3.0)
 # The squared distance along each input, in units of its length scale.
 _SQUARES = Elementwise("((a - b) / ell) ** 2", vectors=("a", "b", "ell"))
 _LOG_TWO_PI = math.log(2.0 * math.pi)
+_NO_FACTOR = "kernel matrix is not positive definite"
+_NO_LIKELIHOOD = f"{_NO_FACTOR}; increase the nugget"
+#: The error of a likelihood without a factor, with its cause
+_REFUSED = ValueError(_NO_LIKELIHOOD)
+_REFUSED.__cause__ = ValueError(_NO_FACTOR)
 _LOG_PARAMETER_BOUND = 25.0
 _BOUND_TOLERANCE = 0.01
 _CONDITION_WARNING = 1e12
@@ -578,7 +583,7 @@ def _require_length_scale_start(ranges: Sequence[float]) -> None:
             )
 
 
-@_compiled("gp_factor")
+@_compiled("gp_factor", ValueError(_NO_FACTOR))
 @_equation("EQ-LINALG-001")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
 def _fast_cholesky(matrix: list[list[float]]) -> list[list[float]]:
@@ -617,7 +622,7 @@ def _fast_cholesky(matrix: list[list[float]]) -> list[list[float]]:
             current.append((row_i[j] - math.fsum(map(mul, current, row_j))) / row_j[j])
         pivot = row_i[i] - math.fsum(map(mul, current, current))
         if not pivot > 0.0:
-            raise ValueError("kernel matrix is not positive definite")
+            raise ValueError(_NO_FACTOR)
         current.append(math.sqrt(pivot))
         lower.append(current)
     return lower
@@ -749,7 +754,7 @@ def _factorize_dense(
     try:
         return backend.factorize(_full_matrix(rows))
     except ValueError as error:
-        raise ValueError("kernel matrix is not positive definite") from error
+        raise ValueError(_NO_FACTOR) from error
 
 
 @_equation("EQ-SUR-GP-004")
@@ -1022,7 +1027,7 @@ def _kernel_rows(
     return _assemble(points, scales, signal, noise, kernel, derivatives=False)[0]
 
 
-@_compiled("gp_likelihood")
+@_compiled("gp_likelihood", _REFUSED)
 @_equation("EQ-SUR-GP-004")
 @_equation("EQ-SUR-GP-007")
 def _likelihood_parts(
@@ -1064,9 +1069,7 @@ def _likelihood_parts(
     try:
         lower = _fast_cholesky(matrix)
     except ValueError as error:
-        raise ValueError(
-            "kernel matrix is not positive definite; increase the nugget"
-        ) from error
+        raise ValueError(_NO_LIKELIHOOD) from error
     alpha = _triangular_solve(lower, targets)
     log_det = 2.0 * math.fsum(math.log(lower[i][i]) for i in range(count))
     value = -0.5 * _sumprod(targets, alpha)
@@ -1185,9 +1188,7 @@ def gaussian_process_log_marginal_likelihood(
         try:
             factor = _factorize_dense(backend, matrix)
         except ValueError as error:
-            raise ValueError(
-                "kernel matrix is not positive definite; increase the nugget"
-            ) from error
+            raise ValueError(_NO_LIKELIHOOD) from error
         value, trace_weight, signal_sum, sums = _dense_likelihood(
             factor, y, parts, correlation, factors, dimension
         )

@@ -8,7 +8,7 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
 [ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
 [ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
-[ADR-0727](../docs/adr/ADR-0727-fits-in-compiled-code.md)). The library works
+[ADR-0730](../docs/adr/ADR-0730-numbers-as-users-have-them.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -67,6 +67,18 @@ when code is added before it. This has no influence on results.
 last digits there. A module that was built by MinGW for Windows brings its own `exp`, `sin` and
 `pow`; all that uses them is left to Python then.
 
+### Which numbers they read
+
+Tuples and lists of floats are read as they are. If a kernel steps aside, its wrapper looks for other
+numbers, reads them as floats and asks the kernel once more. Other numbers are:
+
+- arrays of NumPy with floats of up to 64 bits or with whole numbers, and arrays of the module `array`,
+- numbers of NumPy and whole numbers in tuples and lists.
+
+This happens for the arguments that the Python function reads in the same way. `kernel_numbers()` of the
+module says which these are. Masked arrays, the class `numpy.matrix`, truth values and arrays of other packages
+are left to the Python function. NumPy is not needed, neither for the build nor at run time.
+
 ### Without the global lock
 
 The kernels can be built for a Python without its global lock (3.14t). Several threads then work at
@@ -81,6 +93,7 @@ Shared by all others:
 |---|---|
 | `kernels.h`, `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
 | `tables.c` | From Python sequences to arrays of doubles and back |
+| `plain.c` | Arrays of NumPy, their numbers and whole numbers as floats |
 | `checks.c` | Checks of numbers, vectors and matrices |
 | `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
 | `products.h`, `sums.h`, `complexes.h` | `math.sumprod`, the built-in `sum`, and complex numbers, as this version of Python has them |
@@ -155,10 +168,13 @@ They build in a temporary folder and write nothing into the repository.
    at an iterator, because it could not give the elements back. If it takes a list that lies
    inside of another one inside of an argument, its entry in the table has to say how many
    levels there are; `tests/test_kernel_threads.py` finds a number that is too small. It keeps
-   nothing in static variables, because several threads may run it at once.
+   nothing in static variables, because several threads may run it at once. The same entry says which
+   arguments may hold other numbers. The function has to read them by the same rule:
+   `tests/test_numbers_of_users.py` compares.
 3. It returns the result of the Python function in every bit and type, or `NULL` without an
    exception. The only exception that it may raise is `MemoryError`, or what a handler of a signal
-   raises. A kernel that calls a function of the user passes on what this function raises, as the
+   raises. If it knows that the function would end with the error that `compiled(name, error)` was
+   given, it returns `REFUSED`, and the wrapper raises this error. A kernel that calls a function of the user passes on what this function raises, as the
    Python function does. It must not call it a second time: after a call it hands the outcome to
    Python instead of stepping aside.
 4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`, one
