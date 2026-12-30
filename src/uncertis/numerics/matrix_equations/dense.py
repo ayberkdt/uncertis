@@ -15,8 +15,10 @@ from typing import Any, TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.matrix_equations.columns import small_solution
-from uncertis.numerics.spectral.schur import triangular_sylvester, triangularized
+from uncertis.numerics.spectral import _matrices as mx
+from uncertis.numerics.spectral.schur import triangularized
 
 Matrix = Sequence[Sequence[Any]]
 _T = TypeVar("_T")
@@ -100,7 +102,7 @@ def solve_sylvester(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
             [EQ-MATEQ-SYL-001]. No other equation is evaluated.
 
         """
-        return _sum(_product(left, x), _product(x, right))
+        return mx.combined(mx.product(left, x), mx.product(x, right))
 
     return _refined(
         solve,
@@ -109,8 +111,8 @@ def solve_sylvester(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
         goal,
         q,
         u,
-        _size(left) + _size(right),
-        _is_real(a) and _is_real(b) and _is_real(c),
+        mx.size(left) + mx.size(right),
+        mx.is_real(a) and mx.is_real(b) and mx.is_real(c),
         "A and -B have a common eigenvalue",
     )
 
@@ -169,7 +171,7 @@ def solve_stein(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
             [EQ-MATEQ-SYL-001]. No other equation is evaluated.
 
         """
-        return _sum(x, _product(_product(left, x), right), -1.0)
+        return mx.combined(x, mx.product(mx.product(left, x), right), -1.0)
 
     return _refined(
         solve,
@@ -178,8 +180,8 @@ def solve_stein(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
         goal,
         q,
         u,
-        1.0 + _size(left) * _size(right),
-        _is_real(a) and _is_real(b) and _is_real(c),
+        1.0 + mx.size(left) * mx.size(right),
+        mx.is_real(a) and mx.is_real(b) and mx.is_real(c),
         "two eigenvalues of A and B have the product one",
     )
 
@@ -247,7 +249,7 @@ class StableForm:
             _checked(rows, "the state matrix")
         )
         worst = max(self.triangular[k][k].real for k in range(n))
-        if worst >= -4.0 * n * UNIT * _size(self.triangular):
+        if worst >= -4.0 * n * UNIT * mx.size(self.triangular):
             raise ValueError("the matrix has an eigenvalue that is not stable")
 
     @_equation("EQ-MATEQ-LYAP-001")
@@ -288,7 +290,7 @@ class StableForm:
                 for j in range(len(block[0]))
             ]
             block = [list(row) for row in zip(*columns, strict=True)]
-        start = _product(_adjoint(self.unitary), _checked_rows(block))
+        start = mx.product(mx.adjoint(self.unitary), _checked_rows(block))
         return triangle(_real(self.unitary, _steps(self.triangular, start)))
 
     @_equation("EQ-MATEQ-LYAP-001")
@@ -301,7 +303,7 @@ class StableForm:
         """
         block = self._block([*zip(*outputs, strict=True)])
         turned = [row[::-1] for row in self.unitary]
-        start = _product(_adjoint(turned), _checked_rows(block))
+        start = mx.product(mx.adjoint(turned), _checked_rows(block))
         columns = _real(turned, _steps(_reversed(self.triangular), start))
         if self.mass is not None:
             # ``M' X M`` solves the equation for ``M^(-1) A``.
@@ -379,7 +381,7 @@ def _real(q: Work, columns: Work) -> list[list[float]]:
         [EQ-MATEQ-LYAP-001]. No other equation is evaluated.
 
     """
-    moved = [_image(q, c) for c in columns] or [[0.0j] * len(q)]
+    moved = [mx.image(q, c) for c in columns] or [[0.0j] * len(q)]
     return [[v.real for v in c] for c in moved] + [[v.imag for v in c] for c in moved]
 
 
@@ -491,7 +493,7 @@ def _refined(
         [EQ-MATEQ-SYL-001]. No other equation is evaluated.
 
     """
-    inside, outside = _adjoint(q), _adjoint(u)
+    inside, outside = mx.adjoint(q), mx.adjoint(u)
 
     @_equation("EQ-MATEQ-SYL-001")
     def through(rows: Work) -> Work:
@@ -501,14 +503,14 @@ def _refined(
             [EQ-MATEQ-SYL-001]. No other equation is evaluated.
 
         """
-        return _product(
-            q, _product(solve(_product(_product(inside, rows), u)), outside)
+        return mx.product(
+            q, mx.product(solve(mx.product(mx.product(inside, rows), u)), outside)
         )
 
     try:
         x = through(goal)
         for _ in range(2):
-            x = _sum(x, through(_sum(goal, image(x), -1.0)))
+            x = mx.combined(x, through(mx.combined(goal, image(x), -1.0)))
         separation = _separation(solve, back, len(goal), len(goal[0]))
     except (ArithmeticError, OverflowError):
         raise ValueError(f"the equation has no unique solution: {message}") from None
@@ -516,8 +518,8 @@ def _refined(
         raise ValueError(f"the equation has no unique solution: {message}")
     if real:
         x = [[complex(v.real) for v in row] for row in x]
-    rest = _size(_sum(goal, image(x), -1.0))
-    whole = terms * _size(x) + _size(goal)
+    rest = mx.size(mx.combined(goal, image(x), -1.0))
+    whole = terms * mx.size(x) + mx.size(goal)
     solution = tuple(tuple(v.real if real else v for v in row) for row in x)
     return MatrixSolution(solution, rest / whole if whole else 0.0, separation)
 
@@ -540,10 +542,10 @@ def _separation(
     ]
     found = 0.0
     for _ in range(12):
-        length = _size(x)
+        length = mx.size(x)
         x = [[v / length for v in row] for row in x]
         y = solve(x)
-        size = _size(y)
+        size = mx.size(y)
         if not math.isfinite(size):
             return 0.0
         done = size <= found * (1.0 + 1e-3)
@@ -650,73 +652,3 @@ def _finite(rows: Work, name: str) -> None:
         not (math.isfinite(v.real) and math.isfinite(v.imag)) for r in rows for v in r
     ):
         raise ValueError(f"{name} must be finite")
-
-
-@_equation("EQ-MATEQ-SYL-001")
-def _is_real(matrix: Matrix) -> bool:
-    """Return whether no entry has an imaginary part.
-
-    References:
-        [EQ-MATEQ-SYL-001]. No other equation is evaluated.
-
-    """
-    return not any(isinstance(v, complex) and v.imag for row in matrix for v in row)
-
-
-@_equation("EQ-MATEQ-SYL-001")
-def _size(rows: Work) -> float:
-    """Return the norm of Frobenius.
-
-    References:
-        [EQ-MATEQ-SYL-001]. No other equation is evaluated.
-
-    """
-    return math.hypot(*(p for row in rows for v in row for p in (v.real, v.imag)))
-
-
-@_equation("EQ-MATEQ-SYL-001")
-def _product(a: Work, b: Work) -> Work:
-    """Return ``A B``.
-
-    References:
-        [EQ-MATEQ-SYL-001]. No other equation is evaluated.
-
-    """
-    columns = list(zip(*b, strict=True))
-    return [[sum(map(mul, row, c)) for c in columns] for row in a]
-
-
-@_equation("EQ-MATEQ-LYAP-001")
-def _image(a: Work, v: Sequence[complex]) -> list[complex]:
-    """Return ``A v``.
-
-    References:
-        [EQ-MATEQ-LYAP-001]. No other equation is evaluated.
-
-    """
-    return [sum(map(mul, row, v)) for row in a]
-
-
-@_equation("EQ-MATEQ-SYL-001")
-def _sum(a: Work, b: Work, share: float = 1.0) -> Work:
-    """Return ``A + s B``.
-
-    References:
-        [EQ-MATEQ-SYL-001]. No other equation is evaluated.
-
-    """
-    return [
-        [x + share * y for x, y in zip(r, s, strict=True)]
-        for r, s in zip(a, b, strict=True)
-    ]
-
-
-@_equation("EQ-MATEQ-SYL-001")
-def _adjoint(a: Work) -> Work:
-    """Return the conjugate transpose.
-
-    References:
-        [EQ-MATEQ-SYL-001]. No other equation is evaluated.
-
-    """
-    return [[v.conjugate() for v in column] for column in zip(*a, strict=True)]

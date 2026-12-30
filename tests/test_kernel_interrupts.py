@@ -44,7 +44,9 @@ LONG = frozenset(
         *("resampled_rows", "shuffled_rows", "distance_table", "pair_sums"),
         *("permuted_inners", "permuted_products", "geyer_size", "normal_scores"),
         *("ellipse_sweeps", "hamiltonian_stretch", "langevin_walk"),
-        *("metropolis_walk", "slice_sweeps", "stretch_moves"),
+        *("metropolis_walk", "slice_sweeps", "stretch_moves", "balanced", "real_schur"),
+        *("complex_product", "complex_triangle", "schur_vectors", "triangular_root"),
+        *("triangular_sylvester", "upper_solved"),
     }
 )
 

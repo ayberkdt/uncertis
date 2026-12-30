@@ -14,7 +14,11 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
-from uncertis.numerics.linalg import cholesky, eigen_nonsymmetric, symmetric_eigen
+from uncertis.numerics.linalg import (
+    cholesky,
+    eigenvalues_nonsymmetric,
+    symmetric_eigen,
+)
 from uncertis.numerics.matrix_equations import solve_stein
 from uncertis.numerics.sets import (
     ConstrainedZonotope,
@@ -153,7 +157,7 @@ class _Norm:
 
         """
         n = len(a)
-        radius = max(abs(v) for v in eigen_nonsymmetric(a)[0])
+        radius = max(abs(v) for v in eigenvalues_nonsymmetric(a))
         if not radius < 1.0:
             raise ValueError("the system is not stable")
         goal = 0.5 * (1.0 + radius)

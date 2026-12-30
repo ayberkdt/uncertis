@@ -37,6 +37,7 @@ from unittest import mock
 import chain_helpers
 import law_helpers
 import loop_helpers
+import matrix_helpers
 import sparse_helpers
 
 from uncertis.core import kernels
@@ -376,10 +377,15 @@ ARGUMENTS: dict[str, Make] = {
     **loop_helpers.MAKERS,
     **law_helpers.MAKERS,
     **chain_helpers.MAKERS,
+    **matrix_helpers.MAKERS,
 }
 #: Number of the last arguments that are not spoiled. The largest degree of a polynomial
 #: is one: with 2**60 the Python function would not end.
-UNTOUCHED = {"basis_row": 1, **law_helpers.UNTOUCHED, **chain_helpers.UNTOUCHED}
+UNTOUCHED = {
+    "basis_row": 1,
+    **law_helpers.UNTOUCHED,
+    **chain_helpers.UNTOUCHED,
+}
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (
     *(0.0, -0.0, math.inf, -math.inf, math.nan, 5e-324, 1e-310, 2.0**-537, 1e200),

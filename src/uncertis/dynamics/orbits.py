@@ -56,6 +56,7 @@ from uncertis.dynamics.continuation import (
 from uncertis.dynamics.equilibria import Bifurcation
 from uncertis.numerics.linalg import (
     eigen_nonsymmetric,
+    eigenvalues_nonsymmetric,
     singular_value_decomposition,
 )
 from uncertis.numerics.linalg.nonsymmetric import typical_sizes
@@ -198,7 +199,7 @@ def _orbit(
         state=tuple(state),
         period=period,
         monodromy=monodromy,
-        multipliers=eigen_nonsymmetric(monodromy)[0],
+        multipliers=eigenvalues_nonsymmetric(monodromy),
         closure=closure,
         parameters=tuple(parameters),
     )

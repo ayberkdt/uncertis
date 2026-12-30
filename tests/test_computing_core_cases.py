@@ -58,6 +58,11 @@ EXPECTED = {
     "many/inverse_30": {"_lu_solve_many_with_floor"},
     "many/points_4_500": {"solve_lower_many"},
     "many/positive_30": {"cholesky_solve_many"},
+    "matrices/eigen_24": {"_prepared", "real_schur", "schur_vectors"},
+    "matrices/roots_and_logarithms_16": {
+        *("complex_triangle", "combined", "size", "_root_above", "_upper_solved"),
+    },
+    "matrices/schur_24": {"complex_triangle", "real_schur"},
     "models/calibration": {"_cross_covariance", "solve_lower_many"},
     "models/gaussian_process_fit": {"_likelihood_parts", "_kernel_rows"},
     "models/gaussian_process_predict": {"_cross_covariance"},
@@ -118,8 +123,7 @@ ASIDE = {
 
 #: Cases of the sixth part that wait for their kernels
 TARGETS = {
-    *("matrices/eigen_24", "matrices/exponential_24", "matrices/lyapunov_16"),
-    *("matrices/riccati_6", "matrices/roots_and_logarithms_16", "matrices/schur_24"),
+    *("matrices/exponential_24", "matrices/lyapunov_16", "matrices/riccati_6"),
     *("ode/stiff_reactions", "ode/stiff_recorded", "sparse/conjugate_gradient_1600"),
     *("sparse/lu_900", "sparse/minimal_residual_900", "verified/taylor_products"),
 }

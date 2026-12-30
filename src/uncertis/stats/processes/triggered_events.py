@@ -52,7 +52,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_solve,
     cholesky_solve_many,
-    eigen_nonsymmetric,
+    eigenvalues_nonsymmetric,
     identity,
     lu_solve,
     matrix_exponential,
@@ -246,7 +246,7 @@ class TriggeredEvents:
             [EQ-PROC-TRIGGER-003].
 
         """
-        return max(abs(v) for v in eigen_nonsymmetric(self.followers)[0])
+        return max(abs(v) for v in eigenvalues_nonsymmetric(self.followers))
 
     @_equation("EQ-PROC-TRIGGER-003")
     @_source("REF-HAWKES-1971", where=None, relation="background")

@@ -16,8 +16,14 @@ import math
 import random
 import unittest
 
-from uncertis.numerics.linalg.nonsymmetric import _block_eigenvalues
+from uncertis.numerics.linalg._real_schur import block_roots
 from uncertis.uq.surrogates import reduced_order as ro
+
+
+def block_eigenvalues(a: float, b: float, c: float, d: float) -> tuple[complex, ...]:
+    """Return the eigenvalues of ``[[a, b], [c, d]]``."""
+    one, two, turning = block_roots(a, b, c, d)
+    return complex(d + one, turning), complex(d + two, -turning)
 
 
 class DictionaryTests(unittest.TestCase):
@@ -49,9 +55,9 @@ class EigenSolverTests(unittest.TestCase):
 
     def test_block_without_coupling_keeps_its_diagonal(self) -> None:
         """One zero beside the diagonal suffices, also for two equal entries."""
-        self.assertEqual(_block_eigenvalues(1.5, 0.0, 0.0, 1.5), (1.5, 1.5))
-        self.assertEqual(_block_eigenvalues(3.0, 7.0, 0.0, 1.0), (3.0, 1.0))
-        self.assertEqual(_block_eigenvalues(1.0, 0.0, 7.0, 3.0), (1.0, 3.0))
+        self.assertEqual(block_eigenvalues(1.5, 0.0, 0.0, 1.5), (1.5, 1.5))
+        self.assertEqual(block_eigenvalues(3.0, 7.0, 0.0, 1.0), (3.0, 1.0))
+        self.assertEqual(block_eigenvalues(1.0, 0.0, 7.0, 3.0), (1.0, 3.0))
 
     def test_block_with_real_and_with_complex_eigenvalues(self) -> None:
         """``x^2 = 6`` keeps all digits, ``x^2 = -4`` gives an exact pair.
@@ -59,16 +65,16 @@ class EigenSolverTests(unittest.TestCase):
         Entries of size 1e200 and 1e-200 neither overflow nor vanish.
         """
         for size in (1.0, 1e200, 1e-200):
-            far, near = _block_eigenvalues(0.0, 2.0 * size, 3.0 * size, 0.0)
+            far, near = block_eigenvalues(0.0, 2.0 * size, 3.0 * size, 0.0)
             self.assertAlmostEqual(far.real / size, math.sqrt(6.0), places=14)
             self.assertAlmostEqual(near.real / size, -math.sqrt(6.0), places=14)
             self.assertEqual((far.imag, near.imag), (0.0, 0.0))
-            upper, lower = _block_eigenvalues(size, -size, 4.0 * size, size)
+            upper, lower = block_eigenvalues(size, -size, 4.0 * size, size)
             self.assertAlmostEqual(upper.real / size, 1.0, places=14)
             self.assertAlmostEqual(upper.imag / size, 2.0, places=14)
             self.assertEqual(upper.conjugate(), lower)
         # The small root of x^2 - x + 1e-12 is no difference of large numbers.
-        _, small = _block_eigenvalues(1.0, 1e-6, -1e-6, 0.0)
+        _, small = block_eigenvalues(1.0, 1e-6, -1e-6, 0.0)
         self.assertAlmostEqual(small.real / 1e-12, 1.0, places=11)
 
     def test_triangular_matrix_keeps_its_diagonal(self) -> None:

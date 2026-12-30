@@ -54,6 +54,8 @@ extern const KernelEntry pair_kernels[];
 extern const KernelEntry fit_kernels[];
 extern const KernelEntry chain_kernels[];
 extern const KernelEntry convergence_kernels[];
+extern const KernelEntry spectral_kernels[];
+extern const KernelEntry triangle_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {

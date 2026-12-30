@@ -30561,6 +30561,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-SPEC-SCHUR-001": [
+      {
+        "certain": true,
+        "equation": "EQ-SUR-ROM-012",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-STAT-003": [
       {
         "certain": true,
@@ -31352,7 +31362,7 @@
         "code": [
           {
             "symbol": "numerics.linalg.nonsymmetric.eigen_nonsymmetric",
-            "via": "numerics.linalg.nonsymmetric._prepared"
+            "via": "numerics.linalg._real_schur.schur_vectors"
           }
         ],
         "code_witnesses": 1,
@@ -31360,6 +31370,18 @@
         "register": [
           "formula"
         ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "numerics.linalg.nonsymmetric.eigen_nonsymmetric",
+            "via": "numerics.linalg._real_schur.real_schur"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-SCHUR-001",
         "relation": "uses_result"
       }
     ],
@@ -32674,26 +32696,22 @@
         "relation": "uses_result"
       }
     ],
-    "EQ-TS-VAR-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.timeseries.var.simulate_var",
-            "via": "stats.timeseries._eigen.eigenvalues"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-TS-VAR-003",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-TS-VAR-002": [
       {
         "certain": true,
         "equation": "EQ-TS-VAR-001",
         "register": [
           "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-TS-VAR-003": [
+      {
+        "certain": true,
+        "equation": "EQ-SUR-ROM-012",
+        "register": [
+          "formula"
         ],
         "relation": "registry_reference"
       }

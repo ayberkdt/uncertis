@@ -34,6 +34,8 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.numerics.linalg._complex_rows import triangular_sylvester
+from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.spectral import _matrices as m
 
 __all__ = ["SchurForm", "schur_form", "spectral_projector"]
@@ -41,6 +43,8 @@ __all__ = ["SchurForm", "schur_form", "spectral_projector"]
 Rows = list[list[complex]]
 
 _SWEEPS = 60
+# Matrices whose largest entry lies outside of 2^-200 ... 2^200 are scaled.
+_USUAL = 200
 
 
 @dataclass(frozen=True)
@@ -162,7 +166,40 @@ def spectral_projector(
 
 @_equation("EQ-SPEC-SCHUR-001")
 def triangularized(rows: Rows) -> tuple[Rows, Rows]:
-    """Return ``T`` and ``Q`` from reflections and shifted steps with rotations.
+    """Return ``T`` and ``Q`` from reflections and shifted steps.
+
+    A matrix without imaginary parts gets its real form first, and only its blocks with
+    conjugate eigenvalues are turned with complex numbers.
+
+    Raises:
+        ArithmeticError: If the iteration does not converge.
+
+    References:
+        [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
+
+    """
+    if any(v.imag for row in rows for v in row):
+        return _turned(rows)
+    real = [[v.real for v in row] for row in rows]
+    top = max([abs(v) for row in real for v in row])
+    exponent = math.frexp(top)[1]
+    if abs(exponent) > _USUAL:
+        # Products of such entries would leave the range of floats.
+        real = [[math.ldexp(v, -exponent) for v in row] for row in real]
+    t, q = complex_triangle(*real_schur(tuple(map(tuple, real)), True))
+    found = list(map(list, t))
+    if abs(exponent) > _USUAL:
+        scale = 2.0 ** (exponent - 1)
+        found = [[2.0 * (v * scale) for v in row] for row in found]
+    return found, list(map(list, q))
+
+
+@_equation("EQ-SPEC-SCHUR-001")
+def _turned(rows: Rows) -> tuple[Rows, Rows]:
+    """Return ``T`` and ``Q`` for a complex matrix from steps with rotations.
+
+    Raises:
+        ArithmeticError: If the iteration does not converge.
 
     References:
         [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
@@ -350,28 +387,6 @@ def _exchanged(t: Rows, q: Rows, k: int) -> None:
             row[k + 1] = c * y - back * x
     t[k][k], t[k + 1][k + 1] = second, first
     t[k + 1][k] = 0.0j
-
-
-@_equation("EQ-SPEC-SCHUR-002")
-def triangular_sylvester(a: Rows, b: Rows, c: Rows) -> Rows:
-    """Return ``X`` with ``A X - X B = C`` for upper triangular ``A`` and ``B``.
-
-    References:
-        [EQ-SPEC-SCHUR-002]. No other equation is evaluated.
-
-    """
-    p, r = len(a), len(b)
-    x = [[0.0j] * r for _ in range(p)]
-    for j in range(r):
-        column = [b[k][j] for k in range(j)]
-        for i in range(p - 1, -1, -1):
-            rest = c[i][j] - sum(a[i][k] * x[k][j] for k in range(i + 1, p))
-            rest += sum(x[i][k] * v for k, v in enumerate(column))
-            gap = a[i][i] - b[j][j]
-            if gap == 0.0:
-                raise ArithmeticError("two eigenvalues that must differ are equal")
-            x[i][j] = rest / gap
-    return x
 
 
 @_equation("EQ-SPEC-SCHUR-002")

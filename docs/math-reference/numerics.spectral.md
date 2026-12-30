@@ -166,13 +166,17 @@ In the direction `u` the largest eigenvalue of `(conj(u) A + u A*)/2` is the lar
 
 ### EQ-SPEC-SCHUR-001 — Triangular form of a matrix
 
-`A = Q T Q*` with `Q* Q = I` and an upper triangular `T`. Reflections make `A` a Hessenberg matrix; steps `H - s = Q_k R_k`, `H <- R_k Q_k + s` with shifts from the last block make the entries below the diagonal zero. Neighbours on the diagonal are exchanged by one rotation.
+`A = Q T Q*` with `Q* Q = I` and an upper triangular `T`. Reflections make `A` a Hessenberg matrix; steps `H - s = Q_k R_k`, `H <- R_k Q_k + s` with shifts from the last block make the entries below the diagonal zero. A real matrix is reduced in real arithmetic with two shifts at a time ([EQ-SUR-ROM-012]) to blocks `[[a, b], [c, d]]` of two rows; the rotation with the first column `(p + i r, c)`, where `d + p + i r` is an eigenvalue, makes such a block triangular. Neighbours on the diagonal are exchanged by one rotation.
 
 - Domain: every square matrix.
 - Meaning: the computed form is the exact one of a matrix that differs from `A` by some units of rounding.
 - Code: `numerics.spectral.schur_form`, `.SchurForm`.
 - Source: [REF-GOLUB-VANLOAN-2013].
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
+- Builds on:
+  - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula)
+- Used by:
+  - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.real_schur`; uncertain)
 - Registry: [EQ-SPEC-SCHUR-001](../equation-registry.md#eq-spec-schur-001--triangular-form-of-a-matrix)
 
 ### EQ-SPEC-SCHUR-002 — Projection on an invariant space

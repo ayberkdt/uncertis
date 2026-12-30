@@ -82,7 +82,10 @@ _NATIVE: Final = Path(__file__).parent / "../../../native"
 _OUTDATED: Final = "it was built from other files than those in native/; build it again"
 #: Kernels that form lengths as ``math.hypot`` does.
 _WITH_LENGTHS: Final = frozenset(
-    {"norm", "reduced_system", "rotated_columns", "reflected_columns"}
+    {
+        *("balanced", "complex_size", "complex_triangle", "norm", "real_schur"),
+        *("reduced_system", "reflected_columns", "rotated_columns", "schur_vectors"),
+    }
 )
 #: Kernels that form sums as the built-in ``sum`` does.
 _WITH_SUMS: Final = frozenset(
@@ -98,7 +101,11 @@ _WITH_SUMS: Final = frozenset(
 )
 #: Kernels that calculate with complex numbers.
 _WITH_COMPLEX: Final = frozenset(
-    {"eliminated", "eliminated_solution", "stage_round", "transform"}
+    {
+        *("complex_combined", "complex_product", "complex_triangle", "eliminated"),
+        *("eliminated_solution", "schur_vectors", "stage_round", "transform"),
+        *("triangular_root", "triangular_sylvester", "upper_solved"),
+    }
 )
 #: Kernels that form powers as ``x ** 3`` does.
 _WITH_POWERS: Final = frozenset(

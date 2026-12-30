@@ -1313,9 +1313,11 @@ The residual norm is `phi_k = |s_k| phi_(k-1)` and `||A r_(k-1)|| = phi_(k-1)
 `H <- Q' H Q`, where `Q` is built in real arithmetic from its first column by
 reflections in three planes; deflation of
 `|h_(l,l-1)| <= eps (|h_(l-1,l-1)| + |h_(l,l)|)`; blocks of size one and two that
-remain give real eigenvalues or exact conjugate pairs;
-eigenvectors from `(A - (lambda + delta) I) v_(k+1) = v_k`, three steps,
-`delta = 1e-10 ||A||_F`. The matrix is balanced first ([EQ-LINALG-BAL-001]).
+remain give real eigenvalues or exact conjugate pairs, and those with real ones are
+made triangular by a rotation. With `A = Q T Q'` the eigenvectors are `x = Q y`,
+where `T y = lambda y` is solved from the last component to the first; a difference
+of eigenvalues below `eps max |t_ij|` is replaced by that number. The matrix is
+balanced first ([EQ-LINALG-BAL-001]).
 
 - Domain: finite real square matrix; at most 100 sweeps per eigenvalue,
   otherwise `ValueError`.
@@ -1331,7 +1333,11 @@ eigenvectors from `(A - (lambda + delta) I) v_(k+1) = v_k`, three steps,
   - [REF-WILKINSON-1965](../references.md#ref-wilkinson-1965): James H. Wilkinson. *The Algebraic Eigenvalue Problem*. Oxford University Press, 1965. Cited for shifted QR iteration, Wilkinson shifts and inverse iteration for eigenvectors. The book has no DOI; title, author and year confirmed through a review indexed by Crossref (DOI 10.1137/1008125) on 2026-11-27.
 - Also names: [`uq.surrogates`](uq.surrogates.md)
 - Builds on:
-  - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register formula; code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg.nonsymmetric._prepared`)
+  - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register formula; code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.schur_vectors`)
+  - [EQ-SPEC-SCHUR-001](numerics.spectral.md#eq-spec-schur-001--triangular-form-of-a-matrix) Triangular form of a matrix (code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.real_schur`; uncertain)
+- Used by:
+  - [EQ-SPEC-SCHUR-001](numerics.spectral.md#eq-spec-schur-001--triangular-form-of-a-matrix) Triangular form of a matrix (register formula)
+  - [EQ-TS-VAR-003](stats.timeseries.md#eq-ts-var-003--companion-form-stability-and-hessenberg-qr-eigenvalues) Companion form, stability, and Hessenberg QR eigenvalues (register formula)
 - Registry: [EQ-SUR-ROM-012](../equation-registry.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix)
 
 ### EQ-LINALG-BAL-001 — Balancing a matrix by powers of two
@@ -1347,7 +1353,7 @@ eigenvectors from `(A - (lambda + delta) I) v_(k+1) = v_k`, three steps,
 - Used by:
   - [EQ-DYN-ORB-001](dynamics.md#eq-dyn-orb-001--newtons-method-for-a-periodic-orbit) Newton's method for a periodic orbit (register formula; code `dynamics.orbits._sizes` via `numerics.linalg.nonsymmetric.typical_sizes`)
   - [EQ-DYN-STAB-001](dynamics.md#eq-dyn-stab-001--stability-from-two-sums-of-squares) Stability from two sums of squares (code `dynamics.stability._state_sizes` via `numerics.linalg.nonsymmetric.balance`)
-  - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula; code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg.nonsymmetric._prepared`)
+  - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula; code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.schur_vectors`)
 - Registry: [EQ-LINALG-BAL-001](../equation-registry.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two)
 
 ## `uncertis.numerics.linalg.operators`

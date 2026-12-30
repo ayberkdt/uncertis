@@ -62,7 +62,7 @@ from uncertis.numerics.linalg import (
     inverse_spd,
     symmetric_eigen,
 )
-from uncertis.numerics.linalg.nonsymmetric import eigen_nonsymmetric
+from uncertis.numerics.linalg.nonsymmetric import eigenvalues_nonsymmetric
 
 __all__ = ["ControlInformation", "information_for_control", "least_data_rate"]
 
@@ -108,7 +108,7 @@ def least_data_rate(transition: Rows, *, unit: Unit = "bits") -> float:
     a = as_matrix(transition)
     if any(len(row) != len(a) for row in a):
         raise ValueError("the transition matrix must be square")
-    sizes = [abs(value) for value in eigen_nonsymmetric(a)[0]]
+    sizes = [abs(value) for value in eigenvalues_nonsymmetric(a)]
     return math.fsum(math.log(v) for v in sizes if v > 1.0) * _factor(unit)
 
 

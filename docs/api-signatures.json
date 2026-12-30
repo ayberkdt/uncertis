@@ -5248,6 +5248,7 @@
    "discretize_linear_sde": {"kind": "function", "signature": "(drift, diffusion, step, *, exact=False)", "stability": "experimental"},
    "dot": {"kind": "function", "signature": "(left, right)", "stability": "stable"},
    "eigen_nonsymmetric": {"kind": "function", "signature": "(matrix)", "stability": "experimental"},
+   "eigenvalues_nonsymmetric": {"kind": "function", "signature": "(matrix)", "stability": "experimental"},
    "elimination_tree": {"kind": "function", "signature": "(matrix, permutation=None)", "stability": "experimental"},
    "from_dense": {"kind": "function", "signature": "(rows, *, format='csr', explicit_zeros='drop')", "stability": "experimental"},
    "from_scipy_sparse": {"kind": "function", "signature": "(obj, *, explicit_zeros='keep')", "stability": "experimental"},
@@ -8040,6 +8041,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7907,
+ "public_names": 7908,
  "schema": 1
 }

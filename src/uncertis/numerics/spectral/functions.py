@@ -37,17 +37,16 @@ import cmath
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.differential_algebra import complex_expansion
+from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.spectral import _matrices as m
-from uncertis.numerics.spectral.schur import (
-    ordered,
-    triangular_sylvester,
-    triangularized,
-)
+from uncertis.numerics.spectral.schur import ordered, triangularized
 
 __all__ = [
     "BranchCutError",
@@ -486,7 +485,23 @@ def _off_the_cut(t: Rows, name: str, *, zero: bool = False) -> None:
 
 @_equation("EQ-SPEC-FUN-003")
 def _triangular_root(t: Rows) -> Rows:
-    """Return the principal root of an upper triangular matrix, column by column.
+    """Return the principal root of an upper triangular matrix.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
+    return _root_above(t, [cmath.sqrt(row[i]) for i, row in enumerate(t)])
+
+
+@_compiled("triangular_root")
+@_equation("EQ-SPEC-FUN-003")
+def _root_above(t: Rows, heads: list[complex]) -> Rows:
+    """Return a root of an upper triangular matrix, column by column.
+
+    Args:
+        t: The matrix.
+        heads: Roots of the numbers on its diagonal.
 
     References:
         [EQ-SPEC-FUN-003]. No other equation is evaluated.
@@ -495,14 +510,16 @@ def _triangular_root(t: Rows) -> Rows:
     n = len(t)
     root = [[0.0j] * n for _ in range(n)]
     for j in range(n):
-        root[j][j] = cmath.sqrt(t[j][j])
+        root[j][j] = heads[j]
+        below: list[complex] = []  # The entries of the root under the present one.
         for i in range(j - 1, -1, -1):
-            if t[i][j] == 0.0 and all(
-                root[i][k] * root[k][j] == 0.0 for k in range(i + 1, j)
-            ):
-                continue
-            rest = t[i][j] - sum(root[i][k] * root[k][j] for k in range(i + 1, j))
-            root[i][j] = rest / (root[i][i] + root[j][j])
+            wanted = t[i][j]
+            terms = list(map(mul, root[i][i + 1 : j], below))
+            if wanted != 0.0 or any(terms):
+                if terms:
+                    wanted -= sum(terms)
+                root[i][j] = wanted / (heads[i] + heads[j])
+            below.insert(0, root[i][j])
     return root
 
 
@@ -525,6 +542,7 @@ def _exact_differences(near: Rows, start: Rows, count: int) -> None:
         )
 
 
+@_compiled("upper_solved")
 @_equation("EQ-SPEC-FUN-002")
 def _upper_solved(t: Rows, right: Rows) -> Rows:
     """Return ``T^(-1) B`` for an upper triangular matrix.

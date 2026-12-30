@@ -13,6 +13,8 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis.core.kernels import compiled as _compiled
+from uncertis.numerics.linalg._complex_rows import product as product
 
 Rows = list[list[complex]]
 
@@ -60,18 +62,6 @@ def unit(n: int) -> Rows:
 
 
 @_equation("EQ-SPEC-SCHUR-001")
-def product(a: Sequence[Sequence[complex]], b: Sequence[Sequence[complex]]) -> Rows:
-    """Return ``A B``.
-
-    References:
-        [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
-
-    """
-    columns = list(zip(*b, strict=True))
-    return [[sum(map(mul, row, c)) for c in columns] for row in a]
-
-
-@_equation("EQ-SPEC-SCHUR-001")
 def image(a: Sequence[Sequence[complex]], v: Sequence[complex]) -> list[complex]:
     """Return ``A v``.
 
@@ -93,6 +83,7 @@ def adjoint(a: Sequence[Sequence[complex]]) -> Rows:
     return [[v.conjugate() for v in column] for column in zip(*a, strict=True)]
 
 
+@_compiled("complex_combined")
 @_equation("EQ-SPEC-SCHUR-001")
 def combined(
     a: Sequence[Sequence[complex]], b: Sequence[Sequence[complex]], share: complex = 1.0
@@ -120,6 +111,7 @@ def scaled(a: Sequence[Sequence[complex]], share: complex) -> Rows:
     return [[share * v for v in row] for row in a]
 
 
+@_compiled("complex_size")
 @_equation("EQ-SPEC-SCHUR-001")
 def size(a: Sequence[Sequence[complex]]) -> float:
     """Return the norm of Frobenius.
@@ -128,7 +120,7 @@ def size(a: Sequence[Sequence[complex]]) -> float:
         [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
 
     """
-    return math.hypot(*(p for row in a for v in row for p in (v.real, v.imag)))
+    return math.hypot(*[p for row in a for v in row for p in (v.real, v.imag)])
 
 
 @_equation("EQ-SPEC-SCHUR-001")

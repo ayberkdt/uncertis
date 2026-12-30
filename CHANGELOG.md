@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0734)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0736)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -48,11 +48,20 @@ the mathematics re-derived.
 - Six loops of Markov chains have kernels: Metropolis, Langevin, slices along coordinates and ellipses, Hamiltonian trajectories and stretch moves. For a recorded density
   short runs are 1.8 to 4.9 times as fast, and 2,000 iterations without U-turns 6 times (ADR-0734).
 - With `gradient="recorded"` all chains of a run share one record, so fewer calls of the log density are reported than before (ADR-0734).
+- Eigenvalues, eigenvectors and functions of general matrices come from one real Schur form with kernels. Values and vectors of a matrix with 24 rows take
+  0.21 ms instead of 46, without kernels 9 instead of 38; for 100 rows it is 5.6 ms instead of seven seconds. Last digits change (ADR-0736).
+- New: `numerics.linalg.eigenvalues_nonsymmetric`, the eigenvalues alone in half the time (ADR-0736).
+- `BirkhoffNormalForm.coefficients` lists all powers of the actions, also those with the coefficient zero (ADR-0736).
 
 ### Fixed (reduced models, ADR-0735)
 
 - `balanced_truncation` returned singular values that were up to 41 percent too large if they fall fast, because its basis was not orthonormal. The models were not the
   balanced ones, and in one case the error was above a bound with `proved=True`. Models of systems with more than about ten states should be formed again.
+
+### Fixed (general matrices, ADR-0736)
+
+- `eigen_nonsymmetric` raised an error for some matrices that have no basis of eigenvectors, such as `[[2, -1], [1, 0]]`, and returned inaccurate vectors for eigenvalues that
+  occur more than once.
 
 ### Fixed (recorded functions, ADR-0715)
 

@@ -49,7 +49,11 @@ from uncertis.dynamics.continuation import (
 )
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.autodiff.recurrences import TaylorRecurrence
-from uncertis.numerics.linalg import balance, eigen_nonsymmetric
+from uncertis.numerics.linalg import (
+    balance,
+    eigen_nonsymmetric,
+    eigenvalues_nonsymmetric,
+)
 from uncertis.numerics.linalg.nonsymmetric import _complex_solve, typical_sizes
 
 __all__ = [
@@ -270,7 +274,7 @@ class _Family:
         """
         n = self.dimension
         rows = [row[:n] for row in self.problem(u)[1]]
-        values = eigen_nonsymmetric(rows)[0]
+        values = eigenvalues_nonsymmetric(rows)
         return Equilibrium(
             tuple(u[:n]), u[n], tuple(sorted(values, key=lambda v: (-v.real, v.imag)))
         )
@@ -504,7 +508,7 @@ def _hopf(family: _Family, u: Sequence[float]) -> tuple[float, float, Complex]:
     """
     n = family.dimension
     rows = [row[:n] for row in family.problem(u)[1]]
-    values = eigen_nonsymmetric(rows)[0]
+    values = eigenvalues_nonsymmetric(rows)
     pairs = [v for v in values if v.imag > 0.0 and turning(v, values)]
     if not pairs:
         raise ContinuationError("there is no complex pair of eigenvalues")

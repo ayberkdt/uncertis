@@ -5416,10 +5416,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="adr0499_eigen_eigenvalues_not_rescaled",
         path="uncertis/numerics/linalg/nonsymmetric.py",
         old=(
-            "        complex(_shift(z.real, exponent), _shift(z.imag, "
-            "exponent)) for z in eigenvalues\n"
+            "        [complex(_shift(z.real, exponent), _shift(z.imag, "
+            "exponent)) for z in values]\n"
         ),
-        new="        z for z in eigenvalues\n",
+        new="        list(values)\n",
         tests=("test_assurance_guard_reduced_order.EigenGeneralScaleTests",),
         origin="defect 15 of ADR-0499",
         meaning=(
@@ -5431,7 +5431,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0499_eigen_unrepresentable_check_off",
         path="uncertis/numerics/linalg/nonsymmetric.py",
-        old="    if not all(cmath.isfinite(z) for z in restored):\n",
+        old="    if not all(map(cmath.isfinite, found)):\n",
         new="    if False:\n",
         tests=("test_assurance_guard_reduced_order.EigenGeneralScaleTests",),
         origin="defect 15 of ADR-0499",
@@ -22189,21 +22189,102 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="eigen_reflection_from_one_side",
-        path="uncertis/numerics/linalg/nonsymmetric.py",
-        old="        for i in range(low, min(k + 3, high) + 1):\n",
-        new="        for i in range(k, min(k + 3, high) + 1):\n",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old="        for row in h[top : min(k + 3, high) + 1]:\n",
+        new="        for row in h[k : min(k + 3, high) + 1]:\n",
         tests=("test_nonsymmetric_eigenvalues",),
         origin="negative control of ADR-0628",
         meaning="a reflection misses the rows above the bulge",
     ),
     Mutant(
         name="eigen_without_exceptional_shift",
-        path="uncertis/numerics/linalg/nonsymmetric.py",
-        old="            if sweeps % 10 == 0:\n",
-        new="            if sweeps % 10 == 11:\n",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old="        if steps % _UNUSUAL == 0:\n",
+        new="        if steps % _UNUSUAL == _UNUSUAL:\n",
         tests=("test_nonsymmetric_eigenvalues",),
         origin="negative control of ADR-0628",
         meaning="the iteration stops at a cyclic permutation",
+    ),
+    Mutant(
+        name="schur_deflation_a_thousand_units_early",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old="            if abs(h[low][low - 1]) <= EPS * local:\n",
+        new="            if abs(h[low][low - 1]) <= 1e3 * EPS * local:\n",
+        tests=("test_general_matrices.SchurForms",),
+        origin="negative control of ADR-0736",
+        meaning="an entry below the diagonal that is no rounding error is dropped",
+    ),
+    Mutant(
+        name="schur_split_keeps_the_rows_beside_the_block",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old=(
+            "    h[k][k + 2 :] = [cosine * x + sine * y for x, y in "
+            "zip(one, two, strict=True)]\n"
+        ),
+        new="    h[k][k + 2 :] = one\n",
+        tests=("test_general_matrices.SchurForms",),
+        origin="negative control of ADR-0736",
+        meaning="the rotation of a block misses one row of the triangle and of Q'",
+    ),
+    Mutant(
+        name="schur_step_starts_too_low",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old="        if above <= EPS * abs(a) * around:\n",
+        new="        if above <= 1e6 * EPS * abs(a) * around:\n",
+        tests=("test_general_matrices.SchurForms",),
+        origin="negative control of ADR-0736",
+        meaning="a step ignores an entry that is no rounding error",
+    ),
+    Mutant(
+        name="schur_vectors_with_a_wrong_block",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old="                u = (above + b * v) / p\n",
+        new="                u = (above - b * v) / p\n",
+        tests=("test_general_matrices.Eigenvectors",),
+        origin="negative control of ADR-0736",
+        meaning="vectors are wrong if a pair of conjugate eigenvalues stands above",
+    ),
+    Mutant(
+        name="schur_vectors_of_equal_eigenvalues_divide_by_zero",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old=(
+            "            y.insert(0, rest / (gap if abs(gap) >= small "
+            "else small))\n"
+        ),
+        new="            y.insert(0, rest / (gap if abs(gap) > 0.0 else 1.0))\n",
+        tests=("test_general_matrices.Eigenvectors",),
+        origin="negative control of ADR-0736",
+        meaning=(
+            "vectors of equal eigenvalues have a residual that is no "
+            "rounding error"
+        ),
+    ),
+    Mutant(
+        name="schur_vectors_in_the_units_of_the_balanced_matrix",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old=(
+            "        w * math.fsum(map(mul, line, y)) for line, w in "
+            "zip(lines, weights, strict=True)\n"
+        ),
+        new=(
+            "        math.fsum(map(mul, line, y)) for line, w in "
+            "zip(lines, weights, strict=True)\n"
+        ),
+        tests=("test_general_matrices.Eigenvectors",),
+        origin="negative control of ADR-0736",
+        meaning="eigenvectors lose the units of the states",
+    ),
+    Mutant(
+        name="schur_triangle_without_the_share_of_the_gap",
+        path="uncertis/numerics/linalg/_real_schur.py",
+        old="            -2.0 * b * real * imaginary - gap * imaginary,\n",
+        new="            -2.0 * b * real * imaginary,\n",
+        tests=("test_general_matrices.SchurForms",),
+        origin="negative control of ADR-0736",
+        meaning=(
+            "the entry beside a pair is wrong if its block has two "
+            "different heads"
+        ),
     ),
     Mutant(
         name="balancing_with_one_pass",

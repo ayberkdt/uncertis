@@ -17475,15 +17475,15 @@ On a common sample of `T = n - M` observations, for `m = 0..M`:
 
 `Y_t = A Y_(t-1) + U_t`, `Y_t = (y_t', ..., y_(t-p+1)')'`,
 `A = [[A_1, ..., A_p], [I_(K(p-1)), 0]]`; the VAR is stable iff every
-eigenvalue of `A` has modulus below one. Eigenvalues by reduction to upper
-Hessenberg form with elementary stabilized similarities and the implicitly
-double-shifted Francis QR iteration with deflation.
+eigenvalue of `A` has modulus below one. The eigenvalues are those of
+[EQ-SUR-ROM-012]: balancing, reduction to upper Hessenberg form by reflections and
+the implicitly double-shifted Francis QR iteration with deflation.
 
 - Domain: real `Kp x Kp` matrix.
 - Meaning: stability implies stationarity and a convergent moving-average
   representation; a modulus at one signals a unit root.
 - Code: `stats.timeseries.VARFit.companion_matrix`, `stats.timeseries.VARFit.eigenvalues`,
-  `stats.timeseries.VARFit.is_stable`, `stats.timeseries._eigen.eigenvalues`.
+  `stats.timeseries.VARFit.is_stable`.
 - Source: [REF-LUTKEPOHL-2005, Chapter 2], [REF-GOLUB-VANLOAN-2013,
   Sections 7.4 and 7.5].
 
@@ -30916,9 +30916,11 @@ selected coefficient: the median of the non-zero `xi^b_ji` where
 `H <- Q' H Q`, where `Q` is built in real arithmetic from its first column by
 reflections in three planes; deflation of
 `|h_(l,l-1)| <= eps (|h_(l-1,l-1)| + |h_(l,l)|)`; blocks of size one and two that
-remain give real eigenvalues or exact conjugate pairs;
-eigenvectors from `(A - (lambda + delta) I) v_(k+1) = v_k`, three steps,
-`delta = 1e-10 ||A||_F`. The matrix is balanced first ([EQ-LINALG-BAL-001]).
+remain give real eigenvalues or exact conjugate pairs, and those with real ones are
+made triangular by a rotation. With `A = Q T Q'` the eigenvectors are `x = Q y`,
+where `T y = lambda y` is solved from the last component to the first; a difference
+of eigenvalues below `eps max |t_ij|` is replaced by that number. The matrix is
+balanced first ([EQ-LINALG-BAL-001]).
 
 - Domain: finite real square matrix; at most 100 sweeps per eigenvalue,
   otherwise `ValueError`.
@@ -47585,7 +47587,7 @@ With `G_i = span{ad_f^k g_j : k <= i}`: constant ranks near `x`, `G_(n-1)` of ra
 
 ### EQ-SPEC-SCHUR-001 — Triangular form of a matrix
 
-`A = Q T Q*` with `Q* Q = I` and an upper triangular `T`. Reflections make `A` a Hessenberg matrix; steps `H - s = Q_k R_k`, `H <- R_k Q_k + s` with shifts from the last block make the entries below the diagonal zero. Neighbours on the diagonal are exchanged by one rotation.
+`A = Q T Q*` with `Q* Q = I` and an upper triangular `T`. Reflections make `A` a Hessenberg matrix; steps `H - s = Q_k R_k`, `H <- R_k Q_k + s` with shifts from the last block make the entries below the diagonal zero. A real matrix is reduced in real arithmetic with two shifts at a time ([EQ-SUR-ROM-012]) to blocks `[[a, b], [c, d]]` of two rows; the rotation with the first column `(p + i r, c)`, where `d + p + i r` is an eigenvalue, makes such a block triangular. Neighbours on the diagonal are exchanged by one rotation.
 
 - Domain: every square matrix.
 - Meaning: the computed form is the exact one of a matrix that differs from `A` by some units of rounding.

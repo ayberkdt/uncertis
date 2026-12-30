@@ -8,7 +8,7 @@ C sources of the optional extension module `uncertis.core._compiled`
 [ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
 [ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
 [ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
-[ADR-0734](../docs/adr/ADR-0734-chains-in-compiled-code.md)). The library works
+[ADR-0736](../docs/adr/ADR-0736-one-triangular-form-for-general-matrices.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -106,7 +106,9 @@ Linear algebra, integration and recorded functions:
 
 | File | Content |
 |---|---|
-| `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
+| `dense.c` | Products, factorizations, solves, eigenvalues of symmetric matrices, singular values |
+| `spectra.c` | General real matrices: balancing, the Schur form, eigenvectors, the complex triangle |
+| `triangles.c` | Matrices of complex numbers: products, equations with triangles, the root of a triangle |
 | `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
 | `elimination.c` | Narrow linear systems of floats and complex numbers, and a round of the iteration for implicit steps |
 | `transforms.c` | Discrete Fourier transforms of complex and real numbers |

@@ -750,7 +750,7 @@ imports only from its own layer or a lower one, and the architecture test
 rejects every upward import and import cycle. The diagram is generated from
 that test's layer map by
 [`tools/build_readme_figures.py`](https://github.com/ayberkdt/uncertis/blob/main/tools/build_readme_figures.py).
-61 package areas and 7,907 public names, all documented in the
+61 package areas and 7,908 public names, all documented in the
 [API reference](https://github.com/ayberkdt/uncertis/blob/main/docs/api-reference.md).
 Blocks are coloured by domain; the dynamics and orchestration packages share
 the hue of the foundations.

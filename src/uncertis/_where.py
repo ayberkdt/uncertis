@@ -3038,7 +3038,9 @@ MODULES: Final[dict[str, dict[str, str]]] = {
         ),
         "uncertis.numerics.linalg.minres": "check_operator_symmetry minres",
         "uncertis.numerics.linalg.minres_qlp": "MinresQlpResult minres_qlp",
-        "uncertis.numerics.linalg.nonsymmetric": "balance eigen_nonsymmetric",
+        "uncertis.numerics.linalg.nonsymmetric": (
+            "balance eigen_nonsymmetric eigenvalues_nonsymmetric"
+        ),
         "uncertis.numerics.linalg.operators": (
             "AdjointTestResult BlockDiagonalOperator CallbackOperator ComposedOperator "
             "Convolution1DOperator CountingOperator DenseOperator DiagonalOperator "

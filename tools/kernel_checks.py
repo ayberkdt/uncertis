@@ -184,6 +184,7 @@ RUNS = ("test_model_runs",)
 RESAMPLES = ("test_resampled_rows",)
 CHAINS = ("test_compiled_chains",)
 DIAGNOSTICS = (*ORDINARY, "test_convergence_kernels")
+MATRICES = (*ORDINARY, "test_general_matrices")
 CALLED = ("test_kernel_interrupts.FunctionsOfPython",)
 PAIRS = ("test_permutation_statistics",)
 #: A module that forms other random numbers than Python is not asked for them.
@@ -919,6 +920,113 @@ ERRORS: tuple[PlantedError, ...] = (
         "        if (!(left < right))\n            break;\n    }\n",
         CHAINS,
         "a point that was refused is kept",
+    ),
+    PlantedError(
+        "balancing_without_the_nearest_power",
+        "spectra.c",
+        "one > two ? 0.5 : one < two ? -0.5 : 0.0;",
+        "0.0;",
+        ORDINARY,
+        "a scaling is rounded to the wrong power of two",
+    ),
+    PlantedError(
+        "reflections_that_miss_a_column",
+        "spectra.c",
+        "!reflect_rows(form, &form->q, start, 1, share)",
+        "!reflect_rows(form, &form->q, start, 8, share)",
+        ORDINARY,
+        "the first columns of the orthogonal matrix are not changed",
+    ),
+    PlantedError(
+        "steps_without_the_rows_above",
+        "spectra.c",
+        "for (Py_ssize_t i = whole ? 0 : low; i <= last; i++) {",
+        "for (Py_ssize_t i = low; i <= last; i++) {",
+        ORDINARY,
+        "the triangle is right only beside the active block",
+    ),
+    PlantedError(
+        "steps_that_start_too_low",
+        "spectra.c",
+        "if (above <= EPSILON * fabs(a) * around)",
+        "if (above <= 1e6 * EPSILON * fabs(a) * around)",
+        ORDINARY,
+        "an entry that is no rounding error is left out",
+    ),
+    PlantedError(
+        "shifts_that_are_unusual_too_late",
+        "spectra.c",
+        "if (steps % UNUSUAL == 0) {",
+        "if (steps % (UNUSUAL + 1) == 0) {",
+        MATRICES,
+        "a matrix with a cycle gets other steps than in Python",
+    ),
+    PlantedError(
+        "blocks_with_the_sum_beside_them",
+        "spectra.c",
+        "one[k + 1] = b - c;",
+        "one[k + 1] = b + c;",
+        ORDINARY,
+        "the entry beside two real eigenvalues is wrong",
+    ),
+    PlantedError(
+        "vectors_behind_a_block",
+        "spectra.c",
+        "y[i - 1] = (s * y[i] - rest) / c;",
+        "y[i - 1] = (s * y[i] + rest) / c;",
+        ORDINARY,
+        "a vector is wrong if a pair stands above and its first row is small",
+    ),
+    PlantedError(
+        "vectors_that_grow_without_limit",
+        "spectra.c",
+        "if (top >= LARGE)",
+        "if (top >= 0x1p1000)",
+        MATRICES,
+        "a vector with large numbers is not scaled back",
+    ),
+    PlantedError(
+        "vectors_with_their_second_largest_part_real",
+        "spectra.c",
+        "        if (sizes[i] > sizes[*at])",
+        "        if (sizes[i] >= sizes[*at])",
+        ORDINARY,
+        "of two parts of the same size the last one becomes real",
+    ),
+    PlantedError(
+        "triangles_of_the_other_eigenvalue",
+        "spectra.c",
+        "rows[(k + 1) * n + j] = (Complex){by.real * y - by.sine * x, "
+        "by.imaginary * y};",
+        "rows[(k + 1) * n + j] = (Complex){by.real * y - by.sine * x, "
+        "-by.imaginary * y};",
+        ORDINARY,
+        "a row beside a pair is the conjugate one",
+    ),
+    PlantedError(
+        "equations_without_the_first_column",
+        "triangles.c",
+        "            if (j > 0)\n                rest = plus(",
+        "            if (j > 1)\n                rest = plus(",
+        ORDINARY,
+        "the second column of a solution does not see the first one",
+    ),
+    PlantedError(
+        "roots_with_a_missing_product",
+        "triangles.c",
+        "for (Py_ssize_t k = i + 1; nothing && k < j; k++)",
+        "for (Py_ssize_t k = i + 1; nothing && k < j - 1; k++)",
+        ORDINARY,
+        "an entry of a root stays zero",
+    ),
+    PlantedError(
+        "sums_without_their_factor",
+        "triangles.c",
+        "    if (count == 3 && real)\n        share.re = "
+        "PyFloat_AS_DOUBLE(args[2]);\n    else if (!real)",
+        "    if (!real)",
+        ORDINARY,
+        "a difference of matrices is their sum",
     ),
     PlantedError(
         "scores_of_the_next_rank",
