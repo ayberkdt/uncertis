@@ -58,4 +58,5 @@ themselves on floats. Eight errors were planted into the new C code and three in
 ## Consequences
 
 - With arrays, a function with a kernel takes 1.0 to 1.5 times as long as with floats.
+- Without kernels the smallest calls take longer, because the types are looked at first: scalar products of three to six numbers 7 to 8 percent, and solutions with three unknowns 9 to 10 percent.
 - A new kernel needs one more entry in its line of the table. If the entry is missing, arrays go to Python as before.

@@ -235,14 +235,13 @@ def coerce_finite_sample(
 
     """
     given: tuple[Any, ...] = tuple(plain(values))
-    if len(given) >= _MANY and not _FLOAT.issuperset(map(type, given)):
-        given = floats_of(given)
-    if (
-        len(given) >= _MANY
-        and _FLOAT.issuperset(map(type, given))
-        and math.isfinite(sum(given))
-    ):
-        return given
+    if len(given) >= _MANY:
+        floats = _FLOAT.issuperset(map(type, given))
+        if not floats:
+            given = floats_of(given)
+            floats = _FLOAT.issuperset(map(type, given))
+        if floats and math.isfinite(sum(given)):
+            return given
     result: list[float] = []
     isfinite = math.isfinite
     for index, value in enumerate(given):

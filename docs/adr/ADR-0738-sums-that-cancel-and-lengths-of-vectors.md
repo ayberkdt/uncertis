@@ -21,7 +21,7 @@ method of conjugate gradients.
 
 1. **A second test with twice the digits.** The errors of the additions are added like the products, and the errors of these additions in plain arithmetic. This is again a rounded sum
    with a list of errors, so the same theorem and the same bound hold. Only what it leaves open, which are ties, zeros and sums that nearly are zero, is formed without any
-   error.
+   error. With fewer than 16 terms the first test is followed by the sum without any error at once, which takes less time there.
 2. **Lengths in lanes, with a test.** The kernel knows the sum of the squares to about 32 digits, and so does the loop of Python. If all numbers within the errors of both round to
    the same double, it is the one that Python returns
    ([EQ-LINALG-EXACT-002](../equation-registry.md#eq-linalg-exact-002--the-length-of-a-vector-with-the-digits-of-the-interpreter)). Otherwise the loop of Python runs. Its
@@ -51,5 +51,6 @@ The last column contains the search for the largest number, which the loop needs
 ## Consequences
 
 - Everything that forms lengths or makes vectors orthogonal in compiled code is faster, with the same digits.
-- A sum that is exactly zero, or a tie, takes a little longer than before, because both tests are made in vain.
+- A sum of 16 or more terms that is exactly zero, or a tie, takes a little longer than before, because both tests are made in vain. For six terms the attempt with twice the
+  digits takes 20 to 32 nanoseconds, and the sum without any error 11 to 19. With this attempt for all sums, products and factors of matrices with 6 to 30 rows were 5 to 13 percent slower.
 - The bound for lengths grows with the square of the number of terms. For a million terms one length in a hundred is formed twice.

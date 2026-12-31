@@ -61,9 +61,11 @@ def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
         materialized: tuple[Any, ...] = tuple(values)
     except TypeError as error:
         raise TypeError(f"{name} must be iterable") from error
-    if not _FLOAT.issuperset(map(type, materialized)):
+    floats = _FLOAT.issuperset(map(type, materialized))
+    if not floats:
         materialized = floats_of(materialized)
-    if _FLOAT.issuperset(map(type, materialized)) and math.isfinite(sum(materialized)):
+        floats = _FLOAT.issuperset(map(type, materialized))
+    if floats and math.isfinite(sum(materialized)):
         return materialized
     return tuple(
         require_finite_real(value, name=f"{name}[{index}]")

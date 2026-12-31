@@ -97,9 +97,11 @@ int sum_with_more_digits(const double *x, ptrdiff_t step, const double *y, ptrdi
     return settled(sum.s, sum.c, sum.a, (double)n + 2 * LANES, value);
 }
 
+/* For a few terms the last way takes less time than an attempt with twice the digits. */
 int exact_sum(const double *x, ptrdiff_t step, const double *y, ptrdiff_t n, double *value)
 {
-    return sum_with_more_digits(x, step, y, n, value) || sum_of_parts(x, step, y, n, value);
+    return (n >= 2 * LANES && sum_with_more_digits(x, step, y, n, value)) ||
+           sum_of_parts(x, step, y, n, value);
 }
 
 int sum_of_parts(const double *x, ptrdiff_t step, const double *y, ptrdiff_t n, double *value)
