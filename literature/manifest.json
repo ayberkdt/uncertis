@@ -9280,6 +9280,20 @@
       "title": "Global Sensitivity Analysis: A Novel Generation of Mighty Estimators Based on Rank Statistics",
       "year": 2022
     },
+    "REF-GANDY-SCOTT-2020": {
+      "authors": "Axel Gandy and James Scott",
+      "bibliographic_check": {
+        "checked_at": null,
+        "source": null,
+        "status": "unchecked"
+      },
+      "identifiers": {
+        "arxiv": "2001.06465"
+      },
+      "kind": "article",
+      "title": "Unit Testing for MCMC and other Monte Carlo Methods",
+      "year": 2020
+    },
     "REF-GAO-16-89G": {
       "authors": "U.S. Government Accountability Office",
       "bibliographic_check": {
