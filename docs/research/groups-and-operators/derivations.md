@@ -1404,3 +1404,37 @@ left. The block is kept as the sum of `S` and its change, because one matrix of 
 **Is it zero?** Let `t` be an eigenvalue and `e` the error that is left. A change of the size `e` moves no eigenvalue across a circle on which `e |(z - T)^(-1)| < 1`. For the circle around `t` with the radius `|t|/2` the resolvent is
 bounded with the vectors of `t`, in which every difference of two eigenvalues counts as at least `|t|/2`. So `t` is not zero if `|t| > e |x| |y|` with these vectors. For a simple eigenvalue far from the others this is the first-order
 bound with the condition number. For a chain of `k` vectors, whose computed eigenvalues are about `u^(1/k)`, the product is as large as the inverse of `|t|^(k - 1)`, and the test finds the zeros.
+
+The product of the two lengths is an upper bound and can be far too large for a group of many eigenvalues, because terms cancel in the resolvent. So a second test is needed before eigenvalues are called zero: `T` can only become
+singular by a change of the size `1/|T^(-1)|` or more.
+
+## 50. Rounding errors of a triangular form in a function (EQ-SPEC-DIG-001, EQ-SPEC-DIG-002)
+
+The form `A = Q T Q*` is exact for a matrix that differs from `A` by about `n u |A|`. The position and the speed of a body belong to an eigenvalue zero with a chain of two vectors. In turned coordinates the form gives two numbers of the
+size `u^(1/2)`, whose signs mean nothing. A sign of the matrix that is formed with them has entries of the size `u^(-1/2)`, and nothing in it is right.
+
+**The error is known.** Section 49 shows that `A` is similar to `T + M` with the residual `M = Q* (A Q - Q T)`, and that `M` is known up to `n u |M|` if the entries of `A Q - Q T` are rounded once. The similarity differs from `Q` by
+rounding errors that no condition number multiplies. So
+
+`f(A) = Q f(T + M) Q* = Q (f(T) + L(M) + O(M^2)) Q*`,
+
+where `L` is the derivative of `f` at `T`. `L(M)` is not a bound of the error but the error itself, up to terms of second order. It is added to the result, and it tells how many digits the result had without it.
+
+For the root `R` of `T` the square of `R + E` is `T + M` to first order if `R E + E R = M`, a triangular equation with a solution unless the sum of two eigenvalues of `R` is zero. The logarithm is `2^k log(T^(1/2^k))`. The change of
+every root follows from that of the root before, and near the unit matrix the integral of section 13 is differentiated under its sign: the derivative of `(I + s X)^(-1)` is `-(I + s X)^(-1) s E (I + s X)^(-1)`, and what is left of the
+two terms is `(I + s X)^(-1) E (I + s X)^(-1)`. A power is the exponential of `p log(T)`. It is a square of squares, and `(P + E)^2 = P^2 + P E + E P + O(E^2)`.
+
+*With an eigenvalue zero.* Let `R = [[0, b], [0, H]]`. The equation for the lower left block is `H E_10 = M_10`, those for the other blocks follow in the order `E_11`, `E_01`, and the one for the corner is `b E_10 = M_00`. It does not
+contain `E_00`, because the square of a small corner is of second order. But `A` is singular too, so `T + M` has a vector `[1; w]` that it makes zero, `w = -G^(-1) M_10` with `G = H^2`. The root makes the same vector zero:
+`E_00 + b w = 0`, which gives `E_00 = b H^(-1) E_10`.
+
+*What is left.* The terms of second order are about the share of `L(M)` in the result times `L(M)`. For 223 logarithms of exponentials of whole numbers with a share above `10^(-5)` they were 0.02 of that in the middle and 0.71 at most. If the matrix was balanced, the same must hold after
+the units have been put back, where an entry of `L(M)` can be large beside the result. So a result is refused if `L(M)` is more than a quarter of it, or if the share times `L(M)` is more than a quarter of it in the given units.
+
+**Where an eigenvalue lies** is another question, because the sign of a matrix is constant on both sides of the border and its derivative says nothing. A change `F` of `T` with `|F| = e` moves no eigenvalue across a closed curve on
+which `e |(z - T)^(-1)| < 1`. Near `t_ii` the resolvent is `x y* / (z - t_ii)` plus terms of the other eigenvalues. On the circle with the radius `d` every factor `1/(z - t_kk)` is taken at `t_ii`, with a difference of at least `d`. This
+gives `|x_d| |y_d| / d`, and the condition becomes `e |x_d| |y_d| < d`. The left side falls while `d` grows, so there is one smallest `d`. For a chain of `k` vectors with couplings `c` the product is `(c/d)^(k-1)` and
+`d = (e c^(k-1))^(1/k)`, the known size of the change.
+
+This number is an estimate and often too large. If the border is nearer than `d`, the rule for the resolvent is therefore asked at the point where the line from the eigenvalue meets the border. It is exact: a change of the size
+`1/|(T - z)^(-1)|` makes `z` an eigenvalue, and no smaller one does.

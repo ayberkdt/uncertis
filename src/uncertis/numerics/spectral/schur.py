@@ -37,6 +37,7 @@ from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.spectral import _matrices as m
+from uncertis.numerics.spectral._digits import is_inside
 
 __all__ = ["SchurForm", "schur_form", "spectral_projector"]
 
@@ -147,7 +148,7 @@ def spectral_projector(
     n = len(rows)
     level, units = m.balanced(rows)
     t, q = triangularized(level)
-    ranks = [0 if _is_inside(t, i, inside) else 1 for i in range(n)]
+    ranks = [0 if is_inside(t, i, inside) else 1 for i in range(n)]
     ordered(t, q, ranks)
     k = ranks.count(0)
     if k in (0, n):
@@ -164,28 +165,6 @@ def spectral_projector(
     found = m.product(m.product(q, middle), m.adjoint(q))
     real = m.is_real(matrix) and _symmetric_choice(t, k)
     return m.as_result(m.in_units(found, units), real)
-
-
-@_equation("EQ-SPEC-SCHUR-002")
-def _is_inside(t: Rows, i: int, inside: Callable[[complex], bool]) -> bool:
-    """Return whether an eigenvalue is inside, also after a rounding error.
-
-    Raises:
-        ArithmeticError: If the answer changes within the error of the eigenvalue.
-
-    References:
-        [EQ-SPEC-SCHUR-002]. No other equation is evaluated.
-
-    """
-    value = t[i][i]
-    found = bool(inside(value))
-    error = 4.0 * len(t) * m.UNIT * m.size(t)
-    for change in (error, -error, 1j * error, -1j * error):
-        if value.imag == 0.0 and change.imag != 0.0:
-            continue  # A real eigenvalue of a real matrix stays real.
-        if bool(inside(value + change)) != found:
-            raise ArithmeticError("a rounding error decides which eigenvalues belong")
-    return found
 
 
 @_equation("EQ-SPEC-SCHUR-001")

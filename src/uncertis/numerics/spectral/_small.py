@@ -19,8 +19,9 @@ rounding errors relative to ``M``.
 The same is done again with this block, whose own small eigenvalues need it. The block
 is kept as the sum of ``S`` and its change, because one matrix of floats would not hold
 both. An eigenvalue is zero if the errors that are left, times its condition number,
-reach it. If the steps for ``W`` do not settle, nothing is changed, and the size of
-``M`` decides.
+reach it, and if a change of that size can make the triangle singular. The second test
+is needed for groups of eigenvalues, whose condition numbers say little. If the steps
+for ``W`` do not settle, nothing is changed, and the size of ``M`` decides.
 
 References:
     [EQ-SPEC-SCHUR-003], [REF-KATO-1995].
@@ -32,19 +33,22 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from itertools import pairwise
-from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
-from uncertis.numerics.linalg._rounded_products import rounded_products
 from uncertis.numerics.spectral import _matrices as m
+from uncertis.numerics.spectral._digits import (
+    condition,
+    residual,
+    rounding,
+    stays_away,
+)
 from uncertis.numerics.spectral.schur import ordered, triangularized
 
 __all__ = ["settle_small_eigenvalues"]
 
 Rows = list[list[complex]]
-Real = tuple[tuple[float, ...], ...]
 
 #: Only eigenvalues below this share of the matrix are looked at. The errors of an
 #: eigenvalue zero with a chain of ``k`` vectors are about ``u^(1/k)``.
@@ -62,9 +66,10 @@ def settle_small_eigenvalues(rows: Rows, t: Rows, q: Rows) -> int:
 
     The triangle ``T`` and ``Q`` change in place: small eigenvalues come first, with
     digits relative to themselves. An eigenvalue that cannot be told from zero becomes
-    zero, if there is only one, and so does a block that cannot be told from zero. Other
-    eigenvalues zero belong to chains of vectors. They are only counted, because the
-    triangle with zeros on its diagonal would belong to another matrix.
+    zero and the first one, if there is only one and if it is a rounding error of the
+    triangle. So does a block that cannot be told from zero. Other eigenvalues that may
+    be zero belong to chains of vectors. They are only counted, because the triangle
+    with zeros on its diagonal would belong to another matrix.
 
     Args:
         rows: The matrix ``A``.
@@ -72,15 +77,16 @@ def settle_small_eigenvalues(rows: Rows, t: Rows, q: Rows) -> int:
         q: The unitary matrix of the form.
 
     Returns:
-        The number of eigenvalues that are zero.
+        The number of eigenvalues that are zero or cannot be told from it.
 
     References:
         [EQ-SPEC-SCHUR-003], [REF-KATO-1995].
 
     """
     zeros = _settled((rows,), t, q, 0.0)
-    if len(zeros) == 1:
-        t[zeros[0]][zeros[0]] = 0.0j
+    if len(zeros) == 1 and abs(t[zeros[0]][zeros[0]]) <= rounding(t):
+        ordered(t, q, [int(i != zeros[0]) for i in range(len(t))])
+        t[0][0] = 0.0j
     return len(zeros)
 
 
@@ -112,7 +118,7 @@ def _settled(parts: Sequence[Rows], t: Rows, q: Rows, left: float) -> list[int]:
         for i, v in enumerate(poles)
         if v <= _SMALL * size
         and not (4.0 * above <= v and v > 4.0 * doubt)
-        and not v > doubt * _condition(t, i)
+        and not v > doubt * condition(t, i, 0.5 * v)
     ]
     if not small_ones and left == 0.0:
         return []
@@ -120,7 +126,8 @@ def _settled(parts: Sequence[Rows], t: Rows, q: Rows, left: float) -> list[int]:
     k = ranks.count(0)
     zeros: list[int] = []
     ordered(t, q, ranks)
-    errors = _errors(parts, t, q)
+    errors = residual(parts, t, q)
+    reach = 1.0
     found = _corrected(errors, t, k) if 0 < k < n else None
     if found is None:
         k = 0  # The eigenvalues stay as they are.
@@ -134,9 +141,13 @@ def _settled(parts: Sequence[Rows], t: Rows, q: Rows, left: float) -> list[int]:
         for row in q:
             row[:k] = m.product([row[:k]], turns)[0]
     left += 4.0 * m.size(errors)
-    return zeros + [
-        i for i in range(k, n) if not abs(t[i][i]) > left * _condition(t, i)
+    poles = [abs(row[i]) for i, row in enumerate(t)]
+    others = [
+        i for i in range(k, n) if not poles[i] > left * condition(t, i, 0.5 * poles[i])
     ]
+    if others and stays_away([row[k:] for row in t[k:]], 0.0j, left * reach):
+        return zeros
+    return zeros + others
 
 
 @_equation("EQ-SPEC-SCHUR-003")
@@ -160,60 +171,6 @@ def _border(poles: Sequence[float], small_ones: Sequence[float]) -> float:
     ]
     step, below = max(steps, default=(1.0, 0.0))
     return below if step >= 4.0 else limit
-
-
-@_equation("EQ-SPEC-SCHUR-003")
-def _condition(t: Rows, i: int) -> float:
-    """Return ``|x| |y| / |y* x|`` for the two vectors of an eigenvalue of a triangle.
-
-    Differences to other eigenvalues count as half of this one or more. So the number
-    times ``e`` is below the eigenvalue if no change of the size ``e`` makes it zero,
-    also where it is a multiple one. It is at most four if the entries over the diagonal
-    together are not larger than a quarter of the eigenvalue.
-
-    References:
-        [EQ-SPEC-SCHUR-003]. No other equation is evaluated.
-
-    """
-    pole = t[i][i]
-    least = 0.5 * abs(pole)
-    gaps = [pole - row[k] for k, row in enumerate(t)]
-    gaps = [v if abs(v) > least else complex(least) for v in gaps]
-    if least == 0.0:
-        return math.inf
-    right, other = [1.0 + 0.0j], [1.0 + 0.0j]
-    for k in range(i - 1, -1, -1):
-        right.insert(0, sum(map(mul, t[k][k + 1 : i + 1], right)) / gaps[k])
-    for k in range(i + 1, len(t)):
-        other.append(sum(map(mul, other, [row[k] for row in t[i:k]])) / gaps[k])
-    return m.length(right) * m.length(other)
-
-
-@_equation("EQ-SPEC-SCHUR-003")
-def _errors(parts: Sequence[Rows], t: Rows, q: Rows) -> Rows:
-    """Return ``Q* (A Q - Q T)`` with a residual whose entries are rounded only once.
-
-    References:
-        [EQ-SPEC-SCHUR-003]. No other equation is evaluated.
-
-    """
-    n = len(t)
-    (qr, qi), (tr, ti) = _parts(q), _parts(t)
-    real = [(_turned(qr), tr), (qi, ti)]
-    beside = [(_turned(qr), ti), (_turned(qi), tr)]
-    for ar, ai in map(_parts, parts):
-        real += [(ar, qr), (_turned(ai), qi)]
-        beside += [(ar, qi), (ai, qr)]
-    zero = ((0.0,) * n,) * n
-    residual = [
-        [complex(x, y) for x, y in zip(one, two, strict=True)]
-        for one, two in zip(
-            rounded_products(zero, tuple(real)),
-            rounded_products(zero, tuple(beside)),
-            strict=True,
-        )
-    ]
-    return m.product(m.adjoint(q), residual)
 
 
 @_equation("EQ-SPEC-SCHUR-003")
@@ -255,28 +212,3 @@ def _corrected(errors: Rows, t: Rows, k: int) -> tuple[Rows, Rows, float, float]
     size = m.size(errors) + m.size(w) * (m.size(small) + m.size(rest))
     left = 64.0 * len(t) * m.UNIT * size * reach
     return small, m.combined(first, m.product(beside, w)), left, reach
-
-
-@_equation("EQ-SPEC-SCHUR-003")
-def _parts(rows: Sequence[Sequence[complex]]) -> tuple[Real, Real]:
-    """Return the real and the imaginary part.
-
-    References:
-        [EQ-SPEC-SCHUR-003]. No other equation is evaluated.
-
-    """
-    return (
-        tuple([tuple([v.real for v in row]) for row in rows]),
-        tuple([tuple([v.imag for v in row]) for row in rows]),
-    )
-
-
-@_equation("EQ-SPEC-SCHUR-003")
-def _turned(rows: Real) -> Real:
-    """Return ``-A``.
-
-    References:
-        [EQ-SPEC-SCHUR-003]. No other equation is evaluated.
-
-    """
-    return tuple([tuple([-v for v in row]) for row in rows])

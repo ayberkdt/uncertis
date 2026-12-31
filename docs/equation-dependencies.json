@@ -30727,6 +30727,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-SPEC-DIG-001": [
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-DIG-002",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-SPEC-FUN-001": [
       {
         "certain": false,
@@ -30735,9 +30745,33 @@
           "Units"
         ],
         "relation": "registry_mention"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.spectral.functions._with_digits",
+            "via": "numerics.spectral._digits.corrected"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-DIG-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-SPEC-FUN-002": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.spectral.functions._off_the_cut",
+            "via": "numerics.spectral._digits.is_inside"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-DIG-002",
+        "relation": "uses_result"
+      },
       {
         "certain": true,
         "equation": "EQ-SPEC-SCHUR-003",
@@ -30815,6 +30849,16 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-SPEC-SCHUR-003": [
+      {
+        "certain": false,
+        "equation": "EQ-SPEC-DIG-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-STAT-003": [

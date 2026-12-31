@@ -242,5 +242,8 @@ print(f"{gain.lower:.2f} to {gain.upper:.2f} at the frequency {abs(gain.point):.
   `function_condition` shows it.
 - **Bounds and estimates.** `bound`, `lower` and `upper` are bounds with an allowance for rounding
   errors. `error` and `relative` are estimates.
+- **A position and a speed.** They belong to an eigenvalue zero with a chain of two vectors. Rounding
+  errors move it by `1e-8` to one side or the other, so the sign of such a matrix and a projection
+  for `z.real < 0` raise an error. Ask for `z.real < -1e-3`.
 - **Size.** Everything except `exponential_action` works with full matrices and is meant for some
   dozens of rows.

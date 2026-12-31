@@ -23276,11 +23276,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="powers_from_groups_of_eigenvalues",
         path="uncertis/numerics/spectral/functions.py",
-        old="    power = m.scaled(_triangular_logarithm(t), exponent)\n",
-        new=(
-            "    power = _triangular_function(lambda x: x**exponent, t, q)[0]\n"
-            "    power = _triangular_logarithm(power)\n"
-        ),
+        old="    found = exponential_of_triangle(m.scaled(logarithm, exponent))\n",
+        new="    found = _triangular_function(lambda x: x**exponent, t, q)[0]\n",
         tests=("test_matrix_functions.PowerTests.test_a_third_power",),
         origin="negative control of ADR-0752",
         meaning="a power loses two more digits if ten eigenvalues lie close together",
@@ -23427,6 +23424,93 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="too many exchanges between the temperatures",
     ),
     Mutant(
+        name="group_taken_for_zero",
+        path="uncertis/numerics/spectral/_small.py",
+        old=(
+            "    if others and stays_away([row[k:] for row in t[k:]], 0.0j, left * "
+            "reach):\n"
+        ),
+        new="    if not others:\n",
+        tests=("test_functions_without_digits.ExactResults",),
+        origin="negative control of ADR-0762",
+        meaning="equal eigenvalues far below the size of a matrix count as zeros",
+    ),
+    Mutant(
+        name="error_with_the_wrong_sign",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="    found = m.combined(value, change)\n",
+        new="    found = m.combined(value, change, -1.0)\n",
+        tests=("test_functions_without_digits.ExactResults",),
+        origin="negative control of ADR-0762",
+        meaning="the error of the triangular form is doubled instead of removed",
+    ),
+    Mutant(
+        name="result_without_a_digit_returned",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="    if not (share <= _MOST and share * given[0] <= _MOST * given[1]):\n",
+        new="    if not math.isfinite(share):\n",
+        tests=("test_functions_without_digits.ExactResults",),
+        origin="negative control of ADR-0762",
+        meaning="a logarithm that belongs to rounding errors is returned",
+    ),
+    Mutant(
+        name="result_judged_in_balanced_units_only",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="    if not (share <= _MOST and share * given[0] <= _MOST * given[1]):\n",
+        new="    if not share <= _MOST:\n",
+        tests=("test_functions_without_digits.ExactResults",),
+        origin="negative control of ADR-0762",
+        meaning="the largest entries of a result in the given units have no digit",
+    ),
+    Mutant(
+        name="side_decided_by_a_rounding_error",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="    reach = _wandering(t, i, change)\n",
+        new="    reach = change\n",
+        tests=("test_functions_without_digits.Sides",),
+        origin="negative control of ADR-0762",
+        meaning="a system with a position and a speed gets a sign",
+    ),
+    Mutant(
+        name="side_doubted_far_from_the_border",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="        if not stays_away(t, value + far * way, change):\n",
+        new="        if far:\n",
+        tests=("test_functions_without_digits.Sides",),
+        origin="negative control of ADR-0762",
+        meaning="an estimate that is too large refuses a sign",
+    ),
+    Mutant(
+        name="corner_of_a_singular_root_left_open",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="        [corner, *above],\n",
+        new="        [0.0j, *above],\n",
+        tests=("test_functions_without_digits.ExactResults",),
+        origin="negative control of ADR-0762",
+        meaning="the corrected root of a singular matrix is not singular",
+    ),
+    Mutant(
+        name="one_eigenvalue_over_the_cut",
+        path="uncertis/numerics/spectral/functions.py",
+        old="        if v.real < 0.0 and not real:\n",
+        new="        if v.real < 0.0 and not t:\n",
+        tests=("test_functions_without_digits.Sides",),
+        origin="negative control of ADR-0762",
+        meaning="a rounding error chooses the branch for a complex matrix",
+    ),
+    Mutant(
+        name="power_changed_by_half",
+        path="uncertis/numerics/spectral/_digits.py",
+        old=(
+            "        found = m.combined(m.product(power, found), m.product(found, "
+            "power))\n"
+        ),
+        new="        found = m.scaled(m.product(power, found), 2.0)\n",
+        tests=("test_functions_without_digits.Changes",),
+        origin="negative control of ADR-0762",
+        meaning="a power and its change do not commute",
+    ),
+    Mutant(
         name="symmetry_beside_one",
         path="uncertis/core/_checks.py",
         old="            size = max(abs(one), abs(two), sizes[i] * sizes[j])\n",
@@ -23533,9 +23617,9 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="chains_judged_as_single_vectors",
-        path="uncertis/numerics/spectral/_small.py",
-        old="    return m.length(right) * m.length(other)\n",
-        new="    return min(1.0, m.length(right) * m.length(other))\n",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="    found = m.length(right) * m.length(other)\n",
+        new="    found = min(1.0, m.length(right) * m.length(other))\n",
         tests=("test_matrix_functions.SmallEigenvalueTests",),
         origin="negative control of ADR-0757",
         meaning="the errors of an eigenvalue zero with a chain look like its value",
@@ -23544,8 +23628,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="functions_that_ignore_the_zeros",
         path="uncertis/numerics/spectral/functions.py",
         old=(
-            "    if zeros > 1:  # They may be other small numbers on the diagonal of "
-            "the triangle.\n"
+            "    if zeros:  # They may be other small numbers on the diagonal of the "
+            "triangle.\n"
         ),
         new="    if zeros > len(t):\n",
         tests=("test_matrix_functions.SmallEigenvalueTests",),
@@ -23584,9 +23668,9 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="projection_decided_by_a_rounding_error",
-        path="uncertis/numerics/spectral/schur.py",
-        old="    error = 4.0 * len(t) * m.UNIT * m.size(t)\n",
-        new="    error = 0.0\n",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="    change = 4.0 * rounding(t)\n",
+        new="    change = 1e-9 * rounding(t)\n",
         tests=("test_matrix_functions.TriangularFormTests",),
         origin="negative control of ADR-0756",
         meaning="the sign of an eigenvalue zero is taken from its rounding error",

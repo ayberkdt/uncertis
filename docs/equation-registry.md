@@ -47636,9 +47636,27 @@ With the wanted eigenvalues first, `T = [[A, C], [0, B]]`, and `A X - X B = C` t
 With the residual `E = A Q - Q T`, formed with one rounding for every entry, `A` is similar to `T + M`, `M = Q^(-1) E`. For `T = [[S, C], [0, G]]` with the small eigenvalues in `S` they are the eigenvalues of `S + M_11 + (C + M_12) W` with `G W - W S = W (M_11 + (C + M_12) W) - M_21 - M_22 W`.
 
 - Domain: eigenvalues whose errors `n u |A|` times their condition number can be larger than `2^-32` of them. `W` comes from repeated solutions; if they do not settle, the eigenvalues stay as they are.
-- Meaning: the errors of this block are of the order `u |M|` instead of `u |A|`. The step is repeated with the small eigenvalues of the block. An eigenvalue is zero if the errors that are left can make it zero.
+- Meaning: the errors of this block are of the order `u |M|` instead of `u |A|`. The step is repeated with the small eigenvalues of the block. An eigenvalue is zero if the errors that are left can make it zero, by both rules of [EQ-SPEC-DIG-002].
 - Code: `numerics.spectral._small.settle_small_eigenvalues`, used by all functions of matrices.
 - Source: changes of invariant spaces are the subject of [REF-KATO-1995]. The formula is derived in section 49 of `docs/research/groups-and-operators/derivations.md`.
+
+### EQ-SPEC-DIG-001 — Rounding errors of a triangular form in a function
+
+`A` is similar to `T + M`, `M = Q* (A Q - Q T)`, up to rounding errors of the similarity, so `f(A) = Q (f(T) + L(M)) Q* + O(M^2)` with the derivative `L` of `f` at `T`. For the root `R^2 = T` it is the solution of `R E + E R = M`. For the logarithm this equation is solved with one root after the other, and `log(I + X)` has the derivative `integral_0^1 (I + s X)^(-1) E (I + s X)^(-1) ds`. For a power, `P^2` has the derivative `P E + E P`. If zero is the first eigenvalue, `R = [[0, b], [0, H]]`, then `E_00 = b H^(-1) E_10`, which keeps an eigenvalue zero.
+
+- Domain: used where rounding errors can matter: for a root in which the sum of two eigenvalues is below `|R|/64`, and for other functions if the condition number of an eigenvalue is above 1000 ([EQ-SPEC-DIG-002]).
+- Meaning: the function is corrected by `L(M)`. An error of second order is left. The result is refused if `L(M)` is above a quarter of it, or if this share times `L(M)` is above a quarter of it in the given units.
+- Code: `numerics.spectral._digits.corrected`, used by `matrix_function`, `matrix_logarithm`, `matrix_square_root` and `matrix_power`.
+- Source: derivatives of functions of matrices are the subject of [REF-HIGHAM-2008]. The use of the residual is derived in section 50 of `docs/research/groups-and-operators/derivations.md`.
+
+### EQ-SPEC-DIG-002 — How far an eigenvalue moves
+
+A change of a triangle by a matrix of the size `e` moves the eigenvalue `t_ii` by at most about `d` with `e |x_d| |y_d| = d`. The vectors `x_d` and `y_d` are those of the eigenvalue, with `d` in the place of every smaller difference to another eigenvalue. No such change makes `z` an eigenvalue if `e |(T - z)^(-1)| < 1`.
+
+- Domain: `e = 4 n u |T|` for questions about the side of a border.
+- Meaning: `d` is `e` times the condition number for a simple eigenvalue, and the root of the order `k` of a multiple of `e` for a chain of `k` vectors. If the border is nearer than `d`, the second rule decides at the border. If it does not exclude the change, the question has no answer.
+- Code: `numerics.spectral._digits.is_inside`, used by `matrix_sign`, `spectral_projector` and the functions with a branch cut.
+- Source: [REF-KATO-1995]; section 50 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-SPEC-FUN-001 — Function of a triangular matrix by blocks
 

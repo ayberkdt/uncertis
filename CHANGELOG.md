@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0761)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0762)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,14 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (rounding errors that decide a function of a matrix, ADR-0762)
+
+- `matrix_square_root`, `matrix_logarithm`, `matrix_power` and `matrix_function` **returned matrices without a correct digit** for some matrices far from normal. The root of a matrix of whole numbers with three rows had an error of 448 times
+  its size. The error of the triangular form is known from its residual now. It is removed from the result, or `ArithmeticError` is raised.
+- `matrix_sign` and `spectral_projector` **returned matrices with entries up to `1e12`** for systems with a position and a speed, whose double eigenvalue zero a rounding error moves to one side or the other. They raise an error now.
+  Ask for eigenvalues with `z.real < -1e-3` instead of `z.real < 0`.
+- A group of equal eigenvalues far below the size of a matrix is no longer taken for zeros (a fault of ADR-0757 in this part).
 
 ### Added (samplers against exact laws, ADR-0761)
 
