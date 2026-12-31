@@ -220,9 +220,23 @@ class TriangularFormTests(unittest.TestCase):
         self.assertEqual(spectral_projector([[1.0]], lambda _: False), ((0.0,),))
         exact = spectral_projector([[1.0, 2.0], [0.0, 3.0]], lambda z: z.real < 2.0)
         self.assertLess(size(minus(exact, [[1.0, -1.0], [0.0, 0.0]])), 1e-15)
-        with self.assertRaises(ArithmeticError):
-            answers = iter((True, False))
-            spectral_projector([[1.0, 1.0], [0.0, 1.0]], lambda _: next(answers))
+        with self.assertRaisesRegex(ArithmeticError, "rounding error"):
+            spectral_projector([[1.0, 1.0], [0.0, 1.0]], lambda z: z.real < 1.0)
+
+    def test_projections_that_a_rounding_error_decides(self) -> None:
+        """Rates of jumps have the eigenvalue zero, which is computed with an error."""
+        rates = ((-1.0, 0.7, 0.3), (0.2, -0.5, 0.3), (0.1, 0.4, -0.5))
+        with self.assertRaisesRegex(ArithmeticError, "rounding error"):
+            spectral_projector(rates, lambda z: z.real < 0.0)
+        found = spectral_projector(rates, lambda z: z.real < -1e-9)
+        self.assertAlmostEqual(sum(found[i][i] for i in range(3)), 2.0, delta=1e-14)
+        # A complex eigenvalue can also move in the direction of the imaginary axis.
+        spin = ((1.0, 1.0), (-1.0, 1.0))
+        with self.assertRaisesRegex(ArithmeticError, "rounding error"):
+            spectral_projector(spin, lambda z: z.imag > 1.0)
+        # A real eigenvalue of a real matrix stays real.
+        found = spectral_projector(((1.0, 2.0), (0.0, 3.0)), lambda z: z.imag >= 0.0)
+        self.assertEqual(found, ((1.0, 0.0), (0.0, 1.0)))
 
     def test_wrong_input_is_refused(self) -> None:
         """Shapes and numbers."""
@@ -523,10 +537,10 @@ class BranchCutTests(unittest.TestCase):
     def test_a_real_matrix_has_a_real_root(self) -> None:
         """Imaginary parts that are no rounding errors are an error, not a result."""
         with self.assertRaisesRegex(ArithmeticError, "imaginary"):
-            _realized([[1.0 + 0.1j]], ((1.0,),), None)
-        self.assertEqual(_realized([[1.0 + 1e-9j]], ((1.0,),), None), ((1.0,),))
+            _realized([[1.0 + 0.1j]], (1.0,), ((1.0,),), None)
+        self.assertEqual(_realized([[1.0 + 1e-9j]], (1.0,), ((1.0,),), None), ((1.0,),))
         # The value of another function may be complex.
-        self.assertEqual(_realized([[1j]], ((1.0,),), admath.sqrt), ((1j,),))
+        self.assertEqual(_realized([[1j]], (1.0,), ((1.0,),), admath.sqrt), ((1j,),))
         with mock.patch.object(functions, "exponential_of_triangle") as method:
             method.return_value = [[1.0 + 0.5j]]
             with self.assertRaisesRegex(ArithmeticError, "too close"):
@@ -610,6 +624,89 @@ class PowerTests(unittest.TestCase):
                     self.assertAlmostEqual(
                         found[i][j] / unit ** (j - i) / plain[i][j], 1.0, delta=1e-12
                     )
+
+
+class UnitTests(unittest.TestCase):
+    """States in metres and in nanometres have the same functions."""
+
+    UNITS = (1.0, 2.0**30, 2.0**-27, 2.0**11)
+    ROWS = (
+        (2.0, 0.5, 0.25, -0.375),
+        (-0.5, 1.5, 0.5, 0.125),
+        (0.25, -0.25, 1.0, 0.5),
+        (0.125, 0.375, -0.5, 1.25),
+    )
+
+    def scaled(self, rows: Rows, units: Sequence[float]) -> list[list[Any]]:
+        """Return ``D A D^(-1)`` without rounding errors."""
+        return [
+            [v * x / y for v, y in zip(row, units, strict=True)]
+            for row, x in zip(rows, units, strict=True)
+        ]
+
+    def same(self, found: Rows, expected: Rows, units: Sequence[float]) -> None:
+        """Compare in the units of the balanced matrix."""
+        plain = self.scaled(found, [1.0 / u for u in units])
+        self.assertLess(size(minus(plain, expected)), 1e-13 * size(expected))
+
+    def test_functions(self) -> None:
+        """All functions of the matrix."""
+        half = [[1.5 * (i == j) for j in range(4)] for i in range(4)]
+        saddle = minus(self.ROWS, half)
+        methods: tuple[tuple[Callable[[Rows], Rows], Rows], ...] = (
+            (matrix_logarithm, self.ROWS),
+            (matrix_square_root, self.ROWS),
+            (lambda a: matrix_power(a, 1.0 / 3.0), self.ROWS),
+            (lambda a: matrix_power(a, 7), self.ROWS),
+            (lambda a: matrix_power(a, -2), self.ROWS),
+            (lambda a: matrix_function(admath.sin, a), self.ROWS),
+            (matrix_sign, saddle),
+            (lambda a: spectral_projector(a, lambda z: z.real < 0.0), saddle),
+        )
+        given = self.scaled(self.ROWS, self.UNITS)
+        self.assertGreater(size(given), 1e16)
+        for k, (method, rows) in enumerate(methods):
+            with self.subTest(k=k):
+                found = method(self.scaled(rows, self.UNITS))
+                self.same(found, method(rows), self.UNITS)
+
+    def test_the_estimated_error(self) -> None:
+        """The error in given units is larger by the largest quotient of units."""
+        value, error = matrix_function_with_error(admath.log, self.ROWS)
+        other, larger = matrix_function_with_error(
+            admath.log, self.scaled(self.ROWS, self.UNITS)
+        )
+        exact = self.scaled(value, self.UNITS)
+        self.assertLess(size(minus(other, exact)), larger)
+        self.assertLess(larger, 2.0**62 * error)
+
+    def test_changes(self) -> None:
+        """The derivative, and the largest one as the condition of the function."""
+        rng = random.Random(756)
+        change = [[rng.gauss(0.0, 1.0) for _ in range(4)] for _ in range(4)]
+        given = self.scaled(self.ROWS, self.UNITS)
+        self.same(
+            function_derivative(admath.log, given, self.scaled(change, self.UNITS)),
+            function_derivative(admath.log, self.ROWS, change),
+            self.UNITS,
+        )
+        for units in ((1.0, 1.0, 1.0, 1.0), (1.0, 2.0**9, 2.0**-7, 2.0**4)):
+            given = self.scaled(self.ROWS, units)
+            images = []
+            for k in range(16):
+                one = [[float(4 * i + j == k) for j in range(4)] for i in range(4)]
+                image = function_derivative(admath.exp, given, one)
+                images.append(tuple(v for row in image for v in row))
+            values = singular_value_decomposition(tuple(images)).singular_values
+            found = function_condition(admath.exp, given, steps=60)
+            with self.subTest(units=units):
+                self.assertLess(found.absolute, 1.000001 * values[0])
+                self.assertGreater(found.absolute, 0.98 * values[0])
+                whole = size(matrix_function(admath.exp, given)) / size(given)
+                self.assertAlmostEqual(found.relative * whole / found.absolute, 1.0)
+                moved = function_derivative(admath.exp, given, found.direction)
+                self.assertAlmostEqual(size(moved) / found.absolute, 1.0, delta=1e-9)
+                self.assertAlmostEqual(size(found.direction), 1.0, delta=1e-12)
 
 
 class ChangeTests(unittest.TestCase):

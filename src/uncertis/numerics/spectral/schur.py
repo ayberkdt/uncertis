@@ -136,7 +136,8 @@ def spectral_projector(
         inside: Whether an eigenvalue belongs to the space.
 
     Raises:
-        ArithmeticError: If eigenvalues inside and outside are too close.
+        ArithmeticError: If eigenvalues inside and outside are too close, or if a
+            rounding error decides whether an eigenvalue is inside.
 
     References:
         [EQ-SPEC-SCHUR-002], [REF-KATO-1995], [REF-BARTELS-STEWART-1972].
@@ -144,8 +145,9 @@ def spectral_projector(
     """
     rows = m.checked(matrix)
     n = len(rows)
-    t, q = triangularized(rows)
-    ranks = [0 if inside(t[i][i]) else 1 for i in range(n)]
+    level, units = m.balanced(rows)
+    t, q = triangularized(level)
+    ranks = [0 if _is_inside(t, i, inside) else 1 for i in range(n)]
     ordered(t, q, ranks)
     k = ranks.count(0)
     if k in (0, n):
@@ -161,7 +163,29 @@ def spectral_projector(
     ] + [[0.0] * n for _ in range(n - k)]
     found = m.product(m.product(q, middle), m.adjoint(q))
     real = m.is_real(matrix) and _symmetric_choice(t, k)
-    return m.as_result(found, real)
+    return m.as_result(m.in_units(found, units), real)
+
+
+@_equation("EQ-SPEC-SCHUR-002")
+def _is_inside(t: Rows, i: int, inside: Callable[[complex], bool]) -> bool:
+    """Return whether an eigenvalue is inside, also after a rounding error.
+
+    Raises:
+        ArithmeticError: If the answer changes within the error of the eigenvalue.
+
+    References:
+        [EQ-SPEC-SCHUR-002]. No other equation is evaluated.
+
+    """
+    value = t[i][i]
+    found = bool(inside(value))
+    error = 4.0 * len(t) * m.UNIT * m.size(t)
+    for change in (error, -error, 1j * error, -1j * error):
+        if value.imag == 0.0 and change.imag != 0.0:
+            continue  # A real eigenvalue of a real matrix stays real.
+        if bool(inside(value + change)) != found:
+            raise ArithmeticError("a rounding error decides which eigenvalues belong")
+    return found
 
 
 @_equation("EQ-SPEC-SCHUR-001")

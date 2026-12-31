@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0755)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0756)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,12 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (functions of matrices in mixed units, ADR-0756)
+
+- `matrix_logarithm`, `matrix_square_root`, `matrix_power`, `matrix_sign`, `matrix_function`, `function_derivative` and `spectral_projector` returned **wrong matrices without a warning** if the states have units that differ by
+  many powers of ten. For units between `1e-9` and `1e9` half of the logarithms and roots had lost digits, and many others were refused. All functions are formed in balanced units now.
+- `spectral_projector` raises `ArithmeticError` if a rounding error decides whether an eigenvalue belongs to the space, as for the eigenvalue zero of a process that jumps between states.
 
 ### Fixed (growth of exponentials and powers, ADR-0755)
 

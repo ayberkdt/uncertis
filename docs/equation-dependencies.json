@@ -30719,6 +30719,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-SPEC-FUN-001": [
+      {
+        "certain": false,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "Units"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-SPEC-FUN-003": [
       {
         "certain": true,
@@ -30775,6 +30785,16 @@
         "equation": "EQ-SUR-ROM-012",
         "register": [
           "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-SPEC-SCHUR-002": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "Domain"
         ],
         "relation": "registry_reference"
       }

@@ -235,7 +235,8 @@ print(f"{gain.lower:.2f} to {gain.upper:.2f} at the frequency {abs(gain.point):.
 
 - **Entries and functions.** `math.exp` of every entry is not `exp(A)`.
 - **Units.** Growth and margins depend on the units of the states. Scale the states such that
-  one means the same importance for all of them.
+  one means the same importance for all of them. Functions of a matrix need no scaling: they are
+  formed in balanced units, and the result has the digits that belong to its units.
 - **Close eigenvalues near a branch cut.** A pair such as `-1 + 0.001 i` and `-1 - 0.001 i` has
   logarithms that are far apart. The result is right and very sensitive;
   `function_condition` shows it.

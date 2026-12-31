@@ -57,10 +57,13 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 
 - Domain: `f` analytic on discs around the groups. Two eigenvalues are close if their distance is below a share of the radius of the power series at both of them.
 - Meaning: four choices of the share are tried, and the one with the smallest estimate is used. The estimate does not contain the condition of the problem.
+- Units: `f(D A D^(-1)) = D f(A) D^(-1)`. The function is formed in balanced units ([EQ-LINALG-BAL-001]), like the logarithm, powers, the sign and the derivative. The estimate is multiplied by the largest quotient of two units.
 - Code: `numerics.spectral.matrix_function`, `.matrix_function_with_error`.
 - Source: [REF-DAVIES-HIGHAM-2003], [REF-HIGHAM-2008]; the choice by the estimate in section 13 of `docs/research/groups-and-operators/derivations.md`.
   - [REF-DAVIES-HIGHAM-2003](../references.md#ref-davies-higham-2003): Philip I. Davies and Nicholas J. Higham. "A Schur-Parlett Algorithm for Computing Matrix Functions." *SIAM Journal on Matrix Analysis and Applications* 25(2), 464-485, 2003. DOI: [10.1137/S0895479802410815](https://doi.org/10.1137/S0895479802410815).
   - [REF-HIGHAM-2008](../references.md#ref-higham-2008): Nicholas J. Higham. *Functions of Matrices: Theory and Computation*. Society for Industrial and Applied Mathematics, 2008. DOI: [10.1137/1.9780898717778](https://doi.org/10.1137/1.9780898717778).
+- See also:
+  - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register Units)
 - Registry: [EQ-SPEC-FUN-001](../equation-registry.md#eq-spec-fun-001--function-of-a-triangular-matrix-by-blocks)
 
 ### EQ-SPEC-FUN-002 — Principal logarithm
@@ -79,7 +82,7 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 
 ### EQ-SPEC-FUN-003 — Principal square root and powers
 
-`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. For other exponents `A^p = Q exp(p log(T)) Q*` with the logarithm of [EQ-SPEC-FUN-002] and the exponential of [EQ-LINALG-LTI-004]. Powers with whole exponents are squares and products. A product `X Y` multiplies relative rounding errors by at most a constant times `r(X) r(Y) / r(X Y)`, `r(X) = ||X||_F / n^(1/2)`. If these quotients multiply to more than `2^10`, also after balancing ([EQ-LINALG-BAL-001]), the products are formed with `T`.
+`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. For other exponents `A^p = Q exp(p log(T)) Q*` with the logarithm of [EQ-SPEC-FUN-002] and the exponential of [EQ-LINALG-LTI-004]. Powers with whole exponents are squares and products. A product `X Y` multiplies relative rounding errors by at most a constant times `r(X) r(Y) / r(X Y)`, `r(X) = ||X||_F / n^(1/2)`. If these quotients multiply to more than `2^10`, the products are formed with `T`. All of this is done in balanced units ([EQ-LINALG-BAL-001]).
 
 - Domain: no eigenvalue on the negative real axis; zero at most once for the root. Whole exponents allow every matrix, negative ones every matrix with an inverse.
 - Meaning: the computed root is the exact one of a matrix near `A`. Whole powers of matrices of whole numbers are exact as long as all numbers are below `2^53`.
@@ -192,13 +195,15 @@ In the direction `u` the largest eigenvalue of `(conj(u) A + u A*)/2` is the lar
 
 With the wanted eigenvalues first, `T = [[A, C], [0, B]]`, and `A X - X B = C` the projection is `P = Q [[I, X], [0, 0]] Q*`. `P^2 = P`, `A P = P A`. `sign(A) = 2 P - I` for the eigenvalues in the right half of the plane.
 
-- Domain: `A` and `B` without a common eigenvalue.
+- Domain: `A` and `B` without a common eigenvalue. The choice must be the same for all numbers within `4 n u |A|` of an eigenvalue, in balanced units ([EQ-LINALG-BAL-001]).
 - Meaning: the norm of `P` is large if the two groups of eigenvalues are hard to separate.
 - Code: `numerics.spectral.spectral_projector`, `.matrix_sign`.
 - Source: [REF-KATO-1995], [REF-BARTELS-STEWART-1972], [REF-HIGHAM-2008].
   - [REF-KATO-1995](../references.md#ref-kato-1995): Tosio Kato. *Perturbation Theory for Linear Operators*. Classics in Mathematics, Springer, 1995. DOI: [10.1007/978-3-642-66282-9](https://doi.org/10.1007/978-3-642-66282-9).
   - [REF-BARTELS-STEWART-1972](../references.md#ref-bartels-stewart-1972): R. H. Bartels and G. W. Stewart. "Algorithm 432: Solution of the matrix equation AX + XB = C." *Communications of the ACM* 15(9), 820-826, 1972. DOI: [10.1145/361573.361582](https://doi.org/10.1145/361573.361582).
   - [REF-HIGHAM-2008](../references.md#ref-higham-2008): Nicholas J. Higham. *Functions of Matrices: Theory and Computation*. Society for Industrial and Applied Mathematics, 2008. DOI: [10.1137/1.9780898717778](https://doi.org/10.1137/1.9780898717778).
+- Builds on:
+  - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register Domain)
 - Used by:
   - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula)
 - Registry: [EQ-SPEC-SCHUR-002](../equation-registry.md#eq-spec-schur-002--projection-on-an-invariant-space)

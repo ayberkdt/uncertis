@@ -23291,8 +23291,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="whole_powers_that_have_lost_their_digits",
         path="uncertis/numerics/spectral/functions.py",
-        old="    if lost > MOST_LOST:\n",
-        new="    if lost > MOST_LOST and exponent == 0:\n",
+        old="    if lost <= MOST_LOST:\n",
+        new="    if lost < math.inf:\n",
         tests=("test_matrix_functions.PowerTests.test_whole_powers_of_a_double_eigenvalue",),
         origin="negative control of ADR-0752",
         meaning="a power from products that have lost all digits is returned",
@@ -23309,11 +23309,54 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="whole_powers_with_units_upside_down",
         path="uncertis/numerics/spectral/functions.py",
-        old="        [v * x / y for v, y in zip(row, units, strict=True)]\n",
-        new="        [v * y / x for v, y in zip(row, units, strict=True)]\n",
+        old="        found = m.in_units(_whole_power(level, int(exponent)), units)\n",
+        new=(
+            "        found = m.in_units(\n"
+            "            _whole_power(level, int(exponent)), [1.0 / u for u in units]\n"
+            "        )\n"
+        ),
         tests=("test_matrix_functions.PowerTests.test_whole_powers_with_units",),
         origin="negative control of ADR-0752",
         meaning="the units of a balanced matrix are put back upside down",
+    ),
+    Mutant(
+        name="functions_in_the_given_units",
+        path="uncertis/numerics/spectral/_matrices.py",
+        old="    units = balance([[abs(v) for v in row] for row in rows])[1]\n",
+        new="    units = (1.0,) * len(balance([[1.0]])[1] * len(rows))\n",
+        tests=("test_matrix_functions.UnitTests",),
+        origin="negative control of ADR-0756",
+        meaning="states with large numbers hide the digits of the others",
+    ),
+    Mutant(
+        name="functions_with_units_upside_down",
+        path="uncertis/numerics/spectral/functions.py",
+        old="    return m.as_result(m.in_units(found, units), real)\n",
+        new=(
+            "    return m.as_result(m.in_units(found, [1.0 / u for u in units]), "
+            "real)\n"
+        ),
+        tests=("test_matrix_functions.UnitTests",),
+        origin="negative control of ADR-0756",
+        meaning="the units of a balanced matrix are put back upside down",
+    ),
+    Mutant(
+        name="adjoint_change_with_units_upside_down",
+        path="uncertis/numerics/spectral/functions.py",
+        old="        return found if plain else m.in_units(_back(q, found), inverse)\n",
+        new="        return found if plain else m.in_units(_back(q, found), units)\n",
+        tests=("test_matrix_functions.UnitTests",),
+        origin="negative control of ADR-0756",
+        meaning="the condition of a function climbs in the wrong direction",
+    ),
+    Mutant(
+        name="projection_decided_by_a_rounding_error",
+        path="uncertis/numerics/spectral/schur.py",
+        old="    error = 4.0 * len(t) * m.UNIT * m.size(t)\n",
+        new="    error = 0.0\n",
+        tests=("test_matrix_functions.TriangularFormTests",),
+        origin="negative control of ADR-0756",
+        meaning="the sign of an eigenvalue zero is taken from its rounding error",
     ),
     Mutant(
         name="gain_in_the_units_of_the_states",
