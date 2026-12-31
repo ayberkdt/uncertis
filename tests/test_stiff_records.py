@@ -390,6 +390,10 @@ def problem(stream: random.Random) -> tuple[Function, tuple[float, ...], Any, An
 class StepsInCompiledCode(unittest.TestCase):
     """The loop over the steps has the bits, the counts and the errors of Python."""
 
+    def setUp(self) -> None:
+        """Use the loop, whatever the environment says; some tests change that."""
+        self.enterContext(use_kernels("on"))
+
     def test_random_problems(self) -> None:
         """All modes, for the first and for the second use of a record."""
         stream, before = random.Random(8), answered()

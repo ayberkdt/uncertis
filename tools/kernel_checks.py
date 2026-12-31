@@ -212,6 +212,8 @@ WITH_THREADS = (
     "test_recorded_models.Settings.test_threads",
     "test_streamed_propagation.SameStudy.test_threads_and_processes",
     "test_streamed_propagation.Failures",
+    "test_stiff_records.StepsInCompiledCode.test_threads",
+    "test_taylor_kernels.Tables.test_threads",
     *RUNS,
 )
 ALL_TESTS = (
@@ -220,7 +222,8 @@ ALL_TESTS = (
     *("test_exact_spread", "test_random_rows", *RESAMPLES, *PAIRS),
     *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
     *(*POINTS, "test_recorded_models", "test_substitution", *STUDIES),
-    "test_binned_counts",
+    *("test_binned_counts", "test_convergence_kernels", "test_general_matrices"),
+    *(*CHAINS, *STIFF, *TAYLOR, "test_compiled_solvers", "test_numbers_of_users"),
 )
 #: Functions that only the programs and records of the user call
 OTHER_FUNCTIONS = ("asin", "acos", "atan", "cosh", "tanh", "log2", "log10")
@@ -229,12 +232,13 @@ WITH_FUNCTIONS = (
     *("test_kernels", "test_kernel_laws", "test_kernel_programs", "test_kernel_flow"),
     *("test_kernel_loops", "test_recorded_functions", "test_recorded_points"),
     *("test_recorded_models", "test_random_rows", "test_streamed_propagation"),
-    *("test_model_runs", "test_computing_core_cases"),
+    *("test_model_runs", "test_computing_core_cases", *CHAINS, *STIFF),
 )
 SHORT_TESTS = (
     *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
     *(*LOOPS, *LAWS, *RUNS, *POINTS, *STUDIES, *RESAMPLES),
-    *PAIRS,
+    *(*PAIRS, *CHAINS, *STIFF, *TAYLOR, "test_compiled_solvers"),
+    *("test_convergence_kernels", "test_general_matrices"),
 )
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (

@@ -89,12 +89,14 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install with the kernels
         id: install
+        # One version also gets NumPy, whose arrays a kernel reads itself (ADR-0730).
         env:
           UNCERTIS_COMPILED: "1"
           OPTIONS: ${{ matrix.options }}
+          EXTRAS: ${{ matrix.python-version == '3.13' && ',numerics' || '' }}
         run: |
           if [ -n "$OPTIONS" ]; then export CFLAGS="$OPTIONS"; fi
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev$EXTRAS]"
           python -c "from uncertis.core import kernel_report as r; print(r()); assert r().state == 'on' and not r().excluded"
       - name: Every kernel against its Python function
         run: >-
@@ -105,6 +107,10 @@ jobs:
           tests/test_resampled_rows.py tests/test_permutation_statistics.py
           tests/test_binned_counts.py tests/test_streamed_propagation.py
           tests/test_model_runs.py tests/test_special_function_errors.py
+          tests/test_compiled_chains.py tests/test_compiled_solvers.py
+          tests/test_convergence_kernels.py tests/test_general_matrices.py
+          tests/test_stiff_records.py tests/test_taylor_kernels.py
+          tests/test_numbers_of_users.py
       - name: Tests of the callers, every result compared
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         env:
@@ -120,6 +126,10 @@ jobs:
           tests/test_api_reference.py tests/test_missing_number_screen.py
           tests/test_many_points.py tests/test_log_tail_repair.py
           tests/test_moments_and_entropies.py tests/test_normal_quadratic_form.py
+          tests/test_matrix_exponential.py tests/test_matrix_functions.py
+          tests/test_functions_without_digits.py tests/test_reduction_rounding.py
+          tests/test_steady_filter.py tests/test_sampler_laws.py
+          tests/test_arrays_everywhere.py
       - name: Search for a sum with a wrong last digit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python tools/kernel_checks.py sums --millions 20 --digits 6
@@ -175,6 +185,10 @@ jobs:
           tests/test_resampled_rows.py tests/test_permutation_statistics.py
           tests/test_binned_counts.py tests/test_streamed_propagation.py
           tests/test_model_runs.py tests/test_special_function_errors.py
+          tests/test_compiled_chains.py tests/test_compiled_solvers.py
+          tests/test_convergence_kernels.py tests/test_general_matrices.py
+          tests/test_stiff_records.py tests/test_taylor_kernels.py
+          tests/test_numbers_of_users.py
       - name: Tests of some callers, every result compared
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
@@ -186,6 +200,8 @@ jobs:
           tests/test_ode_taylor_series.py tests/test_verified_*.py
           tests/test_surrogates.py tests/test_same_bits.py
           tests/test_many_points.py tests/test_log_tail_repair.py
+          tests/test_matrix_exponential.py tests/test_matrix_functions.py
+          tests/test_functions_without_digits.py tests/test_sampler_laws.py
       # Windows and macOS do not tell the file "stability.py" from "Stability.py".
       - name: Names on demand
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
