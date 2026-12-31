@@ -47630,6 +47630,15 @@ With the wanted eigenvalues first, `T = [[A, C], [0, B]]`, and `A X - X B = C` t
 - Code: `numerics.spectral.spectral_projector`, `.matrix_sign`.
 - Source: [REF-KATO-1995], [REF-BARTELS-STEWART-1972], [REF-HIGHAM-2008].
 
+### EQ-SPEC-SCHUR-003 — Small eigenvalues from the residual
+
+With the residual `E = A Q - Q T`, formed with one rounding for every entry, `A` is similar to `T + M`, `M = Q^(-1) E`. For `T = [[S, C], [0, G]]` with the small eigenvalues in `S` they are the eigenvalues of `S + M_11 + (C + M_12) W` with `G W - W S = W (M_11 + (C + M_12) W) - M_21 - M_22 W`.
+
+- Domain: eigenvalues whose errors `n u |A|` times their condition number can be larger than `2^-32` of them. `W` comes from repeated solutions; if they do not settle, the eigenvalues stay as they are.
+- Meaning: the errors of this block are of the order `u |M|` instead of `u |A|`. The step is repeated with the small eigenvalues of the block. An eigenvalue is zero if the errors that are left can make it zero.
+- Code: `numerics.spectral._small.settle_small_eigenvalues`, used by all functions of matrices.
+- Source: changes of invariant spaces are the subject of [REF-KATO-1995]. The formula is derived in section 49 of `docs/research/groups-and-operators/derivations.md`.
+
 ### EQ-SPEC-FUN-001 — Function of a triangular matrix by blocks
 
 Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = sum_k c_k N^k` with the Taylor coefficients of `f` at the mean `c`. The other blocks follow from `T F = F T`: `T_ii F_ij - F_ij T_jj = F_ii T_ij - T_ij F_jj + sum_(i<k<j) (F_ik T_kj - T_ik F_kj)`. The same steps with moduli and with one unit of rounding for every operation give an estimate of the rounding errors.
@@ -47644,7 +47653,7 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 
 `log(A) = 2^k log(I + X)`, `I + X = A^(1/2^k)`, `log(I + X) = integral_0^1 X (I + s X)^(-1) ds` with a rule of Gauss. The diagonal comes from the logarithms of the eigenvalues.
 
-- Domain: no eigenvalue on the closed negative real axis.
+- Domain: no eigenvalue on the closed negative real axis, and none that rounding errors can make zero ([EQ-SPEC-SCHUR-003]).
 - Meaning: for `|X| <= 1/4` nine nodes give all digits.
 - Code: `numerics.spectral.matrix_logarithm`.
 - Source: [REF-AL-MOHY-HIGHAM-2012], [REF-HIGHAM-2008].

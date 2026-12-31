@@ -15704,7 +15704,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="spectral_logarithm_on_the_cut",
         path="uncertis/numerics/spectral/functions.py",
-        old="        if v.real <= 0.0 and abs(v.imag) <= small:\n",
+        old="        if v.real <= 0.0 and v != 0.0 and abs(v.imag) <= small:\n",
         new="        if False and v.real <= 0.0 and abs(v.imag) <= small:\n",
         tests=("test_matrix_functions.FunctionTests.test_branch_cuts_are_reported",),
         origin="negative control of ADR-0643",
@@ -23318,6 +23318,60 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_matrix_functions.PowerTests.test_whole_powers_with_units",),
         origin="negative control of ADR-0752",
         meaning="the units of a balanced matrix are put back upside down",
+    ),
+    Mutant(
+        name="small_eigenvalues_as_computed",
+        path="uncertis/numerics/spectral/_small.py",
+        old="    zeros = _settled((rows,), t, q, 0.0)\n",
+        new="    zeros = [i for i, row in enumerate(t) if row[i] == 0.0]\n",
+        tests=("test_matrix_functions.SmallEigenvalueTests",),
+        origin="negative control of ADR-0757",
+        meaning="a rounding error is taken as the eigenvalue of a singular matrix",
+    ),
+    Mutant(
+        name="small_eigenvalues_in_the_first_columns",
+        path="uncertis/numerics/spectral/_small.py",
+        old="    return small, m.combined(first, m.product(beside, w)), left, reach\n",
+        new="    return small, first, left, reach\n",
+        tests=("test_matrix_functions.SmallEigenvalueTests",),
+        origin="negative control of ADR-0757",
+        meaning="the turn of the space by the residual is left out",
+    ),
+    Mutant(
+        name="small_eigenvalues_corrected_once",
+        path="uncertis/numerics/spectral/_small.py",
+        old=(
+            "        zeros = _settled((small, change), inner, turns, more + left * "
+            "reach)\n"
+        ),
+        new=(
+            "        more += left * reach\n"
+            "        zeros = [i for i in range(k) if abs(inner[i][i]) <= more]\n"
+        ),
+        tests=("test_matrix_functions.SmallEigenvalueTests",),
+        origin="negative control of ADR-0757",
+        meaning="the smallest of several small eigenvalues keep few digits",
+    ),
+    Mutant(
+        name="chains_judged_as_single_vectors",
+        path="uncertis/numerics/spectral/_small.py",
+        old="    return m.length(right) * m.length(other)\n",
+        new="    return min(1.0, m.length(right) * m.length(other))\n",
+        tests=("test_matrix_functions.SmallEigenvalueTests",),
+        origin="negative control of ADR-0757",
+        meaning="the errors of an eigenvalue zero with a chain look like its value",
+    ),
+    Mutant(
+        name="functions_that_ignore_the_zeros",
+        path="uncertis/numerics/spectral/functions.py",
+        old=(
+            "    if zeros > 1:  # They may be other small numbers on the diagonal of "
+            "the triangle.\n"
+        ),
+        new="    if zeros > len(t):\n",
+        tests=("test_matrix_functions.SmallEigenvalueTests",),
+        origin="negative control of ADR-0757",
+        meaning="a logarithm of a matrix with a chain for zero is returned",
     ),
     Mutant(
         name="functions_in_the_given_units",

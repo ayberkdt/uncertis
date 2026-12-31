@@ -30729,6 +30729,16 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-SPEC-FUN-002": [
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-SCHUR-003",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-SPEC-FUN-003": [
       {
         "certain": true,

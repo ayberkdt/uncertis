@@ -670,6 +670,14 @@ class UnitTests(unittest.TestCase):
                 found = method(self.scaled(rows, self.UNITS))
                 self.same(found, method(rows), self.UNITS)
 
+    def test_a_sign_without_errors(self) -> None:
+        """With all eigenvalues on one side the sign is the unit matrix or its minus."""
+        given = self.scaled(self.ROWS, self.UNITS)
+        one = tuple(tuple(float(i == j) for j in range(4)) for i in range(4))
+        self.assertEqual(matrix_sign(given), one)
+        other = matrix_sign([[-v for v in row] for row in given])
+        self.assertEqual(other, tuple(tuple(-v for v in row) for row in one))
+
     def test_the_estimated_error(self) -> None:
         """The error in given units is larger by the largest quotient of units."""
         value, error = matrix_function_with_error(admath.log, self.ROWS)
@@ -707,6 +715,223 @@ class UnitTests(unittest.TestCase):
                 moved = function_derivative(admath.exp, given, found.direction)
                 self.assertAlmostEqual(size(moved) / found.absolute, 1.0, delta=1e-9)
                 self.assertAlmostEqual(size(found.direction), 1.0, delta=1e-12)
+
+
+class SmallEigenvalueTests(unittest.TestCase):
+    """Eigenvalues that are zero, or as small as rounding errors of the matrix."""
+
+    def singular(self, stream: random.Random, n: int, rank: int) -> list[list[float]]:
+        """Return a product ``G H'`` of whole numbers with fewer columns than rows."""
+        g, h = (
+            [[stream.randint(-3, 3) for _ in range(rank)] for _ in range(n)]
+            for _ in range(2)
+        )
+        return [[float(sum(map(int.__mul__, u, v))) for v in h] for u in g]
+
+    def test_singular_matrices(self) -> None:
+        """No sign of a rounding error makes an inverse or a logarithm."""
+        stream = random.Random(757)
+        for turn in range(40):
+            n = stream.randint(2, 6)
+            matrix = self.singular(stream, n, max(1, n - stream.randint(1, 2)))
+            for mode in ("on", "off"):
+                with use_kernels(mode), self.subTest(turn=turn, mode=mode):
+                    with self.assertRaisesRegex(ZeroDivisionError, "no inverse"):
+                        matrix_power(matrix, -1)
+                    with self.assertRaises(BranchCutError):
+                        matrix_logarithm(matrix)
+                    with self.assertRaises(BranchCutError):
+                        matrix_power(matrix, 0.5)
+                    with self.assertRaises(ValueError):
+                        matrix_function(admath.log, matrix)
+
+    def test_chains_of_vectors(self) -> None:
+        """All eigenvalues are zero, and computed ones are as large as ``1e-5``."""
+        stream = random.Random(760)
+        largest = 0.0
+        for turn in range(20):
+            n = 2 + turn % 3
+            chain = [
+                [stream.randint(1, 3) if j > i else 0 for j in range(n)]
+                for i in range(n)
+            ]
+            for _ in range(6):
+                i, j = stream.sample(range(n), 2)
+                share = stream.choice((-1, 1))
+                chain[i] = [
+                    x + share * y for x, y in zip(chain[i], chain[j], strict=True)
+                ]
+                for row in chain:
+                    row[j] -= share * row[i]
+            matrix = [[float(v) for v in row] for row in chain]
+            largest = max(largest, *map(abs, schur_form(matrix).eigenvalues))
+            with self.subTest(turn=turn):
+                with self.assertRaisesRegex(BranchCutError, "double"):
+                    matrix_square_root(matrix)
+                with self.assertRaises(ZeroDivisionError):
+                    matrix_power(matrix, -1)
+                with self.assertRaises(ValueError):
+                    matrix_function(admath.log, matrix)
+                # sin(N) = N - N^3/6, because the fourth power is zero.
+                cube = times(times(matrix, matrix), matrix)
+                exact = minus(matrix, [[v / 6.0 for v in row] for row in cube])
+                found = matrix_function(admath.sin, matrix)
+                rest = size(minus(found, exact))
+                self.assertLess(rest, 1e-13 * (1.0 + size(matrix) ** 5))
+        self.assertGreater(largest, 1e-6)
+
+    def test_roots_of_singular_matrices(self) -> None:
+        """One eigenvalue zero is no obstacle, whatever its computed sign is."""
+        stream = random.Random(758)
+        for turn in range(40):
+            n = stream.randint(2, 6)
+            g = [[stream.randint(-3, 3) for _ in range(n - 1)] for _ in range(n)]
+            matrix = [[float(sum(map(int.__mul__, u, v))) for v in g] for u in g]
+            if max(map(max, matrix)) == 0.0:
+                continue
+            with self.subTest(turn=turn):
+                try:
+                    root = matrix_square_root(matrix)
+                except BranchCutError:  # The rank is smaller than n - 1.
+                    self.assertLess(self.rank(matrix), n - 1)
+                    continue
+                rest = size(minus(times(root, root), matrix))
+                self.assertLess(rest, 1e-14 * n * size(matrix))
+                self.assertFalse(any(isinstance(v, complex) for r in root for v in r))
+
+    def rank(self, matrix: Rows) -> int:
+        """Return the rank of a matrix of whole numbers."""
+        rows = [[Fraction(v) for v in row] for row in matrix]
+        count = 0
+        for j in range(len(rows)):
+            place = next((i for i in range(count, len(rows)) if rows[i][j]), None)
+            if place is None:
+                continue
+            rows[count], rows[place] = rows[place], rows[count]
+            for i in range(count + 1, len(rows)):
+                share = rows[i][j] / rows[count][j]
+                rows[i] = [
+                    a - share * b for a, b in zip(rows[i], rows[count], strict=True)
+                ]
+            count += 1
+        return count
+
+    def test_true_small_eigenvalues(self) -> None:
+        """They are not mistaken for zero, and have digits relative to themselves."""
+        found = matrix_logarithm(((1.0, 0.0), (0.0, 1e-30)))
+        self.assertAlmostEqual(found[1][1], -30.0 * math.log(10.0), delta=1e-13)
+        # Equal ones, of which some have a large condition number and others have not
+        small = 2.0**-12
+        rows = [[small * (i == j) for j in range(6)] for i in range(6)]
+        rows[1][2], rows[2][3], rows[3][4], rows[5][5] = 1.0, 0.0625, 1.0, 1.375
+        root = matrix_square_root(rows)
+        self.assertEqual(root[0][0], 2.0**-6)
+        self.assertEqual(root[5][5], math.sqrt(1.375))
+        self.assertEqual(root[1][2], 2.0**5)  # The derivative of the root is 1/(2 r).
+        stream = random.Random(759)
+        for turn in range(30):
+            n = stream.randint(2, 4)
+            scales = [10.0 ** stream.uniform(-9.0, 0.0) for _ in range(n)]
+            g = [[stream.gauss(0.0, 1.0) for _ in range(n)] for _ in range(n)]
+            matrix = [[0.0] * n for _ in range(n)]
+            for i in range(n):
+                for j in range(i + 1):
+                    value = sum(map(float.__mul__, g[i], g[j])) + (i == j)
+                    matrix[i][j] = matrix[j][i] = value * scales[i] * scales[j]
+            inverse = matrix_power(matrix, -1)
+            exact = self.exact_inverse(matrix)
+            rest = size(
+                [
+                    [float(Fraction(x) - y) for x, y in zip(r, s, strict=True)]
+                    for r, s in zip(inverse, exact, strict=True)
+                ]
+            )
+            whole = size([[float(v) for v in row] for row in exact])
+            with self.subTest(turn=turn):
+                self.assertLess(rest, 1e-9 * whole)
+
+    def test_several_small_eigenvalues(self) -> None:
+        """The smallest one is lost in the errors of the others at first."""
+        shape = (
+            (2.0, 1.0, 1.0, -0.5),
+            (1.0, 3.0, -1.0, 0.25),
+            (1.0, -1.0, 2.5, 1.0),
+            (-0.5, 0.25, 1.0, 4.0),
+        )
+        for scales in ((1.0, 1e-5, 1e-9, 1e-11), (1e-5, 1e-12, 1.0, 1e-5)):
+            matrix = [
+                [v * x * y for v, y in zip(row, scales, strict=True)]
+                for row, x in zip(shape, scales, strict=True)
+            ]
+            exact = self.exact_inverse(matrix)
+            place = max(range(4), key=lambda i, e=exact: e[i][i])
+            largest = exact[place][place]
+            with self.subTest(scales=scales):
+                self.assertGreater(largest, 1e21)
+                found = Fraction(matrix_power(matrix, -1)[place][place])
+                self.assertAlmostEqual(float(found / largest), 1.0, delta=1e-7)
+                # The trace of the logarithm is the logarithm of the determinant.
+                logarithm = matrix_logarithm(matrix)
+                total = sum(logarithm[i][i] for i in range(4))
+                expected = math.log(float(self.determinant(matrix) * 10**60))
+                expected -= 60.0 * math.log(10.0)
+                self.assertAlmostEqual(total, expected, delta=1e-7)
+
+    def test_matrices_far_from_normal(self) -> None:
+        """Eigenvalues with some digits are no zeros, although no residual helps them.
+
+        ``R`` is the root of its square. The errors of the eigenvalues of ``R^2`` are
+        many times larger than a rounding error of the matrix.
+        """
+        turn = ((1.0, 0.0, 0.0, 0.0), (1.0, 1.0, 0.0, 0.0), (0.0, -1.0, 1.0, 0.0))
+        turn = (*turn, (1.0, 0.0, 1.0, 1.0))
+        back = ((1.0, 0.0, 0.0, 0.0), (-1.0, 1.0, 0.0, 0.0), (-1.0, 1.0, 1.0, 0.0))
+        back = (*back, (0.0, -1.0, -1.0, 1.0))
+        for diagonal, gains, digits in (
+            ((2.0, 2.0, 1.0, 1.5), (30.0, 15.0), 9),
+            ((1.0, 0.75, 0.625, 2.0), (30.0, 30.0), 7),
+            ((1.0, 0.75, 0.625, 2.0), (300.0, 300.0), 2),
+        ):
+            rows = [[v * (i == j) for j in range(4)] for i, v in enumerate(diagonal)]
+            rows[0][1], rows[1][2] = gains
+            root = times(times(turn, rows), back)
+            square = times(root, root)
+            with self.subTest(gains=gains, diagonal=diagonal):
+                found = matrix_square_root(square)
+                rest = size(minus(found, root)) / size(root)
+                self.assertLess(rest, 10.0**-digits)
+                values = [v.real for v in schur_form(square).eigenvalues]
+                self.assertLess(min(values), 1e-3 * size(square))
+
+    def determinant(self, matrix: Rows) -> Fraction:
+        """Return the determinant of a positive definite matrix in fractions."""
+        rows = [[Fraction(v) for v in row] for row in matrix]
+        total = Fraction(1)
+        for j in range(len(rows)):
+            total *= rows[j][j]
+            for i in range(j + 1, len(rows)):
+                share = rows[i][j] / rows[j][j]
+                rows[i] = [a - share * b for a, b in zip(rows[i], rows[j], strict=True)]
+        return total
+
+    def exact_inverse(self, matrix: Rows) -> list[list[Fraction]]:
+        """Return the inverse in fractions."""
+        n = len(matrix)
+        rows = [
+            [Fraction(v) for v in row] + [Fraction(i == j) for j in range(n)]
+            for i, row in enumerate(matrix)
+        ]
+        for j in range(n):
+            place = next(i for i in range(j, n) if rows[i][j])
+            rows[j], rows[place] = rows[place], rows[j]
+            rows[j] = [v / rows[j][j] for v in rows[j]]
+            for i in range(n):
+                if i != j:
+                    share = rows[i][j]
+                    rows[i] = [
+                        a - share * b for a, b in zip(rows[i], rows[j], strict=True)
+                    ]
+        return [row[n:] for row in rows]
 
 
 class ChangeTests(unittest.TestCase):

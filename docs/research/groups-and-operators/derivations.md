@@ -1375,3 +1375,32 @@ error and once more with the factor `A . A'`, so relative errors are added but d
 
 For an oscillator with the frequency `w` and the damping ratio `z` the amplitude changes in the first small time by `z w h`, and its rounding error is `u`. As `w h` is about one half, the damping has the relative error `u/z`, and so has the
 variance. Entries of `F` that are changed by relative errors of `u` would only change it by `u`.
+
+## 49. Eigenvalues as small as rounding errors (EQ-SPEC-SCHUR-003)
+
+A singular matrix has the eigenvalue zero, and the triangular form gives a number of the size `u |A|` with a random sign. Its logarithm is about -36 and looks like a result. A small eigenvalue can also be a true one: the matrix
+with 1 and `10^(-30)` on its diagonal has a logarithm with all digits. The size of an eigenvalue does not tell these cases apart, but the residual of the form does.
+
+Let `A Q = Q T + E`. Then `Q^(-1) A Q = T + M` with `M = Q^(-1) E`, so `A` and `T + M` have the same eigenvalues. `E` is a difference of products that nearly cancel. If every product is split into its rounded value and its error,
+the entries of `E` are rounded once, and `M` is known up to `n u |M|`.
+
+Order the eigenvalues such that the small ones come first, `T = [[S, C], [0, G]]`. The columns `[I; W]` span an invariant space of `T + M` if `(T + M) [I; W] = [I; W] B` for a block `B`. The upper rows give
+
+`B = S + M_11 + (C + M_12) W`,
+
+and the lower ones `M_21 + (G + M_22) W = W B`, that is
+
+`G W - W S = W (M_11 + (C + M_12) W) - M_21 - M_22 W`.
+
+The right side is of second order apart from `-M_21`, so `W` comes from repeated solutions of this triangular equation, each of which adds about as many digits as `M` is small. If the changes of `W` do not fall by a factor of four from
+step to step, the matrix is so far from normal that no such space is near, and the eigenvalues stay as they are.
+
+An error `F` in the lower rows changes `W` by the solution of `G V - V S = -F`, and the block by `C V`. With `S Z - Z G = C` this is `Z F` up to a commutator with `S`, which does not change the eigenvalues to first order. So the errors of
+`B` are about `n u |M| (1 + |Z|)`. For a singular matrix the small eigenvalue of `B` is zero up to this number, which is of the order `u^2` and not `u`. The diagonal matrix has the residual zero, and its small eigenvalue stays.
+
+If several small eigenvalues are far apart from each other, the smallest of them have few digits in the triangular form of the block, for the same reason as before. The step is repeated for the block, now with the error that the first one has
+left. The block is kept as the sum of `S` and its change, because one matrix of floats would round the entries of the change to the digits of `S`.
+
+**Is it zero?** Let `t` be an eigenvalue and `e` the error that is left. A change of the size `e` moves no eigenvalue across a circle on which `e |(z - T)^(-1)| < 1`. For the circle around `t` with the radius `|t|/2` the resolvent is
+bounded with the vectors of `t`, in which every difference of two eigenvalues counts as at least `|t|/2`. So `t` is not zero if `|t| > e |x| |y|` with these vectors. For a simple eigenvalue far from the others this is the first-order
+bound with the condition number. For a chain of `k` vectors, whose computed eigenvalues are about `u^(1/k)`, the product is as large as the inverse of `|t|^(k - 1)`, and the test finds the zeros.

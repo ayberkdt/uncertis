@@ -56,6 +56,7 @@ from uncertis.numerics.differential_algebra.complex_series import (
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.linalg._exponential import MOST_LOST, exponential_of_triangle
 from uncertis.numerics.spectral import _matrices as m
+from uncertis.numerics.spectral._small import settle_small_eigenvalues
 from uncertis.numerics.spectral.schur import ordered, triangularized
 
 __all__ = [
@@ -160,8 +161,9 @@ def matrix_function_with_error(
         [EQ-SPEC-FUN-001], [REF-DAVIES-HIGHAM-2003], [REF-HIGHAM-2008].
 
     """
-    level, units = m.balanced(m.checked(matrix))
-    t, q = triangularized(level)
+    t, q, units, zeros = _form(m.checked(matrix))
+    if zeros > 1:  # They may be other small numbers on the diagonal of the triangle.
+        complex_expansion(function, 0.0j, zeros - 1)
     value, error = _with_digits(function, t, q)
     found = _realized(_back(q, value), units, matrix, function)
     return found, error * (max(units) / min(units))
@@ -184,9 +186,8 @@ def matrix_logarithm(matrix: Sequence[Sequence[Any]]) -> Result:
         [EQ-SPEC-FUN-002], [REF-AL-MOHY-HIGHAM-2012], [REF-HIGHAM-2008].
 
     """
-    level, units = m.balanced(m.checked(matrix))
-    t, q = triangularized(level)
-    _off_the_cut(t, "logarithm")
+    t, q, units, zeros = _form(m.checked(matrix))
+    _off_the_cut(t, zeros, "logarithm")
     return _realized(_back(q, _triangular_logarithm(t)), units, matrix, None)
 
 
@@ -236,9 +237,8 @@ def matrix_square_root(matrix: Sequence[Sequence[Any]]) -> Result:
         [EQ-SPEC-FUN-003], [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008].
 
     """
-    level, units = m.balanced(m.checked(matrix))
-    t, q = triangularized(level)
-    _off_the_cut(t, "square root", zero=True)
+    t, q, units, zeros = _form(m.checked(matrix))
+    _off_the_cut(t, zeros, "square root", zero=True)
     return _realized(_back(q, _triangular_root(t)), units, matrix, None)
 
 
@@ -262,14 +262,15 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
         [EQ-SPEC-FUN-003], [REF-HIGHAM-2008].
 
     """
-    level, units = m.balanced(m.checked(matrix))
+    rows = m.checked(matrix)
     if not math.isfinite(exponent):
         raise ValueError("the exponent must be finite")
     if float(exponent).is_integer():
+        level, units = m.balanced(rows)
         found = m.in_units(_whole_power(level, int(exponent)), units)
         return m.as_result(found, m.is_real(matrix))
-    t, q = triangularized(level)
-    _off_the_cut(t, "power")
+    t, q, units, zeros = _form(rows)
+    _off_the_cut(t, zeros, "power")
     power = m.scaled(_triangular_logarithm(t), exponent)
     return _realized(_back(q, exponential_of_triangle(power)), units, matrix, None)
 
@@ -311,7 +312,7 @@ def _inverse(rows: Rows) -> tuple[Rows, Rows]:
 
     """
     t, q = triangularized(rows)
-    if any(t[i][i] == 0.0 for i in range(len(t))):
+    if settle_small_eigenvalues(rows, t, q):
         raise ZeroDivisionError("the matrix has no inverse")
     return _upper_solved(t, m.unit(len(t))), q
 
@@ -377,12 +378,13 @@ def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
     found = m.unit(n)
     for i in range(k):
         found[i][i] = -1.0 + 0.0j
-    if 0 < k < n:
-        a = [row[:k] for row in t[:k]]
-        b = [row[k:] for row in t[k:]]
-        c = [[-2.0 * v for v in row[k:]] for row in t[:k]]
-        for i, row in enumerate(triangular_sylvester(a, b, c)):
-            found[i][k:] = row
+    if k in (0, n):
+        return m.as_result(found, m.is_real(matrix))
+    a = [row[:k] for row in t[:k]]
+    b = [row[k:] for row in t[k:]]
+    c = [[-2.0 * v for v in row[k:]] for row in t[:k]]
+    for i, row in enumerate(triangular_sylvester(a, b, c)):
+        found[i][k:] = row
     return _realized(_back(q, found), units, matrix, None)
 
 
@@ -404,11 +406,10 @@ def function_derivative(
         [EQ-SPEC-FUN-004], [REF-HIGHAM-2008].
 
     """
-    level, units = m.balanced(m.checked(matrix))
+    t, q, units, _ = _form(m.checked(matrix))
     move = m.checked(change, "change")
-    if len(move) != len(level):
+    if len(move) != len(t):
         raise ValueError("the matrices have different sizes")
-    t, q = triangularized(level)
     _, _, way = _triangular_function(function, *_copies(t))
     move = m.in_units(move, [1.0 / u for u in units])
     inner = m.product(m.product(m.adjoint(q), move), q)
@@ -439,8 +440,7 @@ def function_condition(
     if steps < 1:
         raise ValueError("steps must be positive")
     rows = m.checked(matrix)
-    level, units = m.balanced(rows)
-    t, q = triangularized(level)
+    t, q, units, _ = _form(rows)
     n = len(t)
     copy, basis = _copies(t)
     value, _, way = _triangular_function(function, copy, basis)
@@ -546,6 +546,24 @@ def function_condition(
 # --------------------------------------------------------------------------
 
 
+@_equation("EQ-SPEC-SCHUR-001")
+@_equation("EQ-SPEC-SCHUR-003")
+def _form(rows: Rows) -> tuple[Rows, Rows, tuple[float, ...], int]:
+    """Return ``T`` and ``Q`` for a balanced matrix, the units and the number of zeros.
+
+    With ``D`` from the units the matrix is ``D Q T Q* D^(-1)``. Its small eigenvalues
+    have digits relative to themselves.
+
+    References:
+        [EQ-SPEC-SCHUR-001], [EQ-SPEC-SCHUR-003]. No other equation is evaluated.
+
+    """
+    level, units = m.balanced(rows)
+    t, q = triangularized(level)
+    zeros = settle_small_eigenvalues(level, t, q)
+    return t, q, units, zeros
+
+
 @_equation("EQ-SPEC-FUN-001")
 def _back(q: Rows, middle: Rows) -> Rows:
     """Return ``Q M Q*``.
@@ -630,26 +648,28 @@ def _realized(
 
 
 @_equation("EQ-SPEC-FUN-002")
-def _off_the_cut(t: Rows, name: str, *, zero: bool = False) -> None:
+def _off_the_cut(t: Rows, zeros: int, name: str, *, zero: bool = False) -> None:
     """Refuse eigenvalues on the negative real axis.
+
+    Args:
+        t: A triangular form.
+        zeros: The number of its eigenvalues that are zero.
+        name: The function, for the message.
+        zero: Whether the eigenvalue zero is allowed once.
 
     References:
         [EQ-SPEC-FUN-002]. No other equation is evaluated.
 
     """
-    n = len(t)
-    small = n * m.UNIT * m.size(t)
-    zeros = 0
-    for i in range(n):
-        v = t[i][i]
-        if zero and v == 0.0:
-            zeros += 1
-            if zeros > 1:
-                raise BranchCutError(
-                    f"the {name} may not exist: zero is a double value"
-                )
-            continue
-        if v.real <= 0.0 and abs(v.imag) <= small:
+    if zeros and not zero:
+        raise BranchCutError(f"the principal {name} does not exist: 0 is an eigenvalue")
+    if zeros > 1:
+        raise BranchCutError(f"the {name} may not exist: zero is a double value")
+    limit = len(t) * m.UNIT * m.size(t)
+    for v in (row[i] for i, row in enumerate(t)):
+        # The errors of a small eigenvalue are smaller than itself.
+        small = min(limit, 1e-3 * abs(v))
+        if v.real <= 0.0 and v != 0.0 and abs(v.imag) <= small:
             raise BranchCutError(
                 f"the principal {name} does not exist: {v:.3g} is an eigenvalue"
             )

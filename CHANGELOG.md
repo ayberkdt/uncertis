@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0756)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0757)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,13 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (logarithms and inverses of singular matrices, ADR-0757)
+
+- `matrix_logarithm`, `matrix_power` with a negative or broken exponent and `matrix_function` returned **large meaningless matrices without a warning** for singular matrices, if the computed eigenvalue was a small number instead of zero.
+  For 598 singular matrices of whole numbers this happened for 209 logarithms and 422 inverses. They raise an error now, and matrices with true small eigenvalues are told apart.
+- Small eigenvalues are formed again from the residual of the triangular form. For matrices of covariances whose standard deviations span up to twelve powers of ten the largest relative error of the inverse is `7e-11` instead of 7.
+- `matrix_square_root` no longer refuses singular matrices whose eigenvalue zero was computed as a negative number, which was the case for 36 percent of them.
 
 ### Fixed (functions of matrices in mixed units, ADR-0756)
 
