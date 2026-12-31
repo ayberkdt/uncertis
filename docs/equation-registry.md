@@ -47943,6 +47943,15 @@ models with few states in place of large linear systems, in `dynamics.reduction`
 - Code: `numerics.matrix_equations.lyapunov_factor`, `.StableForm`.
 - Source: [REF-HAMMARLING-1982]; section 20 of `docs/research/groups-and-operators/derivations.md`.
 
+### EQ-MATEQ-LYAP-002 — Rounding errors in the response of a stable system
+
+`|z_k(i w)| <= min(2 (n W_kk)^(1/2), (|g_k| + sum_(j > k) |t_kj| |z_j|)/|Re t_kk|)` for `z = Q* D^(-1) x`, `x' = F x + G u`, `F = D Q T Q* D^(-1)`, `g = Q* D^(-1) G`, with `T P + P T* + g g* = 0` and `T W + W T* + P = 0`. Rounding errors change `C (i w - F)^(-1) G` by at most `q' (E v + N |g|)`, where `v = |z| + R E v`, `E = |Q*| (|F Q - Q T| + e (|F| |Q| + |Q| |T|))`, `N = |Q* Q - 1| + e |Q*| |Q|` and `e = 8 n u`; `q_k` bounds the outputs for a unit input on `z_k`, and `R` is the response of the states to each other.
+
+- Domain: real `F` whose eigenvalues have negative real parts, `F` balanced by `D`; `R E v <= s v` with `s < 1` for `v = R E |z|`. Otherwise the errors could make the system unstable, and there is no bound.
+- Meaning: the distance between the matrix and its triangular form is measured. That the steps after it have relative errors below `e` in every entry is an assumption and not proved; `e` is about three times what is known for one sum. The bounds of single states keep the effect small for matrices with very different rates.
+- Code: `numerics.matrix_equations._rounding.Motion`; used by `dynamics.reduction.balanced_truncation` and `dynamics.reduction.LinearSystem.noise_deviation`.
+- Source: [REF-ANTOULAS-2005] for the bound of a response by its singular values of Hankel, [REF-HIGHAM-2002] for sums of products; section 46 of `docs/research/groups-and-operators/derivations.md`.
+
 ### EQ-MATEQ-DECAY-001 — Rate at which energy falls
 
 `x' A x <= -a x' M x` if the factorization of Cholesky of `-(A + A')/2 - a M - c` ends with positive pivots, `c >= g/(1 - g) tr(S)`, `g = (k + 1) u`, for at most `k` entries in a row of the factor.
@@ -48020,7 +48029,7 @@ models with few states in place of large linear systems, in `dynamics.reduction`
 `sup_w |G(i w) - G_r(i w)| <= 2 sum_(i > r) s_i` for the singular values `s_i` of `N' M L`, where `L L'` and `N N'` are the Gramians of the inputs and of the outputs.
 
 - Domain: stable systems, `s_r > s_(r+1)`.
-- Meaning: the states that are left out are hard to reach or hard to see. For sparse systems the bound of EQ-REDUCE-PROJ-001 for the space of both factors is added.
+- Meaning: the states that are left out are hard to reach or hard to see. For sparse systems the bound of EQ-REDUCE-PROJ-001 for the space of both factors is added, and always the rounding errors of EQ-MATEQ-LYAP-002 and EQ-REDUCE-BT-003.
 - Code: `dynamics.reduction.balanced_truncation`.
 - Source: [REF-MOORE-1981], [REF-GLOVER-1984], [REF-ENNS-1984], [REF-GUGERCIN-ANTOULAS-2004].
 
@@ -48032,6 +48041,15 @@ models with few states in place of large linear systems, in `dynamics.reduction`
 - Meaning: the response to constant inputs is exact, and the bound of EQ-REDUCE-BT-001 holds.
 - Code: `dynamics.reduction.balanced_truncation` with `steady=True`.
 - Source: [REF-LIU-ANDERSON-1989].
+
+### EQ-REDUCE-BT-003 — Rounding errors in the balanced states
+
+If the columns of `T` and `W` have errors up to `r/s_j^(1/2)` and `q/s_j^(1/2)`, the response of the model `W' F T`, `W' G`, `C T` changes by at most `(p' y) (|C| + z' |W' F|) r + (p' z) q' (|G| + |F T| y)` with `p_j = s_j^(-1/2)`. `y` and `z` bound the states of the model for unit inputs and its outputs for unit inputs on single states.
+
+- Domain: `r = e |Q| (P_kk)^(1/2)` and `q = |Q| N (S_kk)^(1/2)` with the Gramians `P`, `S` and the errors `e`, `N` of EQ-MATEQ-LYAP-002. The errors must be too small to make the model unstable. The products are formed with sums that are rounded once.
+- Meaning: the bound of EQ-REDUCE-BT-001 belongs to exact balanced states. This term and that of EQ-MATEQ-LYAP-002 are added to it. Errors that turn the balanced states of nearly equal singular values into each other are not counted, because each of these choices satisfies the bound.
+- Code: `dynamics.reduction.balanced_truncation`.
+- Source: section 46 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-REDUCE-PARAM-001 — Spaces between parameters
 

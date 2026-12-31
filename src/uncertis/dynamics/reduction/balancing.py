@@ -15,27 +15,31 @@ from dataclasses import dataclass, replace
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.dynamics.reduction._followers import Followed, Late, settled
 from uncertis.dynamics.reduction.projection import Projection, project
-from uncertis.dynamics.reduction.systems import LinearSystem
+from uncertis.dynamics.reduction.systems import LinearSystem, deviation
 from uncertis.numerics.linalg import (
     CSCMatrix,
     CSRMatrix,
     singular_value_decomposition,
 )
+from uncertis.numerics.linalg._rounded_products import rounded_products
 from uncertis.numerics.matrix_equations import (
     ShiftedSystem,
     StableForm,
     low_rank_lyapunov,
 )
+from uncertis.numerics.matrix_equations._rounding import Motion, shaken
 from uncertis.numerics.matrix_equations.columns import (
     UNIT,
     combined,
+    corrected_solutions,
     gram,
     inner,
-    small_solution,
 )
 
 Block = Sequence[Sequence[float]]
+Rows = tuple[tuple[float, ...], ...]
 
 
 @dataclass(frozen=True)
@@ -48,8 +52,10 @@ class ReducedModel:
             of the past inputs passes through one state to future outputs.
         error: Bound of ``|G(i w) - G_r(i w)|`` for all frequencies ``w``. For an input
             ``u`` the difference of the outputs has at most ``error`` times its norm.
-        proved: Whether ``error`` is a bound. For a sparse system whose energy can grow
-            it is an estimate.
+            What rounding errors change is included, with an estimate of first order.
+        proved: Whether ``error`` is a bound. It is only an estimate for a sparse system
+            whose energy can grow, and if rounding errors could make the system or the
+            model unstable.
         noise_error: For each output a bound of the standard deviation of the difference
             if the same white noise drives both systems. The difference is also at most
             this number times the norm of the input at every time. Nothing if there is
@@ -123,10 +129,16 @@ def balanced_truncation(
     if (order is None) == (tolerance is None):
         raise ValueError("give either order or tolerance")
     if not system.is_sparse:
-        assert not isinstance(system.state, CSRMatrix | CSCMatrix)
+        plain = _without_mass(system)
+        assert not isinstance(plain.state, CSRMatrix | CSCMatrix)
         assert not isinstance(system.mass, CSRMatrix | CSCMatrix)
-        form = StableForm(system.state, system.mass)
-        return _truncated(system, form, order, tolerance, steady, 0.0)
+        form = StableForm(plain.state)
+        small = _truncated(plain, form, order, tolerance, steady, 0.0)
+        if system.mass is None:
+            return small
+        mass = [*zip(*system.mass, strict=True)]
+        tests = corrected_solutions(mass, small.restriction)
+        return replace(small, restriction=tuple(map(tuple, tests)))
     solver = ShiftedSystem(system.state, system.mass)
     turned = [list(row) for row in zip(*system.outputs, strict=True)]
     # The error of the space is the product of two residuals, far below this one.
@@ -135,6 +147,32 @@ def balanced_truncation(
     seen = low_rank_lyapunov(solver, turned, turned=True, tolerance=goal)
     found = project(system, [*reached.factor, *seen.factor], solver=solver)
     return truncated_projection(found, order=order, tolerance=tolerance, steady=steady)
+
+
+@_equation("EQ-REDUCE-SYS-001")
+def _without_mass(system: LinearSystem) -> LinearSystem:
+    """Return the system ``x' = M^(-1) A x + M^(-1) B u`` for a full matrix ``M``.
+
+    References:
+        [EQ-REDUCE-SYS-001]. No other equation is evaluated.
+
+    """
+    if system.mass is None:
+        return system
+    assert not isinstance(system.state, CSRMatrix | CSCMatrix)
+    assert not isinstance(system.mass, CSRMatrix | CSCMatrix)
+    n = system.size
+    columns = [
+        *zip(*system.state, strict=True),
+        *zip(*system.inputs, strict=True),
+    ]
+    rows = [*zip(*corrected_solutions(system.mass, columns), strict=True)]
+    return LinearSystem(
+        [row[:n] for row in rows],
+        [row[n:] for row in rows],
+        system.outputs,
+        system.feedthrough,
+    )
 
 
 @_equation("EQ-REDUCE-BT-001")
@@ -181,7 +219,7 @@ def truncated_projection(
     return replace(
         small,
         error=small.error + extra,
-        proved=found.gain_error is not None,
+        proved=small.proved and found.gain_error is not None,
         noise_error=noise,
         lift=lift,
         restriction=tests,
@@ -189,7 +227,6 @@ def truncated_projection(
 
 
 @_equation("EQ-REDUCE-BT-001")
-@_source("REF-MOORE-1981", where=None, relation="background")
 def _truncated(
     small: LinearSystem,
     form: StableForm,
@@ -203,112 +240,252 @@ def _truncated(
     ``extra`` is an error that is added later and counts for the tolerance.
 
     References:
+        [EQ-REDUCE-BT-001]. No other equation is evaluated.
+
+    """
+    states = _Balanced(small, form)
+    if order is not None:
+        keep = integer_at_least(order, "order", minimum=1)
+        if keep > states.useful:
+            raise ValueError(
+                f"only {states.useful} states matter for the outputs of this system"
+            )
+        return states.cut(keep, steady)
+    goal = positive_real(tolerance, "tolerance")
+    least = math.inf
+    for keep in range(1, states.useful + 1):
+        bound = states.bound(keep) + extra
+        if bound <= goal:
+            try:
+                found = states.cut(keep, steady)
+            except ValueError:
+                continue
+            bound = found.error + extra
+            if found.proved and bound <= goal:
+                return found
+        least = min(least, bound)
+    raise ValueError(
+        f"the tolerance cannot be reached; the smallest bound is {least:.1e}"
+    )
+
+
+class _Balanced:
+    """The states of a system in the order in which they matter.
+
+    References:
         [EQ-REDUCE-BT-001], [REF-MOORE-1981]. No other equation is evaluated.
 
     """
-    assert not isinstance(small.state, CSRMatrix | CSCMatrix)
-    assert not isinstance(small.mass, CSRMatrix | CSCMatrix)
-    n = small.size
-    first = [list(c) for c in zip(*form.reached(small.inputs), strict=True)]
-    second = [list(c) for c in zip(*form.seen(small.outputs), strict=True)]
-    weighted = (
-        first
-        if small.mass is None
-        else [[inner(row, c) for row in small.mass] for c in first]
-    )
-    pairing = gram(second, weighted)
-    space, rest = _leading(pairing)
-    parts = singular_value_decomposition(
-        tuple(tuple(inner(q, c) for q in space) for c in zip(*pairing, strict=True))
-    )
-    values = parts.singular_values
-    slack = 64.0 * n * UNIT * values[0] + 2.0 * rest
-    useful = sum(v > slack for v in values)
-    if useful == 0:
-        raise ValueError("the outputs do not depend on the inputs")
-    tails = [2.0 * math.fsum(values[k:]) for k in range(len(values) + 1)]
-    if order is None:
-        positive_real(tolerance, "tolerance")
-        assert tolerance is not None
-        keep = next(
-            (k for k in range(1, useful + 1) if tails[k] + extra + slack <= tolerance),
-            None,
+
+    @_equation("EQ-REDUCE-BT-001")
+    @_source("REF-MOORE-1981", where=None, relation="background")
+    def __init__(self, system: LinearSystem, form: StableForm) -> None:
+        """Compute the singular values of Hankel.
+
+        Raises:
+            ValueError: If the outputs do not depend on the inputs.
+
+        References:
+            [EQ-REDUCE-BT-001], [REF-MOORE-1981]. No other equation is evaluated.
+
+        """
+        assert not isinstance(system.state, CSRMatrix | CSCMatrix)
+        self.system, self.form = system, form
+        self.state = tuple(map(tuple, system.state))
+        self._columns = [*zip(*self.state, strict=True)]
+        self.first = [list(c) for c in zip(*form.reached(system.inputs), strict=True)]
+        self.second = [list(c) for c in zip(*form.seen(system.outputs), strict=True)]
+        pairing = gram(self.second, self.first)
+        self.space, rest = _leading(pairing)
+        self.parts = singular_value_decomposition(
+            tuple(
+                tuple(inner(q, c) for q in self.space)
+                for c in zip(*pairing, strict=True)
+            )
         )
-        if keep is None:
-            raise ValueError(
-                f"the tolerance cannot be reached; the smallest bound is "
-                f"{tails[useful] + extra + slack:.1e}"
-            )
-    else:
-        keep = integer_at_least(order, "order", minimum=1)
-        if keep > useful:
-            raise ValueError(
-                f"only {useful} states matter for the outputs of this system"
-            )
-    count = useful if steady else keep
-    roots = [math.sqrt(v) for v in values[:count]]
-    # The matrix is ``(Q V) S U'`` for its projection ``Q U S V'`` on the leading space.
-    right = [[parts.u[i][k] / roots[k] for k in range(count)] for i in range(n)]
-    left = [
-        [
-            math.fsum(q[i] * parts.v[m][k] for m, q in enumerate(space)) / roots[k]
-            for k in range(count)
+        self.values = self.parts.singular_values
+        self.slack = 64.0 * system.size * UNIT * self.values[0] + 2.0 * rest
+        self.useful = sum(v > self.slack for v in self.values)
+        if self.useful == 0:
+            raise ValueError("the outputs do not depend on the inputs")
+        self.motion = move = Motion(form, system.inputs, system.outputs)
+        self.lost, self.safe = move.lost
+        self.lost += 2.0 * inner(move.weights, move.turned(move.deviations))
+
+    @_equation("EQ-REDUCE-BT-001")
+    @_equation("EQ-MATEQ-LYAP-002")
+    def bound(self, keep: int) -> float:
+        """Return the bound of the error without the rounding errors of the model.
+
+        References:
+            [EQ-REDUCE-BT-001], [EQ-MATEQ-LYAP-002]. No other equation is evaluated.
+
+        """
+        return 2.0 * math.fsum(self.values[keep:]) + self.slack + self.lost
+
+    @_equation("EQ-REDUCE-BT-001")
+    def cut(self, keep: int, steady: bool) -> ReducedModel:
+        """Return the model with a number of states.
+
+        References:
+            [EQ-REDUCE-BT-001]. No other equation is evaluated.
+
+        """
+        small, parts, n = self.system, self.parts, self.system.size
+        count = self.useful if steady else keep
+        roots = [math.sqrt(v) for v in self.values[:count]]
+        # The matrix is ``(Q V) S U'`` for its projection ``Q U S V'`` on the leading
+        # space.
+        right = [[parts.u[i][k] / roots[k] for k in range(count)] for i in range(n)]
+        left = [
+            [
+                math.fsum(q[i] * parts.v[m][k] for m, q in enumerate(self.space))
+                / roots[k]
+                for k in range(count)
+            ]
+            for i in range(n)
         ]
-        for i in range(n)
-    ]
-    lift, tests = combined(None, first, right), combined(None, second, left)
-    a = gram(tests, [[inner(row, c) for row in small.state] for c in lift])
-    b = gram(tests, [list(c) for c in zip(*small.inputs, strict=True)])
-    model = LinearSystem(a, b, gram(small.outputs, lift), small.feedthrough)
-    if steady and count > keep:
-        model, share = _settled(model, keep)
-        lift = combined(lift[:keep], lift[keep:], share)
-        tests = tests[:keep]
-    return ReducedModel(
-        model,
-        tuple(values),
-        tails[keep] + slack,
-        True,
-        _noise_error(small, form, model),
-        tuple(tuple(v) for v in lift),
-        tuple(tuple(v) for v in tests),
-    )
+        lift = combined(None, self.first, right)
+        tests = tuple(map(tuple, combined(None, self.second, left)))
+        rows: Rows = tuple(zip(*lift, strict=True))
+        # The large numbers of fast states cancel in these sums.
+        moved = _product(self.state, rows)
+        whole = LinearSystem(
+            _product(tests, moved),
+            _product(tests, tuple(map(tuple, small.inputs))),
+            _product(tuple(map(tuple, small.outputs)), rows),
+            small.feedthrough,
+        )
+        found = settled(whole, keep) if steady and count > keep else None
+        model = whole if found is None else found.model
+        assert not isinstance(model.state, CSRMatrix | CSCMatrix)
+        try:
+            form = StableForm(model.state)
+        except ValueError:
+            raise ValueError(
+                f"rounding errors make the model with {keep} states unstable; keep "
+                "another number of them"
+            ) from None
+        own = Motion(form, model.inputs, model.outputs)
+        lost, safe = self._lost(whole, own, found, moved, tests)
+        if found is not None:
+            lift = combined(lift[:keep], lift[keep:], found.share)
+            tests = tests[:keep]
+        return ReducedModel(
+            model,
+            tuple(self.values),
+            self.bound(keep) + lost,
+            safe and self.safe,
+            self._noise_error(model, own),
+            tuple(tuple(v) for v in lift),
+            tuple(tuple(v) for v in tests),
+        )
+
+    @_equation("EQ-REDUCE-BT-003")
+    def _lost(
+        self,
+        whole: LinearSystem,
+        own: Motion,
+        found: Followed | None,
+        moved: Block,
+        tests: Block,
+    ) -> tuple[float, bool]:
+        """Return what rounding errors in the balanced states change in a model.
+
+        The errors of the columns of ``T`` and ``W`` are ``r/sqrt(s_j)`` and
+        ``q/sqrt(s_j)``, where ``r`` and ``q`` are those of the deviations of all states
+        for noise at the inputs and at the outputs. The second result tells whether they
+        are too small to make the model unstable.
+
+        Args:
+            whole: The model before any states follow the others.
+            own: The motion of the model.
+            found: The states that follow the others, if there are any.
+            moved: The rows of ``F T``.
+            tests: The rows of ``W'``.
+
+        References:
+            [EQ-REDUCE-BT-003]. No other equation is evaluated.
+
+        """
+        units, small = self.form.units, self.system
+        move = self.motion
+        reached = [move.unit * v for v in move.outside(move.deviations)]
+        seen = move.outside(move.turned(move.weights))
+        parts = [1.0 / math.sqrt(v) for v in self.values[: whole.size]]
+        # Rows and columns in units in which the numbers of the states are comparable.
+        ahead = [[abs(v) / u for v in row] for row, u in zip(moved, units, strict=True)]
+        back = [
+            [abs(inner(row, c)) * u for c, u in zip(self._columns, units, strict=True)]
+            for row in tests
+        ]
+        into = [math.hypot(*r) / u for r, u in zip(small.inputs, units, strict=True)]
+        columns = zip(*small.outputs, strict=True)
+        out = [math.hypot(*c) * u for c, u in zip(columns, units, strict=True)]
+        y, z = own.sizes
+        answer = own.answer
+        if found is not None:
+            late = Late(whole, found, own)
+            y, z, answer = late.states(y), late.outputs(z), late.answer
+        heights = [inner(row, reached) for row in back]
+        widths = [inner(c, seen) for c in zip(*ahead, strict=True)]
+
+        def errors(v: Sequence[float]) -> list[float]:
+            """Return bounds of what the errors add to the rates of the states.
+
+            References:
+                [EQ-REDUCE-BT-003]. No other equation is evaluated.
+
+            """
+            first, second = inner(parts, v), inner(widths, v)
+            return [h * first + p * second for h, p in zip(heights, parts, strict=True)]
+
+        y, safe = shaken(y, errors, answer)
+        first = inner(out, reached) + inner(z, heights)
+        second = inner(into, seen) + inner(widths, y)
+        return first * inner(parts, y) + second * inner(parts, z), safe
+
+    @_equation("EQ-REDUCE-PROJ-002")
+    def _noise_error(
+        self, small: LinearSystem, own: Motion
+    ) -> tuple[float, ...] | None:
+        """Return the deviation of the difference of the outputs for one noise.
+
+        References:
+            [EQ-REDUCE-PROJ-002]. No other equation is evaluated.
+
+        """
+        full = self.system
+        zero = [[0.0] * len(full.inputs[0]) for _ in full.outputs]
+        direct = full.feedthrough or zero, small.feedthrough or zero
+        if any(
+            x != y
+            for p, q in zip(*direct, strict=True)
+            for x, y in zip(p, q, strict=True)
+        ):
+            return None
+        blurred = self.motion.blurred(full.outputs), own.blurred(small.outputs)
+        if not all(safe for _, safe in blurred):
+            return None
+        root = self.form.joined(own.form).reached([*full.inputs, *small.inputs])
+        columns = [*zip(*root, strict=True)]
+        found = []
+        for k, (p, q) in enumerate(zip(full.outputs, small.outputs, strict=True)):
+            value, doubt = deviation([*p, *(-v for v in q)], columns)
+            found.append(value + doubt + sum(lost[k] for lost, _ in blurred))
+        return tuple(found)
 
 
-@_equation("EQ-REDUCE-BT-002")
-def _settled(system: LinearSystem, keep: int) -> tuple[LinearSystem, Block]:
-    """Return the system whose last states follow the others at once.
-
-    ``0 = A21 x + A22 z + B2 u`` gives ``z``. The second result is ``-A22^(-1) A21``.
+@_equation("EQ-LINALG-EXACT-001")
+def _product(a: Rows, b: Rows) -> Rows:
+    """Return ``A B`` with entries that are rounded once.
 
     References:
-        [EQ-REDUCE-BT-002]. No other equation is evaluated.
+        [EQ-LINALG-EXACT-001]. No other equation is evaluated.
 
     """
-    a, b, c = system.state, system.inputs, system.outputs
-    assert not isinstance(a, CSRMatrix | CSCMatrix)
-    last = [row[keep:] for row in a[keep:]]
-    width = len(b[0])
-    columns = [[row[j] for row in a[keep:]] for j in range(keep)]
-    columns += [[row[j] for row in b[keep:]] for j in range(width)]
-    # The columns of ``-A22^(-1) [A21, B2]``.
-    followed = [[-v for v in small_solution(last, column)] for column in columns]
-    direct = system.feedthrough or [[0.0] * width for _ in c]
-    upper = [
-        [p + inner(x[keep:], z) for p, z in zip([*x[:keep], *y], followed, strict=True)]
-        for x, y in zip(a[:keep], b[:keep], strict=True)
-    ]
-    lower = [
-        [p + inner(x[keep:], z) for p, z in zip([*x[:keep], *y], followed, strict=True)]
-        for x, y in zip(c, direct, strict=True)
-    ]
-    model = LinearSystem(
-        [row[:keep] for row in upper],
-        [row[keep:] for row in upper],
-        [row[:keep] for row in lower],
-        [row[keep:] for row in lower],
-    )
-    return model, [list(row) for row in zip(*followed[:keep], strict=True)]
+    empty = tuple((0.0,) * len(b[0]) for _ in a)
+    return rounded_products(empty, ((a, b),))
 
 
 @_equation("EQ-REDUCE-BT-001")
@@ -330,58 +507,21 @@ def _leading(rows: Block) -> tuple[list[list[float]], float]:
             break
         q = [v / length for v in left[k]]
         # The last columns are mostly rounding errors, which point along the others too.
-        # Their parts are taken away until a column keeps its length.
-        length = 0.0
-        while length < 0.5:
+        # Their parts are taken away until a column keeps its length. If it does not,
+        # it consists of nothing else, and the space is complete.
+        for _ in range(4):
             for other in found:
                 share = inner(other, q)
                 q = [x - share * y for x, y in zip(q, other, strict=True)]
             length = math.hypot(*q)
-            if length <= UNIT:
+            if length >= 0.5 or length <= UNIT:
                 break
             q = [v / length for v in q]
-        if length <= UNIT:
+        if length < 0.5:
             break
+        q = [v / length for v in q]
         found.append(q)
         for m, c in enumerate(left):
             share = inner(q, c)
             left[m] = [x - share * y for x, y in zip(c, q, strict=True)]
     return found, math.sqrt(len(left)) * math.hypot(*(math.hypot(*c) for c in left))
-
-
-@_equation("EQ-REDUCE-PROJ-002")
-def _noise_error(
-    full: LinearSystem, form: StableForm, small: LinearSystem
-) -> tuple[float, ...] | None:
-    """Return the standard deviation of the difference of the outputs for one noise.
-
-    References:
-        [EQ-REDUCE-PROJ-002]. No other equation is evaluated.
-
-    """
-    assert not isinstance(small.state, CSRMatrix | CSCMatrix)
-    zero = [[0.0] * len(full.inputs[0]) for _ in full.outputs]
-    direct = full.feedthrough or zero, small.feedthrough or zero
-    if any(
-        x != y for p, q in zip(*direct, strict=True) for x, y in zip(p, q, strict=True)
-    ):
-        return None
-    n = full.size + small.size
-    root = form.joined(StableForm(small.state)).reached([*full.inputs, *small.inputs])
-    columns = [*zip(*root, strict=True)]
-    found = []
-    for p, q in zip(full.outputs, small.outputs, strict=True):
-        row = [*p, *(-v for v in q)]
-        noise = (
-            64.0
-            * n
-            * UNIT
-            * math.hypot(
-                *(
-                    math.hypot(*(v * x for v, x in zip(row, c, strict=True)))
-                    for c in columns
-                )
-            )
-        )
-        found.append(math.hypot(*(inner(row, c) for c in columns)) + noise)
-    return tuple(found)

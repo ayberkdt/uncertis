@@ -27563,6 +27563,22 @@
     "EQ-REDUCE-BT-001": [
       {
         "certain": false,
+        "equation": "EQ-MATEQ-LYAP-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-REDUCE-BT-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
         "equation": "EQ-REDUCE-PROJ-001",
         "register": [
           "Meaning"
@@ -27571,6 +27587,25 @@
       }
     ],
     "EQ-REDUCE-BT-002": [
+      {
+        "certain": false,
+        "equation": "EQ-REDUCE-BT-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-REDUCE-BT-003": [
+      {
+        "certain": true,
+        "equation": "EQ-MATEQ-LYAP-002",
+        "register": [
+          "Domain",
+          "Meaning"
+        ],
+        "relation": "registry_reference"
+      },
       {
         "certain": false,
         "equation": "EQ-REDUCE-BT-001",

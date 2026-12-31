@@ -1289,3 +1289,35 @@ values are found in increasing order.
 the distance `(s/r)(1 - |cos a|)` from the heading `a`, because it can turn back or turn on. A pendulum at the top, `x'' = k^2 x + u`, has `e = k x + v` with `e' = k e + u + w`, which can be held
 only for `|e| <= (U - w)/k`. A stock with interest, `x' = g x - y`, `y' = u`, `|u| <= c`, has the borders `g x = y - q + q exp(-y/q)` and
 `g x = y + q - q exp((y - g b)/q)` with `q = c/g`: the solutions with full change that end in the corners `(0, 0)` and `(b, g b)`.
+
+## 46. Rounding errors of reduced models (EQ-MATEQ-LYAP-002, EQ-REDUCE-BT-003)
+
+The bound `2 sum_(i > r) s_i` belongs to exact numbers. A model whose remaining singular values are small has errors that come from rounding alone, and a bound that does not contain them is wrong.
+
+**One state at a time.** Let `x' = F x + G u`, `y = C x`, with states in units `D` in which their numbers are comparable and `F = Q T Q*`. In the coordinates `z = Q* x` a state answers to a periodic input
+of size one with
+
+`|z_k| <= 2 sum_i s_i(k) <= 2 (n sum_i s_i(k)^2)^(1/2)`,
+
+where `s_i(k)` are the singular values of Hankel for the output `z_k`. The first step is the theorem of balanced truncation for a model without states, and the second one the inequality of Cauchy and Schwarz. The sum of the squares is
+the trace of `P S_k` for the Gramian `P` of the inputs and the Gramian `S_k` of this output. If `T W + W T* + P = 0`, then `tr(P S_k) = -tr((T W + W T*) S_k) = -tr(W (T* S_k + S_k T)) = W_kk`. So two
+equations of Lyapunov bound all states. A second bound follows from the rows of the triangular equations, `|i w - t_kk| |z_k| <= |g_k| + sum_(j > k) |t_kj| |z_j|` and `|i w - t_kk| >= |Re t_kk|`, from the last state to the first.
+It is sharp if the states hardly depend on each other. The smaller one is used for every state. The same with `T*` bounds the output for a unit input on a single state, `q_k`.
+
+**Changes of the matrix.** For `T + E` the states satisfy `z~ = z + R E z~` with `R = (i w - T)^(-1)`, and the output changes by `C Q R E z~`. If `|E|` is known entry by entry, the change is at most `q' |E| |z~|`. This is far smaller than the product of three norms if
+the large entries belong to fast states, since those hardly move. For a chain of rates from `7e-6` to `7e5` the product of norms is `3e-3`, and the sum over the entries `2e-8`.
+`|z~|` is bounded by `v = |z| + r_1/(1 - s)`, `r_1 = R |E| |z|`, if `R |E| r_1 <= s r_1` with `s < 1`: all further terms of the series are at most `s^k r_1`. Then no matrix between `T` and `T + E` has an eigenvalue on the
+imaginary axis, so the changed system is stable as well.
+
+**Which changes.** The computed `T` and `Q` satisfy `F Q = Q T + D`, and `D` can be computed. So `F` is similar to `T + Q^(-1) D`. The sums that follow, in the steps for the factors and in products with `Q`, have errors that are small relative to
+the sum of the absolute values, and count as changes of the entries of `T` by the factor `e`. The coordinates of the inputs are `Q^(-1) G`, but `Q* G` is computed. The difference is `(Q* Q - 1) Q* G` to first order. It is computed as well: for a system with
+slow and fast inputs it was the largest of all errors.
+
+**Balanced states.** The bases are `T = R U s^(-1/2)` and `W = S V s^(-1/2)` for the factors `R`, `S` of both Gramians. Row by row, `R` has errors relative to `|Q| (P_kk)^(1/2)`, and `U` has columns of length one. So the errors of the column `T_j` are at most
+`r/s_j^(1/2)`. If `T` changes by `d`, the model `W' F T`, `C T` with the states `y(i w)` changes its response by `(C + z' W' F) d y`, where `z'` is the response of its output to its states. A sum over the entries of `d` gives the first term of EQ-REDUCE-BT-003, and a change of `W` the
+second one. The products `F T` contain large numbers of fast states that cancel. They are formed with sums that are rounded once, so they need no term of their own.
+
+**States that follow at once.** For `0 = A21 x + A22 z + B2 u` the bounds of the first states give those of the last ones, `|z| <= |A22^(-1) A21| |x| + |A22^(-1) B2|`, and in the same way for the outputs. The formula stays the same with these longer vectors.
+
+**What is not proved.** The factor `e = 8 n u` for the steps after the triangular form is an assumption. Exact arithmetic is the reference in the tests, and a comparison with 5,000 systems measured which part of the allowance the errors use.
+

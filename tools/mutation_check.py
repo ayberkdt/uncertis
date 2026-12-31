@@ -16044,12 +16044,12 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="balanced_bound_without_the_factor_two",
         path="uncertis/dynamics/reduction/balancing.py",
         old=(
-            "    tails = [2.0 * math.fsum(values[k:]) for k in range(len(values) + "
-            "1)]\n"
+            "        return 2.0 * math.fsum(self.values[keep:]) + self.slack + "
+            "self.lost\n"
         ),
         new=(
-            "    tails = [1.0 * math.fsum(values[k:]) for k in range(len(values) + "
-            "1)]\n"
+            "        return 1.0 * math.fsum(self.values[keep:]) + self.slack + "
+            "self.lost\n"
         ),
         tests=("test_model_reduction.BalancedTests",),
         origin="negative control of ADR-0652",
@@ -16057,7 +16057,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="balanced_steady_without_the_direct_part",
-        path="uncertis/dynamics/reduction/balancing.py",
+        path="uncertis/dynamics/reduction/_followers.py",
         old="        [row[keep:] for row in lower],\n",
         new="        [[0.0 * v for v in row[keep:]] for row in lower],\n",
         tests=("test_model_reduction.BalancedTests",),
@@ -16067,8 +16067,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="noise_of_the_difference_without_the_small_model",
         path="uncertis/dynamics/reduction/balancing.py",
-        old="        row = [*p, *(-v for v in q)]\n",
-        new="        row = [*p, *(0.0 * v for v in q)]\n",
+        old="            value, doubt = deviation([*p, *(-v for v in q)], columns)\n",
+        new=(
+            "            value, doubt = deviation([*p, *(0.0 * v for v in q)], "
+            "columns)\n"
+        ),
         tests=("test_model_reduction.SparseTests.test_noise_of_the_difference",),
         origin="negative control of ADR-0652",
         meaning="the deviation of the full output is given",
@@ -22396,8 +22399,18 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="balancing_with_one_pass",
         path="uncertis/dynamics/reduction/balancing.py",
-        old="        while length < 0.5:\n",
-        new="        while length == 0.0:\n",
+        old=(
+            "            if length >= 0.5 or length <= UNIT:\n"
+            "                break\n"
+            "            q = [v / length for v in q]\n"
+            "        if length < 0.5:\n"
+        ),
+        new=(
+            "            if length > UNIT:\n"
+            "                break\n"
+            "            q = [v / length for v in q]\n"
+            "        if length <= UNIT:\n"
+        ),
         tests=("test_model_reduction.BalancedTests.test_values_that_fall_fast",),
         origin="negative control of ADR-0735",
         meaning=(
@@ -22915,6 +22928,179 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         origin="negative control of ADR-0747",
         meaning="A density with walls is called again at every point behind them.",
         kernels=True,
+    ),
+    Mutant(
+        name="reduced_bound_without_the_rounding_errors_of_the_system",
+        path="uncertis/dynamics/reduction/balancing.py",
+        old=(
+            "        return 2.0 * math.fsum(self.values[keep:]) + self.slack + "
+            "self.lost\n"
+        ),
+        new="        return 2.0 * math.fsum(self.values[keep:]) + self.slack\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="the error of a model is above its bound",
+    ),
+    Mutant(
+        name="reduced_bound_without_the_rounding_errors_of_the_model",
+        path="uncertis/dynamics/reduction/balancing.py",
+        old="            self.bound(keep) + lost,\n",
+        new="            self.bound(keep) + 0.0 * lost,\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="the errors of the balanced states are not in the bound",
+    ),
+    Mutant(
+        name="reduced_bound_that_is_always_proved",
+        path="uncertis/dynamics/reduction/balancing.py",
+        old="            safe and self.safe,\n",
+        new="            safe or not safe,\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="an estimate is called a bound",
+    ),
+    Mutant(
+        name="reduced_noise_without_the_rounding_errors",
+        path="uncertis/dynamics/reduction/balancing.py",
+        old=(
+            "            found.append(value + doubt + sum(lost[k] for lost, _ in "
+            "blurred))\n"
+        ),
+        new="            found.append(value + doubt)\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="the deviation of the difference is above its bound",
+    ),
+    Mutant(
+        name="reduced_search_that_ends_at_an_unstable_model",
+        path="uncertis/dynamics/reduction/balancing.py",
+        old="            except ValueError:\n                continue\n",
+        new="            except ArithmeticError:\n                continue\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="a tolerance is refused although the next model has it",
+    ),
+    Mutant(
+        name="reduced_products_with_many_roundings",
+        path="uncertis/dynamics/reduction/balancing.py",
+        old="    return rounded_products(empty, ((a, b),))\n",
+        new=(
+            "    return tuple(\n"
+            "        tuple(inner(row, c) for c in zip(*b, strict=True)) for row in a\n"
+            "    )\n"
+        ),
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="large numbers of fast states cancel with their rounding errors",
+    ),
+    Mutant(
+        name="stable_form_without_units",
+        path="uncertis/numerics/matrix_equations/dense.py",
+        old="        balanced, self.units = balance(rows)\n",
+        new="        balanced, self.units = rows, (1.0,) * n\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="metres beside nanometres lose the digits of small states",
+    ),
+    Mutant(
+        name="mass_matrix_without_corrections",
+        path="uncertis/numerics/matrix_equations/columns.py",
+        old="            tuple(x + y for x, y in zip(c, s, strict=True))\n",
+        new="            tuple(x + 0.0 * y for x, y in zip(c, s, strict=True))\n",
+        tests=("test_reduction_rounding.Solutions",),
+        origin="negative control of ADR-0749",
+        meaning="a solution loses digits with the condition of the matrix",
+    ),
+    Mutant(
+        name="mass_matrix_with_any_correction",
+        path="uncertis/numerics/matrix_equations/columns.py",
+        old="            math.hypot(*s) <= 2.0**-30 * math.hypot(*c)\n",
+        new="            math.hypot(*s) <= 2.0**30 * math.hypot(*c)\n",
+        tests=("test_reduction_rounding.Solutions",),
+        origin="negative control of ADR-0749",
+        meaning="a nearly singular matrix gives numbers without digits",
+    ),
+    Mutant(
+        name="motion_without_the_error_of_the_form",
+        path="uncertis/numerics/matrix_equations/_rounding.py",
+        old="            r + self.unit * (a + b)\n",
+        new="            0.0 * r + self.unit * (a + b)\n",
+        tests=("test_reduction_rounding.Motions",),
+        origin="negative control of ADR-0749",
+        meaning="a triangular form that belongs to another matrix is not noticed",
+    ),
+    Mutant(
+        name="motion_with_half_of_the_singular_values",
+        path="uncertis/numerics/matrix_equations/_rounding.py",
+        old=(
+            "    return [2.0 * math.sqrt(len(squares) * max(v, 0.0)) for v in "
+            "squares]\n"
+        ),
+        new=(
+            "    return [0.5 * math.sqrt(len(squares) * max(v, 0.0)) for v in "
+            "squares]\n"
+        ),
+        tests=("test_reduction_rounding.Motions",),
+        origin="negative control of ADR-0749",
+        meaning="a state moves further than its bound",
+    ),
+    Mutant(
+        name="motion_turned_twice",
+        path="uncertis/numerics/matrix_equations/_rounding.py",
+        old=(
+            "            found = self._turned_back(found, twice, "
+            "math.sqrt(len(push)))\n"
+        ),
+        new=(
+            "            found = self._turned_back(\n"
+            "                self.outside(found), twice, math.sqrt(len(push))\n"
+            "            )\n"
+        ),
+        tests=("test_reduction_rounding.Motions",),
+        origin="negative control of ADR-0749",
+        meaning="the bounds of the states are exchanged",
+    ),
+    Mutant(
+        name="motion_of_signals_one_at_a_time",
+        path="uncertis/numerics/matrix_equations/_rounding.py",
+        old=(
+            "            found = self._turned_back(found, twice, "
+            "math.sqrt(len(push)))\n"
+        ),
+        new="            found = self._turned_back(found, twice, 0.3)\n",
+        tests=("test_reduction_rounding.Motions",),
+        origin="negative control of ADR-0749",
+        meaning="signals on several states add up to more than the bound",
+    ),
+    Mutant(
+        name="motion_that_is_always_safe",
+        path="uncertis/numerics/matrix_equations/_rounding.py",
+        old="    if not share < 1.0:\n        return z, False\n",
+        new="    if not share < 1.0:\n        return z, True\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="errors that can make a system unstable are called harmless",
+    ),
+    Mutant(
+        name="motion_of_outputs_in_one_unit",
+        path="uncertis/numerics/matrix_equations/_rounding.py",
+        old=(
+            "        return [share * s + v for s, v in zip(sizes, lost, strict=True)], "
+            "safe\n"
+        ),
+        new="        return [share * max(sizes) + v for v in lost], safe\n",
+        tests=("test_reduction_rounding.Motions",),
+        origin="negative control of ADR-0749",
+        meaning="a small output gets the errors of a large one",
+    ),
+    Mutant(
+        name="followers_without_the_inputs",
+        path="uncertis/dynamics/reduction/_followers.py",
+        old="        return [*y, *(inner(row, y) + v for row, v in rows)]\n",
+        new="        return [*y, *(0.0 * v for row, v in rows)]\n",
+        tests=("test_reduction_rounding.Models",),
+        origin="negative control of ADR-0749",
+        meaning="the errors of the states that follow at once are left out",
     ),
     Mutant(
         name="patterns_of_one_triangle",

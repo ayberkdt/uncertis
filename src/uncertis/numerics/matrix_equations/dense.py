@@ -10,13 +10,14 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from operator import mul
+from operator import mul, truediv
 from typing import Any, TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
-from uncertis.numerics.matrix_equations.columns import small_solution
+from uncertis.numerics.linalg.nonsymmetric import balance
+from uncertis.numerics.matrix_equations.columns import corrected_solutions
 from uncertis.numerics.spectral import _matrices as mx
 from uncertis.numerics.spectral.schur import triangularized
 
@@ -214,11 +215,13 @@ def lyapunov_factor(
 class StableForm:
     """The triangular form of a stable system, for several equations of Lyapunov.
 
-    ``M^(-1) A = Q T Q*``. The transposed matrix has the form ``J T* J`` in the
-    coordinates ``Q J``, where ``J`` reverses the order.
+    ``M^(-1) A = D Q T Q* D^(-1)``, where ``D`` holds units in which the numbers of the
+    states are comparable. The transposed matrix has the form ``J T* J`` in the
+    coordinates ``D^(-1) Q J``, where ``J`` reverses the order.
 
     References:
-        [EQ-MATEQ-LYAP-001], [REF-HAMMARLING-1982]. No other equation is evaluated.
+        [EQ-MATEQ-LYAP-001], [EQ-LINALG-BAL-001], [REF-HAMMARLING-1982]. No other
+        equation is evaluated.
 
     """
 
@@ -241,13 +244,18 @@ class StableForm:
         if self.mass is not None:
             if len(self.mass) != n or any(len(row) != n for row in self.mass):
                 raise ValueError("the mass matrix does not fit")
-            columns = [
-                small_solution(self.mass, [row[j] for row in rows]) for j in range(n)
-            ]
+            columns = corrected_solutions(self.mass, [*zip(*rows, strict=True)])
             rows = [list(row) for row in zip(*columns, strict=True)]
-        self.triangular, self.unitary = triangularized(
-            _checked(rows, "the state matrix")
+        _checked(rows, "the state matrix")
+        balanced, self.units = balance(rows)
+        self.balanced = [list(row) for row in balanced]
+        # States with large numbers come first, so that rounding errors at the end of
+        # the triangular form are small beside the small numbers there.
+        order = sorted(range(n), key=lambda i: -max(map(abs, balanced[i])))
+        self.triangular, turned = triangularized(
+            [[complex(balanced[i][j]) for j in order] for i in order]
         )
+        self.unitary = [turned[k] for k in sorted(range(n), key=order.__getitem__)]
         worst = max(self.triangular[k][k].real for k in range(n))
         if worst >= -4.0 * n * UNIT * mx.size(self.triangular):
             raise ValueError("the matrix has an eigenvalue that is not stable")
@@ -265,6 +273,8 @@ class StableForm:
         found.size = n + m
         found.triangular = _beside(self.triangular, other.triangular, 0.0j)
         found.unitary = _beside(self.unitary, other.unitary, 0.0j)
+        found.balanced = _beside(self.balanced, other.balanced, 0.0)
+        found.units = (*self.units, *other.units)
         found.mass = None
         if self.mass is not None or other.mass is not None:
             first, second = (
@@ -283,15 +293,8 @@ class StableForm:
             [EQ-MATEQ-LYAP-001]. No other equation is evaluated.
 
         """
-        block = self._block(inputs)
-        if self.mass is not None:
-            columns = [
-                small_solution(self.mass, [row[j] for row in block])
-                for j in range(len(block[0]))
-            ]
-            block = [list(row) for row in zip(*columns, strict=True)]
-        start = mx.product(mx.adjoint(self.unitary), _checked_rows(block))
-        return triangle(_real(self.unitary, _steps(self.triangular, start)))
+        columns = _real(self.unitary, _steps(self.triangular, self.entered(inputs)))
+        return triangle([[*map(mul, c, self.units)] for c in columns])
 
     @_equation("EQ-MATEQ-LYAP-001")
     def seen(self, outputs: Matrix) -> tuple[tuple[float, ...], ...]:
@@ -301,15 +304,42 @@ class StableForm:
             [EQ-MATEQ-LYAP-001]. No other equation is evaluated.
 
         """
-        block = self._block([*zip(*outputs, strict=True)])
         turned = [row[::-1] for row in self.unitary]
-        start = mx.product(mx.adjoint(turned), _checked_rows(block))
+        start = self.watched(outputs)[::-1]
         columns = _real(turned, _steps(_reversed(self.triangular), start))
+        columns = [[*map(truediv, c, self.units)] for c in columns]
         if self.mass is not None:
             # ``M' X M`` solves the equation for ``M^(-1) A``.
             flipped = [list(row) for row in zip(*self.mass, strict=True)]
-            columns = [small_solution(flipped, c) for c in columns]
+            columns = corrected_solutions(flipped, columns)
         return triangle(columns)
+
+    @_equation("EQ-MATEQ-LYAP-001")
+    def entered(self, inputs: Matrix) -> Work:
+        """Return ``Q* D^(-1) M^(-1) B``, the inputs in the coordinates of ``T``.
+
+        References:
+            [EQ-MATEQ-LYAP-001]. No other equation is evaluated.
+
+        """
+        block = self._block(inputs)
+        if self.mass is not None:
+            columns = corrected_solutions(self.mass, [*zip(*block, strict=True)])
+            block = [list(row) for row in zip(*columns, strict=True)]
+        rows = [[v / u for v in r] for r, u in zip(block, self.units, strict=True)]
+        return mx.product(mx.adjoint(self.unitary), _checked_rows(rows))
+
+    @_equation("EQ-MATEQ-LYAP-001")
+    def watched(self, outputs: Matrix) -> Work:
+        """Return ``Q* D C'``, the outputs in the coordinates of ``T``.
+
+        References:
+            [EQ-MATEQ-LYAP-001]. No other equation is evaluated.
+
+        """
+        block = self._block([*zip(*outputs, strict=True)])
+        rows = [[v * u for v in r] for r, u in zip(block, self.units, strict=True)]
+        return mx.product(mx.adjoint(self.unitary), _checked_rows(rows))
 
     @_equation("EQ-MATEQ-LYAP-001")
     def _block(self, rows: Matrix) -> list[list[float]]:

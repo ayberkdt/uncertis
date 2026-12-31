@@ -132,7 +132,7 @@ class BalancedTests(unittest.TestCase):
             tail = 2.0 * math.fsum(found.singular_values[order:])
             self.assertAlmostEqual(error, tail, delta=1e-13)
             self.assertLessEqual(error, found.error)
-            self.assertLess(found.error, tail + 1e-12)
+            self.assertLess(found.error, tail + 1e-11)
 
     def test_known_singular_values(self) -> None:
         """One pole, and the product of two all-pass factors.
@@ -240,7 +240,7 @@ class BalancedTests(unittest.TestCase):
             assert found.noise_error is not None
             full = system.noise_deviation()
             for (low, high), row in zip(full, system.outputs, strict=True):
-                self.assertLess(high - low, 1e-12 * high)
+                self.assertLess(high - low, 1e-10 * high)
                 self.assertEqual(len(row), system.size)
             small = found.model.noise_deviation()
             for p, q, error in zip(full, small, found.noise_error, strict=True):
@@ -448,7 +448,7 @@ class SystemTests(unittest.TestCase):
         low, high = system.noise_deviation()[0]
         self.assertLessEqual(low, 0.5)
         self.assertGreaterEqual(high, 0.5)
-        self.assertLess(high - low, 1e-13)
+        self.assertLess(high - low, 1e-12)
         with self.assertRaises(ValueError):
             LinearSystem([[-1.0]], [[1.0]], [[1.0]], [[1.0]]).noise_deviation()
 

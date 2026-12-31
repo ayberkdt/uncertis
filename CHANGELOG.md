@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0748)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0749)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -90,10 +90,15 @@ the mathematics re-derived.
 - `integrate_stiff` used a wrong derivative if two unknowns of a large system were coupled only from some time on. The results were right, but a stiff system needed as many steps
   as with an explicit method or ended with an error, with constraints also with a wrong one. New entries of the derivative are found now.
 
-### Fixed (reduced models, ADR-0735)
+### Fixed (reduced models, ADR-0735, ADR-0749)
 
 - `balanced_truncation` returned singular values that were up to 41 percent too large if they fall fast, because its basis was not orthonormal. The models were not the
   balanced ones, and in one case the error was above a bound with `proved=True`. Models of systems with more than about ten states should be formed again.
+- The bounds of `balanced_truncation` with `proved=True` did **not contain the rounding errors** of the whole calculation. For one of eight random systems the error was above its bound, mostly by very little, but
+  by up to 500 times where little was left out. `noise_error` and the bounds of `LinearSystem.noise_deviation` had the same fault. The rounding errors are part of all these bounds now. If they could make the
+  system unstable, `proved` is false.
+- States of one system may have very different units, such as metres and nanometres. Before, small singular values were wrong then, and stable systems could be refused.
+- Systems with a mass matrix keep their digits if that matrix is close to a singular one.
 
 ### Fixed (general matrices, ADR-0736, ADR-0748)
 
