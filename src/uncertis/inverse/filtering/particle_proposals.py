@@ -37,7 +37,9 @@ from uncertis.inverse.filtering.state_space import (
     LinearGaussianStateSpace,
     StateSpaceModel,
     _affine,
+    _affine_cloud,
     _control_plan,
+    _gaussian_cloud,
 )
 from uncertis.numerics.linalg import (
     Matrix,
@@ -316,7 +318,6 @@ def auxiliary_particle_filter(
     initial_gauss = stream.child("initial").generator().gauss
     process_gauss = stream.child("propagation").generator().gauss
     resampling = stream.child("resampling").generator()
-    size = model.state_dimension
     initial_factor = cholesky_semidefinite(model.initial_covariance)
     process_factor = cholesky_semidefinite(model.process_covariance)
     noise_factor = cholesky(model.observation_covariance)
@@ -334,19 +335,9 @@ def auxiliary_particle_filter(
         residual = [a - b for a, b in zip(y, image, strict=True)]
         return -0.5 * _whitened_square(noise_factor, residual) - log_normalizer
 
-    def draw(mean: Vector, lower: Matrix, gauss_source: str) -> Vector:
-        """Return ``mean + L z`` from the named noise generator.
-
-        References:
-            [EQ-FILT-SSM-002], [REF-DEVROYE-1986, Chapter XI].
-
-        """
-        gauss = initial_gauss if gauss_source == "initial" else process_gauss
-        return _affine(lower, tuple(gauss() for _ in range(size)), mean)
-
-    cloud: list[Vector] = [
-        draw(model.initial_mean, initial_factor, "initial") for _ in range(count)
-    ]
+    cloud: Sequence[Vector] = _gaussian_cloud(
+        initial_gauss, (model.initial_mean,) * count, initial_factor
+    )
     weights: tuple[float, ...] = tuple(1.0 / count for _ in range(count))
     mean, covariance = _weighted_moments(cloud, weights)
     means = [mean]
@@ -357,9 +348,9 @@ def auxiliary_particle_filter(
     resampled: list[bool] = []
     terms: list[float] = []
     for observation, control in zip(data, plan, strict=True):
-        centers = [model._propagate(x, control) for x in cloud]
+        centers = model._propagate_cloud(cloud, control)
         if observation is None:
-            cloud = [draw(center, process_factor, "process") for center in centers]
+            cloud = _gaussian_cloud(process_gauss, centers, process_factor)
             terms.append(0.0)
             resampled.append(False)
         else:
@@ -371,9 +362,9 @@ def auxiliary_particle_filter(
             ]
             first_log_sum, first_weights = _log_normalize(first)
             ancestors = _systematic(first_weights, resampling.random())
-            cloud = [
-                draw(centers[index], process_factor, "process") for index in ancestors
-            ]
+            cloud = _gaussian_cloud(
+                process_gauss, [centers[index] for index in ancestors], process_factor
+            )
             second = [
                 log_g(y, x) - look_ahead[index]
                 for x, index in zip(cloud, ancestors, strict=True)
@@ -551,19 +542,9 @@ def optimal_proposal_particle_filter(
     process_gauss = stream.child("propagation").generator().gauss
     resampling = stream.child("resampling").generator()
 
-    def draw(mean: Vector, lower: Matrix, gauss_source: str) -> Vector:
-        """Return ``mean + L z`` from the named noise generator.
-
-        References:
-            [EQ-FILT-SSM-002], [REF-DEVROYE-1986, Chapter XI].
-
-        """
-        gauss = initial_gauss if gauss_source == "initial" else process_gauss
-        return _affine(lower, tuple(gauss() for _ in range(size)), mean)
-
-    cloud: list[Vector] = [
-        draw(model.initial_mean, initial_factor, "initial") for _ in range(count)
-    ]
+    cloud: Sequence[Vector] = _gaussian_cloud(
+        initial_gauss, (model.initial_mean,) * count, initial_factor
+    )
     weights: tuple[float, ...] = tuple(1.0 / count for _ in range(count))
     mean, covariance = _weighted_moments(cloud, weights)
     means = [mean]
@@ -574,15 +555,15 @@ def optimal_proposal_particle_filter(
     resampled: list[bool] = []
     terms: list[float] = []
     for observation, control in zip(data, plan, strict=True):
-        centers = [model._propagate(x, control) for x in cloud]
+        centers = model._propagate_cloud(cloud, control)
         if observation is None:
-            cloud = [draw(center, process_factor, "process") for center in centers]
+            cloud = _gaussian_cloud(process_gauss, centers, process_factor)
             terms.append(0.0)
         else:
             y = _observation_vector(observation, model.observation_dimension)
             innovations = [
-                tuple(a - b for a, b in zip(y, _affine(operator, center), strict=True))
-                for center in centers
+                tuple([a - b for a, b in zip(y, image, strict=True)])
+                for image in _affine_cloud(operator, centers, None)
             ]
             log_terms = [
                 math.log(weight)
@@ -594,10 +575,11 @@ def optimal_proposal_particle_filter(
             ]
             increment, weights = _log_normalize(log_terms)
             terms.append(increment)
-            cloud = [
-                draw(_affine(gain, innovation, center), proposal_factor, "process")
-                for center, innovation in zip(centers, innovations, strict=True)
-            ]
+            cloud = _gaussian_cloud(
+                process_gauss,
+                _affine_cloud(gain, innovations, centers),
+                proposal_factor,
+            )
         mean, covariance = _weighted_moments(cloud, weights)
         means.append(mean)
         covariances.append(covariance)

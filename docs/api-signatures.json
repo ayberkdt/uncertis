@@ -1036,6 +1036,7 @@
    "normal_parameter_names": {"kind": "function", "signature": "(inputs, design=0)", "stability": "provisional"},
    "normal_scores": {"kind": "function", "signature": "(x, mean, std)", "stability": "provisional"},
    "optimal_splitting": {"kind": "function", "signature": "(probability, budget)", "stability": "provisional"},
+   "paraboloid_probability": {"kind": "function", "signature": "(beta, curvatures)", "stability": "provisional"},
    "phi2_outcrossing_probability": {"kind": "function", "signature": "(beta_now, beta_next, correlation)", "stability": "provisional"},
    "phi2_outcrossing_rate": {"kind": "function", "signature": "(beta_now, beta_next, correlation, dt)", "stability": "provisional"},
    "phi2_time_variant": {"kind": "function", "signature": "(limit_state, dimension, horizon, *, steps=20, dt=None, start=None, max_iterations=100, tolerance=1e-08)", "stability": "provisional"},
@@ -4825,6 +4826,9 @@
    "Program": {"kind": "class", "signature": "(graph, dimension, outputs, scalar)", "stability": "experimental"},
    "QuadratureResult": {"kind": "class", "signature": "(value, evaluations, method, lower, upper, intervals)", "stability": "stable"},
    "REGULARIZED_LABEL": {"kind": "constant", "stability": "experimental", "type": "str"},
+   "RecordedFunction": {"kind": "class", "signature": "(function, shape, *, patience=0, warn=True)", "stability": "stable"},
+   "RecordingError": {"kind": "class", "signature": "unavailable", "stability": "stable"},
+   "RecordingReport": {"kind": "class", "signature": "(paths, operations, answered, called, refusals)", "stability": "stable"},
    "ReferenceComparison": {"kind": "class", "signature": "(points, values, references, ulp_errors, relative_errors, digits)", "stability": "stable"},
    "RegularizedAdjoint": {"kind": "class", "signature": "(solve_status, reason, gradient, exact_gradient, exact_difference, certificate)", "stability": "experimental"},
    "RegularizedDerivativeCertificate": {"kind": "class", "signature": "(regularization, weak_rows, active, weakly_active, solve_status, reason='', exact_status='not run', exact_reason='', normal_residual=None, solves=0, certified=False, label='uncertified_regularized_approximation', derivative_source=\"Tikhonov-regularized KKT map: dz = -(K'K + alpha I)^-1 K' R_theta d, an approximation of the derivative of the solution map, not that derivative\", assumptions=('an approximation: the unregularized derivative may not exist', 'weakly active rows are assigned to one side by the stated policy', 'no second-order, rank or complementarity certificate is attached', 'for a nonsingular K the error against the exact derivative is at most alpha |K^-1|_2^3 |R_theta d|_2, a bound that is not evaluated here (|K^-1| is not computed); where the exact derivative does not exist nothing bounds the error, and it can be O(1)'))", "stability": "experimental"},
@@ -4908,6 +4912,7 @@
    "point_bytes": {"kind": "function", "signature": "(values)", "stability": "experimental"},
    "polygamma": {"kind": "function", "signature": "(order, x)", "stability": "stable"},
    "polynomial_roots_on_unit": {"kind": "function", "signature": "(coefficients)", "stability": "experimental"},
+   "recorded": {"kind": "function", "signature": "(function, shape)", "stability": "stable"},
    "reference_erf": {"kind": "function", "signature": "(x, *, digits=None)", "stability": "stable"},
    "reference_erfc": {"kind": "function", "signature": "(x, *, digits=None)", "stability": "stable"},
    "reference_exp": {"kind": "function", "signature": "(x, *, digits=None)", "stability": "stable"},
@@ -4953,7 +4958,8 @@
    "value_and_hvp": {"kind": "function", "signature": "(function, x, direction)", "stability": "experimental"},
    "value_and_vjp": {"kind": "function", "signature": "(function, x, cotangent)", "stability": "experimental"},
    "value_gradient_and_hessian": {"kind": "function", "signature": "(function, x)", "stability": "stable"},
-   "vector_jacobian_product": {"kind": "function", "signature": "(function, x, cotangent)", "stability": "stable"}
+   "vector_jacobian_product": {"kind": "function", "signature": "(function, x, cotangent)", "stability": "stable"},
+   "with_admath": {"kind": "function", "signature": "(function)", "stability": "stable"}
   },
   "uncertis.numerics.approximation": {
    "ApproximationError": {"kind": "class", "signature": "unavailable", "stability": "experimental"},
@@ -5906,6 +5912,7 @@
    "AccumulatorStateError": {"kind": "class", "signature": "unavailable", "stability": "experimental"},
    "BORTKIEWICZ_HORSE_KICKS": {"kind": "constant", "stability": "stable", "type": "DataSet"},
    "BandwidthSelection": {"kind": "class", "signature": "(bandwidth, method, criterion, lower, upper, at_boundary, evaluations)", "stability": "stable"},
+   "BinnedCounts": {"kind": "class", "signature": "(values=(), *, digits=10)", "stability": "stable"},
    "CatoniMeanResult": {"kind": "class", "signature": "(estimate, scale, variance_bound, variance_estimated, residual, iterations, evaluations, converged)", "stability": "stable"},
    "ChatterjeeResult": {"kind": "class", "signature": "(statistic, observations, z_score, p_value, x_ties)", "stability": "stable"},
    "DATASETS": {"kind": "constant", "stability": "stable", "type": "tuple"},
@@ -6728,6 +6735,7 @@
    "MultivariateStudentT": {"kind": "class", "signature": "(location, scale_matrix, dof)", "stability": "provisional"},
    "NormalInverseWishart": {"kind": "class", "signature": "(location, kappa, scale, dof)", "stability": "provisional"},
    "NormalInverseWishartPosterior": {"kind": "class", "signature": "(prior, posterior, sample_size, sample_mean, scatter, log_marginal_likelihood)", "stability": "provisional"},
+   "NormalQuadraticForm": {"kind": "class", "signature": "(weights, degrees=None, noncentralities=None, *, normal_scale=0.0, constant=0.0)", "stability": "provisional"},
    "TracyWidom": {"kind": "class", "signature": "(beta=1)", "stability": "provisional"},
    "TransformedDensity": {"kind": "class", "signature": "(base_log_pdf, inverse_map, jacobian_of_inverse=None, relative_step=1e-06)", "stability": "provisional"},
    "Vector": {"kind": "constant", "stability": "provisional", "type": "GenericAlias"},
@@ -7296,6 +7304,7 @@
    "IntervalInput": {"kind": "class", "signature": "(name, lower, upper, description='', unit=None)", "stability": "provisional"},
    "JointInput": {"kind": "class", "signature": "(inputs, correlation=None, copula=None)", "stability": "provisional"},
    "JointInputFit": {"kind": "class", "signature": "(joint_input, marginal_fits, selections, copula)", "stability": "provisional"},
+   "ModelFunction": {"kind": "class", "signature": "(model, quantity, space)", "stability": "provisional"},
    "NearestCorrelation": {"kind": "class", "signature": "(matrix, original, distance, iterations, converged, minimum_eigenvalue, repaired)", "stability": "provisional"},
    "OSCILLATOR_INPUT_NAMES": {"kind": "constant", "stability": "provisional", "type": "tuple"},
    "OSCILLATOR_REFERENCE_PROBABILITY": {"kind": "constant", "stability": "provisional", "type": "float"},
@@ -7305,6 +7314,7 @@
    "RASTRIGIN_REFERENCE_PROBABILITY": {"kind": "constant", "stability": "provisional", "type": "float"},
    "RandomFieldInput": {"kind": "class", "signature": "(expansion, prefix='xi', transform=None, description='')", "stability": "provisional"},
    "RandomInput": {"kind": "class", "signature": "(name, distribution, description='', unit=None, nature=UncertaintyNature.ALEATORY)", "stability": "provisional"},
+   "RecordedModel": {"kind": "class", "signature": "(function, inputs, fixed, outputs, *, warn=True)", "stability": "provisional"},
    "StudentTCopula": {"kind": "class", "signature": "(correlation, nu)", "stability": "provisional"},
    "TensorCopula": {"kind": "class", "signature": "(density)", "stability": "provisional"},
    "VineCopula": {"kind": "class", "signature": "(pair_copulas, order=None)", "stability": "provisional"},
@@ -7448,6 +7458,8 @@
    "PropagationStudy": {"kind": "class", "signature": "(model_name, design, inputs, input_names, outputs, model_evaluations, failures=(), failed_evaluations=0, cache_hits=0, replicates=0)", "stability": "provisional"},
    "QuantileInterval": {"kind": "class", "signature": "(probability, estimate, lower, upper, lower_rank, upper_rank, confidence, coverage)", "stability": "provisional"},
    "Requirement": {"kind": "class", "signature": "(sense, lower=None, upper=None)", "stability": "provisional"},
+   "StreamedOutput": {"kind": "class", "signature": "(name, moments, bins, thresholds=(), above=())", "stability": "provisional"},
+   "StreamedPropagation": {"kind": "class", "signature": "(*, model_name, seed, block_size, points, outputs, failed_evaluations=0, failures=(), failure_types=<_HAS_DEFAULT_FACTORY_CLASS>)", "stability": "provisional"},
    "TechnicalPerformanceMeasure": {"kind": "class", "signature": "(name, unit, requirement, milestones)", "stability": "provisional"},
    "WilksBound": {"kind": "class", "signature": "(bound, rank, order, achieved_confidence, empirical_quantile, size, probability, confidence, sided)", "stability": "provisional"},
    "WilksRank": {"kind": "class", "signature": "(size, probability, confidence, sided, rank, order, achieved_confidence)", "stability": "provisional"},
@@ -7475,6 +7487,7 @@
    "order_statistic_interval": {"kind": "function", "signature": "(values, probability, *, confidence=0.95)", "stability": "provisional"},
    "propagate": {"kind": "function", "signature": "(model, size, *, design='mc', seed=None, confidence=0.95, replicates=None, executor=None, batch=None, cache=None, on_failure=None)", "stability": "provisional"},
    "propagate_samples": {"kind": "function", "signature": "(model, parameter_samples, quantities, *, thresholds=None, confidence=0.95, on_failure='raise')", "stability": "provisional"},
+   "propagate_streaming": {"kind": "function", "signature": "(model, samples, *, seed, thresholds=None, digits=10, first=0, block_size=100000, executor=None, on_failure=None)", "stability": "provisional"},
    "quantify_margin": {"kind": "function", "signature": "(requirement, estimate, *, samples=None, standard_uncertainty=None, mean=None, probability=0.95, confidence=0.95, method='wilks', coverage_factor=None)", "stability": "provisional"},
    "quantify_margin_mixed": {"kind": "function", "signature": "(requirement, estimate, uncertainty, *, probability=0.95)", "stability": "provisional"},
    "replicate_interval": {"kind": "function", "signature": "(estimates, *, confidence=0.95, label='mean')", "stability": "provisional"},
@@ -8027,6 +8040,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7894,
+ "public_names": 7907,
  "schema": 1
 }

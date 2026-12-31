@@ -128,89 +128,104 @@ References:
 
 """
 
-from uncertis.uq.sensitivity._sobol_estimators import SOBOL_ESTIMATORS
-from uncertis.uq.sensitivity.active_subspace import (
-    ActiveSubspaceResult,
-    active_subspace,
-    active_subspace_from_gradients,
-)
-from uncertis.uq.sensitivity.analysis import (
-    LocalSensitivityResult,
-    SensitivityDecision,
-    SobolResult,
-    central_difference_gradient,
-    estimate_sobol_indices,
-)
-from uncertis.uq.sensitivity.derivative_based import DGSMResult, dgsm, poincare_constant
-from uncertis.uq.sensitivity.fast import (
-    FastResult,
-    RBDFastResult,
-    fast_analysis,
-    fast_frequencies,
-    fast_indices,
-    fast_sample_size,
-    rbd_fast_analysis,
-    rbd_fast_indices,
-)
-from uncertis.uq.sensitivity.given_data import (
-    GivenDataSensitivityResult,
-    given_data_first_order,
-)
-from uncertis.uq.sensitivity.hsic import HSICResult, hsic_indices, model_hsic_indices
-from uncertis.uq.sensitivity.kernel_indices import (
-    KernelSobolResult,
-    kernel_sobol_indices,
-    model_kernel_sobol_indices,
-)
-from uncertis.uq.sensitivity.model_based import (
-    IndexInterval,
-    ModelSobolResult,
-    MorrisResult,
-    MultiQuantitySobolResult,
-    morris_screening,
-    sobol_analysis,
-    sobol_analysis_all,
-)
-from uncertis.uq.sensitivity.moment_independent import (
-    BorgonovoResult,
-    PawnResult,
-    borgonovo_delta,
-    pawn_indices,
-)
-from uncertis.uq.sensitivity.rank_based import (
-    ChatterjeeResult,
-    RankSobolResult,
-    chatterjee_indices,
-    chatterjee_xi,
-    model_rank_sobol_indices,
-    rank_sobol_indices,
-)
-from uncertis.uq.sensitivity.regression_based import (
-    RegressionSensitivityResult,
-    model_regression_sensitivity,
-    regression_sensitivity,
-)
-from uncertis.uq.sensitivity.shapley import (
-    ShapleyResult,
-    exact_shapley_values,
-    linear_gaussian_shapley,
-    shapley_effects,
-)
-from uncertis.uq.sensitivity.stochastic import (
-    StochasticSobolResult,
-    stochastic_sobol_indices,
-)
-from uncertis.uq.sensitivity.taylor import (
-    TaylorImportanceResult,
-    quadratic_sum_importance,
-    taylor_importance_factors,
-)
-from uncertis.uq.sensitivity.tornado import (
-    TornadoBar,
-    TornadoResult,
-    tornado_analysis,
-    tornado_function,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.uq.sensitivity._sobol_estimators import SOBOL_ESTIMATORS
+    from uncertis.uq.sensitivity.active_subspace import (
+        ActiveSubspaceResult,
+        active_subspace,
+        active_subspace_from_gradients,
+    )
+    from uncertis.uq.sensitivity.analysis import (
+        LocalSensitivityResult,
+        SensitivityDecision,
+        SobolResult,
+        central_difference_gradient,
+        estimate_sobol_indices,
+    )
+    from uncertis.uq.sensitivity.derivative_based import (
+        DGSMResult,
+        dgsm,
+        poincare_constant,
+    )
+    from uncertis.uq.sensitivity.fast import (
+        FastResult,
+        RBDFastResult,
+        fast_analysis,
+        fast_frequencies,
+        fast_indices,
+        fast_sample_size,
+        rbd_fast_analysis,
+        rbd_fast_indices,
+    )
+    from uncertis.uq.sensitivity.given_data import (
+        GivenDataSensitivityResult,
+        given_data_first_order,
+    )
+    from uncertis.uq.sensitivity.hsic import (
+        HSICResult,
+        hsic_indices,
+        model_hsic_indices,
+    )
+    from uncertis.uq.sensitivity.kernel_indices import (
+        KernelSobolResult,
+        kernel_sobol_indices,
+        model_kernel_sobol_indices,
+    )
+    from uncertis.uq.sensitivity.model_based import (
+        IndexInterval,
+        ModelSobolResult,
+        MorrisResult,
+        MultiQuantitySobolResult,
+        morris_screening,
+        sobol_analysis,
+        sobol_analysis_all,
+    )
+    from uncertis.uq.sensitivity.moment_independent import (
+        BorgonovoResult,
+        PawnResult,
+        borgonovo_delta,
+        pawn_indices,
+    )
+    from uncertis.uq.sensitivity.rank_based import (
+        ChatterjeeResult,
+        RankSobolResult,
+        chatterjee_indices,
+        chatterjee_xi,
+        model_rank_sobol_indices,
+        rank_sobol_indices,
+    )
+    from uncertis.uq.sensitivity.regression_based import (
+        RegressionSensitivityResult,
+        model_regression_sensitivity,
+        regression_sensitivity,
+    )
+    from uncertis.uq.sensitivity.shapley import (
+        ShapleyResult,
+        exact_shapley_values,
+        linear_gaussian_shapley,
+        shapley_effects,
+    )
+    from uncertis.uq.sensitivity.stochastic import (
+        StochasticSobolResult,
+        stochastic_sobol_indices,
+    )
+    from uncertis.uq.sensitivity.taylor import (
+        TaylorImportanceResult,
+        quadratic_sum_importance,
+        taylor_importance_factors,
+    )
+    from uncertis.uq.sensitivity.tornado import (
+        TornadoBar,
+        TornadoResult,
+        tornado_analysis,
+        tornado_function,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "SOBOL_ESTIMATORS",

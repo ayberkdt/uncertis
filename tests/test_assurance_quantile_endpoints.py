@@ -312,39 +312,42 @@ class ShapeSweep(unittest.TestCase):
         self._sweep(FisherF)
 
 
-class OrdinaryValuesStayPut(unittest.TestCase):
-    """Interior results stay within 4 ulp of the values before the change."""
+class OrdinaryQuantiles(unittest.TestCase):
+    """Quantiles in the interior against ball arithmetic."""
 
+    #: The numbers are the exact quantiles of the laws, rounded once. They were found by
+    #: bisection with rigorous bounds of the distribution functions (Arb, 400 bits).
     CASES = (
         (Beta, (2, 3), "q", 0.3, 0.27238394207510536),
         (Beta, (0.5, 0.5), "q", 0.9, 0.9755282581475768),
-        (Beta, (10, 20), "i", 0.01, 0.5422163632028141),
-        (Beta, (1, 1), "q", 0.123, 0.12299999999999996),
-        (Beta, (0.2, 0.7), "q", 1e-06, 1.7256168555278166e-30),
-        (Beta, (5, 0.5), "i", 0.4, 0.9715102089032164),
+        (Beta, (10, 20), "i", 0.01, 0.5422163632028142),
+        (Beta, (1, 1), "q", 0.123, 0.123),
+        (Beta, (0.2, 0.7), "q", 1e-06, 1.7256168555278226e-30),
+        (Beta, (5, 0.5), "i", 0.4, 0.9715102089032163),
         (Beta, (300, 7), "q", 0.999, 0.9949948263299148),
-        (Beta, (2, 50), "i", 1e-08, 0.3472897641202178),
-        (Beta, (0.01, 0.01), "q", 0.2, 1.5810953654476985e-40),
+        (Beta, (2, 50), "i", 1e-08, 0.3472897641202177),
+        (Beta, (0.01, 0.01), "q", 0.2, 1.5810953654476492e-40),
         (Beta, (1000, 1000), "q", 0.75, 0.5075415383505524),
         (Beta, (3, 0.05), "q", 0.4, 0.9999915905290441),
-        (FisherF, (5, 7), "q", 0.95, 3.97152315061134),
-        (FisherF, (3, 2), "q", 0.01, 0.032450127030142835),
-        (FisherF, (10, 10), "i", 0.05, 2.9782370160823217),
-        (FisherF, (1, 1), "i", 1e-06, 405284734568.6836),
-        (FisherF, (0.5, 3), "q", 0.3, 0.028549938143909853),
-        (FisherF, (200, 4), "i", 0.001, 44.26060471506138),
+        (FisherF, (5, 7), "q", 0.95, 3.971523150611342),
+        (FisherF, (3, 2), "q", 0.01, 0.03245012703014279),
+        (FisherF, (10, 10), "i", 0.05, 2.978237016082322),
+        (FisherF, (1, 1), "i", 1e-06, 405284734568.68445),
+        (FisherF, (0.5, 3), "q", 0.3, 0.028549938143909867),
+        (FisherF, (200, 4), "i", 0.001, 44.2606047150614),
         (FisherF, (7, 300), "q", 0.5, 0.9085808308716901),
-        (FisherF, (2, 2), "q", 0.999, 998.9999999999986),
+        (FisherF, (2, 2), "q", 0.999, 998.9999999999991),
     )
 
-    def test_within_four_ulp(self) -> None:
-        """Check within four ulp."""
-        for cls, shapes, kind, level, previous in self.CASES:
+    def test_near_the_exact_quantiles(self) -> None:
+        """An error of the tail counts ``1 / a`` times in a quantile near zero."""
+        for cls, shapes, kind, level, exact in self.CASES:
             dist = cls(*shapes)
             value = dist.quantile(level) if kind == "q" else dist.isf(level)
+            small = min(shapes) * (0.5 if cls is FisherF else 1.0)
             with self.subTest(cls=cls.__name__, shapes=shapes, kind=kind, level=level):
-                ulps = abs(value - previous) / math.ulp(previous)
-                self.assertLessEqual(ulps, 4.0, (value, previous))
+                ulps = abs(value - exact) / math.ulp(exact)
+                self.assertLessEqual(ulps, 4.0 + 8.0 / small, (value, exact))
 
 
 if __name__ == "__main__":

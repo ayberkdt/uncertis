@@ -4,7 +4,11 @@ C sources of the optional extension module `uncertis.core._compiled`
 ([ADR-0701](../docs/adr/ADR-0701-compiled-kernels-with-the-same-bits.md),
 [ADR-0702](../docs/adr/ADR-0702-gaussian-processes-in-compiled-code.md),
 [ADR-0706](../docs/adr/ADR-0706-fourier-transforms-in-compiled-code.md),
-[ADR-0707](../docs/adr/ADR-0707-sparse-matrices-in-compiled-code.md)). The library works
+[ADR-0707](../docs/adr/ADR-0707-sparse-matrices-in-compiled-code.md),
+[ADR-0713](../docs/adr/ADR-0713-squares-and-cubes.md) to
+[ADR-0717](../docs/adr/ADR-0717-other-systems-and-no-global-lock.md) and
+[ADR-0718](../docs/adr/ADR-0718-laws-in-compiled-code.md) to
+[ADR-0727](../docs/adr/ADR-0727-fits-in-compiled-code.md)). The library works
 without it. With it, the inner loops run in compiled code and every result keeps its bits.
 
 ## Build
@@ -13,8 +17,23 @@ without it. With it, the inner loops run in compiled code and every result keeps
 UNCERTIS_COMPILED=1 python -m pip install .
 ```
 
-This needs a C11 compiler and the headers of Python. On Linux that is `gcc` or `clang` and the
-package `python3-dev`. To see whether the kernels are used:
+This needs a C11 compiler and the headers of Python.
+
+| System | Compiler |
+|---|---|
+| Linux | `gcc` or `clang`, and the headers in the package `python3-dev` or `python3-devel` |
+| macOS | The command line tools of Apple: `xcode-select --install` |
+| Windows | The C++ Build Tools of Microsoft. In PowerShell the variable is set with `$env:UNCERTIS_COMPILED = "1"`, in a command window with `set UNCERTIS_COMPILED=1` |
+
+The kernels were tested on Linux with processors of Intel, for ARM in an emulator, and for Windows
+in Wine with a module that MinGW had built. The continuous integration tests them on ARM, on
+macOS and with the compiler of Microsoft as well. Its first run was still to come when this was
+written, so the last two are not confirmed yet.
+
+Without a compiler: the workflow [`wheels.yml`](../.github/workflows/wheels.yml) builds wheels
+with the kernels for these systems when somebody starts it. They are files of its run.
+
+To see whether the kernels are used:
 
 ```python
 from uncertis.core.kernels import kernel_report
@@ -37,27 +56,72 @@ old results.
 
 Options in `CFLAGS` are kept, except those that allow the compiler to change results. If
 `-ffast-math` or `-Ofast` is among them, `setup.py` takes that part back. Without `setup.py` such a
-build ends with an error.
+build ends with an error. `setup.py` also lets functions and loops start at fixed places
+(`-falign-functions`, `-falign-loops`). Otherwise the time of a short loop changes by up to a tenth
+when code is added before it. This has no influence on results.
 
 `UNCERTIS_KERNELS=off` or `UNCERTIS_KERNELS=check` in the environment sets the mode at the start,
 `use_kernels("off")` for the length of a `with` block.
 
+`excluded` in the report names what is left to Python on this machine because it would have other
+last digits there. A module that was built by MinGW for Windows brings its own `exp`, `sin` and
+`pow`; all that uses them is left to Python then.
+
+### Without the global lock
+
+The kernels can be built for a Python without its global lock (3.14t). Several threads then work at
+the same time and get the bits of one. A list that another thread may change is copied first, so a
+small kernel takes up to two and a half times as long as with the lock. Tuples are not copied.
+
 ## Files
+
+Shared by all others:
 
 | File | Content |
 |---|---|
-| `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
+| `kernels.h`, `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
 | `tables.c` | From Python sequences to arrays of doubles and back |
-| `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
 | `checks.c` | Checks of numbers, vectors and matrices |
-| `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
-| `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
-| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process |
-| `transforms.c` | Discrete Fourier transforms of complex and real numbers |
+| `exact.h`, `exact.c` | The sum of products, rounded once, and the test of its last digit |
+| `products.h`, `sums.h`, `complexes.h` | `math.sumprod`, the built-in `sum`, and complex numbers, as this version of Python has them |
+| `powers.h`, `powers.c` | Squares and cubes that `pow` certainly returns, and all other powers |
+| `twofold.h`, `twofold.c` | Numbers that are the sum of two doubles, with their logarithms |
+| `constants.h` | Tables for the special functions. `tools/kernel_tables.py` writes them from the Python modules; `--check` says whether they are up to date |
+| `tests/verify.c`, `tests/powers.c` | Programs of their own that try to refute `exact.h` and `powers.h` |
+
+Linear algebra, integration and recorded functions:
+
+| File | Content |
+|---|---|
+| `dense.c` | Products, factorizations, solves, eigenvalues, singular values |
 | `sparse.c` | Products, orderings, patterns, factors and solves of sparse matrices |
-| `moments.c` | The exact sums of numbers and of their squares, as integers |
-| `kernels.c` | The module: wrappers, modes, comparison, test of the machine |
-| `tests/verify.c` | A program of its own that tries to refute `exact.h` |
+| `elimination.c` | Narrow linear systems of floats and complex numbers, and a round of the iteration for implicit steps |
+| `transforms.c` | Discrete Fourier transforms of complex and real numbers |
+| `fits.c` | The steps of a fit by least squares, and Jacobians from differences |
+| `programs.h`, `programs.c` | Loops over recorded operations and over recurrences of Taylor coefficients |
+| `recurrence.h` | The recurrences, for one solution and for several at the same time |
+| `flow.c` | Taylor integration: the loop over the steps, for one solution and for many |
+| `replay.h`, `replay.c` | Functions of the user, repeated from their records, and loops over fixed steps with them |
+| `abreast.c` | The same records at 64 points at the same time |
+| `intervals.c` | Interval operations, matrix products and recorded programs on boxes |
+
+Laws, random numbers and studies:
+
+| File | Content |
+|---|---|
+| `special.h`, `special.c` | Incomplete gamma and beta functions |
+| `laws.h`, `laws.c` | Tails and quantiles of laws |
+| `counts.c` | Masses and sums of masses of the binomial law |
+| `twister.h`, `twister.c` | The random numbers of Python |
+| `designs.c` | Points of the unit cube, rows of random numbers, proposals of Markov chains |
+| `samples.h`, `samples.c` | From random numbers to the inputs of a model, runs of a model, points around a point |
+| `survey.c` | A whole study without Python: random numbers, inputs, the record of the model, counts |
+| `moments.h`, `moments.c` | The exact sums of numbers and of their squares, as integers |
+| `bins.h`, `bins.c` | Counts of floats in bins that are given by their leading digits |
+| `resampling.c` | Resamples and permutations of any objects |
+| `pairs.c` | Distances between points, and sums over the pairs of permuted samples |
+| `statistics.c` | Ranks, autocorrelations, sums of Gaussian terms, the tails of the normal law, clouds of particles |
+| `surrogates.c` | Likelihood, matrix, factor and covariances of a Gaussian process, and the basis of a polynomial chaos |
 
 `exact.h` decides with a bound whether the last digit of a sum is certain, and whether a sum that
 only has to be compared with a limit is certain to be smaller. That both are right is proved in [`formal/StatsLabFormal/RoundedSums.lean`](../formal/StatsLabFormal/RoundedSums.lean).
@@ -70,11 +134,17 @@ with an exit code other than 0.
 
 ```bash
 python tools/kernel_checks.py sums        # the search for a counterexample
+python tools/kernel_checks.py powers      # the same for squares and cubes
 python tools/kernel_checks.py memory      # addresses and undefined behaviour (GCC)
 python tools/kernel_checks.py unwritten   # memory that is read before it is written (Valgrind)
 python tools/kernel_checks.py compilers   # GCC and Clang, -O0 to -O3, three processors, -ffast-math
 python tools/kernel_checks.py planted     # do the tests find errors in the C files?
+python tools/kernel_checks.py functions   # a system where exp and the like have other last digits
+python tools/kernel_checks.py races       # memory that two threads use at the same time
 ```
+
+The last one needs a Python that was built from its source by the same compiler with
+`./configure --disable-gil --with-thread-sanitizer`.
 
 They build in a temporary folder and write nothing into the repository.
 
@@ -82,10 +152,15 @@ They build in a temporary folder and write nothing into the repository.
 
 1. Write the Python function first. It is the definition, and its tests are the tests.
 2. The kernel gets the arguments as they were passed. It may look at tuples and lists, never
-   at an iterator, because it could not give the elements back.
+   at an iterator, because it could not give the elements back. If it takes a list that lies
+   inside of another one inside of an argument, its entry in the table has to say how many
+   levels there are; `tests/test_kernel_threads.py` finds a number that is too small. It keeps
+   nothing in static variables, because several threads may run it at once.
 3. It returns the result of the Python function in every bit and type, or `NULL` without an
    exception. The only exception that it may raise is `MemoryError`, or what a handler of a signal
-   raises.
+   raises. A kernel that calls a function of the user passes on what this function raises, as the
+   Python function does. It must not call it a second time: after a call it hands the outcome to
+   Python instead of stepping aside.
 4. A sum that Python forms with `math.fsum` goes through `dot_rounded_once` or `exact_sum`, one
    that it forms with `math.sumprod` through `product_sum`. If the Python code only compares the
    size of the sum with a limit, `dot_unless_small` needs fewer digits. All other operations
@@ -100,3 +175,8 @@ They build in a temporary folder and write nothing into the repository.
 8. Plant an error into the new code: an entry in `ERRORS` of `tools/kernel_checks.py`. The
    program changes one text in one C file and runs the tests with the module that comes out.
    One of them has to fail.
+9. If the kernel uses a function of the C library, it calls the pointer to it that `powers.c`
+   holds, and its entry in `_WITH_FUNCTIONS` of `src/uncertis/core/kernels.py` names the function.
+   Where Python has another one, the kernel is left out then. `python tools/kernel_checks.py
+   functions` finds an entry that is missing. A function that runs several kernels at once asks
+   `kernel_answers` for each of them.

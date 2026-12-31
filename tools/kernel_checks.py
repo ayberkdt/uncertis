@@ -6,15 +6,25 @@ two. This program checks the C code itself, and the tests::
     python tools/kernel_checks.py planted    # do the tests find errors in the C files?
     python tools/kernel_checks.py memory     # addresses and undefined behaviour
     python tools/kernel_checks.py unwritten  # memory that is read before it is written
+    python tools/kernel_checks.py races      # memory that two threads use at once
     python tools/kernel_checks.py compilers  # GCC and Clang, all levels of optimization
+    python tools/kernel_checks.py functions  # a system with other last digits of exp
     python tools/kernel_checks.py sums       # native/tests/verify.c
+    python tools/kernel_checks.py powers     # native/tests/powers.c
 
 ``planted``: each entry of ``ERRORS`` changes one text in one file of ``native/``. The
 changed file is compiled, the extension module is linked from it and the unchanged rest,
 and the named tests run with this module in the place of the installed one. A test has
-to fail, the process has to break off, or the module has to be refused by the test that
-the library makes when it loads it. ``--only TEXT`` chooses names, ``--list`` prints
-them.
+to fail, the process has to break off, or the module has to be refused, as a whole or in
+part, by the test that the library makes when it loads it. ``--only TEXT`` chooses
+names, ``--list`` prints
+them. The last ones need a Python without the global lock (3.13t or later).
+
+``functions``: the kernels call ``exp``, ``log`` and the like from the C library. Where
+its last digits are others than those of Python, these kernels are left out. A table in
+the library says which ones they are. Here one function after the other returns the next
+number, and every kernel whose results change has to be in the table. Then all of them
+do it at once, and the tests have to pass.
 
 The exit status is 0 if everything is as it should be. Nothing is written into the
 repository.
@@ -22,7 +32,8 @@ repository.
 Assumptions:
     A C compiler with the options of GCC, named by ``CC`` or ``cc``, and the headers of
     Python. ``memory`` needs GCC with its libraries for the checks, ``unwritten`` needs
-    Valgrind.
+    Valgrind. ``races`` has to be run by a Python without the global lock that was built
+    from its source with ``--disable-gil --with-thread-sanitizer`` by the same compiler.
 
 Common pitfalls:
     - An error that survives need not be a gap in the tests: a change can leave every
@@ -61,11 +72,18 @@ class Finder:
             loader = Loader(name, sys.argv[1])
             return importlib.util.spec_from_file_location(name, loader=loader)
 sys.meta_path.insert(0, Finder())
+import os
 from uncertis.core.kernels import kernel_report
 if kernel_report().state == "refused":
     print("REFUSED when it was loaded:", kernel_report().reason)
     sys.exit(3)
+left = ",".join(kernel_report().excluded)
+if os.environ.get("LEFT_TO_PYTHON", left) != left:
+    print("REFUSED in part when it was loaded:", left)
+    sys.exit(3)
 """
+#: Prints what this machine leaves to Python with the unchanged module.
+LEFT = "print(left)"
 #: Runs the named tests with it.
 TESTS = """
 suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[2:])
@@ -79,14 +97,15 @@ sys.exit(0 if result.wasSuccessful() else 1)
 CALLS = """
 import test_kernels as cases
 from uncertis.core.kernels import use_kernels
+cases.load_users()
 calls = answers = 0
 for wrapper in cases.MODULE.wrappers:
     make = cases.ARGUMENTS.get(wrapper.kernel)
     if make is None or not wrapper.kernel.startswith(sys.argv[2]):
         continue
-    before = wrapper.taken
+    before, kept = wrapper.taken, cases.UNTOUCHED.get(wrapper.kernel, 0)
     for seed in range(int(sys.argv[3])):
-        for arguments in (cases.made(make, seed), cases.wrong(make, seed)):
+        for arguments in (cases.made(make, seed), cases.wrong(make, seed, kept)):
             with use_kernels("on"):
                 cases.outcome(lambda: wrapper(*arguments))
             calls += 1
@@ -94,6 +113,33 @@ for wrapper in cases.MODULE.wrappers:
         sys.exit(f"the kernel {wrapper.kernel} did not answer")
     answers += wrapper.taken - before
 print(calls, "calls,", answers, "answers of a kernel")
+"""
+
+
+#: Looks for kernels whose results change with one function of the C library while none
+#: is left out, and compares them with those that the library would leave out.
+DEPENDENT = """
+from uncertis.core import kernels
+kernels._layer.excluded, kernels._Layer.compare = frozenset(), lambda self, name: None
+import test_kernels as cases
+cases.load_users()
+changed, name = set(), sys.argv[2]
+for wrapper in cases.MODULE.wrappers:
+    make = cases.ARGUMENTS.get(wrapper.kernel)
+    for seed in range(int(sys.argv[3]) if make else 0):
+        results = []
+        for mode in ("off", "on"):
+            with kernels.use_kernels(mode):
+                results.append(cases.outcome(lambda: wrapper(*cases.made(make, seed))))
+        if results[0] != results[1]:
+            changed.add(wrapper.kernel)
+            break
+listed = {kernel for kernel, used in kernels._WITH_FUNCTIONS.items() if name in used}
+if name == "pow":
+    listed = kernels._WITH_POWERS | kernels._WITH_SQUARES
+if changed - listed:
+    sys.exit("missing in the table: " + ", ".join(sorted(changed - listed)))
+print(len(changed), "kernels use it, and all of them would be left out")
 """
 
 
@@ -122,16 +168,63 @@ class PlantedError:
 SUMS = ("test_kernels.RoundedOnce",)
 ORDINARY = ("test_kernels.SameResults.test_every_kernel_on_ordinary_arguments",)
 SPOILED = ("test_kernels.SameResults.test_every_kernel_on_spoiled_arguments",)
+USERS = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
 PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
 SPARSE = ("test_kernel_sparse",)
 INTERRUPTS = ("test_kernel_interrupts",)
+POWERS = ("test_kernel_powers",)
+FLOWS = ("test_kernel_flow",)
+RECORDS = ("test_recorded_functions",)
+POINTS = ("test_recorded_points",)
+STUDIES = ("test_streamed_propagation.SameStudy", "test_streamed_propagation.Failures")
+LOOPS = ("test_kernel_loops",)
+LAWS = ("test_kernel_laws",)
+RUNS = ("test_model_runs",)
+RESAMPLES = ("test_resampled_rows",)
+PAIRS = ("test_permutation_statistics",)
+#: A module that forms other random numbers than Python is not asked for them.
+USED = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
+THREADS = ("test_kernel_threads",)
+#: Everything that uses several threads. The race detector takes ten times as long, so
+#: only the tests that start threads are here.
+WITH_THREADS = (
+    *THREADS,
+    "test_kernels.SameResults.test_large_products_in_several_threads",
+    "test_kernels.Wrapper",
+    "test_kernel_transforms.SameResults.test_several_threads",
+    "test_kernel_sparse.Factorizations.test_large_factors_in_several_threads",
+    "test_recorded_functions.Objects.test_threads",
+    "test_recorded_points.Many.test_threads",
+    "test_recorded_points.Many.test_differences_in_threads",
+    "test_recorded_models.Outputs.test_an_old_record_is_no_failed_run",
+    "test_recorded_models.Settings.test_threads",
+    "test_streamed_propagation.SameStudy.test_threads_and_processes",
+    "test_streamed_propagation.Failures",
+    *RUNS,
+)
 ALL_TESTS = (
     *("test_kernels", "test_kernel_memory", "test_kernel_programs"),
     *("test_kernel_sparse", "test_kernel_transforms", "test_exact_moments"),
-    *INTERRUPTS,
+    *("test_exact_spread", "test_random_rows", *RESAMPLES, *PAIRS),
+    *(*INTERRUPTS, *POWERS, *FLOWS, *RECORDS, *LOOPS, *LAWS, *RUNS, *THREADS),
+    *(*POINTS, "test_recorded_models", "test_substitution", *STUDIES),
+    "test_binned_counts",
 )
-SHORT_TESTS = (*SUMS, *ORDINARY, *PROGRAMS, *TRANSFORMS, *SPARSE)
+#: Functions that only the programs and records of the user call
+OTHER_FUNCTIONS = ("asin", "acos", "atan", "cosh", "tanh", "log2", "log10")
+#: Whatever calls functions of the C library
+WITH_FUNCTIONS = (
+    *("test_kernels", "test_kernel_laws", "test_kernel_programs", "test_kernel_flow"),
+    *("test_kernel_loops", "test_recorded_functions", "test_recorded_points"),
+    *("test_recorded_models", "test_random_rows", "test_streamed_propagation"),
+    *("test_model_runs", "test_computing_core_cases"),
+)
+SHORT_TESTS = (
+    *(*SUMS, *POWERS, *ORDINARY, *PROGRAMS, *FLOWS, *RECORDS, *TRANSFORMS, *SPARSE),
+    *(*LOOPS, *LAWS, *RUNS, *POINTS, *STUDIES, *RESAMPLES),
+    *PAIRS,
+)
 #: Warnings about the way in which every extension module of Python is written
 QUIET = (
     "-Wno-unused-parameter",
@@ -241,6 +334,295 @@ ERRORS: tuple[PlantedError, ...] = (
         "a matrix product is a plain sum",
     ),
     PlantedError(
+        "squares_and_cubes_close_to_a_tie",
+        "powers.h",
+        "rest <= 0.45 * unit;",
+        "rest <= 0.6 * unit;",
+        POWERS,
+        "the power function may return the other neighbour",
+    ),
+    PlantedError(
+        "cubes_without_the_rest_of_the_square",
+        "powers.h",
+        "left = rest_of_product(product, near, x) + left * x;",
+        "left = rest_of_product(product, near, x);",
+        POWERS,
+        "a cube is rounded twice",
+    ),
+    PlantedError(
+        "cubes_without_a_sign",
+        "powers.c",
+        "if (cube && base < 0.0)",
+        "if (cube && base < -DBL_MAX)",
+        POWERS,
+        "the cube of a negative number is positive",
+    ),
+    PlantedError(
+        "series_whose_sums_lose_the_errors",
+        "sums.h",
+        "CHOOSE(((rest) != 0.0) & ((rest) - (rest) == 0.0), (total) + (rest), (total))",
+        "((void)(rest), (total))",
+        FLOWS,
+        "from Python 3.12 on the built-in sum keeps the errors of its additions",
+    ),
+    PlantedError(
+        "series_in_which_time_stands_still",
+        "recurrence.h",
+        "zero + (k == 0 ? 1.0 : 0.0);",
+        "zero;",
+        FLOWS,
+        "the time has the coefficients t, 0, 0, ...",
+    ),
+    PlantedError(
+        "flow_without_what_the_last_step_lost",
+        "flow.c",
+        "lanes, 1, h) * h - lane->carry[j];",
+        "lanes, 1, h) * h - 0.0 * lane->carry[j];",
+        FLOWS,
+        "the sum over the steps is a plain sum",
+    ),
+    PlantedError(
+        "flow_with_another_step_before_the_last",
+        "flow.c",
+        "else if (length > 0.5 * left)\n        length = 0.5 * left;",
+        "else if (length > 0.6 * left)\n        length = 0.5 * left;",
+        FLOWS,
+        "what is left is not divided into two equal steps",
+    ),
+    PlantedError(
+        "flow_with_the_parameters_of_the_first_start",
+        "flow.c",
+        "(p->each_its_own ? lane->index * p->extra : 0)",
+        "(p->each_its_own ? 0 : 0)",
+        FLOWS,
+        "all solutions have the same parameters",
+    ),
+    PlantedError(
+        "flow_with_the_sizes_of_other_quantities",
+        "flow.c",
+        "p->states - n, lane->peaks + n);",
+        "p->states - n, lane->peaks);",
+        FLOWS,
+        "the tangents are measured with the largest values of the states",
+    ),
+    PlantedError(
+        "equal_values_with_the_rank_of_the_first",
+        "statistics.c",
+        "const double mean = 0.5 * (double)(start + stop) + 1.0;",
+        "const double mean = (double)start + 1.0;",
+        ORDINARY,
+        "equal values share the mean of their ranks",
+    ),
+    PlantedError(
+        "chains_without_their_last_product",
+        "statistics.c",
+        "i < size - lag; i++",
+        "i < size - lag - 1; i++",
+        ORDINARY,
+        "an autocovariance lacks a term",
+    ),
+    PlantedError(
+        "sequences_that_keep_the_last_pair",
+        "statistics.c",
+        "const int stored = kept == 0 || even + odd >= 0.0;",
+        "const int stored = 1;",
+        ORDINARY,
+        "a pair of autocorrelations with a negative sum counts",
+    ),
+    PlantedError(
+        "weights_that_vanish_together",
+        "statistics.c",
+        "-0.5 * (q[j] - nearest) * inverse",
+        "-0.5 * q[j] * inverse",
+        ORDINARY,
+        "the weights are not divided by the largest one",
+    ),
+    PlantedError(
+        "gram_matrices_without_a_mean",
+        "statistics.c",
+        "(v[j] - q[a] - q[a + 1 + j] + h)",
+        "(v[j] - q[a] - q[a + 1 + j])",
+        ORDINARY,
+        "the second matrix is not centred",
+    ),
+    PlantedError(
+        "tails_without_the_second_part",
+        "statistics.c",
+        "low = rest - (total - high);",
+        "low = 0.0 * rest;",
+        ORDINARY,
+        "far out the rounding of z changes many digits of the tail",
+    ),
+    PlantedError(
+        "tails_on_the_other_side",
+        "statistics.c",
+        "if (args[3] == Py_False) {",
+        "if (args[3] == Py_True) {",
+        ORDINARY,
+        "the probability above and below a point are exchanged",
+    ),
+    PlantedError(
+        "clouds_whose_sums_lose_the_errors",
+        "statistics.c",
+        "const double image = WITH_REST(total, rest);",
+        "const double image = total;",
+        ORDINARY,
+        "from Python 3.12 on the built-in sum keeps the errors of its additions",
+    ),
+    PlantedError(
+        "polynomials_that_are_not_normed",
+        "surrogates.c",
+        "value[n] = sqrt((double)(2 * n + 1)) * value[n];",
+        "value[n] = (double)(2 * n + 1) * value[n];",
+        ORDINARY,
+        "the polynomials of Legendre have the wrong length",
+    ),
+    PlantedError(
+        "right_hand_sides_that_are_not_turned",
+        "dense.c",
+        "fine = reduce_columns(work, m, n, n + 1, vectors));",
+        "fine = reduce_columns(work, m, n, n, vectors));",
+        ORDINARY,
+        "the reflections are not applied to the right-hand side",
+    ),
+    PlantedError(
+        "pivots_that_are_not_compared",
+        "elimination.c",
+        "if (share > top) {",
+        "if (share > 0.0 && best < 0) {",
+        ORDINARY,
+        "the first row is the pivot, however small its entry is",
+    ),
+    PlantedError(
+        "pivots_in_units_of_their_own",
+        "elimination.c",
+        "size_of(row->at[0]) / row->scale",
+        "size_of(row->at[0])",
+        ORDINARY,
+        "a row with large entries wins",
+    ),
+    PlantedError(
+        "floats_with_an_imaginary_part",
+        "complexes.h",
+        "return (Complex){a - b.re, 0.0 - b.im};",
+        "return (Complex){a - b.re, -b.im};",
+        USERS,
+        "Python before 3.14 returns 0.0 and not -0.0 there",
+    ),
+    PlantedError(
+        "changes_of_another_unknown",
+        "elimination.c",
+        "right[i] = one[k];",
+        "right[k] = one[k];",
+        ORDINARY,
+        "the solution stays in the order of the elimination",
+    ),
+    PlantedError(
+        "neighbours_that_are_gone_already",
+        "sparse.c",
+        "count += next != node && next != itself;",
+        "count += next != itself;",
+        ORDINARY,
+        "an eliminated node still counts as a neighbour",
+    ),
+    PlantedError(
+        "samples_that_consist_of_their_first_value",
+        "replay.c",
+        "room[shared] = PyFloat_AS_DOUBLE(next);",
+        "room[shared] = done == 0 ? PyFloat_AS_DOUBLE(next) : room[shared];",
+        LOOPS,
+        "a record is repeated at the same point",
+    ),
+    PlantedError(
+        "arguments_that_lie_on_each_other",
+        "replay.c",
+        "into += length < 0 ? 1 : length;",
+        "into += 1;",
+        RECORDS,
+        "the numbers of the next argument take the places of a vector",
+    ),
+    PlantedError(
+        "records_that_do_not_look_at_a_comparison",
+        "replay.c",
+        "case IF_LESS: if (!(x < y)) return 0; break;",
+        "case IF_LESS: break;",
+        RECORDS,
+        "the path of another point is followed",
+    ),
+    PlantedError(
+        "records_that_divide_by_zero",
+        "replay.c",
+        "if (y == 0.0)\n                return 0;\n            v[o->out] = x / y;",
+        "v[o->out] = x / y;",
+        RECORDS,
+        "an infinite number instead of an error",
+    ),
+    PlantedError(
+        "records_of_functions_outside_of_their_domain",
+        "replay.c",
+        "if (!is_finite(x) || !is_finite(value))\n                return 0;\n"
+        "            v[o->out] = value;",
+        "if (!is_finite(x))\n                return 0;\n            v[o->out] = value;",
+        RECORDS,
+        "the logarithm of a negative number is a missing number and no error",
+    ),
+    PlantedError(
+        "sweeps_that_visit_nodes_without_an_adjoint",
+        "replay.c",
+        "y == 0.0 ? x : x + y * v[o->third];",
+        "x + y * v[o->third];",
+        RECORDS,
+        "zero times an infinite slope is a missing number",
+    ),
+    PlantedError(
+        "recorded_sums_with_two_roundings",
+        "replay.c",
+        "if (count <= 2 || settled(s, c, a, (double)count, &rounded)) {",
+        "if (count <= 6 || settled(s, c, a, (double)count, &rounded)) {",
+        RECORDS,
+        "the errors of the additions are lost",
+    ),
+    PlantedError(
+        "records_that_are_never_compared",
+        "replay.c",
+        "if (COUNT_OF(self->uses) + 1 >= COUNT_OF(self->check_at) ||",
+        "if (COUNT_OF(self->uses) + 1 >= COUNT_OF(self->check_at) + 100 ||",
+        RECORDS,
+        "a function that depends on something else is not found",
+    ),
+    PlantedError(
+        "steps_whose_times_are_added_up",
+        "replay.c",
+        "const double after = start + (double)index * h;",
+        "const double after = t + h;",
+        RECORDS,
+        "the rounding errors of the times add up",
+    ),
+    PlantedError(
+        "events_without_a_look_inside_of_a_step",
+        "replay.c",
+        "dips(seen, (int)samples + 2))",
+        "dips(seen, 0))",
+        RECORDS,
+        "a dip to zero and back is not seen",
+    ),
+    PlantedError(
+        "events_with_slopes_of_the_step_before",
+        "replay.c",
+        "memcpy(k, l, sizeof(double) * (size_t)n);",
+        "memcpy(k, k, sizeof(double) * (size_t)n);",
+        RECORDS,
+        "the slope at the end of a step is not the one at the start of the next",
+    ),
+    PlantedError(
+        "steps_of_the_method_of_heun_with_one_slope",
+        "replay.c",
+        "new[i] = y[i] + half * (k[i] + q[i]);",
+        "new[i] = y[i] + h * k[i];",
+        RECORDS,
+        "the method of Euler under another name",
+    ),
+    PlantedError(
         "elimination_with_the_last_of_equal_pivots",
         "dense.c",
         "if (fabs(line[i][k]) > largest) {",
@@ -287,6 +669,14 @@ ERRORS: tuple[PlantedError, ...] = (
         "case DIVIDE:\n",
         PROGRAMS,
         "a division by zero gives a number instead of an error",
+    ),
+    PlantedError(
+        "eigenvalues_below_the_normal_range",
+        "kernels.h",
+        "return x == 0.0 || fabs(*value) >= DBL_MIN;",
+        "return 1;",
+        ("test_kernels.Edges",),
+        "some libraries of Windows do not round these numbers",
     ),
     PlantedError(
         "recorded_angles_turned_round",
@@ -372,7 +762,7 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "moments_of_numbers_below_the_range",
         "moments.c",
-        "(uint64_t)(exponent > 0) << 52;",
+        "(uint64_t)(*exponent > 0) << 52;",
         "(uint64_t)1 << 52;",
         ORDINARY,
         "the smallest numbers get a digit that they do not have",
@@ -412,8 +802,8 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "checked_mode_that_does_not_check",
         "kernels.c",
-        "if (now == CHECK &&",
-        "if (now == CHECK && self->taken < 0 * self->taken &&",
+        "now == CHECK ? self->function : NULL, args",
+        "now == OFF ? self->function : NULL, args",
         ("test_kernels.Wrapper",),
         "the comparison with the Python function never happens",
     ),
@@ -424,6 +814,724 @@ ERRORS: tuple[PlantedError, ...] = (
         "    if (Py_TYPE(a) != Py_TYPE(b))\n        return PyNumber_Check(b);",
         ("test_kernels.Wrapper",),
         "an integer counts as the same as a float",
+    ),
+    PlantedError(
+        "guess_that_is_counted_from_zero",
+        "elimination.c",
+        ": y[i] + a * p[i] + b * q[i] + c * r[i] - s[i];",
+        ": y[i] + a * p[i] + b * q[i] + c * r[i] - 0.0 * s[i];",
+        ORDINARY,
+        "the guess for the next step is a state and not a change",
+    ),
+    PlantedError(
+        "comparison_with_a_list_that_has_changed",
+        "kernels.c",
+        "if (function == NULL)\n        return result_for(kernel, NULL, args",
+        "if (1)\n        return result_for(kernel, function, args",
+        THREADS,
+        "the function that confirms a result reads the list later than the kernel",
+    ),
+    PlantedError(
+        "comparison_of_an_object_with_a_changed_list",
+        "kernels.h",
+        "(kernel_mode() == CHECK ? copied(object, levels) : Py_NewRef(object))",
+        "(kernel_mode() == OFF ? copied(object, levels) : Py_NewRef(object))",
+        THREADS,
+        "the same for programs, series, records and transforms",
+    ),
+    PlantedError(
+        "kernel_that_looks_deeper_than_it_says",
+        "elimination.c",
+        '{"stage_round", run_stage_round, 4},',
+        '{"stage_round", run_stage_round, 3},',
+        THREADS,
+        "lists inside of the arguments are not copied for a Python without its lock",
+    ),
+    PlantedError(
+        "products_whose_error_lacks_a_part",
+        "twofold.h",
+        "                                a_low * b_low);",
+        "                                0.0 * a_low * b_low);",
+        ORDINARY,
+        "the error of a product of two doubles is not exact",
+    ),
+    PlantedError(
+        "logarithms_without_the_rest_of_the_table",
+        "twofold.c",
+        "table[1] + 2.0 * y.tail",
+        "0.0 * table[1] + 2.0 * y.tail",
+        ORDINARY,
+        "the numbers of the table count as exact",
+    ),
+    PlantedError(
+        "gamma_series_that_ends_early",
+        "special.c",
+        "#define SERIES_TOLERANCE 0x1p-56",
+        "#define SERIES_TOLERANCE 0x1p-50",
+        ORDINARY,
+        "the last terms of a series are left out",
+    ),
+    PlantedError(
+        "expansion_with_too_few_columns",
+        "special.c",
+        "if (power < 1e-22)",
+        "if (power < 1e-12)",
+        ORDINARY,
+        "the expansion for large shapes ends too early",
+    ),
+    PlantedError(
+        "upper_tail_as_a_difference",
+        "special.c",
+        "if (series && upper && a <= 0.8)",
+        "if (series && upper && a <= 0.0)",
+        ORDINARY,
+        "a small upper tail is formed as one minus the lower one",
+    ),
+    PlantedError(
+        "fraction_that_ends_one_step_early",
+        "special.c",
+        ">= 32) {\n                *value = 1.0 / fraction;",
+        ">= 1) {\n                *value = 1.0 / fraction;",
+        ORDINARY,
+        "the continued fraction of the beta function stops too soon",
+    ),
+    PlantedError(
+        "first_denominator_from_the_larger_part",
+        "special.c",
+        "const Twofold excess = x <= 0.5 ?",
+        "const Twofold excess = x <= 1.0 ?",
+        ORDINARY,
+        "the rounded one of two complements counts as exact",
+    ),
+    PlantedError(
+        "gamma_series_without_the_rest_of_its_argument",
+        "special.c",
+        "total += upper ? change : -change;",
+        "total += 0.0 * change;",
+        ORDINARY,
+        "the rounding error of an argument stays in the exponent",
+    ),
+    PlantedError(
+        "log_gamma_with_too_few_terms",
+        "special.c",
+        "(int)(sizeof log_gamma_series / sizeof *log_gamma_series) - 1;",
+        "(int)(sizeof log_gamma_series / sizeof *log_gamma_series) - 9;",
+        ORDINARY,
+        "the series of the logarithm of the gamma function ends too early",
+    ),
+    PlantedError(
+        "small_tail_as_a_difference_for_large_shapes",
+        "special.c",
+        "    if (lower > 0.5) {\n",
+        "    if (lower > 2.0) {\n",
+        ORDINARY,
+        "the smaller tail of a law with a large shape is one minus the larger one",
+    ),
+    PlantedError(
+        "search_with_another_tolerance",
+        "laws.c",
+        "const double tolerance = 2.0 * DBL_EPSILON * fabs(b) + 0.5e-30;",
+        "const double tolerance = 4.0 * DBL_EPSILON * fabs(b) + 0.5e-30;",
+        ORDINARY,
+        "the search for a quantile ends at another point",
+    ),
+    PlantedError(
+        "search_that_forgets_the_last_step",
+        "laws.c",
+        "                last = d;\n",
+        "                last = step;\n",
+        ORDINARY,
+        "Brent's method compares with the wrong step",
+    ),
+    PlantedError(
+        "smallest_extreme_from_the_wrong_side",
+        "laws.c",
+        "    case GUMBEL_MIN:\n    case EXCESS:\n",
+        "    case EXCESS:\n",
+        (*ORDINARY, *LAWS),
+        "draws of a law for minima use the other tail",
+    ),
+    PlantedError(
+        "short_interval_with_one_term_less",
+        "laws.c",
+        "k < 200 && small < 2",
+        "k < 200 && small < 1",
+        ORDINARY,
+        "the series for the mass of a short interval ends early",
+    ),
+    PlantedError(
+        "gauss_that_forgets_its_second_number",
+        "twister.c",
+        "    twister->has_spare = 1;\n    return",
+        "    twister->has_spare = 0;\n    return",
+        LAWS,
+        "every number of gauss() uses two new uniform numbers",
+    ),
+    PlantedError(
+        "seeds_that_are_always_long",
+        "twister.c",
+        "key[1] != 0 ? 2 : 1",
+        "2",
+        LAWS,
+        "a small seed starts another sequence",
+    ),
+    PlantedError(
+        "masses_with_a_rounded_distance",
+        "counts.c",
+        "dot_rounded_once(gap_terms, three, 3, &gap)",
+        "dot_rounded_once(gap_terms, three, 2, &gap)",
+        ORDINARY,
+        "the distance of a count from the mean is rounded twice",
+    ),
+    PlantedError(
+        "masses_with_the_other_formula",
+        "counts.c",
+        "if (fabs(v) < 0.25) {",
+        "if (fabs(v) < 0.2) {",
+        ORDINARY,
+        "the deviance changes to its other formula too early",
+    ),
+    PlantedError(
+        "inputs_without_their_correlation",
+        "samples.c",
+        "        latent = room;",
+        "        latent = unit ? x : room;",
+        ORDINARY,
+        "points of the unit cube become independent inputs",
+    ),
+    PlantedError(
+        "inputs_from_the_wrong_tail",
+        "samples.c",
+        "if (z > 0.0 && input->survival",
+        "if (z > 2.0 && input->survival",
+        ORDINARY,
+        "a point above the median is found from the tail with fewer digits",
+    ),
+    PlantedError(
+        "errors_of_a_law_that_nobody_sees",
+        "samples.c",
+        "    if (found == NULL)\n        return -1;\n    *value",
+        "    if (found == NULL)\n        return PyErr_Clear(), 1;\n    *value",
+        ORDINARY,
+        "an error of a law becomes an input",
+    ),
+    PlantedError(
+        "vectors_of_another_length",
+        "samples.c",
+        "PyTuple_GET_SIZE(point) != size)\n            Py_RETURN_FALSE;",
+        "PyTuple_GET_SIZE(point) < size)\n            Py_RETURN_FALSE;",
+        ORDINARY,
+        "a point with too many coordinates counts as a vector",
+    ),
+    PlantedError(
+        "outputs_that_are_no_numbers",
+        "samples.c",
+        "!isfinite(PyFloat_AS_DOUBLE(value)))\n                return 0;",
+        "0.0 * PyFloat_AS_DOUBLE(value) == 1.0)\n                return 0;",
+        RUNS,
+        "a missing number goes into the results",
+    ),
+    PlantedError(
+        "outputs_of_half_a_run",
+        "samples.c",
+        "for (int entering = 0; entering < 2; entering++)",
+        "for (int entering = 1; entering < 2; entering++)",
+        RUNS,
+        "a run with one good output is entered twice",
+    ),
+    PlantedError(
+        "runs_that_share_their_inputs",
+        "samples.c",
+        "PyObject *parameters = PyDict_Copy(pattern);",
+        "PyObject *parameters = Py_NewRef(pattern);",
+        RUNS,
+        "a model that keeps what it got finds other numbers there later",
+    ),
+    PlantedError(
+        "programs_that_cannot_be_stopped",
+        "samples.c",
+        "if (!PyErr_ExceptionMatches(PyExc_Exception))\n                break;",
+        "",
+        RUNS,
+        "the end of the program counts as a failed run",
+    ),
+    PlantedError(
+        "a_normal_number_that_is_lost",
+        "twister.c",
+        "return twister->has_spare ? Py_BuildValue",
+        "return 0 ? Py_BuildValue",
+        ORDINARY,
+        "gauss forms two numbers, and the second one is not handed over",
+    ),
+    PlantedError(
+        "strata_that_never_stay",
+        "designs.c",
+        "below(&twister, (uint32_t)k + 1)",
+        "below(&twister, (uint32_t)k)",
+        USED,
+        "permutations without a fixed place are not all permutations",
+    ),
+    PlantedError(
+        "nets_that_begin_at_another_point",
+        "designs.c",
+        "(uint64_t)net->skip ^ (uint64_t)net->skip >> 1;",
+        "(uint64_t)net->skip;",
+        ORDINARY,
+        "the number of a point is not its Gray code",
+    ),
+    PlantedError(
+        "points_at_the_end_of_the_interval",
+        "designs.c",
+        "row[i] = inside((double)((net.state[i] ^ shift[i]) + centre) * UNITS);",
+        "row[i] = (double)((net.state[i] ^ shift[i]) + centre) * UNITS;",
+        ORDINARY,
+        "quantiles are infinite at zero",
+    ),
+    PlantedError(
+        "digits_with_a_chance_of_their_own",
+        "designs.c",
+        "        if (*node == 0)\n",
+        "        if (*node == 0 || k == 3)\n",
+        ORDINARY,
+        "two points with the same first digits lose their common stratum",
+    ),
+    PlantedError(
+        "states_too_far_out",
+        "designs.c",
+        "bounded &= exponent < 709.0;",
+        "bounded &= 1;",
+        ORDINARY,
+        "math.exp raises an error there",
+    ),
+    PlantedError(
+        "rows_of_a_bootstrap_that_are_all_rows",
+        "statistics.c",
+        "right[k] = given[place[k]] - ya[k];",
+        "right[k] = given[k] - ya[k];",
+        ORDINARY,
+        "an index mixes outputs of different rows",
+    ),
+    PlantedError(
+        "sums_of_numbers_that_are_missing",
+        "moments.c",
+        "return *exponent != 0x7ff;",
+        "return 1;",
+        ("test_exact_spread",),
+        "infinity gets a sum",
+    ),
+    PlantedError(
+        "sums_that_begin_at_the_second_exponent",
+        "moments.c",
+        "first = exponent < first ? exponent : first;",
+        "first = exponent < last ? exponent : first;",
+        ("test_exact_spread",),
+        "the numbers with the smallest exponent may stay behind",
+    ),
+    PlantedError(
+        "remainders_with_the_sign_of_the_other_number",
+        "replay.c",
+        "else if ((y < 0.0) != (rest < 0.0))\n        rest += y;",
+        "else if (0)\n        rest += y;",
+        RECORDS,
+        "the remainder of C and that of Python differ for negative numbers",
+    ),
+    PlantedError(
+        "whole_quotients_that_are_not_corrected",
+        "replay.c",
+        "if (quotient - whole > 0.5)\n        whole += 1.0;",
+        "",
+        RECORDS,
+        "a quotient below a whole number by its rounding error loses one",
+    ),
+    PlantedError(
+        "recorded_sums_without_a_correction",
+        "replay.c",
+        "PLUS_TERM(total, rest, v[list[1 + k]]);",
+        "total += v[list[1 + k]];",
+        RECORDS,
+        "the built-in sum carries the errors of its additions",
+    ),
+    PlantedError(
+        "many_points_that_follow_the_path_of_another",
+        "abreast.c",
+        "case IF_LESS: KEEP_IF(x[l] < y[l]); break;",
+        "case IF_LESS: break;",
+        POINTS,
+        "a comparison comes out in another way at one of 64 points",
+    ),
+    PlantedError(
+        "many_points_that_divide_by_zero",
+        "abreast.c",
+        "            KEEP_IF(y[l] != 0.0);\n",
+        "",
+        POINTS,
+        "an infinite number instead of an error",
+    ),
+    PlantedError(
+        "many_points_outside_of_a_domain",
+        "abreast.c",
+        "fine = is_finite(x[l]) && is_finite(value);",
+        "fine = is_finite(x[l]);",
+        POINTS,
+        "the logarithm of a negative number is a missing number and no error",
+    ),
+    PlantedError(
+        "many_exact_sums_with_two_roundings",
+        "abreast.c",
+        "if (list[0] <= 2)\n                found[l] = s[l];",
+        "found[l] = s[l];",
+        POINTS,
+        "the errors of the additions are lost",
+    ),
+    PlantedError(
+        "many_sums_without_a_correction",
+        "abreast.c",
+        "EACH(PLUS_TERM(total[l], rest[l], x[l]));",
+        "EACH(total[l] += x[l]);",
+        POINTS,
+        "the built-in sum carries the errors of its additions",
+    ),
+    PlantedError(
+        "points_that_the_next_record_answers_again",
+        "abreast.c",
+        "for (int l = 0; l < count; l++)\n                    if (holds[l])",
+        "for (int l = 0; l < count; l++)\n                    if (1)",
+        POINTS,
+        "a record writes results where it does not hold",
+    ),
+    PlantedError(
+        "points_without_a_record_that_are_answered",
+        "abreast.c",
+        "            return start + l;",
+        "            return size;",
+        POINTS,
+        "what was in the memory before is returned as a result",
+    ),
+    PlantedError(
+        "points_that_share_what_differs",
+        "abreast.c",
+        "    default: found |= own[o->second];\n",
+        "    default: break;\n",
+        POINTS,
+        "a function is not called again although its argument has changed",
+    ),
+    PlantedError(
+        "points_that_move_only_up",
+        "abreast.c",
+        "        own[i] = (uint64_t)3 << (1 + 2 * p);\n",
+        "        own[i] = (uint64_t)1 << (1 + 2 * p);\n",
+        POINTS,
+        "the functions at the lower point have the values of the centre",
+    ),
+    PlantedError(
+        "centres_that_have_to_hold",
+        "abreast.c",
+        "if (!holds[l] && !(shared && l == 0))",
+        "if (!holds[l])",
+        POINTS,
+        "points share a number that was not formed",
+    ),
+    PlantedError(
+        "centres_that_were_needed",
+        "abreast.c",
+        "needless = shared && (mine & others) == others;",
+        "needless = shared && (mine & others) != 0;",
+        POINTS,
+        "points share a zero in place of the result of a function",
+    ),
+    PlantedError(
+        "differences_across_a_branch",
+        "abreast.c",
+        "        if (!holds[l])\n            return 0;\n",
+        "",
+        POINTS,
+        "a side at which the record does not hold gives a slope",
+    ),
+    PlantedError(
+        "one_point_more_than_there_are_places",
+        "abreast.c",
+        "    return count <= FEW ? FEW : ABREAST;\n",
+        "    return count <= FEW + 1 ? FEW : ABREAST;\n",
+        POINTS,
+        "the last point writes into the numbers of the next operation",
+    ),
+    PlantedError(
+        "outputs_that_are_not_finite",
+        "replay.c",
+        "if (!is_finite(batch->found[j * TOGETHER + k]))\n                return k;",
+        ";",
+        ("test_recorded_models",),
+        "an infinite output of a model counts as a completed run",
+    ),
+    PlantedError(
+        "fixed_parameters_in_another_place",
+        "replay.c",
+        "last[i * TOGETHER + k] = PyFloat_AS_DOUBLE(item);",
+        "last[(batch->shared - 1 - i) * TOGETHER + k] = PyFloat_AS_DOUBLE(item);",
+        ("test_recorded_models",),
+        "two fixed parameters change their places",
+    ),
+    PlantedError(
+        "bins_with_two_zeros",
+        "bins.c",
+        "const double number = x[k] + 0.0;",
+        "const double number = x[k];",
+        STUDIES,
+        "minus zero is a value of its own",
+    ),
+    PlantedError(
+        "bins_of_negative_numbers_that_go_down",
+        "bins.c",
+        "const Py_ssize_t place = negative ? wide - 1 - k : k;",
+        "const Py_ssize_t place = k;",
+        ORDINARY,
+        "the keys are not in the order of the numbers",
+    ),
+    PlantedError(
+        "sums_without_the_last_number",
+        "dense.c",
+        "    for (Py_ssize_t k = 0; fine && k < size; k++)\n        x[size + k] = 1.0;",
+        "    for (Py_ssize_t k = 0; fine && k < size; k++)\n"
+        "        x[size + k] = k + 1 < size;",
+        ORDINARY,
+        "the mean of a sample leaves out one observation",
+    ),
+    PlantedError(
+        "resamples_that_are_drawn_the_other_way",
+        "resampling.c",
+        "    return way == CHOICES ?",
+        "    return way != CHOICES ?",
+        RESAMPLES,
+        "a resample has other items than the methods of the generator give",
+    ),
+    PlantedError(
+        "shuffles_that_start_again",
+        "resampling.c",
+        "        for (Py_ssize_t i = size - 1; i > 0; i--) {",
+        "        for (Py_ssize_t i = 0; k > 0 && i < size; i++)\n"
+        "            at[i] = PyTuple_GET_ITEM(order, i);\n"
+        "        for (Py_ssize_t i = size - 1; i > 0; i--) {",
+        RESAMPLES,
+        "every shuffle starts with the given order instead of the last one",
+    ),
+    PlantedError(
+        "shuffles_that_forget_the_last_order",
+        "resampling.c",
+        "        PyTuple_SET_ITEM(last, i, Py_NewRef(at[i]));",
+        "        PyTuple_SET_ITEM(last, i, Py_NewRef(PyTuple_GET_ITEM(order, i)));",
+        RESAMPLES,
+        "the next part of a long run starts with another order",
+    ),
+    PlantedError(
+        "pairs_of_a_point_with_itself",
+        "pairs.c",
+        "for (Py_ssize_t q = p + 1; q < size; q++) {",
+        "for (Py_ssize_t q = p; q < size; q++) {",
+        PAIRS,
+        "the diagonal of the matrix enters the sum",
+    ),
+    PlantedError(
+        "permutations_of_the_columns_only",
+        "pairs.c",
+        "EACH row[l] = b + place[k * LANES + l] * n;",
+        "EACH row[l] = b + k * n;",
+        PAIRS,
+        "the rows of the matrix stay where they were",
+    ),
+    PlantedError(
+        "gram_matrices_with_the_diagonal_added_twice",
+        "pairs.c",
+        "2.0 * pairs + (double)(n - 1) + 1.0;",
+        "2.0 * pairs + (double)n + 1.0;",
+        PAIRS,
+        "the inner product is too large by one",
+    ),
+    PlantedError(
+        "distances_with_one_square_missing",
+        "pairs.c",
+        "dot_rounded_once(room, ones, d, &value)",
+        "dot_rounded_once(room, ones, d - 1, &value)",
+        PAIRS,
+        "the last coordinate does not count",
+    ),
+    PlantedError(
+        "studies_that_go_on_with_other_numbers",
+        "survey.c",
+        "    if (done < size) {\n        survey->twister = before;",
+        "    if (0) {\n        survey->twister = before;",
+        STUDIES,
+        "the point that Python has to run gets the random numbers of a later one",
+    ),
+    PlantedError(
+        "studies_that_count_the_threshold_itself",
+        "survey.c",
+        "above += y[k] > limit;",
+        "above += y[k] >= limit;",
+        STUDIES,
+        "an output equal to the threshold is not above it",
+    ),
+    PlantedError(
+        "studies_with_an_infinite_output",
+        "survey.c",
+        "if (!isfinite(survey->found[j * CHUNK + k]))",
+        "if (0)",
+        STUDIES,
+        "a run that failed enters the sums",
+    ),
+    PlantedError(
+        "studies_without_correlations",
+        "survey.c",
+        "to_inputs(survey->inputs, survey->lower, own, 1,",
+        "to_inputs(survey->inputs, NULL, own, 1,",
+        STUDIES,
+        "the inputs are independent",
+    ),
+    PlantedError(
+        "studies_that_compare_another_point",
+        "survey.c",
+        "survey->last[i] = survey->x[i * CHUNK + done - 1];",
+        "survey->last[i] = survey->x[i * CHUNK];",
+        STUDIES,
+        "the model is compared at another point than the one that is named",
+    ),
+    PlantedError(
+        "differences_with_one_side",
+        "samples.c",
+        "k % 2 ? x[i] - x[size + i] : x[i] + x[size + i]",
+        "k % 2 ? x[i] : x[i] + x[size + i]",
+        ORDINARY,
+        "the quotient is half of the derivative",
+    ),
+    PlantedError(
+        "slopes_from_results_that_are_missing",
+        "samples.c",
+        "!isfinite(PyFloat_AS_DOUBLE(outcomes[k])))",
+        "0)",
+        ORDINARY,
+        "a gradient with missing numbers instead of another method",
+    ),
+    PlantedError(
+        "damping_that_ignores_its_lower_end",
+        "fits.c",
+        "        value = value + change > low ? value + change : low;\n",
+        "        value = value + change;\n",
+        ORDINARY,
+        "a damping can fall below its lower bound",
+    ),
+    PlantedError(
+        "steps_that_never_reach_the_radius",
+        "fits.c",
+        "        if (excess <= slack * radius) {\n",
+        "        if (excess <= 0.0) {\n",
+        ORDINARY,
+        "a full step just outside of the radius is cut",
+    ),
+    PlantedError(
+        "quotients_with_the_step_once",
+        "fits.c",
+        "PyFloat_FromDouble((upper - lower) / (2.0 * steps[k]))",
+        "PyFloat_FromDouble((upper - lower) / steps[k])",
+        ORDINARY,
+        "central differences are twice as large",
+    ),
+    PlantedError(
+        "cosines_without_their_sign",
+        "fits.c",
+        ("        if (fabs(found) > cosine)\n            cosine = fabs(found);\n"),
+        ("        if (found > cosine)\n            cosine = found;\n"),
+        ORDINARY,
+        "a column that points against the residuals counts as orthogonal",
+    ),
+    PlantedError(
+        "triangles_that_always_have_full_rank",
+        "fits.c",
+        (
+            "            full &= fabs(upper[i * n + i]) > "
+            "10.0 * (double)n * DBL_EPSILON * norms[i];\n"
+        ),
+        "",
+        ORDINARY,
+        "a step divides by the rounding error of a dependent column",
+    ),
+    PlantedError(
+        "extrapolation_with_other_weights",
+        "fits.c",
+        "a.at[k] = (4.0 * b.at[k] - a.at[k]) / 3.0;",
+        "a.at[k] = 2.0 * b.at[k] - a.at[k];",
+        ORDINARY,
+        "the leading error of a central difference is not removed",
+    ),
+    PlantedError(
+        "rows_of_different_lengths",
+        "fits.c",
+        (
+            "    if (length_of(object) != size)\n"
+            "        return NULL;\n"
+            "    PyObject *const *items = items_of(object);\n"
+            "    for (Py_ssize_t k = 0; k < size; k++)\n"
+            "        if (!PyFloat_CheckExact(items[k]) || !(fabs"
+        ),
+        (
+            "    if (length_of(object) < size)\n"
+            "        return NULL;\n"
+            "    PyObject *const *items = items_of(object);\n"
+            "    for (Py_ssize_t k = 0; k < size; k++)\n"
+            "        if (!PyFloat_CheckExact(items[k]) || !(fabs"
+        ),
+        ORDINARY,
+        "a vector that is too long is cut",
+    ),
+)
+#: These change nothing as long as the interpreter has a global lock.
+ERRORS_WITHOUT_LOCK: tuple[PlantedError, ...] = (
+    PlantedError(
+        "arguments_that_are_not_copied",
+        "tables.c",
+        "if (levels == 0 || (!list",
+        "if (levels >= 0 || (!list",
+        THREADS,
+        "a list is read while another thread empties it",
+    ),
+    PlantedError(
+        "rows_that_are_not_copied",
+        "tables.c",
+        "copied(item, levels - 1);",
+        "copied(item, 0);",
+        THREADS,
+        "a row is read while another thread empties it",
+    ),
+    PlantedError(
+        "signals_that_are_not_copied",
+        "transforms.c",
+        "own_copy(values, 1)",
+        "own_copy(values, 0)",
+        THREADS,
+        "a transform reads a list while another thread empties it",
+    ),
+    PlantedError(
+        "calls_that_are_counted_once_for_two_threads",
+        "kernels.h",
+        "((void)_Py_atomic_add_uint64((uint64_t *)(void *)&(counter), "
+        "(uint64_t)(more)))",
+        "((void)((counter) += (unsigned long long)(more)))",
+        THREADS,
+        "two threads count at the same time, and one call is lost",
+    ),
+    PlantedError(
+        "records_that_two_threads_move",
+        "replay.c",
+        "#ifndef Py_GIL_DISABLED\n    if (paths->records == known && ",
+        "#ifdef Py_GIL_DISABLED\n    if (paths->records == known || ",
+        THREADS,
+        "the order of the records changes while another thread goes through them",
+    ),
+    PlantedError(
+        "module_that_brings_the_lock_back",
+        "kernels.c",
+        "if (PyUnstable_Module_SetGIL(module, Py_MOD_GIL_NOT_USED) < 0)",
+        "if (module == NULL)",
+        THREADS,
+        "all threads of the program wait for each other as soon as a kernel is used",
     ),
 )
 
@@ -500,6 +1608,33 @@ class Workshop:
             path.write_text(text, encoding="utf-8")
             self._objects = before
 
+    def with_other_functions(self, names: Sequence[str]) -> Path:
+        """Return a module in which functions of the C library return other numbers."""
+        lines = ['#include "native/kernels.h"']
+        for name in names:
+            two = name in ("pow", "atan2")
+            taken, given = ("double a, double b", "a, b") if two else ("double a", "a")
+            lines.append(
+                f"static inline double other_{name}({taken}) {{ "
+                f"const double y = {name}({given}); "
+                "return y - y == 0.0 && y != 0.0 ? nextafter(y, HUGE_VAL) : y; }"
+            )
+        lines += [f"#define {name} other_{name}" for name in names]
+        label = f"other_{'_'.join(names)}"[:40]
+        header = self.folder / f"{label}.h"
+        header.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        used = re.compile(rf"\b({'|'.join(names)})\b")
+        before, flags = dict(self._objects), self._flags
+        try:
+            self._flags = [*flags, "-include", str(header)]
+            for path in sorted(self.sources.glob("*.c")):
+                if used.search(path.read_text(encoding="utf-8")):
+                    target = self.folder / f"{label}_{path.stem}.o"
+                    self._objects[path.name] = self._compile(path.name, target)
+            return self.module(label)
+        finally:
+            self._objects, self._flags = before, flags
+
 
 def run_tests(
     module: Path,
@@ -537,9 +1672,16 @@ def run_tests(
     return done.returncode, (found or lines or [""])[0]
 
 
-def planted(only: str, listed: bool, timeout: float) -> int:
+def planted(only: str, group: bool, listed: bool, timeout: float) -> int:
     """Return 1 if a planted error is not found."""
-    chosen = [error for error in ERRORS if only in error.name]
+    without_lock = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
+    if group and not without_lock:
+        print("this Python has a global lock")
+        return 1
+    known = () if group else ERRORS
+    if without_lock or listed:
+        known = (*known, *ERRORS_WITHOUT_LOCK)
+    chosen = [error for error in known if only in error.name]
     if listed:
         for error in chosen:
             print(f"{error.name:44s} {error.file:14s} {error.meaning}")
@@ -548,14 +1690,22 @@ def planted(only: str, listed: bool, timeout: float) -> int:
     with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
         workshop = Workshop(Path(folder))
         tests = list(dict.fromkeys(t for error in chosen for t in error.tests))
-        status, line = run_tests(workshop.module("unchanged"), tests, timeout)
+        unchanged = workshop.module("unchanged")
+        status, line = run_tests(unchanged, tests, timeout)
         if status:
             print(f"the tests fail without a planted error: {line}")
             return 1
+        _, left = run_tests(unchanged, (), timeout, LEFT)
         for error in chosen:
             started = time.perf_counter()
             module = workshop.changed(error)
-            status, line = run_tests(module, error.tests, timeout)
+            # Two threads do not meet every time, and seldom on a busy machine.
+            for _ in range(4 if error in ERRORS_WITHOUT_LOCK else 1):
+                status, line = run_tests(
+                    module, error.tests, timeout, LEFT_TO_PYTHON=left
+                )
+                if status:
+                    break
             seconds = time.perf_counter() - started
             survived += status == 0
             verdict = "found   " if status else "SURVIVED"
@@ -620,6 +1770,49 @@ def unwritten(samples: int, timeout: float) -> int:
     return int(status != 0 or planted_status == 0)
 
 
+def races(timeout: float) -> int:
+    """Return 1 if two threads use the same memory of the kernels at the same time.
+
+    Reports in which only the interpreter occurs are not about the kernels. A race is
+    planted and has to be found, or the run would prove nothing.
+    """
+    built = sysconfig.get_config_var("CONFIG_ARGS") or ""
+    if "--with-thread-sanitizer" not in built or "--disable-gil" not in built:
+        print("needs a Python built with --disable-gil --with-thread-sanitizer")
+        return 1
+    names = {path.name for path in NATIVE.glob("*.[ch]")}
+    race = next(e for e in ERRORS_WITHOUT_LOCK if e.file == "kernels.h")
+    # The function that chooses a version for the processor runs before the checks do.
+    flags = ("-O1", "-g", "-fsanitize=thread", "-DUNCERTIS_ONE_VERSION")
+    found: list[tuple[int, str, set[str]]] = []
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        workshop = Workshop(Path(folder), flags)
+        for name, module, tests in (
+            ("unchanged", workshop.module("unchanged"), WITH_THREADS),
+            (race.name, workshop.changed(race), ("test_kernel_threads.SharedObjects",)),
+        ):
+            log = Path(folder) / f"report_{name}"
+            status, line = run_tests(
+                *(module, tests, timeout),
+                TSAN_OPTIONS=f"log_path={log} exitcode=0 history_size=5",
+            )
+            text = "".join(p.read_text() for p in Path(folder).glob(f"{log.name}.*"))
+            places = {
+                f"{Path(match[1]).name}:{match[2]}"
+                for report in text.split("==================")
+                for match in re.finditer(r"#\d+ \S+ (\S+):(\d+)", report)
+                if "data race" in report and Path(match[1]).name in names
+            }
+            found.append((status, line, places))
+    (status, line, places), (_, _, planted_places) = found
+    if status or places:
+        print("REPORT  ", line if status else ", ".join(sorted(places)))
+    else:
+        print("clean   ", len(WITH_THREADS), "groups of tests that start threads")
+    print("found   " if planted_places else "SURVIVED", race.name)
+    return int(status != 0 or bool(places) or not planted_places)
+
+
 def careless(compiler: str, timeout: float) -> bool:
     """Return whether a build with unsafe options does harm.
 
@@ -664,16 +1857,35 @@ def compilers(timeout: float) -> int:
     return int(failed > 0 or harm > 0 or not built)
 
 
-def sums(millions: float, digits: int) -> int:
-    """Return the exit status of the program that tries to refute the rounding test."""
+def search(name: str, sources: tuple[str, ...], *options: float) -> int:
+    """Return the exit status of a program that tries to refute a rule."""
     with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
-        program = str(Path(folder) / "verify")
+        program = str(Path(folder) / name)
+        files = [NATIVE / "tests" / f"{name}.c", *(NATIVE / s for s in sources)]
         command = [os.environ.get("CC", "cc"), "-O2", "-ffp-contract=off"]
-        command += [f"-I{NATIVE}", str(NATIVE / "tests" / "verify.c")]
-        subprocess.run(
-            [*command, str(NATIVE / "exact.c"), "-lm", "-o", program], check=True
-        )
-        return subprocess.run([program, str(millions), str(digits)]).returncode
+        command += [f"-I{NATIVE}", *map(str, files), "-lm", "-o", program]
+        subprocess.run(command, check=True)
+        return subprocess.run([program, *map(str, options)]).returncode
+
+
+def functions(samples: int, timeout: float) -> int:
+    """Return 1 if kernels would return other bits than Python on another system."""
+    text = (NATIVE / "powers.c").read_text(encoding="utf-8")
+    names = re.findall(r"\(\*volatile const library_(\w+)\)", text)
+    failed = 0
+    with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
+        workshop = Workshop(Path(folder))
+        runs = [((name,), (name, str(samples)), DEPENDENT) for name in names]
+        everything = (*names, *OTHER_FUNCTIONS)
+        runs += [(everything, (test,), TESTS) for test in WITH_FUNCTIONS]
+        for changed, given, driver in runs:
+            module = workshop.with_other_functions(changed)
+            status, line = run_tests(module, given, timeout, driver)
+            failed += status != 0
+            line = line if status or driver == DEPENDENT else ""
+            verdict = "REPORT  " if status else "clean   "
+            print(f"{verdict} {given[0]:26s} {line}".rstrip(), flush=True)
+    return int(failed > 0)
 
 
 def main(arguments: list[str] | None = None) -> int:
@@ -684,23 +1896,41 @@ def main(arguments: list[str] | None = None) -> int:
     of_planted = checks.add_parser("planted", help="errors in the C files")
     of_planted.add_argument("--only", default="", help="names that contain this")
     of_planted.add_argument("--list", action="store_true", help="print the names only")
+    of_planted.add_argument(
+        "--without-lock",
+        action="store_true",
+        help="only those that need a Python without the global lock",
+    )
     checks.add_parser("memory", help="addresses and undefined behaviour")
     of_unwritten = checks.add_parser("unwritten", help="read before written (Valgrind)")
     of_unwritten.add_argument("--samples", type=int, default=25, help="per kernel")
+    checks.add_parser("races", help="what two threads do at the same time")
     checks.add_parser("compilers", help="GCC and Clang at all levels")
+    of_functions = checks.add_parser("functions", help="another C library")
+    of_functions.add_argument("--samples", type=int, default=40, help="per kernel")
     of_sums = checks.add_parser("sums", help="search for a wrong rounding")
     of_sums.add_argument("--millions", type=float, default=1.0, help="random sums")
     of_sums.add_argument("--digits", type=int, default=5, help="largest small format")
+    of_powers = checks.add_parser("powers", help="search for a wrong square or cube")
+    of_powers.add_argument("--millions", type=float, default=20.0, help="numbers")
     options = parser.parse_args(arguments)
     if options.check == "planted":
-        return planted(options.only, options.list, options.timeout)
+        return planted(
+            options.only, options.without_lock, options.list, options.timeout
+        )
     if options.check == "memory":
         return memory(options.timeout)
     if options.check == "unwritten":
         return unwritten(options.samples, options.timeout)
+    if options.check == "races":
+        return races(options.timeout)
     if options.check == "compilers":
         return compilers(options.timeout)
-    return sums(options.millions, options.digits)
+    if options.check == "functions":
+        return functions(options.samples, options.timeout)
+    if options.check == "powers":
+        return search("powers", (), options.millions)
+    return search("verify", ("exact.c",), options.millions, options.digits)
 
 
 if __name__ == "__main__":

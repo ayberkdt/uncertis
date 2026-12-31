@@ -23,13 +23,13 @@ what a method with changing candidate pools needs.
 from __future__ import annotations
 
 import math
-import operator
 from collections.abc import Sequence
 from typing import Protocol, runtime_checkable
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real
+from uncertis.core._dense import dot_unchecked
 from uncertis.numerics.linalg import Vector, solve_lower
 from uncertis.uq.surrogates import (
     GaussianProcessRegression,
@@ -340,11 +340,11 @@ class GaussianProcessPopulationPosterior:
         finite_real(value, "value")
         point = tuple(point)
         w = self._solve(self._covariances(point, self.training))
-        pivot_square = (self.signal + self.noise) - math.fsum(map(operator.mul, w, w))
+        pivot_square = (self.signal + self.noise) - dot_unchecked(w, w)
         pivot = math.sqrt(max(pivot_square, self.noise))
         self.lower.append([*w, pivot])
         target = (value - self.mean) / self.scale
-        self.z.append((target - math.fsum(map(operator.mul, w, self.z))) / pivot)
+        self.z.append((target - dot_unchecked(w, self.z)) / pivot)
         self.training.append(point)
         return w, pivot
 
@@ -371,7 +371,7 @@ class GaussianProcessPopulationPosterior:
         scale = self.scale
         cross = self._covariances(new_point, self._population)
         for index, (own, v) in enumerate(zip(cross, self.v, strict=True)):
-            entry = (own - math.fsum(map(operator.mul, v, row))) / pivot
+            entry = (own - dot_unchecked(v, row)) / pivot
             v.append(entry)
             self.mu[index] += scale * entry * z_new
             self.var[index] -= scale * scale * entry * entry
@@ -401,9 +401,9 @@ class GaussianProcessPopulationPosterior:
             v = self._solve(self._covariances(x, self.training))
             self._population.append(x)
             self.v.append(v)
-            self.mu.append(self.mean + scale * math.fsum(map(operator.mul, v, self.z)))
+            self.mu.append(self.mean + scale * dot_unchecked(v, self.z))
             self.var.append(
-                scale * scale * (self.signal - math.fsum(map(operator.mul, v, v)))
+                scale * scale * (self.signal - dot_unchecked(v, v))
             )
 
     @_equation("EQ-SUR-GP-003")

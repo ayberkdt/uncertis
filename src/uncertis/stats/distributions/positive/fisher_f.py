@@ -10,12 +10,14 @@ from fractions import Fraction
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -40,6 +42,7 @@ from uncertis.stats.distributions._continuous import (
 from uncertis.stats.distributions._log_tails import log1pexp, log_beta_tail
 from uncertis.stats.distributions._special import (
     LARGE_SHAPE,
+    fisher_entropy_nats,
     log_beta_function,
     log_beta_kernel,
     regularized_beta_pair,
@@ -55,6 +58,7 @@ from uncertis.stats.distributions.support import RealSupport
 _NEGLIGIBLE_RATIO = 2.0**-52
 
 
+@_families.family(_families.FISHER, "nu1", "nu2")
 @dataclass(frozen=True, slots=True)
 class FisherF(ContinuousDistribution):
     """The F law of ``(V_1/nu1) / (V_2/nu2)`` for independent chi-squares.
@@ -184,7 +188,7 @@ class FisherF(ContinuousDistribution):
 
         """
         nu1, nu2 = self.nu1, self.nu2
-        accurate = FisherF(primal(nu1), primal(nu2)).log_pdf(primal(point))
+        accurate = on_floats(_log_density, primal(nu1), primal(nu2), primal(point))
 
         def closed_form() -> float:
             """Return the log-density written with ``admath``.
@@ -236,8 +240,10 @@ class FisherF(ContinuousDistribution):
 
         """
         point = real_argument(x, name="x")
-        if any_variable(self.nu1, self.nu2, point):
-            return self._variable_log_pdf(point)
+        if not type(self.nu1) is type(self.nu2) is type(point) is float:
+            if any_variable(self.nu1, self.nu2, point):
+                return self._variable_log_pdf(point)
+            return on_floats(_log_density, self.nu1, self.nu2, point)
         if point < 0.0:
             return -math.inf
         half1, half2 = 0.5 * self.nu1, 0.5 * self.nu2
@@ -428,6 +434,7 @@ class FisherF(ContinuousDistribution):
         value = self.sf(point)
         return safe_log(value) if value > 0.0 else self.log_sf(point)
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
     @_source(
@@ -486,7 +493,7 @@ class FisherF(ContinuousDistribution):
 
     @_equation("EQ-NUM-LOGTAIL-002")
     @_source("REF-NIST-DLMF-BETA", where="Section 8.17", relation="background")
-    def _exact_offset(self, x: float) -> Fraction | None:
+    def _exact_offset(self, x: float) -> Fraction:
         """Return the exact ``y (a + b) - a`` of the beta variable of ``F``.
 
         With ``a = nu1/2``, ``b = nu2/2`` and ``y = a x/(a x + b)`` the offset
@@ -497,7 +504,7 @@ class FisherF(ContinuousDistribution):
             x: Positive finite point.
 
         Returns:
-            The offset, or ``None`` when the shapes are small (not needed).
+            The offset.
 
         Equation:
             [EQ-NUM-LOGTAIL-002].
@@ -506,10 +513,8 @@ class FisherF(ContinuousDistribution):
             [REF-NIST-DLMF-BETA, Section 8.17].
 
         """
-        half1, half2 = 0.5 * self.nu1, 0.5 * self.nu2
-        if max(half1, half2) < LARGE_SHAPE:
-            return None
-        a, b, point = Fraction(half1), Fraction(half2), Fraction(x)
+        a, b = Fraction(self.nu1) / 2, Fraction(self.nu2) / 2
+        point = Fraction(x)
         return a * b * (point - 1) / (a * point + b)
 
     @_equation("EQ-NUM-LOGTAIL-002")
@@ -592,13 +597,12 @@ class FisherF(ContinuousDistribution):
             return safe_log(value)
         log_ratio = math.log(self.nu1) + math.log(x) - math.log(self.nu2)
         log_softplus = log1pexp(log_ratio)
-        offset = self._exact_offset(x)
         result = log_beta_tail(
             0.5 * self.nu2,
             0.5 * self.nu1,
             -log_softplus,
             log_ratio - log_softplus,
-            None if offset is None else -offset,
+            -self._exact_offset(x),
         )
         return safe_log(value) if math.isnan(result) else result
 
@@ -754,6 +758,79 @@ class FisherF(ContinuousDistribution):
             ratio * math.sqrt(2.0 * spread), "FisherF", "standard deviation"
         )
 
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 27", relation="background")
+    def skewness(self) -> float:
+        """Return the skewness for ``nu2 > 6``.
+
+        ``(2 nu1 + nu2 - 2) sqrt(8 (nu2 - 4)) / ((nu2 - 6) sqrt(nu1 (nu1 + nu2
+        - 2)))``; ``inf`` for ``4 < nu2 <= 6``, where the third moment diverges,
+        and ``nan`` for ``nu2 <= 4``, where the variance is infinite.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 27].
+
+        """
+        a, b = self.nu1, self.nu2
+        if b <= 6.0:
+            return math.inf if b > 4.0 else math.nan
+        beside = a + b - 2.0
+        ratio = (a + beside) / (b - 6.0)
+        return ratio * math.sqrt(8.0 * ((b - 4.0) / beside)) / math.sqrt(a)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 27", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis for ``nu2 > 8``.
+
+        ``12 [nu1 (5 nu2 - 22) (nu1 + nu2 - 2) + (nu2 - 4) (nu2 - 2)^2] /
+        (nu1 (nu2 - 6) (nu2 - 8) (nu1 + nu2 - 2))``, a sum of positive terms;
+        ``inf`` for ``4 < nu2 <= 8`` and ``nan`` for ``nu2 <= 4``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 27].
+
+        """
+        a, b = self.nu1, self.nu2
+        if b <= 8.0:
+            return math.inf if b > 4.0 else math.nan
+        first = (5.0 * b - 22.0) / (b - 6.0) / (b - 8.0)
+        second = (b - 4.0) / (b - 6.0) * ((b - 2.0) / (b - 8.0))
+        second *= (b - 2.0) / (a + b - 2.0) / a
+        return finite_or_overflow(
+            12.0 * (first + second), "FisherF", "excess kurtosis"
+        )
+
+    @property
+    @_equation("EQ-DIST-SHAPE-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy, through that of a beta law.
+
+        With ``a = nu1/2`` and ``b = nu2/2`` it is ``H(Beta(a, b)) + log(b/a)
+        + 2 [psi(a + b) - psi(b)]``.
+
+        Equation:
+            [EQ-DIST-SHAPE-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        return fisher_entropy_nats(0.5 * self.nu1, 0.5 * self.nu2)
+
+    @_families.drawn
     @_equation("EQ-DIST-F-004")
     @_equation("EQ-DIST-GAM-005")
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")
@@ -803,3 +880,15 @@ class FisherF(ContinuousDistribution):
                 raise OverflowError("F sample exceeds float range")
             observations.append(math.exp(logarithm) if logarithm > -745.2 else 0.0)
         return tuple(observations)
+
+
+@_equation("EQ-DIST-F-001")
+@_source("REF-JKB-1995", where="Chapter 27", relation="background")
+def _log_density(nu1: float, nu2: float, x: float) -> float:
+    """Return the log-density at plain floats.
+
+    References:
+        [EQ-DIST-F-001], [REF-JKB-1995, Chapter 27].
+
+    """
+    return FisherF(nu1, nu2).log_pdf(x)

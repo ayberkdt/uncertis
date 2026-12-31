@@ -27,6 +27,7 @@ from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics.linalg import (
     Matrix,
@@ -166,6 +167,60 @@ def _affine(matrix: Matrix, vector: Vector, shift: Vector | None = None) -> Vect
     if shift is not None:
         image = [a + b for a, b in zip(image, shift, strict=True)]
     return tuple(image)
+
+
+@_compiled("affine_cloud")
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 1.1", relation="background")
+def _affine_cloud(
+    matrix: Matrix, cloud: Sequence[Vector], shifts: Sequence[Vector] | None
+) -> tuple[Vector, ...]:
+    """Return ``A x (+ b)`` for every point of a cloud, with the bits of ``_affine``.
+
+    Args:
+        matrix: Rectangular matrix.
+        cloud: Vectors with one entry per matrix column.
+        shifts: One additive vector for every point, or none.
+
+    Returns:
+        Affine images in the order of the points.
+
+    References:
+        [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
+
+    """
+    if shifts is None:
+        return tuple([_affine(matrix, x) for x in cloud])
+    return tuple([_affine(matrix, x, b) for x, b in zip(cloud, shifts, strict=True)])
+
+
+@_equation("EQ-FILT-SSM-001")
+@_source("REF-DEVROYE-1986", where="Chapter XI", relation="background")
+def _gaussian_cloud(
+    generator_gauss: Callable[[], float], means: Sequence[Vector], lower: Matrix
+) -> tuple[Vector, ...]:
+    """Draw ``mean + L z`` for every mean, with independent standard-normal ``z``.
+
+    The generator is asked in the order of the means and of the entries of ``z``.
+
+    Args:
+        generator_gauss: Zero-argument standard-normal sampler.
+        means: Mean vectors.
+        lower: Lower square root of the covariance.
+
+    Returns:
+        One Gaussian draw for every mean.
+
+    Equation:
+        [EQ-FILT-SSM-001].
+
+    References:
+        [REF-DEVROYE-1986, Chapter XI].
+
+    """
+    size = len(lower)
+    normals = [generator_gauss() for _ in range(size * len(means))]
+    points = [tuple(normals[k : k + size]) for k in range(0, len(normals), size)]
+    return _affine_cloud(lower, points, means)
 
 
 @_equation("EQ-FILT-SSM-001")
@@ -448,6 +503,22 @@ class LinearGaussianStateSpace:
         """
         shift = None if control is None else self.control_effect(control)
         return _affine(self.transition_matrix, state, shift)
+
+    @_equation("EQ-FILT-SSM-001")
+    @_source("REF-SARKKA-2013", where="Chapter 4", relation="background")
+    def _propagate_cloud(
+        self, cloud: Sequence[Vector], control: Sequence[float] | None
+    ) -> Sequence[Vector]:
+        """Return ``F x + B u`` for every particle.
+
+        References:
+            [EQ-FILT-SSM-001], [REF-SARKKA-2013, Chapter 4].
+
+        """
+        shifts = None
+        if control is not None:
+            shifts = (self.control_effect(control),) * len(cloud)
+        return _affine_cloud(self.transition_matrix, cloud, shifts)
 
     @_equation("EQ-FILT-SSM-001")
     @_source(
@@ -819,6 +890,19 @@ class NonlinearStateSpace:
         return _fast_vector(
             self.transition_function(state), self.state_dimension, "f(x)"
         )
+
+    @_equation("EQ-FILT-SSM-002")
+    @_source("REF-SARKKA-2013", where="Chapter 5", relation="background")
+    def _propagate_cloud(
+        self, cloud: Sequence[Vector], control: Sequence[float] | None
+    ) -> Sequence[Vector]:
+        """Return ``f(x)`` for every particle.
+
+        References:
+            [EQ-FILT-SSM-002], [REF-SARKKA-2013, Chapter 5].
+
+        """
+        return [self._propagate(state, control) for state in cloud]
 
     @_equation("EQ-FILT-SSM-002")
     @_source(

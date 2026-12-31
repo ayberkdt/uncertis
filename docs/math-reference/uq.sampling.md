@@ -39,8 +39,6 @@ scrambled version replaces `d_k` by `pi(d_k)` with `pi(0) = 0`.
 - Source: [REF-HALTON-1960] and [REF-OWEN-2013, Section 15.5].
   - [REF-HALTON-1960](../references.md#ref-halton-1960): J. H. Halton. "On the Efficiency of Certain Quasi-Random Sequences of Points in Evaluating Multi-Dimensional Integrals." *Numerische Mathematik* 2, 84-90, 1960. DOI: [10.1007/bf01386213](https://doi.org/10.1007/bf01386213).
   - [REF-OWEN-2013](../references.md#ref-owen-2013): Art B. Owen. *Monte Carlo Theory, Methods and Examples*. 2013. [https://artowen.su.domains/mc/](https://artowen.su.domains/mc/).
-- Used by:
-  - [EQ-SAMP-RQMC-001](uq.sampling.md#eq-samp-rqmc-001--randomized-quasi-monte-carlo) Randomized quasi-Monte Carlo (code `uq.sampling.designs.halton` via `uq.sampling.designs.radical_inverse`)
 - Registry: [EQ-SAMP-HALTON-001](../equation-registry.md#eq-samp-halton-001--radical-inverse-and-halton-sequence)
 
 ### EQ-SAMP-SOBOL-001 — Sobol digital sequence (Gray-code construction)
@@ -59,8 +57,6 @@ polynomial of degree `s`.
   - [REF-SOBOL-1967](../references.md#ref-sobol-1967): I. M. Sobol'. "On the Distribution of Points in a Cube and the Approximate Evaluation of Integrals." *USSR Computational Mathematics and Mathematical Physics* 7(4), 86-112, 1967. DOI: [10.1016/0041-5553(67)90144-9](https://doi.org/10.1016/0041-5553(67)90144-9).
   - [REF-BRATLEY-FOX-1988](../references.md#ref-bratley-fox-1988): Paul Bratley and Bennett L. Fox. "Algorithm 659: Implementing Sobol's Quasirandom Sequence Generator." *ACM Transactions on Mathematical Software* 14(1), 88-100, 1988. DOI: [10.1145/42288.214372](https://doi.org/10.1145/42288.214372).
   - [REF-JOE-KUO-2008](../references.md#ref-joe-kuo-2008): Stephen Joe and Frances Y. Kuo. "Constructing Sobol Sequences with Better Two-Dimensional Projections." *SIAM Journal on Scientific Computing* 30(5), 2635-2654, 2008. DOI: [10.1137/070709359](https://doi.org/10.1137/070709359).
-- Used by:
-  - [EQ-SAMP-RQMC-001](uq.sampling.md#eq-samp-rqmc-001--randomized-quasi-monte-carlo) Randomized quasi-Monte Carlo (code `uq.sampling.designs.sobol` via `uq.sampling.designs._sobol_directions`)
 - Registry: [EQ-SAMP-SOBOL-001](../equation-registry.md#eq-samp-sobol-001--sobol-digital-sequence-gray-code-construction)
 
 ### EQ-SAMP-RQMC-001 — Randomized quasi-Monte Carlo
@@ -79,11 +75,6 @@ digital shift `x' = x xor Delta` for base-2 nets.
 - Also names: [`uq.propagation`](uq.propagation.md)
 - Builds on:
   - [EQ-MC-MEAN-001](uq.monte_carlo.md#eq-mc-mean-001--monte-carlo-sample-mean-estimator) Monte Carlo sample-mean estimator (code `uq.propagation.study.propagate` via `uq.monte_carlo.estimation.estimate_mean`)
-  - [EQ-SAMP-HALTON-001](uq.sampling.md#eq-samp-halton-001--radical-inverse-and-halton-sequence) Radical inverse and Halton sequence (code `uq.sampling.designs.halton` via `uq.sampling.designs.radical_inverse`)
-  - [EQ-SAMP-HALTON-002](uq.sampling.md#eq-samp-halton-002--randomized-halton-by-digit-permutations) Randomized Halton by digit permutations (code `uq.sampling.designs.halton` via `uq.sampling.designs._scrambled_radical_inverse`)
-  - [EQ-SAMP-INV-001](uq.modeling.md#eq-samp-inv-001--inverse-transform-sampling) Inverse-transform sampling (code `uq.propagation.study.propagate` via `uq.modeling.inputs.JointInput.sample_design`)
-  - [EQ-SAMP-OWEN-001](uq.sampling.md#eq-samp-owen-001--owen-nested-uniform-scrambling-of-a-digital-net) Owen nested uniform scrambling of a digital net (code `uq.sampling.designs.sobol` via `uq.sampling.designs._owen_scramble`)
-  - [EQ-SAMP-SOBOL-001](uq.sampling.md#eq-samp-sobol-001--sobol-digital-sequence-gray-code-construction) Sobol digital sequence (Gray-code construction) (code `uq.sampling.designs.sobol` via `uq.sampling.designs._sobol_directions`)
 - Used by:
   - [EQ-SAMP-RQMC-002](uq.sampling.md#eq-samp-rqmc-002--replicate-mean-standard-error-and-t-interval) Replicate mean, standard error, and t interval (code `uq.sampling.randomized_integration.rqmc_mean` via `uq.sampling.randomized_integration._replicate_estimates`)
 - Registry: [EQ-SAMP-RQMC-001](../equation-registry.md#eq-samp-rqmc-001--randomized-quasi-monte-carlo)
@@ -114,8 +105,6 @@ position `k` (zero included), `b_j^-K <= 2^-53`, `U ~ U(0,1)`.
 - Source: [REF-MATOUSEK-1998], [REF-OWEN-1995].
   - [REF-MATOUSEK-1998](../references.md#ref-matousek-1998): Jiří Matoušek. "On the L2-Discrepancy for Anchored Boxes." *Journal of Complexity* 14(4), 527-556, 1998. DOI: [10.1006/jcom.1998.0489](https://doi.org/10.1006/jcom.1998.0489).
   - [REF-OWEN-1995](../references.md#ref-owen-1995): Art B. Owen. "Randomly Permuted (t,m,s)-Nets and (t,s)-Sequences." In H. Niederreiter and P. J.-S. Shiue (editors), *Monte Carlo and Quasi-Monte Carlo Methods in Scientific Computing*, Lecture Notes in Statistics 106, Springer, New York, 1995, 299-317. DOI: [10.1007/978-1-4612-2552-2_19](https://doi.org/10.1007/978-1-4612-2552-2_19).
-- Used by:
-  - [EQ-SAMP-RQMC-001](uq.sampling.md#eq-samp-rqmc-001--randomized-quasi-monte-carlo) Randomized quasi-Monte Carlo (code `uq.sampling.designs.halton` via `uq.sampling.designs._scrambled_radical_inverse`)
 - Registry: [EQ-SAMP-HALTON-002](../equation-registry.md#eq-samp-halton-002--randomized-halton-by-digit-permutations)
 
 ### EQ-SAMP-OWEN-001 — Owen nested uniform scrambling of a digital net
@@ -130,8 +119,6 @@ are independent uniform.
 - Code: `uq.sampling.sobol(scramble="owen")`.
 - Source: [REF-OWEN-1995].
   - [REF-OWEN-1995](../references.md#ref-owen-1995): Art B. Owen. "Randomly Permuted (t,m,s)-Nets and (t,s)-Sequences." In H. Niederreiter and P. J.-S. Shiue (editors), *Monte Carlo and Quasi-Monte Carlo Methods in Scientific Computing*, Lecture Notes in Statistics 106, Springer, New York, 1995, 299-317. DOI: [10.1007/978-1-4612-2552-2_19](https://doi.org/10.1007/978-1-4612-2552-2_19).
-- Used by:
-  - [EQ-SAMP-RQMC-001](uq.sampling.md#eq-samp-rqmc-001--randomized-quasi-monte-carlo) Randomized quasi-Monte Carlo (code `uq.sampling.designs.sobol` via `uq.sampling.designs._owen_scramble`)
 - Registry: [EQ-SAMP-OWEN-001](../equation-registry.md#eq-samp-owen-001--owen-nested-uniform-scrambling-of-a-digital-net)
 
 ### EQ-SAMP-MAXIMIN-001 — Morris-Mitchell maximin criterion

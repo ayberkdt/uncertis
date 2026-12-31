@@ -34,7 +34,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
 from uncertis.core._checks import clamp_probability, integer_at_least
 from uncertis.core.validation import require_finite_real, require_probability
-from uncertis.stats.descriptive import median, ranks
+from uncertis.stats.descriptive import _exact_spread, median, ranks
 from uncertis.stats.inference.testing._hypothesis import (
     Alternative,
     check_alternative,
@@ -563,7 +563,7 @@ def bartlett_test(*groups: Iterable[object]) -> ClassicalTestResult:
     samples = _groups(groups, minimum=2)
     k = len(samples)
     dof = [len(sample) - 1 for sample in samples]
-    variances = [statistics.variance(sample) for sample in samples]
+    variances = [_exact_spread.variance(sample) for sample in samples]
     if any(v <= 0.0 for v in variances):
         raise ValueError("every group needs a positive variance")
     total_dof = sum(dof)
@@ -701,7 +701,7 @@ def welch_anova(*groups: Iterable[object]) -> ClassicalTestResult:
     k = len(samples)
     sizes = [len(sample) for sample in samples]
     means = [statistics.fmean(sample) for sample in samples]
-    variances = [statistics.variance(sample) for sample in samples]
+    variances = [_exact_spread.variance(sample) for sample in samples]
     if any(v <= 0.0 for v in variances):
         raise ValueError("every group needs a positive variance")
     weights = [n / v for n, v in zip(sizes, variances, strict=True)]

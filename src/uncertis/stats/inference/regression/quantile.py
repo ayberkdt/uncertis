@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import itertools
 import math
-import statistics
 import warnings
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -50,6 +49,7 @@ from uncertis.numerics.linalg import (
     lu_solve,
     lu_solve_many,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.descriptive import quantile as sample_quantile
 from uncertis.stats.inference.regression.linear_models import (
     DesignMatrix,
@@ -555,7 +555,7 @@ def fit_quantile_regression(
         columns = list(zip(*draws, strict=True))
         lower_p = require_probability(0.5 - 0.5 * level, name="lower")
         upper_p = require_probability(0.5 + 0.5 * level, name="upper")
-        errors = tuple(statistics.stdev(column) for column in columns)
+        errors = tuple(_exact_spread.stdev(column) for column in columns)
         label = f"pairs bootstrap percentile ({used} replicates)"
         intervals = tuple(
             ConfidenceInterval(

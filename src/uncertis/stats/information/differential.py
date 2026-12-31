@@ -18,7 +18,6 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._dense import log_det_from_lower as _log_det_from_lower
-from uncertis.numerics import digamma, log_minus_digamma
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -33,27 +32,36 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.special.polygamma import EULER_GAMMA
 from uncertis.stats.distributions import (
+    PERT,
     Beta,
+    Cauchy,
+    ChiSquare,
     Exponential,
+    FisherF,
     Gamma,
     GeneralizedExtremeValue,
     GeneralizedPareto,
     Gumbel,
+    Laplace,
+    Logistic,
     LogNormal,
     Normal,
+    Pareto,
+    Rayleigh,
+    StudentT,
+    Triangular,
     Uniform,
+    Weibull,
 )
 from uncertis.stats.distributions._special import (
     beta_entropy_nats,
+    gamma_entropy_nats,
     log1pmx,
-    stirling_error,
 )
 from uncertis.stats.information._units import InformationUnit, unit_factor
 
 _LOG_TWO_PI_E = math.log(2.0 * math.pi) + 1.0
 _SYMMETRY_TOLERANCE = 1e-10
-_LOG_SQRT_TWO_PI = 0.5 * math.log(2.0 * math.pi)
-_ASYMPTOTIC_SHAPE = 15.0
 _SERIES_RATIO = 0.5
 
 
@@ -271,16 +279,7 @@ def gamma_entropy(
     factor = unit_factor(unit)
     k = _positive(shape, name="shape")
     lam = _positive(rate, name="rate")
-    if k < _ASYMPTOTIC_SHAPE:
-        value = k + math.lgamma(k) + (1.0 - k) * digamma(k)
-    else:
-        value = (
-            _LOG_SQRT_TWO_PI
-            + 0.5 * math.log(k)
-            + stirling_error(k)
-            + (k - 1.0) * log_minus_digamma(k)
-        )
-    return (value - math.log(lam)) * factor
+    return (gamma_entropy_nats(k) - math.log(lam)) * factor
 
 
 @_equation("EQ-INFO-DH-003")
@@ -406,7 +405,16 @@ def gev_entropy(sigma: float, xi: float, *, unit: InformationUnit = "nats") -> f
     return (math.log(scale) + EULER_GAMMA * (1.0 + shape) + 1.0) * factor
 
 
+#: The laws whose entropy is elementary or needs gamma and digamma functions only
+_WITH_CLOSED_ENTROPY = (
+    *(Beta, Cauchy, ChiSquare, Exponential, FisherF, Gamma, GeneralizedExtremeValue),
+    *(GeneralizedPareto, Gumbel, Laplace, Logistic, LogNormal, Normal, Pareto, PERT),
+    *(Rayleigh, StudentT, Triangular, Uniform, Weibull),
+)
+
+
 @_equation("EQ-DIST-GPD-003")
+@_equation("EQ-DIST-SHAPE-003")
 @_equation("EQ-INFO-DH-001")
 @_equation("EQ-INFO-DH-002")
 @_equation("EQ-INFO-DH-003")
@@ -419,9 +427,9 @@ def gev_entropy(sigma: float, xi: float, *, unit: InformationUnit = "nats") -> f
 def differential_entropy(law: object, *, unit: InformationUnit = "nats") -> float:
     """Return the closed-form differential entropy of a supported law.
 
-    Supported: :class:`~uncertis.stats.distributions.Normal`, ``Uniform``,
-    ``Exponential``, ``Gamma``, ``Beta``, ``LogNormal``, ``Gumbel``,
-    ``GeneralizedExtremeValue``, and ``GeneralizedPareto``.
+    The laws are those of :data:`_WITH_CLOSED_ENTROPY`; the result is their
+    property ``entropy`` in the chosen unit. Other laws, such as mixtures, have
+    this property too, but it comes from a quadrature.
 
     Args:
         law: Distribution object.
@@ -436,30 +444,15 @@ def differential_entropy(law: object, *, unit: InformationUnit = "nats") -> floa
 
     Equation:
         [EQ-INFO-DH-001], [EQ-INFO-DH-002], [EQ-INFO-DH-003],
-        [EQ-INFO-DH-004], [EQ-INFO-DH-005], [EQ-DIST-GPD-003].
+        [EQ-INFO-DH-004], [EQ-INFO-DH-005], [EQ-DIST-GPD-003],
+        [EQ-DIST-SHAPE-003].
 
     References:
         [REF-COVER-THOMAS-2006, Chapter 8].
 
     """
     factor = unit_factor(unit)
-    if isinstance(law, Normal):
-        return normal_entropy(law.sigma, unit=unit)
-    if isinstance(law, Uniform):
-        return uniform_entropy(law.lower, law.upper, unit=unit)
-    if isinstance(law, Exponential):
-        return exponential_entropy(law.rate, unit=unit)
-    if isinstance(law, Gamma):
-        return gamma_entropy(law.shape, law.rate, unit=unit)
-    if isinstance(law, Beta):
-        return beta_entropy(law.alpha, law.beta, unit=unit)
-    if isinstance(law, LogNormal):
-        return lognormal_entropy(law.mu, law.sigma, unit=unit)
-    if isinstance(law, Gumbel):
-        return gev_entropy(law.beta, 0.0, unit=unit)
-    if isinstance(law, GeneralizedExtremeValue):
-        return gev_entropy(law.sigma, law.xi, unit=unit)
-    if isinstance(law, GeneralizedPareto):
+    if isinstance(law, _WITH_CLOSED_ENTROPY):
         return law.entropy * factor
     raise TypeError(f"no closed-form entropy for {type(law).__name__}")
 

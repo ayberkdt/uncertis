@@ -8,8 +8,7 @@ import random
 import unittest
 from fractions import Fraction
 from statistics import NormalDist
-
-import numpy as np
+from typing import Any
 
 from uncertis.dynamics.stochastic import (
     DiffusionGrid,
@@ -22,6 +21,13 @@ from uncertis.dynamics.stochastic import (
 from uncertis.dynamics.stochastic.process import advance
 from uncertis.numerics import admath
 from uncertis.numerics.linalg import DominantFactor, lu_solve, matrix_exponential
+
+np: Any
+try:
+    import numpy as np
+except ImportError:
+    np = None
+needs_numpy = unittest.skipIf(np is None, "NumPy is not installed")
 
 
 def ornstein_uhlenbeck() -> DiffusionProcess:
@@ -150,6 +156,7 @@ class DominantFactorTests(unittest.TestCase):
             DominantFactor(rows)
 
 
+@needs_numpy
 class SchemeTests(unittest.TestCase):
     """Orders of the schemes, without sampling errors where possible."""
 
@@ -585,6 +592,7 @@ class StabilityTests(unittest.TestCase):
         found = almost_sure_rate([[0.0, 1.0], [-1.0, 0.0]], [[[0.0, 0.0], [0.1, 0.0]]])
         self.assertAlmostEqual(found, 0.00125, delta=2e-6)
 
+    @needs_numpy
     def test_paths_decay_while_the_mean_square_grows(self) -> None:
         """The two notions of stability can disagree."""
         matrix, noise = [[0.0, 1.0], [-1.0, -0.1]], [[0.0, 0.0], [0.5, 0.0]]

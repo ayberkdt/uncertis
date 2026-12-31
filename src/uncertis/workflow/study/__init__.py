@@ -33,19 +33,32 @@ References:
 
 """
 
-from uncertis.workflow.study._core import UQStudy as UQStudy
-from uncertis.workflow.study._records import STAGE_STATUSES as STAGE_STATUSES
-from uncertis.workflow.study._records import DesignPointAnalysis as DesignPointAnalysis
-from uncertis.workflow.study._records import (
-    DesignRecommendation as DesignRecommendation,
-)
-from uncertis.workflow.study._records import DiscrepancyAnalysis as DiscrepancyAnalysis
-from uncertis.workflow.study._records import (
-    DiscrepancyStudyPrediction as DiscrepancyStudyPrediction,
-)
-from uncertis.workflow.study._records import (
-    InformationSensitivity as InformationSensitivity,
-)
-from uncertis.workflow.study._records import StageRecord as StageRecord
-from uncertis.workflow.study._records import TailAnalysis as TailAnalysis
-from uncertis.workflow.study._records import TargetedPropagation as TargetedPropagation
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.workflow.study._core import UQStudy as UQStudy
+    from uncertis.workflow.study._records import STAGE_STATUSES as STAGE_STATUSES
+    from uncertis.workflow.study._records import (
+        DesignPointAnalysis as DesignPointAnalysis,
+    )
+    from uncertis.workflow.study._records import (
+        DesignRecommendation as DesignRecommendation,
+    )
+    from uncertis.workflow.study._records import (
+        DiscrepancyAnalysis as DiscrepancyAnalysis,
+    )
+    from uncertis.workflow.study._records import (
+        DiscrepancyStudyPrediction as DiscrepancyStudyPrediction,
+    )
+    from uncertis.workflow.study._records import (
+        InformationSensitivity as InformationSensitivity,
+    )
+    from uncertis.workflow.study._records import StageRecord as StageRecord
+    from uncertis.workflow.study._records import TailAnalysis as TailAnalysis
+    from uncertis.workflow.study._records import (
+        TargetedPropagation as TargetedPropagation,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)

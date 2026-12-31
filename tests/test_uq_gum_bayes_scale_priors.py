@@ -608,10 +608,11 @@ class PropagationTests(unittest.TestCase):
         half = 2.0 * math.sqrt(ss / n) * math.tan(0.475 * math.pi)
         length = out.interval[1] - out.interval[0]
         self.assertLess(abs(length - 2.0 * half) / (2.0 * half), 3e-4)
-        # the ends are ill-conditioned (the length is flat near its minimum),
-        # so they are checked through the exact cdf instead
-        self.assertLess(abs(post.cdf(0.5 * out.interval[0]) - 0.025), 1e-4)
-        self.assertLess(abs(post.cdf(0.5 * out.interval[1]) - 0.975), 1e-4)
+        # the ends are ill-conditioned (the length is flat near its minimum), and
+        # both move by 1e-4 with the C library; the probability between them does not
+        low, high = (post.cdf(0.5 * end) for end in out.interval)
+        self.assertLess(abs(high - low - 0.95), 1e-4)
+        self.assertLess(abs(low - 0.025), 1e-3)
 
     def test_input_count_and_draw_count_are_checked(self) -> None:
         """Three inputs need sampling; short or invalid draws are refused."""

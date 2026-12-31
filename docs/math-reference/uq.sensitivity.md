@@ -1098,8 +1098,8 @@ draws `X_(-J)^(o)` from their marginal, inner draws
 - Source: [REF-SONG-NELSON-STAUM-2016].
   - [REF-SONG-NELSON-STAUM-2016](../references.md#ref-song-nelson-staum-2016): Eunhye Song, Barry L. Nelson, and Jeremy Staum. "Shapley Effects for Global Sensitivity Analysis: Theory and Computation." *SIAM/ASA Journal on Uncertainty Quantification* 4(1), 1060-1083, 2016. DOI: [10.1137/15m1048070](https://doi.org/10.1137/15m1048070).
 - Used by:
-  - [EQ-SENS-SHAPLEY-003](uq.sensitivity.md#eq-sens-shapley-003--gaussian-conditioning-by-the-schur-complement) Gaussian conditioning by the Schur complement (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost`)
-  - [EQ-SENS-SHAPLEY-005](uq.sensitivity.md#eq-sens-shapley-005--standard-error-of-an-estimated-shapley-effect) Standard error of an estimated Shapley effect (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost`)
+  - [EQ-SENS-SHAPLEY-003](uq.sensitivity.md#eq-sens-shapley-003--gaussian-conditioning-by-the-schur-complement) Gaussian conditioning by the Schur complement (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.costs_of`)
+  - [EQ-SENS-SHAPLEY-005](uq.sensitivity.md#eq-sens-shapley-005--standard-error-of-an-estimated-shapley-effect) Standard error of an estimated Shapley effect (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.costs_of`)
 - Registry: [EQ-SENS-SHAPLEY-002](../equation-registry.md#eq-sens-shapley-002--conditional-variance-cost-and-its-estimator)
 
 ### EQ-SENS-SHAPLEY-003 — Gaussian conditioning by the Schur complement
@@ -1118,7 +1118,7 @@ For latent `z ~ N(0, R)`:
   - [REF-LIU-DERKIUREGHIAN-1986](../references.md#ref-liu-derkiureghian-1986): Pei-Ling Liu and Armen Der Kiureghian. "Multivariate Distribution Models with Prescribed Marginals and Covariances." *Probabilistic Engineering Mechanics* 1(2), 105-112, 1986. DOI: [10.1016/0266-8920(86)90033-0](https://doi.org/10.1016/0266-8920(86)90033-0).
 - Builds on:
   - [EQ-SENS-SHAPLEY-001](uq.sensitivity.md#eq-sens-shapley-001--shapley-effect) Shapley effect (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley._subset_weight`)
-  - [EQ-SENS-SHAPLEY-002](uq.sensitivity.md#eq-sens-shapley-002--conditional-variance-cost-and-its-estimator) Conditional-variance cost and its estimator (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost`)
+  - [EQ-SENS-SHAPLEY-002](uq.sensitivity.md#eq-sens-shapley-002--conditional-variance-cost-and-its-estimator) Conditional-variance cost and its estimator (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.costs_of`)
 - Registry: [EQ-SENS-SHAPLEY-003](../equation-registry.md#eq-sens-shapley-003--gaussian-conditioning-by-the-schur-complement)
 
 ### EQ-SENS-SHAPLEY-004 — Shapley effects of a linear Gaussian model
@@ -1170,7 +1170,7 @@ and the same delta term `(B_i / V)^2 Var(V) / V^2` is added.
   - [REF-CASELLA-BERGER-2002](../references.md#ref-casella-berger-2002): George Casella and Roger L. Berger. *Statistical Inference*. 2nd edition. Duxbury, 2002.
 - Builds on:
   - [EQ-SENS-SHAPLEY-001](uq.sensitivity.md#eq-sens-shapley-001--shapley-effect) Shapley effect (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley._subset_weight`)
-  - [EQ-SENS-SHAPLEY-002](uq.sensitivity.md#eq-sens-shapley-002--conditional-variance-cost-and-its-estimator) Conditional-variance cost and its estimator (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost`)
+  - [EQ-SENS-SHAPLEY-002](uq.sensitivity.md#eq-sens-shapley-002--conditional-variance-cost-and-its-estimator) Conditional-variance cost and its estimator (code `uq.sensitivity.shapley.shapley_effects` via `uq.sensitivity.shapley.shapley_effects.<locals>.costs_of`)
 - Registry: [EQ-SENS-SHAPLEY-005](../equation-registry.md#eq-sens-shapley-005--standard-error-of-an-estimated-shapley-effect)
 
 ## `uncertis.uq.sensitivity.stochastic`

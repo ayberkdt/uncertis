@@ -31,12 +31,19 @@ References:
 
 """
 
-from uncertis.numerics.sets.combination import SumOfImages
-from uncertis.numerics.sets.constrained import ConstrainedZonotope
-from uncertis.numerics.sets.convex import ConvexSet
-from uncertis.numerics.sets.ellipsoid import Ellipsoid
-from uncertis.numerics.sets.halfspaces import HalfSpaces
-from uncertis.numerics.sets.relations import Relation
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.sets.combination import SumOfImages
+    from uncertis.numerics.sets.constrained import ConstrainedZonotope
+    from uncertis.numerics.sets.convex import ConvexSet
+    from uncertis.numerics.sets.ellipsoid import Ellipsoid
+    from uncertis.numerics.sets.halfspaces import HalfSpaces
+    from uncertis.numerics.sets.relations import Relation
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ConstrainedZonotope",

@@ -165,6 +165,26 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-AD-REPLAY-001": [
+      {
+        "certain": false,
+        "equation": "EQ-AD-REVERSE-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-AD-REPLAY-002": [
+      {
+        "certain": true,
+        "equation": "EQ-AD-REPLAY-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-AD-REVERSE-001": [
       {
         "certain": true,
@@ -3102,6 +3122,40 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-DIST-BASE-001": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-SHAPE-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-SHAPE-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-TN-007",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-DIST-BASE-002": [
       {
         "certain": true,
@@ -3110,6 +3164,24 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIST-BASE-004": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-BASE-009",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-DIST-SHAPE-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-DIST-BASE-006": [
@@ -3150,6 +3222,16 @@
       {
         "certain": false,
         "equation": "EQ-NUM-LOGTAIL-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-DIST-BASE-008": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-GAMMA-005",
         "register": [
           "Meaning"
         ],
@@ -3520,18 +3602,6 @@
         "code_witnesses": 1,
         "equation": "EQ-DIST-AD-001",
         "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions.positive.gamma.Gamma.log_pdf",
-            "via": "stats.distributions._special.log_gamma_kernel"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-NUM-STIRLING-001",
-        "relation": "uses_result"
       }
     ],
     "EQ-DIST-GAM-003": [
@@ -3589,6 +3659,23 @@
           "Meaning"
         ],
         "relation": "registry_mention"
+      }
+    ],
+    "EQ-DIST-GEV-003": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.extreme.gev.GeneralizedExtremeValue._relative_deviation",
+            "via": "stats.distributions._moments.power_variance"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "formula"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-DIST-ISF-001": [
@@ -3889,20 +3976,6 @@
         "relation": "registry_reference"
       }
     ],
-    "EQ-DIST-NBIN-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions.discrete.negative_binomial.NegativeBinomial.log_pmf",
-            "via": "stats.distributions._autodiff.transfer_derivatives"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-DIST-AD-001",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-DIST-NBIN-002": [
       {
         "certain": true,
@@ -4058,6 +4131,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-DIST-SHAPE-003": [
+      {
+        "certain": true,
+        "equation": "EQ-INFO-DH-003",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-DIST-STT-001": [
       {
         "certain": true,
@@ -4069,18 +4152,6 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-DIST-AD-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions.location_scale.student_t.StudentT.log_pdf",
-            "via": "stats.distributions._special.log_gamma_ratio"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
       }
     ],
@@ -4196,6 +4267,23 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-DIST-TN-003": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.bounded.truncated_normal.TruncatedNormal._variance_bracket",
+            "via": "stats.distributions.bounded.truncated_normal.TruncatedNormal._central"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIST-TN-007",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
+      }
+    ],
     "EQ-DIST-TN-006": [
       {
         "certain": true,
@@ -4204,6 +4292,16 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIST-TN-007": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-TN-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-DIST-UNIF-002": [
@@ -4224,6 +4322,23 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIST-WEIB-005": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.positive.weibull.Weibull._relative_deviation",
+            "via": "stats.distributions._moments.power_variance"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-DIST-WEIB-006": [
@@ -4275,11 +4390,23 @@
     ],
     "EQ-DIV-ALPHA-001": [
       {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "stats.information.divergences.alpha_divergence",
+            "via": "stats.information.divergences._alpha_sum"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIV-ALPHA-002",
+        "relation": "uses_result"
+      },
+      {
         "certain": true,
         "code": [
           {
             "symbol": "stats.information.divergences.alpha_divergence_gaussian",
-            "via": "stats.information.divergences._gaussian_log_affinity"
+            "via": "stats.information.divergences._gaussian_excess"
           }
         ],
         "code_witnesses": 1,
@@ -4333,6 +4460,42 @@
         "code_witnesses": 1,
         "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
+      }
+    ],
+    "EQ-DIV-ALPHA-002": [
+      {
+        "certain": true,
+        "equation": "EQ-DIV-ALPHA-001",
+        "register": [
+          "Domain",
+          "Source"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-DIV-GAUSS-001": [
+      {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "stats.information.divergences._gaussian_excess",
+            "via": "stats.information.divergences._volume_term"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-DIV-GAUSS-003",
+        "relation": "uses_result"
+      }
+    ],
+    "EQ-DIV-GAUSS-003": [
+      {
+        "certain": true,
+        "equation": "EQ-DIV-GAUSS-001",
+        "register": [
+          "Meaning",
+          "Source"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-DYN-BARRIER-001": [
@@ -4473,36 +4636,12 @@
     ],
     "EQ-EVA-GPD-001": [
       {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.hazard.extremes.fit_gpd",
-            "via": "engineering.risk.hazard.extremes._gpd_pwm_parameters"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-EVA-PWM-001",
-        "relation": "uses_result"
-      },
-      {
         "certain": false,
         "equation": "EQ-INF-MLE-GEN-001",
         "register": [
           "Meaning"
         ],
         "relation": "registry_mention"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "engineering.risk.hazard.extremes.fit_gpd",
-            "via": "stats.inference.estimation.fitting.fit_distribution"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-INF-MLE-GEN-002",
-        "relation": "uses_result"
       }
     ],
     "EQ-EVA-POT-002": [
@@ -6215,6 +6354,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-INF-ES-001": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-STIRLING-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-INF-EVAL-004": [
       {
         "certain": false,
@@ -6507,6 +6656,16 @@
         "code_witnesses": 1,
         "equation": "EQ-INF-MOM-004",
         "relation": "uses_result"
+      }
+    ],
+    "EQ-INF-MOM-003": [
+      {
+        "certain": false,
+        "equation": "EQ-DIST-BASE-008",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-INF-MT-001": [
@@ -6858,11 +7017,11 @@
         "code": [
           {
             "symbol": "stats.distributions._special.beta_entropy_nats",
-            "via": "numerics.special.polygamma.log_minus_digamma"
+            "via": "numerics.special.polygamma.digamma"
           },
           {
-            "symbol": "stats.information.differential.gamma_entropy",
-            "via": "numerics.special.polygamma.log_minus_digamma"
+            "symbol": "stats.distributions._special.gamma_entropy_nats",
+            "via": "numerics.special.polygamma.digamma"
           }
         ],
         "code_witnesses": 2,
@@ -6870,20 +7029,12 @@
         "relation": "uses_result"
       },
       {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions._special.beta_entropy_nats",
-            "via": "stats.distributions._special.stirling_error"
-          },
-          {
-            "symbol": "stats.information.differential.gamma_entropy",
-            "via": "stats.distributions._special.stirling_error"
-          }
-        ],
-        "code_witnesses": 2,
+        "certain": false,
         "equation": "EQ-NUM-STIRLING-001",
-        "relation": "uses_result"
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-INFO-KLG-001": [
@@ -11991,6 +12142,14 @@
           "formula"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-MEAS-CONF-061": [
@@ -12013,6 +12172,14 @@
       {
         "certain": true,
         "equation": "EQ-MEAS-CONF-060",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-002",
         "register": [
           "formula"
         ],
@@ -13066,11 +13233,18 @@
       },
       {
         "certain": true,
+        "code": [
+          {
+            "symbol": "measurement.design.metrology.nonlinear_gain._jacobian",
+            "via": "numerics.optimize.settled_differences.settled_jacobian"
+          }
+        ],
+        "code_witnesses": 1,
         "equation": "EQ-OPT-FD-006",
         "register": [
           "Domain"
         ],
-        "relation": "registry_reference"
+        "relation": "uses_result"
       }
     ],
     "EQ-MEAS-DES-053": [
@@ -18822,6 +18996,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-MEAS-PLAN-001": [
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Source"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-MEAS-PLAN-008": [
       {
         "certain": true,
@@ -21274,12 +21458,19 @@
     ],
     "EQ-MEAS-SIG-113": [
       {
-        "certain": false,
+        "certain": true,
+        "code": [
+          {
+            "symbol": "measurement.dynamics.timing_transient.estimate_delay",
+            "via": "measurement.dynamics.timing_uncertainty.periodic_shift"
+          }
+        ],
+        "code_witnesses": 1,
         "equation": "EQ-MEAS-SIG-084",
         "register": [
           "Meaning"
         ],
-        "relation": "registry_mention"
+        "relation": "uses_result"
       },
       {
         "certain": true,
@@ -24260,6 +24451,23 @@
         "relation": "registry_mention"
       }
     ],
+    "EQ-MVN-BALL-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.multivariate.ball_probability.gaussian_ball_probability",
+            "via": "stats.multivariate.ball_probability._ball_by_contour"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
+      }
+    ],
     "EQ-MVN-DELTA-001": [
       {
         "certain": true,
@@ -24287,19 +24495,44 @@
         "relation": "registry_mention"
       }
     ],
-    "EQ-NUM-BETA-003": [
+    "EQ-MVN-RICE-001": [
       {
         "certain": true,
         "code": [
           {
-            "symbol": "stats.distributions._special.beta_prefactor",
-            "via": "numerics.special._double_double.dd_exp"
+            "symbol": "stats.multivariate.ball_probability.isotropic_gaussian_ball_probability",
+            "via": "stats.multivariate.ball_probability._within"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-NUM-DD-001",
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Meaning"
+        ],
         "relation": "uses_result"
-      },
+      }
+    ],
+    "EQ-NUM-BETA-001": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-BETA-004",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-NUM-BETA-002": [
+      {
+        "certain": true,
+        "equation": "EQ-NUM-BETA-005",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-NUM-BETA-003": [
       {
         "certain": true,
         "equation": "EQ-NUM-DD-002",
@@ -24327,6 +24560,16 @@
         "code_witnesses": 4,
         "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
+      }
+    ],
+    "EQ-NUM-BETA-005": [
+      {
+        "certain": false,
+        "equation": "EQ-NUM-BETA-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-NUM-CIRC-001": [
@@ -24681,18 +24924,11 @@
     "EQ-NUM-GAMMA-003": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions._special.gamma_prefactor",
-            "via": "numerics.special._double_double.dd_exp"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-NUM-DD-001",
         "register": [
           "formula"
         ],
-        "relation": "uses_result"
+        "relation": "registry_reference"
       },
       {
         "certain": true,
@@ -24787,29 +25023,90 @@
       },
       {
         "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_gamma_prefactor",
+            "via": "stats.distributions._special._gamma_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-DD-001",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
         "equation": "EQ-NUM-GAMMA-001",
         "register": [
           "Meaning",
           "Source"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_gamma_prefactor",
+            "via": "stats.distributions._special._gamma_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-STIRLING-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-NUM-LOGTAIL-002": [
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "stats.distributions._log_tails.log_beta_tail",
-            "via": "stats.distributions._special.beta_continued_fraction"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-NUM-BETA-001",
         "register": [
           "Source",
           "formula"
         ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_beta_prefactor",
+            "via": "stats.distributions._special._shared_out"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-BETA-003",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-NUM-BETA-004",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_beta_prefactor",
+            "via": "stats.distributions._special._beta_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-DD-001",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions._special.log_beta_prefactor",
+            "via": "stats.distributions._special._beta_exponent"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-NUM-STIRLING-001",
         "relation": "uses_result"
       }
     ],
@@ -24829,7 +25126,7 @@
         "code": [
           {
             "symbol": "numerics.ode.fixed_step.integrate_fixed_step",
-            "via": "numerics.ode.fixed_step._advance"
+            "via": "numerics.ode.fixed_step._steps"
           }
         ],
         "code_witnesses": 1,
@@ -25188,6 +25485,24 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-NUM-STIRLING-001": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.distributions.location_scale.student_t.StudentT.log_pdf",
+            "via": "stats.distributions._autodiff.with_value"
+          },
+          {
+            "symbol": "stats.distributions.positive.gamma.Gamma.log_pdf",
+            "via": "stats.distributions._autodiff.with_value"
+          }
+        ],
+        "code_witnesses": 2,
+        "equation": "EQ-DIST-AD-001",
+        "relation": "uses_result"
+      }
+    ],
     "EQ-NUM-SURFACE-002": [
       {
         "certain": true,
@@ -25335,6 +25650,20 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-ODE-RADAU-002": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.ode._radau.Newton.error",
+            "via": "numerics.ode._implicit_system.ImplicitSystem.solved"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-ODE-RADAU-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-ODE-RADAU-004": [
@@ -26242,7 +26571,8 @@
         "certain": false,
         "equation": "EQ-OPT-UNIT-004",
         "register": [
-          "Common unit"
+          "Common unit",
+          "Steps of the differences"
         ],
         "relation": "registry_mention"
       }
@@ -26725,6 +27055,16 @@
         "equation": "EQ-PROC-DIFF-005",
         "register": [
           "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-PROC-ENERGY-002": [
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "formula"
         ],
         "relation": "registry_reference"
       }
@@ -27663,15 +28003,11 @@
         "certain": true,
         "code": [
           {
-            "symbol": "engineering.reliability.directional._ray_probability",
-            "via": "numerics.optimize.root_finding.brent_root"
-          },
-          {
-            "symbol": "engineering.reliability.directional.directional_simulation.<locals>.scan",
-            "via": "engineering.reliability.directional._ray_probability"
+            "symbol": "engineering.reliability.directional._boundary_radii",
+            "via": "numerics.optimize.root_finding.brent_search"
           }
         ],
-        "code_witnesses": 2,
+        "code_witnesses": 1,
         "equation": "EQ-OPT-BRENT-001",
         "relation": "uses_result"
       }
@@ -27862,7 +28198,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.systems.system_failure_probability",
-            "via": "uq.modeling.inputs.JointInput.from_standard_normal"
+            "via": "uq.modeling.inputs.JointInput.from_standard_normal_many"
           }
         ],
         "code_witnesses": 1,
@@ -28336,6 +28672,47 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-REL-SORM-004": [
+      {
+        "certain": true,
+        "equation": "EQ-MVN-QUAD-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "engineering.reliability.model_based.paraboloid_probability",
+            "via": "stats.multivariate.quadratic_form.NormalQuadraticForm.sf"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MVN-QUAD-002",
+        "register": [
+          "Source"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-REL-SORM-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-REL-SORM-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-REL-SPLIT-002": [
       {
         "certain": true,
@@ -28359,7 +28736,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._hmc_level"
+            "via": "engineering.reliability._levels.hamiltonian_level"
           }
         ],
         "code_witnesses": 1,
@@ -28371,7 +28748,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._hmc_level"
+            "via": "engineering.reliability._levels.hamiltonian_level"
           }
         ],
         "code_witnesses": 1,
@@ -28383,7 +28760,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._mma_level"
+            "via": "engineering.reliability._levels.metropolis_level"
           }
         ],
         "code_witnesses": 1,
@@ -28407,7 +28784,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._acs_level"
+            "via": "engineering.reliability._levels.adaptive_level"
           }
         ],
         "code_witnesses": 1,
@@ -28419,7 +28796,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.simulation.subset_simulation",
-            "via": "engineering.reliability.simulation._acs_level"
+            "via": "engineering.reliability._levels.adaptive_level"
           }
         ],
         "code_witnesses": 1,
@@ -28463,7 +28840,7 @@
         "code": [
           {
             "symbol": "engineering.reliability.systems.system_failure_probability",
-            "via": "uq.modeling.inputs.JointInput.from_standard_normal"
+            "via": "uq.modeling.inputs.JointInput.from_standard_normal_many"
           }
         ],
         "code_witnesses": 1,
@@ -29019,66 +29396,6 @@
         ],
         "code_witnesses": 1,
         "equation": "EQ-MC-MEAN-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.halton",
-            "via": "uq.sampling.designs.radical_inverse"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-HALTON-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.halton",
-            "via": "uq.sampling.designs._scrambled_radical_inverse"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-HALTON-002",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.propagation.study.propagate",
-            "via": "uq.modeling.inputs.JointInput.sample_design"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-INV-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.sobol",
-            "via": "uq.sampling.designs._owen_scramble"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-OWEN-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "uq.sampling.designs.sobol",
-            "via": "uq.sampling.designs._sobol_directions"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-SAMP-SOBOL-001",
         "relation": "uses_result"
       }
     ],
@@ -29751,7 +30068,7 @@
         "code": [
           {
             "symbol": "uq.sensitivity.shapley.shapley_effects",
-            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost"
+            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.costs_of"
           }
         ],
         "code_witnesses": 1,
@@ -29791,7 +30108,7 @@
         "code": [
           {
             "symbol": "uq.sensitivity.shapley.shapley_effects",
-            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.estimate_cost"
+            "via": "uq.sensitivity.shapley.shapley_effects.<locals>.costs_of"
           }
         ],
         "code_witnesses": 1,
@@ -30250,6 +30567,16 @@
           "Domain"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-STAT-BINS-001": [
+      {
+        "certain": false,
+        "equation": "EQ-PROP-QCI-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-STAT-DEP-004": [
@@ -32631,7 +32958,7 @@
         "code": [
           {
             "symbol": "uq.validation.koh_emulator.KOHEmulatorCalibration._delta",
-            "via": "uq.surrogates.gaussian_process.kernel_value"
+            "via": "uq.surrogates.gaussian_process._cross_covariance"
           }
         ],
         "code_witnesses": 1,
@@ -32643,7 +32970,7 @@
         "code": [
           {
             "symbol": "uq.validation.koh_emulator.KOHEmulatorCalibration._delta",
-            "via": "uq.surrogates.gaussian_process.kernel_value"
+            "via": "uq.surrogates.gaussian_process._cross_covariance"
           }
         ],
         "code_witnesses": 1,
@@ -32655,7 +32982,7 @@
         "code": [
           {
             "symbol": "uq.validation.koh_emulator.KOHEmulatorCalibration._delta",
-            "via": "uq.surrogates.gaussian_process.kernel_value"
+            "via": "uq.surrogates.gaussian_process._cross_covariance"
           }
         ],
         "code_witnesses": 1,

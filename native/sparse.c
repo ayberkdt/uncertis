@@ -54,19 +54,6 @@ static PyObject *places_to_tuple(const int *from, Py_ssize_t size)
     return made;
 }
 
-static PyObject *vector_to_list(const double *from, Py_ssize_t size)
-{
-    PyObject *made = PyList_New(size);
-    for (Py_ssize_t k = 0; made != NULL && k < size; k++) {
-        PyObject *value = PyFloat_FromDouble(from[k]);
-        if (value == NULL)
-            Py_CLEAR(made);
-        else
-            PyList_SET_ITEM(made, k, value);
-    }
-    return made;
-}
-
 /* Space for integers and for doubles in one block that begins with the doubles */
 static double *space(Py_ssize_t numbers, Py_ssize_t integers, int **places)
 {
@@ -332,6 +319,115 @@ static PyObject *run_ordering(PyObject *const *args, Py_ssize_t count, PyObject 
         for (int k = 0; k < size; k++)
             place[k] = order[size - 1 - k];
     PyObject *result = fine ? places_to_tuple(place, size) : NULL;
+    PyMem_Free(data);
+    return result;
+}
+
+/* The neighbours of a node in increasing order */
+typedef struct {
+    int *at, count, space;
+} Neighbours;
+
+/* row = (row or clique) without the node that is eliminated and without itself */
+static int join(Neighbours *row, const Neighbours *clique, int node, int itself, int *merged)
+{
+    int count = 0, i = 0, j = 0;
+    while (i < row->count || j < clique->count) {
+        const int a = i < row->count ? row->at[i] : INT_MAX;
+        const int b = j < clique->count ? clique->at[j] : INT_MAX;
+        const int next = a < b ? a : b;
+        i += a == next;
+        j += b == next;
+        merged[count] = next;
+        count += next != node && next != itself;
+    }
+    if (count > row->space) {
+        const int space = count + count / 2 + 4;
+        int *more = PyMem_Realloc(row->at, sizeof(int) * (size_t)space);
+        if (more == NULL) {
+            PyErr_NoMemory();
+            return 0;
+        }
+        row->at = more;
+        row->space = space;
+    }
+    memcpy(row->at, merged, sizeof(int) * (size_t)count);
+    row->count = count;
+    return 1;
+}
+
+/* A tree over ``size`` leaves: every node has the smaller number of the two below it. */
+static void settle(long long *tree, Py_ssize_t size, Py_ssize_t leaf, long long value)
+{
+    Py_ssize_t at = size + leaf;
+    tree[at] = value;
+    for (at /= 2; at > 0; at /= 2)
+        tree[at] = tree[2 * at] < tree[2 * at + 1] ? tree[2 * at] : tree[2 * at + 1];
+}
+
+/* (indptr, indices, data): the nodes in the order of their elimination. The next one has the
+ * fewest neighbours, and among those the lowest number; its neighbours are joined then. */
+static PyObject *run_minimum_degree(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    if (names != NULL || count != 3)
+        return NULL;
+    const Py_ssize_t size = count_of(args[0]) - 1, entries = count_of(args[1]);
+    if (size < 1 || entries < 0)
+        return NULL;
+    int *room;
+    double *data = space(entries + 2 * size, size + 1 + entries + 2 * size, &room), work = 0.0;
+    Neighbours *row = data == NULL ? NULL : PyMem_Calloc((size_t)size, sizeof(Neighbours));
+    if (row == NULL) {
+        if (data != NULL)
+            PyErr_NoMemory();
+        PyMem_Free(data);
+        return NULL;
+    }
+    int *pointer = room, *index = pointer + size + 1, *order = index + entries;
+    int *merged = order + size;
+    long long *tree = (long long *)(void *)(data + entries);
+    int fine = load_pointers(args[0], size, entries, pointer) &&
+               load_places(args[1], entries, 0, size, index) &&
+               load_vector(args[2], entries, data, 0);
+    for (int k = 0; fine && k < size; k++) {
+        const int most = pointer[k + 1] - pointer[k];
+        row[k].at = PyMem_Malloc(sizeof(int) * (size_t)(most + 1));
+        row[k].space = most;
+        if (row[k].at == NULL) {
+            PyErr_NoMemory();
+            fine = 0;
+        }
+        for (int p = pointer[k]; fine && p < pointer[k + 1]; p++) {
+            fine = p == pointer[k] || index[p - 1] < index[p];
+            if (index[p] != k && data[p] != 0.0)
+                row[k].at[row[k].count++] = index[p];
+        }
+    }
+    /* The number of neighbours and the node in one number */
+    for (Py_ssize_t k = 0; fine && k < size; k++)
+        tree[size + k] = (long long)row[k].count << 32 | (long long)k;
+    for (Py_ssize_t k = size - 1; fine && k > 0; k--)
+        tree[k] = tree[2 * k] < tree[2 * k + 1] ? tree[2 * k] : tree[2 * k + 1];
+    for (Py_ssize_t k = 0; fine && k < size; k++) {
+        const int node = (int)(tree[1] & 0xffffffffLL);
+        order[k] = node;
+        settle(tree, size, node, LLONG_MAX);
+        const Neighbours clique = row[node];
+        for (int c = 0; fine && c < clique.count; c++) {
+            const int other = clique.at[c];
+            fine = go_on(&work, 2.0 * (double)(row[other].count + clique.count)) &&
+                   join(row + other, &clique, node, other, merged);
+            /* A node that is gone already is no neighbour if the matrix is symmetric. */
+            fine = fine && tree[size + other] != LLONG_MAX;
+            if (fine)
+                settle(tree, size, other, (long long)row[other].count << 32 | other);
+        }
+        row[node].count = 0;
+    }
+    PyObject *result = fine ? places_to_tuple(order, size) : NULL;
+    for (Py_ssize_t k = 0; k < size; k++)
+        PyMem_Free(row[k].at);
+    PyMem_Free(row);
     PyMem_Free(data);
     return result;
 }
@@ -805,6 +901,7 @@ const KernelEntry sparse_kernels[] = {
     {"sparse_scatter", run_scatter},
     {"sparse_flip", run_flip},
     {"sparse_ordering", run_ordering},
+    {"sparse_minimum_degree", run_minimum_degree},
     {"sparse_upper", run_upper},
     {"sparse_tree", run_tree},
     {"sparse_pattern", run_pattern},

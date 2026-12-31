@@ -183,6 +183,7 @@ GRADIENT_METHODS: tuple[str, ...] = (
 _EVALUATOR_LABEL = {
     "autodiff": "forward",
     "reverse": "reverse",
+    "recorded": "reverse",
     "finite-difference": "finite-difference",
     "analytic": "analytic",
 }

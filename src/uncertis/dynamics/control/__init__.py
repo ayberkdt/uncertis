@@ -46,52 +46,59 @@ References:
 
 """
 
-from uncertis.dynamics.control.direct import ControlSolution, solve_by_collocation
-from uncertis.dynamics.control.dynamic_programming import FeedbackLaw, solve_hjb
-from uncertis.dynamics.control.indirect import Extremal, solve_extremal
-from uncertis.dynamics.control.information import (
-    ControlInformation,
-    information_for_control,
-    least_data_rate,
-)
-from uncertis.dynamics.control.problem import OptimalControlProblem
-from uncertis.dynamics.control.riccati import (
-    RiccatiSolution,
-    solve_continuous_riccati,
-    solve_discrete_riccati,
-)
-from uncertis.dynamics.control.safety_filter import SafeInput, SafetyFilter
-from uncertis.dynamics.control.steering import SteeringPlan, steer
-from uncertis.dynamics.control.stochastic import (
-    ChanceConstraint,
-    DistributionPlan,
-    LinearStochasticSystem,
-    steer_distribution,
-)
-from uncertis.dynamics.control.structure import (
-    Accessibility,
-    ControlAffineSystem,
-    FeedbackLinearizability,
-    LinearizingFeedback,
-    LocalControllability,
-    Observability,
-    RelativeDegree,
-    accessibility,
-    feedback_linearizability,
-    observability,
-    relative_degree,
-    small_time_controllability,
-)
-from uncertis.dynamics.control.tensor_feedback import (
-    ClosedLoop,
-    TensorFeedback,
-    solve_tensor_feedback,
-)
-from uncertis.dynamics.control.trajectory import (
-    OptimalTrajectory,
-    optimize_trajectory,
-    runge_kutta_step,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.control.direct import ControlSolution, solve_by_collocation
+    from uncertis.dynamics.control.dynamic_programming import FeedbackLaw, solve_hjb
+    from uncertis.dynamics.control.indirect import Extremal, solve_extremal
+    from uncertis.dynamics.control.information import (
+        ControlInformation,
+        information_for_control,
+        least_data_rate,
+    )
+    from uncertis.dynamics.control.problem import OptimalControlProblem
+    from uncertis.dynamics.control.riccati import (
+        RiccatiSolution,
+        solve_continuous_riccati,
+        solve_discrete_riccati,
+    )
+    from uncertis.dynamics.control.safety_filter import SafeInput, SafetyFilter
+    from uncertis.dynamics.control.steering import SteeringPlan, steer
+    from uncertis.dynamics.control.stochastic import (
+        ChanceConstraint,
+        DistributionPlan,
+        LinearStochasticSystem,
+        steer_distribution,
+    )
+    from uncertis.dynamics.control.structure import (
+        Accessibility,
+        ControlAffineSystem,
+        FeedbackLinearizability,
+        LinearizingFeedback,
+        LocalControllability,
+        Observability,
+        RelativeDegree,
+        accessibility,
+        feedback_linearizability,
+        observability,
+        relative_degree,
+        small_time_controllability,
+    )
+    from uncertis.dynamics.control.tensor_feedback import (
+        ClosedLoop,
+        TensorFeedback,
+        solve_tensor_feedback,
+    )
+    from uncertis.dynamics.control.trajectory import (
+        OptimalTrajectory,
+        optimize_trajectory,
+        runge_kutta_step,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "Accessibility",

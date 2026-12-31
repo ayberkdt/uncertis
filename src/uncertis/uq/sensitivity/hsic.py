@@ -53,6 +53,8 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import shuffled_blocks
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.stats.distributions import Gamma
@@ -240,19 +242,33 @@ def _gram(values: Sequence[float], bandwidth: float, *, keep_full: bool) -> _Gra
         [EQ-SENS-HSIC-001], [REF-GRETTON-ETAL-2008].
 
     """
-    scale = -0.5 / (bandwidth * bandwidth)
-    exp = math.exp
-    upper: list[array[float]] = []
-    full: list[array[float]] = []
+    rows, sums = _gaussian_gram(values, -0.5 / (bandwidth * bandwidth))
+    full = tuple([array("d", row) for row in rows])
+    # The last strict upper row is empty; ``n - 1`` rows remain.
+    upper = tuple([row[a + 1 :] for a, row in enumerate(full[:-1])])
+    return _Gram(upper, sums, math.fsum(sums), full if keep_full else ())
+
+
+@_compiled("gaussian_gram")
+@_equation("EQ-SENS-HSIC-001")
+@_source("REF-GRETTON-ETAL-2008", where=None, relation="background")
+def _gaussian_gram(
+    values: Sequence[float], scale: float
+) -> tuple[tuple[bytes, ...], tuple[float, ...]]:
+    """Return the rows of ``exp(scale (x_a - x_b)^2)`` as bytes, and their sums.
+
+    References:
+        [EQ-SENS-HSIC-001], [REF-GRETTON-ETAL-2008].
+
+    """
+    rows: list[bytes] = []
     sums: list[float] = []
-    for a, xa in enumerate(values):
+    exp = math.exp
+    for xa in values:
         row = [exp(scale * (xa - xb) * (xa - xb)) for xb in values]
         sums.append(math.fsum(row))
-        upper.append(array("d", row[a + 1 :]))
-        if keep_full:
-            full.append(array("d", row))
-    # The last strict upper row is empty; ``n - 1`` rows remain.
-    return _Gram(tuple(upper[:-1]), tuple(sums), math.fsum(sums), tuple(full))
+        rows.append(array("d", row).tobytes())
+    return tuple(rows), tuple(sums)
 
 
 @_equation("EQ-SENS-HSIC-001")
@@ -317,15 +333,7 @@ def _gamma_p_value(x: _Gram, y: _Gram, biased: float) -> float:
     ky = tuple(r / n for r in y.row_sums)
     gx = x.total / (n * n)
     gy = y.total / (n * n)
-    squares = 0.0
-    for a in range(n - 1):
-        ka, la = kx[a], ky[a]
-        squares += math.fsum(
-            ((value - ka - kb + gx) * (other - la - lb + gy)) ** 2
-            for value, other, kb, lb in zip(
-                x.upper[a], y.upper[a], kx[a + 1 :], ky[a + 1 :], strict=True
-            )
-        )
+    squares = _centred_products(x.upper, y.upper, kx, ky, gx, gy)
     variance = (
         2.0
         * (n - 4)
@@ -342,6 +350,49 @@ def _gamma_p_value(x: _Gram, y: _Gram, biased: float) -> float:
     shape = mean * mean / variance
     scale = variance * n / mean
     return Gamma.from_scale(shape, scale).sf(n * biased)
+
+
+@_compiled("centred_products")
+@_equation("EQ-SENS-HSIC-003")
+@_source("REF-GRETTON-ETAL-2008", where=None, relation="background")
+def _centred_products(
+    left: Sequence[array[float]],
+    right: Sequence[array[float]],
+    left_means: Sequence[float],
+    right_means: Sequence[float],
+    left_mean: float,
+    right_mean: float,
+) -> float:
+    """Return the sum of the squared products of two centred Gram matrices.
+
+    Args:
+        left: Rows of the first matrix behind the diagonal.
+        right: The same for the second matrix.
+        left_means: Means of the rows of the first matrix.
+        right_means: Means of the rows of the second matrix.
+        left_mean: Mean of the first matrix.
+        right_mean: Mean of the second matrix.
+
+    References:
+        [EQ-SENS-HSIC-003], [REF-GRETTON-ETAL-2008].
+
+    """
+    squares = 0.0
+    for a in range(len(left_means) - 1):
+        ka, la = left_means[a], right_means[a]
+        squares += math.fsum(
+            [
+                ((value - ka - kb + left_mean) * (other - la - lb + right_mean)) ** 2
+                for value, other, kb, lb in zip(
+                    left[a],
+                    right[a],
+                    left_means[a + 1 :],
+                    right_means[a + 1 :],
+                    strict=True,
+                )
+            ]
+        )
+    return squares
 
 
 @_equation("EQ-SENS-HSIC-005")
@@ -584,26 +635,48 @@ def _permutation_p_values(
     n = len(gram_y.row_sums)
     generator = resolve_stream(seed).child("hsic-permutation").generator()
     exceed = [0] * len(grams)
-    order = list(range(n))
-    for _ in range(permutations):
-        generator.shuffle(order)
-        permuted_rows: list[Sequence[float]] = []
-        for a in range(n - 1):
-            source = gram_y.full[order[a]]
-            tail = order[a + 1 :]
-            if len(tail) > 1:
-                permuted_rows.append(itemgetter(*tail)(source))
-            else:
-                permuted_rows.append((source[tail[0]],))
-        sums = tuple(gram_y.row_sums[index] for index in order)
-        for index, gram_x in enumerate(grams):
-            inner = _upper_inner(gram_x.upper, permuted_rows)
-            value = _statistic(
-                inner, gram_x.row_sums, gram_x.total, sums, gram_y.total, estimator
-            )
-            if value >= observed[index]:
-                exceed[index] += 1
+    uppers = tuple([gram.upper for gram in grams])
+    for orders in shuffled_blocks(generator, tuple(range(n)), permutations):
+        inners = _permuted_inners(uppers, gram_y.full, orders)
+        for order, row in zip(orders, inners, strict=True):
+            sums = tuple(map(gram_y.row_sums.__getitem__, order))
+            for index, (gram_x, inner) in enumerate(zip(grams, row, strict=True)):
+                value = _statistic(
+                    inner, gram_x.row_sums, gram_x.total, sums, gram_y.total, estimator
+                )
+                if value >= observed[index]:
+                    exceed[index] += 1
     return [(1 + count) / (permutations + 1) for count in exceed]
+
+
+@_compiled("permuted_inners")
+@_equation("EQ-SENS-HSIC-001")
+@_equation("EQ-SENS-HSIC-004")
+@_source("REF-GRETTON-ETAL-2008", where=None, relation="background")
+def _permuted_inners(
+    uppers: Sequence[Sequence[array[float]]],
+    full: Sequence[array[float]],
+    orders: Sequence[Sequence[int]],
+) -> tuple[tuple[float, ...], ...]:
+    """Return ``<K, P L P'>`` for every permutation and every matrix ``K``.
+
+    Args:
+        uppers: Rows of the matrices ``K`` behind their unit diagonals.
+        full: Rows of the matrix ``L``.
+        orders: Permutations of the rows of ``L``.
+
+    References:
+        [EQ-SENS-HSIC-001], [EQ-SENS-HSIC-004], [REF-GRETTON-ETAL-2008].
+
+    """
+    found = []
+    for order in orders:
+        rows = [
+            itemgetter(*order[a:])(full[own]) for a, own in enumerate(order[:-2], 1)
+        ]
+        rows.append((full[order[-2]][order[-1]],))
+        found.append(tuple([_upper_inner(upper, rows) for upper in uppers]))
+    return tuple(found)
 
 
 @_equation("EQ-SENS-HSIC-001")

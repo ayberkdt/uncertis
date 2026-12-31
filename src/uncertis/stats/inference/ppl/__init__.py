@@ -48,33 +48,43 @@ in the branches that lack it, and the pseudo-priors can be tuned from a
 pilot run (:func:`tune_pseudo_priors`, :class:`PseudoPrior`).
 """
 
-from uncertis.stats.inference.ppl._api import (
-    PosteriorSamples,
-    PredictiveSamples,
-    fit_advi,
-    laplace,
-    posterior_predictive,
-    predictive_pvalues,
-    prior_predictive,
-    sample,
-    tune_pseudo_priors,
-)
-from uncertis.stats.inference.ppl._discrete import DiscreteDraws, TruncatedDiscrete
-from uncertis.stats.inference.ppl._errors import ModelSpecificationError
-from uncertis.stats.inference.ppl._program import (
-    Bijection,
-    LogDensityTerms,
-    ModelHandle,
-    ModelIR,
-    PseudoPrior,
-    SiteInfo,
-    TracedStructure,
-    bijection_for,
-    condition,
-    elementwise,
-    trace,
-)
-from uncertis.stats.inference.ppl._structured import OrderedVector, StructuredSupport
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.inference.ppl._api import (
+        PosteriorSamples,
+        PredictiveSamples,
+        fit_advi,
+        laplace,
+        posterior_predictive,
+        predictive_pvalues,
+        prior_predictive,
+        sample,
+        tune_pseudo_priors,
+    )
+    from uncertis.stats.inference.ppl._discrete import DiscreteDraws, TruncatedDiscrete
+    from uncertis.stats.inference.ppl._errors import ModelSpecificationError
+    from uncertis.stats.inference.ppl._program import (
+        Bijection,
+        LogDensityTerms,
+        ModelHandle,
+        ModelIR,
+        PseudoPrior,
+        SiteInfo,
+        TracedStructure,
+        bijection_for,
+        condition,
+        elementwise,
+        trace,
+    )
+    from uncertis.stats.inference.ppl._structured import (
+        OrderedVector,
+        StructuredSupport,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "Bijection",

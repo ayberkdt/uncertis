@@ -5,16 +5,19 @@ from __future__ import annotations
 import math
 import sys
 from dataclasses import dataclass
+from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -33,6 +36,7 @@ from uncertis.stats.distributions._continuous import (
     solve_tail_quantile,
 )
 from uncertis.stats.distributions._log_tails import log_beta_tail, log_unit_pair
+from uncertis.stats.distributions._moments import beta_kurtosis, beta_skewness
 from uncertis.stats.distributions._special import (
     LARGE_SHAPE,
     beta_entropy_nats,
@@ -50,6 +54,7 @@ _SHAPE_ONE_SWITCH = 1e-3
 _UPPER_GRID_WINDOW = 1.0 - 2.0**-40
 
 
+@_families.family(_families.BETA, "alpha", "beta")
 @dataclass(frozen=True, slots=True)
 class Beta(ContinuousDistribution):
     """A beta law with shapes ``alpha`` and ``beta`` on ``[0, 1]``.
@@ -140,8 +145,10 @@ class Beta(ContinuousDistribution):
 
         """
         point = real_argument(x, name="x")
-        if any_variable(self.alpha, self.beta, point):
-            return self._variable_log_pdf(point)
+        if not type(self.alpha) is type(self.beta) is type(point) is float:
+            if any_variable(self.alpha, self.beta, point):
+                return self._variable_log_pdf(point)
+            return on_floats(_log_density, self.alpha, self.beta, point)
         if point < 0.0 or point > 1.0:
             return -math.inf
         normalizer = self._log_beta_function()
@@ -181,7 +188,7 @@ class Beta(ContinuousDistribution):
 
         """
         a, b = self.alpha, self.beta
-        accurate = Beta(primal(a), primal(b)).log_pdf(primal(point))
+        accurate = on_floats(_log_density, primal(a), primal(b), primal(point))
 
         def closed_form() -> float:
             """Return the log-density written with ``admath``.
@@ -354,6 +361,7 @@ class Beta(ContinuousDistribution):
         value = -math.expm1(shape * log_base)
         return value if value < _SHAPE_ONE_SWITCH else None
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
     @_source(
@@ -464,7 +472,9 @@ class Beta(ContinuousDistribution):
         if x >= 1.0:
             return safe_log(value)
         log_point, log_other = log_unit_pair(x)
-        result = log_beta_tail(self.alpha, self.beta, log_point, log_other)
+        a, b = Fraction(self.alpha), Fraction(self.beta)
+        offset = Fraction(x) * (a + b) - a
+        result = log_beta_tail(self.alpha, self.beta, log_point, log_other, offset)
         return safe_log(value) if math.isnan(result) else result
 
     @_equation("EQ-NUM-LOGTAIL-002")
@@ -506,7 +516,9 @@ class Beta(ContinuousDistribution):
         if x <= 0.0:
             return safe_log(value)
         log_point, log_other = log_unit_pair(x)
-        result = log_beta_tail(self.beta, self.alpha, log_other, log_point)
+        a, b = Fraction(self.alpha), Fraction(self.beta)
+        offset = a - Fraction(x) * (a + b)
+        result = log_beta_tail(self.beta, self.alpha, log_other, log_point, offset)
         return safe_log(value) if math.isnan(result) else result
 
     @_equation("EQ-DIST-INV-001")
@@ -619,6 +631,43 @@ class Beta(ContinuousDistribution):
         return (self.alpha / total) * (self.beta / total) / (total + 1.0)
 
     @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 25", relation="background")
+    def skewness(self) -> float:
+        """Return ``2 (b - a) sqrt(a + b + 1) / ((a + b + 2) sqrt(a b))``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 25].
+
+        """
+        return beta_skewness(self.alpha, self.beta, self.beta - self.alpha)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1995", where="Chapter 25", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis, a rational function of the shapes.
+
+        ``6 [(a - b)^2 (a + b + 1) - a b (a + b + 2)] / (a b (a + b + 2)
+        (a + b + 3))``, formed in rational arithmetic because the two terms can
+        cancel.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1995, Chapter 25].
+
+        """
+        return beta_kurtosis(Fraction(self.alpha), Fraction(self.beta))
+
+    @property
     @_equation("EQ-INFO-DH-003")
     @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
     @_source("REF-NIST-DLMF-GAMMA", where="Section 5.2", relation="background")
@@ -639,6 +688,7 @@ class Beta(ContinuousDistribution):
         """
         return beta_entropy_nats(self.alpha, self.beta)
 
+    @_families.drawn
     @_equation("EQ-DIST-BETA-004")
     @_equation("EQ-DIST-GAM-005")
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")
@@ -682,3 +732,15 @@ class Beta(ContinuousDistribution):
             second = log_standard_gamma_variate(self.beta, generator)
             observations.append(expit(first - second))
         return tuple(observations)
+
+
+@_equation("EQ-DIST-BETA-001")
+@_source("REF-JKB-1995", where="Chapter 25", relation="background")
+def _log_density(alpha: float, beta: float, x: float) -> float:
+    """Return the log-density at plain floats.
+
+    References:
+        [EQ-DIST-BETA-001], [REF-JKB-1995, Chapter 25].
+
+    """
+    return Beta(alpha, beta).log_pdf(x)

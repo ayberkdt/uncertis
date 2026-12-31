@@ -106,6 +106,7 @@ from uncertis.numerics.linalg import (
     symmetrize,
     transpose,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.generative import (
     FlowMatchingPosterior,
     RatioEstimator,
@@ -760,7 +761,7 @@ def synthetic_log_likelihood(
         else:
             estimates.append(value)
     assert first is not None
-    variance = statistics.variance(estimates) if len(estimates) >= 2 else None
+    variance = _exact_spread.variance(estimates) if len(estimates) >= 2 else None
     return SyntheticLikelihoodResult(
         log_likelihood=math.nan if singular else math.fsum(estimates) / reps,
         log_likelihood_variance=None if singular else variance,
@@ -2199,7 +2200,7 @@ def abc_tolerance_study(
                         outcome.simulations,
                         outcome.accepted / outcome.simulations,
                         statistics.fmean(xs),
-                        statistics.stdev(xs),
+                        _exact_spread.stdev(xs),
                         _w1_to_normal(xs, *full),
                         _w1_to_normal(xs, *problem.exact_for_summary(summary)),
                     )
@@ -2885,7 +2886,7 @@ def _evaluate_method(
         post = method.factory(y, eval_ledger)
         draws = post.sample(config.eval_draws, root.child("eval", name, i))
         errs.append(abs(statistics.fmean(draws) - ref.mean()))
-        sds.append(abs(statistics.pstdev(draws) - ref.standard_deviation()))
+        sds.append(abs(_exact_spread.pstdev(draws) - ref.standard_deviation()))
         w1s.append(
             empirical_wasserstein_1d(
                 draws, ref.grid, p=1.0, target_weights=ref.weights()
@@ -2983,7 +2984,7 @@ def _evaluate_method(
             0.5 * mean(abs(a - b) for a, b in zip(plus, plus_ref, strict=True))
             + 0.5 * mean(abs(a - b) for a, b in zip(minus, minus_ref, strict=True))
         ) if plus else None,
-        mean(preds), statistics.fmean(headline), statistics.pstdev(headline),
+        mean(preds), statistics.fmean(headline), _exact_spread.pstdev(headline),
         calibration.min_p_value(), calibration.calibrated(0.01),
         mean(method.normalizations) if method.normalizations else None, notes,
     )  # fmt: skip

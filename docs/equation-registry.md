@@ -505,7 +505,9 @@ For `g(u)=b+a^T u`, `U~N(0,I)`,
 `Var(X)=lambda^2[Gamma(1+2/k)-Gamma(1+1/k)^2]`.
 
 - Domain: positive finite shape and scale, subject to float range.
-- Meaning: lifetime dispersion on the original scale.
+- Meaning: lifetime dispersion on the original scale. The two gamma functions
+  agree to about `k^-2` for a large shape, so their difference is formed as in
+  [EQ-DIST-BASE-008].
 - Code: `stats.distributions.Weibull.variance`.
 - Source: [REF-NIST-DISTRIBUTIONS, Weibull Distribution].
 
@@ -1754,8 +1756,13 @@ with `k = floor(x)` and support clipping; `S(x) = I_p(k+1, n-k)`.
 
 - Domain: finite `a>0`, `b>0`, and `0<=x<=1`.
 - Meaning: normalized beta integral. The implementation uses a continued
-  fraction and the symmetry branch selected around
-  `x=(a+1)/(a+b+2)` to evaluate the numerically smaller tail first.
+  fraction ([EQ-NUM-BETA-004]) up to `x=(a+1)/(a+b+2)`. Behind this point it
+  returns one minus the reflected value, which is at most 0.87 for `b > 1`.
+  For `b <= 1` it uses the power series in `1 - x`:
+  `I_x(a,b) = 1 - G (1 + b T)` with
+  `G = (1-x)^b Gamma(a+b) / (Gamma(a) Gamma(1+b))` and
+  `T = sum_(n>=1) (1-a)_n (1-x)^n / (n! (b+n))`, evaluated as
+  `-B - (1+B) b T` with `B = G - 1` from `expm1`.
 - Code: `stats.distributions._special.regularized_beta`.
 - Source: [REF-NIST-DLMF-BETA, Equations 8.17.2, 8.17.4, and 8.17.22].
 
@@ -1768,9 +1775,9 @@ Lentz continued fraction of `Q`.
 
 - Domain: finite `a > 0`, finite `y = rate x > 0`; the lower form for `y` well
   below `a + 1`, the upper form for `y` above it.
-- Meaning: the prefactor is formed as a logarithm
-  (`stats.distributions._special.log_gamma_kernel`, which uses a Stirling difference
-  for large shapes) and the series and fraction are the ones of
+- Meaning: the prefactor is formed as a logarithm with a sum of two doubles
+  (`stats.distributions._special.log_gamma_prefactor`, which uses a Stirling
+  difference for large shapes) and the series and fraction are the ones of
   [EQ-NUM-GAMMA-001] without the prefactor, so a probability below `1e-308`
   keeps its digits. Used by `log_cdf` and `log_sf` of the gamma and
   chi-square laws below the switch of [EQ-DIST-BASE-006].
@@ -1787,20 +1794,21 @@ Lentz continued fraction of `Q`.
 
 `log I_x(a,b) = log Gamma(a+b) - log Gamma(a) - log Gamma(b) + a log x +
 b log(1-x) - log a + log K(a,b,x)` for `x < (a+1)/(a+b+2)`, with `K` the
-continued fraction of [EQ-NUM-BETA-001].
+continued fraction of [EQ-NUM-BETA-001], evaluated through its even part
+[EQ-NUM-BETA-004].
 
 - Domain: finite `a > 0`, `b > 0`; `x` given through `log x` and `log(1-x)`
   (`log_unit_pair`), so a point below `1e-308` is valid.
 - Meaning: the small tail of the beta law, of the `F` law (through
   `y = nu1 x / (nu1 x + nu2)`) and of Student's `t` law (through
   `w = nu / (nu + z^2)`, with `log w = -softplus(log(z^2/nu))` and
-  `log(1-w) = -softplus(-log(z^2/nu))`, so that `w` need not be a double; used
-  for `nu` up to 1e8, above which the fraction at `w` within 1e-6 of one loses
-  digits and the old value is kept). The large-shape kernel takes an optional
-  exact offset `x (a+b) - a` (the `F`, `t`, binomial and negative binomial laws
-  pass it, built in rational arithmetic from the float `p`). The result is
-  `nan` when `x` is not below the split point, and the caller then uses the
-  other tail.
+  `log(1-w) = -softplus(-log(z^2/nu))`, so that `w` need not be a double). The
+  prefactor (`stats.distributions._special.log_beta_prefactor`) is a sum of two
+  doubles. For large shapes it takes an exact offset `x (a+b) - a`, which the
+  `F`, `t`, binomial and negative binomial laws build in rational arithmetic.
+  The split is decided with the smaller of `x` and `1-x`, so it holds for `x`
+  that round to one. The result is `nan` when `x` is not below the split point,
+  and the caller then uses the other tail.
 - Code: `stats.distributions._log_tails.log_beta_tail`,
   `stats.distributions._log_tails.log_unit_pair`,
   `stats.distributions._special.beta_continued_fraction`.
@@ -2420,7 +2428,9 @@ whose corners lie on a regular grid `G`.
   `O(h^2)` plus rounding error `O(eps/h)`.
 - Meaning: gradient and Jacobian approximations for optimization, FORM, and
   Laplace approximations; each costs `2n` evaluations.
-- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`.
+- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`,
+  `numerics.optimize.finite_differences._central_quotients`,
+  `numerics.optimize.finite_differences._central_rows`.
 - Source: [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
 ### EQ-OPT-FD-002 — Central difference Hessian
@@ -3080,6 +3090,20 @@ The principal curvatures are the eigenvalues of
   moderate reliability indices.
 - Code: `engineering.reliability.second_order_probabilities`, `engineering.reliability.sorm`.
 - Source: [REF-HOHENBICHLER-RACKWITZ-1988].
+
+### EQ-REL-SORM-004 — Exact probability of the second-order paraboloid
+
+`P(u_n - sum_i kappa_i u_i^2 / 2 >= beta)` for independent standard normal `u_1, ..., u_n`, a
+quadratic form with the weights `-kappa_i/2` and a normal part [EQ-MVN-QUAD-001].
+
+- Domain: any `beta` and any curvatures.
+- Meaning: the paraboloid that touches the limit state at the design point. [EQ-REL-SORM-002] and
+  [EQ-REL-SORM-003] approximate this number, the first one with a relative error that vanishes for
+  large `beta`. What the limit state has beyond the second order is not in it.
+- Code: `engineering.reliability.paraboloid_probability`,
+  `engineering.reliability.SORMResult.paraboloid_probability`.
+- Source: [REF-TVEDT-1990] states an exact integral for it (not opened, bibliographic data confirmed);
+  evaluated here by [EQ-MVN-QUAD-002].
 
 ### EQ-REL-ISDP-001 — Importance sampling centered at the design point
 
@@ -5167,7 +5191,8 @@ sample), `d_bar/s_d` (paired); `g = J(m) d`,
 
 - Domain: positive standard deviation; `m > 1` degrees of freedom.
 - Meaning: scale-free effect magnitude; `g` removes the small-sample upward
-  bias of `|d|`.
+  bias of `|d|`. The ratio of the gamma functions is formed as one number
+  ([EQ-NUM-STIRLING-001]), not as a difference of two logarithms.
 - Code: `stats.inference.cohens_d`, `stats.inference.hedges_g`,
   `stats.inference.hedges_correction`.
 - Source: [REF-COHEN-1988, Chapter 2] and [REF-HEDGES-1981].
@@ -5552,7 +5577,8 @@ Maximum: `x_p = mu - beta log(-log p)`, with `-log p` replaced by
 
 `F(x) = (x-a)^2/((b-a)(c-a))` for `a < x <= c`;
 `S(x) = (b-x)^2/((b-a)(b-c))` for `c <= x < b`; each function uses the
-complement only on the far side of the mode.
+complement only on the far side of the mode, and there only down to one half:
+below that `F(x) = (c-a)/(b-a) + (x-c)(2b-c-x)/((b-a)(b-c))`, and `S` alike.
 
 - Domain: `a <= x <= b`.
 - Meaning: piecewise-quadratic tails evaluated from the nearer endpoint.
@@ -5615,9 +5641,9 @@ difference of upper tails (`a >= 0`), lower tails (`b <= 0`), or as
 - ((phi(alpha) - phi(beta))/Z)^2]`, infinite ends contributing zero.
 
 - Domain: `sigma > 0`, `l < u`.
-- Meaning: mean shift and variance reduction caused by truncation; the
+- Meaning: mean shift and variance reduction caused by truncation. The
   variance bracket loses relative accuracy as a finite end moves far into a
-  tail.
+  tail; it is used only for intervals that contain `mu`, see [EQ-DIST-TN-007].
 - Code: `stats.distributions.TruncatedNormal.mean`,
   `stats.distributions.TruncatedNormal.variance`.
 - Source: [REF-JKB-1994, Chapter 13].
@@ -5670,13 +5696,11 @@ working precision.
 
 `E[X] = mu + sigma (Gamma(1-xi) - 1)/xi` for `xi < 1` (`inf` otherwise) and
 `Var(X) = sigma^2 (Gamma(1-2xi) - Gamma(1-xi)^2)/xi^2` for `xi < 1/2`
-(`inf` otherwise). For `|xi| < 0.01` the series
-`log Gamma(1-xi) = gamma_E xi + sum_(k>=2) zeta(k) xi^k / k = xi S_1` gives
-`(Gamma(1-xi)-1)/xi = expm1(xi S_1)/xi` and the variance factor
-`exp(2 xi S_1) S_2 expm1(xi^2 S_2)/(xi^2 S_2)` with
-`S_2 = sum_(k>=2) zeta(k) (2^k - 2) xi^(k-2) / k`.
+(`inf` otherwise). The mean is formed as `expm1(log Gamma(1-xi))/xi` with a
+logarithm that keeps its digits near `xi = 0`, the variance as in
+[EQ-DIST-BASE-008].
 
-- Domain: `sigma > 0`, real `xi`; series truncated at `k = 12`.
+- Domain: `sigma > 0`, real `xi`.
 - Meaning: moments converge continuously to the Gumbel values
   `mu + sigma gamma_E` and `sigma^2 pi^2/6` without cancellation.
 - Code: `stats.distributions.GeneralizedExtremeValue.mean`,
@@ -5686,8 +5710,9 @@ working precision.
 ### EQ-NUM-DIGAMMA-001 — Digamma and trigamma functions
 
 `psi(x) = psi(x+1) - 1/x`, `psi'(x) = psi'(x+1) + 1/x^2`;
-for `x >= 10`, `log x - psi(x) = 1/(2x) + sum_(k=1..6) B_(2k)/(2k x^(2k))`
-and `psi'(x) = 1/x + 1/(2x^2) + sum_(k=1..6) B_(2k)/x^(2k+1)`.
+for `x >= 10`, `log x - psi(x) = 1/(2x) + sum_(k=1..10) B_(2k)/(2k x^(2k))`
+and `psi'(x) = 1/x + 1/(2x^2) + sum_(k=1..10) B_(2k)/x^(2k+1)`;
+`log x - psi(x) = [log(x+n) - psi(x+n)] + sum_(j<n) 1/(x+j) - log(1 + n/x)`.
 
 - Domain: finite `x > 0`.
 - Meaning: derivatives of `log Gamma` needed by the gamma likelihood
@@ -6144,12 +6169,9 @@ Weibull: `Gamma(1 + 2/k)/Gamma(1 + 1/k)^2 - 1 = v/m^2`,
   moment), searched on `[-50, 1/3)`.
 - Meaning: the squared coefficient of variation decreases strictly in the
   Weibull shape and the GEV skewness increases strictly in `xi` from `-inf`
-  to `+inf`, so each equation has one root (Brent's method). The skewness
-  is evaluated through `a = L2 - 2 L1`, `b = L3 - 3 L1`,
-  `L_j = log g_j`, as `(b - 3a + phi(b) - 3 phi(a))/expm1(a)^(3/2)` times
-  `sign(xi)`, `phi(t) = e^t - 1 - t`, with the log-gamma Maclaurin series
-  for `|xi| < 0.05`; its `xi = 0` value is the Gumbel skewness
-  `12 sqrt(6) zeta(3)/pi^3`.
+  to `+inf`, so each equation has one root (Brent's method). Both sides are
+  evaluated as in [EQ-DIST-BASE-008]; the skewness at `xi = 0` is that of the
+  Gumbel law, `12 sqrt(6) zeta(3)/pi^3`.
 - Code: `stats.inference.estimation.moments._weibull_inverse`,
   `stats.inference.estimation.moments._gev_inverse`,
   `stats.inference.estimation.moments._gev_skewness`.
@@ -7661,7 +7683,8 @@ element of a seeded permutation to fold `i mod K`.
 ### EQ-NUM-STIRLING-001 — Stirling-difference prefactors for large parameters
 
 `stirling_error(a) = lgamma(a) - (a - 1/2) log a + a - log sqrt(2 pi)
-= sum_(k=1..7) B_(2k) / (2k (2k-1) a^(2k-1))` for `a >= 15`;
+= sum_(k=1..7) B_(2k) / (2k (2k-1) a^(2k-1))` for `a >= 15`, and
+`stirling_error(a) - stirling_error(a + 1) = (a + 1/2) log(1 + 1/a) - 1`;
 `log1pmx(t) = log(1 + t) - t = -t y + 2 sum_(k>=1) y^(2k+1)/(2k+1)`,
 `y = t/(2+t)`, for `|t| <= 1/2`;
 `a log x - x - lgamma(a) = a log1pmx((x-a)/a) + log(a)/2 - log sqrt(2 pi)
@@ -7675,7 +7698,8 @@ element of a seeded permutation to fold `i mod K`.
 - Meaning: removes the cancellation between `lgamma` values of size
   `a log a` that cost relative errors of `1e-5` to `1e-3` in densities and
   incomplete-function prefactors at shapes `1e10` to `1e12`.
-- Code: `stats.distributions._special.stirling_error`, `stats.distributions._special.log1pmx`,
+- Code: `stats.distributions._special.stirling_error`,
+  `stats.distributions._special.stirling_remainder`, `stats.distributions._special.log1pmx`,
   `stats.distributions._special.log_gamma_kernel`,
   `stats.distributions._special.log_beta_kernel`,
   `stats.distributions._special.log_gamma_ratio`,
@@ -8454,7 +8478,9 @@ nats.
 
 - Domain: positive shapes and rate; `psi` is the digamma function.
 - Meaning: from `E[log X] = psi(k) - log lambda` (gamma) and
-  `E[log X] = psi(a) - psi(a+b)` (beta).
+  `E[log X] = psi(a) - psi(a+b)` (beta). A shape `x >= 2` enters through the
+  remainder `e(x)` of [EQ-NUM-STIRLING-001] and `L(x) = log x - psi(x)`, so the
+  terms `x log x` and `x` cancel by hand.
 - Code: `stats.information.gamma_entropy`, `stats.information.beta_entropy`,
   `stats.distributions.Beta.entropy` (both through
   `stats.distributions._special.beta_entropy_nats`).
@@ -9659,7 +9685,8 @@ Mean of `N(m, S)`: `S^-1`.
 - Meaning: gamma and beta entries are minus the expected Hessian of
   `k log lambda - log Gamma(k) + (k - 1) log x - lambda x` and of
   `(a - 1) log x + (b - 1) log(1 - x) - log B(a, b)`; `psi'` is the
-  trigamma function.
+  trigamma function. `psi'(a) - psi'(a + b)` is a sum of positive terms: the
+  differences of `1/(a + j)^2` and of the terms of the asymptotic series.
 - Code: `stats.information.normal_fisher_information`,
   `stats.information.exponential_fisher_information`,
   `stats.information.gamma_fisher_information`,
@@ -9697,7 +9724,9 @@ Categorical: `d(p, q) = 2 arccos(sum_i sqrt(p_i q_i)) =
 - Domain: PMFs on one finite support (boundary allowed); probabilities in
   `[0, 1]`.
 - Meaning: `p -> 2 sqrt(p)` is an isometry onto the positive orthant of the
-  sphere of radius two; distances are great-circle arcs.
+  sphere of radius two; distances are great-circle arcs. For close
+  probabilities the difference of the two angles comes from its sine,
+  `|p0 - p1|/(sqrt(p0 (1 - p1)) + sqrt(p1 (1 - p0)))`, and its cosine.
 - Code: `stats.information.fisher_rao_categorical`,
   `stats.information.fisher_rao_bernoulli`, `stats.information.fisher_rao_binomial`.
 - Source: [REF-MIYAMOTO-ETAL-2024, Sections 3.1 and 3.5].
@@ -9711,7 +9740,10 @@ Poisson: `2 |sqrt(lambda0) - sqrt(lambda1)|`. Exponential (rate):
 - Domain: non-negative Poisson means, positive rates, positive-definite
   `S`.
 - Meaning: one-parameter models give `d = |int sqrt(I(theta)) d theta|`;
-  a constant metric `S^-1` is flat, so the distance is Mahalanobis.
+  a constant metric `S^-1` is flat, so the distance is Mahalanobis. For close
+  parameters the Poisson distance is formed as
+  `2 |lambda0 - lambda1|/(sqrt(lambda0) + sqrt(lambda1))` and the exponential
+  one with `log1p`.
 - Code: `stats.information.fisher_rao_poisson`,
   `stats.information.fisher_rao_exponential`,
   `stats.information.fisher_rao_normal_mean`.
@@ -9735,7 +9767,8 @@ Poisson: `2 |sqrt(lambda0) - sqrt(lambda1)|`. Exponential (rate):
 - Domain: two PMFs on one finite support; `D_B = inf` for disjoint
   supports.
 - Meaning: `H` lies in `[0, 1]`; texts that omit the factor `1/2` report
-  `sqrt 2 H`. `D_B = D_{1/2}/2` in Rényi terms.
+  `sqrt 2 H`. `D_B = D_{1/2}/2` in Rényi terms. The square of a difference of
+  roots is formed as `(p_i - q_i)^2/(p_i + q_i + 2 sqrt(p_i q_i))`.
 - Code: `stats.information.bhattacharyya_coefficient`,
   `stats.information.bhattacharyya_distance`, `stats.information.hellinger_distance`.
 - Source: [REF-KAILATH-1967] and [REF-TSYBAKOV-2009, Chapter 2].
@@ -9769,6 +9802,26 @@ Rényi: `D_alpha = log(1 + alpha (alpha - 1) D_A^(alpha)) / (alpha - 1)`.
 - Source: [REF-CICHOCKI-CRUCES-AMARI-2011, Equation 25] (the general
   positive-measure form reduces to this for normalized laws).
 
+### EQ-DIV-ALPHA-002 — Alpha-divergence as a sum of terms of one sign
+
+`D_A^(alpha)(p || q) = sum_i q_i h(alpha, log(p_i/q_i))` with
+`h(alpha, y) = [exp(alpha y) - alpha exp(y) + alpha - 1]/(alpha (alpha - 1)) =
+sum_(k>=2) (1 + alpha + ... + alpha^(k-2)) y^k/k!`. A mass `p_i = 0` adds
+`q_i/alpha`, and a mass `q_i = 0` adds `p_i/(1 - alpha)`.
+
+- Domain: as for [EQ-DIV-ALPHA-001]; `inf` for `p_i = 0 < q_i` and `alpha <= 0`, and
+  for `q_i = 0 < p_i` and `alpha >= 1`.
+- Meaning: the closed form with terms added that sum to zero for laws of the mass
+  one. `h` is not negative, and its limits at the orders zero and one are finite, so
+  orders next to them and laws that nearly agree keep their digits. The closed form
+  subtracts one from a number close to one.
+- Code: `stats.information.divergences._alpha_term`,
+  `stats.information.divergences._alpha_sum`; used by
+  `stats.information.alpha_divergence` and `stats.information.renyi_divergence`
+  where the logarithm of `sum_i p_i^alpha q_i^(1 - alpha)` is below one half in size.
+- Source: derived here from [EQ-DIV-ALPHA-001]; compared with ball arithmetic in
+  `tests/test_formulas_without_cancellation.py`.
+
 ### EQ-DIV-GAUSS-001 — Gaussian affinity, Rényi, Bhattacharyya, Hellinger
 
 With `S_alpha = alpha S1 + (1 - alpha) S0` and `d = m0 - m1`,
@@ -9788,6 +9841,25 @@ finite iff `S_alpha` is positive definite. Then
   `stats.information.alpha_divergence_gaussian`.
 - Source: [REF-GIL-ALAJAJI-LINDER-2013] and [REF-KAILATH-1967]; checked
   against numerical integration in `tests/test_transport_and_geometry.py`.
+
+### EQ-DIV-GAUSS-003 — Gaussian affinity from relative changes of the variances
+
+With the eigenvalues `e_i > -1` of `S0^-1 (S1 - S0)` and the components `a_i` of the
+whitened difference `S0^(-1/2) (m0 - m1)` along its eigenvectors,
+`-log int N0^alpha N1^(1 - alpha)/(alpha (1 - alpha)) =
+(1/2) sum_i [a_i^2/(1 + alpha e_i) + g(alpha, e_i)]`,
+`g(alpha, e) = [log(1 + alpha e) - alpha log(1 + e)]/(alpha (1 - alpha))`.
+
+- Domain: `1 + alpha e_i > 0`; otherwise the integral diverges.
+- Meaning: [EQ-DIV-GAUSS-001] in coordinates in which both covariances are diagonal.
+  `g` is not negative and has the limits `log(1 + e) - e/(1 + e)` at the order one and
+  `e - log(1 + e)` at zero, the terms of the two divergences of Kullback and Leibler.
+  It is formed with `log(1 + x) - x`, so laws that nearly agree and orders next to zero
+  and one keep their digits. The determinants in [EQ-DIV-GAUSS-001] cancel there.
+- Code: `stats.information.divergences._gaussian_excess`,
+  `stats.information.divergences._volume_term`.
+- Source: derived here from [EQ-DIV-GAUSS-001]; compared with ball arithmetic in
+  `tests/test_formulas_without_cancellation.py`.
 
 ### EQ-DIV-GAUSS-002 — Total variation between Gaussians
 
@@ -11026,6 +11098,15 @@ Every finite double is `x_i = m_i 2^-1074` with an integer `m_i`. The state is `
 - Meaning: addition of integers is associative and commutative, so the state is the same for every order and every division of the data. A run with another number of workers returns the same digits.
 - Code: `stats.descriptive.exact_moments.ExactMoments`.
 - Source: derived here (ADR-0704). Python divides two integers with a single rounding. For the root, `floor(sqrt(N 2^k / D))` with at least 65 binary digits and one more digit that says whether anything is left have the same nearest double as the exact root, because no root lies on a tie that these digits do not show. A sum in one long integer is the idea of a superaccumulator, see [REF-NEAL-2015]; [REF-DEMMEL-NGUYEN-2015] reach independence of the order without exactness (neither consulted beyond the abstract for this record). Checked against rational arithmetic, also at both ends of the range.
+
+### EQ-STAT-BINS-001 — Counts of bins that hold the sorted sample
+
+Let `b(x)` be the integer with the bits of a double `x >= 0`, and `k(x) = floor(b(x) / 2^(52 - d))` for `x >= 0` and `k(x) = -1 - k(-x)` for `x < 0`, with `-0` taken as `0`. All doubles with the same `k` form a bin, an interval without gaps. The state is the number `c_k` of values in each bin, the smallest and the largest value. The state of two sets of data together has the sums of the counts. With `C_k = sum_(j <= k) c_j`, the value `x_(r)` of rank `r` in the sorted sample lies in the bin with `C_(k-1) < r <= C_k`. So it lies between the smallest and the largest double of this bin.
+
+- Domain: finite doubles, `1 <= d <= 20`. For `|x| >= 2^-1022` a bin is narrower than `2^-d` times each of its numbers; below, its width is `2^(-1022 - d)`.
+- Meaning: two floats with an order statistic between them, whatever the data are, and the same state for every order and every division of the data. A sample quantile lies between two neighbours of the sorted sample and so between the outer ends of their bins. An interval between the order statistics of [EQ-PROP-QCI-001] keeps its coverage if each of its ends moves outwards to the end of the bin. The number of values above a threshold lies between the counts without and with the bin of the threshold.
+- Code: `stats.descriptive.binned_counts.BinnedCounts`.
+- Source: derived here (ADR-0722). The exponent stands in front of the mantissa in the bits of a double, so `b` is increasing, and `k` as well; the doubles of a bin differ only in their last `52 - d` digits. Bins with a relative width whose counts can be added are the idea of the sketches of [REF-MASSON-RIM-LEE-2019], with bins that are uniform in the logarithm, and [REF-HARTMANN-SCHLOSSNAGLE-2020], with bins that are uniform between powers of ten (neither consulted beyond the abstract for this record). Checked against sorted samples from the whole range of doubles.
 
 ## Continuous-time Markov chains and Markov reliability models
 
@@ -12925,7 +13006,9 @@ max(eps^(1/3), 1024 tol)`.
 - Domain: finite, nonzero sizes; `f` in the unit of [EQ-OPT-UNIT-001].
 - Meaning: the left side is the relative gradient of Dennis and Schnabel, which has no
   unit. With `|g_i| <= tol` and sizes up to 1024 it is at most `1024 tol`, so the runs
-  of such problems do not change. A run that is refused goes on from its last point in
+  of such problems do not change. With bounds, the way to the bound that the slope
+  points to takes the place of `max(|x_i|, t_i)` if it is shorter, because the slope
+  promises no decrease beyond it. A run that is refused goes on from its last point in
   `z`, where `d f / d z_i = 2^{k_i} g_i`, with the same tolerance. The same is tried
   after a run in which no step lowered `f`, if some `|k_i|` is ten or more. After three
   changes of units a run that is still refused ends without convergence.
@@ -12954,9 +13037,15 @@ max(eps^(1/3), 1024 tol)`.
   between are taken. The parabola through `f(x)`, the slope and the value at `d`, higher
   by `r`, is lowest at `d a / (2 (a + r))`; the interval gets smaller until a value is
   visibly lower, or until `a` is not visible.
-- Slopes from differences: one of zero can come from steps that are too short. The
-  difference over ten units on both sides takes its place, if `f` rises on one side and
-  falls on the other, and has fallen by less than half of this after one unit.
+- Slopes from differences: one of at most `16 eps |f| / h_i` for the step `h_i` can
+  come from rounding errors. It counts as zero, because its sign is a matter of chance.
+  The difference over `d = 10` units on both sides takes its place, if `f` rises on one
+  side and falls on the other, and has fallen by less than half of this after `d / 10`.
+  Otherwise `d` gets ten times shorter, until no change of `f` is above `v`.
+- Steps of the differences: `h_i` is `eps^(1/3) max(|x_i|, t_i)`. If `|x_i| < 100 h_i`
+  at the end, the steps can be longer than the unknown is large. Its size is then
+  measured ([EQ-OPT-UNIT-004]), and the run goes on if it is `2^10` times smaller than
+  `t_i`.
 - Common unit: a trust region and a proximal step belong to a norm of `x`. There all
   `k_i` are equal, unless the sizes of up to 64 unknowns of a trust region were measured
   ([EQ-OPT-UNIT-004]). For `h(z) = g(u z)` the proximal map is
@@ -13130,13 +13219,19 @@ With `w = -log(1 - t)`, `N = L + (s - 1)/2` and
 `(sinh(v/2)/(v/2))^(s-1) = sum_n e_n v^(2n)`, `n e_n = (s-1) sum_(k=1..n) k l_k e_(n-k)`,
 `l_k = B_(2k) / (2k (2k)!)`:
 `I_t(s, L) = Gamma(L+s)/(Gamma(L) N^s) sum_n e_n [Gamma(s+2n)/Gamma(s)] N^(-2n) P(s+2n, N w)`,
-and the same sum with `Q(s+2n, N w)` gives `I_(1-t)(L, s)` (asymptotic).
+and the same sum with `Q(s+2n, N w)` gives `I_(1-t)(L, s)` (asymptotic). The
+factor in front is [EQ-NUM-BETA-005].
 
 - Domain: `L >= 1e4`, `w <= 1`, `|s-1| s (s+1) <= 24 N^2`; the series in
   `v` converges for `|v| < 2 pi`.
 - Meaning: `I_x(a, b)` for a large first shape near `x = 1` (Student t with
-  huge degrees of freedom, F with a huge denominator) to about `1e-13`
-  relative, where the continued fraction stops early.
+  huge degrees of freedom, F with a huge denominator), where the continued
+  fraction needs many steps. Far out the terms of the second sum behave like
+  `(s w^2/24)^n / n!`, so they may grow before they fall. They diverge only
+  behind `n = pi N`. Until ADR-0724 the sum ended at the first term that was
+  larger than the one before, and tails beyond some fifteen standard deviations
+  were wrong by a factor (`I_x(12516, 1489)` at `x = 0.8045`: 6.8e-181 instead
+  of 3.3e-180).
 - Code: `stats.distributions._special.regularized_beta_pair`.
 - Source: [REF-DIDONATO-MORRIS-1992], [REF-NIST-DLMF-BETA, Section 8.17],
   [REF-NIST-DLMF, Sections 4.19 and 24.2].
@@ -13151,7 +13246,9 @@ used for `E[(X - mu)^k]` and `H = -E[log f(X)]` by tanh-sinh quadrature;
   `nan` from the quadrature, so families with heavy tails supply closed
   forms (`inf` for a divergent moment, `nan` for an undefined one).
 - Meaning: default `skewness`, excess `kurtosis`, `entropy`, and wrapper
-  means and variances.
+  means and variances. All laws of the package with one parametric family have
+  closed forms ([EQ-DIST-SHAPE-001], [EQ-DIST-SHAPE-003], [EQ-DIST-BASE-008],
+  [EQ-DIST-TN-007]); mixtures and truncated laws of any kind use this one.
 - Code: `stats.distributions.ContinuousDistribution`, `stats.distributions.Truncated`.
 - Source: [REF-TAKAHASI-MORI-1974], [REF-CASELLA-BERGER-2002, Chapter 2].
 
@@ -13162,7 +13259,7 @@ for `log S(x)`.
 
 - Domain: any univariate law with `cdf` and `sf`; accuracy limited by the
   smaller tail's own accuracy (underflow below `1e-308` unless overridden);
-  below `1e-314` the family's log-space hook of [EQ-DIST-BASE-006] runs
+  below `2^-1022` the family's log-space hook of [EQ-DIST-BASE-006] runs
   instead.
 - Meaning: default `log_cdf` and `log_sf`.
 - Code: `stats.distributions.ContinuousDistribution`,
@@ -13187,7 +13284,8 @@ degenerate law returns its atom rather than the end of its nominal support.
 `[quantile(1e-17), isf(1e-17)]`.
 
 - Domain: integer laws with finite moments; neglected mass below `2e-17`.
-- Meaning: default `entropy`, `skewness`, and excess `kurtosis` of count laws.
+- Meaning: default `entropy`, `skewness`, and excess `kurtosis` of count laws;
+  see [EQ-DIST-SHAPE-002] and [EQ-DIST-BASE-009] for the laws of the package.
 - Code: `stats.distributions.DiscreteDistribution`.
 - Source: [REF-COVER-THOMAS-2006, Chapter 2], [REF-JKB-2005, Chapter 1].
 
@@ -13195,6 +13293,8 @@ degenerate law returns its atom rather than the end of its nominal support.
 
 Skewness `0` (`nu > 3`), excess kurtosis `6/(nu - 4)` (`nu > 4`; `inf` for
 `2 < nu <= 4`), `H = (nu+1)/2 [psi((nu+1)/2) - psi(nu/2)] + log(sqrt(nu) B(nu/2, 1/2)) + log sigma`.
+For `nu >= 4`, with `h = nu/2`, the Stirling remainder `e` and `L = log - psi`:
+`H = log(2 pi e)/2 + log(1 + 1/nu)/2 + e(h) - e(h+1/2) + (h+1/2) [L(h) - L(h+1/2)] + log sigma`.
 
 - Domain: `nu > 0`; undefined moments are `nan` (`nu <= 1` for the mean and
   variance, `nu <= 3` for the skewness, `nu <= 2` for the kurtosis).
@@ -13314,6 +13414,23 @@ the side of the mode `floor((n+1)(K+1)/(N+2))`.
 - Meaning: successes in draws without replacement.
 - Code: `stats.distributions.Hypergeometric`.
 - Source: [REF-JKB-2005, Chapter 6].
+
+### EQ-DIST-TN-007 — Truncated normal moments about the mean
+
+On the standardized interval `[alpha, beta]` let `p` be the point next to zero
+and `z = p + t`. The density is `exp(-p t - t^2/2)/I`; `m = E t`, and the central
+moments are `E (t - m)^k`. Entropy: `log sigma + log I + p m + E t^2/2`.
+
+- Domain: every truncation interval; Gauss-Legendre rule with 64 nodes over the
+  part where `p t + t^2/2 <= 50`.
+- Meaning: mean and variance for an interval on one side of `mu`, where the
+  closed form [EQ-DIST-TN-003] loses about `alpha^4` units, and the higher
+  moments and the entropy for all intervals. No term cancels except in the third
+  moment.
+- Code: `stats.distributions._moments.truncated_normal_moments`,
+  `stats.distributions.TruncatedNormal`.
+- Source: derived here from the density [REF-JKB-1994, Chapter 13]; compared with
+  ball arithmetic.
 
 ### EQ-DIST-HYPERGEOM-002 — Hypergeometric moments
 
@@ -15859,7 +15976,7 @@ With unit roundoff `u = 2^-53` and `gamma_k = k u / (1 - k u)`:
 
 Let `rd` be rounding to the nearest double, `u = 2^-53` and `S = sum_i rd(x_i y_i)`, a sum of doubles. The library returns `rd(S)`. A compiled kernel adds the products in several sums at the same time. Every addition `p + q` is split into `rd(p + q)` and its exact error `e`, so that `S = s + sum_j e_j` with the last rounded sum `s` and all `m` errors. Let `c` be the computed sum of the `e_j`, `a` the computed sum of the `|e_j|`, `r + d = s + c` exactly with `r = rd(s + c)`, and `b = 4 (m + 8) u a`. If `rd(r + rd(d + b)) = r` and `rd(r + rd(d - b)) = r`, then `rd(S) = r`. Otherwise `S` is formed without any error and rounded. If `rd(S)` is only compared with a double `L`, fewer digits do: `2 rd(|r| + b) <= L` implies `|rd(S)| <= L`.
 
-- Domain: IEEE binary64, rounding to nearest, no fused operations, `|x_i|, |y_i| < 2^500`, fewer than `2^20` terms. The first three are tested when the kernels are loaded; the kernels look at the last two in every call.
+- Domain: IEEE binary64, rounding to nearest, no fused operations, `|x_i y_i| < 2^1000` and at most `2^20` terms, or `|x_i y_i| < 2^900` and at most `2^40` terms. The first three are tested when the kernels are loaded; the kernels look at the sizes and the number of terms in every call.
 - Meaning: `rd(S)` does not depend on the order of the terms or on how they are grouped, so a kernel with eight lanes returns the bits of `math.fsum`. The test fails for sums that almost lie halfway between two doubles and for sums whose terms cancel.
 - Code: `core.kernels.kernel_report`, `core.kernels.use_kernels`; the C code is in `native/exact.h` and `native/exact.c`.
 - Source: derived here (ADR-0701). With `g = m u / (1 - m u)` and `E = sum |e_j|`: `|c - sum e_j| <= g E`, `|c| <= (1 + g) E` and `a >= (1 - g) E`. The sum `s` is a double, so `|d| <= |c|`. The rest `S - r - d` is therefore at most `g E`, and `b - u |d ± b|` is larger because `b >= 4 (m + 8) u (1 - g)(1 - 2 u) E`. So `S - r` lies between `rd(d - b)` and `rd(d + b)`, and rounding is monotone. If `b` underflows, every `e_j` is so small that all their sums are exact. For the comparison, `|S| <= |r| / (1 - u) + b`, and with the rounding of `|r| + b` this is at most `rd(|r| + b) / (1 - u)^2 < 2 rd(|r| + b)`. All cases are proved in Lean from four properties of rounding (`formal/StatsLabFormal/RoundedSums.lean`), and every sum of three numbers was tried in formats with 4 to 6 digits (`native/tests/verify.c`). The splitting is Algorithm 3.1 of [REF-OGITA-RUMP-OISHI-2005], the test has the form studied in [REF-DINECHIN-ETAL-2013], and the exact sum is the one of [REF-SHEWCHUK-1997] (none of them consulted for this record).
@@ -16216,6 +16333,137 @@ the posterior under the uniform `Beta(1, 1)` prior.
 - Code: `visualization.interactive.bayesian_updating_explainer`.
 - Source: [REF-GELMAN-ETAL-2013, Chapter 2].
 
+### EQ-DIST-SHAPE-001 — Skewness and excess kurtosis of continuous laws
+
+| Law | Skewness | Excess kurtosis |
+|---|---|---|
+| normal | `0` | `0` |
+| uniform | `0` | `-6/5` |
+| exponential | `2` | `6` |
+| gamma, shape `k` | `2/sqrt(k)` | `6/k` |
+| chi-square, `nu` | `sqrt(8/nu)` | `12/nu` |
+| logistic | `0` | `6/5` |
+| Gumbel, maxima | `12 sqrt(6) zeta(3)/pi^3` | `12/5` |
+| lognormal, `w = exp(sigma^2)` | `(w + 2) sqrt(w - 1)` | `w^4 + 2 w^3 + 3 w^2 - 6` |
+
+Beta, `s = a + b`: `2 (b - a) sqrt(s + 1)/((s + 2) sqrt(a b))` and
+`6 [(a - b)^2 (s + 1) - a b (s + 2)]/(a b (s + 2) (s + 3))`.
+F, `m = nu1`, `n = nu2`: `(2 m + n - 2) sqrt(8 (n - 4))/((n - 6) sqrt(m (m + n - 2)))`
+for `n > 6` and
+`12 [m (5 n - 22) (m + n - 2) + (n - 4) (n - 2)^2]/(m (n - 6) (n - 8) (m + n - 2))`
+for `n > 8`.
+Generalized Pareto: `2 (1 + xi) sqrt(1 - 2 xi)/(1 - 3 xi)` for `xi < 1/3` and
+`6 (1 + xi - 6 xi^2 - 2 xi^3)/((1 - 3 xi) (1 - 4 xi))` for `xi < 1/4`.
+
+- Domain: a third or fourth moment that diverges gives `inf`, an infinite
+  variance `nan`. A finite value beyond the range of floats is an
+  `OverflowError`.
+- Meaning: shape numbers without a quadrature and without the location and the
+  scale. Fractions whose numerators can cancel are formed in rational arithmetic.
+- Code: the properties `skewness` and `kurtosis` of `stats.distributions.Normal`,
+  `Uniform`, `Exponential`, `Gamma`, `ChiSquare`, `Beta`, `PERT`, `FisherF`,
+  `LogNormal`, `Logistic`, `Gumbel` and `GeneralizedPareto`.
+- Source: classical, not read in a source for this record
+  ([REF-JKB-1994], [REF-JKB-1995] and [REF-HOSKING-WALLIS-1987] as the places
+  where the laws are treated); the tests form them from rational raw moments in
+  `tests/test_moments_and_entropies.py`.
+
+### EQ-DIST-SHAPE-002 — Skewness and excess kurtosis of laws of counts
+
+With `q = 1 - p`:
+
+| Law | Skewness | Excess kurtosis |
+|---|---|---|
+| Bernoulli, binomial (`n` trials) | `(1 - 2 p)/sqrt(n p q)` | `(1 - 6 p q)/(n p q)` |
+| Poisson | `1/sqrt(lam)` | `1/lam` |
+| geometric, negative binomial (`r` successes) | `(2 - p)/sqrt(r q)` | `6/r + p^2/(r q)` |
+
+Hypergeometric, `P = n K (N - K) (N - n)`:
+`(N - 2 K) (N - 2 n) sqrt(N - 1)/((N - 2) sqrt(P))` and
+`{(N - 1) N^2 [N (N + 1) - 6 K (N - K) - 6 n (N - n)] + 6 P (5 N - 6)}/(P (N - 2) (N - 3))`.
+
+- Domain: `nan` for a certain result; populations of two and three by hand.
+- Meaning: the same numbers as sums over all counts, whose number of terms
+  grows with the standard deviation.
+- Code: the properties `skewness` and `kurtosis` of `stats.distributions.Bernoulli`,
+  `Binomial`, `Poisson`, `Geometric`, `NegativeBinomial` and `Hypergeometric`.
+- Source: classical, not read in a source for this record ([REF-JKB-2005] as the
+  place where the laws are treated); the tests form them from rational factorial
+  moments in `tests/test_moments_and_entropies.py`.
+
+### EQ-DIST-SHAPE-003 — Entropies in closed form
+
+`H(F(nu1, nu2)) = H(Beta(a, b)) + log(b/a) + 2 [psi(a + b) - psi(b)]` with
+`a = nu1/2`, `b = nu2/2`, for `a, b >= 2` formed as `log(2 pi (1/a + 1/b))/2 + e(a) + e(b) - e(a + b)
++ (a - 1) L(a) + (b + 1) L(b) - (a + b) L(a + b)` with `e` and `L` of [EQ-INFO-DH-003]; `H(Weibull) = gamma_E (1 - 1/k) + log(lambda/k) + 1`;
+`H(logistic) = log(s) + 2`; `H(Bernoulli) = -p log p - q log q`;
+`H(geometric) = H(Bernoulli)/p`. For a negative binomial law
+`H = -r log p - (r q/p) log q + log (r-1)! - sum_(j=1..r-1) E log(K + j)` with
+`E log(K + j) = int_0^inf [exp(-t) - exp(-j t) (p/(1 - q exp(-t)))^r] dt/t`.
+
+- Domain: every valid parameter; the integral is used for `r <= 50` and a
+  standard deviation of 200 or more.
+- Meaning: the first relation follows from the density of the F law, whose
+  logarithm needs `E log X = log(b/a) + psi(a) - psi(b)` and
+  `E log(1 + a X/b) = psi(a + b) - psi(b)`. The integral uses
+  `log x = int_0^inf (exp(-t) - exp(-x t)) dt/t`; with `y = log t` the
+  trapezoidal rule with the step 0.2 is exact to rounding.
+- Code: the property `entropy` of `stats.distributions.FisherF`, `Weibull`,
+  `Logistic`, `Bernoulli`, `Geometric` and `NegativeBinomial`;
+  `stats.information.differential_entropy`.
+- Source: derived here from the definition [REF-COVER-THOMAS-2006, Chapter 8];
+  compared with ball arithmetic and with sums over all counts.
+
+### EQ-DIST-BASE-008 — Moments of a power of an exponential variable
+
+For a standard exponential `Y`, `E Y^(j h) = exp K(j h)` with
+`K(t) = log Gamma(1 + t)`. With the differences
+`A = K(2h) - 2 K(h)`, `D3 = K(3h) - 3 K(2h) + 3 K(h)`,
+`D4 = K(4h) - 4 K(3h) + 6 K(2h) - 4 K(h)`, `B = 3 A + D3` and
+`C = 6 A + 4 D3 + D4`, the variance, the third and the fourth central moment of
+`Y^h/Gamma(1 + h)` are `exp(A) - 1`, `exp(B) - 3 exp(A) + 2` and
+`exp(C) - 4 exp(B) + 6 exp(A) - 3`.
+
+- Domain: `h > -1/j` for the moment of order `j`.
+- Meaning: a Weibull variable is `scale Y^(1/shape)` and an extreme-value
+  variable `mu - sigma (Y^h - 1)/h` with `h = -xi`. For a small `h` the central
+  moments are of the order `h^2`, `h^3` and `h^4`, and the numbers of which they
+  are differences agree in as many digits. For `|h| <= 1/8` the three
+  differences come from the series of [EQ-NUM-GAMMA-005], in which the terms of
+  lower order are left out, with the logarithms collected: `A = 4 h^2 S(2h) -
+  2 h^2 S(h) - log(1 - h^2/(1+h)^2)`, and `D3` and `D4` alike. Beyond that they are
+  formed in double-double arithmetic. The squares of `A` in the fourth moment
+  cancel by hand. For a whole `h` the moments `E Y^(j h) = (j h)!` are whole
+  numbers, and the quotients are rounded once.
+- Code: `stats.distributions._moments.power_variance`,
+  `stats.distributions._moments.power_skewness`,
+  `stats.distributions._moments.power_kurtosis`; used by
+  `stats.distributions.Weibull`, `stats.distributions.GeneralizedExtremeValue`
+  and the method of moments.
+- Source: derived here; the series is that of [REF-NIST-DLMF-GAMMA, Section
+  5.7(i)]; compared with ball arithmetic.
+
+### EQ-DIST-BASE-009 — Entropy of a wide law of counts from some of its masses
+
+`-sum_k p_k log p_k ~= -h sum_j p_(jh) log p_(jh)` with a step `h` of a quarter
+of the standard deviation `sigma`.
+
+- Domain: binomial, Poisson and hypergeometric laws, which are sums of
+  independent indicators or limits of such sums, and negative binomial laws with
+  more than 50 successes and a step that depends on `r`.
+- Meaning: the sum of every `h`-th mass, times `h`, differs from one by the
+  characteristic function at the multiples of `2 pi/h`. For a sum of independent
+  indicators this is at most `exp(-2 sigma^2 sin^2(pi/h))` for the first of
+  them, below `exp(-300)`; for a negative binomial law
+  `(1 + 4 sigma^2 sin^2(pi/h)/r)^(-r/2)`. For the terms `p log p` no bound is
+  proved here. They are the same function times a polynomial to leading order,
+  and the measured differences from the full sums are rounding errors.
+- Code: `stats.distributions.DiscreteDistribution.entropy`,
+  `stats.distributions._moments.indicator_counts`.
+- Source: Poisson's summation formula, derived here; that a hypergeometric law is
+  a sum of independent indicators is a known result (its generating polynomial
+  has real zeros only), not read in a source for this record.
+
 ### EQ-DIST-BASE-005 — Density from its logarithm with saturation
 
 `f(x) = exp(log f(x))`, returned as `inf` when `log f(x) > log(DBL_MAX)
@@ -16233,8 +16481,8 @@ subnormal).
 
 ### EQ-DIST-BASE-006 — Log tails below the switch probability
 
-For a finite argument `x` with `F(x) < 1e-314` (or `S(x) < 1e-314`), a
-subnormal number, the logarithm is `_log_cdf_deep(x)` (`_log_sf_deep(x)`) of the family, not
+For a finite argument `x` with `F(x) < 2^-1022` (or `S(x) < 2^-1022`), the
+smallest normal double, the logarithm is `_log_cdf_deep(x)` (`_log_sf_deep(x)`) of the family, not
 `log(F(x))`. With `H` the cumulative hazard, `log S = -H(x)` and
 `log F = log(-expm1(-H))`, which is `log H` when `H < exp(-700)`; `log H` is
 formed directly (exponential `log(rate x)`, Weibull `k (log x - log scale)`,
@@ -16249,10 +16497,9 @@ through the normal law.
 
 - Domain: the argument is finite and not an automatic-differentiation
   variable; otherwise the generic code runs unchanged, and so it does for
-  every probability at or above the switch, 1e-314 (outputs there are
-  bit-identical to the previous `log(cdf)` and `log(sf)`; the switch is not at
-  1e-280 or at the smallest normal double because the log-space route was
-  measured worse than the old value above 1e-314, see ADR-0352).
+  every probability at or above the switch, which is a normal double. The
+  switch was 1e-314 until ADR-0724, because the log-space route was measured
+  worse than `log` of a subnormal probability at some points above it.
 - Meaning: below the switch `cdf` or `sf` has lost digits (it is subnormal or
   zero) while
   its logarithm is an ordinary double; each family returns that logarithm
@@ -16645,6 +16892,43 @@ the exponential by [EQ-NUM-DD-001].
 - Source: [REF-DIDONATO-MORRIS-1986], [REF-NIST-DLMF-GAMMA, Section 5.11],
   and [REF-DEKKER-1971].
 
+### EQ-NUM-BETA-004 — Even part of the continued fraction of the incomplete beta ratio
+
+`I_x(a, b) = x^a (1-x)^b / (a B(a, b)) * 1/f`,
+`f = b_0 + a_1/(b_1 + a_2/(b_2 + ...))` with `b_0 = r/(a + 1)`,
+`r = a + 1 - (a + b) x = 1 + a (1-x) - b x`,
+`a_1 = (a + b) (b - 1) x^2 / (a + 1)^2`,
+`a_m = (a+m-1) (a+b+m-1) m (b-m) x^2 / (a+2m-1)^2` for `m >= 2`, and
+`b_m = m + m (b-m) x/(a+2m-1) + (a+m) (r + m (2-x))/(a+2m+1)`.
+
+- Domain: `a, b > 0`, `0 <= x < 1`; used for `x < (a+1)/(a+b+2)`.
+- Meaning: the even part of the fraction `1/(1 + d_1/(1 + d_2/(1 + ...)))` of
+  DLMF 8.17.22: `f = 1 + d_1 - d_1 d_2/(1 + d_2 + d_3 - d_3 d_4/(...))`, with
+  the row `m` multiplied by `a + 2m`. Its convergents are every second one of
+  the original. For a large `a` and `x` near `a/(a+b)` the numbers `1 + d_m`
+  of the original are differences that leave `1/a` of their terms, so the
+  value lost a factor `a` of its digits. Here `r` is formed in double-double
+  arithmetic, and `b_m` is a sum of positive terms for `m < b`.
+- Code: `stats.distributions._special.regularized_beta_pair`.
+- Source: derived here from [REF-NIST-DLMF-BETA, Equations 8.17.22-8.17.23]
+  by the contraction of a continued fraction; the fraction is the one of
+  BFRAC in [REF-DIDONATO-MORRIS-1992] (not consulted for this record). The
+  tests compare the convergents of both fractions in rational arithmetic.
+
+### EQ-NUM-BETA-005 — Ratio of gamma functions around a large centre
+
+`log[Gamma(N+h+1/2) / (Gamma(N-h+1/2) N^(2h))] = -2 h sum_(k>=1) t^(2k)/(2k (2k+1))
++ h/(12 (N^2-h^2)) - 7 h (3N^2+h^2)/(1440 (N^2-h^2)^3) + ...`, `t = h/N`.
+
+- Domain: `N >= 1e4`, `h^3 <= 3 N^2`; the terms left out are below `1e-24`.
+- Meaning: the factor `Gamma(L+s)/(Gamma(L) N^s)` of [EQ-NUM-BETA-002] with
+  `h = s/2`. All terms are of the size of the result, where Stirling's formula
+  for each function has terms of size `h`.
+- Code: `stats.distributions._special.regularized_beta_pair`.
+- Source: derived here from the expansion of `log Gamma(z + 1/2)` in odd powers
+  of `1/z` ([REF-NIST-DLMF-GAMMA, Section 5.11(i), Equation 5.11.8]); checked
+  against ball arithmetic.
+
 ### EQ-NUM-BETA-003 — Double-double prefactor of the incomplete beta ratio
 
 `x^a (1-x)^b / B(a, b) = exp(a log1pmx(t) + b log1pmx(s) + [log(a)/2 -
@@ -16686,6 +16970,20 @@ Taylor coefficients in `eta` derived in exact rational arithmetic;
   `stats.distributions._special.regularized_gamma_q`.
 - Source: [REF-TEMME-1979], [REF-NIST-DLMF-GAMMA, Sections 5.11 and 8.12],
   and [REF-DIDONATO-MORRIS-1986].
+
+### EQ-NUM-GAMMA-005 — Logarithm of the gamma function near two
+
+`log Gamma(2 + z) = (1 - gamma_E) z + sum_(k>=2) (-1)^k (zeta(k) - 1) z^k / k`
+for `|z| < 2`, and `log Gamma(1 + z) = log Gamma(2 + z) - log(1 + z)`.
+
+- Domain: used for `|z| <= 1/2` with the terms up to `k = 27`; the rest is
+  below `3e-18 |z|`.
+- Meaning: `log Gamma(1 + a)` for `0 < a <= 1` with a small relative error,
+  without rounding `1 + a`. It is needed for `Q(a, x)` with `a < 1` and for
+  `I_x(a, b)` with `b <= 1`, which are not formed as differences from one.
+- Code: `stats.distributions._special.regularized_gamma_q`,
+  `stats.distributions._special.regularized_beta_pair`.
+- Source: [REF-NIST-DLMF-GAMMA, Section 5.7(i), Equation 5.7.3].
 
 ### EQ-DIST-DIR-007 — Stirling form of the Dirichlet normalizer and entropy
 
@@ -18028,7 +18326,9 @@ mean)/sd)`.
 - Meaning: the law of the range of `k` independent normal means divided by
   an independent root mean square on `nu` degrees of freedom; inner rule
   16-point Gauss-Legendre on nine panels of `[-9, 9]`, outer rule adaptive
-  Gauss-Kronrod; absolute error about `1e-12`.
+  Gauss-Kronrod in the variable `s - 1`, with
+  `log f_nu(s) = log f_nu(1) + nu (log s - (s^2 - 1)/2) - log s` formed without the
+  large terms; absolute error about `1e-12` for any `nu`.
 - Code: `stats.inference.studentized_range_cdf`, `stats.inference.studentized_range_sf`,
   `stats.inference.studentized_range_quantile`,
   `stats.inference.testing.studentized_range._range_cdf`.
@@ -24622,18 +24922,19 @@ eigenvalues of `Sigma = V diag(s1^2, s2^2) V'`; evaluated with `u = R sin(theta)
 
 ### EQ-MVN-RICE-001 — Isotropic ball probability as a noncentral chi-square law
 
-`P(||X|| <= R) = sum_(j>=0) e^(-lambda/2) (lambda/2)^j / j! * P(chi2_(n+2j) <= R^2/s^2)`,
-`lambda = ||mu||^2 / s^2`, for `X ~ N(mu, s^2 I_n)`; for `n = 2` equal to
-`1 - Q_1(||mu||/s, R/s)`.
+`P(||X|| <= R) = P(chi2_n(lambda) <= R^2/s^2)`, `lambda = ||mu||^2 / s^2`, for
+`X ~ N(mu, s^2 I_n)`; for `n = 2` equal to `1 - Q_1(||mu||/s, R/s)`. Also
+`P(chi2_n(lambda) <= x) = sum_(j>=0) e^(-lambda/2) (lambda/2)^j / j! * P(chi2_(n+2j) <= x)`.
 
 - Domain: `s > 0`, `R > 0`, integer `n >= 1`.
-- Meaning: `||X||^2/s^2` is noncentral chi-square; the Poisson mixture
-  representation gives a truncation bound (neglected Poisson tail mass
-  times the largest neglected chi-square value); the reported estimate adds an
-  empirical rounding allowance and is not labelled rigorous.
+- Meaning: `||X||^2/s^2` is noncentral chi-square. It is evaluated by the contour
+  integral [EQ-MVN-QUAD-002]; the Poisson mixture is the reference of the tests, in
+  ball arithmetic. Until ADR-0726 the mixture itself was summed, with a wrong sign in
+  its weight at the mode: results were up to 3.3 % too large for `lambda > 60` unless
+  `lambda` was an even number.
 - Code: `stats.multivariate.isotropic_gaussian_ball_probability`,
   `stats.multivariate.noncentral_chi_square_cdf`,
-  `stats.multivariate.ball_probability._poisson_chi_square`.
+  `stats.multivariate.ball_probability._within`.
 - Source: [REF-JKB-1995]; derived here (the Rice-law
   form could not be attributed to [REF-CHAN-2008], which was not opened).
 
@@ -24652,8 +24953,81 @@ eigenvalues of `Sigma = V diag(s1^2, s2^2) V'`; evaluated with `u = R sin(theta)
 - Meaning: the squared norm of `N(mu, Sigma)` is a non-negative mixture of
   scaled central chi-square laws, which gives `P(||X|| <= R)` in any
   dimension with a rigorous error bound (up to rounding of the weight sum).
+  Where the series would need more terms than allowed, [EQ-MVN-QUAD-002] takes over.
 - Code: `stats.multivariate.gaussian_ball_probability`.
 - Source: [REF-RUBEN-1962], [REF-SHEIL-OMUIRCHEARTAIGH-1977], [REF-IMHOF-1961].
+
+### EQ-MVN-QUAD-001 — Quadratic function of normal variables
+
+`Q = X' A X + b' X + c = E Q + sum_j [w_j (V_j - n_j) + g_j Z_j]` for `X ~ N(m, S)`, with
+independent parts and `V_j = chi2_(n_j - 1) + Z_j^2`;
+`K(t) - t E Q = sum_j [-(n_j/2) (log(1 - 2 w_j t) + 2 w_j t) + g_j^2 t^2 / (2 (1 - 2 w_j t))]`
+is its cumulant generating function, and `kappa_r = 2^(r-1) (r-1)! sum n_j w_j^r +
+r! 2^(r-3) sum g_j^2 w_j^(r-2)` for `r >= 2`.
+
+- Domain: `S = F F'` without negative eigenvalues, `A` symmetric; the `w_j` are the
+  eigenvalues of `F' A F` and `g = V' F' (2 A m + b)` with its eigenvectors `V`. `t`
+  between the reciprocals of `2 w_j` next to zero.
+- Meaning: `g_j = 2 w_j lambda_j^(1/2)` is a chi-square law with the noncentrality
+  `lambda_j`, shifted by a constant, and `w_j = 0` a normal law. Both are limits of the
+  same expression, so weights close to zero need no special case. With `r_j = 1/(1 - 2 w_j t)`
+  and `u_j = r_j - 1` the derivative is `K'(t) = E Q + sum_j [n_j w_j u_j + g_j^2 t r_j (1 + r_j)/2]`.
+  The vertex `v = E Q - sum_(w_j != 0) [n_j w_j + g_j^2/(4 w_j)]` is the value without the normal parts
+  where the gradient vanishes, and the end of the support if all weights have one sign.
+- Code: `stats.multivariate.NormalQuadraticForm`,
+  `stats.distributions._quadratic.slopes`.
+- Source: [REF-IMHOF-1961, Section 1, Eq. (1-1)] for the reduction to a sum; the
+  parametrization is derived in `docs/research/computing-core/quadratic-forms.md`.
+
+### EQ-MVN-QUAD-002 — Tail of a quadratic form as an integral through the saddle point
+
+`P(Q > x) = (1/(2 pi i)) int exp(K(t) - t x) dt/t` along a path from `-i inf` to `i inf` that meets
+the real line between zero and the end of the domain of `K`. At the saddle point `s`, `K'(s) = x`,
+`K(s) - s x = sum_j [(n_j/2) (log(1 + u_j) - u_j) - (g_j s r_j)^2/2]`, and for `t = s + d`,
+`K(t) - t x = K(s) - s x + sum_j [-(n_j/2) (log(1 - z_j) + z_j) + g_j^2 r_j^3 d^2/(2 (1 - z_j))]`
+with `z_j = 2 w_j r_j d`.
+
+- Domain: `x >= E Q`; the lower tail is the upper tail of `-Q`. For `x` close to the vertex the saddle
+  point solves `K'(t) - v = sum_(w_j != 0) [n_j w_j r_j + g_j^2 r_j^2/(4 w_j)] + sum_(w_j = 0) g_j^2 t = x - v`
+  in logarithms, and far from it the terms of first order in `d` are added up to `-d (x - v)`.
+- Meaning: every sum has terms of one sign on the real line, and what is of the size of the
+  degrees of freedom has been cancelled. So the relative error is some units in the last place
+  for each unit of `1 + |log P|`, for any number of degrees of freedom. The factor in front of the
+  integral is kept as a logarithm, which gives `log P` where `P` is below the range of floats.
+  Without `1/t` the integral is the density.
+- Code: `stats.distributions._quadratic.upper_tail`, `stats.multivariate.NormalQuadraticForm`.
+- Source: [REF-RICE-1980] integrates through the saddle point (not opened, bibliographic data
+  confirmed); derived in `docs/research/computing-core/quadratic-forms.md`.
+
+### EQ-MVN-QUAD-003 — Path and rule of the integral for a quadratic form
+
+`t(v) = s + a ((D^2 + y^2)^(1/2) - D) + i y`, `y = h_0 sinh v`, with the distance `D` from `s` to the
+nearest singularity on the side to which the path leans. The midpoint rule
+`M_h = h sum_k f((k + 1/2) h)` misses `int f` by `-rho/(1 + exp(2 pi eta/h))` for a simple pole at
+`v = i eta` with the residue that makes the whole law `rho = 1`, and otherwise by `O(exp(-2 pi b/h))` for
+an integrand that is analytic for `|Im v| < b`.
+
+- Domain: `h_0 = min(3 K''(s)^(-1/2), distances to the singularities)`; `a = 0.6` or `0.4` in size.
+- Meaning: the path bends where the singularities lie, so the integrand falls without oscillation
+  also for one degree of freedom. The pole at `t = 0` may lie as close to the path as it likes. The
+  step is divided by three until two sums agree to `1e-6`; the finer one is then right to rounding.
+- Code: `stats.distributions._quadratic._Path`, `stats.distributions._quadratic.upper_tail`.
+- Source: [REF-TREFETHEN-WEIDEMAN-2014, Section 5, Theorem 5.1, Eq. (5.6)] for the error of the rule,
+  [REF-WEIDEMAN-TREFETHEN-2007] for hyperbolic paths; the term for the pole is derived in
+  `docs/research/computing-core/quadratic-forms.md`.
+
+### EQ-MVN-QUAD-004 — Quantiles of a quadratic form
+
+`x` solves `log P(Q > x) = log q` on the side of the mean where the smaller probability lies. The
+iteration of Newton uses the density of the same integral; the unknown is `x - E Q`, or
+`log(end - x)` next to a finite end of the support.
+
+- Domain: `0 < q < 1`.
+- Meaning: `log P` is nearly a straight line far out, and close to an end `P` is nearly a power of the
+  distance. The iteration converges from both sides where `log P` is concave and where it is convex; a
+  bracket holds it for forms that are neither.
+- Code: `stats.multivariate.NormalQuadraticForm.quantile`, `.isf`.
+- Source: elementary.
 
 ### EQ-MVN-SMALLDISC-001 — Small-disc approximation and its first correction
 
@@ -36216,13 +36590,13 @@ State `s = (m, kappa, a, b)` after `n` readings; stop loss `l(s) = min(c_A (1 - 
 `X ~ N(m, S)` in `R^k`, `E = {x : (x - c)' M (x - c) <= h}`, `M = L L'` (Cholesky), `u = L'(X - c) ~ N(L'(m - c), L' S L)`; `P(X in E) = P(|u|^2 <= h)`, the probability content of the ball of radius `sqrt(h)` about the origin for a general normal law, equal to the distribution function of the positive definite quadratic form `sum_i lambda_i (z_i + b_i)^2` with `lambda_i` the eigenvalues of `L' S L`; it is evaluated by the non-negative chi-square mixture of [EQ-MVN-BALL-001], `P = sum_j a_j P(chi2_(k+2j) <= h / beta)` with `beta = lambda_min`, truncated after the term at which the unused weight times one chi-square value falls below the tolerance.
 
 - Domain: `S` and `M` symmetric positive definite, `h > 0`, any `k >= 1` (the task needs `k = 3` to `6`); the number of terms grows with the condition number of `L' S L` and with the squared Mahalanobis offset of the ellipsoid centre from `m`.
-- Meaning: the conformance probability of a true value in `k` components for an ellipsoidal tolerance region and the acceptance probability of a reading for an ellipsoidal acceptance region. At `k = 2` it equals the ellipse integral of [EQ-MEAS-CONF-050]; for a sphere and a centred isotropic law it is a chi-square distribution function. The truncation bound is returned with the value; when `max_terms` runs out the result has `converged = False` and the bound is not small (an interval 1,200 standard deviations from the reading returns bound 1 after 300 terms).
+- Meaning: the conformance probability of a true value in `k` components for an ellipsoidal tolerance region and the acceptance probability of a reading for an ellipsoidal acceptance region. At `k = 2` it equals the ellipse integral of [EQ-MEAS-CONF-050]; for a sphere and a centred isotropic law it is a chi-square distribution function. The truncation bound is returned with the value. When `max_terms` is not enough the value comes from the contour integral [EQ-MVN-QUAD-002], whose cost does not grow with the condition number or the offset, with an estimated error in place of the bound.
 - Code: `engineering.risk.regions.ellipsoid.ellipsoid_probability`, `engineering.risk.regions.ellipsoid.Ellipsoid`, `engineering.risk.regions.ellipsoid.EllipsoidProbability`.
 - Source: derived here (the linear map that turns an ellipsoid into a ball); the series is [EQ-MVN-BALL-001] (classical, [REF-RUBEN-1962]). Checked against the ellipse integral of [EQ-MEAS-CONF-050] at `k = 2` for three tilted ellipses with correlated laws (largest difference 1.3e-13), the closed forms of the chi-square law for a centred sphere and isotropic law at `k = 3` to `6` with three radii and scales each (8.3e-17, the closed forms recomputed in the test and not read), the Poisson mixture of central chi-square laws for a shifted sphere with an isotropic law (2.0e-13), a one-dimensional integral over the first coordinate with the section ellipsoid of one dimension less (derived here: the section at `x_1` is `(w - w_0)' M_ww (w - w_0) <= h - (x_1 - c_1)^2 / (M^-1)_11`; the plane ellipse integral of [EQ-MEAS-CONF-050] for `k = 3` and this series for `k = 4` to `6`) for general tilted ellipsoids and correlated laws at `k = 3` to `6` (5.8e-14, 4.6e-15, 7.0e-15 and 2.9e-15 with 23 to 35 terms and bounds of 2e-13 to 4e-13), invariance under a translation and a permutation of the axes (1e-12) and 40,000 seeded draws at `k = 3` and `k = 5` within four standard errors (0.5 and -0.2 standard errors).
 
 ### EQ-MEAS-CONF-061 — Specific consumer's and producer's risks for an ellipsoidal tolerance region
 
-`q ~ N(mu, Sigma_q)`, `y = q + e`, `e ~ N(0, Sigma_e)` in `R^k`; the posterior of `q` given `y` is `N(K y + b, S)` with `S = (Sigma_q^-1 + Sigma_e^-1)^-1`, `K = S Sigma_e^-1`, `b = S Sigma_q^-1 mu` (flat prior: `N(y, Sigma_e)`); `P(q in T | y)` by [EQ-MEAS-CONF-060]; specific consumer's risk of accepting `y`: `1 - P(q in T | y)`; specific producer's risk of rejecting `y`: `P(q in T | y)`; `y` is accepted when it lies in the acceptance ellipsoid `A`.
+`q ~ N(mu, Sigma_q)`, `y = q + e`, `e ~ N(0, Sigma_e)` in `R^k`; the posterior of `q` given `y` is `N(K y + b, S)` with `S = (Sigma_q^-1 + Sigma_e^-1)^-1`, `K = S Sigma_e^-1`, `b = S Sigma_q^-1 mu` (flat prior: `N(y, Sigma_e)`); `P(q in T | y)` by [EQ-MEAS-CONF-060]; specific consumer's risk of accepting `y`: `1 - P(q in T | y)`, formed as the upper tail of the quadratic form by [EQ-MVN-QUAD-002]; specific producer's risk of rejecting `y`: `P(q in T | y)`; `y` is accepted when it lies in the acceptance ellipsoid `A`.
 
 - Domain: positive definite `Sigma_q`, `Sigma_e`; ellipsoids `T` and `A` in `R^k`.
 - Meaning: the decision-relevant conformance probability of one reading for `k >= 3`, the extension of [EQ-MEAS-CONF-051] beyond the plane; at `k = 1` an ellipsoid is an interval and the result is the scalar one of [EQ-MEAS-CONF-001]. Global risks of an ellipsoidal acceptance region are not provided.
@@ -38990,12 +39364,12 @@ For distinct rows `a, b, c` and distinct columns `p, q, r`: `y_aq = y_bp` and `y
 
 ### EQ-MEAS-PLAN-001 — One-way ANOVA power from the noncentral F distribution
 
-`lambda = n sum_i (mu_i - mu_bar)^2 / sigma^2`; power `= P(F'(k - 1, k (n - 1), lambda) > F_(1-alpha)(k - 1, k (n - 1)))`; `P(F' > x) = sum_j Pois(j; lambda / 2) (1 - I_y(df1 / 2 + j, df2 / 2))`, `y = df1 x / (df1 x + df2)`.
+`lambda = n sum_i (mu_i - mu_bar)^2 / sigma^2`; power `= P(F'(k - 1, k (n - 1), lambda) > F_(1-alpha)(k - 1, k (n - 1)))`; `P(F' > x) = P(chi2_(df1)(lambda) - (df1 x / df2) chi2_(df2) > 0)`.
 
 - Domain: `k >= 2` groups of `n >= 2`, normal errors with common `sigma`.
 - Meaning: the exact power of the F test for the stated means; equal means give `alpha`.
 - Code: `measurement.design.power.sample_size.anova_power`, `measurement.design.power.sample_size.noncentral_f_sf`.
-- Source: derived here from the Poisson mixture representation of the noncentral F law.
+- Source: the definition of the noncentral F law; the difference of two chi-square variables is a quadratic form, evaluated by [EQ-MVN-QUAD-002]. The Poisson mixture `sum_j Pois(j; lambda / 2) I_(1-y)(df2 / 2, df1 / 2 + j)`, `y = df1 x / (df1 x + df2)`, is the reference of the tests, in ball arithmetic.
 
 ### EQ-MEAS-PLAN-002 — Precision floor of a shared bias
 
@@ -43944,7 +44318,7 @@ The record is `y_n = f(t_n + d + j_n; theta)` with a common delay `d` (standard 
 
 ### EQ-MEAS-SIG-112 — Delay of a noisy copy from the band-limited cross-correlation
 
-For a periodic band-limited reference `x` (spectrum `X_k`, `N` samples, spacing `dt`, `omega_k = 2 pi m_k / (N dt)`) and a copy `y_n = a x(t_n - D) + w_n`, the sum of squares `sum (y - a x(t - D))^2 = sum y^2 - 2 a C(D) + a^2 sum x^2` has `sum x(t - D)^2 = sum x^2` for every `D` (Fourier shift), so for `a > 0` the least-squares delay maximizes `C(D) = sum_n y_n x(t_n - D) = (1/N) Re sum_k conj(Y_k) X_k e^(-i omega_k D)`; `C'(D) = (1/N) Re sum conj(Y_k) X_k (-i omega_k) e^(-i omega_k D)`, `C'' = -(1/N) Re sum omega_k^2 conj(Y_k) X_k e^(-i omega_k D)`; the gain is `a_hat = C(D_hat) / sum x^2` and the residual variance `(sum y^2 - C(D_hat)^2 / sum x^2) / (N - 2)`.
+For a periodic band-limited reference `x` (spectrum `X_k`, `N` samples, spacing `dt`, `omega_k = 2 pi m_k / (N dt)`) and a copy `y_n = a x(t_n - D) + w_n`, the sum of squares `sum (y - a x(t - D))^2 = sum y^2 - 2 a C(D) + a^2 sum x^2` has `sum x(t - D)^2 = sum x^2` for every `D` (Fourier shift), so for `a > 0` the least-squares delay maximizes `C(D) = sum_n y_n x(t_n - D) = (1/N) Re sum_k conj(Y_k) X_k e^(-i omega_k D)`; `C'(D) = (1/N) Re sum conj(Y_k) X_k (-i omega_k) e^(-i omega_k D)`, `C'' = -(1/N) Re sum omega_k^2 conj(Y_k) X_k e^(-i omega_k D)`; the gain is `a_hat = C(D_hat) / sum x^2` and the residual variance `(sum y^2 - C(D_hat)^2 / sum x^2) / (N - 2)`. This difference cancels for little noise, so the sum of the squares `(y_n - a_hat x(t_n - D_hat))^2` is formed, which is the same number.
 
 - Domain: a whole number of cycles in the record, no content at the Nyquist bin of the reference (the Nyquist bin is left out of the sums), a reference without noise, white noise of one variance, `a > 0`; the delay is defined modulo `N dt` and returned in `[-N dt / 2, N dt / 2)`; a start from `oversample * N` lags over one period (a table of angles `2 pi k j / M`) and Newton iteration on `C'` in the bracket of the best lag (bisection when the step leaves the bracket, golden-section search when `C'` does not change sign), which assumes one dominant maximum.
 - Meaning: for `N = 64` samples at 10 ms with harmonics 3, 7 and 12 (amplitudes 1, 0.6, 0.3) and gain 1.7, noise-free copies delayed by 0.0137, -0.2, 0.31, -0.3, 0, 0.0049 and 0.4 s are recovered with a largest delay error `5.6e-17` (after reduction modulo the 0.64 s record) and a largest gain error `1.6e-15`, in one to three Newton iterations; `C` at the integer lags equals the brute-force circular sum to `5.0e-14` absolute (the values are of order 80); `C'` and `C''` equal central differences (step 1e-6 s) to a relative `1.1e-9` and `1.0e-9`; a copy built by the exact Fourier shift of [EQ-MEAS-SIG-084] gives the same delay to `1.7e-18`.
@@ -44856,6 +45230,24 @@ One evaluation costs `a` by the list of operations and `b < a` by a translated f
 - Meaning: a program that is evaluated a few times pays nothing for the translation, and one that is evaluated often pays at most as much as it saves. The operations and their order are the same, so are the bits, the types and the errors of the results.
 - Code: `numerics.autodiff._straight.StraightRun`, `numerics.autodiff._straight.straight_code`.
 - Source: derived here (ADR-0700): with `m (a - b) = T` the cost for `n > m` is `2 T + n b`, and the better way costs `T + n b`. The rule "rent until the rent has paid the price" and its factor of two are analysed in [REF-KARLIN-ETAL-1988] (not consulted for this record). Checked by counting and by random programs.
+
+### EQ-AD-REPLAY-001 — A recorded path of a function returns its bits
+
+A run of a function at a point `x0` performs the operations `z_n = o_n(z_i, z_j)` on floats, one after the other, and comparisons `c_m(z_i, z_j)` with the outcomes `b_m`. The record holds both. At another point `x` the same operations are performed in the same order. If every comparison again has the outcome `b_m`, then `record(x) = f(x)`, bit by bit. At the first comparison with another outcome the record says nothing.
+
+- Domain: the function depends on its arguments alone, and all its decisions are comparisons of its numbers. A record is kept if the function returns the same bits for floats at `x0`. The function is called again at the uses 1, 2, 4, 8, ... of its records, so a function that depends on something else is found after at most as many uses again as there were before, provided that it shows at that point.
+- Meaning: Python runs the function once for every path, and compiled code repeats it. The reverse mode is such a run too: its record gives the value and the gradient with the bits of [EQ-AD-REVERSE-001]. A node whose adjoint is zero is skipped there, which the record decides anew at every point. An operation that was performed before on the same operands is left out, since its result is the same.
+- Code: `numerics.autodiff.recording.recorded`, `numerics.autodiff.recording.RecordedFunction`, `uq.modeling.recorded_model.RecordedModel`.
+- Source: derived here (ADR-0715, ADR-0721): by induction over the operations, the operands of `o_n` at `x` are those of the function, because up to there no decision was different. Tapes that are run again at other points, and the comparisons that limit this, are described in [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked with random functions: values and gradients against the function and the reverse mode.
+
+### EQ-AD-REPLAY-002 — Points around a point share the numbers that do not differ
+
+Central differences need `f` at `x + h_i e_i` and `x - h_i e_i`, `i = 1, ..., n`. Let `S(z)` be the set of the inputs on which a number `z` of a record depends: `S(x_i) = {i}`, a constant has the empty set, and the result of an operation has the union of the sets of its operands. If `i` is not in `S(z)`, then `z(x + h_i e_i) = z(x - h_i e_i) = z(x)`, bit by bit. With `T_i` calls of functions whose result depends on input `i`, and `T_0` calls whose result some input leaves alone, all `2 n` points together take `T_0 + 2 sum_i T_i` calls. One by one they take `2 n T`.
+
+- Domain: that of [EQ-AD-REPLAY-001]; the record has to hold at all `2 n` points. The point `x` itself need not satisfy its comparisons, because numbers are shared and no decisions.
+- Meaning: the residuals of a fit whose functions depend on one parameter each take `3 T` calls of `exp` and the like instead of `2 n T`. Additions and products are performed at all points at the same time and are not shared.
+- Code: `numerics.autodiff.recording.RecordedFunction._central_differences`.
+- Source: derived here (ADR-0727): by induction over the operations, an operation on the same operands has the same result. The sets `S` are the patterns of sparse derivatives, see [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked with random functions against the quotients of single calls.
 
 ### EQ-AD-TAYLOR-001 — Taylor coefficients of a program along a curve
 
@@ -47773,11 +48165,11 @@ With Gauss nodes `t_j` and weights `w_j`: `u_i = f_i + c sum_j w_j K(t_i, t_j) u
 
 ### EQ-PROC-ENERGY-002 — Probabilities with a small relative error in both tails
 
-`P(Q > x) = -1/(2 pi i) integral exp(s x) E exp(-s Q)/s ds` along a parabola through the real point where `s x + log E exp(-s Q)` is smallest, left of the pole at zero; right of it the integral is `P(Q <= x)`.
+`P(Q > x) = -1/(2 pi i) integral exp(s x) E exp(-s Q)/s ds` along a path through the real point where `s x + log E exp(-s Q)` is smallest, left of the pole at zero; right of it the integral is `P(Q <= x)`. With `t = -s` this is [EQ-MVN-QUAD-002].
 
-- Domain: `x > 0`. The trapezoidal rule is halved until two values agree.
+- Domain: `x > 0`.
 - Meaning: nothing is subtracted, so a probability of `1e-300` keeps its digits.
-- Code: `stats.processes.SquaredPathLaw.cdf`, `.sf`.
+- Code: `stats.processes.SquaredPathLaw.cdf`, `.sf`, through `stats.multivariate.NormalQuadraticForm`.
 - Source: [REF-IMHOF-1961] inverts the same transform along the imaginary axis; section 27 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-PROC-PASSAGE-001 — First passage through a limit that moves

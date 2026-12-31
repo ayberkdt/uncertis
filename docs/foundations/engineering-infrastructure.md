@@ -624,14 +624,13 @@ The coverages quoted above come from
 
 A probability below about 1e-308 is not a double, but its logarithm is: a tail
 mass of 1e-1000 has the logarithm -2302.6. Once the probability computed by
-the ordinary route falls below 1e-314, `log_cdf` and `log_sf` work with
-logarithms from start to end. At or above that threshold they return exactly
-what they returned before, bit for bit. The threshold lies inside the
-subnormal range on purpose. Between the smallest normal double (about
-2.2e-308) and 1e-314 the logarithm of the subnormal probability was measured
-more accurate than the new route at some points of the count laws and of
-Student t with many degrees of freedom. Below 1e-314 the new route was the
-more accurate one at every measured point.
+the ordinary route falls below the smallest normal double (about 2.2e-308),
+`log_cdf` and `log_sf` work with logarithms from start to end. At or above that
+threshold they return the logarithm of the probability. The threshold was
+1e-314 until [ADR-0724](../adr/ADR-0724-errors-of-the-special-functions.md),
+because the first version of the route lost digits for some count laws and for
+Student t with many degrees of freedom. Now its error is at most three units in
+the last place of the logarithm at every measured point.
 
 The route depends on the law:
 
@@ -695,20 +694,14 @@ Cauchy(0.0, 1e-300).log_cdf(-1.0)  # -691.92
 Exponential(1.0).isf(1.0)  # 0.0
 ```
 
-The repair leaves a few gaps. Student t with `nu > 1e8` keeps the old route
-where `t^2 < 1e-4 nu`, because the continued fraction loses digits there;
-`StudentT(1e10).log_sf(40.0)` is still minus infinity. Between 1e-314 and
-about 1e-280 the old value is kept even where it is poor:
-`NegativeBinomial(5, 1e-12).log_sf(735000000000000)` keeps 4.6 digits. The
-same corner (a tiny `p`, or `p` near one, with a shape in the billions) gives
-7 to 12 digits below the threshold. A gamma law with a
-shape near 1e-300 keeps minus infinity at some points. The beta survival
-function with a shape below about 1e-8 lost digits before the threshold was
-reached: `Beta(1e-20, 1).sf(0.1)` returned 1.1e-16 where the exact value is
-2.3e-20. Section 24 repairs this case for a unit second shape; a tiny shape
-paired with any other shape is still open. At very large parameters
-the series is slow: `Gamma(1e12).log_cdf(1e12 - 37e6)` took about 0.25 s on
-one machine.
+The first version left gaps: Student t with more than 1e8 degrees of freedom
+(`StudentT(1e10).log_sf(40.0)` was minus infinity), count laws with billions of
+trials and a tiny `p`, gamma laws with a shape near 1e-300, and beta laws with a
+tiny shape (`Beta(1e-20, 1).sf(0.1)` returned 1.1e-16 where the exact value is
+2.3e-20). They are closed since
+[ADR-0724](../adr/ADR-0724-errors-of-the-special-functions.md). What is left is
+time: at very large parameters the series of the lower gamma tail has many
+terms, and `Gamma(1e14).log_cdf(1e14 - 45e7)` takes about 0.4 s.
 
 ## 12. A reverse sweep through a fixed-step RK4 flow
 
@@ -1207,9 +1200,9 @@ so that it does not depend on the platform:
 - a function wrapped by `functools.cache` is recorded with the signature of the
   wrapped function.
 
-The file was identical on Windows and Linux and on Python 3.11 to 3.13 when
-checked. Python 3.14 is untested, and the private `typing` class names that
-the file records for constants may differ there.
+The file was identical on Windows and Linux when checked, and it is the same
+on Python 3.11 to 3.15. The private `typing` class names that it records for
+constants may differ on a later version.
 
 `tests/test_release_evidence.py` compares the file with the code. A changed,
 removed or added stable or provisional name fails. The message for a removal

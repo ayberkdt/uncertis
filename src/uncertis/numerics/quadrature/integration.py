@@ -56,7 +56,8 @@ def integrate(
     returned, because Gauss-Kronrod can miss all of the mass of a narrow
     peak far from the origin. If the double-exponential rule raises
     ``ValueError`` (for example because ``upper - lower`` overflows), the
-    Gauss-Kronrod result is returned alone. ``result.rule`` names the rule
+    Gauss-Kronrod result is returned alone, with the evaluations before that
+    error counted as well. ``result.rule`` names the rule
     whose estimate is returned. In the contradictory branch the
     double-exponential value is preferred as "Gauss-Kronrod was blind" only
     when its own error estimate is smaller than its value's magnitude;
@@ -123,7 +124,9 @@ def integrate(
     if method == "gauss-kronrod":
         return run_gauss_kronrod()
 
-    def run_double_exponential() -> IntegrationResult:
+    def run_double_exponential(
+        function: Callable[[float], float],
+    ) -> IntegrationResult:
         """Run the double-exponential rule that matches the limits.
 
         References:
@@ -143,14 +146,28 @@ def integrate(
         )
 
     if method == "double-exponential":
-        return run_double_exponential()
+        return run_double_exponential(function)
+    calls = 0
+
+    def counted(x: float) -> float:
+        """Return the integrand and count the call.
+
+        References:
+            [EQ-NUM-DE-001]. No equation is evaluated.
+
+        """
+        nonlocal calls
+        calls += 1
+        return function(x)
+
     try:
-        first = run_double_exponential()
+        first = run_double_exponential(counted)
     except ValueError:
         # For example a width that overflows (tanh-sinh needs a finite
         # upper - lower) or a non-finite value at a node Gauss-Kronrod never
         # samples; adaptive Gauss-Kronrod gets its own chance.
-        return run_gauss_kronrod()
+        second = run_gauss_kronrod()
+        return replace(second, evaluations=second.evaluations + calls)
     if first.converged:
         return first
     second = run_gauss_kronrod()

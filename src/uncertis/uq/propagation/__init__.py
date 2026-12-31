@@ -7,6 +7,8 @@ statistics.
 Main entry points:
     ``propagate``: push a model's joint input law through every QoI with a
         named design (``"mc"``, ``"lhs"``, ``"halton"``, ``"sobol"``).
+    ``propagate_streaming``: any number of random points in constant memory; what is
+        left are exact moments, bounds of quantiles and counts above thresholds.
     ``PropagationStudy``: the propagated sample; indexing by QoI name gives an
         ``OutputDistribution``.
     ``OutputDistribution``: one QoI sample with moments, type-7 quantiles,
@@ -82,91 +84,106 @@ References:
 
 """
 
-from uncertis.uq.propagation.certified import (
-    CertifiedBounds,
-    certify_mean,
-    certify_probability,
-    certify_quantile,
-)
-from uncertis.uq.propagation.forward import (
-    OutputSummary,
-    PropagationResult,
-    expectation_by_quadrature,
-    propagate_samples,
-)
-from uncertis.uq.propagation.margins import (
-    ComplianceProbability,
-    ContingencyBudget,
-    ContingencyLevel,
-    MarginAssessment,
-    MarginSide,
-    Milestone,
-    MilestoneAssessment,
-    MilestoneFlag,
-    PerformanceAssessment,
-    Requirement,
-    TechnicalPerformanceMeasure,
-    allocation_margin_fraction,
-    apply_contingency,
-    compliance_probability,
-    confidence_of_contingency,
-    contingency_for_confidence,
-    convert_margin_fraction,
-    quantify_margin,
-    quantify_margin_mixed,
-)
-from uncertis.uq.propagation.mixed import (
-    EpistemicStatistic,
-    MixedPropagationResult,
-    ProbabilityBox,
-    nested_propagation,
-)
-from uncertis.uq.propagation.regions import (
-    EventRegion,
-    EventRegions,
-    certify_regions,
-)
-from uncertis.uq.propagation.study import (
-    DESIGNS,
-    OutputDistribution,
-    PropagationStudy,
-    QuantileInterval,
-    compare_designs,
-    make_design,
-    order_statistic_interval,
-    propagate,
-    replicate_interval,
-    summarize,
-)
-from uncertis.uq.propagation.tensor_certified import (
-    CertifiedResponse,
-    CertifiedValue,
-    ErrorBudget,
-    ErrorPart,
-    certify_response,
-    response_from_coefficients,
-)
-from uncertis.uq.propagation.tolerance import (
-    NormalityPrice,
-    NormalToleranceBound,
-    NormalToleranceInterval,
-    normal_tolerance_bound,
-    normal_tolerance_factor,
-    normal_tolerance_interval,
-    normal_tolerance_sample_size,
-    normality_price,
-)
-from uncertis.uq.propagation.wilks import (
-    WilksBound,
-    WilksRank,
-    WilksToleranceInterval,
-    wilks_bound,
-    wilks_rank,
-    wilks_sample_size,
-    wilks_tolerance_interval,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.uq.propagation.certified import (
+        CertifiedBounds,
+        certify_mean,
+        certify_probability,
+        certify_quantile,
+    )
+    from uncertis.uq.propagation.forward import (
+        OutputSummary,
+        PropagationResult,
+        expectation_by_quadrature,
+        propagate_samples,
+    )
+    from uncertis.uq.propagation.margins import (
+        ComplianceProbability,
+        ContingencyBudget,
+        ContingencyLevel,
+        MarginAssessment,
+        MarginSide,
+        Milestone,
+        MilestoneAssessment,
+        MilestoneFlag,
+        PerformanceAssessment,
+        Requirement,
+        TechnicalPerformanceMeasure,
+        allocation_margin_fraction,
+        apply_contingency,
+        compliance_probability,
+        confidence_of_contingency,
+        contingency_for_confidence,
+        convert_margin_fraction,
+        quantify_margin,
+        quantify_margin_mixed,
+    )
+    from uncertis.uq.propagation.mixed import (
+        EpistemicStatistic,
+        MixedPropagationResult,
+        ProbabilityBox,
+        nested_propagation,
+    )
+    from uncertis.uq.propagation.regions import (
+        EventRegion,
+        EventRegions,
+        certify_regions,
+    )
+    from uncertis.uq.propagation.streamed_study import (
+        StreamedOutput,
+        StreamedPropagation,
+    )
+    from uncertis.uq.propagation.streaming import propagate_streaming
+    from uncertis.uq.propagation.study import (
+        DESIGNS,
+        OutputDistribution,
+        PropagationStudy,
+        QuantileInterval,
+        compare_designs,
+        make_design,
+        order_statistic_interval,
+        propagate,
+        replicate_interval,
+        summarize,
+    )
+    from uncertis.uq.propagation.tensor_certified import (
+        CertifiedResponse,
+        CertifiedValue,
+        ErrorBudget,
+        ErrorPart,
+        certify_response,
+        response_from_coefficients,
+    )
+    from uncertis.uq.propagation.tolerance import (
+        NormalityPrice,
+        NormalToleranceBound,
+        NormalToleranceInterval,
+        normal_tolerance_bound,
+        normal_tolerance_factor,
+        normal_tolerance_interval,
+        normal_tolerance_sample_size,
+        normality_price,
+    )
+    from uncertis.uq.propagation.wilks import (
+        WilksBound,
+        WilksRank,
+        WilksToleranceInterval,
+        wilks_bound,
+        wilks_rank,
+        wilks_sample_size,
+        wilks_tolerance_interval,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
+    "StreamedOutput",
+    "StreamedPropagation",
+    "propagate_streaming",
     "response_from_coefficients",
     "certify_response",
     "ErrorPart",

@@ -92,7 +92,6 @@ from __future__ import annotations
 
 import functools
 import math
-import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from statistics import NormalDist
@@ -115,6 +114,7 @@ from uncertis.numerics.linalg import Matrix, Vector, cholesky, log_det_spd, solv
 from uncertis.numerics.optimize import (
     settled_jacobian,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.uq.sampling import halton, rank1_lattice
 from uncertis.uq.sampling.lattice import cbc_generating_vector
 
@@ -646,7 +646,7 @@ def _pilot_coefficient(setup: _Setup, pilot: int, stream: RandomStream) -> float
     pairs = _terms(plain, outer, inner)
     t_values = [a for a, _ in pairs]
     c_values = [c for _, c in pairs]
-    var_c = statistics.variance(c_values)
+    var_c = _exact_spread.variance(c_values)
     if var_c <= 0.0:
         return 0.0
     mean_t = math.fsum(t_values) / pilot
@@ -778,9 +778,9 @@ def nested_eig_with_control(
         evaluations += n_outer * (1 + n_inner) * len(points)
     value = math.fsum(replicate_values) / n_rep
     if n_rep >= 2:
-        error = statistics.stdev(replicate_values) / math.sqrt(n_rep)
+        error = _exact_spread.stdev(replicate_values) / math.sqrt(n_rep)
     else:
-        error = statistics.stdev(adjusted_terms) / math.sqrt(n_outer)
+        error = _exact_spread.stdev(adjusted_terms) / math.sqrt(n_outer)
     return ReducedEigEstimate(
         value=value,
         standard_error=error,
@@ -965,11 +965,11 @@ def variance_reduction_study(
             evaluations = estimate.model_evaluations
         measured[name] = (values, evaluations)
     base_values = measured[baseline][0]
-    base_variance = statistics.variance(base_values)
+    base_variance = _exact_spread.variance(base_values)
     base_se = _log_variance_se(base_values)
     rows: list[VarianceReductionRow] = []
     for name, (values, evaluations) in measured.items():
-        variance = statistics.variance(values)
+        variance = _exact_spread.variance(values)
         se = _log_variance_se(values)
         mean = math.fsum(values) / reps
         rows.append(

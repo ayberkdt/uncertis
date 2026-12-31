@@ -14,42 +14,49 @@ References:
 
 """
 
-from uncertis.numerics.autodiff.sparse.coloring import (
-    ORDERINGS,
-    Coloring,
-    acyclic_coloring,
-    column_coloring,
-    greedy_coloring,
-    is_acyclic_coloring,
-    is_column_partition,
-    is_proper_coloring,
-    is_star_coloring,
-    row_coloring,
-    star_coloring,
-    static_order,
-)
-from uncertis.numerics.autodiff.sparse.compression import (
-    CHECKS,
-    HESSIAN_METHODS,
-    JACOBIAN_METHODS,
-    CompressionPlan,
-    SparseHessian,
-    SparseJacobian,
-    plan_jacobian,
-    recover_hessian_direct,
-    recover_hessian_substitution,
-    recover_jacobian,
-    seed_matrix,
-    sparse_hessian,
-    sparse_jacobian,
-)
-from uncertis.numerics.autodiff.sparse.detection import (
-    DependencyTracer,
-    DetectedSparsity,
-    hessian_sparsity,
-    jacobian_sparsity,
-)
-from uncertis.numerics.autodiff.sparse.pattern import Graph, SparsityPattern
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.autodiff.sparse.coloring import (
+        ORDERINGS,
+        Coloring,
+        acyclic_coloring,
+        column_coloring,
+        greedy_coloring,
+        is_acyclic_coloring,
+        is_column_partition,
+        is_proper_coloring,
+        is_star_coloring,
+        row_coloring,
+        star_coloring,
+        static_order,
+    )
+    from uncertis.numerics.autodiff.sparse.compression import (
+        CHECKS,
+        HESSIAN_METHODS,
+        JACOBIAN_METHODS,
+        CompressionPlan,
+        SparseHessian,
+        SparseJacobian,
+        plan_jacobian,
+        recover_hessian_direct,
+        recover_hessian_substitution,
+        recover_jacobian,
+        seed_matrix,
+        sparse_hessian,
+        sparse_jacobian,
+    )
+    from uncertis.numerics.autodiff.sparse.detection import (
+        DependencyTracer,
+        DetectedSparsity,
+        hessian_sparsity,
+        jacobian_sparsity,
+    )
+    from uncertis.numerics.autodiff.sparse.pattern import Graph, SparsityPattern
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "CHECKS",

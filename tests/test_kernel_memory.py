@@ -8,21 +8,28 @@ from __future__ import annotations
 
 import gc
 import importlib
+import random
 import sys
 import unittest
 from collections.abc import Callable, Iterator
+from functools import partial
 from typing import Any
 
 import test_kernel_programs
 from test_kernels import ARGUMENTS, MODULE, bits, made, needs_kernels, wrong
 
+from uncertis.core import kernels
 from uncertis.core.kernels import use_kernels
 from uncertis.numerics import admath
-from uncertis.numerics.autodiff import _straight, recurrences
+from uncertis.numerics.autodiff import _straight, recording, recurrences
 from uncertis.numerics.autodiff.graph import trace_program
+from uncertis.numerics.autodiff.recording import recorded
+from uncertis.numerics.ode.taylor_series import TaylorFlow
 from uncertis.numerics.transforms import RealTransformPlan, plan_fft, plan_rfft
 from uncertis.numerics.verified import Interval, compiled_enclosure
 from uncertis.numerics.verified import compiled as boxes
+from uncertis.stats.distributions import Gamma, Normal
+from uncertis.uq.modeling import JointInput, RandomInput
 
 FAIL: Any = None
 try:
@@ -83,7 +90,7 @@ class Recorder:
     def __getattr__(self, name: str) -> Any:
         """Return an attribute of the module, or a maker that is watched."""
         value = getattr(MODULE, name)
-        if name not in ("Program", "Series", "Boxes"):
+        if name not in ("Program", "Series", "Boxes", "Record", "Paths"):
             return value
 
         def make(**known: Any) -> Any:
@@ -91,6 +98,75 @@ class Recorder:
             return value(**known)
 
         return make
+
+
+def entered(paths: Any, arguments: tuple[Any, ...], outputs: int) -> list[Any]:
+    """Return the position at which ``enter`` ends, and what it appended."""
+    columns: tuple[list[float], ...] = tuple([[] for _ in range(outputs)])
+    return [paths.enter(*arguments, columns), *columns]
+
+
+def steps_of_recorded_functions(ready: Call) -> Iterator[tuple[str, Call, Call]]:
+    """Yield records, a function inside of another one, and the loops over steps."""
+
+    def drag(u: Any, v: Any) -> Any:
+        return admath.hypot(u, v) * 0.1 + admath.fsum([u, v, 0.5, u * v, 1.0, v])
+
+    recorder = Recorder()
+    before = recording.compiled_module
+    recording.compiled_module = lambda part: recorder
+    try:
+        inner = recorded(drag, (None, None))
+        fall = recorded(
+            lambda t, y: (y[1], -9.81 - inner(y[0], y[1]) * y[1]), (None, 2)
+        )
+        height = recorded(lambda t, y: y[0] + admath.lgamma(3.0 + t), (None, 2))
+        alone = recorded(lambda x: (x[0] % x[1], sum(x, 0.5)) if x[0] < x[1] else (), 3)
+        for _ in range(3):
+            fall(0.0, (10.0, 1.0))
+            height(0.0, (10.0, 1.0))
+            alone((0.5, 1.5, 0.25))
+    finally:
+        recording.compiled_module = before
+    for kind, known in recorder.seen:
+        make = lambda kind=kind, known=known: type(kind(**known)).__name__  # noqa: E731
+        size = known.get("inputs", 0)
+        name = f"{kind.__name__}/{size}"
+        if kind is MODULE.Record:
+            paths = MODULE.Paths(
+                shape=(size,),
+                outputs=len(known["outputs"]),
+                scalar=False,
+                reference=None,
+            )
+            paths.add(kind(**known))
+            point = (0.5, 1.5, 0.25)[:size]
+            yield name, make, lambda paths=paths, point=point: paths.run(point)
+            many = ([point] * 5, (), 0, 5)
+            yield f"{name}/many", ready, lambda p=paths, a=many: p.many(*a)
+            around = (point, (0.125,) * size)
+            yield f"{name}/central", ready, lambda p=paths, a=around: p.central(*a)
+            some = ([point[:-1]] * 5, point[-1:], 1, 5)
+            into = partial(entered, paths, some, len(known["outputs"]))
+            yield f"{name}/enter", ready, into
+        else:
+            yield name, make, ready
+    laws = JointInput(
+        (RandomInput("a", Gamma(2.0, 3.0)), RandomInput("b", Normal(1.0, 2.0))),
+        ((1.0, 0.5), (0.5, 1.0)),
+    )._for_points()
+    study = (random.Random(1).getstate(), *laws, (0.25,), 40, ((0.5,), ()), 3)
+    paths = alone.compiled
+    paths.check_at = 10**9
+    yield "survey", ready, lambda: paths.survey(*study)
+    rates, event = fall.compiled, height.compiled
+    start, places = (10.0, 1.0), [(0.05, 0.5, 0.0125, 0.5, -0.0125)]
+    # The arguments are put together before: Python itself loses memory there.
+    steps = (rates, 2, 0.0, 0, 0.0, start, 0.1, 9)
+    yield "fixed_steps", ready, lambda: MODULE.fixed_steps(*steps)
+    event_loop = (rates, event, 2, 0.0, 0, 0.0, start, (1.0, -9.0), 10.0, 0.1)
+    event_loop += (90, places, 0.13, True)
+    yield "steps_to_event", ready, lambda: MODULE.steps_to_event(*event_loop)
 
 
 def loops() -> Iterator[tuple[str, Call, Call]]:
@@ -133,6 +209,15 @@ def loops() -> Iterator[tuple[str, Call, Call]]:
             call = lambda run=run, a=pairs: run(a)  # noqa: E731
         make = lambda kind=kind, known=known: type(kind(**known)).__name__  # noqa: E731
         yield kind.__name__, make, call
+    flow = TaylorFlow(lambda t, x: [x[1], -admath.sin(x[0]) + 0.1 * t], 2)
+    series, more = flow._plain.compiled, (((),), 0.0, 1.5, 2, 0, 12, 1e-12, 100)
+    start, starts = [0.1, 0.2], [[0.1 * k, 0.2] for k in range(6)]
+    ready: Call = partial(list, "what was made above")
+    yield "flow", ready, lambda: series.flow(start, *more, False)
+    yield "flow/dense", ready, lambda: series.flow(start, *more, True)
+    if not kernels._layer.different:  # or else a sine can fail for one start alone
+        yield "flows", ready, lambda: series.flows(starts, *more)
+    yield from steps_of_recorded_functions(ready)
     for n, method in ((60, "mixed_radix"), (11, "bluestein"), (7, "direct")):
         for plan in (plan_fft(n, method=method), plan_rfft(n, method=method)):
             data = [0.1 * k for k in range(n)]

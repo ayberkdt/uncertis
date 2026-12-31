@@ -56,56 +56,63 @@ References:
 
 """
 
-from uncertis.stats.probability.counting import (
-    combinations,
-    factorial,
-    multiplication_rule,
-    permutations,
-)
-from uncertis.stats.probability.finite import (
-    FiniteEvent,
-    FiniteProbabilityMeasure,
-    FiniteSampleSpace,
-)
-from uncertis.stats.probability.limit_theorems import (
-    BERRY_ESSEEN_CONSTANT,
-    CLTErrorRow,
-    DeltaMethodComparison,
-    SummandLaw,
-    TailBoundComparison,
-    bernoulli_summand,
-    bernstein_bound,
-    berry_esseen_bound,
-    chebyshev_bound,
-    clt_error_profile,
-    compare_tail_bounds,
-    delta_method_bernoulli,
-    delta_method_exponential_reciprocal,
-    delta_method_normal_exp,
-    delta_method_normal_square,
-    delta_method_variance,
-    edgeworth_cdf,
-    exponential_summand,
-    hoeffding_bound,
-    kolmogorov_distance_to_normal,
-    normal_summand,
-    sample_mean_two_sided_tail,
-    sample_mean_upper_tail,
-    standardized_mean_cdf,
-)
-from uncertis.stats.probability.measure import (
-    CompletenessCheck,
-    FiniteMeasurableSpace,
-    FiniteMeasure,
-    FubiniCheck,
-    check_completeness,
-    is_complete_statistic,
-    is_sigma_algebra,
-)
-from uncertis.stats.probability.random_variables import (
-    FiniteJointDistribution,
-    FiniteRandomVariable,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.probability.counting import (
+        combinations,
+        factorial,
+        multiplication_rule,
+        permutations,
+    )
+    from uncertis.stats.probability.finite import (
+        FiniteEvent,
+        FiniteProbabilityMeasure,
+        FiniteSampleSpace,
+    )
+    from uncertis.stats.probability.limit_theorems import (
+        BERRY_ESSEEN_CONSTANT,
+        CLTErrorRow,
+        DeltaMethodComparison,
+        SummandLaw,
+        TailBoundComparison,
+        bernoulli_summand,
+        bernstein_bound,
+        berry_esseen_bound,
+        chebyshev_bound,
+        clt_error_profile,
+        compare_tail_bounds,
+        delta_method_bernoulli,
+        delta_method_exponential_reciprocal,
+        delta_method_normal_exp,
+        delta_method_normal_square,
+        delta_method_variance,
+        edgeworth_cdf,
+        exponential_summand,
+        hoeffding_bound,
+        kolmogorov_distance_to_normal,
+        normal_summand,
+        sample_mean_two_sided_tail,
+        sample_mean_upper_tail,
+        standardized_mean_cdf,
+    )
+    from uncertis.stats.probability.measure import (
+        CompletenessCheck,
+        FiniteMeasurableSpace,
+        FiniteMeasure,
+        FubiniCheck,
+        check_completeness,
+        is_complete_statistic,
+        is_sigma_algebra,
+    )
+    from uncertis.stats.probability.random_variables import (
+        FiniteJointDistribution,
+        FiniteRandomVariable,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "FiniteEvent",

@@ -30,6 +30,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.inference.testing._hypothesis import (
     Alternative,
     check_alternative,
@@ -349,7 +350,7 @@ def _one_sample_result(
         sample = tuple(math.ldexp(v, -exponent) for v in sample)
         scaled_null = _ldexp(reference, -exponent)
     numerator = math.fsum([*sample, *([-scaled_null] * n)]) / n
-    deviation = statistics.stdev(sample)
+    deviation = _exact_spread.stdev(sample)
     return _t_result(
         estimate=statistics.fmean(sample),
         standard_error=deviation / math.sqrt(n),
@@ -561,7 +562,7 @@ def _two_sample_parts(
     centre = a[0]
     a = tuple(value - centre for value in a)
     b = tuple(value - centre for value in b)
-    v1, v2 = statistics.variance(a), statistics.variance(b)
+    v1, v2 = _exact_spread.variance(a), _exact_spread.variance(b)
     estimate = statistics.fmean(a) - statistics.fmean(b)
     if equal_variances:
         pooled = ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2)

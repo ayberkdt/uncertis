@@ -9,6 +9,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample, require_probability
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.stats.descriptive._hyndman_fan import (
     _interpolate,
     hyndman_fan_quantile,
@@ -599,7 +600,20 @@ def ranks(values: Iterable[float]) -> tuple[float, ...]:
     sample = coerce_finite_sample(values, name="values")
     if not sample:
         raise ValueError("at least one observation is required")
-    order = sorted(range(len(sample)), key=lambda index: sample[index])
+    return _average_ranks(sample)
+
+
+@_compiled("average_ranks")
+@_equation("EQ-STAT-RANK-001")
+@_source("REF-HOLLANDER-WOLFE-CHICKEN-2014", where="Chapter 8", relation="background")
+def _average_ranks(sample: tuple[float, ...]) -> tuple[float, ...]:
+    """Return the ranks of a sample that is checked.
+
+    References:
+        [EQ-STAT-RANK-001], [REF-HOLLANDER-WOLFE-CHICKEN-2014, Chapter 8].
+
+    """
+    order = sorted(range(len(sample)), key=sample.__getitem__)
     result = [0.0] * len(sample)
     start = 0
     while start < len(order):

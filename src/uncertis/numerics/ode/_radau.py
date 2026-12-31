@@ -15,15 +15,22 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from operator import mul
+from operator import add, mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.numerics.ode._elimination import PivotedFactor, SingularMatrixError
+from uncertis.core.kernels import compiled as _compiled
+from uncertis.numerics.ode._elimination import (
+    Parts,
+    PivotedFactor,
+    SingularMatrixError,
+    _solution,
+)
 from uncertis.numerics.ode._implicit_system import ImplicitSystem, OutsideError, Rows
 
 __all__ = ["NODES", "Newton", "Piece", "stage_derivatives"]
 
+Matrix = tuple[tuple[float, ...], ...]
 _ROOT6 = math.sqrt(6.0)
 NODES = ((4.0 - _ROOT6) / 10.0, (4.0 + _ROOT6) / 10.0, 1.0)
 _LIMIT = 7
@@ -175,8 +182,10 @@ class Piece:
         """
         a, b, c = self.shares(x)
         return tuple(
-            y + a * p + b * q + c * r
-            for y, p, q, r in zip(self.state, *self.stages, strict=True)
+            [
+                y + a * p + b * q + c * r
+                for y, p, q, r in zip(self.state, *self.stages, strict=True)
+            ]
         )
 
     @_equation("EQ-ODE-RADAU-004")
@@ -260,53 +269,34 @@ class Newton:
         if real is None or pair is None:
             return None
         size = system.size
-        stages = [list(z) for z in guess]
-        turned = [
-            [a * p + b * q + c * r for p, q, r in zip(*stages, strict=True)]
-            for a, b, c in _BACK
-        ]
+        stages: Matrix = tuple([tuple(z) for z in guess])
+        turned = mixed_rows(stages, _BACK)
         self._trust = max(self._trust, 1e-16) ** 0.8
         self.rate, before, before_rate = 1e-3, 0.0, 0.0
-        one, two = _REAL / step, _PAIR / step
+        shares = _REAL / step, _PAIR / step
         calm = False
         for k in range(_LIMIT):
             self.rounds = k + 1
             try:
                 slopes = [
-                    system.value(
-                        time + node * step,
-                        [y + z for y, z in zip(state, row, strict=True)],
-                    )
+                    system.value(time + node * step, tuple(map(add, state, row)))
                     for node, row in zip(NODES, stages, strict=True)
                 ]
             except OutsideError:
                 return None
-            loads = [system.times_mass(row) for row in turned]
-            (a, b, c), (d, e, f), (g, h, i) = _BACK
-            first, second = [], []
-            for n in range(size):
-                p, q, r = slopes[0][n], slopes[1][n], slopes[2][n]
-                first.append(a * p + b * q + c * r - one * loads[0][n])
-                second.append(
-                    complex(d * p + e * q + f * r, g * p + h * q + i * r)
-                    - two * complex(loads[1][n], loads[2][n])
-                )
-            change = system.solved(real, first)
-            both = system.solved(pair, second)
-            total = 0.0
-            for n, width in enumerate(scale):
-                x, z = change[n], both[n]
-                turned[0][n] += x
-                turned[1][n] += z.real
-                turned[2][n] += z.imag
-                total += (x * x + z.real * z.real + z.imag * z.imag) / (width * width)
+            turned, stages, total = _round(
+                slopes,
+                [system.times_mass(row) for row in turned],
+                turned,
+                (real.parts, pair.parts),
+                shares,
+                (_BACK, _TURN),
+                scale,
+                system.order,
+            )
             norm = math.sqrt(total / (3 * size))
             if not math.isfinite(norm):
                 return None
-            stages = [
-                [a * p + b * q + c * r for p, q, r in zip(*turned, strict=True)]
-                for a, b, c in _TURN
-            ]
             # Rounding errors may keep a change from falling to the wanted size. Then
             # the size that is enough for large tolerances has to be enough.
             calm = norm <= 0.03
@@ -315,15 +305,15 @@ class Newton:
                 self.rate = quotient if k == 1 else math.sqrt(quotient * before_rate)
                 before_rate = quotient
                 if self.rate >= 0.99:
-                    return tuple(map(tuple, stages)) if calm else None
+                    return stages if calm else None
                 self._trust = self.rate / (1.0 - self.rate)
                 left = self.rate ** (_LIMIT - 1 - k)
                 if self._trust * norm * left > self.tolerance and not calm:
                     return None
             if self._trust * norm <= self.tolerance:
-                return tuple(map(tuple, stages))
+                return stages
             before = max(norm, 1e-300)
-        return tuple(map(tuple, stages)) if calm else None
+        return stages if calm else None
 
     @_equation("EQ-ODE-RADAU-002")
     @_source("REF-HAIRER-WANNER-1996", where="Section IV.8", relation="background")
@@ -339,13 +329,124 @@ class Newton:
         real = self.real
         if real is None:
             raise RuntimeError("the matrices are not prepared")
-        a, b, c = (w / self.length for w in _WEIGHTS)
-        mixed = self.system.times_mass(
-            [a * p + b * q + c * r for p, q, r in zip(*stages, strict=True)]
+        weights = tuple([w / self.length for w in _WEIGHTS])
+        mixed = self.system.times_mass(mixed_rows(stages, (weights,))[0])
+        return self.system.solved(real, list(map(add, slope, mixed)))
+
+
+@_compiled("mixed_rows")
+@_equation("EQ-ODE-RADAU-001")
+def mixed_rows(rows: Sequence[Sequence[float]], weights: Matrix) -> Matrix:
+    """Return sums of three rows with the weights ``a, b, c`` of every other row.
+
+    References:
+        [EQ-ODE-RADAU-001]. The stages in other coordinates.
+
+    """
+    return tuple(
+        [
+            tuple([a * p + b * q + c * r for p, q, r in zip(*rows, strict=True)])
+            for a, b, c in weights
+        ]
+    )
+
+
+@_compiled("rows_ahead")
+@_equation("EQ-ODE-RADAU-001")
+def rows_ahead(
+    state: Sequence[float],
+    rows: Sequence[Sequence[float]],
+    weights: Matrix,
+    start: Sequence[float],
+) -> Matrix:
+    """Return the polynomial of a step at several places, counted from a new start.
+
+    Args:
+        state: State at the begin of the step.
+        rows: Its changes at the three nodes.
+        weights: The weights of the three changes at every place.
+        start: The state from which the results are counted.
+
+    References:
+        [EQ-ODE-RADAU-001]. The guess for the stages of the next step.
+
+    """
+    return tuple(
+        [
+            tuple(
+                [
+                    y + a * p + b * q + c * r - s
+                    for y, p, q, r, s in zip(state, *rows, start, strict=True)
+                ]
+            )
+            for a, b, c in weights
+        ]
+    )
+
+
+@_compiled("stage_round")
+@_equation("EQ-ODE-RADAU-001")
+@_source("REF-HAIRER-WANNER-1996", where="Section IV.8", relation="background")
+def _round(
+    slopes: Sequence[Sequence[float]],
+    loads: Sequence[Sequence[float]],
+    turned: Matrix,
+    factors: tuple[Parts, Parts],
+    shares: tuple[float, complex],
+    weights: tuple[Matrix, Matrix],
+    scale: Sequence[float],
+    order: Sequence[int],
+) -> tuple[Matrix, Matrix, float]:
+    """Improve the stages once.
+
+    Args:
+        slopes: The right-hand side at the three nodes.
+        loads: ``M`` times the turned stages.
+        turned: The stages in the coordinates in which the three equations are one real
+            and one complex equation.
+        factors: The factors of both matrices.
+        shares: What stands in front of ``M`` in them.
+        weights: The matrices that turn the stages there and back.
+        scale: The allowed error of every unknown.
+        order: The order of the unknowns in the elimination.
+
+    Returns:
+        The turned stages, the stages, and the sum of the squares of the changes in
+        units of the allowed errors.
+
+    References:
+        [EQ-ODE-RADAU-001], [REF-HAIRER-WANNER-1996, Section IV.8].
+
+    """
+    one, two = shares
+    (a, b, c), (d, e, f), (g, h, i) = weights[0]
+    first, second = [], []
+    for n in order:
+        p, q, r = slopes[0][n], slopes[1][n], slopes[2][n]
+        first.append(a * p + b * q + c * r - one * loads[0][n])
+        second.append(
+            complex(d * p + e * q + f * r, g * p + h * q + i * r)
+            - two * complex(loads[1][n], loads[2][n])
         )
-        return self.system.solved(
-            real, [f + m for f, m in zip(slope, mixed, strict=True)]
-        )
+    size = len(order)
+    change, both = [0.0] * size, [0j] * size
+    alone, pairs = _solution(factors[0], first), _solution(factors[1], second)
+    for n, x, z in zip(order, alone, pairs, strict=True):
+        change[n], both[n] = x, z
+    total = 0.0
+    for x, z, width in zip(change, both, scale, strict=True):
+        square = x * x + z.real * z.real + z.imag * z.imag
+        total += square / (width * width)
+    moved = (
+        tuple([v + x for v, x in zip(turned[0], change, strict=True)]),
+        tuple([v + z.real for v, z in zip(turned[1], both, strict=True)]),
+        tuple([v + z.imag for v, z in zip(turned[2], both, strict=True)]),
+    )
+    stages = [
+        tuple([a * p + b * q + c * r for p, q, r in zip(*moved, strict=True)])
+        for a, b, c in weights[1]
+    ]
+    return moved, tuple(stages), total
 
 
 @_equation("EQ-ODE-RADAU-004")

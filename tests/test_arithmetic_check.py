@@ -193,11 +193,15 @@ class Proofs(unittest.TestCase):
                 print(error)
             print(len(check_arithmetic().violations))
         """
-        for name in ("down", "up", "to zero"):
-            with self.subTest(switch=name):
-                found = run(SWITCHES[name], code)
-                self.assertRegex(found, "loaded by a thread whose arithmetic")
-                self.assertTrue(found.endswith("\n1"))
+        with tempfile.TemporaryDirectory() as folder:
+            kept = {"PYTHONPYCACHEPREFIX": folder, "PYTHONDONTWRITEBYTECODE": ""}
+            # A sound process translates the library, so that its constants are right.
+            self.assertEqual(run("", code, **kept), "0")
+            for name in ("down", "up", "to zero"):
+                with self.subTest(switch=name):
+                    found = run(SWITCHES[name], code, **kept)
+                    self.assertRegex(found, "loaded by a thread whose arithmetic")
+                    self.assertTrue(found.endswith("\n1"))
 
     @can_switch
     def test_wrong_ground_would_give_a_wrong_proof(self) -> None:

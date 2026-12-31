@@ -74,80 +74,87 @@ References:
 
 """
 
-from uncertis.methodlab.certify import (
-    VERDICTS,
-    CheckResult,
-    InvarianceResult,
-    MethodCard,
-    VarianceStability,
-    check_convergence_rate,
-    check_coverage,
-    check_efficiency_gain,
-    check_invariance,
-    check_unbiasedness,
-    check_variance,
-    check_variance_stability,
-    interval_verdict,
-    method_card,
-)
-from uncertis.methodlab.combinators import (
-    InfluenceAnalysis,
-    LevelDistribution,
-    LinearCombination,
-    OneStepEstimate,
-    TruncationDesign,
-    antithetic_estimator,
-    best_linear_unbiased_weights,
-    bootstrap_bias_corrected,
-    combine_unbiased,
-    control_variate_estimator,
-    coupled_sum_estimator,
-    empirical_influence,
-    extrapolated_estimator,
-    extrapolation_weights,
-    finite_levels,
-    geometric_levels,
-    jackknife_bias_corrected,
-    one_step_estimator,
-    optimal_level_probabilities,
-    pilot_covariance,
-    single_term_estimator,
-    sum_of_estimators,
-    thinned_estimator,
-    truncation_design,
-)
-from uncertis.methodlab.estimators import (
-    Draw,
-    Estimator,
-    ReplicateSummary,
-    estimator_from_function,
-    sample_mean,
-    summarize,
-    summarize_draws,
-)
-from uncertis.methodlab.racing import (
-    EfficiencyRanking,
-    HalvingResult,
-    HalvingRound,
-    SequentialComparison,
-    compare_sequentially,
-    rank_by_efficiency,
-    sequential_halving,
-)
-from uncertis.methodlab.simulation_study import (
-    MEASURES,
-    DataGeneratingMechanism,
-    Method,
-    MethodOutput,
-    PairedComparisonWarning,
-    Performance,
-    PrecisionComparison,
-    SimulationStudyResult,
-    StudyProtocol,
-    performance_measures,
-    repetitions_for_standard_error,
-    run_simulation_study,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.methodlab.certify import (
+        VERDICTS,
+        CheckResult,
+        InvarianceResult,
+        MethodCard,
+        VarianceStability,
+        check_convergence_rate,
+        check_coverage,
+        check_efficiency_gain,
+        check_invariance,
+        check_unbiasedness,
+        check_variance,
+        check_variance_stability,
+        interval_verdict,
+        method_card,
+    )
+    from uncertis.methodlab.combinators import (
+        InfluenceAnalysis,
+        LevelDistribution,
+        LinearCombination,
+        OneStepEstimate,
+        TruncationDesign,
+        antithetic_estimator,
+        best_linear_unbiased_weights,
+        bootstrap_bias_corrected,
+        combine_unbiased,
+        control_variate_estimator,
+        coupled_sum_estimator,
+        empirical_influence,
+        extrapolated_estimator,
+        extrapolation_weights,
+        finite_levels,
+        geometric_levels,
+        jackknife_bias_corrected,
+        one_step_estimator,
+        optimal_level_probabilities,
+        pilot_covariance,
+        single_term_estimator,
+        sum_of_estimators,
+        thinned_estimator,
+        truncation_design,
+    )
+    from uncertis.methodlab.estimators import (
+        Draw,
+        Estimator,
+        ReplicateSummary,
+        estimator_from_function,
+        sample_mean,
+        summarize,
+        summarize_draws,
+    )
+    from uncertis.methodlab.racing import (
+        EfficiencyRanking,
+        HalvingResult,
+        HalvingRound,
+        SequentialComparison,
+        compare_sequentially,
+        rank_by_efficiency,
+        sequential_halving,
+    )
+    from uncertis.methodlab.simulation_study import (
+        MEASURES,
+        DataGeneratingMechanism,
+        Method,
+        MethodOutput,
+        PairedComparisonWarning,
+        Performance,
+        PrecisionComparison,
+        SimulationStudyResult,
+        StudyProtocol,
+        performance_measures,
+        repetitions_for_standard_error,
+        run_simulation_study,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "MEASURES",

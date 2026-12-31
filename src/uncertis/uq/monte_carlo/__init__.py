@@ -72,97 +72,104 @@ References:
 
 """
 
-from uncertis.uq.monte_carlo.approximate_control_variates import (
-    ACVAllocation,
-    ACVDesign,
-    acv_allocation,
-    acv_design,
-    acv_estimate,
-)
-from uncertis.uq.monte_carlo.estimation import (
-    MonteCarloEstimate,
-    ProbabilityEstimate,
-    convergence_trace,
-    estimate_mean,
-    estimate_mean_streaming,
-    estimate_probability,
-    estimate_uniform_integral,
-)
-from uncertis.uq.monte_carlo.limit_simulation import (
-    CLTSimulation,
-    RunningMeanPaths,
-    WeakLawPoint,
-    simulate_clt_distance,
-    simulate_running_means,
-    simulate_weak_law,
-)
-from uncertis.uq.monte_carlo.multifidelity import (
-    InputSampler,
-    MFMCAllocation,
-    ModelFunction,
-    MultifidelityEstimate,
-    PilotStatistics,
-    mfmc_admissible,
-    mfmc_allocation,
-    mfmc_estimate,
-    mfmc_variance,
-    pilot_statistics,
-    select_mfmc_models,
-)
-from uncertis.uq.monte_carlo.multilevel import (
-    LevelSampler,
-    LevelStatistics,
-    MultilevelResult,
-    adaptive_multilevel_monte_carlo,
-    convergence_rates,
-    multilevel_monte_carlo,
-    optimal_level_allocation,
-)
-from uncertis.uq.monte_carlo.multilevel_blue import (
-    MLBLUEAllocation,
-    MultifidelityComparison,
-    MultifidelityComparisonRow,
-    compare_multifidelity_estimators,
-    mlblue_allocation,
-    mlblue_estimate,
-    mlblue_groups,
-    mlblue_variance,
-)
-from uncertis.uq.monte_carlo.stein import (
-    ControlFunctionalResult,
-    ControlFunctionalWeightsResult,
-    KernelSteinDiscrepancy,
-    ZeroVarianceResult,
-    estimate_control_functional,
-    estimate_control_functional_weights,
-    estimate_zero_variance,
-    kernel_stein_discrepancy,
-    median_heuristic_length_scale,
-    stein_kernel,
-    stein_polynomial_controls,
-)
-from uncertis.uq.monte_carlo.two_phase_importance import (
-    DefensiveMixture,
-    TwoPhaseImportanceResult,
-    check_selection_support,
-    defensive_mixture,
-    estimate_two_phase_importance,
-    two_phase_contribution,
-)
-from uncertis.uq.monte_carlo.variance_reduction import (
-    ControlVariateResult,
-    CostedEstimate,
-    EfficiencyComparison,
-    ImportanceSamplingResult,
-    StratifiedEstimate,
-    allocate_stratified_budget,
-    compare_efficiency,
-    estimate_antithetic_uniform,
-    estimate_conditional_expectation,
-    estimate_control_variate,
-    estimate_importance_sampling,
-    estimate_stratified_uniform,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.uq.monte_carlo.approximate_control_variates import (
+        ACVAllocation,
+        ACVDesign,
+        acv_allocation,
+        acv_design,
+        acv_estimate,
+    )
+    from uncertis.uq.monte_carlo.estimation import (
+        MonteCarloEstimate,
+        ProbabilityEstimate,
+        convergence_trace,
+        estimate_mean,
+        estimate_mean_streaming,
+        estimate_probability,
+        estimate_uniform_integral,
+    )
+    from uncertis.uq.monte_carlo.limit_simulation import (
+        CLTSimulation,
+        RunningMeanPaths,
+        WeakLawPoint,
+        simulate_clt_distance,
+        simulate_running_means,
+        simulate_weak_law,
+    )
+    from uncertis.uq.monte_carlo.multifidelity import (
+        InputSampler,
+        MFMCAllocation,
+        ModelFunction,
+        MultifidelityEstimate,
+        PilotStatistics,
+        mfmc_admissible,
+        mfmc_allocation,
+        mfmc_estimate,
+        mfmc_variance,
+        pilot_statistics,
+        select_mfmc_models,
+    )
+    from uncertis.uq.monte_carlo.multilevel import (
+        LevelSampler,
+        LevelStatistics,
+        MultilevelResult,
+        adaptive_multilevel_monte_carlo,
+        convergence_rates,
+        multilevel_monte_carlo,
+        optimal_level_allocation,
+    )
+    from uncertis.uq.monte_carlo.multilevel_blue import (
+        MLBLUEAllocation,
+        MultifidelityComparison,
+        MultifidelityComparisonRow,
+        compare_multifidelity_estimators,
+        mlblue_allocation,
+        mlblue_estimate,
+        mlblue_groups,
+        mlblue_variance,
+    )
+    from uncertis.uq.monte_carlo.stein import (
+        ControlFunctionalResult,
+        ControlFunctionalWeightsResult,
+        KernelSteinDiscrepancy,
+        ZeroVarianceResult,
+        estimate_control_functional,
+        estimate_control_functional_weights,
+        estimate_zero_variance,
+        kernel_stein_discrepancy,
+        median_heuristic_length_scale,
+        stein_kernel,
+        stein_polynomial_controls,
+    )
+    from uncertis.uq.monte_carlo.two_phase_importance import (
+        DefensiveMixture,
+        TwoPhaseImportanceResult,
+        check_selection_support,
+        defensive_mixture,
+        estimate_two_phase_importance,
+        two_phase_contribution,
+    )
+    from uncertis.uq.monte_carlo.variance_reduction import (
+        ControlVariateResult,
+        CostedEstimate,
+        EfficiencyComparison,
+        ImportanceSamplingResult,
+        StratifiedEstimate,
+        allocate_stratified_budget,
+        compare_efficiency,
+        estimate_antithetic_uniform,
+        estimate_conditional_expectation,
+        estimate_control_variate,
+        estimate_importance_sampling,
+        estimate_stratified_uniform,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "MonteCarloEstimate",

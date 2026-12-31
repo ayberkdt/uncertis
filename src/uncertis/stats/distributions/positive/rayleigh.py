@@ -24,6 +24,7 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.numerics.special.polygamma import EULER_GAMMA
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -34,6 +35,7 @@ from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.RAYLEIGH, "scale")
 @dataclass(frozen=True, slots=True)
 class Rayleigh(ContinuousDistribution):
     """The Rayleigh law ``f(x) = x / s^2 exp(-x^2 / (2 s^2))`` on ``x >= 0``.
@@ -291,7 +293,7 @@ class Rayleigh(ContinuousDistribution):
     @_equation("EQ-DIST-RAYLEIGH-001")
     @_source("REF-JKB-1994", where="Chapter 18", relation="background")
     def skewness(self) -> float:
-        """Return ``2 sqrt(pi) (pi - 3) / (4 - pi)^(3/2)``.
+        """Return ``2 sqrt(pi) (pi - 3) / (4 - pi)^(3/2)``, as the nearest double.
 
         Equation:
             [EQ-DIST-RAYLEIGH-001].
@@ -300,7 +302,7 @@ class Rayleigh(ContinuousDistribution):
             [REF-JKB-1994, Chapter 18].
 
         """
-        return 2.0 * math.sqrt(math.pi) * (math.pi - 3.0) / math.pow(4.0 - math.pi, 1.5)
+        return 0.6311106578189372
 
     @property
     @_equation("EQ-DIST-RAYLEIGH-001")
@@ -308,6 +310,9 @@ class Rayleigh(ContinuousDistribution):
     def kurtosis(self) -> float:
         """Return the excess kurtosis ``-(6 pi^2 - 24 pi + 16) / (4 - pi)^2``.
 
+        The three terms cancel to a hundredth of their size, so the number stands here
+        as the double that is nearest to it.
+
         Equation:
             [EQ-DIST-RAYLEIGH-001].
 
@@ -315,8 +320,7 @@ class Rayleigh(ContinuousDistribution):
             [REF-JKB-1994, Chapter 18].
 
         """
-        pi = math.pi
-        return -(6.0 * pi * pi - 24.0 * pi + 16.0) / (4.0 - pi) ** 2
+        return 0.24508930068763807
 
     @property
     @_equation("EQ-DIST-RAYLEIGH-001")
@@ -333,6 +337,7 @@ class Rayleigh(ContinuousDistribution):
         """
         return 1.0 + math.log(self.scale / math.sqrt(2.0)) + 0.5 * EULER_GAMMA
 
+    @_families.drawn
     @_equation("EQ-DIST-RAYLEIGH-001")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

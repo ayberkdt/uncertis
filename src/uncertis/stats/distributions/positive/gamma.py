@@ -8,12 +8,14 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -40,6 +42,7 @@ from uncertis.stats.distributions._log_tails import (
 )
 from uncertis.stats.distributions._special import (
     LARGE_SHAPE,
+    gamma_entropy_nats,
     log_gamma_kernel,
     regularized_gamma_p,
     regularized_gamma_q,
@@ -48,6 +51,7 @@ from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.GAMMA, "shape", "rate")
 @dataclass(frozen=True, slots=True)
 class Gamma(ContinuousDistribution):
     """A gamma law with shape ``k`` and rate ``lambda`` (scale ``1/lambda``).
@@ -211,7 +215,7 @@ class Gamma(ContinuousDistribution):
         # lgamma(k) (size k log k) against k log(lambda x); variables take
         # their derivatives from the closed form ([EQ-DIST-AD-001]).
         shape, rate, value = primal(self.shape), primal(self.rate), primal(point)
-        accurate = log_gamma_kernel(shape, value, rate) - math.log(value)
+        accurate = on_floats(_accurate_log_density, shape, rate, value)
         return with_value(accurate, log_density)
 
     @_equation("EQ-DIST-GAM-001")
@@ -303,6 +307,7 @@ class Gamma(ContinuousDistribution):
             return 0.0
         return regularized_gamma_q(self.shape, scaled)
 
+    @_families.inverted
     @_equation("EQ-DIST-GAM-003")
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
@@ -513,6 +518,57 @@ class Gamma(ContinuousDistribution):
             math.sqrt(self.shape) / self.rate, "Gamma", "standard deviation"
         )
 
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 17", relation="background")
+    def skewness(self) -> float:
+        """Return ``2/sqrt(shape)``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 17].
+
+        """
+        return 2.0 / math.sqrt(self.shape)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 17", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``6/shape``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 17].
+
+        """
+        return finite_or_overflow(6.0 / self.shape, "Gamma", "excess kurtosis")
+
+    @property
+    @_equation("EQ-INFO-DH-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return ``k + log Gamma(k) + (1 - k) psi(k) - log(rate)``, ``k = shape``.
+
+        For a large shape the terms of size ``k log k`` cancel analytically.
+
+        Equation:
+            [EQ-INFO-DH-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        return gamma_entropy_nats(self.shape) - math.log(self.rate)
+
+    @_families.drawn
     @_equation("EQ-DIST-GAM-005")
     @_source("REF-MARSAGLIA-TSANG-2000", where=None, relation="background")
     def sample(
@@ -550,3 +606,15 @@ class Gamma(ContinuousDistribution):
                 raise OverflowError("gamma sample exceeds float range")
             observations.append(math.exp(logarithm) if logarithm > -745.2 else 0.0)
         return tuple(observations)
+
+
+@_equation("EQ-DIST-GAM-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.11", relation="background")
+def _accurate_log_density(shape: float, rate: float, x: float) -> float:
+    """Return the log-density for a large shape, without a difference of large terms.
+
+    References:
+        [EQ-DIST-GAM-001], [REF-NIST-DLMF-GAMMA, Section 5.11].
+
+    """
+    return log_gamma_kernel(shape, x, rate) - math.log(x)

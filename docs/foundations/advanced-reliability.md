@@ -82,6 +82,15 @@ condition fails, the code raises an error. When `1 + beta kappa_i <= 0`, the
 paraboloid does not approximate the failure domain, and continuing would give
 a wrong number.
 
+Both approximate the probability of the paraboloid itself.
+`paraboloid_probability(beta, curvatures)` returns that number, and
+`SORMResult.paraboloid_probability` returns it for the fitted curvatures
+[EQ-REL-SORM-004]. It is the tail of a quadratic form in normal variables, one
+integral for any number of variables, and holds for a small `beta` too. For
+`beta = 1` and the curvatures `(0.5, -0.3)` it is 0.15256; Breitung's formula gives
+0.15483 and that of Hohenbichler and Rackwitz 0.16225. What the limit state has
+beyond the second order is in none of the three.
+
 ## 4. Sampling around the design point and subset simulation
 
 `design_point_importance_sampling` draws from `N(u*, I)` and weights each draw
@@ -270,8 +279,8 @@ calls.
 *FORM and both SORM corrections sit on the exact value because `G = 0` is a plane in `u`; importance sampling around the design point reaches a c.o.v. of 0.046 with 2,035 calls, while 20,000 crude Monte Carlo draws see two failures and leave a c.o.v. of 0.71, with a Wilson interval that spans more than a factor of ten.*
 
 The curvature correction matters for the parabolic limit state
-`G = 3 - u2 + kappa u1^2 / 2`. Its exact value comes from Gauss-Hermite
-quadrature of `E[Phi(-(3 + kappa U^2/2))]`:
+`G = 3 - u2 + kappa u1^2 / 2`. Its exact value is `paraboloid_probability(3, [kappa])`,
+and Gauss-Hermite quadrature of `E[Phi(-(3 + kappa U^2/2))]` agrees:
 
 | `kappa` | exact | FORM | Breitung | Hohenbichler-Rackwitz |
 | --- | --- | --- | --- | --- |

@@ -28,7 +28,9 @@ from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg import Matrix, Vector, identity, lu_solve_many, sandwich
 from uncertis.numerics.optimize import brent_root, central_jacobian
 from uncertis.numerics.special.polygamma import EULER_GAMMA
-from uncertis.stats.distributions import GeneralizedExtremeValue
+from uncertis.stats.distributions import GeneralizedExtremeValue, Weibull
+from uncertis.stats.distributions._likelihood import log_likelihood as _log_likelihood
+from uncertis.stats.distributions._moments import power_skewness, power_variance
 from uncertis.stats.inference.estimation.fitting import (
     BETA_FAMILY,
     EXPONENTIAL_FAMILY,
@@ -49,25 +51,8 @@ MomentCovariance = Literal["model", "empirical"]
 
 _COVARIANCES = ("model", "empirical")
 _ZETA_3 = 1.2020569031595942
-# zeta(k) for k = 2..30, used by the small-shape GEV skewness series; the
-# values for k >= 13 are partial sums over n < 40 (tail below 1e-19).
-_ZETA = (
-    math.pi**2 / 6.0,
-    _ZETA_3,
-    math.pi**4 / 90.0,
-    1.0369277551433699,
-    math.pi**6 / 945.0,
-    1.0083492773819228,
-    math.pi**8 / 9450.0,
-    1.0020083928260822,
-    math.pi**10 / 93555.0,
-    1.0004941886041195,
-    691.0 * math.pi**12 / 638512875.0,
-) + tuple(math.fsum(n ** (-k) for n in range(1, 40)) for k in range(13, 31))
-_GEV_SERIES_THRESHOLD = 0.05
 _GEV_QUADRATURE_THRESHOLD = 0.1
 _GEV_SHAPE_FLOOR = -50.0
-_GUMBEL_SKEWNESS = 2.0 * _ZETA_3 / math.pow(math.pi**2 / 6.0, 1.5)
 _MOMENT_NAMES = ("mean", "variance", "third central moment")
 
 
@@ -193,59 +178,6 @@ def _central_from_cumulants(variance: float, k3: float, k4: float, order: int) -
     raise ValueError(f"central moment of order {order} is not provided")
 
 
-@_source("REF-NIST-DLMF-GAMMA", where="Section 5.7", relation="background")
-def _phi(x: float) -> float:
-    """Return ``exp(x) - 1 - x`` without cancellation for small ``|x|``.
-
-    References:
-        [REF-NIST-DLMF-GAMMA, Section 5.7]. No new equation is evaluated.
-
-    """
-    if abs(x) >= 0.1:
-        return math.expm1(x) - x
-    term = x * x / 2.0
-    total = 0.0
-    for order in range(3, 24):
-        total += term
-        term *= x / order
-    return total
-
-
-@_equation("EQ-INF-MOM-003")
-@_source("REF-NIST-DLMF-GAMMA", where="Section 5.7", relation="background")
-def _gev_shape_differences(xi: float) -> tuple[float, float, float]:
-    """Return ``a = L2 - 2 L1``, ``b = L3 - 3 L1``, and ``d = b - 3a`` over ``xi^p``.
-
-    ``L_k = log Gamma(1 - k xi)``. The values returned are ``a / xi^2``,
-    ``b / xi^2``, and ``d / xi^3``; for ``|xi| < 0.05`` they come from the
-    series ``log Gamma(1 - z) = gamma_E z + sum_(k>=2) zeta(k) z^k / k``, in
-    which the leading terms cancel exactly.
-
-    References:
-        [EQ-INF-MOM-003], [REF-NIST-DLMF-GAMMA, Section 5.7].
-
-    """
-    if abs(xi) < _GEV_SERIES_THRESHOLD:
-        a_scaled = b_scaled = d_scaled = 0.0
-        for index in range(len(_ZETA) - 1, -1, -1):
-            order = index + 2
-            zeta = _ZETA[index]
-            a_scaled = a_scaled * xi + zeta * (2.0**order - 2.0) / order
-            b_scaled = b_scaled * xi + zeta * (3.0**order - 3.0) / order
-            if order >= 3:
-                d_scaled = (
-                    d_scaled * xi + zeta * (3.0**order - 3.0 * 2.0**order + 3.0) / order
-                )
-        return a_scaled, b_scaled, d_scaled
-    l1 = math.lgamma(1.0 - xi)
-    l2 = math.lgamma(1.0 - 2.0 * xi)
-    l3 = math.lgamma(1.0 - 3.0 * xi)
-    a = l2 - 2.0 * l1
-    b = l3 - 3.0 * l1
-    d = (l3 - 3.0 * l2) + 3.0 * l1
-    return a / (xi * xi), b / (xi * xi), d / (xi * xi * xi)
-
-
 @_equation("EQ-INF-MOM-003")
 @_source("REF-COLES-2001", where="Section 3.1", relation="background")
 @_source("REF-NIST-DLMF-GAMMA", where="Section 5.7", relation="background")
@@ -254,11 +186,9 @@ def _gev_skewness(xi: float) -> float:
 
     With ``g_k = Gamma(1 - k xi)``, the skewness is
     ``sign(xi) (g3 - 3 g1 g2 + 2 g1^3) / (g2 - g1^2)^(3/2)``. It is evaluated
-    as ``(d + phi(b) - 3 phi(a)) / xi^3`` over ``(expm1(a) / xi^2)^(3/2)``
-    with ``a = L2 - 2 L1``, ``b = L3 - 3 L1``, ``d = b - 3a``,
-    ``L_k = log g_k``, and ``phi(x) = e^x - 1 - x``, which is free of the
-    ``O(xi^3)`` cancellation of the textbook form; the limit at ``xi = 0`` is
-    the Gumbel value ``12 sqrt(6) zeta(3) / pi^3 = 1.1395...``.
+    by :func:`~uncertis.stats.distributions._moments.power_skewness`, without
+    the ``O(xi^3)`` cancellation of the textbook form; the limit at ``xi = 0``
+    is the Gumbel value ``12 sqrt(6) zeta(3) / pi^3 = 1.1395...``.
 
     Args:
         xi: Finite shape (climate convention: ``xi > 0`` is heavy-tailed).
@@ -282,14 +212,7 @@ def _gev_skewness(xi: float) -> float:
         raise ValueError("xi must be finite")
     if shape >= 1.0 / 3.0:
         return math.inf
-    if shape == 0.0:
-        return _GUMBEL_SKEWNESS
-    a_scaled, b_scaled, d_scaled = _gev_shape_differences(shape)
-    square = shape * shape
-    a, b = a_scaled * square, b_scaled * square
-    third = d_scaled + (_phi(b) - 3.0 * _phi(a)) / (square * shape)
-    spread = math.expm1(a) / square
-    return third / math.pow(spread, 1.5)
+    return -power_skewness(-shape)
 
 
 @_equation("EQ-NUM-TRAP-001")
@@ -508,19 +431,6 @@ def _gamma_central(theta: Vector, order: int) -> float:
 
 
 @_equation("EQ-DIST-WEIB-004")
-@_source("REF-JKB-1994", where="Chapter 21", relation="background")
-def _weibull_raw(theta: Vector, order: int) -> float:
-    """Return ``E[X^r] = scale^r Gamma(1 + r/shape)``.
-
-    References:
-        [EQ-DIST-WEIB-004], [REF-JKB-1994, Chapter 21].
-
-    """
-    shape, scale = theta
-    return scale**order * math.gamma(1.0 + order / shape)
-
-
-@_equation("EQ-DIST-WEIB-004")
 @_equation("EQ-DIST-WEIB-005")
 def _weibull_forward(theta: Vector) -> Vector:
     """Return the Weibull mean and variance.
@@ -530,10 +440,8 @@ def _weibull_forward(theta: Vector) -> Vector:
 
     """
     shape, scale = theta
-    log_first = math.lgamma(1.0 + 1.0 / shape)
-    ratio = math.expm1(math.lgamma(1.0 + 2.0 / shape) - 2.0 * log_first)
-    mean = scale * math.exp(log_first)
-    return (mean, mean * mean * ratio)
+    mean = scale * math.exp(math.lgamma(1.0 + 1.0 / shape))
+    return (mean, (mean / shape) ** 2 * power_variance(1.0 / shape))
 
 
 @_equation("EQ-INF-MOM-003")
@@ -560,9 +468,8 @@ def _weibull_inverse(moments: Vector) -> Vector:
             [EQ-INF-MOM-003]. No new equation is evaluated.
 
         """
-        shape = math.exp(log_shape)
-        excess = math.lgamma(1.0 + 2.0 / shape) - 2.0 * math.lgamma(1.0 + 1.0 / shape)
-        return math.log(math.expm1(excess)) - target
+        excess = math.log(power_variance(math.exp(-log_shape)))
+        return excess - 2.0 * log_shape - target
 
     lower, upper = math.log(0.01), math.log(1e6)
     if equation(lower) < 0.0 or equation(upper) > 0.0:
@@ -575,20 +482,26 @@ def _weibull_inverse(moments: Vector) -> Vector:
     return (shape, mean / math.exp(math.lgamma(1.0 + 1.0 / shape)))
 
 
-@_equation("EQ-DIST-WEIB-004")
+@_equation("EQ-DIST-BASE-008")
 @_source("REF-JKB-1994", where="Chapter 21", relation="background")
 def _weibull_central(theta: Vector, order: int) -> float:
-    """Return a central moment of the Weibull law from its raw moments.
+    """Return the second, third or fourth central moment of the Weibull law.
+
+    The raw moments agree in most digits for a large shape, so the central ones
+    come from the skewness and the kurtosis of the law.
 
     References:
-        [EQ-DIST-WEIB-004], [REF-JKB-1994, Chapter 21].
+        [EQ-DIST-BASE-008], [REF-JKB-1994, Chapter 21].
 
     """
-    mean = _weibull_raw(theta, 1)
-    return math.fsum(
-        math.comb(order, i) * _weibull_raw(theta, i) * (-mean) ** (order - i)
-        for i in range(order + 1)
-    )
+    law = Weibull(*theta)
+    if order == 2:
+        return law.variance
+    if order == 3:
+        return law.skewness * law.std**3
+    if order == 4:
+        return (law.kurtosis + 3.0) * law.variance**2
+    raise ValueError(f"central moment of order {order} is not provided")
 
 
 @_equation("EQ-INF-MOM-002")
@@ -1179,7 +1092,7 @@ def fit_distribution_moments(
     estimates = tuple(float(value) for value in rule.inverse(moments))
     law = family.build(estimates)
     try:
-        log_likelihood = math.fsum(law.log_pdf(x) for x in sample)
+        log_likelihood = _log_likelihood(law, sample)
     except (ValueError, ArithmeticError):
         log_likelihood = -math.inf
     if math.isnan(log_likelihood):

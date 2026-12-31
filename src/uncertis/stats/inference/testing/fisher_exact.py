@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import bisect
 import math
-import random
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
@@ -44,6 +43,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import clamp_probability, integer_seed, seeded_generator
+from uncertis.core._draws import shuffles
 from uncertis.core.validation import require_non_negative_integer
 
 _RELATIVE_TIE = 1.0 + 1e-7
@@ -466,13 +466,10 @@ def _exact_p_value(
 
 @_equation("EQ-INF-FISHER-RXC-001")
 @_source("REF-AGRESTI-2013", where="Chapter 3", relation="background")
-def _random_table(
-    row_totals: Sequence[int],
-    column_labels: list[int],
-    columns: int,
-    generator: random.Random,
+def _table_of_units(
+    row_totals: Sequence[int], column_labels: Sequence[int], columns: int
 ) -> list[int]:
-    """Draw a table with the given margins from the multiple hypergeometric law.
+    """Count the units of a random order in the cells of a table with given margins.
 
     Shuffling the column labels of the ``N`` units and cutting them into
     consecutive blocks of the row totals gives every arrangement of units
@@ -480,10 +477,9 @@ def _random_table(
 
     Args:
         row_totals: Row totals.
-        column_labels: Column label of each unit, ``c_j`` copies of ``j``;
-            shuffled in place.
+        column_labels: Column label of each unit, ``c_j`` copies of ``j`` in
+            random order.
         columns: Number of columns.
-        generator: Seeded random generator.
 
     Returns:
         Cell counts in row-major order.
@@ -492,7 +488,6 @@ def _random_table(
         [EQ-INF-FISHER-RXC-001], [REF-AGRESTI-2013, Chapter 3].
 
     """
-    generator.shuffle(column_labels)
     cells = [0] * (len(row_totals) * columns)
     start = 0
     for i, total in enumerate(row_totals):
@@ -606,8 +601,8 @@ def fisher_exact_rxc_test(
     labels = [j for j, c in enumerate(column_totals) for _ in range(c)]
     threshold = observed + math.log(_RELATIVE_TIE)
     extreme = 0
-    for _ in range(draws):
-        cells = _random_table(row_totals, labels, shape[1], generator)
+    for order in shuffles(generator, labels, draws):
+        cells = _table_of_units(row_totals, order, shape[1])
         if -math.fsum(log_factorial[x] for x in cells) <= threshold:
             extreme += 1
     p_value = (1 + extreme) / (draws + 1)

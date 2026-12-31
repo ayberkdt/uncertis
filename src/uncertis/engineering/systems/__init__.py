@@ -87,109 +87,116 @@ References:
 
 """
 
-from uncertis.engineering.systems.adapters import (
-    MarkovComponent,
-    SemiMarkovComponent,
-    SubsystemComponent,
-)
-from uncertis.engineering.systems.bdd import (
-    BDD,
-    PolynomialMoments,
-    ReorderResult,
-    VariableEffect,
-)
-from uncertis.engineering.systems.ccf import (
-    AlphaFactorGroup,
-    BetaFactorGroup,
-    CCFEvent,
-    CCFGroup,
-    CommonCauseExpansion,
-    MultipleGreekLetterGroup,
-    expand_common_cause,
-    normalisation,
-    order_probabilities,
-)
-from uncertis.engineering.systems.components import (
-    ComponentModel,
-    DemandComponent,
-    ExponentialComponent,
-    FixedProbability,
-    LifeDistributionComponent,
-    PeriodicallyTestedComponent,
-    RepairableComponent,
-    WeibullComponent,
-)
-from uncertis.engineering.systems.dynamic import (
-    DFTMonteCarloEstimate,
-    DFTStateSpace,
-    DynamicBasicEvent,
-    DynamicFaultTree,
-    DynamicGate,
-    and_gate,
-    fdep_gate,
-    monte_carlo_unreliability,
-    or_gate,
-    pand_gate,
-    seq_gate,
-    spare_gate,
-    vote_gate,
-)
-from uncertis.engineering.systems.epistemic_ccf import (
-    CCFIntervalBounds,
-    EpistemicCCFResult,
-    ccf_interval_bounds,
-    ccf_parameter_uncertainty,
-)
-from uncertis.engineering.systems.importance import (
-    ImportanceMeasures,
-    importance_measures,
-    structural_importance,
-)
-from uncertis.engineering.systems.markov import (
-    MarkovReliabilityModel,
-    from_states,
-    load_sharing_pair,
-    parallel_redundant_pair,
-    repairable_k_out_of_n,
-    single_repairable_unit,
-    standby_system,
-)
-from uncertis.engineering.systems.phased import (
-    Phase,
-    PhasedMission,
-    PhasedMissionResult,
-)
-from uncertis.engineering.systems.phased_markov import (
-    DiscreteMissionOutcome,
-    MarkovPhasedMission,
-    MarkovPhasedMissionResult,
-    MissionPhase,
-    MissionStage,
-    MissionStageModel,
-    discrete_mission_outcome,
-)
-from uncertis.engineering.systems.semi_markov import (
-    SemiMarkovReliabilityModel,
-    alternating_renewal_unit,
-)
-from uncertis.engineering.systems.structure import (
-    Component,
-    Expression,
-    KOutOfN,
-    Parallel,
-    ReliabilityBounds,
-    ReliabilityMoments,
-    Series,
-    SystemStructure,
-    bridge,
-    compile_expression,
-    expression_components,
-    from_fault_tree,
-    k_out_of_n,
-    parallel,
-    series,
-)
-from uncertis.engineering.systems.system import MTTFResult, SystemModel
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.engineering.systems.adapters import (
+        MarkovComponent,
+        SemiMarkovComponent,
+        SubsystemComponent,
+    )
+    from uncertis.engineering.systems.bdd import (
+        BDD,
+        PolynomialMoments,
+        ReorderResult,
+        VariableEffect,
+    )
+    from uncertis.engineering.systems.ccf import (
+        AlphaFactorGroup,
+        BetaFactorGroup,
+        CCFEvent,
+        CCFGroup,
+        CommonCauseExpansion,
+        MultipleGreekLetterGroup,
+        expand_common_cause,
+        normalisation,
+        order_probabilities,
+    )
+    from uncertis.engineering.systems.components import (
+        ComponentModel,
+        DemandComponent,
+        ExponentialComponent,
+        FixedProbability,
+        LifeDistributionComponent,
+        PeriodicallyTestedComponent,
+        RepairableComponent,
+        WeibullComponent,
+    )
+    from uncertis.engineering.systems.dynamic import (
+        DFTMonteCarloEstimate,
+        DFTStateSpace,
+        DynamicBasicEvent,
+        DynamicFaultTree,
+        DynamicGate,
+        and_gate,
+        fdep_gate,
+        monte_carlo_unreliability,
+        or_gate,
+        pand_gate,
+        seq_gate,
+        spare_gate,
+        vote_gate,
+    )
+    from uncertis.engineering.systems.epistemic_ccf import (
+        CCFIntervalBounds,
+        EpistemicCCFResult,
+        ccf_interval_bounds,
+        ccf_parameter_uncertainty,
+    )
+    from uncertis.engineering.systems.importance import (
+        ImportanceMeasures,
+        importance_measures,
+        structural_importance,
+    )
+    from uncertis.engineering.systems.markov import (
+        MarkovReliabilityModel,
+        from_states,
+        load_sharing_pair,
+        parallel_redundant_pair,
+        repairable_k_out_of_n,
+        single_repairable_unit,
+        standby_system,
+    )
+    from uncertis.engineering.systems.phased import (
+        Phase,
+        PhasedMission,
+        PhasedMissionResult,
+    )
+    from uncertis.engineering.systems.phased_markov import (
+        DiscreteMissionOutcome,
+        MarkovPhasedMission,
+        MarkovPhasedMissionResult,
+        MissionPhase,
+        MissionStage,
+        MissionStageModel,
+        discrete_mission_outcome,
+    )
+    from uncertis.engineering.systems.semi_markov import (
+        SemiMarkovReliabilityModel,
+        alternating_renewal_unit,
+    )
+    from uncertis.engineering.systems.structure import (
+        Component,
+        Expression,
+        KOutOfN,
+        Parallel,
+        ReliabilityBounds,
+        ReliabilityMoments,
+        Series,
+        SystemStructure,
+        bridge,
+        compile_expression,
+        expression_components,
+        from_fault_tree,
+        k_out_of_n,
+        parallel,
+        series,
+    )
+    from uncertis.engineering.systems.system import MTTFResult, SystemModel
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "BDD",

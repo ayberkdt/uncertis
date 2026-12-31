@@ -122,135 +122,142 @@ References:
 
 """
 
-from uncertis.inverse.filtering.benchmark_models import (
-    LORENZ63_STEP,
-    LORENZ96_STEP,
-    lorenz63,
-    lorenz63_rhs,
-    lorenz96,
-    lorenz96_rhs,
-)
-from uncertis.inverse.filtering.consistency import (
-    CovarianceRealismResult,
-    NeesResult,
-    NisResult,
-    WhitenessResult,
-    covariance_realism,
-    innovation_whiteness_test,
-    nees,
-    nees_from_filter,
-    nees_series,
-    nees_test,
-    nees_test_from_filters,
-    nis_series,
-    nis_test,
-    nis_test_from_filter,
-)
-from uncertis.inverse.filtering.extended import (
-    UnscentedTransformResult,
-    UnscentedWeights,
-    extended_kalman_filter,
-    unscented_kalman_filter,
-    unscented_transform,
-    unscented_update,
-)
-from uncertis.inverse.filtering.extended_score import (
-    ExtendedKalmanObjective,
-    ExtendedKalmanScoreResult,
-)
-from uncertis.inverse.filtering.gaussian_mixture import (
-    GaussianMixturePropagation,
-    GaussianMixtureState,
-    UnivariateSplitting,
-    nonlinearity_index,
-    propagate_gaussian_mixture,
-    propagate_gaussian_mixture_procedure,
-    split_gaussian,
-    univariate_splitting,
-)
-from uncertis.inverse.filtering.inertial import (
-    INERTIAL_STATE,
-    InertialIncrement,
-    inertial_model,
-    inertial_step,
-)
-from uncertis.inverse.filtering.kalman import (
-    GaussianState,
-    KalmanConditioningWarning,
-    KalmanFilterResult,
-    MeasurementUpdate,
-    SmootherResult,
-    SteadyStateKalman,
-    gain_from_cross_covariance,
-    gaussian_log_density,
-    kalman_filter,
-    kalman_predict,
-    kalman_update,
-    linear_gaussian_update,
-    rts_smoother,
-    steady_state_kalman,
-)
-from uncertis.inverse.filtering.on_groups import (
-    GroupFilterResult,
-    GroupModel,
-    GroupSensor,
-    group_kalman_filter,
-    group_particle_filter,
-    group_smoother,
-    group_unscented_filter,
-)
-from uncertis.inverse.filtering.parameter_estimation import (
-    EMResult,
-    StateSpaceFit,
-    fit_state_space_mle,
-    linear_gaussian_em,
-    particle_marginal_metropolis_hastings,
-    smoothed_lag_one_covariances,
-)
-from uncertis.inverse.filtering.particle import (
-    ParticleDegeneracyWarning,
-    ParticleFilterResult,
-    bootstrap_particle_filter,
-    effective_sample_size,
-    systematic_resample,
-)
-from uncertis.inverse.filtering.particle_proposals import (
-    auxiliary_particle_filter,
-    optimal_proposal_particle_filter,
-)
-from uncertis.inverse.filtering.particle_smoothing import (
-    ParticleSmootherResult,
-    ffbs_particle_smoother,
-)
-from uncertis.inverse.filtering.remainder_robust import (
-    RemainderRobustGain,
-    RemainderRobustUpdate,
-    gaussian_remainder_bound,
-    remainder_robust_gain,
-    remainder_robust_update,
-)
-from uncertis.inverse.filtering.state_space import (
-    LinearGaussianStateSpace,
-    NonlinearStateSpace,
-    StateSpaceModel,
-    StateSpaceSimulation,
-    simulate,
-)
-from uncertis.inverse.filtering.state_space_dual_derivatives import (
-    dual_matrix_derivatives,
-    dual_vector_derivatives,
-)
-from uncertis.inverse.filtering.state_space_information import (
-    StateSpaceDesign,
-    StateSpaceParameterModel,
-    rank_state_space_designs,
-    sampling_schedules,
-)
-from uncertis.inverse.filtering.state_space_observation_information import (
-    ModelDerivatives,
-    PerStep,
-    StateSpaceObservationModel,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.inverse.filtering.benchmark_models import (
+        LORENZ63_STEP,
+        LORENZ96_STEP,
+        lorenz63,
+        lorenz63_rhs,
+        lorenz96,
+        lorenz96_rhs,
+    )
+    from uncertis.inverse.filtering.consistency import (
+        CovarianceRealismResult,
+        NeesResult,
+        NisResult,
+        WhitenessResult,
+        covariance_realism,
+        innovation_whiteness_test,
+        nees,
+        nees_from_filter,
+        nees_series,
+        nees_test,
+        nees_test_from_filters,
+        nis_series,
+        nis_test,
+        nis_test_from_filter,
+    )
+    from uncertis.inverse.filtering.extended import (
+        UnscentedTransformResult,
+        UnscentedWeights,
+        extended_kalman_filter,
+        unscented_kalman_filter,
+        unscented_transform,
+        unscented_update,
+    )
+    from uncertis.inverse.filtering.extended_score import (
+        ExtendedKalmanObjective,
+        ExtendedKalmanScoreResult,
+    )
+    from uncertis.inverse.filtering.gaussian_mixture import (
+        GaussianMixturePropagation,
+        GaussianMixtureState,
+        UnivariateSplitting,
+        nonlinearity_index,
+        propagate_gaussian_mixture,
+        propagate_gaussian_mixture_procedure,
+        split_gaussian,
+        univariate_splitting,
+    )
+    from uncertis.inverse.filtering.inertial import (
+        INERTIAL_STATE,
+        InertialIncrement,
+        inertial_model,
+        inertial_step,
+    )
+    from uncertis.inverse.filtering.kalman import (
+        GaussianState,
+        KalmanConditioningWarning,
+        KalmanFilterResult,
+        MeasurementUpdate,
+        SmootherResult,
+        SteadyStateKalman,
+        gain_from_cross_covariance,
+        gaussian_log_density,
+        kalman_filter,
+        kalman_predict,
+        kalman_update,
+        linear_gaussian_update,
+        rts_smoother,
+        steady_state_kalman,
+    )
+    from uncertis.inverse.filtering.on_groups import (
+        GroupFilterResult,
+        GroupModel,
+        GroupSensor,
+        group_kalman_filter,
+        group_particle_filter,
+        group_smoother,
+        group_unscented_filter,
+    )
+    from uncertis.inverse.filtering.parameter_estimation import (
+        EMResult,
+        StateSpaceFit,
+        fit_state_space_mle,
+        linear_gaussian_em,
+        particle_marginal_metropolis_hastings,
+        smoothed_lag_one_covariances,
+    )
+    from uncertis.inverse.filtering.particle import (
+        ParticleDegeneracyWarning,
+        ParticleFilterResult,
+        bootstrap_particle_filter,
+        effective_sample_size,
+        systematic_resample,
+    )
+    from uncertis.inverse.filtering.particle_proposals import (
+        auxiliary_particle_filter,
+        optimal_proposal_particle_filter,
+    )
+    from uncertis.inverse.filtering.particle_smoothing import (
+        ParticleSmootherResult,
+        ffbs_particle_smoother,
+    )
+    from uncertis.inverse.filtering.remainder_robust import (
+        RemainderRobustGain,
+        RemainderRobustUpdate,
+        gaussian_remainder_bound,
+        remainder_robust_gain,
+        remainder_robust_update,
+    )
+    from uncertis.inverse.filtering.state_space import (
+        LinearGaussianStateSpace,
+        NonlinearStateSpace,
+        StateSpaceModel,
+        StateSpaceSimulation,
+        simulate,
+    )
+    from uncertis.inverse.filtering.state_space_dual_derivatives import (
+        dual_matrix_derivatives,
+        dual_vector_derivatives,
+    )
+    from uncertis.inverse.filtering.state_space_information import (
+        StateSpaceDesign,
+        StateSpaceParameterModel,
+        rank_state_space_designs,
+        sampling_schedules,
+    )
+    from uncertis.inverse.filtering.state_space_observation_information import (
+        ModelDerivatives,
+        PerStep,
+        StateSpaceObservationModel,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "INERTIAL_STATE",

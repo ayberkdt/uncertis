@@ -22,8 +22,12 @@ Main entry points:
     ``gaussian_disc_probability``: probability that a two-dimensional
         Gaussian vector lies in a disc (the short-encounter collision
         probability), by quadrature.
-    ``gaussian_ball_probability``: the same in ``n`` dimensions by Ruben's
-        chi-square series with a rigorous truncation bound.
+    ``NormalQuadraticForm``: law of ``X' A X + b' X + c`` for a normal vector:
+        distribution function, tails, density and quantiles, for weights of both
+        signs, by one contour integral (ADR-0726).
+    ``gaussian_ball_probability``: the probability of a ball in ``n`` dimensions by
+        Ruben's chi-square series with a rigorous truncation bound, or by the
+        contour integral where the series is too long.
     ``isotropic_gaussian_ball_probability``: closed form for ``s^2 I``
         (noncentral chi-square, the Rice law for ``n = 2``).
     ``small_disc_probability``, ``maximum_disc_probability``: the small-disc
@@ -52,10 +56,9 @@ Common pitfalls:
       at the origin: subtract the centre from the mean first. The
       ``error_estimate`` of a ``BallProbability`` is a bound only when its
       ``rigorous`` field is true (the Ruben series form); it is an estimate
-      for the quadrature, the isotropic Poisson form (its truncation bound
-      plus an empirical rounding allowance, which covered the error against
-      a 50-digit reference in every case checked) and the small-disc
-      approximation.
+      for the quadrature, for the contour integral (an allowance for rounding,
+      which covered the error against ball arithmetic in every case checked) and
+      for the small-disc approximation.
     - ``Dirichlet.log_pdf`` raises ``ValueError`` for a vector whose sum is
       not one but returns ``-inf`` for a negative component.
     - The ``log_marginal_likelihood`` of ``dirichlet_posterior`` is that of
@@ -71,50 +74,61 @@ References:
 
 """
 
-from uncertis.numerics.linalg import Matrix, Vector
-from uncertis.stats.multivariate.ball_probability import (
-    BallProbability,
-    MaximumBallProbability,
-    gaussian_ball_probability,
-    gaussian_disc_probability,
-    isotropic_gaussian_ball_probability,
-    maximum_disc_probability,
-    noncentral_chi_square_cdf,
-    small_disc_probability,
-)
-from uncertis.stats.multivariate.batch_normal import BatchLogDensity, batch_log_pdf
-from uncertis.stats.multivariate.conjugate import (
-    DirichletPosterior,
-    NormalInverseWishart,
-    NormalInverseWishartPosterior,
-    dirichlet_posterior,
-    normal_inverse_wishart_posterior,
-)
-from uncertis.stats.multivariate.dirichlet import Dirichlet
-from uncertis.stats.multivariate.lkj import (
-    LKJCholesky,
-    LKJCorrelation,
-    lkj_log_normalizer,
-)
-from uncertis.stats.multivariate.multinomial import DirichletMultinomial, Multinomial
-from uncertis.stats.multivariate.normal import MultivariateNormal
-from uncertis.stats.multivariate.student_t import MultivariateStudentT
-from uncertis.stats.multivariate.tracy_widom import (
-    LargestEigenvalueTest,
-    TracyWidom,
-    largest_eigenvalue_test,
-)
-from uncertis.stats.multivariate.transforms import (
-    DeltaMethodResult,
-    TransformedDensity,
-    delta_method,
-    transformed_density,
-)
-from uncertis.stats.multivariate.wishart import (
-    InverseWishart,
-    Wishart,
-    multivariate_log_gamma,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.linalg import Matrix, Vector
+    from uncertis.stats.multivariate.ball_probability import (
+        BallProbability,
+        MaximumBallProbability,
+        gaussian_ball_probability,
+        gaussian_disc_probability,
+        isotropic_gaussian_ball_probability,
+        maximum_disc_probability,
+        noncentral_chi_square_cdf,
+        small_disc_probability,
+    )
+    from uncertis.stats.multivariate.batch_normal import BatchLogDensity, batch_log_pdf
+    from uncertis.stats.multivariate.conjugate import (
+        DirichletPosterior,
+        NormalInverseWishart,
+        NormalInverseWishartPosterior,
+        dirichlet_posterior,
+        normal_inverse_wishart_posterior,
+    )
+    from uncertis.stats.multivariate.dirichlet import Dirichlet
+    from uncertis.stats.multivariate.lkj import (
+        LKJCholesky,
+        LKJCorrelation,
+        lkj_log_normalizer,
+    )
+    from uncertis.stats.multivariate.multinomial import (
+        DirichletMultinomial,
+        Multinomial,
+    )
+    from uncertis.stats.multivariate.normal import MultivariateNormal
+    from uncertis.stats.multivariate.quadratic_form import NormalQuadraticForm
+    from uncertis.stats.multivariate.student_t import MultivariateStudentT
+    from uncertis.stats.multivariate.tracy_widom import (
+        LargestEigenvalueTest,
+        TracyWidom,
+        largest_eigenvalue_test,
+    )
+    from uncertis.stats.multivariate.transforms import (
+        DeltaMethodResult,
+        TransformedDensity,
+        delta_method,
+        transformed_density,
+    )
+    from uncertis.stats.multivariate.wishart import (
+        InverseWishart,
+        Wishart,
+        multivariate_log_gamma,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "BallProbability",
@@ -134,6 +148,7 @@ __all__ = [
     "MultivariateStudentT",
     "NormalInverseWishart",
     "NormalInverseWishartPosterior",
+    "NormalQuadraticForm",
     "TracyWidom",
     "TransformedDensity",
     "Vector",

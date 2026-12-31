@@ -91,7 +91,6 @@ from __future__ import annotations
 
 import itertools
 import math
-import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -133,6 +132,7 @@ from uncertis.numerics.linalg import (
     solve_lower_many,
     transpose,
 )
+from uncertis.stats.descriptive import _exact_spread
 
 __all__ = [
     "ChangeoverCostReport",
@@ -727,7 +727,7 @@ def inner_budget_study(
             InnerBudgetRow(
                 inner=m,
                 mean=mean,
-                mcse=statistics.stdev(values) / math.sqrt(reps),
+                mcse=_exact_spread.stdev(values) / math.sqrt(reps),
                 bias=mean - exact,
                 mean_reported_error=math.fsum(reported) / reps,
                 model_evaluations=evaluations,

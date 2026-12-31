@@ -30,7 +30,9 @@ from types import MappingProxyType
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._dense import dot_unchecked
 from uncertis.core._dense import dot_unchecked as _compensated_dot
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
@@ -457,7 +459,7 @@ class PolynomialChaosExpansion:
             [REF-SUDRET-2008].
 
         """
-        return math.fsum(map(operator.mul, self.coefficients, self.basis_values(x)))
+        return dot_unchecked(self.coefficients, self.basis_values(x))
 
     @property
     @_equation("EQ-SUR-PCE-007")
@@ -601,6 +603,7 @@ def _standardize(inputs: JointInput, basis: str, x: Sequence[float]) -> Vector:
     return tuple(result)
 
 
+@_compiled("basis_row")
 @_equation("EQ-SUR-PCE-001")
 @_source("REF-XIU-KARNIADAKIS-2002", where=None, relation="background")
 def _basis_row(
@@ -626,14 +629,11 @@ def _basis_row(
     """
     family = hermite_orthonormal if basis == "hermite" else legendre_orthonormal
     tables = [family(value, degree) for value in standardized]
-    row: list[float] = []
-    for alpha in indices:
-        product = 1.0
-        for table, a in zip(tables, alpha, strict=True):
-            if a:
-                product *= table[a]
-        row.append(product)
-    return tuple(row)
+    if not {len(tables)}.issuperset(map(len, indices)):
+        raise ValueError("every multi-index needs one degree for every variable")
+    # The polynomial of the degree zero is 1.0, which changes no product.
+    product, entry = math.prod, operator.getitem
+    return tuple([product(map(entry, tables, a), start=1.0) for a in indices])
 
 
 @_source("REF-XIU-KARNIADAKIS-2002", where=None, relation="background")

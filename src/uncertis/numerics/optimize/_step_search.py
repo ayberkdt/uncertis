@@ -31,6 +31,7 @@ from typing import Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.many_points import Ahead
 from uncertis.numerics.linalg import Vector
 from uncertis.numerics.optimize._common import _EPS, VectorFunction
 from uncertis.numerics.optimize.finite_differences import (
@@ -38,7 +39,7 @@ from uncertis.numerics.optimize.finite_differences import (
     _moved,
 )
 
-__all__ = ["AGREEMENT", "Pair", "StepSearch", "real_step"]
+__all__ = ["AGREEMENT", "Pair", "StepSearch", "ask_for_steps", "real_step"]
 
 # A quotient is settled when a step of 0.37 of the length changes it by less than this
 # share, for first and for second derivatives. With one half all places would be in step
@@ -212,6 +213,43 @@ class Pair:
         return any(
             off > 4.0 * noise for _, off, noise in (self.parts(1), self.parts(2))
         )
+
+
+@_equation("EQ-OPT-FD-001")
+@_equation("EQ-OPT-FD-006")
+def ask_for_steps(function: Ahead, points: Iterable[Vector], factor: float) -> None:
+    """Ask for the outputs that first derivatives at some points are certain to need.
+
+    These are the outputs at the point and beside it, for the usual step of every
+    coordinate. Where they show a change, the search looks at 0.37 of the step, too.
+
+    Args:
+        function: Vector-valued function that takes many points.
+        points: Points of the derivatives.
+        factor: Usual step relative to the coordinate.
+
+    References:
+        [EQ-OPT-FD-001], [EQ-OPT-FD-006].
+
+    """
+    asked = list(points)
+    moves = [
+        (point, index, real_step(x, factor * max(abs(x), 1.0)))
+        for point in asked
+        for index, x in enumerate(point)
+    ]
+    both = [_moved(point, i, move) for point, i, h in moves for move in (h, -h)]
+    function.ask([*asked, *both])
+    between: list[Vector] = []
+    for k, (point, index, h) in enumerate(moves):
+        found = [function.seen(at) for at in (point, both[2 * k], both[2 * k + 1])]
+        if any(isinstance(value, Exception) for value in found):
+            continue
+        now, above, below = (tuple([float(v) for v in value]) for value in found)
+        if all(map(math.isfinite, (*above, *below))) and not above == below == now:
+            step = real_step(point[index], _PROBE_FACTOR * h)
+            between.append(_moved(point, index, step))
+    function.ask(between)
 
 
 # What stands for an output if all steps so far were too long for it.

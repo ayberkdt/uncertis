@@ -100,45 +100,43 @@ def test_contracts_name_declared_symbols() -> None:
 
 
 @cache
-def _private_parts(module: str) -> dict[str, tuple[str, frozenset[str]]]:
-    """Source of each private function of a module, with the names it uses.
+def _parts(module: str) -> dict[str, tuple[str, frozenset[str]]]:
+    """Source of each function and class of a module, with the names it uses.
 
-    All functions of a private module are private. Those of the private modules in the
-    same package from which the module imports are included.
+    Those of the private modules in the same package from which the module imports are
+    included.
     """
     text = inspect.getsource(import_module(module))
-    package, _, own = module.rpartition(".")
+    package = module.rpartition(".")[0]
     parts: dict[str, tuple[str, frozenset[str]]] = {}
     for node in ast.parse(text).body:
         if isinstance(node, ast.ImportFrom):
             if node.module and node.module.startswith(f"{package}._"):
-                parts = {**_private_parts(node.module), **parts}
-        elif isinstance(node, (ast.FunctionDef, ast.ClassDef)) and (
-            node.name.startswith("_") or own.startswith("_")
-        ):
+                parts = {**_parts(node.module), **parts}
+        elif isinstance(node, (ast.FunctionDef, ast.ClassDef)):
             used = frozenset(n.id for n in ast.walk(node) if isinstance(n, ast.Name))
             parts[node.name] = ast.get_source_segment(text, node) or "", used
     return parts
 
 
 def _source_with_helpers(symbol: str) -> str:
-    """Source of a function and of the private helpers of its module it calls."""
+    """Source of a function and of the helpers in its module that it calls."""
     target = inspect.unwrap(_resolve(symbol))  # type: ignore[arg-type]
     source = inspect.getsource(target)  # type: ignore[arg-type]
-    private = _private_parts(target.__module__)
-    found, waiting = [source], [n for n in private if re.search(rf"\b{n}\b", source)]
+    parts = _parts(target.__module__)
+    found, waiting = [source], [n for n in parts if re.search(rf"\b{n}\b", source)]
     seen = set(waiting)
     while waiting:
-        text, names = private[waiting.pop()]
+        text, names = parts[waiting.pop()]
         found.append(text)
-        fresh = (names & private.keys()) - seen
+        fresh = (names & parts.keys()) - seen
         seen |= fresh
         waiting.extend(fresh)
     return "\n".join(found)
 
 
 def test_condition_basis_lines_are_in_the_source() -> None:
-    """Each quoted line is still in the function, or in a private helper it calls."""
+    """Each quoted line is still in the function, or in a helper that it calls."""
     failures = []
     for method_id, entry in _CONTRACTS.items():
         basis = entry["spec"].get("x_condition_basis") or {}

@@ -1686,8 +1686,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0482_beta_pair_small_member_by_complement",
         path="uncertis/stats/distributions/_special.py",
-        old="    if reflected <= _BETA_COMPLEMENT_MAX:\n",
-        new="    if reflected <= math.inf:\n",
+        old="    if second_shape <= 1.0:\n",
+        new="    if second_shape <= 0.0:\n",
         tests=("test_assurance_incomplete_gamma_beta",),
         origin="defect 2 of ADR-0482",
         meaning=(
@@ -1722,7 +1722,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0482_poisson_log_pmf_lgamma_difference",
         path="uncertis/stats/distributions/discrete/poisson.py",
-        old="        accurate = poisson_log_mass(k, primal(self.lam))\n",
+        old=(
+            "        accurate = on_floats(partial(poisson_log_mass, k), "
+            "primal(self.lam))\n"
+        ),
         new=(
             "        accurate = (\n"
             "            k * math.log(primal(self.lam)) - primal(self.lam) - "
@@ -1739,7 +1742,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0482_binomial_log_pmf_lgamma_difference",
         path="uncertis/stats/distributions/discrete/binomial.py",
-        old="        accurate = binomial_log_mass(k, self.n, numerator, denominator)\n",
+        old=(
+            "        accurate = on_floats(partial(_log_mass_at, k, self.n), "
+            "primal(self.p))\n"
+        ),
         new=(
             "        accurate = (\n"
             "            math.lgamma(self.n + 1.0)\n"
@@ -1760,9 +1766,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="adr0482_negative_binomial_log_pmf_lgamma_difference",
         path="uncertis/stats/distributions/discrete/negative_binomial.py",
         old=(
-            "        accurate = math.log(self.r / (self.r + k)) + binomial_log_mass(\n"
-            "            self.r, self.r + k, numerator, denominator\n"
-            "        )\n"
+            "        accurate = on_floats(partial(_log_mass_at, k, self.r), "
+            "primal(self.p))\n"
         ),
         new=(
             "        accurate = (\n"
@@ -2150,13 +2155,12 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0485_normal_and_wilson_critical_value_from_half_plus_half",
         path="uncertis/stats/inference/testing/confidence.py",
-        old="    critical = _STANDARD_NORMAL.isf(0.5 * (1.0 - checked_confidence))\n",
+        old="    critical = _STANDARD_NORMAL.isf(0.5 * (1.0 - confidence))\n",
         new=(
             '    critical = __import__("statistics").NormalDist().inv_cdf(\n'
-            "        0.5 + 0.5 * checked_confidence\n"
+            "        0.5 + 0.5 * confidence\n"
             "    )\n"
         ),
-        count=2,
         tests=("test_assurance_t_tests",),
         origin="defect 6 of ADR-0485",
         meaning=(
@@ -2483,14 +2487,18 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
             "    at_edge = _tail_log_integrand(h, k, rho, root)\n"
             "    if at_edge >= top:\n"
             "        peak, top = h, at_edge\n"
+            "    # The integral is at most exp(top) times an interval shorter than "
+            "4e4.\n"
+            "    if top < _LOG_SMALLEST_DOUBLE - 11.0:\n"
+            "        return 0.0\n"
         ),
         new="",
         tests=("test_assurance_reliability_checks",),
         origin="defect 4 of ADR-0487",
         meaning=(
             "the ternary-search maximum is trusted when the true maximum lies at the "
-            "lower end, so the scaling exponential overflows for a correlation close "
-            "to -1"
+            "lower end, and a tail below the smallest double is not seen, so the "
+            "scaling exponential overflows for a correlation close to -1"
         ),
     ),
     Mutant(
@@ -2531,9 +2539,9 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="adr0488_cache_shared_between_forward_maps_in_batches",
-        path="uncertis/uq/modeling/model.py",
-        old="                key = store.key(item, self.model)\n",
-        new="                key = store.key(item)\n",
+        path="uncertis/uq/modeling/_runs.py",
+        old="            key = cache.key(item, model.model)\n",
+        new="            key = cache.key(item)\n",
         tests=("test_assurance_workflow_integrity",),
         origin="defect 2 of ADR-0488",
         meaning=(
@@ -7710,7 +7718,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0501_mcmc_chains_not_rescaled_before_squaring",
         path="uncertis/stats/inference/mcmc/core.py",
-        old="shift = _binary_exponent(max(abs(v) for chain in chains for v in chain))",
+        old="shift = _binary_exponent(max([max(map(abs, chain)) for chain in chains]))",
         new="shift = 0",
         tests=(
             "test_assurance_guard_mcmc_diagnostics.StandardErrorCarriesTheUnit.test_error_is_returned_when_only_the_deviation_overflows",
@@ -7817,8 +7825,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0501_mcmc_between_chain_term_dropped_from_ess",
         path="uncertis/stats/inference/mcmc/core.py",
-        old="        pooled += math.fsum(o**2 for o in offsets) / (m - 1)",
-        new="        pooled += 0.0",
+        old=(
+            "    between = math.fsum(o**2 for o in offsets) / (m - 1) if m > 1 "
+            "else 0.0\n"
+        ),
+        new="    between = 0.0\n",
         tests=(
             "test_assurance_guard_mcmc_diagnostics.RatioDiagnosticsAreScaleFree.test_reference_values_at_unit_scale",
         ),
@@ -8153,7 +8164,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         old="lambda x: ((x - mean) / std) ** order, 1.0)",
         new="lambda x: (x - mean) ** order / std**order, 1.0)",
         tests=(
-            "test_assurance_guard_distribution_moments.ShapeMomentsAtFarScalesTests.test_shape_moments_match_the_unit_scale_closed_forms",
+            "test_assurance_guard_distribution_moments.ShapeMomentsAtFarScalesTests.test_a_law_without_closed_forms",
         ),
         origin="ADR-0501",
         meaning=(
@@ -8260,8 +8271,13 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0501_weibull_std_from_the_variance",
         path="uncertis/stats/distributions/positive/weibull.py",
-        old="self.scale * math.sqrt(self._variance_factor()),",
-        new="math.sqrt(self.variance),",
+        old=(
+            '            self.scale * self._relative_deviation(), "Weibull", '
+            '"standard deviation"\n'
+        ),
+        new=(
+            '            math.sqrt(self.variance), "Weibull", "standard deviation"\n'
+        ),
         tests=(
             "test_assurance_guard_distribution_moments.StandardDeviationFromParametersTests.test_std_matches_the_closed_form_at_every_scale",
         ),
@@ -16158,10 +16174,10 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="energy_of_a_process_without_the_rest",
         path="uncertis/stats/processes/quadratic_functionals.py",
         old=(
-            "        self._terms += _rest(max(one, 0.0), max(two, 0.0), "
+            "        terms += _rest(max(one, 0.0), max(two, 0.0), "
             "len(self.weights))\n"
         ),
-        new="        self._terms += _rest(0.0, max(two, 0.0), len(self.weights))\n",
+        new="        terms += _rest(0.0, max(two, 0.0), len(self.weights))\n",
         tests=("test_path_laws.SquaredPathLawTests",),
         origin="negative control of ADR-0655",
         meaning="the sum of the weights is too small",
@@ -18330,6 +18346,31 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="The simpler model keeps the old parameters.",
     ),
     Mutant(
+        name="residuals_from_a_difference",
+        path="uncertis/measurement/dynamics/timing_transient.py",
+        old=(
+            "    rss = math.fsum((b - gain * a) ** 2 for a, b in zip(moved, y, "
+            "strict=True))\n"
+        ),
+        new="    rss = max(math.fsum(b * b for b in y) - cmax * cmax / ex, 0.0)\n",
+        tests=(
+            "test_timing_transient.DelayEstimationTests.test_little_noise_is_not_lost",
+        ),
+        origin="negative control of EQ-MEAS-SIG-112",
+        meaning="A noise of 1e-10 of the signal is reported as zero or as 1e-8.",
+    ),
+    Mutant(
+        name="last_digits_choose_the_diagonal",
+        path="uncertis/numerics/surfaces/mesh.py",
+        old="_EQUAL: Final = 1.0 + 1e-9\n",
+        new="_EQUAL: Final = 1.0\n",
+        tests=(
+            "test_triangle_surfaces.MeshTests.test_last_digits_do_not_choose_the_triangles",
+        ),
+        origin="negative control of ADR-0684",
+        meaning="The triangles of a pipe depend on the library that forms its points.",
+    ),
+    Mutant(
         name="separate_fans_accepted",
         path="uncertis/numerics/surfaces/mesh.py",
         old="            if count < len(links) or len(starts) > 1:\n",
@@ -19948,8 +19989,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="differences_that_see_nothing",
         path="uncertis/numerics/optimize/_variable_unit.py",
-        old="            slopes[i] = (up - down) / (20.0 * unit[i])\n",
-        new="            slopes[i] = 0.0 * (up - down) / (20.0 * unit[i])\n",
+        old="                slopes[i] = (up - down) / (2.0 * length)\n",
+        new="                slopes[i] = 0.0 * (up - down) / (2.0 * length)\n",
         tests=(
             "test_units_of_the_unknowns.StartsThatSayNothingTests.test_differences_that_see_nothing",
         ),
@@ -20190,6 +20231,73 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         ),
     ),
     Mutant(
+        name="rounding_errors_as_slopes",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old=(
+            "            slopes = tuple(v if abs(v) > floor / h else 0.0 for v, h "
+            "in seen)\n"
+        ),
+        new="            slopes = tuple(v for v, _ in seen)\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_slopes_that_are_rounding_errors",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="A place far away is looked for on the wrong side.",
+    ),
+    Mutant(
+        name="only_one_long_difference",
+        path="uncertis/numerics/optimize/_variable_unit.py",
+        old="        for power in range(1, -15, -1):\n",
+        new="        for power in (1,):\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_slopes_that_are_rounding_errors",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The minimum lies between the two places, and is not looked for.",
+    ),
+    Mutant(
+        name="long_steps_after_a_far_start",
+        path="uncertis/numerics/optimize/unconstrained/bfgs.py",
+        old=(
+            "        abs(v) < 100.0 * h for v, h in zip(z, difference_steps(z), "
+            "strict=True)\n"
+        ),
+        new=(
+            "        w == 0.0 and abs(v) < 100.0 * h\n"
+            "        for w, v, h in zip(start, z, difference_steps(z), strict=True)\n"
+        ),
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_differences_from_a_start_far_away",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The steps have the size of the start, ten times that of the unknown.",
+    ),
+    Mutant(
+        name="a_box_that_hides_the_gradient",
+        path="uncertis/numerics/optimize/unconstrained/box_projected.py",
+        old="        promised = abs(gi) * min(max(abs(xi), usual), room)\n",
+        new=(
+            "        size = max(abs(xi), usual)\n"
+            "        promised = min(abs(gi) * size, room / size)\n"
+        ),
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_a_box_that_is_narrow_next_to_the_start",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="The width of the box next to the start counts as a small slope.",
+    ),
+    Mutant(
+        name="the_way_to_the_other_bound",
+        path="uncertis/numerics/optimize/unconstrained/box_projected.py",
+        old="        room = xi - a if gi > 0.0 else b - xi\n",
+        new="        room = xi - a if gi < 0.0 else b - xi\n",
+        tests=(
+            "test_units_of_the_unknowns.MixedUnitsTests.test_an_unknown_that_rests_at_its_bound",
+        ),
+        origin="negative control of ADR-0696",
+        meaning="An unknown that rests at its bound seems to be able to go on.",
+    ),
+    Mutant(
         name="units_from_the_whole_way",
         path="uncertis/numerics/optimize/_variable_unit.py",
         old="    return min(typical_change(now, before), max(abs(now), 1.0))\n",
@@ -20339,8 +20447,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="a_cosine_that_underflows",
         path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
-        old="    return abs(dot(way, tuple(v / fnorm for v in residuals)))\n",
-        new="    return abs(dot(column, residuals)) / (size * fnorm)\n",
+        old="            largest = max(largest, _cosine(column, size, direction))\n",
+        new=(
+            "            both = size * fnorm\n"
+            "            largest = max(largest, abs(dot(column, residuals)) / both)\n"
+        ),
         tests=(
             "test_units_of_least_squares.DenseFitTests.test_numbers_at_the_end_of_the_range",
         ),
@@ -20448,12 +20559,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="coordinates_without_their_matrix",
         path="uncertis/numerics/optimize/settled_differences.py",
         old=(
-            "        except ValueError:\n            break\n        frame = "
-            "_Frame(basis, volume, now)\n"
+            "        except ValueError:\n            break\n        finally:\n"
         ),
         new=(
             "        except ValueError:\n            frame = _Frame(basis, volume, "
-            "now)\n            break\n        frame = _Frame(basis, volume, now)\n"
+            "now)\n            break\n        finally:\n"
         ),
         tests=(
             "test_settled_differences.SettledDifferencesTests.test_a_function_that_ends_while_it_is_measured_again",
@@ -21083,6 +21193,871 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_normal_tails.Law",),
         origin="negative control of ADR-0711",
         meaning="Two probabilities close to one are subtracted.",
+    ),
+    Mutant(
+        name="records_share_differences",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "alike = tuple(sorted(operands)) if name in (\"add\", \"mul\") else "
+            "operands"
+        ),
+        new="alike = tuple(sorted(operands))",
+        tests=("test_recorded_functions.RandomFunctions",),
+        origin="negative control of ADR-0715",
+        meaning="a - b counts as the same operation as b - a.",
+    ),
+    Mutant(
+        name="records_merge_the_two_zeros",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="        key = struct.pack(\"d\", value)\n",
+        new="        key = struct.pack(\"d\", value + 0.0)\n",
+        tests=("test_recorded_functions.Paths",),
+        origin="negative control of ADR-0715",
+        meaning="A constant -0.0 takes the place of 0.0.",
+    ),
+    Mutant(
+        name="records_drop_operations_that_fail",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "_SAFE: Final = frozenset({\"input\", \"constant\", \"add\", \"sub\", "
+            "\"mul\", \"neg\", \"abs\"})"
+        ),
+        new=(
+            "_SAFE: Final = frozenset(\n    {\"input\", \"constant\", \"add\", "
+            "\"sub\", \"mul\", \"neg\", \"abs\", \"div\"}\n)"
+        ),
+        tests=("test_recorded_functions.Refusals",),
+        origin="negative control of ADR-0715",
+        meaning="A division whose result is not used is left out, with its error.",
+    ),
+    Mutant(
+        name="records_are_not_compared_again",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "        if self.answered >= self._next_check:\n            "
+            "self._next_check = 2 * self.answered\n"
+        ),
+        new=(
+            "        if self.answered < 0:\n            self._next_check = 2 * "
+            "self.answered\n"
+        ),
+        tests=("test_recorded_functions.Dishonest",),
+        origin="negative control of ADR-0715",
+        meaning="A function that depends on something else is never found.",
+    ),
+    Mutant(
+        name="discrepancy_with_the_deviation_as_variance",
+        path="uncertis/uq/validation/koh_emulator.py",
+        old="        kernel, variance = self.discrepancy_kernel, sigma * sigma\n",
+        new="        kernel, variance = self.discrepancy_kernel, sigma\n",
+        tests=("test_koh_emulator",),
+        origin="negative control of ADR-0729",
+        meaning="The covariances of the discrepancy have the wrong size.",
+    ),
+    Mutant(
+        name="discrepancy_between_runs_of_the_simulator",
+        path="uncertis/uq/validation/koh_emulator.py",
+        old="                    row[self._runs + j] += extra[j]\n",
+        new="                    row[j] += extra[j]\n",
+        tests=("test_koh_emulator",),
+        origin="negative control of ADR-0729",
+        meaning="The discrepancy is added to runs and not to measurements.",
+    ),
+    Mutant(
+        name="runs_that_two_threads_count_at_once",
+        path="uncertis/uq/modeling/model.py",
+        old=(
+            "        locked = AT_THE_SAME_TIME and COUNTING.acquire()\n"
+            "        try:\n"
+            "            self.check(amount)\n"
+        ),
+        new="        locked = False\n        try:\n            self.check(amount)\n",
+        tests=("test_counts_in_threads.Counts.test_an_event_in_between",),
+        origin="negative control of ADR-0717",
+        meaning="Without the global lock a counter of runs forgets some of them.",
+    ),
+    Mutant(
+        name="uses_that_two_threads_count_at_once",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="            with self._changes:\n                self._uses += count\n",
+        new="            if self._changes:\n                self._uses += count\n",
+        tests=("test_counts_in_threads.Counts.test_an_event_in_between",),
+        origin="negative control of ADR-0717",
+        meaning="Without the global lock a record forgets some of its uses.",
+    ),
+    Mutant(
+        name="uses_inside_of_loops_do_not_count",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="                self._uses += count\n",
+        new="                self._uses += 0 * count\n",
+        tests=("test_recorded_functions.Integrators",),
+        origin="negative control of ADR-0715 (needs the compiled kernels)",
+        meaning=(
+            "A right-hand side is compared once for every run and not for its uses."
+        ),
+    ),
+    Mutant(
+        name="records_without_a_gradient_are_kept",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="            elif len(places) == self.width:\n",
+        new="            elif places:\n",
+        tests=("test_recorded_functions.Paths",),
+        origin="negative control of ADR-0715 (needs the compiled kernels)",
+        meaning="A point outside of the support is kept as a path.",
+    ),
+    Mutant(
+        name="records_that_the_function_does_not_confirm",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "            if _bits(results) != "
+            "_bits(tuple([log.numbers[k] for k in places])):\n"
+        ),
+        new="            if not places:\n",
+        tests=("test_recorded_functions.Dishonest",),
+        origin="negative control of ADR-0721",
+        meaning="A random function, or one that asks for a type, gets a record.",
+    ),
+    Mutant(
+        name="sums_of_another_package_that_nobody_sees",
+        path="uncertis/numerics/autodiff/recording.py",
+        old='    is_sum = name == "add" and _SUM_CORRECTS\n',
+        new="    is_sum = False\n",
+        tests=("test_substitution.Modules",),
+        origin="negative control of ADR-0721 (from Python 3.12 on)",
+        meaning="A record adds without the correction of the built-in sum.",
+    ),
+    Mutant(
+        name="functions_in_a_table_that_are_not_copied",
+        path="uncertis/numerics/autodiff/substitution.py",
+        old="        if self._has_functions(value):\n            table",
+        new="        if False:\n            table",
+        tests=("test_substitution.Copies",),
+        origin="negative control of ADR-0721",
+        meaning="A model that looks up a function in a dictionary has no record.",
+    ),
+    Mutant(
+        name="recorded_models_with_parameters_in_another_order",
+        path="uncertis/uq/modeling/recorded_model.py",
+        old="        self._names = (*self.inputs, *fixed)\n",
+        new="        self._names = (*self.inputs, *self.shared, *self.others)\n",
+        tests=("test_recorded_models.SameResults",),
+        origin="negative control of ADR-0721 (needs the compiled kernels)",
+        meaning="A model that adds all of its parameters has other last digits.",
+    ),
+    Mutant(
+        name="recorded_models_that_take_true_for_one",
+        path="uncertis/uq/modeling/recorded_model.py",
+        old=(
+            "            if type(found) is not type(value) or "
+            "not isinstance(value, int | str):\n"
+        ),
+        new="            if not isinstance(value, int | str):\n",
+        tests=("test_recorded_models.Changes",),
+        origin="negative control of ADR-0721 (needs the compiled kernels)",
+        meaning="A record serves a fixed parameter of another type.",
+    ),
+    Mutant(
+        name="old_records_count_as_failed_runs",
+        path="uncertis/uq/modeling/_runs.py",
+        old="        if isinstance(error, UnfaithfulFunctionError):\n",
+        new="        if False:\n",
+        tests=("test_recorded_models.Outputs",),
+        origin="negative control of ADR-0721 (needs the compiled kernels)",
+        meaning="A study with a wrong record leaves out one run and goes on.",
+    ),
+    Mutant(
+        name="streamed_blocks_with_the_same_points",
+        path="uncertis/uq/propagation/streaming.py",
+        old='        stream = RandomStream(derive_seed(self.seed, "block", index))\n',
+        new='        stream = RandomStream(derive_seed(self.seed, "block", 0))\n',
+        tests=("test_streamed_propagation.SameStudy",),
+        origin="negative control of ADR-0722",
+        meaning="Every block draws the points of the first one.",
+    ),
+    Mutant(
+        name="streamed_failures_with_the_number_of_a_row",
+        path="uncertis/uq/propagation/streaming.py",
+        old="            replace(failure, index=first + place)\n",
+        new="            replace(failure, index=place)\n",
+        tests=("test_streamed_propagation.Failures",),
+        origin="negative control of ADR-0722",
+        meaning="A failed run has the number of a point near the start.",
+    ),
+    Mutant(
+        name="streamed_studies_with_common_points",
+        path="uncertis/uq/propagation/streamed_study.py",
+        old='            raise ValueError("the studies have points in common")\n',
+        new="            continue\n",
+        tests=("test_streamed_propagation.SameStudy",),
+        origin="negative control of ADR-0722",
+        meaning="Points that both studies hold count twice.",
+    ),
+    Mutant(
+        name="permuted_sums_with_one_part_twice",
+        path="uncertis/uq/validation/shift.py",
+        old="            cross = of_part - 2.0 * within\n",
+        new="            cross = of_part - within\n",
+        tests=("test_permutation_statistics.Tests",),
+        origin="negative control of ADR-0723",
+        meaning="The sum between two samples holds pairs of the first one.",
+    ),
+    Mutant(
+        name="mirrored_tables_with_the_wrong_half",
+        path="uncertis/stats/descriptive/_pairs.py",
+        old="(*column[:i], *full[i][i:])",
+        new="(*full[i][:i], *full[i][i:])",
+        tests=("test_permutation_statistics.Tables",),
+        origin="negative control of ADR-0723",
+        meaning="The numbers below the diagonal are zeros.",
+    ),
+    Mutant(
+        name="shuffles_that_start_with_the_first_order_again",
+        path="uncertis/core/_draws.py",
+        old="        found, order = _shuffled_rows(generator, order, wide, count)\n",
+        new="        found, _ = _shuffled_rows(generator, order, wide, count)\n",
+        tests=("test_resampled_rows.RowTests",),
+        origin="negative control of ADR-0723",
+        meaning="Every part of a long permutation test starts with the given order.",
+    ),
+    Mutant(
+        name="resamples_with_the_last_part_too_long",
+        path="uncertis/core/_draws.py",
+        old="        yield min(most, rows - start)\n",
+        new="        yield most\n",
+        tests=("test_resampled_rows.RowTests",),
+        origin="negative control of ADR-0723",
+        meaning="A bootstrap has more replicates than were asked for.",
+    ),
+    Mutant(
+        name="first_denominator_in_doubles",
+        path="uncertis/stats/distributions/_special.py",
+        old="    if not _in_safe_range(a, b):\n",
+        new="    if True:\n",
+        tests=("test_special_function_errors.EvenPart.test_first_denominator",),
+        origin="negative control of ADR-0724",
+        meaning=(
+            "Near the mean of large shapes the start of the fraction has "
+            "lost its digits."
+        ),
+    ),
+    Mutant(
+        name="fraction_with_a_wrong_row",
+        path="uncertis/stats/distributions/_special.py",
+        old=(
+            "        denominator = index + rise + share * (start + index "
+            "* (1.0 + y))\n"
+        ),
+        new="        denominator = index + rise + share * (start + index * y)\n",
+        tests=("test_special_function_errors.EvenPart.test_value",),
+        origin="negative control of ADR-0724",
+        meaning="The continued fraction has another limit.",
+    ),
+    Mutant(
+        name="gamma_series_that_stops_where_its_terms_grow",
+        path="uncertis/stats/distributions/_special.py",
+        old="        if n > 0 and abs(term) <= 1e-17 * abs(total):\n",
+        new="        if n > 1:\n",
+        tests=("test_special_function_errors.FormerErrors.test_incomplete_beta",),
+        origin="negative control of ADR-0724",
+        meaning=(
+            "Far in the lower tail for large shapes a probability is "
+            "five times too small."
+        ),
+    ),
+    Mutant(
+        name="argument_without_its_second_part",
+        path="uncertis/stats/distributions/_special.py",
+        old="        total += change if upper else -change\n",
+        new="        total += 0.0 * change\n",
+        tests=("test_special_function_errors.FormerErrors.test_incomplete_beta",),
+        origin="negative control of ADR-0724",
+        meaning="One rounding of the argument costs the digits of a far tail.",
+    ),
+    Mutant(
+        name="ratio_of_gamma_functions_without_a_term",
+        path="uncertis/stats/distributions/_special.py",
+        old="    return first - second - 2.0 * total\n",
+        new="    return first - 2.0 * total\n",
+        tests=("test_special_function_errors.GammaRatios.test_products_around_a_centre",),
+        origin="negative control of ADR-0724",
+        meaning="The second term of the expansion around the centre is missing.",
+    ),
+    Mutant(
+        name="product_below_the_normal_range",
+        path="uncertis/stats/distributions/_special.py",
+        old="    near = product >= sys.float_info.min\n",
+        new="    near = product > 0.0\n",
+        tests=("test_special_function_errors.GammaRatios.test_scaled_ratio",),
+        origin="negative control of ADR-0724",
+        meaning="The logarithm of a subnormal product has lost its digits.",
+    ),
+    Mutant(
+        name="logarithms_in_the_context_of_the_caller",
+        path="uncertis/numerics/special/_double_double.py",
+        old="        context = Context(prec=40)\n",
+        new='        context = __import__("decimal").getcontext()\n',
+        tests=("test_special_function_errors.FormerErrors.test_the_context_of_decimals_changes_nothing",),
+        origin="negative control of ADR-0724",
+        meaning=(
+            "Probabilities depend on the precision of decimals that the "
+            "caller chose."
+        ),
+    ),
+    Mutant(
+        name="digamma_with_four_terms",
+        path="uncertis/numerics/special/polygamma.py",
+        old="        _DIGAMMA_COEFFICIENTS, 1.0 / (value * value)\n",
+        new="        _DIGAMMA_COEFFICIENTS[:4], 1.0 / (value * value)\n",
+        tests=("test_special_function_errors.Digamma",),
+        origin="negative control of ADR-0724",
+        meaning="The asymptotic series of the digamma function ends too early.",
+    ),
+    Mutant(
+        name="log_tail_of_a_subnormal_probability",
+        path="uncertis/stats/distributions/_log_tails.py",
+        old="LOG_TAIL_SWITCH = sys.float_info.min\n",
+        new="LOG_TAIL_SWITCH = 1e-314\n",
+        tests=("test_log_tail_repair.NormalBandTests",),
+        origin="negative control of ADR-0724",
+        meaning="The logarithm of a probability with few digits is returned.",
+    ),
+    Mutant(
+        name="split_decided_by_a_rounded_point",
+        path="uncertis/stats/distributions/_log_tails.py",
+        old=(
+            "    small = point < (a + 1.0) / size if point <= 0.5 else "
+            "other > (b + 1.0) / size\n"
+        ),
+        new="    small = point < (a + 1.0) / size\n",
+        tests=("test_log_tail_repair.LargeParameterTests",),
+        origin="negative control of ADR-0724",
+        meaning="Far tails of Student laws with very many degrees of freedom are zero.",
+    ),
+    Mutant(
+        name="log_prefactor_from_the_wrong_offset",
+        path="uncertis/stats/distributions/_special.py",
+        old="        exact = Fraction(a) + offset, Fraction(b) - offset\n",
+        new="        exact = Fraction(a) + offset, Fraction(b)\n",
+        tests=("test_log_tail_repair.LargeParameterTests",),
+        origin="negative control of ADR-0724",
+        meaning="The exact offset is left out of one of the two terms.",
+    ),
+    Mutant(
+        name="variance_of_a_narrow_power",
+        path="uncertis/stats/distributions/_moments.py",
+        old=(
+            "        second = 4.0 * twice - 2.0 * first + _log_slope(-h "
+            "* h * part) * part\n"
+        ),
+        new="        second = 4.0 * twice - first + _log_slope(-h * h * part) * part\n",
+        tests=("test_moments_and_entropies.PowersOfAnExponential.test_known_laws",),
+        origin="negative control of ADR-0725",
+        meaning="A narrow Weibull law has another variance.",
+    ),
+    Mutant(
+        name="cubes_of_the_skewness",
+        path="uncertis/stats/distributions/_moments.py",
+        old="            - 3.0 * second * second * second * _exp_rest(small)\n",
+        new="            - 2.0 * second * second * second * _exp_rest(small)\n",
+        tests=("test_moments_and_entropies.PowersOfAnExponential.test_factorials",),
+        origin="negative control of ADR-0725",
+        meaning="The skewness of a power of an exponential number is off.",
+    ),
+    Mutant(
+        name="squares_of_the_kurtosis",
+        path="uncertis/stats/distributions/_moments.py",
+        old="        + h * (6.0 * third * third + 6.0 * second * fourth)\n",
+        new="        + h * (3.0 * third * third + 6.0 * second * fourth)\n",
+        tests=("test_moments_and_entropies.PowersOfAnExponential.test_factorials",),
+        origin="negative control of ADR-0725",
+        meaning="The kurtosis of a power of an exponential number is off.",
+    ),
+    Mutant(
+        name="moments_about_the_end",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    offsets = [t - mean for t in points]\n",
+        new="    offsets = points\n",
+        tests=(
+            "test_moments_and_entropies.TruncatedNormals.test_far_tails_are_exponential",
+        ),
+        origin="negative control of ADR-0725",
+        meaning=(
+            "Moments of a truncated law are taken about the end of its "
+            "interval."
+        ),
+    ),
+    Mutant(
+        name="whole_powers_from_logarithms",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    if not 1.0 <= h <= 32.0 or h != int(h):\n",
+        new="    if not 1.0 < h <= 32.0 or h != int(h):\n",
+        tests=(
+            "test_moments_and_entropies.PowersOfAnExponential."
+            "test_an_exponential_law_in_other_names",
+        ),
+        origin="negative control of ADR-0725",
+        meaning="An exponential law with another name has other moments.",
+    ),
+    Mutant(
+        name="coarse_waiting_times",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    step = 0.2\n",
+        new="    step = 0.8\n",
+        tests=("test_moments_and_entropies.Entropies.test_waiting_times",),
+        origin="negative control of ADR-0725",
+        meaning="The integral behind an entropy has too few points.",
+    ),
+    Mutant(
+        name="one_mass_for_each_deviation",
+        path="uncertis/stats/distributions/_moments.py",
+        old="    return range(first, last + 1, max(1, int(0.25 * deviation)))\n",
+        new="    return range(first, last + 1, max(1, int(2.0 * deviation)))\n",
+        tests=("test_moments_and_entropies.Entropies.test_few_masses_are_enough",),
+        origin="negative control of ADR-0725",
+        meaning="The entropy of a wide law of counts adds too few masses.",
+    ),
+    Mutant(
+        name="kurtosis_of_a_beta_law",
+        path="uncertis/stats/distributions/_moments.py",
+        old=(
+            '        lead, product * (total + 2) * (total + 3), "the '
+            'excess kurtosis of a beta law"\n'
+        ),
+        new=(
+            '        lead, product * (total + 2) * (total + 2), "the '
+            'excess kurtosis of a beta law"\n'
+        ),
+        tests=("test_moments_and_entropies.Rational.test_gamma_and_beta",),
+        origin="negative control of ADR-0725",
+        meaning="A formula has a wrong denominator.",
+    ),
+    Mutant(
+        name="student_entropy_by_differences",
+        path="uncertis/stats/distributions/location_scale/student_t.py",
+        old=(
+            "        if half >= 2.0:\n"
+            "            beside = half + 0.5\n"
+        ),
+        new=(
+            "        if half >= 1e300:\n"
+            "            beside = half + 0.5\n"
+        ),
+        tests=(
+            "test_moments_and_entropies.Entropies.test_student_near_the_normal_law",
+        ),
+        origin="negative control of ADR-0725",
+        meaning="For many degrees of freedom the entropy is off by up to a half.",
+    ),
+    Mutant(
+        name="remainder_without_its_steps",
+        path="uncertis/stats/distributions/_special.py",
+        old="    return math.fsum(steps) + stirling_error(x)\n",
+        new="    return stirling_error(x)\n",
+        tests=("test_moments_and_entropies.Entropies.test_logarithms_that_cancel",),
+        origin="negative control of ADR-0725",
+        meaning="Entropies for shapes between 2 and 15 are off by up to 0.04.",
+    ),
+    Mutant(
+        name="fisher_entropy_of_the_other_ratio",
+        path="uncertis/stats/distributions/_special.py",
+        old=(
+            "        return value + _entropy_share(a, -1.0) "
+            "+ _entropy_share(b, 1.0)\n"
+        ),
+        new=(
+            "        return value + _entropy_share(a, 1.0) "
+            "+ _entropy_share(b, -1.0)\n"
+        ),
+        tests=("test_moments_and_entropies.Entropies.test_logarithms_that_cancel",),
+        origin="negative control of ADR-0725",
+        meaning="The degrees of freedom of numerator and denominator are exchanged.",
+    ),
+    Mutant(
+        name="triangle_by_subtraction",
+        path="uncertis/stats/distributions/bounded/triangular.py",
+        old="        if above <= 0.5:\n",
+        new="        if True:\n",
+        tests=(
+            "test_moments_and_entropies.NearTheEnds.test_triangular_with_the_mode_at_an_end",
+        ),
+        origin="negative control of ADR-0725",
+        meaning="A small probability is formed as a difference from one.",
+    ),
+    Mutant(
+        name="hypergeometric_kurtosis",
+        path="uncertis/stats/distributions/discrete/hypergeometric.py",
+        old="        lead += 6 * product * (5 * size - 6)\n",
+        new="        lead += 6 * product * (5 * size + 6)\n",
+        tests=("test_moments_and_entropies.Rational.test_hypergeometric",),
+        origin="negative control of ADR-0725",
+        meaning="A formula has a wrong sign.",
+    ),
+    Mutant(
+        name="no_term_for_the_pole",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="        if pole < _STRIP:\n",
+        new="        if pole < -1.0:\n",
+        tests=(
+            "test_normal_quadratic_form.Integral.test_the_pole_may_lie_on_the_path",
+        ),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "A pole of the integrand close to the path is ignored, and tails near "
+            "the mean are off by up to a half."
+        ),
+    ),
+    Mutant(
+        name="half_of_the_noncentral_exponent",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="        exponent += 0.5 * n * change - 0.5 * g * (saddle * r) ** 2\n",
+        new="        exponent += 0.5 * n * change - 0.25 * g * (saddle * r) ** 2\n",
+        tests=("test_normal_quadratic_form.Values.test_noncentral_chi_square",),
+        origin="negative control of ADR-0726",
+        meaning="The part of a slope in the exponent has a wrong factor.",
+    ),
+    Mutant(
+        name="linear_terms_that_are_lost",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="                    total += bend * d / (scale * rest)\n",
+        new="                    total += 0.0 * d\n",
+        tests=("test_normal_quadratic_form.Values",),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "Far from the saddle point a noncentral part is treated as a central "
+            "one."
+        ),
+    ),
+    Mutant(
+        name="points_that_are_counted_twice",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="        if level and index % 3 == 1:\n",
+        new="        if level and index % 3 == 0:\n",
+        tests=("test_normal_quadratic_form.Values",),
+        origin="negative control of ADR-0726",
+        meaning="A finer rule leaves out the wrong points of the coarser one.",
+    ),
+    Mutant(
+        name="series_without_its_tail",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old="    tail = _THIRD + s * (0.2 + s * (_SEVENTH + s * _NINTH))\n",
+        new="    tail = _THIRD + s * (0.2 + s * _SEVENTH)\n",
+        tests=(
+            "test_normal_quadratic_form.Integral.test_logarithm_without_its_first_term",
+        ),
+        origin="negative control of ADR-0726",
+        meaning="A series of the exponent ends too early.",
+    ),
+    Mutant(
+        name="saddle_point_of_half_the_slope",
+        path="uncertis/stats/distributions/_quadratic.py",
+        old=(
+            "                rising += r * (n * w + 0.25 * g * r / w) if "
+            "w else g * t\n"
+        ),
+        new=(
+            "                rising += r * (n * w + 0.25 * g * r / w) if "
+            "w else 0.5 * g * t\n"
+        ),
+        tests=("test_normal_quadratic_form.Values",),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "Next to the vertex the equation for the saddle point has a wrong "
+            "normal part."
+        ),
+    ),
+    Mutant(
+        name="degrees_of_the_other_sum",
+        path="uncertis/measurement/design/power/sample_size.py",
+        old=(
+            "    difference = NormalQuadraticForm((1.0, -d1 / d2 * "
+            "near), (d1, d2), (lam, 0.0))\n"
+        ),
+        new=(
+            "    difference = NormalQuadraticForm((1.0, -d1 / d2 * "
+            "near), (d1, d2), (0.0, lam))\n"
+        ),
+        tests=("test_formulas_without_cancellation.Tests.test_noncentral_f",),
+        origin="negative control of ADR-0726",
+        meaning="The noncentrality is given to the denominator.",
+    ),
+    Mutant(
+        name="ball_with_half_of_the_offset",
+        path="uncertis/stats/multivariate/ball_probability.py",
+        old="        [(scale * scale, float(dimension), 2.0 * scale * distance)],\n",
+        new="        [(scale * scale, float(dimension), scale * distance)],\n",
+        tests=("test_ball_probability.IsotropicClosedFormTests",),
+        origin="negative control of ADR-0726",
+        meaning="The distance of the ball from the mean enters with a wrong factor.",
+    ),
+    Mutant(
+        name="paraboloid_that_bends_the_other_way",
+        path="uncertis/engineering/reliability/model_based.py",
+        old='        -0.5 * require_finite_real(value, name=f"curvatures[{i}]")\n',
+        new='        0.5 * require_finite_real(value, name=f"curvatures[{i}]")\n',
+        tests=("test_formulas_without_cancellation.Paraboloids",),
+        origin="negative control of ADR-0726",
+        meaning="The curvatures have the wrong sign.",
+    ),
+    Mutant(
+        name="powers_of_the_order",
+        path="uncertis/stats/information/divergences.py",
+        old="            share = 1.0 + alpha * share\n",
+        new="            share = alpha * share\n",
+        tests=("test_formulas_without_cancellation.Divergences",),
+        origin="negative control of ADR-0726",
+        meaning="The series of the alpha-divergence has wrong coefficients.",
+    ),
+    Mutant(
+        name="relative_change_of_a_variance",
+        path="uncertis/stats/information/divergences.py",
+        old="        inside = -rest * e / (1.0 + e)\n",
+        new="        inside = -rest * e\n",
+        tests=("test_formulas_without_cancellation.Divergences",),
+        origin="negative control of ADR-0726",
+        meaning=(
+            "The divergence between normal laws uses the change of the variance "
+            "relative to the wrong one."
+        ),
+    ),
+    Mutant(
+        name="bernoulli_numbers_out_of_step",
+        path="uncertis/stats/information/geometry.py",
+        old=(
+            "        terms.append(number * power * -math.expm1(-(2 * k + "
+            "3) * growth))\n"
+        ),
+        new=(
+            "        terms.append(number * power * -math.expm1(-(2 * k + "
+            "1) * growth))\n"
+        ),
+        tests=(
+            "test_formulas_without_cancellation.Distances.test_information_of_the_beta_law",
+        ),
+        origin="negative control of ADR-0726",
+        meaning="A term of the asymptotic series is differenced with a wrong power.",
+    ),
+    Mutant(
+        name="correction_without_its_remainder",
+        path="uncertis/stats/inference/testing/power.py",
+        old="        ratio += stirling_error(0.5 * m) - stirling_error(a)\n",
+        new="        ratio += 0.0 * m\n",
+        tests=("test_formulas_without_cancellation.Tests.test_correction_of_hedges",),
+        origin="negative control of ADR-0726",
+        meaning="The correction of Hedges misses the remainders of Stirling's formula.",
+    ),
+    Mutant(
+        name="old_record_as_a_failed_point",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "                except RecordingError:\n"
+            "                    raise\n"
+            "                except Exception as error:\n"
+        ),
+        new="                except Exception as error:\n",
+        tests=("test_recorded_points.Many.test_data_that_change",),
+        origin="negative control of ADR-0727",
+        meaning="A record that no longer fits counts as an error at one point.",
+    ),
+    Mutant(
+        name="jacobian_that_asks_twice",
+        path="uncertis/numerics/optimize/finite_differences.py",
+        old=(
+            "        if rows is not None:\n"
+            "            return rows, len(places)\n"
+            "        asked = ahead = Ahead(function)\n"
+            "        ahead.put(places, found)\n"
+        ),
+        new=(
+            "        if rows is not None:\n"
+            "            return rows, len(places)\n"
+            "        asked = function\n"
+        ),
+        tests=("test_many_points.Differences.test_a_jacobian_from_one_request",),
+        origin="negative control of ADR-0727",
+        meaning="After an odd outcome all points are evaluated a second time.",
+    ),
+    Mutant(
+        name="jacobian_from_vectors_of_other_lengths",
+        path="uncertis/numerics/optimize/finite_differences.py",
+        old="    if len({*map(len, found)}) != 1 or not found[0]:\n",
+        new="    if not found[0]:\n",
+        tests=("test_many_points.Differences.test_a_jacobian_from_one_request",),
+        origin="negative control of ADR-0727",
+        meaning="A function that changes its length ends with another error.",
+    ),
+    Mutant(
+        name="differences_that_are_never_compared",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "        if quick.uses + uses >= quick.check_at:\n"
+            "            return None\n"
+            "        found = quick.central(point, steps)\n"
+        ),
+        new="        found = quick.central(point, steps)\n",
+        tests=("test_recorded_points.Many.test_where_there_are_no_differences",),
+        origin="negative control of ADR-0727",
+        meaning="No point of a difference is compared with the function.",
+    ),
+    Mutant(
+        name="differences_that_count_as_one_use",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="            self._values.used(uses, last)\n",
+        new="            self._values.used(1, last)\n",
+        tests=("test_recorded_points.Many.test_where_there_are_no_differences",),
+        origin="negative control of ADR-0727",
+        meaning="The comparisons with the function come too late.",
+    ),
+    Mutant(
+        name="columns_beyond_the_range_are_orthogonal",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old=(
+            "    return columns if all([size <= _LARGEST_NORM for size in columns]) "
+            "else []\n"
+        ),
+        new="    return columns\n",
+        tests=("test_assurance_cov_least_squares_nonlinear.RangeTests",),
+        origin="negative control of ADR-0727",
+        meaning="A fit has converged at its start if a column is infinite.",
+    ),
+    Mutant(
+        name="residuals_beyond_the_range_are_orthogonal",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="    if fnorm > _LARGEST_NORM:\n",
+        new="    if fnorm != fnorm:\n",
+        tests=("test_assurance_cov_least_squares_nonlinear.RangeTests",),
+        origin="negative control of ADR-0727",
+        meaning="A fit has converged at its start if the residual is infinite.",
+    ),
+    Mutant(
+        name="reduced_system_of_an_earlier_point",
+        path="uncertis/numerics/optimize/least_squares/nonlinear_least_squares.py",
+        old="                j, system = jac(x), None\n",
+        new="                j = jac(x)\n",
+        tests=("test_assurance_cov_least_squares_nonlinear",),
+        origin="negative control of ADR-0727",
+        meaning="All steps use the Jacobian of the start.",
+    ),
+    Mutant(
+        name="binned_quantiles_without_the_next_value",
+        path="uncertis/stats/descriptive/binned_counts.py",
+        old=(
+            "        return low, self.order_statistic(before + 2)[1] "
+            "if rest else high\n"
+        ),
+        new="        return low, high\n",
+        tests=("test_binned_counts.Bounds",),
+        origin="negative control of ADR-0722",
+        meaning="A median between two bins lies outside of its bounds.",
+    ),
+    Mutant(
+        name="binned_intervals_that_are_one_rank_short",
+        path="uncertis/stats/descriptive/binned_counts.py",
+        old="        upper = 1 + bisect_left(",
+        new="        upper = bisect_left(",
+        tests=("test_binned_counts.Bounds",),
+        origin="negative control of ADR-0722",
+        meaning="The interval for a quantile may miss its confidence.",
+    ),
+    Mutant(
+        name="several_results_become_the_first",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="        return results[0] if self._values.scalar else tuple(results)\n",
+        new="        return results[0]\n",
+        tests=("test_recorded_functions.RandomFunctions",),
+        origin="negative control of ADR-0715",
+        meaning="Only the first of several results comes back.",
+    ),
+    Mutant(
+        name="strict_kinks_use_the_usual_records",
+        path="uncertis/numerics/autodiff/recording.py",
+        old=(
+            "        plain = tuple(map(float, self._flat((point,))))\n        paths = "
+            "self._strict if strict_kinks_active() else self._derivatives\n"
+        ),
+        new=(
+            "        plain = tuple(map(float, self._flat((point,))))\n        paths = "
+            "self._derivatives\n"
+        ),
+        tests=("test_recorded_functions.InsideOfOthers",),
+        origin="negative control of ADR-0715",
+        meaning="The strict policy does not see a kink that was recorded before.",
+    ),
+    Mutant(
+        name="slopes_of_a_unit_in_another_order",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="found[count + i * n + k]",
+        new="found[count + i * n + n - 1 - k]",
+        tests=("test_recorded_functions.InsideOfOthers",),
+        origin="negative control of ADR-0715",
+        meaning="The derivatives of a recorded part belong to other arguments.",
+    ),
+    Mutant(
+        name="followed_numbers_pass_every_check",
+        path="uncertis/core/validation.py",
+        old="        if not value.is_finite():\n",
+        new="        if value is None:\n",
+        tests=("test_recorded_functions.Laws",),
+        origin="negative control of ADR-0715",
+        meaning=(
+            "A parameter that is infinite is accepted while a function is recorded."
+        ),
+    ),
+    Mutant(
+        name="scores_between_two_ranks_of_another_size",
+        path="uncertis/stats/inference/mcmc/core.py",
+        old="inv_cdf((rank - 0.375) / (self._size + 0.25))",
+        new="inv_cdf((rank - 0.375) / (self._size + 1.25))",
+        tests=("test_kernel_loops.Samples.test_normal_scores_are_kept_and_right",),
+        origin="negative control of ADR-0716",
+        meaning="Equal draws get the score of a longer chain.",
+    ),
+    Mutant(
+        name="noise_of_a_particle_turned_round",
+        path="uncertis/inverse/filtering/state_space.py",
+        old="points = [tuple(normals[k : k + size]) for k",
+        new="points = [tuple(normals[k : k + size][::-1]) for k",
+        tests=("test_kernel_loops.Filters.test_the_noise_of_a_particle_filter",),
+        origin="negative control of ADR-0716",
+        meaning="The entries of the noise are exchanged.",
+    ),
+    Mutant(
+        name="laws_of_the_user_are_taken_for_ours",
+        path="uncertis/stats/distributions/_likelihood.py",
+        old="own = kind.__module__.startswith(__package__ or \"-\")",
+        new="own = bool(kind.__module__)",
+        tests=("test_kernel_loops.Laws.test_likelihoods_of_other_laws",),
+        origin="negative control of ADR-0716 (needs the compiled kernels)",
+        meaning="A law of the user that has the same name is replaced.",
+    ),
+    Mutant(
+        name="samples_that_begin_again",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="last[len(found) :] if found else last",
+        new="last",
+        tests=("test_kernel_loops.Laws.test_likelihoods_of_samples",),
+        origin="negative control of ADR-0716 (needs the compiled kernels)",
+        meaning=(
+            "Behind a value that Python has to look at the sample starts from the "
+            "beginning."
+        ),
+    ),
+    Mutant(
+        name="infinite_slopes_are_used",
+        path="uncertis/numerics/ode/_implicit_system.py",
+        old="        if total - total != 0.0 and not all(map(math.isfinite, found)):\n",
+        new="        if total != total and not all(map(math.isfinite, found)):\n",
+        tests=("test_stiff_equations",),
+        origin="negative control of ADR-0716",
+        meaning="An integration goes on with an infinite value of the right-hand side.",
+    ),
+    Mutant(
+        name="huge_slopes_are_refused",
+        path="uncertis/numerics/ode/_implicit_system.py",
+        old="        if total - total != 0.0 and not all(map(math.isfinite, found)):\n",
+        new="        if total - total != 0.0:\n",
+        tests=("test_stiff_equations",),
+        origin="negative control of ADR-0716",
+        meaning="Finite values whose sum is too large count as infinite.",
     ),
     Mutant(
         name="tensor_total_index_is_closed",

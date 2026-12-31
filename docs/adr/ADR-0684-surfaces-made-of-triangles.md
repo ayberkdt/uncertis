@@ -19,6 +19,8 @@ distances on them, or solve an equation there.
 5. A flow is split into the slope of a potential, whirls and circulation with the products of its field over the triangles. The number of circulations follows from handles and borders
    and is not a tolerance.
 6. STL and OBJ files are read and written with the standard library.
+7. `TriangleSurface.grid` divides a cell by its shorter diagonal. On a pipe or a ring both have the same length, and at first the last digits of the points decided, so another
+   library for sine and cosine gave other triangles. Diagonals that agree to `1e-9` count as equal now, and the one from the first corner is taken.
 
 ## Alternatives
 

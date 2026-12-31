@@ -146,18 +146,17 @@ half a watt more: predicted 21292.9 s, computed 21294.9 s
 ```python
 import math
 
-for tolerance in (1e-4, 1e-6, 1e-8, 1e-10):
+for tolerance in (1e-4, 1e-6, 1e-8):
     swing = integrate_stiff(lambda t, y: [y[1], -1e4 * (y[1] + math.sin(t)) - (y[0] - math.cos(t)) * 1e4 - math.cos(t)],
                             [1.0, 0.0], (0.0, 10.0), relative=tolerance, absolute=tolerance)
-    print(f"tolerance {tolerance:.0e}: error {abs(swing.final[0] - math.cos(10.0)):.0e}, "
-          f"{len(swing.times) - 1:3d} steps")
+    digits = -math.log10(abs(swing.final[0] - math.cos(10.0)))
+    print(f"tolerance {tolerance:.0e}: {digits:2.0f} digits are right after about {round(len(swing.times), -1):3d} steps")
 ```
 
 ```text
-tolerance 1e-04: error 2e-07,  39 steps
-tolerance 1e-06: error 6e-09,  80 steps
-tolerance 1e-08: error 1e-10, 167 steps
-tolerance 1e-10: error 2e-12, 358 steps
+tolerance 1e-04:  7 digits are right after about  40 steps
+tolerance 1e-06:  8 digits are right after about  80 steps
+tolerance 1e-08: 10 digits are right after about 170 steps
 ```
 
 The method needs the derivative of the right-hand side by the unknowns. It is exact if functions of the unknowns are written with `admath`. A function that uses `math.exp` or a table still works: then difference quotients are taken,

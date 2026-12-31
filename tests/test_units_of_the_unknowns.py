@@ -1445,6 +1445,52 @@ class MixedUnitsTests(unittest.TestCase):
                 converged = self.check(name, METHODS[name], 60, near=True)
                 self.assertGreaterEqual(converged, least)
 
+    def test_slopes_that_are_rounding_errors(self) -> None:
+        """A difference over a step that is too short has a sign by chance.
+
+        The first five ended at a wrong place before. In the others the objective rises
+        on both sides of the first long difference.
+        """
+        cases = (145, 3007, 7807, 9552, 9750, 1867, 1930, 1968, 2949, 3721, 4081, 5648)
+        for case in cases:
+            bowl = Bowl.drawn(random.Random(case), near=True)
+            with self.subTest(case=case):
+                found = METHODS["BFGS, differences"](bowl)
+                self.assertTrue(found.converged, found.message)
+                for a, b in zip(bowl.inner(found.x), bowl.best, strict=True):
+                    self.assertAlmostEqual(a, b, delta=2e-3)
+
+    def test_differences_from_a_start_far_away(self) -> None:
+        """Their steps belong to the start, and are longer than the unknown is large."""
+        for unit in (1e-3, 1.0, 1e3):
+            for start in (-3e6, -1e5, 1e4, 1e6):
+                with self.subTest(unit=unit, start=start):
+                    found = optimize.minimize_bfgs(
+                        lambda x, u=unit: (x[0] / u - 0.75) ** 2 + (x[0] / u) ** 4,
+                        (start * unit,),
+                    )
+                    self.assertTrue(found.converged, found.message)
+                    self.assertAlmostEqual(found.x[0] / unit, 0.5, delta=1e-4)
+
+    def test_a_box_that_is_narrow_next_to_the_start(self) -> None:
+        """A slope is small only if its decrease up to the bound is small."""
+        for unit in (1.0, 1e7, 1e8, 1e9):
+            for start in (-4e6, -1e6, 1e6, 4e6):
+                ends = sorted((start * unit, -math.copysign(20.0, start) * unit))
+                with self.subTest(unit=unit, start=start):
+                    found = optimize.minimize_box_projected(
+                        lambda x, u=unit: (
+                            (x[0] / u - 2.175) ** 2 + 0.1 * (x[0] / u) ** 4
+                        ),
+                        lambda x, u=unit: (
+                            (2.0 * (x[0] / u - 2.175) + 0.4 * (x[0] / u) ** 3) / u,
+                        ),
+                        (start * unit,),
+                        *ends,
+                    )
+                    self.assertTrue(found.converged, found.message)
+                    self.assertAlmostEqual(found.x[0] / unit, 1.5, delta=1e-4)
+
     def test_linear_and_quadratic_programs(self) -> None:
         """The Lagrangian of a linear program is flat, and its slope is rounding."""
         solvers = {
@@ -1474,6 +1520,21 @@ class MixedUnitsTests(unittest.TestCase):
                     found = solve(mixed, (0.0,) * n)
                     if found.converged:
                         self.assertAlmostEqual(found.value, wanted.value, delta=1e-4)
+
+    def test_an_unknown_that_rests_at_its_bound(self) -> None:
+        """The slope points out of the box, so it promises nothing."""
+        for unit in (1e-9, 1.0, 1e9):
+            for side in (1.0, -1.0):
+                with self.subTest(unit=unit, side=side):
+                    found = optimize.minimize_box_projected(
+                        lambda x, u=side * unit: (x[0] / u - 2.0) ** 2,
+                        lambda x, u=side * unit: (2.0 * (x[0] / u - 2.0) / u,),
+                        (0.5 * side * unit,),
+                        -unit,
+                        unit,
+                    )
+                    self.assertTrue(found.converged, found.message)
+                    self.assertEqual(found.x, (side * unit,))
 
     def test_a_bound_on_one_side(self) -> None:
         """The minimum of ``(x - u)^2`` for ``x >= 2 u`` is the bound."""

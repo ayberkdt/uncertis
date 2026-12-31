@@ -7,12 +7,14 @@ from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     any_variable,
@@ -37,6 +39,7 @@ from uncertis.stats.distributions._continuous import (
     open_unit,
     solve_tail_quantile,
 )
+from uncertis.stats.distributions._moments import truncated_normal_moments
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
@@ -167,6 +170,18 @@ def _short_interval_moments(centre: float, half_width: float) -> tuple[float, fl
     return first, max(second - first * first, 0.0)
 
 
+@_families.family(
+    _families.TRUNCATED_NORMAL,
+    parameters=lambda law: (
+        law.mu,
+        law.sigma,
+        _families.end_or(law.lower, -math.inf),
+        _families.end_or(law.upper),
+        law._alpha,
+        law._beta,
+        law._log_mass,
+    ),
+)
 @dataclass(frozen=True, slots=True)
 class TruncatedNormal(ContinuousDistribution):
     """A ``Normal(mu, sigma)`` law conditioned on ``lower <= X <= upper``.
@@ -235,10 +250,11 @@ class TruncatedNormal(ContinuousDistribution):
         alpha = -math.inf if lower0 is None else (lower0 - mu0) / sigma0
         beta = math.inf if upper0 is None else (upper0 - mu0) / sigma0
         if lower0 is not None and upper0 is not None:
-            log_mass = _log_mass_from(alpha, (upper0 - lower0) / sigma0, beta)
+            width = (upper0 - lower0) / sigma0
+            log_mass = on_floats(_log_mass_from, alpha, width, beta)
         else:
-            log_mass = log_normal_interval_mass(alpha, beta)
-        if not math.isfinite(log_mass):
+            log_mass = on_floats(log_normal_interval_mass, alpha, beta)
+        if not admath.isfinite(log_mass):
             raise ValueError("truncation interval has numerically zero mass")
         if any_variable(mu, sigma, lower, upper):
             alpha = alpha if lower is None else (lower - mu) / sigma
@@ -501,6 +517,7 @@ class TruncatedNormal(ContinuousDistribution):
             return self.upper - self.sigma * bounded_exp(-t)
         return self.mu + self.sigma * math.sinh(t)
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_equation("EQ-DIST-TN-002")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
@@ -675,10 +692,11 @@ class TruncatedNormal(ContinuousDistribution):
         """Return ``mu + sigma (phi(alpha) - phi(beta)) / Z``.
 
         Short two-sided intervals use the midpoint series of
-        :meth:`_short_moments` instead of the density-ratio difference.
+        :meth:`_short_moments` instead of the density-ratio difference, and
+        intervals in one tail the distance from the end next to ``mu``.
 
         Equation:
-            [EQ-DIST-TN-003], [EQ-DIST-TN-006].
+            [EQ-DIST-TN-003], [EQ-DIST-TN-006], [EQ-DIST-TN-007].
 
         References:
             [REF-JKB-1994, Chapter 13].
@@ -687,6 +705,10 @@ class TruncatedNormal(ContinuousDistribution):
         short = self._short_moments()
         if short is not None:
             return short[0]
+        if self._in_one_tail():
+            end = self.lower if self._alpha > 0.0 else self.upper
+            assert end is not None
+            return end + self.sigma * self._central()[2]
         shift = self._density_ratio(self._alpha) - self._density_ratio(self._beta)
         return self.mu + self.sigma * shift
 
@@ -700,13 +722,13 @@ class TruncatedNormal(ContinuousDistribution):
         ``m = (phi(alpha) - phi(beta))/Z``; infinite endpoints contribute zero.
         Raises ``OverflowError`` where the variance is beyond float range; a
         variance below the smallest double is returned rounded.
-        The bracket loses relative accuracy as a finite end moves far into a
-        normal tail (roughly ``alpha^4`` units of roundoff). Short two-sided
-        intervals (``w (|alpha| + w) <= 1/2``) use the cancellation-free
-        midpoint series of :meth:`_short_moments`.
+        For an interval in one tail the terms of the bracket cancel to about
+        ``alpha^-4`` of their size, and a quadrature about the end next to
+        ``mu`` takes its place. Short two-sided intervals (``w (|alpha| + w)
+        <= 1/2``) use the midpoint series of :meth:`_short_moments`.
 
         Equation:
-            [EQ-DIST-TN-003], [EQ-DIST-TN-006].
+            [EQ-DIST-TN-003], [EQ-DIST-TN-006], [EQ-DIST-TN-007].
 
         References:
             [REF-JKB-1994, Chapter 13].
@@ -754,15 +776,17 @@ class TruncatedNormal(ContinuousDistribution):
     @_equation("EQ-DIST-TN-003")
     @_source("REF-JKB-1994", where="Chapter 13", relation="background")
     def _variance_bracket(self) -> float:
-        """Return the variance in units of ``sigma^2`` from the closed forms.
+        """Return the variance in units of ``sigma^2``.
 
         Equation:
-            [EQ-DIST-TN-003].
+            [EQ-DIST-TN-003], [EQ-DIST-TN-007].
 
         References:
             [REF-JKB-1994, Chapter 13].
 
         """
+        if self._in_one_tail():
+            return self._central()[3]
         ratio_alpha = self._density_ratio(self._alpha)
         ratio_beta = self._density_ratio(self._beta)
         weighted_alpha = self._alpha * ratio_alpha if ratio_alpha > 0.0 else 0.0
@@ -771,6 +795,90 @@ class TruncatedNormal(ContinuousDistribution):
         bracket = 1.0 + weighted_alpha - weighted_beta - shift * shift
         return max(bracket, 0.0)
 
+    @_equation("EQ-DIST-TN-007")
+    def _in_one_tail(self) -> bool:
+        """Return whether the interval lies on one side of ``mu``.
+
+        References:
+            [EQ-DIST-TN-007]. No equation is evaluated.
+
+        """
+        return self._alpha > 0.0 or self._beta < 0.0
+
+    @_equation("EQ-DIST-TN-007")
+    @_source("REF-JKB-1994", where="Chapter 13", relation="background")
+    def _central(self) -> tuple[float, float, float, float, float, float]:
+        """Return the moments of the standardized law about its own mean.
+
+        Returns:
+            The result of
+            :func:`~uncertis.stats.distributions._moments.truncated_normal_moments`.
+
+        Equation:
+            [EQ-DIST-TN-007].
+
+        References:
+            [REF-JKB-1994, Chapter 13].
+
+        """
+        width = math.inf
+        if self.lower is not None and self.upper is not None:
+            width = (self.upper - self.lower) / self.sigma
+        return truncated_normal_moments(self._alpha, self._beta, width)
+
+    @property
+    @_equation("EQ-DIST-TN-007")
+    @_source("REF-JKB-1994", where="Chapter 13", relation="background")
+    def skewness(self) -> float:
+        """Return the skewness, by quadrature about the mean.
+
+        Equation:
+            [EQ-DIST-TN-007].
+
+        References:
+            [REF-JKB-1994, Chapter 13].
+
+        """
+        *_, second, third, _ = self._central()
+        return third / (second * math.sqrt(second))
+
+    @property
+    @_equation("EQ-DIST-TN-007")
+    @_source("REF-JKB-1994", where="Chapter 13", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis, by quadrature about the mean.
+
+        Equation:
+            [EQ-DIST-TN-007].
+
+        References:
+            [REF-JKB-1994, Chapter 13].
+
+        """
+        *_, second, _, fourth = self._central()
+        return fourth / (second * second) - 3.0
+
+    @property
+    @_equation("EQ-DIST-TN-007")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy.
+
+        With the density ``exp(-p t - t^2/2)/(I sigma)`` about the end ``p`` it is
+        ``log sigma + log I + p E[t] + E[t^2]/2``.
+
+        Equation:
+            [EQ-DIST-TN-007].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        peak, mass, mean, second, _, _ = self._central()
+        spread = peak * mean + 0.5 * (second + mean * mean)
+        return math.log(self.sigma) + math.log(mass) + spread
+
+    @_families.drawn
     @_equation("EQ-DIST-INV-001")
     @_equation("EQ-DIST-TN-002")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")

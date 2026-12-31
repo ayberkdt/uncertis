@@ -123,7 +123,7 @@ class CompleteTableTests(unittest.TestCase):
                     bound = max(math.hypot(*values[2:]) for values in better.spectra)
                     whole = math.hypot(*better.spectra[0])
                     self.assertGreaterEqual(better.error, bound / whole - 1e-13)
-        self.assertGreater(gains, 8)
+        self.assertGreater(gains, 4 * len(BACKENDS))
         exact = tucker_decomposition(table)
         self.assertTrue(exact.met)
         self.assertEqual(exact.stored_numbers, 80 + 16 + 25 + 16)

@@ -46,6 +46,10 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
         "study record; the test recomputes it from its own rows and uses exact "
         "rational oracles, not this file, as expected values"
     ),
+    "benchmarks/results/special_function_errors.json": (
+        "measurement record (ADR-0724) with the hardest points and their exact values "
+        "from ball arithmetic; the test evaluates the functions there again"
+    ),
     "benchmarks/results/batch_gaussian.json": (
         "performance record; no test uses it as an expected value"
     ),
@@ -55,7 +59,7 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
     ),
     **{
         f"benchmarks/results/computing_core_{part}_py{version}.json": (
-            "performance record with digests (ADR-0699 to ADR-0710); no test uses it "
+            "performance record with digests (ADR-0699 to ADR-0729); no test uses it "
             "as an expected value"
         )
         for part, versions in {
@@ -65,6 +69,18 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
             "after": (311, 312, 313),
             "kernels": (311, 312, 313),
             "one_by_one": (313,),
+            "fourth_before": (311, 312, 313),
+            "fourth_before_kernels": (313,),
+            "fourth_before_again": (313,),
+            "fourth_before_again_kernels": (313,),
+            "fourth_after": (311, 312, 313),
+            "fourth_after_kernels": (311, 312, 313),
+            "fifth_before": (311, 312, 313),
+            "fifth_before_kernels": (313,),
+            "fifth_before_again": (313,),
+            "fifth_before_again_kernels": (313,),
+            "fifth_after": (311, 312, 313),
+            "fifth_after_kernels": (311, 312, 313),
         }.items()
         for version in versions
     },

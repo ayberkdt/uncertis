@@ -73,155 +73,162 @@ References:
 
 """
 
-from uncertis.uq.validation.assessment import (
-    ExperimentAssessment,
-    ValidationAssessment,
-    ValidationCriterion,
-    assess_predictions,
-    assess_validation,
-    predict_at_conditions,
-)
-from uncertis.uq.validation.calibration import (
-    CoverageAtLevel,
-    PitHistogram,
-    ReliabilityBin,
-    ReliabilityDiagram,
-    SharpnessSummary,
-    ensemble_pit,
-    interval_coverage,
-    pit_coverage,
-    pit_histogram,
-    pit_values,
-    reliability_diagram,
-    sharpness_summary,
-)
-from uncertis.uq.validation.credibility import (
-    CredibilityRecord,
-    PredictionStatement,
-    VerificationEvidence,
-)
-from uncertis.uq.validation.credibility_scale import (
-    CredibilityAssessment,
-    CredibilityFactor,
-    CredibilityLevel,
-    CredibilityScale,
-    CriticalityAssessment,
-    EvidenceSuggestion,
-    FactorScore,
-    ImprovementStep,
-    LevelCap,
-    LevelGap,
-    OverallStatement,
-    TargetProfile,
-    criticality_assessment,
-    criticality_matrix,
-    improvement_plan,
-    is_sufficient,
-    level_gaps,
-    nasa_cas_2008_scale,
-    nasa_std_7009b_scale,
-    pcmm_aggregate_triple,
-    pcmm_scale,
-    render_assessment,
-    render_gaps,
-    render_improvement_plan,
-    suggest_record_evidence,
-    uniform_profile,
-    weighted_evidence_review_level,
-)
-from uncertis.uq.validation.discrepancy import AdditiveGaussianDiscrepancy
-from uncertis.uq.validation.functional_calibration import (
-    EmulatorValidation,
-    FieldBasis,
-    FieldEmulator,
-    FieldEmulatorPrediction,
-    FieldPrediction,
-    FunctionalCalibration,
-    ScalarComparison,
-    fit_field_basis,
-    gaussian_bump_basis,
-)
-from uncertis.uq.validation.koh_emulator import (
-    IdentifiabilityReport,
-    KOHEmulatorCalibration,
-    KOHPrediction,
-    KOHResult,
-    LogNormalPrior,
-)
-from uncertis.uq.validation.metrics import (
-    AsmeComparison,
-    BayesFactorResult,
-    MahalanobisResult,
-    ReliabilityMetricResult,
-    UPoolingResult,
-    ValidationAlternative,
-    area_metric,
-    asme_validation_comparison,
-    budget_standard_uncertainty,
-    interpret_log_bayes_factor,
-    mahalanobis_metric,
-    probability_integral_transform,
-    reliability_metric,
-    silverman_bandwidth,
-    u_pooling,
-    uniform_area,
-    validation_bayes_factor,
-)
-from uncertis.uq.validation.model_averaging import (
-    ModelAveragedPrediction,
-    ModelWeights,
-    model_averaged_prediction,
-    pseudo_bma_weights,
-    stacking_weights,
-)
-from uncertis.uq.validation.prediction import (
-    ComponentPrediction,
-    DiscrepancyAtCondition,
-    DiscrepancyEstimate,
-    DiscrepancyExtrapolation,
-    NumericalTreatment,
-    estimate_discrepancy,
-    predict_with_uncertainty_components,
-)
-from uncertis.uq.validation.records import (
-    DomainCheck,
-    ValidationDomain,
-    ValidationExperiment,
-)
-from uncertis.uq.validation.scoring import (
-    BrierDecomposition,
-    WeightedIntervalScore,
-    brier_decomposition,
-    brier_score,
-    crps_distribution,
-    crps_ensemble,
-    crps_exponential,
-    crps_logistic,
-    crps_lognormal,
-    crps_normal,
-    crps_quadrature,
-    crps_uniform,
-    dawid_sebastiani_score,
-    energy_score,
-    interval_score,
-    log_score,
-    pinball_loss,
-    reliability_bin_edges,
-    variogram_score,
-    weighted_interval_score,
-)
-from uncertis.uq.validation.shift import (
-    TwoSamplePermutationResult,
-    WassersteinEstimate,
-    distribution_wasserstein_distance,
-    energy_distance,
-    energy_distance_test,
-    median_heuristic_bandwidth,
-    mmd_squared,
-    mmd_test,
-    normal_wasserstein_distance,
-    wasserstein_distance,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.uq.validation.assessment import (
+        ExperimentAssessment,
+        ValidationAssessment,
+        ValidationCriterion,
+        assess_predictions,
+        assess_validation,
+        predict_at_conditions,
+    )
+    from uncertis.uq.validation.calibration import (
+        CoverageAtLevel,
+        PitHistogram,
+        ReliabilityBin,
+        ReliabilityDiagram,
+        SharpnessSummary,
+        ensemble_pit,
+        interval_coverage,
+        pit_coverage,
+        pit_histogram,
+        pit_values,
+        reliability_diagram,
+        sharpness_summary,
+    )
+    from uncertis.uq.validation.credibility import (
+        CredibilityRecord,
+        PredictionStatement,
+        VerificationEvidence,
+    )
+    from uncertis.uq.validation.credibility_scale import (
+        CredibilityAssessment,
+        CredibilityFactor,
+        CredibilityLevel,
+        CredibilityScale,
+        CriticalityAssessment,
+        EvidenceSuggestion,
+        FactorScore,
+        ImprovementStep,
+        LevelCap,
+        LevelGap,
+        OverallStatement,
+        TargetProfile,
+        criticality_assessment,
+        criticality_matrix,
+        improvement_plan,
+        is_sufficient,
+        level_gaps,
+        nasa_cas_2008_scale,
+        nasa_std_7009b_scale,
+        pcmm_aggregate_triple,
+        pcmm_scale,
+        render_assessment,
+        render_gaps,
+        render_improvement_plan,
+        suggest_record_evidence,
+        uniform_profile,
+        weighted_evidence_review_level,
+    )
+    from uncertis.uq.validation.discrepancy import AdditiveGaussianDiscrepancy
+    from uncertis.uq.validation.functional_calibration import (
+        EmulatorValidation,
+        FieldBasis,
+        FieldEmulator,
+        FieldEmulatorPrediction,
+        FieldPrediction,
+        FunctionalCalibration,
+        ScalarComparison,
+        fit_field_basis,
+        gaussian_bump_basis,
+    )
+    from uncertis.uq.validation.koh_emulator import (
+        IdentifiabilityReport,
+        KOHEmulatorCalibration,
+        KOHPrediction,
+        KOHResult,
+        LogNormalPrior,
+    )
+    from uncertis.uq.validation.metrics import (
+        AsmeComparison,
+        BayesFactorResult,
+        MahalanobisResult,
+        ReliabilityMetricResult,
+        UPoolingResult,
+        ValidationAlternative,
+        area_metric,
+        asme_validation_comparison,
+        budget_standard_uncertainty,
+        interpret_log_bayes_factor,
+        mahalanobis_metric,
+        probability_integral_transform,
+        reliability_metric,
+        silverman_bandwidth,
+        u_pooling,
+        uniform_area,
+        validation_bayes_factor,
+    )
+    from uncertis.uq.validation.model_averaging import (
+        ModelAveragedPrediction,
+        ModelWeights,
+        model_averaged_prediction,
+        pseudo_bma_weights,
+        stacking_weights,
+    )
+    from uncertis.uq.validation.prediction import (
+        ComponentPrediction,
+        DiscrepancyAtCondition,
+        DiscrepancyEstimate,
+        DiscrepancyExtrapolation,
+        NumericalTreatment,
+        estimate_discrepancy,
+        predict_with_uncertainty_components,
+    )
+    from uncertis.uq.validation.records import (
+        DomainCheck,
+        ValidationDomain,
+        ValidationExperiment,
+    )
+    from uncertis.uq.validation.scoring import (
+        BrierDecomposition,
+        WeightedIntervalScore,
+        brier_decomposition,
+        brier_score,
+        crps_distribution,
+        crps_ensemble,
+        crps_exponential,
+        crps_logistic,
+        crps_lognormal,
+        crps_normal,
+        crps_quadrature,
+        crps_uniform,
+        dawid_sebastiani_score,
+        energy_score,
+        interval_score,
+        log_score,
+        pinball_loss,
+        reliability_bin_edges,
+        variogram_score,
+        weighted_interval_score,
+    )
+    from uncertis.uq.validation.shift import (
+        TwoSamplePermutationResult,
+        WassersteinEstimate,
+        distribution_wasserstein_distance,
+        energy_distance,
+        energy_distance_test,
+        median_heuristic_bandwidth,
+        mmd_squared,
+        mmd_test,
+        normal_wasserstein_distance,
+        wasserstein_distance,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "FieldBasis",

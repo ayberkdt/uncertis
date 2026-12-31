@@ -880,7 +880,9 @@ def sample(
         leapfrog_steps: Leapfrog steps per HMC iteration.
         step_size_jitter: HMC step-size jitter (breaks periodic trajectories).
         gradient: ``"auto"`` (reverse mode with finite-difference
-            fallback), ``"reverse"``, ``"autodiff"``/``"forward"``,
+            fallback), ``"reverse"``, ``"recorded"`` (the same bits as
+            reverse mode, repeated without Python; the program must do the
+            same at the same point), ``"autodiff"``/``"forward"``,
             ``"finite-difference"``/``"finite"``, or an analytic gradient
             on the unconstrained space (NUTS and HMC only).
         variant: NUTS state selection, ``"multinomial"`` or ``"slice"``.
@@ -1009,7 +1011,7 @@ def fit_advi(
         seed: Integer seed or stream.
         init_radius: Radius of the starting mean (``0`` is the origin).
         gradient: ``"auto"`` (reverse mode with finite-difference
-            fallback), ``"reverse"``, ``"autodiff"``/``"forward"``,
+            fallback), ``"reverse"``, ``"recorded"``, ``"autodiff"``/``"forward"``,
             ``"finite-difference"``/``"finite"``, or an analytic gradient
             on the unconstrained space.
 
@@ -1094,7 +1096,7 @@ def laplace(
         seed: Integer seed or stream.
         init_radius: Radius of the BFGS starting point (``0`` is the origin).
         gradient: ``"auto"`` (reverse mode with finite-difference
-            fallback), ``"reverse"``, ``"autodiff"``/``"forward"``,
+            fallback), ``"reverse"``, ``"recorded"``, ``"autodiff"``/``"forward"``,
             ``"finite-difference"``/``"finite"``, or an analytic gradient
             on the unconstrained space.
 

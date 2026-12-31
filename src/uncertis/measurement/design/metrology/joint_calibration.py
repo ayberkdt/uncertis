@@ -111,7 +111,6 @@ from __future__ import annotations
 
 import cmath
 import math
-import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
@@ -153,6 +152,7 @@ from uncertis.numerics.linalg import (
     solve_lower,
     symmetric_eigen,
 )
+from uncertis.stats.descriptive import _exact_spread
 
 __all__ = [
     "BudgetSplit",
@@ -2175,7 +2175,7 @@ def eig_budget_study(
             exact = estimate.exact
             evaluations = estimate.model_evaluations
         mean = math.fsum(values) / reps
-        variance = statistics.variance(values)
+        variance = _exact_spread.variance(values)
         mse = math.fsum((v - exact) ** 2 for v in values) / reps
         rows.append(
             EigBudgetRow(
@@ -2439,7 +2439,7 @@ def design_ranking_probability(
         mcse=math.sqrt(p * (1.0 - p) / reps),
         replications=reps,
         mean_difference=math.fsum(differences) / reps,
-        sd_difference=statistics.stdev(differences),
+        sd_difference=_exact_spread.stdev(differences),
         coupled=coupled,
         method=method,
         outer=n_outer,

@@ -22,6 +22,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
+from uncertis.core._draws import resamples, shuffles
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
@@ -29,7 +30,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
-from uncertis.stats.descriptive import quantile
+from uncertis.stats.descriptive import _exact_spread, quantile
 from uncertis.stats.inference.testing._hypothesis import (
     Alternative,
     check_alternative,
@@ -192,7 +193,7 @@ def bootstrap(
         estimate,
         values,
         statistics.fmean(values) - estimate,
-        statistics.stdev(values),
+        _exact_spread.stdev(values),
         stream.seed,
     )
 
@@ -202,24 +203,21 @@ def bootstrap(
 def _resamples(
     items: tuple[T, ...], count: int, stream: RandomStream
 ) -> Iterable[tuple[T, ...]]:
-    """Yield ``count`` resamples with replacement from one generator.
+    """Return ``count`` resamples with replacement from one generator.
 
     Args:
         items: Original observations.
         count: Number of resamples.
         stream: Stream whose ``"bootstrap"`` child drives the draws.
 
-    Yields:
-        Resampled tuples of the original length.
+    Returns:
+        An iterator over resampled tuples of the original length.
 
     References:
         [REF-EFRON-TIBSHIRANI-1993, Chapter 6], [REF-STEELE-LEA-FLOOD-2014].
 
     """
-    generator = stream.child("bootstrap").generator()
-    n = len(items)
-    for _ in range(count):
-        yield tuple(generator.choices(items, k=n))
+    return resamples(stream.child("bootstrap").generator(), items, count)
 
 
 @dataclass(frozen=True, slots=True)
@@ -616,7 +614,7 @@ def _studentized_interval(
         theta,
         tuple(replicate_values),
         statistics.fmean(replicate_values) - theta,
-        statistics.stdev(replicate_values),
+        _exact_spread.stdev(replicate_values),
         stream.seed,
     )
     return BootstrapInterval(
@@ -788,12 +786,8 @@ def permutation_test(
         )
     stream = resolve_stream(seed)
     generator = stream.child("permutation").generator()
-    shuffled = list(pooled)
-    hits = 0
-    for _ in range(draws):
-        generator.shuffle(shuffled)
-        if extreme(difference(math.fsum(shuffled[:m]))):
-            hits += 1
+    chosen_ones = shuffles(generator, pooled, draws, m)
+    hits = sum(map(extreme, map(difference, map(math.fsum, chosen_ones))))
     return PermutationTestResult(
         observed,
         (hits + 1) / (draws + 1),

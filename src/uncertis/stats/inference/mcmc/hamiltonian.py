@@ -2135,6 +2135,8 @@ def hamiltonian_monte_carlo(
             differences when the log-density rejects dual numbers; ``None``
             means the same), ``"auto-reverse"`` (reverse mode with the same
             fallback), ``"autodiff"``/``"forward"``, ``"reverse"``,
+            ``"recorded"`` (the same bits as reverse mode, repeated without
+            Python; ``log p`` must depend on ``x`` alone),
             ``"finite-difference"``/``"finite"`` (``2 d`` extra density
             evaluations per leapfrog step), or an analytic ``grad log p(x)``.
         draws: Kept draws per chain.
@@ -2294,6 +2296,8 @@ def no_u_turn_sampler(
         gradient: ``"auto"`` (forward-mode autodiff with finite-difference
             fallback; ``None`` means the same), ``"auto-reverse"`` (reverse
             mode with fallback), ``"autodiff"``/``"forward"``, ``"reverse"``,
+            ``"recorded"`` (the same bits as reverse mode, repeated without
+            Python; ``log p`` must depend on ``x`` alone),
             ``"finite-difference"``/``"finite"``, or an analytic
             ``grad log p(x)``.
         draws: Kept draws per chain.

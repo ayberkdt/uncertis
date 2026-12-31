@@ -8,15 +8,18 @@ from dataclasses import dataclass, field
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
     finite_or_overflow,
 )
+from uncertis.stats.distributions._special import gamma_entropy_nats
 from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.positive.gamma import Gamma
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.GAMMA, "_gamma.shape", "_gamma.rate")
 @dataclass(frozen=True, slots=True)
 class ChiSquare(ContinuousDistribution):
     """A chi-square law with ``nu`` degrees of freedom.
@@ -314,6 +317,54 @@ class ChiSquare(ContinuousDistribution):
 
         """
         return math.sqrt(2.0) * math.sqrt(self.nu)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 18", relation="background")
+    def skewness(self) -> float:
+        """Return ``sqrt(8/nu)``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 18].
+
+        """
+        return 2.0 * math.sqrt(2.0) / math.sqrt(self.nu)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 18", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``12/nu``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 18].
+
+        """
+        return finite_or_overflow(12.0 / self.nu, "ChiSquare", "excess kurtosis")
+
+    @property
+    @_equation("EQ-INFO-DH-003")
+    @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+    def entropy(self) -> float:
+        """Return the entropy of the gamma law with shape ``nu/2`` and rate ``1/2``.
+
+        Equation:
+            [EQ-INFO-DH-003].
+
+        References:
+            [REF-COVER-THOMAS-2006, Chapter 8].
+
+        """
+        return gamma_entropy_nats(0.5 * self.nu) + math.log(2.0)
 
     @_equation("EQ-DIST-CHI2-001")
     @_equation("EQ-DIST-GAM-005")

@@ -35,7 +35,6 @@ of the enlarged design (EQ-OED-GREEDY-001).
 from __future__ import annotations
 
 import math
-import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -62,6 +61,7 @@ from uncertis.numerics.linalg import (
     transpose,
 )
 from uncertis.numerics.optimize import central_jacobian
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.uq import evaluate_model
 from uncertis.uq.modeling import ProbabilisticModel
 
@@ -608,7 +608,7 @@ def _mean_and_error(values: Sequence[float]) -> tuple[float, float]:
     mean = math.fsum(values) / len(values)
     if len(values) < 2:
         return mean, math.inf
-    return mean, statistics.stdev(values) / math.sqrt(len(values))
+    return mean, _exact_spread.stdev(values) / math.sqrt(len(values))
 
 
 @_equation("EQ-OED-EIG-LIN-001")

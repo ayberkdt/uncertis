@@ -18,13 +18,18 @@ Options (``GRADIENT_OPTIONS``)
         forward mode only (raises if unsupported).
     ``"reverse"``
         reverse mode only (raises if unsupported).
+    ``"recorded"``
+        reverse mode whose operations are written down and then repeated without
+        Python (:mod:`uncertis.numerics.autodiff.recording`). The same bits, 30 to 100
+        times as fast with the compiled kernels and 5 times without them. The function
+        must depend on its argument alone.
     ``"finite-difference"`` / ``"finite"``
         always the injected finite-difference callable.
     a callable
         an analytic gradient.
 
 The recorded ``method`` is ``"autodiff"`` (forward mode, the label used since
-ADR-0065), ``"reverse"``, ``"finite-difference"``, or ``"analytic"``.
+ADR-0065), ``"reverse"``, ``"recorded"``, ``"finite-difference"``, or ``"analytic"``.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ from uncertis.numerics.autodiff.forward import (
     _first_order,
     _seeds,
 )
+from uncertis.numerics.autodiff.recording import PATIENCE, RecordedFunction
 from uncertis.numerics.autodiff.reverse import _input_adjoints, _record_scalar
 
 GradientCallable = Callable[[tuple[float, ...]], Sequence[float]]
@@ -54,11 +60,13 @@ GRADIENT_OPTIONS: tuple[str, ...] = (
     "autodiff",
     "forward",
     "reverse",
+    "recorded",
     "finite-difference",
     "finite",
 )
 _ALIASES = {"forward": "autodiff", "finite": "finite-difference"}
 _AUTOMATIC = {"auto": "autodiff", "auto-reverse": "reverse"}
+_EXACT = ("autodiff", "reverse", "recorded")
 
 
 class GradientEvaluator:
@@ -67,7 +75,8 @@ class GradientEvaluator:
     ``option`` selects the gradient (see the module docstring for the full
     list): ``"auto"`` (default, forward mode with finite-difference
     fallback), ``"auto-reverse"`` (reverse mode with fallback), ``"autodiff"``
-    or ``"forward"`` and ``"reverse"`` (one mode, no fallback),
+    or ``"forward"`` and ``"reverse"`` (one mode, no fallback), ``"recorded"``
+    (reverse mode, repeated from a record),
     ``"finite-difference"`` or ``"finite"``, or a callable analytic gradient.
     A fallback happens only when evaluating the function on dual numbers or
     reverse-mode variables raises a ``TypeError`` (including
@@ -100,6 +109,7 @@ class GradientEvaluator:
         "_analytic",
         "_finite_difference",
         "_function",
+        "_record",
         "fallback_reason",
         "gradient_evaluations",
         "method",
@@ -130,6 +140,7 @@ class GradientEvaluator:
         self._function = function
         self._finite_difference = finite_difference
         self._analytic: GradientCallable | None = None
+        self._record: RecordedFunction | None = None
         self.fallback_reason: str | None = None
         self.gradient_evaluations = 0
         if callable(option):
@@ -143,7 +154,7 @@ class GradientEvaluator:
                 + ", or a callable"
             )
         requested = _ALIASES.get(option, option)
-        if requested not in ("autodiff", "reverse") and finite_difference is None:
+        if requested not in _EXACT and finite_difference is None:
             raise ValueError("finite_difference is required for this option")
         self.requested = requested
         self.method = _AUTOMATIC.get(requested, requested)
@@ -184,6 +195,12 @@ class GradientEvaluator:
             [REF-GRIEWANK-WALTHER-2008, Chapter 3].
 
         """
+        if self.method == "recorded":
+            if self._record is None or self._record.dimension != len(x):
+                self._record = RecordedFunction(
+                    self._function, len(x), patience=PATIENCE
+                )
+            return self._record.value_and_gradient(x)
         if self.method == "reverse":
             value, tape, index = _record_scalar(self._function, x)
             if not math.isfinite(value):
@@ -221,8 +238,11 @@ class GradientEvaluator:
             derivative work is wasted outside the support).
 
         Raises:
-            AutodiffUnsupportedError: In ``"autodiff"``/``"forward"`` or
-                ``"reverse"`` mode for a function that does not support it.
+            AutodiffUnsupportedError: In ``"autodiff"``/``"forward"``,
+                ``"reverse"`` or ``"recorded"`` mode for a function that does not
+                support it.
+            RecordingError: In ``"recorded"`` mode for a function that depends on
+                something else than its argument.
             ValueError: If an analytic gradient has the wrong length.
 
         Equation:
@@ -234,11 +254,11 @@ class GradientEvaluator:
 
         """
         point = tuple(float(v) for v in x)
-        if self.method in ("autodiff", "reverse"):
+        if self.method in _EXACT:
             try:
                 value, grad = self._automatic(point)
             except TypeError as error:
-                if self.requested in ("autodiff", "reverse"):
+                if self.requested in _EXACT:
                     if isinstance(error, AutodiffUnsupportedError):
                         raise
                     mode = (

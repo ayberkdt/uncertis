@@ -87,7 +87,6 @@ from __future__ import annotations
 
 import math
 import random
-import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -117,6 +116,7 @@ from uncertis.numerics.linalg import (
 from uncertis.numerics.optimize import (
     settled_jacobian,
 )
+from uncertis.stats.descriptive import _exact_spread
 
 __all__ = [
     "LevelChangeoverCosts",
@@ -455,7 +455,8 @@ class NonlinearGainEstimate:
         runs: Number of runs scored.
         outer_samples: Prior draws (0 for the linearized gain).
         inner_samples: Inner draws per outer draw (0 if none).
-        model_evaluations: Forward-model evaluations used.
+        model_evaluations: Forward-model evaluations used, or evaluations of
+            the given derivative.
 
     Equation:
         [EQ-MEAS-DES-052], [EQ-MEAS-DES-053], [EQ-MEAS-DES-054].
@@ -534,12 +535,13 @@ def _jacobian(
     theta: Vector,
     step: float,
     analytic: RunJacobian | None,
-) -> Matrix:
+) -> tuple[Matrix, int]:
     """Return the ``n`` by ``p`` Jacobian of the readings at ``theta``.
 
     The analytic row derivative is used when given; otherwise central
     differences with the first step ``step * max(1, |theta_i|)`` are taken
-    [EQ-OPT-FD-006].
+    [EQ-OPT-FD-006]. The second value is the number of evaluations of the model or
+    of the derivative, one for each run and point.
 
     References:
         [EQ-MEAS-DES-052]. Evaluates the Jacobian of the forward model.
@@ -552,23 +554,29 @@ def _jacobian(
         )
         if any(len(r) != p for r in rows):
             raise ValueError("each jacobian row must have one entry per parameter")
-        return rows
-    return settled_jacobian(lambda v: _predict(setup, v), theta, relative_step=step)[0]
+        return rows, len(rows)
+    matrix, used = settled_jacobian(
+        lambda v: _predict(setup, v), theta, relative_step=step
+    )
+    return matrix, used * len(setup.runs)
 
 
 @_equation("EQ-MEAS-DES-052")
 @_equation("EQ-MEAS-DES-053")
 def _local_gain(
     setup: _Setup, theta: Vector, step: float, analytic: RunJacobian | None
-) -> float:
+) -> tuple[float, int]:
     """Return ``1/2 ln det(I + S J' C^-1 J)`` for the Jacobian at ``theta``.
+
+    The second value is the number of evaluations; see :func:`_jacobian`.
 
     References:
         [EQ-MEAS-DES-052], [EQ-MEAS-DES-053]. Evaluates the local gain.
 
     """
-    jac = _jacobian(setup, theta, step, analytic)
-    return _gain_whitened(_whiten_columns(setup.noise_factor, jac), setup.prior_factor)
+    jac, used = _jacobian(setup, theta, step, analytic)
+    whitened = _whiten_columns(setup.noise_factor, jac)
+    return _gain_whitened(whitened, setup.prior_factor), used
 
 
 @_equation("EQ-MEAS-DES-052")
@@ -595,7 +603,7 @@ def _mean_error(values: Sequence[float]) -> tuple[float, float]:
     """
     return (
         math.fsum(values) / len(values),
-        statistics.stdev(values) / math.sqrt(len(values)),
+        _exact_spread.stdev(values) / math.sqrt(len(values)),
     )
 
 
@@ -685,9 +693,7 @@ def linearized_correlated_gain(
     """
     setup = _setup(forward, runs, prior_mean, prior_covariance, noise_covariance)
     h = _check_step(step)
-    value = _local_gain(setup, setup.mean, h, jacobian)
-    p = len(setup.mean)
-    evaluations = len(setup.runs) * (1 if jacobian is not None else 2 * p)
+    value, evaluations = _local_gain(setup, setup.mean, h, jacobian)
     return NonlinearGainEstimate(
         value, 0.0, "linearized", "approximation", len(setup.runs), 0, 0, evaluations
     )
@@ -764,9 +770,8 @@ def laplace_correlated_gain(
     terms = [
         _local_gain(setup, _draw(setup, generator), h, jacobian) for _ in range(count)
     ]
-    value, error = _mean_error(terms)
-    p = len(setup.mean)
-    evaluations = count * len(setup.runs) * (1 if jacobian is not None else 2 * p)
+    value, error = _mean_error([gain for gain, _ in terms])
+    evaluations = sum(used for _, used in terms)
     return NonlinearGainEstimate(
         value, error, "laplace", "approximation", len(setup.runs), count, 0, evaluations
     )

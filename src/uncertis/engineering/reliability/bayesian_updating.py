@@ -20,19 +20,22 @@ from __future__ import annotations
 
 import math
 import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
+from uncertis.engineering.reliability._levels import (
+    adaptive_level,
+    chain_lengths,
+    conditional_level,
+)
 from uncertis.engineering.reliability.model_based import ModelLimitState
 from uncertis.engineering.reliability.simulation import (
-    _acs_level,
-    _chain_lengths,
-    _cs_level,
     _level_cov,
     _require_samples,
     _require_unit_interval,
@@ -339,6 +342,63 @@ class BUSResult:
         )
 
 
+class _ScaledLikelihood:
+    """The limit state of an update, which notes ``log(c L)`` of all of its points.
+
+    Attributes:
+        scaled: ``log(c L)`` by point.
+        worst: The largest one.
+        violations: Number of points at which it is above zero.
+
+    References:
+        [EQ-REL-BUS-001], [EQ-REL-BUS-003].
+
+    """
+
+    __slots__ = ("_model", "scaled", "violations", "worst")
+
+    @_equation("EQ-REL-BUS-001")
+    def __init__(self, model: ProbabilisticModel) -> None:
+        """Start without points.
+
+        References:
+            [EQ-REL-BUS-001].
+
+        """
+        self._model = model
+        self.scaled: dict[Vector, float] = {}
+        self.worst = -math.inf
+        self.violations = 0
+
+    @_equation("EQ-REL-BUS-001")
+    @_equation("EQ-REL-BUS-003")
+    def many(self, points: Iterable[Vector]) -> tuple[float, ...]:
+        """Return the limit state at points of the standard-normal space.
+
+        References:
+            [EQ-REL-BUS-001], [EQ-REL-BUS-003].
+
+        """
+        asked = list(points)
+        rows = self._model.inputs.from_standard_normal_many(asked)
+        outputs = self._model.evaluate_all(rows)
+        for point, scaled in zip(asked, outputs[BUS_SCALED_LIKELIHOOD], strict=True):
+            self.scaled[point] = scaled
+            self.worst = max(self.worst, scaled)
+            self.violations += scaled > BUS_VIOLATION_TOLERANCE
+        return outputs[BUS_MARGIN]
+
+    @_equation("EQ-REL-BUS-001")
+    def __call__(self, point: Vector) -> float:
+        """Return the limit state at one point.
+
+        References:
+            [EQ-REL-BUS-001].
+
+        """
+        return self.many([point])[0]
+
+
 @_equation("EQ-REL-BUS-001")
 @_equation("EQ-REL-BUS-002")
 @_equation("EQ-REL-BUS-003")
@@ -472,25 +532,7 @@ def bus_subset_simulation(
     window = max(1, math.ceil(100.0 * seeds_count / total - 1e-9))
     model = state.model
     size = model.dimension - 1
-    scaled_values: dict[Vector, float] = {}
-    worst = [-math.inf]
-    violations = [0]
-
-    def evaluate(point: Vector) -> float:
-        """Return the limit-state value and record ``log(c L)`` of the point.
-
-        References:
-            [EQ-REL-BUS-001], [EQ-REL-BUS-003].
-
-        """
-        outputs = model.evaluate(model.inputs.from_standard_normal(point))
-        scaled = outputs[BUS_SCALED_LIKELIHOOD]
-        scaled_values[point] = scaled
-        if scaled > worst[0]:
-            worst[0] = scaled
-        if scaled > BUS_VIOLATION_TOLERANCE:
-            violations[0] += 1
-        return outputs[BUS_MARGIN]
+    evaluate = _ScaledLikelihood(model)
 
     def level(
         seeds: list[tuple[Vector, float]], threshold: float, lengths: list[int]
@@ -503,9 +545,11 @@ def bus_subset_simulation(
 
         """
         if sampler == "cs":
-            sample = _cs_level(evaluate, generator, seeds, threshold, lengths, rho)
+            sample = conditional_level(
+                evaluate, generator, seeds, threshold, lengths, rho
+            )
         else:
-            sample = _acs_level(
+            sample = adaptive_level(
                 evaluate,
                 generator,
                 seeds,
@@ -522,11 +566,9 @@ def bus_subset_simulation(
     generator = resolve_stream(seed).child("subset-simulation").generator()
     carry = [scale]
     before = model.evaluations
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(size + 1)) for _ in range(total)
-    ]
-    values = [evaluate(u) for u in points]
-    lengths = _chain_lengths(total, seeds_count)
+    points: list[Vector] = list(normal_rows(generator, total, size + 1))
+    values = list(evaluate.many(points))
+    lengths = chain_lengths(total, seeds_count)
     thresholds: list[float] = []
     level_covs: list[float] = []
     product = 1.0
@@ -585,7 +627,7 @@ def bus_subset_simulation(
         # Chains need at least two states, so at most N / 2 seeds are used.
         if len(accepted) > total // 2:
             accepted = generator.sample(accepted, total // 2)
-        final_points, _, _ = level(accepted, 0.0, _chain_lengths(total, len(accepted)))
+        final_points, _, _ = level(accepted, 0.0, chain_lengths(total, len(accepted)))
         draws = final_points
     else:
         draws = [
@@ -596,14 +638,14 @@ def bus_subset_simulation(
         physical = standard
     else:
         physical = tuple(prior.from_standard_normal(u) for u in standard)
-    log_likelihoods = tuple(scaled_values[point] - log_c for point in draws)
+    log_likelihoods = tuple(evaluate.scaled[point] - log_c for point in draws)
     squared = math.fsum(delta * delta for delta in level_covs)
     log_evidence = math.log(probability) - log_c if probability > 0.0 else -math.inf
-    constant_violated = violations[0] > 0
+    constant_violated = evaluate.violations > 0
     if constant_violated:
         warnings.warn(
-            f"c L > 1 at {violations[0]} evaluated points (largest log(c L) = "
-            f"{worst[0]:.3g}); the draws follow a truncated likelihood. Lower "
+            f"c L > 1 at {evaluate.violations} evaluated points (largest log(c L) = "
+            f"{evaluate.worst:.3g}); the draws follow a truncated likelihood. Lower "
             "log_constant by at least that amount",
             stacklevel=2,
         )
@@ -630,7 +672,7 @@ def bus_subset_simulation(
         converged=converged,
         sampler=sampler,
         log_constant=log_c,
-        max_log_scaled_likelihood=worst[0],
-        constant_violations=violations[0],
+        max_log_scaled_likelihood=evaluate.worst,
+        constant_violations=evaluate.violations,
         constant_violated=constant_violated,
     )

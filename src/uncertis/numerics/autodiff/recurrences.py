@@ -37,10 +37,12 @@ References:
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 from operator import mul
-from typing import Any
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -55,7 +57,12 @@ from uncertis.numerics.autodiff.graph import (
     _midpoint,
 )
 
-__all__ = ["SolutionSeries", "TaylorRecurrence", "univariate_coefficients"]
+__all__ = [
+    "SolutionSeries",
+    "SpareRecurrences",
+    "TaylorRecurrence",
+    "univariate_coefficients",
+]
 
 Series = list[Any]
 Step = Callable[[int], None]
@@ -490,15 +497,60 @@ def _composed(series: Series, inner: Series, order: int) -> Step:
                 below = powers[j - 1]
                 power.append(sum(inner[i] * below[k - i] for i in range(1, k)))
         fresh: Series = [0.0] * k
-        fresh.append(
-            inner[1] if k == 1 else inner[1] * powers[k - 2][k - 1]
-        )
+        fresh.append(inner[1] if k == 1 else inner[1] * powers[k - 2][k - 1])
         powers.append(fresh)
         series.append(
             sum(s * power[k] for s, power in zip(slopes, powers, strict=True))
         )
 
     return advance
+
+
+class SpareRecurrences:
+    """The recurrences of one program, for any number of threads.
+
+    A :class:`TaylorRecurrence` keeps the coefficients of the run in progress, so two
+    threads must not use the same one. Here every thread borrows one that is idle; a new
+    one is made if there is none.
+
+    Args:
+        make: Builds the recurrences.
+
+    References:
+        [REF-UNCERTIS-API].
+
+    """
+
+    __slots__ = ("_idle", "_make")
+
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def __init__(self, make: Callable[[], TaylorRecurrence]) -> None:
+        """Start with one.
+
+        References:
+            [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+        """
+        self._make = make
+        self._idle = [make()]
+
+    @contextmanager
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def borrowed(self) -> Iterator[TaylorRecurrence]:
+        """Lend recurrences that nobody else uses until the end of the block.
+
+        References:
+            [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+        """
+        try:
+            one = self._idle.pop()
+        except IndexError:
+            one = self._make()
+        try:
+            yield one
+        finally:
+            self._idle.append(one)
 
 
 class SolutionSeries:
@@ -522,7 +574,7 @@ class SolutionSeries:
 
     """
 
-    __slots__ = ("_compiled", "_constant", "_recurrence", "_states", "_time")
+    __slots__ = ("_compiled", "_constant", "_plan", "_spare", "_states", "_time")
 
     @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
     def __init__(
@@ -546,7 +598,11 @@ class SolutionSeries:
             raise ValueError("the right-hand side needs one value per state")
         moving = {*states, *(() if time is None else (time,))}
         fixed = [i for i in range(program.dimension) if i not in moving]
-        self._recurrence = TaylorRecurrence(program, fixed=fixed, constant=constant)
+        self._spare = SpareRecurrences(
+            partial(TaylorRecurrence, program, fixed=fixed, constant=constant)
+        )
+        with self._spare.borrowed() as recurrence:
+            self._plan = recurrence._plan
         self._states = tuple(states)
         self._time = time
         self._constant = constant
@@ -563,7 +619,7 @@ class SolutionSeries:
             order: Highest order.
 
         Returns:
-            One list per state. The lists are reused by the next call.
+            One list per state.
 
         Equation:
             [EQ-AD-TAYLOR-001].
@@ -572,13 +628,27 @@ class SolutionSeries:
             [EQ-AD-TAYLOR-001], [REF-JORBA-ZOU-2005, Section 2].
 
         """
-        if self._compiled is None:
-            self._compiled = _compiled_series(self) or False
-        if self._compiled:
-            found: list[Series] | None = self._compiled.expand(values, order)
+        quick = self.compiled
+        if quick is not None:
+            found: list[Series] | None = quick.expand(values, order)
             if found is not None:
                 return found
         return self._in_python(values, order)
+
+    @property
+    @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+    def compiled(self) -> Any | None:
+        """The recurrences as an object of the compiled module, or ``None``.
+
+        References:
+            [REF-JORBA-ZOU-2005]. No mathematical equation is evaluated.
+
+        """
+        if compiled_module("series") is None:  # The kernels may be on later.
+            return None
+        if self._compiled is None:
+            self._compiled = _compiled_series(self) or False
+        return self._compiled or None
 
     @_equation("EQ-AD-TAYLOR-001")
     def _in_python(self, values: Sequence[Any], order: int) -> list[Series]:
@@ -588,35 +658,37 @@ class SolutionSeries:
             [EQ-AD-TAYLOR-001].
 
         """
-        recurrence = self._recurrence
-        recurrence.start(values)
-        states = [recurrence.inputs[i] for i in self._states]
-        clock = None if self._time is None else recurrence.inputs[self._time]
-        pairs = list(zip(states, recurrence.outputs, strict=True))
-        for k in range(order):
-            if k:
-                recurrence.advance(k)
-            nil = 0 * values[self._states[0]]
-            for state, slope in pairs:
-                # An operation on constants alone has no coefficient above zero.
-                state.append(slope[k] / (k + 1) if k < len(slope) else nil)
-            if clock is not None:
-                clock.append(1 if k == 0 else 0)
-        return states
+        with self._spare.borrowed() as recurrence:
+            recurrence.start(values)
+            states = [recurrence.inputs[i] for i in self._states]
+            clock = None if self._time is None else recurrence.inputs[self._time]
+            # The time as a series: t, 1, 0, 0, ... in the arithmetic of the values.
+            plain = clock is not None and type(values[cast(int, self._time)]) is float
+            one, nothing = (1.0, 0.0) if plain else (1, 0)
+            pairs = list(zip(states, recurrence.outputs, strict=True))
+            for k in range(order):
+                if k:
+                    recurrence.advance(k)
+                nil = 0 * values[self._states[0]]
+                for state, slope in pairs:
+                    # An operation on constants alone has no coefficient above zero.
+                    state.append(slope[k] / (k + 1) if k < len(slope) else nil)
+                if clock is not None:
+                    clock.append(one if k == 0 else nothing)
+            return [list(state) for state in states]
 
 
 @_equation("EQ-AD-TAYLOR-001")
 def _compiled_series(solution: SolutionSeries) -> Any | None:
     """Return the compiled loop over the recurrences of a solution, if there is one.
 
-    The recurrences stay in Python if the right-hand side depends on the time, whose
-    coefficients are integers, and for functions whose slopes never close.
+    The recurrences stay in Python for functions whose slopes never close.
 
     References:
         [EQ-AD-TAYLOR-001], [EQ-LINALG-EXACT-001].
 
     """
-    module, plan = compiled_module("series"), solution._recurrence._plan
+    module, plan = compiled_module("series"), solution._plan
     if module is None or solution._constant is not _midpoint:
         return None
     graph, codes = plan.program.graph, module.OPERATIONS
@@ -636,8 +708,6 @@ def _compiled_series(solution: SolutionSeries) -> Any | None:
         step: LoopStep | None = None
         if name == "input":
             inputs[graph.data[node]] = k
-            if graph.data[node] == solution._time:
-                return None
         elif name == "constant":
             value = solution._constant(graph.data[node])
             if type(value) not in (int, float) or abs(value) > 2.0**53:
@@ -699,6 +769,7 @@ def _compiled_series(solution: SolutionSeries) -> Any | None:
         inputs=inputs,
         states=[inputs[position] for position in solution._states],
         slopes=[place[node] for node in plan.program.outputs],
+        clock=-1 if solution._time is None else inputs[solution._time],
         moving=[*moving, *change.values()],
         called=tuple(called),
         reference=solution._in_python,

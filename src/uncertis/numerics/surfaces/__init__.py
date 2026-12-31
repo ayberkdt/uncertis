@@ -30,24 +30,31 @@ References:
 
 """
 
-from uncertis.numerics.surfaces.distances import SurfaceDistances, surface_distances
-from uncertis.numerics.surfaces.files import read_surface, write_surface
-from uncertis.numerics.surfaces.flows import (
-    FlowParts,
-    circulations,
-    edge_flow,
-    flow_parts,
-)
-from uncertis.numerics.surfaces.mesh import TriangleSurface
-from uncertis.numerics.surfaces.operators import (
-    SurfaceSpectrum,
-    balanced,
-    mass_matrix,
-    masses,
-    stiffness,
-    surface_gradient,
-    surface_spectrum,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.surfaces.distances import SurfaceDistances, surface_distances
+    from uncertis.numerics.surfaces.files import read_surface, write_surface
+    from uncertis.numerics.surfaces.flows import (
+        FlowParts,
+        circulations,
+        edge_flow,
+        flow_parts,
+    )
+    from uncertis.numerics.surfaces.mesh import TriangleSurface
+    from uncertis.numerics.surfaces.operators import (
+        SurfaceSpectrum,
+        balanced,
+        mass_matrix,
+        masses,
+        stiffness,
+        surface_gradient,
+        surface_spectrum,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "FlowParts",

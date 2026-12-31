@@ -29,43 +29,50 @@ References:
 
 """
 
-from uncertis.numerics.spectral.actions import (
-    ExponentialAction,
-    RosenbrockSolution,
-    exponential_action,
-    exponential_rosenbrock,
-    growth_rate_bound,
-    phi_action,
-)
-from uncertis.numerics.spectral.functions import (
-    BranchCutError,
-    FunctionCondition,
-    function_condition,
-    function_derivative,
-    matrix_function,
-    matrix_function_with_error,
-    matrix_logarithm,
-    matrix_power,
-    matrix_sign,
-    matrix_square_root,
-)
-from uncertis.numerics.spectral.pseudospectra import (
-    NumericalRange,
-    SpectralBounds,
-    distance_to_instability,
-    h_infinity_norm,
-    kreiss_constant,
-    numerical_range,
-    power_growth,
-    pseudospectral_abscissa,
-    resolvent_norm,
-    transient_growth,
-)
-from uncertis.numerics.spectral.schur import (
-    SchurForm,
-    schur_form,
-    spectral_projector,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.spectral.actions import (
+        ExponentialAction,
+        RosenbrockSolution,
+        exponential_action,
+        exponential_rosenbrock,
+        growth_rate_bound,
+        phi_action,
+    )
+    from uncertis.numerics.spectral.functions import (
+        BranchCutError,
+        FunctionCondition,
+        function_condition,
+        function_derivative,
+        matrix_function,
+        matrix_function_with_error,
+        matrix_logarithm,
+        matrix_power,
+        matrix_sign,
+        matrix_square_root,
+    )
+    from uncertis.numerics.spectral.pseudospectra import (
+        NumericalRange,
+        SpectralBounds,
+        distance_to_instability,
+        h_infinity_norm,
+        kreiss_constant,
+        numerical_range,
+        power_growth,
+        pseudospectral_abscissa,
+        resolvent_norm,
+        transient_growth,
+    )
+    from uncertis.numerics.spectral.schur import (
+        SchurForm,
+        schur_form,
+        spectral_projector,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "BranchCutError",

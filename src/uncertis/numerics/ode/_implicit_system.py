@@ -136,9 +136,14 @@ class ImplicitSystem:
 
         """
         self.evaluations += 1
+        point, given = tuple(state), self.parameters
         try:
-            raw = self.called(time, tuple(state), self.parameters)
-            found = [float(v) for v in raw]
+            raw = (
+                self._rhs(time, point)
+                if given is None
+                else self._rhs(time, point, given)
+            )
+            found = list(map(float, raw))
         except (ArithmeticError, ValueError) as error:
             raise OutsideError(str(error)) from error
         if len(found) != self.size:
@@ -146,7 +151,8 @@ class ImplicitSystem:
                 f"the right-hand side returned {len(found)} values for "
                 f"{self.size} unknowns"
             )
-        if not all(map(math.isfinite, found)):
+        total = sum(found)  # An infinite or missing value stays one in the sum.
+        if total - total != 0.0 and not all(map(math.isfinite, found)):
             raise OutsideError("the right-hand side is not finite")
         return found
 

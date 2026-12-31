@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -13,91 +14,27 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.numerics.special.polygamma import EULER_GAMMA
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, is_variable, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
     finite_or_overflow,
 )
 from uncertis.stats.distributions._continuous import density_from_log, open_unit
+from uncertis.stats.distributions._moments import (
+    log_gamma_shift,
+    power_kurtosis,
+    power_skewness,
+    power_variance,
+)
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
-# zeta(k) for k = 2..12, used by the small-shape moment series.
-_ZETA = (
-    math.pi**2 / 6.0,
-    1.2020569031595942,
-    math.pi**4 / 90.0,
-    1.0369277551433699,
-    math.pi**6 / 945.0,
-    1.0083492773819228,
-    math.pi**8 / 9450.0,
-    1.0020083928260822,
-    math.pi**10 / 93555.0,
-    1.0004941886041195,
-    691.0 * math.pi**12 / 638512875.0,
-)
-_SERIES_THRESHOLD = 0.01
 _TINY_PRODUCT = 1e-280
 _EXP_LIMIT = 709.0
 
 
-@_equation("EQ-DIST-GEV-003")
-@_source("REF-NIST-DLMF-GAMMA", where="Section 5.7", relation="background")
-def _log_gamma_one_minus_over(shape: float) -> float:
-    """Return ``lgamma(1 - xi) / xi`` by its Maclaurin series.
-
-    ``log Gamma(1 - xi) = gamma_E xi + sum_(k>=2) zeta(k) xi^k / k`` for
-    ``|xi| < 1``.
-
-    Args:
-        shape: Small shape ``xi`` with ``|xi| < 0.01``.
-
-    Returns:
-        Series value of ``lgamma(1 - xi) / xi`` (``gamma_E`` at zero).
-
-    Equation:
-        [EQ-DIST-GEV-003].
-
-    References:
-        [REF-NIST-DLMF-GAMMA, Section 5.7].
-
-    """
-    total = 0.0
-    for index in range(len(_ZETA) - 1, -1, -1):
-        order = index + 2
-        total = total * shape + _ZETA[index] / order
-    return EULER_GAMMA + shape * total
-
-
-@_equation("EQ-DIST-GEV-003")
-@_source("REF-NIST-DLMF-GAMMA", where="Section 5.7", relation="background")
-def _variance_ratio_series(shape: float) -> float:
-    """Return ``(lgamma(1 - 2 xi) - 2 lgamma(1 - xi)) / xi^2`` by series.
-
-    The ``gamma_E`` terms cancel exactly, leaving
-    ``sum_(k>=2) zeta(k) (2^k - 2) xi^(k-2) / k``, whose limit is
-    ``zeta(2) = pi^2/6``.
-
-    Args:
-        shape: Small shape ``xi`` with ``|xi| < 0.01``.
-
-    Returns:
-        Series value of the scaled log-gamma difference.
-
-    Equation:
-        [EQ-DIST-GEV-003].
-
-    References:
-        [REF-NIST-DLMF-GAMMA, Section 5.7].
-
-    """
-    total = 0.0
-    for index in range(len(_ZETA) - 1, -1, -1):
-        order = index + 2
-        total = total * shape + _ZETA[index] * (2.0**order - 2.0) / order
-    return total
-
-
+@_families.family(_families.EXTREME_VALUE, "xi", "mu", "sigma")
 @dataclass(frozen=True, slots=True)
 class GeneralizedExtremeValue(ContinuousDistribution):
     """A GEV law ``F(x) = exp(-(1 + xi z)^(-1/xi))``, ``z = (x - mu)/sigma``.
@@ -548,15 +485,11 @@ class GeneralizedExtremeValue(ContinuousDistribution):
         """
         if self.xi >= 1.0:
             return math.inf
-        if abs(self.xi) < _SERIES_THRESHOLD:
-            if abs(self.xi) < _TINY_PRODUCT:
-                factor = EULER_GAMMA
-            else:
-                series = self.xi * _log_gamma_one_minus_over(self.xi)
-                factor = math.expm1(series) / self.xi
+        if abs(self.xi) < _TINY_PRODUCT:
+            factor = EULER_GAMMA
         else:
             try:
-                factor = (math.gamma(1.0 - self.xi) - 1.0) / self.xi
+                factor = math.expm1(log_gamma_shift(-self.xi)) / self.xi
             except OverflowError:
                 return -math.inf if self.xi < 0.0 else math.inf
         result = self.mu + self.sigma * factor
@@ -571,8 +504,9 @@ class GeneralizedExtremeValue(ContinuousDistribution):
     def variance(self) -> float:
         """Return ``sigma^2 (Gamma(1-2 xi) - Gamma(1-xi)^2) / xi^2``.
 
-        The ``xi -> 0`` limit ``sigma^2 pi^2 / 6`` is reached through a
-        cancellation-free log-gamma series for ``|xi| < 0.01``.
+        The two terms cancel for a small ``xi``, whose limit is ``sigma^2 pi^2
+        / 6``; the difference is formed by
+        :func:`~uncertis.stats.distributions._moments.power_variance`.
 
         Returns:
             Variance, or ``inf`` for ``xi >= 1/2`` (a diverging moment).
@@ -593,9 +527,9 @@ class GeneralizedExtremeValue(ContinuousDistribution):
         """
         if self.xi >= 0.5:
             return math.inf
-        factor = self._variance_factor()
+        deviation = self.sigma * self._relative_deviation()
         return finite_or_overflow(
-            self.sigma * (self.sigma * factor), "GeneralizedExtremeValue", "variance"
+            deviation * deviation, "GeneralizedExtremeValue", "variance"
         )
 
     @property
@@ -621,44 +555,99 @@ class GeneralizedExtremeValue(ContinuousDistribution):
         if self.xi >= 0.5:
             return math.inf
         return finite_or_overflow(
-            self.sigma * math.sqrt(self._variance_factor()),
+            self.sigma * self._relative_deviation(),
             "GeneralizedExtremeValue",
             "standard deviation",
         )
 
+    @_equation("EQ-DIST-BASE-008")
     @_equation("EQ-DIST-GEV-003")
     @_source("REF-COLES-2001", where="Section 3.1", relation="background")
     @_source("REF-NIST-DLMF-GAMMA", where="Section 5.7", relation="background")
-    def _variance_factor(self) -> float:
-        """Return the variance in units of ``sigma^2`` for ``xi < 1/2``.
+    def _relative_deviation(self) -> float:
+        """Return the standard deviation in units of ``sigma`` for ``xi < 1/2``.
 
         Raises:
-            OverflowError: If the factor exceeds float range.
+            OverflowError: If a gamma factor exceeds float range.
 
         Equation:
-            [EQ-DIST-GEV-003].
+            [EQ-DIST-GEV-003], [EQ-DIST-BASE-008].
 
         References:
             [REF-COLES-2001, Section 3.1], [REF-NIST-DLMF-GAMMA, Section 5.7].
 
         """
-        if abs(self.xi) < _SERIES_THRESHOLD:
-            ratio = _variance_ratio_series(self.xi)
-            difference = ratio * self.xi * self.xi
-            relative = math.expm1(difference) / difference if difference else 1.0
-            log_first = self.xi * _log_gamma_one_minus_over(self.xi)
-            factor = math.exp(2.0 * log_first) * ratio * relative
-        else:
-            try:
-                first = math.gamma(1.0 - self.xi)
-                second = math.gamma(1.0 - 2.0 * self.xi)
-                factor = (second - first * first) / (self.xi * self.xi)
-            except OverflowError as error:
-                raise OverflowError(
-                    "GeneralizedExtremeValue variance exceeds float range"
-                ) from error
-        return max(factor, 0.0)
+        try:
+            return math.gamma(1.0 - self.xi) * math.sqrt(power_variance(-self.xi))
+        except OverflowError as error:
+            raise OverflowError(
+                "GeneralizedExtremeValue variance exceeds float range"
+            ) from error
 
+    @property
+    @_equation("EQ-DIST-BASE-008")
+    @_source("REF-JKB-1995", where="Chapter 22", relation="background")
+    def skewness(self) -> float:
+        """Return the skewness for ``xi < 1/3``.
+
+        ``inf`` for ``1/3 <= xi < 1/2``, where the third moment diverges, and
+        ``nan`` for ``xi >= 1/2``, where the variance is infinite. The law is that
+        of ``-(Y^h - 1)/h`` with ``h = -xi`` and a standard exponential ``Y``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-BASE-008].
+
+        References:
+            [REF-JKB-1995, Chapter 22].
+
+        """
+        if self.xi >= 0.5:
+            return math.nan
+        if 1 - 3 * Fraction(self.xi) <= 0:
+            return math.inf
+        return -power_skewness(-self.xi)
+
+    @property
+    @_equation("EQ-DIST-BASE-008")
+    @_source("REF-JKB-1995", where="Chapter 22", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis for ``xi < 1/4``.
+
+        ``inf`` for ``1/4 <= xi < 1/2`` and ``nan`` for ``xi >= 1/2``.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-BASE-008].
+
+        References:
+            [REF-JKB-1995, Chapter 22].
+
+        """
+        if self.xi >= 0.25:
+            return math.inf if self.xi < 0.5 else math.nan
+        return power_kurtosis(-self.xi)
+
+    @property
+    @_equation("EQ-INFO-DH-005")
+    @_source("REF-COLES-2001", where="Section 3.1", relation="background")
+    def entropy(self) -> float:
+        """Return ``log(sigma) + gamma_E (1 + xi) + 1``.
+
+        Equation:
+            [EQ-INFO-DH-005].
+
+        References:
+            [REF-COLES-2001, Section 3.1].
+
+        """
+        return math.log(self.sigma) + EULER_GAMMA * (1.0 + self.xi) + 1.0
+
+    @_families.drawn
     @_equation("EQ-DIST-GEV-002")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

@@ -292,13 +292,7 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
     return swaps;
 }
 
-/* -- Norms and powers as Python forms them ------------------------------------------ */
-
-double square(double x)
-{
-    static volatile const double two = 2.0;
-    return pow(x, two);
-}
+/* -- Norms as Python forms them ----------------------------------------------------- */
 
 /* math.hypot(x[0], x[step], ...). The algorithm of the interpreter this file is compiled
  * for (vector_norm in mathmodule.c); the module compares it with math.hypot when it is
@@ -522,25 +516,19 @@ static int reflect(const double *restrict vector, double *restrict column, Py_ss
     return 1;
 }
 
-/* Householder QR of the columns of a, stored as rows. ``basis`` gets the first columns of
- * Q, also as rows, ``vectors`` the reflections and ``norms`` the lengths of the columns. */
+/* Reflections of Householder that turn the first ``columns`` columns of a, stored as rows,
+ * into a triangle. They are applied to all columns, and ``vectors`` gets them. */
 FOR_THIS_PROCESSOR
-static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double *vectors,
-                          double *basis, double *norms)
+static int reduce_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, Py_ssize_t all,
+                          double *vectors)
 {
     double done = 0.0;
     memset(vectors, 0, sizeof(double) * (size_t)rows * (size_t)columns);
-    memset(basis, 0, sizeof(double) * (size_t)rows * (size_t)columns);
-    for (Py_ssize_t j = 0; j < columns; j++) {
-        norms[j] = norm(a + j * rows, 1, rows);
-        if (norms[j] < 0.0)
-            return 0;
-    }
     for (Py_ssize_t k = 0; k < columns; k++) {
         const Py_ssize_t size = rows - k;
         double *vector = vectors + k * rows + k;
         const double length = norm(a + k * rows + k, 1, size);
-        if (length < 0.0 || !go_on(&done, 2.0 * (double)size * (double)(columns - k)))
+        if (length < 0.0 || !go_on(&done, 2.0 * (double)size * (double)(all - k)))
             return 0;
         if (length == 0.0)
             continue;
@@ -551,10 +539,28 @@ static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double
             return 0;
         for (Py_ssize_t i = 0; i < size; i++)
             vector[i] = vector[i] / own;
-        for (Py_ssize_t j = k; j < columns; j++)
+        for (Py_ssize_t j = k; j < all; j++)
             if (!reflect(vector, a + j * rows + k, size))
                 return 0;
     }
+    return 1;
+}
+
+/* Householder QR of the columns of a, stored as rows. ``basis`` gets the first columns of
+ * Q, also as rows, ``vectors`` the reflections and ``norms`` the lengths of the columns. */
+FOR_THIS_PROCESSOR
+static int factor_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, double *vectors,
+                          double *basis, double *norms)
+{
+    double done = 0.0;
+    memset(basis, 0, sizeof(double) * (size_t)rows * (size_t)columns);
+    for (Py_ssize_t j = 0; j < columns; j++) {
+        norms[j] = norm(a + j * rows, 1, rows);
+        if (norms[j] < 0.0)
+            return 0;
+    }
+    if (!reduce_columns(a, rows, columns, columns, vectors))
+        return 0;
     for (Py_ssize_t j = 0; j < columns; j++) {
         if (!go_on(&done, 2.0 * (double)rows * (double)j))
             return 0;
@@ -608,6 +614,25 @@ static PyObject *run_dot(PyObject *const *args, Py_ssize_t count, PyObject *name
 static PyObject *run_dot_unchecked(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
     return count == 2 && names == NULL ? inner_product(args[0], args[1], 0) : NULL;
+}
+
+/* (values,): the sum of floats, rounded once, as math.fsum forms it */
+static PyObject *run_rounded_sum(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    double few[512], value = 0.0;
+    const Py_ssize_t size = names == NULL && count == 1 ? length_of(args[0]) : -1;
+    if (size < 0 || size > MOST_TERMS)
+        return NULL;
+    double *x = size <= 256 ? few : doubles(2 * size);
+    if (x == NULL)
+        return NULL;
+    const int fine = load_vector(args[0], size, x, 1);
+    for (Py_ssize_t k = 0; fine && k < size; k++)
+        x[size + k] = 1.0;
+    const int found = fine && dot_rounded_once(x, x + size, size, &value);
+    if (x != few)
+        PyMem_Free(x);
+    return found ? PyFloat_FromDouble(value) : NULL;
 }
 
 static PyObject *run_matvec(PyObject *const *args, Py_ssize_t count, PyObject *names)
@@ -1042,16 +1067,17 @@ static PyObject *run_symmetric_eigen(PyObject *const *args, Py_ssize_t count, Py
     if (v != NULL) {
         double *list = v + cells, *ones = list + cells, *values = ones + cells;
         double largest = 0.0;
-        int exponent = 0, fine;
+        int exponent = 0, fine = 1;
         for (Py_ssize_t k = 0; k < cells; k++)
             if (fabs(a.at[k]) > largest)
                 largest = fabs(a.at[k]);
         if (largest > 0.0)
             frexp(largest, &exponent);
         for (Py_ssize_t k = 0; k < cells; k++)
-            a.at[k] = ldexp(a.at[k], -exponent);
-        UNLOCKED_IF((double)cells * (double)n > LONG_WORK / 20,
-                    fine = rotate_symmetric(a.at, v, n, tolerance, sweeps, list, ones));
+            fine &= shifted(a.at[k], -exponent, a.at + k);
+        if (fine)
+            UNLOCKED_IF((double)cells * (double)n > LONG_WORK / 20,
+                        fine = rotate_symmetric(a.at, v, n, tolerance, sweeps, list, ones));
         /* Sorting by insertion keeps equal values in their order. */
         Py_ssize_t *order = fine ? PyMem_Malloc(sizeof(Py_ssize_t) * (size_t)n) : NULL;
         if (fine && order == NULL)
@@ -1067,8 +1093,8 @@ static PyObject *run_symmetric_eigen(PyObject *const *args, Py_ssize_t count, Py
                 order[k] = i;
             }
             for (Py_ssize_t k = 0; fine && k < n; k++) {
-                values[k] = ldexp(a.at[order[k] * n + order[k]], exponent);
-                fine = fabs(values[k]) <= DBL_MAX;
+                const double own = a.at[order[k] * n + order[k]];
+                fine = shifted(own, exponent, values + k) && fabs(values[k]) <= DBL_MAX;
                 for (Py_ssize_t i = 0; i < n; i++)
                     list[i * n + k] = v[order[k] * n + i];
             }
@@ -1185,6 +1211,50 @@ static PyObject *run_reflected_columns(PyObject *const *args, Py_ssize_t count,
     return result;
 }
 
+/* (rows, right): R, and the first entries of Q' right */
+static PyObject *run_reduced_system(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table a = {0};
+    if (names != NULL || count != 2 || !load_table(args[0], &a, 1))
+        return NULL;
+    const Py_ssize_t m = a.rows, n = a.columns, cells = m * n;
+    PyObject *result = NULL;
+    double *work = m >= n && m <= MOST_TERMS ? doubles(2 * cells + m + n * n) : NULL;
+    if (work != NULL) {
+        double *right = work + cells, *vectors = right + m, *upper = vectors + cells;
+        int fine = load_vector(args[1], m, right, 1);
+        transpose_into(a.at, m, n, work);
+        if (fine)
+            UNLOCKED_IF((double)cells * (double)n > LONG_WORK,
+                        fine = reduce_columns(work, m, n, n + 1, vectors));
+        for (Py_ssize_t k = 0; fine && k < cells + m; k++)
+            fine = moderate(work[k]);
+        for (Py_ssize_t i = 0; fine && i < n; i++)
+            for (Py_ssize_t j = 0; j < n; j++)
+                upper[i * n + j] = j >= i ? work[j * m + i] : 0.0;
+        PyObject *triangle = fine ? table_to_tuple(upper, n, n) : NULL;
+        PyObject *projected = triangle != NULL ? vector_to_tuple(right, n) : NULL;
+        if (projected != NULL)
+            result = Py_BuildValue("(NN)", triangle, projected);
+        else
+            Py_XDECREF(triangle);
+    }
+    PyMem_Free(work);
+    PyMem_Free(a.at);
+    return result;
+}
+
+int reduced_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, Py_ssize_t all,
+                    double *vectors)
+{
+    return reduce_columns(a, rows, columns, all, vectors);
+}
+
+double python_length(const double *x, Py_ssize_t size)
+{
+    return norm(x, 1, size);
+}
+
 /* (values): math.hypot(*values), only to compare this file with the interpreter */
 static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
@@ -1203,6 +1273,7 @@ static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *nam
 const KernelEntry dense_kernels[] = {
     {"dot", run_dot},
     {"dot_unchecked", run_dot_unchecked},
+    {"rounded_sum", run_rounded_sum},
     {"matvec", run_matvec},
     {"matmul", run_matmul},
     {"sandwich", run_sandwich},
@@ -1222,6 +1293,7 @@ const KernelEntry dense_kernels[] = {
     {"symmetric_eigen", run_symmetric_eigen},
     {"rotated_columns", run_rotated_columns},
     {"reflected_columns", run_reflected_columns},
+    {"reduced_system", run_reduced_system},
     {"norm", run_norm},
     {NULL, NULL},
 };

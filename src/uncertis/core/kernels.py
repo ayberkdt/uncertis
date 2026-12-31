@@ -51,6 +51,7 @@ import hashlib
 import importlib
 import math
 import os
+import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -79,26 +80,83 @@ _MODES: Final = {"off": 0, "on": 1, "check": 2}
 _NATIVE: Final = Path(__file__).parent / "../../../native"
 _OUTDATED: Final = "it was built from other files than those in native/; build it again"
 #: Kernels that form lengths as ``math.hypot`` does.
-_WITH_LENGTHS: Final = frozenset({"norm", "rotated_columns", "reflected_columns"})
+_WITH_LENGTHS: Final = frozenset(
+    {"norm", "reduced_system", "rotated_columns", "reflected_columns"}
+)
+#: Kernels that form sums as the built-in ``sum`` does.
+_WITH_SUMS: Final = frozenset(
+    {
+        "affine_cloud",
+        "eliminated_solution",
+        "permuted_products",
+        "positive_sequence",
+        "series",
+        "stage_round",
+    }
+)
+#: Kernels that calculate with complex numbers.
+_WITH_COMPLEX: Final = frozenset(
+    {"eliminated", "eliminated_solution", "stage_round", "transform"}
+)
+#: Kernels that form powers as ``x ** 3`` does.
+_WITH_POWERS: Final = frozenset(
+    {"biased_sums", "flow", "law_draws", "physical_points", "pow"}
+)
 #: Kernels that form squares as ``x ** 2`` does.
 _WITH_SQUARES: Final = frozenset(
     {
+        "centred_products",
+        "distance_table",
         "gp_covariances",
         "gp_likelihood",
         "gp_matrix",
+        "pick_freeze",
         "rotated_columns",
+        "steps",
         "symmetric_eigen",
     }
 )
 #: Kernels that form sums of products as ``math.sumprod`` does.
 _WITH_PRODUCTS: Final = frozenset(
-    {"gp_condition", "gp_inverse_columns", "gp_likelihood"}
+    {"gp_condition", "gp_inverse_columns", "gp_likelihood", "permuted_inners"}
 )
+#: Kernels that draw random numbers as ``random.Random`` does.
+_WITH_DRAWS: Final = frozenset(
+    {
+        "halton_rows",
+        "latin_rows",
+        "law_draws",
+        "normal_rows",
+        "owen_rows",
+        "paired_rows",
+        "resampled_rows",
+        "shuffled_rows",
+        "uniform_rows",
+    }
+)
+#: Kernels that form quantiles of the normal law as ``statistics.NormalDist`` does.
+_WITH_NORMAL_QUANTILES: Final = frozenset({"physical_points"})
+_OF_TAILS: Final = {"erf", "erfc", "exp", "expm1", "log", "log1p", "sinh"}
 #: Kernels that call a function of the mathematical library themselves.
 _WITH_FUNCTIONS: Final = {
+    "biased_sums": {"exp"},
+    "binomial_sum": {"exp", "log", "log1p"},
+    "gaussian_gram": {"exp"},
+    "gaussian_rows": {"exp", "log"},
     "gp_covariances": {"exp"},
     "gp_likelihood": {"exp", "log"},
     "gp_matrix": {"exp"},
+    "law_draws": _OF_TAILS | {"cos", "sin", "tan"},
+    "law_inverse": _OF_TAILS,
+    "metropolis_moves": {"exp"},
+    "normal_rows": {"cos", "log", "sin"},
+    "normal_tail": {"erfc", "exp"},
+    "paired_rows": {"cos", "log", "sin"},
+    "physical_points": _OF_TAILS | {"tan"},
+    "regularized_beta": {"exp", "expm1", "log", "log1p"},
+    "regularized_gamma_p": {"erfc", "exp"},
+    "regularized_gamma_q": {"erfc", "exp", "expm1", "log", "log1p"},
+    "unbiased_sums": {"exp"},
 }
 
 
@@ -119,7 +177,7 @@ class _Layer:
 
     """
 
-    __slots__ = ("different", "excluded", "mode", "module", "reason")
+    __slots__ = ("compared", "different", "excluded", "mode", "module", "reason")
 
     @_equation("EQ-LINALG-EXACT-001")
     def __init__(self) -> None:
@@ -137,6 +195,9 @@ class _Layer:
         #: Kernels that are not used, and functions that the programs do not use.
         self.excluded: frozenset[str] = frozenset()
         self.different: frozenset[str] = frozenset()
+        #: Groups of kernels that were compared with ``random`` or ``statistics``. Many
+        #: programs never load these modules, so this waits for the first kernel.
+        self.compared: set[str] = set()
         self.mode = os.environ.get(VARIABLE, "on")
         if self.mode not in _MODES:
             raise ValueError(
@@ -156,21 +217,51 @@ class _Layer:
             return
         module.set_mode(_MODES[self.mode])
         module.set_error(KernelMismatchError)
-        self.different = _other_functions(module)
+        own = _brings_functions(module)
+        self.different = _other_functions(module, own)
         self.excluded = frozenset(
             name for name, used in _WITH_FUNCTIONS.items() if used & self.different
         )
         if not _same_lengths(module):
             self.excluded |= _WITH_LENGTHS
         if not _same_sums(module):
-            self.excluded |= {"series"}
+            self.excluded |= _WITH_SUMS
         if not _same_products(module):
             self.excluded |= _WITH_PRODUCTS
         if not _same_complex(module):
-            self.excluded |= {"transform"}
-        if any(module.square(0.173 * k) != (0.173 * k) ** 2 for k in range(40)):
+            self.excluded |= _WITH_COMPLEX
+        if own or not _same_powers(module, (2.0, 3.0)):
+            module.quick_powers(False)
+        if own or not _same_powers(module, (2.0,)):
             self.excluded |= _WITH_SQUARES
+        if own or not _same_powers(module, (2.0, 3.0, 0.5, -1.0, -1.5, 2.7, -7.0)):
+            self.excluded |= _WITH_POWERS
+        pairs = [(0.173 * k, 0.31 * k - 5.0) for k in range(1, 40)]
+        if own or any(module.angle(y, x) != math.atan2(y, x) for x, y in pairs):
+            self.excluded |= {"atan2"}
         self.module = module
+
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def compare(self, name: str) -> None:
+        """Compare random numbers or normal quantiles if a kernel forms them.
+
+        Each comparison takes place once. If it finds a difference, all kernels of the
+        group are left out.
+
+        References:
+            [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+        """
+        if self.module is None:
+            return
+        for group, names, same in (
+            ("draws", _WITH_DRAWS, _same_draws),
+            ("quantiles", _WITH_NORMAL_QUANTILES, _same_normal_quantiles),
+        ):
+            if name in names and group not in self.compared:
+                self.compared.add(group)
+                if not same(self.module):
+                    self.excluded |= names
 
 
 @_source("REF-UNCERTIS-API", where=None, relation="background")
@@ -221,17 +312,39 @@ def _unfit(module: Any) -> str:
 
 
 @_source("REF-PYTHON-MATH", where=None, relation="background")
-def _other_functions(module: Any) -> frozenset[str]:
-    """Return the functions whose values differ from those of ``math``.
+def _brings_functions(module: Any) -> bool:
+    """Return whether the module has a mathematical library that Python does not use.
 
-    Both come from the mathematical library of the system, unless Python was built with
-    another one. A sample of values cannot prove that they agree, but two libraries
-    differ in the last bit at many places.
+    This happens on Windows, if the module was built by MinGW and Python by the compiler
+    of Microsoft.
 
     References:
         [REF-PYTHON-MATH]. No mathematical equation is evaluated.
 
     """
+    return bool(module.OWN_FUNCTIONS) and "MSC" in sys.version
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _other_functions(module: Any, own: bool) -> frozenset[str]:
+    """Return the functions whose values may differ from those of ``math``.
+
+    Both come from the mathematical library of the system as a rule. Two good libraries
+    can agree at a thousand numbers and differ at the next one, so a sample proves
+    nothing. If the module is known to have a library of its own, only the square root
+    is used, which every library rounds correctly. Otherwise a sample is compared, in
+    case Python was built in an unusual way.
+
+    Args:
+        module: The compiled module.
+        own: Whether it has a library of its own.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    if own:
+        return frozenset(module.FUNCTIONS) - {"sqrt"}
     found = set()
     for index, name in enumerate(module.FUNCTIONS):
         function = getattr(math, name)
@@ -241,6 +354,21 @@ def _other_functions(module: Any) -> frozenset[str]:
                 found.add(name)
                 break
     return frozenset(found)
+
+
+@_source("REF-PYTHON-MATH", where=None, relation="background")
+def _same_powers(module: Any, exponents: tuple[float, ...]) -> bool:
+    """Return whether powers of a sample of numbers agree with ``**``.
+
+    References:
+        [REF-PYTHON-MATH]. No mathematical equation is evaluated.
+
+    """
+    return all(
+        module.power(0.173 * k, y) == (0.173 * k) ** y
+        for y in exponents
+        for k in range(1, 40)
+    )
 
 
 @_source("REF-PYTHON-MATH", where=None, relation="background")
@@ -339,11 +467,64 @@ def _complex_agrees(module: Any) -> bool:
         pairs.append((z, complex(math.cos(4.0 + 7 * k), math.sin(k)), 0.3 * k + 0.1))
     for z, w, x in pairs:
         total: Any = sum([z, w, -z])
-        expected = (z + w, z - w, z * w, x * z, z / x, total)
-        found = tuple(module.complex_operations(z, w, x))
+        expected = [z + w, z - w, z * w, x * z, z / x, total, z * x, x - w]
+        if w:
+            expected.append(x / w)
+        found = list(module.complex_operations(z, w, x)[: len(expected)])
         if found != expected or (z in special and repr(found) != repr(expected)):
             return False
     return True
+
+
+@_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+def _same_draws(module: Any) -> bool:
+    """Return whether random numbers agree with those of ``random.Random``.
+
+    Two draws from a normal law need two uniform numbers, and one of these two words. So
+    400 draws use more words than the generator holds. A permutation is compared as
+    well, with the state in which it leaves the generator.
+
+    References:
+        [REF-MATSUMOTO-NISHIMURA-1998]. No mathematical equation is evaluated.
+
+    """
+    import random
+
+    for seed in (0, 2**32 - 1, 2**32, 2**64 - 1):
+        gauss = random.Random(seed).gauss
+        expected = tuple([gauss(0.25, 1.5) for _ in range(400)])
+        if module.attempt("law_draws", seed, 400, 0, (0.25, 1.5), None) != expected:
+            return False
+    generator, order = random.Random(7), list(range(300))
+    before = generator.getstate()
+    generator.shuffle(order)
+    strata = tuple([((k + 0.5) / 300,) for k in order])
+    found = module.attempt("latin_rows", before, True, 300, 1)
+    return bool(found == (strata, generator.getstate()))
+
+
+@_source("REF-PYTHON-STATISTICS", where=None, relation="background")
+def _same_normal_quantiles(module: Any) -> bool:
+    """Return whether quantiles agree with those of ``statistics.NormalDist``.
+
+    Python for ARM processors fuses the products and sums in them. The module can do
+    both.
+
+    References:
+        [REF-PYTHON-STATISTICS]. No mathematical equation is evaluated.
+
+    """
+    from statistics import NormalDist
+
+    law = NormalDist(0.3, 1.7)
+    targets = [2.0**-k for k in range(1, 60, 3)]
+    targets += [k / 41 for k in range(1, 41)] + [1.0 - p for p in targets[1:18]]
+    expected = [law.inv_cdf(p) for p in targets]
+    for fused in (False, True):
+        module.fuse_quantiles(fused)
+        if [module.normal_quantile(p, 0.3, 1.7) for p in targets] == expected:
+            return True
+    return False
 
 
 _layer: Final = _Layer()
@@ -372,6 +553,7 @@ def compiled(name: str) -> Callable[[F], F]:
             [REF-UNCERTIS-API]. No mathematical equation is evaluated.
 
         """
+        _layer.compare(name)
         if _layer.module is None or name in _layer.excluded:
             return function
         wrapped = _layer.module.wrap(name, function)
@@ -385,8 +567,9 @@ def compiled_module(part: str) -> Any | None:
     """Return the compiled module if one of its parts is used on this machine.
 
     Args:
-        part: ``"program"``, ``"series"``, ``"intervals"``, ``"boxes"`` or
-            ``"transform"``.
+        part: ``"program"``, ``"series"``, ``"flow"``, ``"record"``, ``"steps"``,
+            ``"intervals"``, ``"boxes"`` or ``"transform"``, or an operation that
+            depends on the mathematical library: ``"norm"``, ``"pow"``, ``"atan2"``.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
@@ -411,6 +594,19 @@ def kernel_answers(name: str) -> bool:
     """
     known = _layer.module is not None and name not in _layer.excluded
     return known and _layer.mode != "off"
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def kernels_are_compared() -> bool:
+    """Return whether every result of a kernel is compared with its function.
+
+    This is for loops that would have to prepare the comparison.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    return _layer.module is not None and _layer.mode == "check"
 
 
 @_equation("EQ-LINALG-EXACT-001")
@@ -462,9 +658,11 @@ class KernelReport:
         excluded: Kernels and mathematical functions that differ on this machine from
             Python and are therefore not used.
         calls: For every function with a kernel, for recorded programs (``"program"``,
-            on intervals ``"boxes"``), for Taylor series (``"series"``) and for Fourier
-            transforms (``"transform"``): how many calls the kernel answered and how
-            many it passed on.
+            on intervals ``"boxes"``) and functions (``"record"``), for Taylor series
+            (``"series"``), for solutions of differential equations (``"flow"``, with
+            recorded functions ``"steps"``) and for Fourier transforms
+            (``"transform"``): how many calls the kernel answered and how many it passed
+            on.
 
     References:
         [EQ-LINALG-EXACT-001].

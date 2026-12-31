@@ -32,6 +32,7 @@ import math
 import platform
 import random
 import statistics
+import subprocess
 import sys
 import time
 import warnings
@@ -76,7 +77,7 @@ def numbers(value: Any) -> Iterator[str]:
         for item in value:
             yield from numbers(item)
     else:
-        yield type(value).__name__
+        raise TypeError(f"a result holds a {type(value).__name__}, which has no digits")
 
 
 def digest(value: Any) -> str:
@@ -375,7 +376,7 @@ def _program() -> Callable[[], Any]:
         theta = m.sample("theta", Normal(mu, tau), shape=8, reparam="noncentered")
         m.observe("y", ppl.elementwise(Normal, theta, (1.0,) * 8), data)
 
-    return lambda: ppl.sample(model, draws=20, warmup=30, chains=1, seed=4).draws
+    return lambda: ppl.sample(model, draws=20, warmup=30, chains=1, seed=4).draws()
 
 
 # -- Filters and processes ---------------------------------------------------------
@@ -689,6 +690,639 @@ for _size in (6, 30):
     CASES[f"many/inverse_{_size}"] = _solutions("lu_solve", _size)
 
 
+# -- Start of a process ------------------------------------------------------------
+
+
+def _start(statement: str) -> Case:
+    """Return a case that starts Python and runs one import statement."""
+
+    def prepare() -> Callable[[], Any]:
+        command = [sys.executable, "-c", statement]
+        return lambda: subprocess.run(command, check=True).returncode
+
+    return prepare
+
+
+CASES["start/python"] = _start("pass")
+CASES["start/matmul"] = _start("from uncertis.numerics.linalg import matmul")
+CASES["start/normal"] = _start("from uncertis.stats.distributions import Normal")
+CASES["start/sampler"] = _start("from uncertis.stats.inference import ppl")
+# The line above loads the package only; its modules follow with the first name.
+CASES["start/sampling"] = _start("from uncertis.stats.inference.ppl import sample")
+CASES["start/model"] = _start("from uncertis.uq.modeling import ProbabilisticModel")
+CASES["start/filter"] = _start("from uncertis.inverse.filtering import kalman_filter")
+
+
+# -- Functions of the user ---------------------------------------------------------
+
+
+def _gradients() -> str:
+    """Return the fastest way to a gradient that this version of the library has."""
+    from uncertis.numerics.autodiff.oracle import GRADIENT_OPTIONS
+
+    return "recorded" if "recorded" in GRADIENT_OPTIONS else "reverse"
+
+
+def _regression() -> Callable[[Any], Any]:
+    """Return a log density: a logistic regression with 200 observations."""
+    from uncertis.numerics import admath
+
+    try:
+        from uncertis.numerics.autodiff.recording import recorded
+    except ImportError:  # an older version, for the comparison
+        pass
+
+    stream = random.Random(5)
+    rows = [
+        (1.0, stream.gauss(0, 1), stream.gauss(0, 1), stream.gauss(0, 1))
+        for _ in range(200)
+    ]
+    found = [
+        float(stream.random() < 1 / (1 + math.exp(-0.3 + a - 0.5 * b - 0.8 * c)))
+        for _, a, b, c in rows
+    ]
+
+    def terms(eta: Any, seen: Any) -> Any:
+        if eta > 0.0:
+            return (seen - 1.0) * eta, admath.log1p(admath.exp(-eta))
+        return seen * eta, admath.log1p(admath.exp(eta))
+
+    # The comparison comes out in another way for some datum at almost every point. As a
+    # recorded function of its own the term has two paths.
+    if _gradients() == "recorded":
+        terms = recorded(terms, (None, None))
+
+    def log_density(slopes: Any) -> Any:
+        total = 0.0
+        for slope in slopes:
+            total = total - 0.02 * slope * slope
+        for row, seen in zip(rows, found, strict=True):
+            eta = 0.0
+            for slope, entry in zip(slopes, row, strict=True):
+                eta = eta + slope * entry
+            gain, loss = terms(eta, seen)
+            total = total + gain - loss
+        return total
+
+    return log_density
+
+
+@case("recorded/regression_gradient")
+def _regression_gradient() -> Callable[[], Any]:
+    """Prepare the value and the gradient of a log density with a branch."""
+    from uncertis.numerics.autodiff.oracle import GradientEvaluator
+
+    evaluator = GradientEvaluator(_regression(), _gradients())
+    points = [vector(4, seed) for seed in range(40)]
+    for point in points:
+        evaluator.value_and_gradient(point)
+    return lambda: [evaluator.value_and_gradient(point) for point in points]
+
+
+def _schools(m: Any) -> None:
+    """Declare the model of the eight schools."""
+    from uncertis.stats.distributions import Gamma, Normal
+    from uncertis.stats.inference import ppl
+
+    effects = (28.0, 8.0, -3.0, 7.0, -1.0, 1.0, 18.0, 12.0)
+    errors = (15.0, 10.0, 16.0, 11.0, 9.0, 11.0, 10.0, 18.0)
+    mean = m.sample("mean", Normal(0.0, 5.0))
+    spread = m.sample("spread", Gamma(2.0, 0.2))
+    school = m.sample("school", Normal(mean, spread), shape=8, reparam="noncentered")
+    m.observe("effect", ppl.elementwise(Normal, school, errors), effects)
+
+
+@case("recorded/schools_gradient")
+def _schools_gradient() -> Callable[[], Any]:
+    """Prepare the gradient of a probabilistic program."""
+    from uncertis.stats.inference import ppl
+
+    program = ppl.trace(_schools)
+    evaluator = program.gradient_evaluator(_gradients())
+    points = [vector(program.dimension, seed) for seed in range(40)]
+    for point in points:
+        evaluator.value_and_gradient(point)
+    return lambda: [evaluator.value_and_gradient(point) for point in points]
+
+
+@case("recorded/schools_sampling")
+def _schools_sampling() -> Callable[[], Any]:
+    """Prepare 200 transitions of a sampler that uses the gradient."""
+    from uncertis.stats.inference import ppl
+
+    options = {"draws": 100, "warmup": 100, "chains": 2, "seed": 4}
+    return lambda: ppl.sample(_schools, gradient=_gradients(), **options).draws()
+
+
+def _repeated(function: Callable[..., Any], size: int) -> Callable[..., Any]:
+    """Record a function of the time and a state, if this version can do it."""
+    try:
+        from uncertis.numerics.autodiff.recording import recorded
+    except ImportError:
+        return function
+    return recorded(function, (None, size))
+
+
+@case("recorded/orbit_fixed_steps")
+def _fixed_steps() -> Callable[[], Any]:
+    """Prepare 500 steps of the classical method for three bodies."""
+    from uncertis.numerics.ode import fixed_step
+
+    rates = _repeated(_three_bodies, 4)
+    start, steps = (0.8369, 0.0, 0.0, -0.0559), {"step": 0.0054, "steps": 500}
+    return lambda: fixed_step.integrate_fixed_step(rates, 0.0, start, **steps).states
+
+
+@case("recorded/fall")
+def _recorded_fall() -> Callable[[], Any]:
+    """Prepare a fall with drag in air that thins out, until the ground."""
+    from uncertis.numerics import admath
+    from uncertis.numerics.ode import fixed_step
+
+    def rates(t: Any, y: Any) -> tuple[Any, ...]:
+        drag = 0.01 * admath.exp(-y[1] / 8500.0) * admath.hypot(y[2], y[3])
+        return (y[2], y[3], -drag * y[2], -9.81 - drag * y[3])
+
+    def height(t: Any, y: Any) -> Any:
+        return y[1]
+
+    fall, ground = _repeated(rates, 4), _repeated(height, 4)
+    start = (0.0, 100.0, 30.0, 20.0)
+    return lambda: fixed_step.integrate_to_event(fall, start, ground, step=0.01)
+
+
+@case("recorded/many_orbits")
+def _many_orbits() -> Callable[[], Any]:
+    """Prepare 50 neighbouring orbits by the Taylor method."""
+    from uncertis.numerics.ode.taylor_series import TaylorFlow
+
+    flow = TaylorFlow(_three_bodies, 4)
+    starts = [
+        tuple(a + 1e-5 * b for a, b in zip((0.8369, 0.0, 0.0, -0.0559), v, strict=True))
+        for v in matrix(50, 4)
+    ]
+    if hasattr(flow, "final_states"):
+        return lambda: flow.final_states(starts, 2.7)
+    return lambda: [flow.integrate(s, 2.7, dense=False).final for s in starts]
+
+
+# -- Loops that were left ----------------------------------------------------------
+
+
+@case("loops/effective_sample_size")
+def _sample_size() -> Callable[[], Any]:
+    """Prepare the effective size of four chains of 500 draws."""
+    from uncertis.stats.inference.mcmc.core import bulk_effective_sample_size
+
+    chains = []
+    for seed in range(4):
+        stream, state, chain = random.Random(seed), 0.0, []
+        for _ in range(500):
+            state = 0.95 * state + stream.gauss(0.0, 1.0)
+            chain.append(state)
+        chains.append(chain)
+    return lambda: bulk_effective_sample_size(chains)
+
+
+@case("loops/curve_fit")
+def _curve_fit() -> Callable[[], Any]:
+    """Prepare a fit with 60 residuals and four unknowns."""
+    from uncertis.numerics.optimize.least_squares.nonlinear_least_squares import (
+        least_squares,
+    )
+
+    times = [0.1 * k for k in range(60)]
+    noise = vector(60, 9)
+    seen = [
+        2.0 * math.exp(-0.7 * t) + 0.5 * math.cos(1.3 * t) + 0.01 * e
+        for t, e in zip(times, noise, strict=True)
+    ]
+
+    def residual(p: Any) -> list[float]:
+        return [
+            p[0] * math.exp(-p[1] * t) + p[2] * math.cos(p[3] * t) - y
+            for t, y in zip(times, seen, strict=True)
+        ]
+
+    return lambda: least_squares(residual, (1.0, 1.0, 1.0, 1.0)).x
+
+
+@case("loops/optimal_particles")
+def _optimal_particles() -> Callable[[], Any]:
+    """Prepare a particle filter whose proposal looks at the observation."""
+    from uncertis.inverse.filtering.particle_proposals import (
+        optimal_proposal_particle_filter,
+    )
+    from uncertis.inverse.filtering.state_space import (
+        LinearGaussianStateSpace,
+        simulate,
+    )
+
+    model = LinearGaussianStateSpace(
+        ((1.0, 0.1), (0.0, 1.0)),
+        ((0.01, 0.0), (0.0, 0.01)),
+        ((1.0, 0.0),),
+        ((0.1,),),
+        (0.0, 0.0),
+        ((0.1, 0.0), (0.0, 0.1)),
+    )
+    data = simulate(model, 10, seed=1).observations
+    return lambda: optimal_proposal_particle_filter(model, data, particles=100, seed=2)
+
+
+@case("loops/bandwidth")
+def _bandwidth() -> Callable[[], Any]:
+    """Prepare the choice of a bandwidth for 100 values."""
+    from uncertis.stats.descriptive.bandwidth_selection import select_kde_bandwidth
+
+    values = vector(100)
+    return lambda: select_kde_bandwidth(values, method="likelihood").bandwidth
+
+
+@case("loops/dependence")
+def _dependence() -> Callable[[], Any]:
+    """Prepare a dependence index of two inputs from 80 runs."""
+    from uncertis.uq.sensitivity.hsic import hsic_indices
+
+    runs = matrix(80, 2)
+    output = [a + b * b for a, b in runs]
+    return lambda: hsic_indices(runs, output, test="gamma")
+
+
+@case("loops/chaos_predict")
+def _chaos() -> Callable[[], Any]:
+    """Prepare 100 predictions of a polynomial surrogate of three inputs."""
+    from uncertis.stats.distributions import Normal
+    from uncertis.uq import QuantityOfInterest
+    from uncertis.uq.modeling import JointInput, ProbabilisticModel, RandomInput
+    from uncertis.uq.surrogates.polynomial_chaos import fit_polynomial_chaos
+
+    inputs = JointInput.independent(
+        *(RandomInput(name, Normal(0.0, 1.0)) for name in "abc")
+    )
+
+    def product(x: Any) -> dict[str, float]:
+        return {"y": x["a"] + x["b"] * x["c"]}
+
+    model = ProbabilisticModel(inputs, product, (QuantityOfInterest("y", "output"),))
+    expansion = fit_polynomial_chaos(model, "y", degree=4, seed=1)
+    points = matrix(100, 3)
+    return lambda: [expansion.predict(point) for point in points]
+
+
+# -- Laws, samples and studies -----------------------------------------------------
+
+
+def _quantiles(count: int, name: str, *parameters: float) -> Case:
+    """Return a case that asks a law for ``count`` quantiles."""
+
+    def prepare() -> Callable[[], Any]:
+        from uncertis.stats import distributions
+
+        law = getattr(distributions, name)(*parameters)
+        stream = random.Random(11)
+        targets = [stream.random() for _ in range(count)]
+        return lambda: [law.quantile(p) for p in targets]
+
+    return prepare
+
+
+CASES["laws/normal_quantiles"] = _quantiles(1000, "Normal", 1.0, 2.0)
+CASES["laws/gamma_quantiles"] = _quantiles(50, "Gamma", 2.7, 1.3)
+CASES["laws/large_gamma_quantiles"] = _quantiles(50, "Gamma", 64.0, 0.032)
+CASES["laws/beta_quantiles"] = _quantiles(50, "Beta", 2.0, 5.0)
+CASES["laws/student_quantiles"] = _quantiles(50, "StudentT", 5.0)
+CASES["laws/fisher_quantiles"] = _quantiles(50, "FisherF", 4.0, 9.0)
+CASES["laws/truncated_quantiles"] = _quantiles(50, "TruncatedNormal", 0.0, 1.0, -1.0)
+CASES["laws/poisson_quantiles"] = _quantiles(50, "Poisson", 4.0)
+
+
+@case("laws/probabilities")
+def _probabilities() -> Callable[[], Any]:
+    """Prepare both tails of laws that rest on incomplete functions."""
+    from uncertis.stats.distributions import Beta, Binomial, Gamma, StudentT
+
+    laws = (Gamma(2.7, 1.3), Gamma(64.0, 0.5), Beta(2.0, 5.0), StudentT(5.0))
+    stream = random.Random(12)
+    pairs = [(law, stream.betavariate(2, 2)) for law in laws for _ in range(20)]
+    points = [(law, (150.0 if law == laws[1] else 1.0) * x) for law, x in pairs]
+    counts = Binomial(200, 0.3)
+    return lambda: (
+        [(law.cdf(x), law.sf(x)) for law, x in points],
+        [counts.cdf(k) for k in range(40, 80)],
+    )
+
+
+@case("laws/normal_draws")
+def _normal_draws() -> Callable[[], Any]:
+    """Prepare 5,000 draws from a normal law and as many from a gamma law."""
+    from uncertis.stats.distributions import Gamma, Normal
+
+    normal, gamma = Normal(1.0, 2.0), Gamma(2.7, 1.3)
+    return lambda: (normal.sample(5000, seed=3), gamma.sample(5000, seed=3))
+
+
+def _beam(x: Any) -> dict[str, Any]:
+    """Return stress, deflection and margin of a loaded beam."""
+    stress = x["load"] * x["length"] / x["section"]
+    bending = 3.0 * x["modulus"] * x["inertia"]
+    return {
+        "stress": stress,
+        "tip": x["load"] * x["length"] ** 3 / bending,
+        "margin": x["strength"] - stress,
+    }
+
+
+def _beam_model(*, laws: str = "simple", repeated: bool = False) -> Any:
+    """Return a model with six inputs and three results.
+
+    ``repeated`` asks for a record of the function, if this version can do it.
+    """
+    from uncertis.stats import distributions as d
+    from uncertis.uq import QuantityOfInterest
+    from uncertis.uq.modeling import JointInput, ProbabilisticModel, RandomInput
+
+    marginals = {
+        "load": d.Normal(2000.0, 250.0),
+        "length": d.Uniform(1.9, 2.1),
+        "section": d.Normal(4e-5, 1e-6),
+        "modulus": d.LogNormal(26.02, 0.05),
+        "inertia": d.Normal(2e-6, 5e-8),
+        "strength": d.Weibull(12.0, 1.6e8),
+    }
+    if laws == "iterative":
+        marginals["load"] = d.Gamma(64.0, 0.032)
+        marginals["length"] = d.PERT(1.9, 2.0, 2.1)
+        marginals["strength"] = d.StudentT(6.0, 1.5e8, 1e7)
+    correlation = None
+    if laws == "correlated":
+        correlation = tuple(
+            tuple(1.0 if i == j else 0.3 for j in range(6)) for i in range(6)
+        )
+    inputs = JointInput(
+        tuple(RandomInput(name, law) for name, law in marginals.items()), correlation
+    )
+    results = tuple(QuantityOfInterest(n, n) for n in ("stress", "tip", "margin"))
+    model = ProbabilisticModel(inputs, _beam, results)
+    return model.recorded() if repeated and hasattr(model, "recorded") else model
+
+
+def _propagation(size: int, *, design: str = "mc", **options: Any) -> Case:
+    """Return a case that runs the model of the beam at ``size`` points."""
+
+    def prepare() -> Callable[[], Any]:
+        from uncertis.uq.propagation import propagate
+
+        model = _beam_model(**options)
+
+        def study() -> Any:
+            found = propagate(model, size, design=design, seed=5)
+            return found.inputs, found.outputs
+
+        return study
+
+    return prepare
+
+
+CASES["studies/propagate"] = _propagation(4000)
+CASES["studies/propagate_recorded"] = _propagation(4000, repeated=True)
+CASES["studies/propagate_correlated"] = _propagation(4000, laws="correlated")
+CASES["studies/propagate_iterative_laws"] = _propagation(100, laws="iterative")
+CASES["studies/propagate_latin"] = _propagation(4000, design="lhs")
+CASES["studies/propagate_sobol"] = _propagation(4096, design="sobol")
+
+
+@case("studies/streaming")
+def _streaming() -> Callable[[], Any]:
+    """Prepare 20,000 points of the beam that nobody keeps."""
+    from uncertis.uq.propagation import propagate_streaming
+
+    model = _beam_model(repeated=True)
+    propagate_streaming(model, 1000, seed=5)
+
+    def study() -> Any:
+        found = propagate_streaming(model, 20_000, seed=5).outputs.values()
+        return [(y.mean, y.variance, *y.quantile(0.999)) for y in found]
+
+    return study
+
+
+@case("studies/sobol_indices")
+def _sobol_indices() -> Callable[[], Any]:
+    """Prepare sensitivity indices of three results with 8 x 512 runs."""
+    from uncertis.uq.sensitivity import sobol_analysis_all
+
+    model = _beam_model(repeated=True)
+    return lambda: sobol_analysis_all(model, 512, seed=5).results
+
+
+def _limit_state() -> Any:
+    """Return failure of the beam."""
+    from uncertis.engineering.reliability import ModelLimitState
+
+    return ModelLimitState(_beam_model(repeated=True), "margin", 0.0, "below")
+
+
+@case("studies/subset_simulation")
+def _subset() -> Callable[[], Any]:
+    """Prepare a small probability by subset simulation with 500 runs per level."""
+    from uncertis.engineering.reliability import subset_simulation
+
+    state = _limit_state()
+    return lambda: subset_simulation(state, samples_per_level=500, seed=5)
+
+
+@case("studies/importance_sampling")
+def _importance() -> Callable[[], Any]:
+    """Prepare a small probability by 2,000 runs around the design point."""
+    from uncertis.engineering.reliability import design_point_importance_sampling
+
+    state, center = _limit_state(), (2.0, 0.5, -0.5, 0.0, 0.0, -2.5)
+    return lambda: design_point_importance_sampling(state, 2000, center=center, seed=5)
+
+
+@case("studies/design_point")
+def _design_point() -> Callable[[], Any]:
+    """Prepare the search for the design point."""
+    from uncertis.engineering.reliability import form_hlrf
+
+    state = _limit_state()
+    return lambda: form_hlrf(state)
+
+
+@case("studies/bootstrap_variance")
+def _bootstrap() -> Callable[[], Any]:
+    """Prepare an interval for a variance from 200 resamples of 500 values."""
+    from uncertis.uq.monte_carlo import estimate_mean
+    from uncertis.uq.propagation import OutputDistribution
+
+    values = vector(500)
+    output = OutputDistribution("y", values, estimate_mean(values))
+    options = {"method": "bootstrap", "resamples": 200, "seed": 5}
+    return lambda: output.variance_interval(**options)
+
+
+@case("studies/bootstrap_mean")
+def _bootstrap_mean() -> Callable[[], Any]:
+    """Prepare an interval for a mean from 500 resamples of 200 values."""
+    from uncertis.stats.descriptive import mean
+    from uncertis.stats.inference import bootstrap_confidence_interval
+
+    values = vector(200)
+    return lambda: bootstrap_confidence_interval(mean, values, replicates=500, seed=5)
+
+
+@case("studies/permutations")
+def _permutations() -> Callable[[], Any]:
+    """Prepare a comparison of two samples by 999 permutations."""
+    from uncertis.stats.inference import permutation_test
+
+    first, second = vector(60, 1), vector(50, 2)
+    return lambda: permutation_test(first, second, permutations=999, seed=5)
+
+
+@case("studies/permuted_dependence")
+def _permuted_dependence() -> Callable[[], Any]:
+    """Prepare two tests of independence with 199 permutations of 100 points."""
+    from uncertis.stats.descriptive import distance_correlation
+    from uncertis.uq.sensitivity import hsic_indices
+
+    points = matrix(100, 3, 1)
+    outputs = [math.sin(a) + 0.3 * b * b + 0.1 * c for a, b, c in points]
+    first = [row[0] for row in points]
+    return lambda: (
+        distance_correlation(first, outputs, permutations=199, seed=5),
+        hsic_indices(points, outputs, test="permutation", permutations=199, seed=5),
+    )
+
+
+@case("studies/two_samples")
+def _two_samples() -> Callable[[], Any]:
+    """Prepare two tests for equal laws with 499 permutations of 80 vectors."""
+    from uncertis.uq.validation import energy_distance_test, mmd_test
+
+    first, second = matrix(40, 3, 1), matrix(40, 3, 2)
+    return lambda: (
+        energy_distance_test(first, second, permutations=499, seed=5),
+        mmd_test(first, second, permutations=499, seed=5),
+    )
+
+
+@case("studies/designs")
+def _designs() -> Callable[[], Any]:
+    """Prepare four kinds of designs with 1,024 points in six dimensions."""
+    from uncertis.uq.sampling import halton, latin_hypercube, monte_carlo_design, sobol
+
+    kinds = (monte_carlo_design, latin_hypercube, sobol, halton)
+    return lambda: [kind(1024, 6, seed=5).points for kind in kinds]
+
+
+@case("loops/plain_fall")
+def _plain_fall() -> Callable[[], Any]:
+    """Prepare the same fall with functions that are not recorded."""
+    from uncertis.numerics.ode import fixed_step
+
+    def rates(t: float, y: Any) -> tuple[float, ...]:
+        drag = 0.01 * math.exp(-y[1] / 8500.0) * math.hypot(y[2], y[3])
+        return (y[2], y[3], -drag * y[2], -9.81 - drag * y[3])
+
+    def height(t: float, y: Any) -> float:
+        return float(y[1])
+
+    start = (0.0, 100.0, 30.0, 20.0)
+    return lambda: fixed_step.integrate_to_event(rates, start, height, step=0.01)
+
+
+@case("loops/recorded_fit")
+def _recorded_fit() -> Callable[[], Any]:
+    """Prepare a fit whose residuals are recorded."""
+    from uncertis.numerics import admath
+    from uncertis.numerics.optimize.least_squares.nonlinear_least_squares import (
+        least_squares,
+    )
+
+    times = [0.1 * k for k in range(60)]
+    noise = vector(60, 9)
+    seen = [
+        2.0 * math.exp(-0.7 * t) + 0.5 * math.cos(1.3 * t) + 0.01 * e
+        for t, e in zip(times, noise, strict=True)
+    ]
+
+    def residual(p: Any) -> list[Any]:
+        return [
+            p[0] * admath.exp(-p[1] * t) + p[2] * admath.cos(p[3] * t) - y
+            for t, y in zip(times, seen, strict=True)
+        ]
+
+    try:
+        from uncertis.numerics.autodiff.recording import recorded
+    except ImportError:
+        return lambda: least_squares(residual, (1.0, 1.0, 1.0, 1.0)).x
+    repeated = recorded(residual, 4)
+    return lambda: least_squares(repeated, (1.0, 1.0, 1.0, 1.0)).x
+
+
+@case("models/calibration")
+def _calibration() -> Callable[[], Any]:
+    """Prepare a posterior density with an emulator, for four parameter vectors."""
+    from uncertis.uq.surrogates.gaussian_process import fit_gaussian_process
+    from uncertis.uq.validation.koh_emulator import KOHEmulatorCalibration
+
+    runs, places = matrix(40, 3, 21), matrix(15, 2, 22)
+    outputs = [math.sin(a) + 0.4 * b * t for a, b, t in runs]
+    emulator = fit_gaussian_process(
+        runs, outputs, optimize=False, initial_log_parameters=(0.0, 0.3, 0.2, 0.1)
+    )
+    problem = KOHEmulatorCalibration(
+        [r[:2] for r in runs],
+        [r[2:] for r in runs],
+        outputs,
+        places,
+        [math.sin(a) + 0.2 * b + 0.05 for a, b in places],
+        theta_bounds=((-3.0, 3.0),),
+        noise_sd=0.05,
+        emulator=emulator,
+    )
+    asked = [(0.2 * k, -1.0, 0.1 * k, 0.3) for k in range(4)]
+    return lambda: [problem.log_posterior(phi) for phi in asked]
+
+
+@case("models/stochastic_kriging")
+def _kriging() -> Callable[[], Any]:
+    """Prepare a metamodel of a random simulation, and its predictions."""
+    from uncertis.uq.surrogates.stochastic_kriging import fit_stochastic_kriging
+
+    points, noise, places = matrix(30, 2, 23), matrix(30, 5, 24), matrix(40, 2, 25)
+    replicates = [
+        [math.sin(a) + 0.5 * b + 0.1 * e for e in row]
+        for (a, b), row in zip(points, noise, strict=True)
+    ]
+
+    def run() -> Any:
+        model = fit_stochastic_kriging(
+            points, replicates, signal_variance=1.0, length_scales=(1.2, 0.9)
+        )
+        return [model.predict_with_variance(p) for p in places]
+
+    return run
+
+
+@case("models/sampled_process")
+def _sampled_process() -> Callable[[], Any]:
+    """Prepare the posterior of the parameters of a Gaussian process."""
+    from uncertis.uq.surrogates.gp_bayes import fit_bayesian_gp
+
+    points = matrix(20, 2, 26)
+    values = [math.sin(a) + 0.5 * b * b for a, b in points]
+    places = matrix(5, 2, 27)
+
+    def run() -> Any:
+        model = fit_bayesian_gp(points, values, draws=4, warmup=4, seed=1)
+        return [model.predict(p) for p in places]
+
+    return run
+
+
 # -- Measurement -------------------------------------------------------------------
 
 
@@ -781,7 +1415,11 @@ def main(arguments: list[str] | None = None) -> int:
     for name in sorted(CASES):
         if not any(part in name for part in options.only):
             continue
-        found = measure(CASES[name], options.repeats, options.budget)
+        try:
+            found = measure(CASES[name], options.repeats, options.budget)
+        except ImportError as error:  # An older library does not have everything.
+            print(f"{name:34s} left out: {error}", file=sys.stderr)
+            continue
         report["cases"][name] = {
             "best": found.best,
             "median": found.median,

@@ -37,27 +37,34 @@ References:
 
 """
 
-from uncertis.numerics.pde.goal import (
-    GoalResult,
-    GoalStep,
-    evaluate_goal,
-    solve_for_goal,
-)
-from uncertis.numerics.pde.mesh import SimplexMesh, interval_mesh, rectangle_mesh
-from uncertis.numerics.pde.periodic import EffectiveProperty, effective_property
-from uncertis.numerics.pde.separable import (
-    BoxProblem,
-    BoxSolution,
-    GoalEnclosure,
-    ParametricQuantity,
-    solve_box_problem,
-)
-from uncertis.numerics.pde.weak_form import (
-    FiniteElementSolution,
-    Goal,
-    WeakForm,
-    solve_weak_form,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.pde.goal import (
+        GoalResult,
+        GoalStep,
+        evaluate_goal,
+        solve_for_goal,
+    )
+    from uncertis.numerics.pde.mesh import SimplexMesh, interval_mesh, rectangle_mesh
+    from uncertis.numerics.pde.periodic import EffectiveProperty, effective_property
+    from uncertis.numerics.pde.separable import (
+        BoxProblem,
+        BoxSolution,
+        GoalEnclosure,
+        ParametricQuantity,
+        solve_box_problem,
+    )
+    from uncertis.numerics.pde.weak_form import (
+        FiniteElementSolution,
+        Goal,
+        WeakForm,
+        solve_weak_form,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "BoxProblem",

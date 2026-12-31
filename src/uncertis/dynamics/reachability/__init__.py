@@ -39,31 +39,38 @@ References:
 
 """
 
-from uncertis.dynamics.reachability._decisions import HeldInput
-from uncertis.dynamics.reachability.arrival import ArrivalTimes, arrival_times
-from uncertis.dynamics.reachability.invariant import (
-    InvariantRegion,
-    InvariantSet,
-    largest_invariant_region,
-    smallest_invariant_set,
-)
-from uncertis.dynamics.reachability.linear import (
-    ControllableSets,
-    controllable_sets,
-    forward_sets,
-)
-from uncertis.dynamics.reachability.nonlinear import (
-    DisturbedTube,
-    SafetyResult,
-    Verdict,
-    disturbed_tube,
-    verify_safety,
-)
-from uncertis.dynamics.reachability.safe_region import SafeRegion, safe_region
-from uncertis.dynamics.reachability.worst_case import (
-    WorstCaseOutput,
-    worst_case_output,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.reachability._decisions import HeldInput
+    from uncertis.dynamics.reachability.arrival import ArrivalTimes, arrival_times
+    from uncertis.dynamics.reachability.invariant import (
+        InvariantRegion,
+        InvariantSet,
+        largest_invariant_region,
+        smallest_invariant_set,
+    )
+    from uncertis.dynamics.reachability.linear import (
+        ControllableSets,
+        controllable_sets,
+        forward_sets,
+    )
+    from uncertis.dynamics.reachability.nonlinear import (
+        DisturbedTube,
+        SafetyResult,
+        Verdict,
+        disturbed_tube,
+        verify_safety,
+    )
+    from uncertis.dynamics.reachability.safe_region import SafeRegion, safe_region
+    from uncertis.dynamics.reachability.worst_case import (
+        WorstCaseOutput,
+        worst_case_output,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "ArrivalTimes",

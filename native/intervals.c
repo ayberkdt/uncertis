@@ -420,13 +420,9 @@ static int call_rule(PyObject *rule, Pair x, const Pair *y, Pair *value)
     return fine;
 }
 
-static PyObject *run_boxes(Boxes *self, PyObject *const *args, size_t flags, PyObject *names)
+static PyObject *results_in(Boxes *self, PyObject *box)
 {
-    if (PyVectorcall_NARGS(flags) != 1 || (names != NULL && PyTuple_GET_SIZE(names) > 0)) {
-        PyErr_SetString(PyExc_TypeError, "a program takes one box");
-        return NULL;
-    }
-    if (length_of(args[0]) != self->inputs || kernel_mode() == OFF)
+    if (length_of(box) != self->inputs || kernel_mode() == OFF)
         Py_RETURN_NONE;
     Pair few[128];
     Pair *v = self->places <= 128 ? few : PyMem_Malloc(sizeof(Pair) * (size_t)self->places);
@@ -436,7 +432,7 @@ static PyObject *run_boxes(Boxes *self, PyObject *const *args, size_t flags, PyO
     int fine = 1;
     for (Py_ssize_t k = 0; fine && k < self->inputs; k++) {
         Pair given;
-        fine = read_pair(items_of(args[0])[k], &given);
+        fine = read_pair(items_of(box)[k], &given);
         if (fine && self->input[k] >= 0)
             v[self->input[k]] = given;
     }
@@ -468,12 +464,23 @@ static PyObject *run_boxes(Boxes *self, PyObject *const *args, size_t flags, PyO
     if (v != few)
         PyMem_Free(v);
     if (fine)
-        answered[BOXES]++;
+        COUNT_UP(answered[BOXES], 1);
     else
-        passed_on[BOXES]++;
+        COUNT_UP(passed_on[BOXES], 1);
     if (fine && result != NULL && kernel_mode() == CHECK &&
-        !confirmed("boxes", self->reference, args, 1, NULL, result))
+        !confirmed("boxes", self->reference, &box, 1, NULL, result))
         Py_CLEAR(result);
+    return result;
+}
+
+static PyObject *run_boxes(Boxes *self, PyObject *const *args, size_t flags, PyObject *names)
+{
+    if (PyVectorcall_NARGS(flags) != 1 || (names != NULL && PyTuple_GET_SIZE(names) > 0)) {
+        PyErr_SetString(PyExc_TypeError, "a program takes one box");
+        return NULL;
+    }
+    PyObject *box = own_copy(args[0], 1), *result = box == NULL ? NULL : results_in(self, box);
+    Py_XDECREF(box);
     return result;
 }
 

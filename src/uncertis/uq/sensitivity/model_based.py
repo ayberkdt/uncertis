@@ -16,7 +16,7 @@ designs are not, so their intervals come from independent randomizations
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -24,6 +24,8 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import non_negative_real
+from uncertis.core._draws import picks
+from uncertis.core.kernels import compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.stats.descriptive import quantile
 from uncertis.stats.distributions import StudentT
@@ -238,6 +240,47 @@ class MultiQuantitySobolResult:
         return tuple(self.results)
 
 
+@_equation("EQ-SENS-FIRST-001")
+@_equation("EQ-SENS-TOTAL-001")
+@_source(
+    "REF-SALTELLI-2010",
+    where="Section 3, Table 2(b) and (f), p. 262",
+    relation="background",
+)
+@compiled("pick_freeze")
+def _saltelli_indices(
+    ya: Sequence[float],
+    yb: Sequence[float],
+    yab: Sequence[Sequence[float]],
+    rows: Sequence[int],
+) -> tuple[Sequence[float], Sequence[float], float]:
+    """Return first and total indices and the pooled variance on some design rows.
+
+    Raises:
+        ValueError: If the variance is zero.
+
+    References:
+        [EQ-SENS-FIRST-001], [EQ-SENS-TOTAL-001], [REF-SALTELLI-2010].
+
+    """
+    n = len(rows)
+    a, b = [ya[k] for k in rows], [yb[k] for k in rows]
+    mean = math.fsum(a + b) / (2 * n)
+    variance = math.fsum([(value - mean) ** 2 for value in a + b]) / (2 * n)
+    if variance <= 0.0:
+        raise ValueError("Sobol indices require positive output variance")
+    first: list[float] = []
+    total: list[float] = []
+    for column in yab:
+        ab = [column[k] for k in rows]
+        pairs = zip(a, b, ab, strict=True)
+        products = math.fsum([(y - mean) * (z - x) for x, y, z in pairs])
+        squares = math.fsum([(x - z) ** 2 for x, z in zip(a, ab, strict=True)])
+        first.append(products / n / variance)
+        total.append(0.5 * squares / n / variance)
+    return tuple(first), tuple(total), variance
+
+
 @_equation("EQ-SENS-EST-001")
 @_equation("EQ-SENS-EST-002")
 @_equation("EQ-SENS-EST-003")
@@ -259,7 +302,7 @@ def _indices(
     yab: Sequence[Sequence[float]],
     rows: Sequence[int],
     estimator: str = "saltelli2010",
-) -> tuple[list[float], list[float], float]:
+) -> tuple[Sequence[float], Sequence[float], float]:
     """Compute first and total indices on a subset of design rows.
 
     Args:
@@ -270,7 +313,7 @@ def _indices(
         estimator: Validated Sobol estimator name.
 
     Returns:
-        First-order list, total-effect list, and the output variance (pooled
+        First-order indices, total effects, and the output variance (pooled
         population variance for ``"saltelli2010"``, sample variance of the
         A outputs otherwise).
 
@@ -293,24 +336,11 @@ def _indices(
             [yb[k] for k in rows],
             [[column[k] for k in rows] for column in yab],
         )
-    n = len(rows)
-    pooled = [ya[k] for k in rows] + [yb[k] for k in rows]
-    mean = math.fsum(pooled) / len(pooled)
-    variance = math.fsum((value - mean) ** 2 for value in pooled) / len(pooled)
-    if variance <= 0.0:
-        raise ValueError("Sobol indices require positive output variance")
-    first: list[float] = []
-    total: list[float] = []
-    for column in yab:
-        first.append(
-            math.fsum((yb[k] - mean) * (column[k] - ya[k]) for k in rows) / n / variance
-        )
-        total.append(
-            0.5 * math.fsum((ya[k] - column[k]) ** 2 for k in rows) / n / variance
-        )
-    return first, total, variance
+    return _saltelli_indices(ya, yb, yab, rows)
 
 
+#: First-order indices, total indices and the variance
+_Indices = tuple[Sequence[float], Sequence[float], float]
 _PickFreeze = tuple[
     dict[str, tuple[float, ...]],
     dict[str, tuple[float, ...]],
@@ -347,30 +377,28 @@ def _pick_freeze_outputs(
     a_rows = tuple(point[:dimension] for point in unit.points)
     b_rows = tuple(point[dimension:] for point in unit.points)
 
-    def outputs(row: Sequence[float]) -> Mapping[str, float]:
-        """Evaluate every QoI at one unit-hypercube row.
+    def outputs(rows: Iterable[Sequence[float]]) -> Mapping[str, tuple[float, ...]]:
+        """Evaluate every QoI at the rows of one matrix, all of them together.
 
         References:
             [EQ-SAMP-INV-001], [REF-SALTELLI-2010].
 
         """
-        return model.evaluate(model.inputs.from_unit(row))
+        return model.evaluate_all(model.inputs.from_unit_many(rows))
 
-    out_a = [outputs(row) for row in a_rows]
-    out_b = [outputs(row) for row in b_rows]
+    out_a, out_b = outputs(a_rows), outputs(b_rows)
     out_ab = [
-        [
-            outputs(a_row[:i] + (b_row[i],) + a_row[i + 1 :])
-            for a_row, b_row in zip(a_rows, b_rows, strict=True)
-        ]
+        outputs(
+            [
+                a_row[:i] + (b_row[i],) + a_row[i + 1 :]
+                for a_row, b_row in zip(a_rows, b_rows, strict=True)
+            ]
+        )
         for i in range(dimension)
     ]
-    ya = {name: tuple(o[name] for o in out_a) for name in names}
-    yb = {name: tuple(o[name] for o in out_b) for name in names}
-    yab = {
-        name: tuple(tuple(o[name] for o in column) for column in out_ab)
-        for name in names
-    }
+    ya = {name: out_a[name] for name in names}
+    yb = {name: out_b[name] for name in names}
+    yab = {name: tuple([column[name] for column in out_ab]) for name in names}
     return ya, yb, yab
 
 
@@ -400,8 +428,7 @@ def _percentile_intervals(
     generator = stream.generator()
     first_draws: list[list[float]] = [[] for _ in range(dimension)]
     total_draws: list[list[float]] = [[] for _ in range(dimension)]
-    for _ in range(bootstrap):
-        rows = [generator.randrange(size) for _ in range(size)]
+    for rows in picks(generator, tuple(range(size)), bootstrap):
         try:
             replicate_first, replicate_total, _ = _indices(ya, yb, yab, rows, estimator)
         except ValueError:
@@ -660,7 +687,7 @@ def sobol_analysis_all(
             )
         return MultiQuantitySobolResult(MappingProxyType(results), evaluations)
     rows = size // count
-    replicate_values: dict[str, list[tuple[list[float], list[float], float]]] = {
+    replicate_values: dict[str, list[_Indices]] = {
         name: [] for name in names
     }
     for r in range(count):
@@ -985,22 +1012,26 @@ def morris_screening(
         margin = 0.5 / levels
         return margin + (1.0 - 2.0 * margin) * value
 
+    points: list[tuple[float, ...]] = []
+    moves: list[tuple[int, float]] = []
     for _ in range(trajectories):
         start = [
             generator.choice([g for g in grid if g + delta <= 1.0 + 1e-12])
             for _ in range(dimension)
         ]
         point = list(start)
-        current = function(tuple(to_open(v) for v in point))
+        points.append(tuple([to_open(v) for v in point]))
         for index in generator.sample(range(dimension), dimension):
             step = delta if point[index] + delta <= 1.0 + 1e-12 else -delta
             if generator.random() < 0.5 and point[index] - delta >= -1e-12:
                 step = -delta
             point[index] += step
-            following = function(tuple(to_open(v) for v in point))
-            scaled_step = step * (1.0 - 1.0 / levels)
-            effects[index].append((following - current) / scaled_step)
-            current = following
+            points.append(tuple([to_open(v) for v in point]))
+            moves.append((index, step * (1.0 - 1.0 / levels)))
+    values = function.many(points)
+    for k, (index, scaled_step) in enumerate(moves):
+        at = k + k // dimension  # each trajectory has one point more than moves
+        effects[index].append((values[at + 1] - values[at]) / scaled_step)
     mu = tuple(math.fsum(column) / len(column) for column in effects)
     mu_star = tuple(
         math.fsum(abs(e) for e in column) / len(column) for column in effects

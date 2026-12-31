@@ -5,11 +5,12 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from numbers import Complex, Real
-from typing import Any
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import Followed
 from uncertis.core.kernels import compiled as _compiled
 
 _FLOAT = frozenset({float})
@@ -77,6 +78,10 @@ def require_probability(value: object, *, name: str = "p") -> float:
         return value
     if isinstance(value, bool) or not isinstance(value, Real):
         raise TypeError(f"{name} must be a real number")
+    if isinstance(value, Followed):
+        if not 0.0 <= value <= 1.0:  # type: ignore[operator]
+            raise ValueError(f"{name} must be finite and lie in [0, 1]")
+        return cast(float, value)
     result = float(value)
     if not math.isfinite(result) or not 0.0 <= result <= 1.0:
         raise ValueError(f"{name} must be finite and lie in [0, 1]")
@@ -118,6 +123,10 @@ def require_finite_real(value: object, *, name: str) -> float:
         return value
     if isinstance(value, bool) or not isinstance(value, Real):
         raise TypeError(f"{name} must be a real number")
+    if isinstance(value, Followed):
+        if not value.is_finite():
+            raise ValueError(f"{name} must be finite")
+        return cast(float, value)
     result = float(value)
     if not math.isfinite(result):
         raise ValueError(f"{name} must be finite")

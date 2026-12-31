@@ -27,20 +27,27 @@ References:
 
 """
 
-from uncertis.numerics.matrix_equations.coercivity import decay_rate
-from uncertis.numerics.matrix_equations.dense import (
-    MatrixSolution,
-    StableForm,
-    lyapunov_factor,
-    solve_stein,
-    solve_sylvester,
-)
-from uncertis.numerics.matrix_equations.low_rank import (
-    LowRankSolution,
-    low_rank_lyapunov,
-    low_rank_riccati,
-)
-from uncertis.numerics.matrix_equations.shifted import ShiftedSystem
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.matrix_equations.coercivity import decay_rate
+    from uncertis.numerics.matrix_equations.dense import (
+        MatrixSolution,
+        StableForm,
+        lyapunov_factor,
+        solve_stein,
+        solve_sylvester,
+    )
+    from uncertis.numerics.matrix_equations.low_rank import (
+        LowRankSolution,
+        low_rank_lyapunov,
+        low_rank_riccati,
+    )
+    from uncertis.numerics.matrix_equations.shifted import ShiftedSystem
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "LowRankSolution",

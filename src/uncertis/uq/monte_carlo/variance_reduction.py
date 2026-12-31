@@ -22,6 +22,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.inference import ConfidenceInterval
 from uncertis.uq.monte_carlo.estimation import MonteCarloEstimate, estimate_mean
 
@@ -443,9 +444,9 @@ def estimate_control_variate(
     control_mean = require_finite_real(
         known_control_mean, name="known_control_mean"
     )
-    raw_variance = statistics.variance(target_sample)
+    raw_variance = _exact_spread.variance(target_sample)
     if coefficient is None:
-        control_variance = statistics.variance(control_sample)
+        control_variance = _exact_spread.variance(control_sample)
         if control_variance == 0.0:
             raise ValueError("automatic coefficient requires control variation")
         fitted_coefficient = (
@@ -587,7 +588,7 @@ def estimate_stratified_uniform(
             for index in range(allocation)
         )
         means.append(math.fsum(sample) / allocation)
-        variances.append(statistics.variance(sample))
+        variances.append(_exact_spread.variance(sample))
     estimate = weight * math.fsum(means)
     estimator_variance = math.fsum(
         weight**2 * variance / allocation

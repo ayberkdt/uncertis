@@ -708,6 +708,160 @@ def _population(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
     ]
 
 
+@kind("models/processes", 0.1)
+def _processes(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
+    """Condition other models that rest on the covariances of a Gaussian process."""
+    from uncertis.uq.surrogates import gp_bayes, stochastic_kriging
+    from uncertis.uq.surrogates.gaussian_process import KERNELS, fit_gaussian_process
+    from uncertis.uq.validation.koh_emulator import KOHEmulatorCalibration
+
+    many, kernel = stream.randint(4, 9), stream.choice(KERNELS)
+    which = stream.randrange(4)
+    scales = tuple(math.exp(stream.gauss(0.0, 0.7)) for _ in range(3))
+
+    def run(runs: Any, values: Any, field: Any, places: Any, phi: Any) -> Any:
+        if which == 0:
+            triples = [tuple(v + 0.1 * k * k for k in range(3)) for v in values]
+            model = stochastic_kriging.fit_stochastic_kriging(
+                runs, triples, kernel=kernel, signal_variance=1.3, length_scales=scales
+            )
+            return [model.predict_with_variance((*p, 0.5)) for p in places]
+        if which == 1:
+            sampled = gp_bayes.fit_bayesian_gp(
+                runs, values, kernel=kernel, draws=2, warmup=1, seed=1
+            )
+            classes = [int(v > 0.0) for v in values]
+            sorted_out = gp_bayes.fit_laplace_gp_classifier(
+                runs, classes, kernel=kernel, signal_variance=2.0, length_scales=scales
+            )
+            asked = [(*p, 0.5) for p in places]
+            return [(sampled.predict(p), sorted_out.predict_proba(p)) for p in asked]
+        emulator = fit_gaussian_process(
+            runs, values, optimize=False, initial_log_parameters=(0.1, 0.2, -0.3, 0.4)
+        )
+        if which == 3:
+            return gp_bayes.gp_predictive_moments(emulator, [(*p, 0.5) for p in places])
+        problem = KOHEmulatorCalibration(
+            [r[:2] for r in runs],
+            [r[2:] for r in runs],
+            values,
+            places,
+            field,
+            theta_bounds=((-9.0, 9.0),),
+            noise_sd=0.1,
+            emulator=emulator,
+            discrepancy_kernel=kernel,
+        )
+        return problem.log_posterior(phi), problem.joint_covariance(phi)
+
+    return run, [
+        normal(stream, many, 3),
+        normal(stream, 1, many)[0],
+        normal(stream, 1, 4)[0],
+        normal(stream, 4, 2),
+        normal(stream, 1, 4)[0],
+    ]
+
+
+@kind("optimize/fits", 0.5)
+def _fits(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
+    """Fit a curve, also one with a parameter that has no effect or no value."""
+    from uncertis.numerics import admath
+    from uncertis.numerics.optimize import least_squares
+
+    places = [stream.uniform(-2.0, 2.0) for _ in range(stream.randint(1, 12))]
+    form, scale = stream.randrange(8), 10.0 ** stream.uniform(-6.0, 6.0)
+    repeated = stream.random() < 0.5
+
+    def value(p: Any, t: float) -> Any:
+        curves: tuple[Callable[[], Any], ...] = (
+            lambda: admath.exp(p[0] * t) * p[1],
+            lambda: p[0] + p[1] * t,
+            lambda: p[0] * p[1] * t,  # Only the product has an effect.
+            lambda: admath.sqrt(p[0]) + p[1] * t,  # The domain ends at zero.
+            lambda: p[0] / (1.0 + p[1] * t),
+            lambda: abs(p[0] - 0.3) + p[1],
+            lambda: admath.sin(p[0] * t + p[1]),
+            lambda: p[1] - t if p[1] > 0.2 else p[1] * t,
+        )
+        return curves[form]()
+
+    def run(begin: Any, seen: Any, limit: Any) -> Any:
+        def residual(p: Any) -> Any:
+            pairs = zip(places, seen, strict=True)
+            return [scale * (value(p, t) - y) for t, y in pairs]
+
+        function = _repeated(residual, 2) if repeated else residual
+        return least_squares(function, begin, max_iterations=limit)
+
+    start = tuple(stream.gauss(0.5, 1.0) for _ in range(2))
+    return run, [start, vector(stream, len(places)), stream.choice((1, 3, 1000))]
+
+
+def _repeated(function: Callable[[Any], Any], size: int) -> Callable[[Any], Any]:
+    """Return a record of a function, or the function in a version without records."""
+    try:
+        from uncertis.numerics import recorded
+    except ImportError:  # before ADR-0715
+        return function
+    return recorded(function, size)
+
+
+@kind("stats/resamples", 0.1)
+def _resamples(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
+    """Draw samples again, or give them other labels."""
+    from uncertis.stats.descriptive import distance_correlation, mean, median
+    from uncertis.stats.inference import bootstrap_confidence_interval, permutation_test
+    from uncertis.uq.validation import energy_distance_test, mmd_test
+
+    seed, method = stream.randrange(10**6), stream.choice(("percentile", "bca"))
+    statistic = stream.choice((mean, median, max))
+    many: dict[str, Any] = {"permutations": 40, "seed": seed}
+    which = stream.randrange(5)
+
+    def run(first: Any, second: Any) -> Any:
+        if which == 0:
+            return bootstrap_confidence_interval(
+                statistic, first, method=method, replicates=60, seed=seed
+            )
+        tests = (permutation_test, distance_correlation, energy_distance_test, mmd_test)
+        return tests[which - 1](first, second, **many)
+
+    size = stream.randint(3, 40)
+    other = size if which == 2 else stream.randint(3, 40)
+    return run, [vector(stream, size), vector(stream, other)]
+
+
+@kind("studies/points", 0.1, spoil=False)
+def _points(stream: Stream) -> tuple[Callable[..., Any], list[Any]]:
+    """Run a model at random points, and ask which input matters."""
+    from uncertis.stats.distributions import Exponential, LogNormal, Normal, Uniform
+    from uncertis.uq import QuantityOfInterest
+    from uncertis.uq.modeling import JointInput, ProbabilisticModel, RandomInput
+    from uncertis.uq.propagation import propagate
+    from uncertis.uq.sensitivity import sobol_analysis_all
+
+    laws = (Normal(1.0, 2.0), Uniform(-1.0, 3.0), LogNormal(0.2, 0.5), Exponential(2.0))
+    size, seed = stream.randint(1, 4), stream.randrange(10**6)
+    names = tuple("abcd"[:size])
+    inputs = JointInput(tuple(RandomInput(n, stream.choice(laws)) for n in names))
+    function, repeated = _formula(stream, size), stream.random() < 0.5
+    design = stream.choice(("mc", "lhs", "sobol"))
+
+    def run(count: Any) -> Any:
+        model = ProbabilisticModel(
+            inputs,
+            lambda p: {"y": function([p[n] for n in names])},
+            (QuantityOfInterest("y", "y"),),
+        )
+        if repeated and hasattr(model, "recorded"):  # since ADR-0721
+            model = model.recorded()
+        found = propagate(model, count, seed=seed, design=design)
+        return found.outputs, sobol_analysis_all(model, 16, seed=seed).results
+
+    return run, [stream.randint(2, 80)]
+
+
 # -- The two processes -----------------------------------------------------------
 
 

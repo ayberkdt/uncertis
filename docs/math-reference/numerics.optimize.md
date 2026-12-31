@@ -101,7 +101,9 @@ max(eps^(1/3), 1024 tol)`.
 - Domain: finite, nonzero sizes; `f` in the unit of [EQ-OPT-UNIT-001].
 - Meaning: the left side is the relative gradient of Dennis and Schnabel, which has no
   unit. With `|g_i| <= tol` and sizes up to 1024 it is at most `1024 tol`, so the runs
-  of such problems do not change. A run that is refused goes on from its last point in
+  of such problems do not change. With bounds, the way to the bound that the slope
+  points to takes the place of `max(|x_i|, t_i)` if it is shorter, because the slope
+  promises no decrease beyond it. A run that is refused goes on from its last point in
   `z`, where `d f / d z_i = 2^{k_i} g_i`, with the same tolerance. The same is tried
   after a run in which no step lowered `f`, if some `|k_i|` is ten or more. After three
   changes of units a run that is still refused ends without convergence.
@@ -130,9 +132,15 @@ max(eps^(1/3), 1024 tol)`.
   between are taken. The parabola through `f(x)`, the slope and the value at `d`, higher
   by `r`, is lowest at `d a / (2 (a + r))`; the interval gets smaller until a value is
   visibly lower, or until `a` is not visible.
-- Slopes from differences: one of zero can come from steps that are too short. The
-  difference over ten units on both sides takes its place, if `f` rises on one side and
-  falls on the other, and has fallen by less than half of this after one unit.
+- Slopes from differences: one of at most `16 eps |f| / h_i` for the step `h_i` can
+  come from rounding errors. It counts as zero, because its sign is a matter of chance.
+  The difference over `d = 10` units on both sides takes its place, if `f` rises on one
+  side and falls on the other, and has fallen by less than half of this after `d / 10`.
+  Otherwise `d` gets ten times shorter, until no change of `f` is above `v`.
+- Steps of the differences: `h_i` is `eps^(1/3) max(|x_i|, t_i)`. If `|x_i| < 100 h_i`
+  at the end, the steps can be longer than the unknown is large. Its size is then
+  measured ([EQ-OPT-UNIT-004]), and the run goes on if it is `2^10` times smaller than
+  `t_i`.
 - Common unit: a trust region and a proximal step belong to a norm of `x`. There all
   `k_i` are equal, unless the sizes of up to 64 unknowns of a trust region were measured
   ([EQ-OPT-UNIT-004]). For `h(z) = g(u z)` the proximal map is
@@ -159,7 +167,7 @@ max(eps^(1/3), 1024 tol)`.
   - [EQ-OPT-BFGS-002](numerics.optimize.md#eq-opt-bfgs-002--initial-inverse-hessian-scaling-and-stopping-rules) Initial inverse-Hessian scaling and stopping rules (register formula)
 - See also:
   - [EQ-OPT-NLP-001](numerics.optimize.md#eq-opt-nlp-001--nonlinear-program-one-lagrangian-sign-convention-kkt-residuals-and-their-scales) Nonlinear program, one Lagrangian sign convention, KKT residuals and their scales (register Constrained problems)
-  - [EQ-OPT-UNIT-004](numerics.optimize.md#eq-opt-unit-004--size-of-an-unknown-from-the-objective) Size of an unknown from the objective (register Common unit)
+  - [EQ-OPT-UNIT-004](numerics.optimize.md#eq-opt-unit-004--size-of-an-unknown-from-the-objective) Size of an unknown from the objective (register Common unit, Steps of the differences)
 - Registry: [EQ-OPT-UNIT-002](../equation-registry.md#eq-opt-unit-002--units-of-the-unknowns-of-an-optimizer)
 
 ### EQ-OPT-UNIT-004 — Size of an unknown from the objective
@@ -200,7 +208,7 @@ where this change is not visible.
   - [EQ-OPT-BOX-001](numerics.optimize.md#eq-opt-box-001--box-constraint-transformations) Box-constraint transformations (register Bounds far apart; code `numerics.optimize.unconstrained.bfgs.minimize_bfgs` via `numerics.optimize._variable_unit.felt_sizes`)
   - [EQ-OPT-WOLFE-001](numerics.optimize.md#eq-opt-wolfe-001--strong-wolfe-conditions) Strong Wolfe conditions (code `numerics.optimize.unconstrained.bfgs.minimize_bfgs` via `numerics.optimize._variable_unit.felt_sizes`)
 - See also:
-  - [EQ-OPT-UNIT-002](numerics.optimize.md#eq-opt-unit-002--units-of-the-unknowns-of-an-optimizer) Units of the unknowns of an optimizer (register Common unit)
+  - [EQ-OPT-UNIT-002](numerics.optimize.md#eq-opt-unit-002--units-of-the-unknowns-of-an-optimizer) Units of the unknowns of an optimizer (register Common unit, Steps of the differences)
 - Registry: [EQ-OPT-UNIT-004](../equation-registry.md#eq-opt-unit-004--size-of-an-unknown-from-the-objective)
 
 ## `uncertis.numerics.optimize.constrained.filter_line_search`
@@ -634,7 +642,9 @@ For `y >= 0` and `w_jk >= 0` with `sum_k w_jk = 1` and `c + sum_jk y_j w_jk a_jk
   `O(h^2)` plus rounding error `O(eps/h)`.
 - Meaning: gradient and Jacobian approximations for optimization, FORM, and
   Laplace approximations; each costs `2n` evaluations.
-- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`.
+- Code: `numerics.optimize.central_gradient`, `numerics.optimize.central_jacobian`,
+  `numerics.optimize.finite_differences._central_quotients`,
+  `numerics.optimize.finite_differences._central_rows`.
 - Source: [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
   - [REF-NOCEDAL-WRIGHT-2006](../references.md#ref-nocedal-wright-2006): Jorge Nocedal and Stephen J. Wright. *Numerical Optimization*. 2nd edition. Springer, 2006. DOI: [10.1007/978-0-387-40065-5](https://doi.org/10.1007/978-0-387-40065-5).
 - Used by:
@@ -1105,7 +1115,7 @@ keeping a sign-changing bracket `[a,b]`.
   - [EQ-INF-CI-CP-002](stats.inference.md#eq-inf-ci-cp-002--one-sided-clopper-pearson-bound) One-sided Clopper-Pearson bound (code `stats.inference.testing.confidence.clopper_pearson_bound` via `stats.inference.testing.confidence._beta_quantile`)
   - [EQ-INV-REG-005](inverse.md#eq-inv-reg-005--discrepancy-principle) Discrepancy principle (register formula)
   - [EQ-MEAS-CONF-101](engineering.risk.md#eq-meas-conf-101--guard-band-that-meets-a-target-global-consumers-risk) Guard band that meets a target global consumer's risk (register Source)
-  - [EQ-REL-DIR-002](engineering.reliability.md#eq-rel-dir-002--directional-simulation-with-several-roots-per-ray) Directional simulation with several roots per ray (code `engineering.reliability.directional._ray_probability` via `numerics.optimize.root_finding.brent_root`; code `engineering.reliability.directional.directional_simulation.<locals>.scan` via `engineering.reliability.directional._ray_probability`)
+  - [EQ-REL-DIR-002](engineering.reliability.md#eq-rel-dir-002--directional-simulation-with-several-roots-per-ray) Directional simulation with several roots per ray (code `engineering.reliability.directional._boundary_radii` via `numerics.optimize.root_finding.brent_search`)
   - [EQ-REL-LINE-001](engineering.reliability.md#eq-rel-line-001--line-sampling-estimator-and-variance) Line-sampling estimator and variance (code `engineering.reliability.adaptive._line_probability` via `numerics.optimize.root_finding.brent_root`; code `engineering.reliability.adaptive.line_sampling` via `engineering.reliability.adaptive._line_probability`)
   - [EQ-REL-RBDO-001](engineering.reliability.md#eq-rel-rbdo-001--design-parameter-for-a-target-reliability-index) Design parameter for a target reliability index (register formula; code `engineering.reliability.model_based.design_for_target_beta` via `numerics.optimize.root_finding.brent_root`)
   - [EQ-STAT-ROB-003](stats.descriptive.md#eq-stat-rob-003--catonis-m-estimator-of-the-mean) Catoni's M-estimator of the mean (register Source)
@@ -1178,7 +1188,7 @@ derivative (`r` is then divided by `k / 2`).
   - [EQ-INV-GN-002](inverse.md#eq-inv-gn-002--central-difference-jvp-and-dense-finite-difference-vjp) Central-difference JVP and dense finite-difference VJP (register formula)
   - [EQ-INV-NTR-004](inverse.md#eq-inv-ntr-004--central-difference-of-the-gradient-as-hessian-action) Central difference of the gradient as Hessian action (register formula)
   - [EQ-INV-ODE-005](inverse.md#eq-inv-ode-005--external-simulator-adapter-contract) External simulator adapter contract (register formula)
-  - [EQ-MEAS-DES-052](measurement.design.md#eq-meas-des-052--gain-of-a-nonlinear-forward-model-linearized-at-the-prior-mean) Gain of a nonlinear forward model linearized at the prior mean (register Domain)
+  - [EQ-MEAS-DES-052](measurement.design.md#eq-meas-des-052--gain-of-a-nonlinear-forward-model-linearized-at-the-prior-mean) Gain of a nonlinear forward model linearized at the prior mean (register Domain; code `measurement.design.metrology.nonlinear_gain._jacobian` via `numerics.optimize.settled_differences.settled_jacobian`)
   - [EQ-MEAS-DES-104](measurement.design.md#eq-meas-des-104--fisher-information-of-a-heteroscedastic-gaussian-measurement-model) Fisher information of a heteroscedastic Gaussian measurement model (register Domain)
   - [EQ-MEAS-DES-123](measurement.design.md#eq-meas-des-123--locally-optimal-and-pseudo-bayesian-criteria-and-the-exchange-search-for-a-nonlinear-forward-model) Locally optimal and pseudo-Bayesian criteria and the exchange search for a nonlinear forward model (register Domain)
   - [EQ-MEAS-FUS-015](measurement.md#eq-meas-fus-015--profile-likelihood-of-one-parameter-likelihood-ratio-interval-and-flatness) Profile likelihood of one parameter, likelihood-ratio interval and flatness (register Domain)

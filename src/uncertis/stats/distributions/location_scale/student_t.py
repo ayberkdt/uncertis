@@ -9,12 +9,14 @@ from fractions import Fraction
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
-from uncertis.numerics.special.polygamma import digamma
+from uncertis.numerics.special.polygamma import digamma, log_minus_digamma
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import (
     admath,
     is_variable,
@@ -27,6 +29,7 @@ from uncertis.stats.distributions._base import (
     finite_or_overflow,
 )
 from uncertis.stats.distributions._continuous import (
+    HALF_LOG_TWO_PI_E,
     SINH_LIMIT,
     density_from_log,
     log_standard_gamma_variate,
@@ -39,23 +42,13 @@ from uncertis.stats.distributions._special import (
     log_beta_function,
     log_gamma_ratio,
     regularized_beta_pair,
+    stirling_remainder,
 )
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
-_DEEP_MAX_NU = 1e8
-"""Largest ``nu`` for which the log-space tail is used at every point.
 
-Above it the continued fraction of the incomplete beta function, evaluated at
-``x = nu/(nu + t^2)`` within ``1e-6`` of one, loses more digits (1e-12 at
-``nu = 1e10``) than the old route keeps in the band just above the switch, so
-the old value is returned instead, except where
-``t^2 >= _DEEP_MIN_RATIO nu`` (``x`` at least ``1e-4`` from one).
-"""
-
-_DEEP_MIN_RATIO = 1e-4
-
-
+@_families.family(_families.STUDENT, "nu", "mu", "sigma")
 @dataclass(frozen=True, slots=True)
 class StudentT(ContinuousDistribution):
     """A Student-t law ``X = mu + sigma T`` with ``T ~ t(nu)``.
@@ -228,7 +221,7 @@ class StudentT(ContinuousDistribution):
             log_term = admath.log1p(ratio * ratio)
         if 0.5 * self.nu >= LARGE_SHAPE:
             # lgamma((nu+1)/2) - lgamma(nu/2) from Stirling differences.
-            log_ratio = log_gamma_ratio(0.5 * primal(self.nu), 0.5)
+            log_ratio = on_floats(log_gamma_ratio, 0.5 * primal(self.nu), 0.5)
             if is_variable(self.nu):
                 # Value from the Stirling form, derivatives from the
                 # log-gamma difference ([EQ-DIST-AD-001]).
@@ -340,6 +333,7 @@ class StudentT(ContinuousDistribution):
             return self._upper_standard_tail(z)
         return 1.0 - self._upper_standard_tail(-z)
 
+    @_families.inverted
     @_equation("EQ-DIST-INV-001")
     @_source("REF-BRENT-1973", where="Chapter 4", relation="background")
     @_source(
@@ -482,8 +476,6 @@ class StudentT(ContinuousDistribution):
             [REF-NIST-DLMF-BETA, Section 8.17].
 
         """
-        if self.nu > _DEEP_MAX_NU and magnitude * magnitude < _DEEP_MIN_RATIO * self.nu:
-            return safe_log(value)
         log_ratio = 2.0 * math.log(magnitude) - math.log(self.nu)
         # w = nu/(nu + t^2) and 1 - w = t^2/(nu + t^2) through softplus of
         # log(t^2/nu): neither logarithm cancels, whichever of w and 1 - w is
@@ -691,7 +683,11 @@ class StudentT(ContinuousDistribution):
         """Return the differential entropy of the location-scale t law.
 
         ``H = (nu+1)/2 [psi((nu+1)/2) - psi(nu/2)] + log(sqrt(nu)
-        B(nu/2, 1/2)) + log sigma``.
+        B(nu/2, 1/2)) + log sigma``. From ``nu = 4`` on both terms are written
+        as their limits and small corrections: with ``h = nu/2``, the Stirling
+        remainder ``e`` and ``L = log - psi`` it is ``log(2 pi e)/2 +
+        log(1 + 1/nu)/2 + e(h) - e(h + 1/2) + (h + 1/2) [L(h) - L(h + 1/2)] +
+        log sigma``. The two differences of the first form lose ``1e-16 nu``.
 
         Equation:
             [EQ-DIST-STT-005].
@@ -701,6 +697,12 @@ class StudentT(ContinuousDistribution):
 
         """
         half = 0.5 * self.nu
+        if half >= 2.0:
+            beside = half + 0.5
+            slope = log_minus_digamma(half) - log_minus_digamma(beside)
+            rest = stirling_remainder(half) - stirling_remainder(beside)
+            rest += 0.5 * math.log1p(1.0 / self.nu) + beside * slope
+            return HALF_LOG_TWO_PI_E + rest + math.log(self.sigma)
         return (
             0.5
             * (self.nu + 1.0)
@@ -710,6 +712,7 @@ class StudentT(ContinuousDistribution):
             + math.log(self.sigma)
         )
 
+    @_families.drawn
     @_equation("EQ-DIST-GAM-005")
     @_equation("EQ-DIST-STT-004")
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")

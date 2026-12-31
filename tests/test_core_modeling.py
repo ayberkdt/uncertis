@@ -51,7 +51,7 @@ from uncertis.uq.modeling import (
 )
 from uncertis.uq.propagation import compare_designs, propagate
 from uncertis.uq.sampling import halton, latin_hypercube, sobol, star_discrepancy_bound
-from uncertis.uq.sampling.designs import _SOBOL_TABLE
+from uncertis.uq.sampling._joe_kuo import joe_kuo_table
 
 
 def _is_primitive(degree: int, code: int) -> bool:
@@ -188,7 +188,7 @@ class SamplingDesignTests(unittest.TestCase):
 
     def test_sobol_polynomials_are_primitive(self) -> None:
         """Sobol polynomials are primitive."""
-        for degree, code, initial in _SOBOL_TABLE:
+        for degree, code, initial in joe_kuo_table():
             self.assertTrue(_is_primitive(degree, code))
             for k, m in enumerate(initial):
                 self.assertEqual(m % 2, 1)

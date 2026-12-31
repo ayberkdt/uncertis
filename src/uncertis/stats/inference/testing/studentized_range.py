@@ -32,6 +32,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics import gauss_kronrod
 from uncertis.numerics.optimize import brent_root
+from uncertis.stats.distributions._special import log1pmx, stirling_error
 from uncertis.stats.inference.testing._hypothesis import check_level
 from uncertis.stats.inference.testing._shared import (
     gauss_legendre_rule as _legendre_rule,
@@ -41,6 +42,7 @@ _PANEL_ORDER = 16
 _Z_LIMIT = 9.0
 _SQRT_HALF = math.sqrt(0.5)
 _INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)
+_LOG_TWO_OVER_ROOT = math.log(2.0) - 0.5 * math.log(2.0 * math.pi)
 
 
 @_equation("EQ-INF-SRANGE-001")
@@ -136,24 +138,31 @@ def _cdf(q: float, groups: int, df: float) -> float:
     if math.isinf(df):
         return _range_cdf(q, groups)
     half = 0.5 * df
-    log_constant = math.log(2.0) + half * math.log(half) - math.lgamma(half)
+    # log f(s) = log(h)/2 + log(2/sqrt(2 pi)) - e(h) + h [log(s^2) - (s^2 - 1)] - log s
+    # with h = nu/2 and the Stirling remainder e: nothing of the size of h cancels.
+    log_front = 0.5 * math.log(half) + _LOG_TWO_OVER_ROOT - stirling_error(half)
+    # The variable is x = s - 1: near one the doubles are too far apart for many degrees
+    # of freedom.
     spread = 9.0 / math.sqrt(df)
-    lower = max(0.0, 1.0 - spread)
-    upper = 1.0 + spread + (12.0 / df if df < 10.0 else 0.0)
+    lower = max(-1.0, -spread)
+    upper = spread + (12.0 / df if df < 10.0 else 0.0)
 
-    def integrand(s: float) -> float:
-        """Return ``f_nu(s) P_k(q s)``.
+    def integrand(x: float) -> float:
+        """Return ``f_nu(s) P_k(q s)`` at ``s = 1 + x``.
 
         References:
             [EQ-INF-SRANGE-001].
 
         """
-        if s <= 0.0:
+        if x <= -1.0:
             return 0.0
-        log_density = log_constant + (df - 1.0) * math.log(s) - half * s * s
-        return math.exp(log_density) * _range_cdf(q * s, groups)
+        excess = x * (2.0 + x)
+        slope = math.log1p(x)
+        shape = log1pmx(excess) if abs(excess) < 0.5 else 2.0 * slope - excess
+        density = math.exp(log_front + half * shape - slope)
+        return density * _range_cdf(q + q * x, groups)
 
-    mode = math.sqrt(max(df - 1.0, 0.0) / df)
+    mode = -1.0 if df <= 1.0 else math.expm1(0.5 * math.log1p(-1.0 / df))
     points = [lower, upper]
     if lower < mode < upper:
         points = [lower, mode, upper]

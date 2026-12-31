@@ -60,6 +60,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
 from uncertis.core._checks import known_number
 from uncertis.core._checks import open_level as _check_level
+from uncertis.core._draws import picks
 from uncertis.core._scalar import logistic as _sigmoid
 from uncertis.measurement.calibration.calibration import ols_line
 from uncertis.measurement.calibration.detection import FiellerSet, fieller_set
@@ -1966,8 +1967,7 @@ def bootstrap_pairs(
     n = len(xs)
     values: list[float] = []
     skipped = 0
-    for _ in range(int(replicates)):
-        idx = [gen.randrange(n) for _ in range(n)]
+    for idx in picks(gen, tuple(range(n)), int(replicates)):
         try:
             values.append(statistic([xs[i] for i in idx], [zs[i] for i in idx]))
         except ValueError:

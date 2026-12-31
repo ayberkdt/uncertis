@@ -23,9 +23,16 @@ References:
 
 """
 
-from uncertis.stats.directional.group_normal import FusedNormal, GroupNormal, fuse
-from uncertis.stats.directional.rotations import DiffusedRotation, MatrixFisher
-from uncertis.stats.directional.sphere import Bingham, VonMisesFisher
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.directional.group_normal import FusedNormal, GroupNormal, fuse
+    from uncertis.stats.directional.rotations import DiffusedRotation, MatrixFisher
+    from uncertis.stats.directional.sphere import Bingham, VonMisesFisher
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "Bingham",

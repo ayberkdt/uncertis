@@ -11,6 +11,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
     Matrix,
@@ -40,6 +41,11 @@ _RANK_DEFICIENT_DAMPING = math.sqrt(_EPS)
 _CENTRAL_STEP = _EPS ** (1.0 / 3.0)
 # Trial steps with a Jacobian whose steps are searched, after a failure.
 _FURTHER = 50
+# Vectors with a larger norm cannot be reflected in the range of floats.
+_LARGEST_NORM = 2.0**1021
+
+# Norms of the columns of J, largest cosine between r and a column, R, -Q' r, full rank
+_Reduced = tuple[list[float], float, Matrix, Vector, bool]
 
 
 @_equation("EQ-OPT-FD-006")
@@ -300,10 +306,23 @@ def _levenberg_marquardt(
         raise ValueError("least squares needs at least as many residuals as parameters")
     fnorm = norm(residuals)
     j = jac(x)
+    system: _Reduced | None = None
     diag: list[float] = []
     delta = 0.0
     parameter = 0.0
     trials = 0
+
+    def reduced() -> _Reduced:
+        """Return the reduced system at ``x``; it is formed once for every point.
+
+        References:
+            [REF-MORE-1978]. No equation is evaluated.
+
+        """
+        nonlocal system
+        if system is None:
+            system = _reduced_system(j, residuals, fnorm)
+        return system
 
     def rounding_noise() -> float:
         """Measure the rounding noise of ``r`` at ``x``.
@@ -354,33 +373,18 @@ def _levenberg_marquardt(
         except (ValueError, ArithmeticError):
             return 0.0
         evaluations += used
-        better = [
-            [(4.0 * b - a) / 3.0 for a, b in zip(row, row_half, strict=True)]
-            for row, row_half in zip(j, half, strict=True)
-        ]
-        target = [-value for value in residuals]
-        steps = []
-        for matrix in (j, better):
-            upper, projected = _qr_reduce(matrix, target)
-            column = [math.hypot(*(row[i] for row in matrix)) for i in range(n)]
-            if not all(
-                abs(upper[i][i]) > 10.0 * n * _EPS * column[i] for i in range(n)
-            ):
-                return 0.0
-            steps.append(_back_substitute(upper, projected))
-        scale = [math.hypot(*(row[i] for row in better)) for i in range(n)]
+        _, _, upper, projected, full_rank = reduced()
+        if not upper:  # r is orthogonal to the columns
+            _, _, upper, projected, full_rank = _reduced_system(j, residuals, 0.0)
+        scale, _, better, target, holds = _reduced_system(
+            _extrapolated(j, half), residuals, 0.0
+        )
+        if not (full_rank and holds):
+            return 0.0
+        steps = _back_substitute(upper, projected), _back_substitute(better, target)
         size = _scaled_norm(scale, x) or math.hypot(*scale)
         difference = [b - a for a, b in zip(steps[0], steps[1], strict=True)]
         return _scaled_norm(scale, difference) / size
-
-    def ends_the_range() -> bool:
-        """Return whether a difference has left the double range.
-
-        References:
-            [EQ-OPT-FD-001]. No equation is evaluated.
-
-        """
-        return not all(math.isfinite(v) for row in j for v in row)
 
     def finish(converged: bool, message: str) -> LeastSquaresResult:
         """Package the state, checking a claimed minimum before reporting it.
@@ -389,11 +393,12 @@ def _levenberg_marquardt(
             [REF-MORE-1978]. No equation is evaluated.
 
         """
-        if ends_the_range():
-            converged, message = False, "the Jacobian is not finite at the last point"
+        columns, cosine = reduced()[:2] if fnorm > 0.0 else (_finite_norms(j), 0.0)
+        if not columns:
+            converged = False
+            message = "the Jacobian is not finite or too large at the last point"
         if converged and fnorm > 0.0:
-            flat = _flat_parameter(j, seen, x, residuals)
-            cosine = _largest_cosine(j, residuals, fnorm)
+            flat = _flat_parameter(columns, seen, x, residuals)
             if flat is not None:
                 converged = False
                 message = (
@@ -449,10 +454,12 @@ def _levenberg_marquardt(
 
     if fnorm == 0.0:
         return finish(True, "residual is zero"), seen
+    if fnorm > _LARGEST_NORM:
+        return finish(False, "the residual is too large for a step"), seen
     while True:
-        if ends_the_range():
+        columns, cosine, upper, projected, full_rank = reduced()
+        if not columns:  # A difference has left the range of floats.
             return finish(False, "no step is possible"), seen
-        columns = [math.hypot(*(row[i] for row in j)) for i in range(n)]
         seen = [max(a, b) for a, b in zip(seen, columns, strict=True)]
         if not diag:
             diag = [value if value > 0.0 else 1.0 for value in columns]
@@ -463,17 +470,12 @@ def _levenberg_marquardt(
         else:
             diag = [max(d, value) for d, value in zip(diag, columns, strict=True)]
             xnorm = _scaled_norm(diag, x)
-        if _largest_cosine(j, residuals, fnorm) == 0.0:
+        if cosine == 0.0:
             # Exact orthogonality only: a cosine below a tolerance can come
             # from one heavily weighted residual row and is not a minimum.
             return finish(True, "r is orthogonal to the Jacobian columns"), seen
-        upper, projected = _qr_reduce(j, [-value for value in residuals])
-        full_rank = all(
-            abs(upper[i][i]) > 10.0 * n * _EPS * columns[i] for i in range(n)
-        )
         while True:
             if trials >= max_iterations:
-                cosine = _largest_cosine(j, residuals, fnorm)
                 return finish(
                     False,
                     f"iteration limit reached after {trials} trial steps; the "
@@ -483,10 +485,9 @@ def _levenberg_marquardt(
                 ), seen
             first = trials == 0
             trials += 1
-            step, parameter = _trust_region_step(
+            step, parameter, pnorm, stretched = _trial_step(
                 upper, projected, diag, delta, parameter, full_rank
             )
-            pnorm = _scaled_norm(diag, step)
             if first:
                 delta = min(delta, pnorm)
             candidate = tuple(a + b for a, b in zip(x, step, strict=True))
@@ -502,7 +503,7 @@ def _levenberg_marquardt(
                 if _RADIUS_SLACK * candidate_norm < fnorm
                 else -1.0
             )
-            linear = _triangular_norm(upper, step) / fnorm
+            linear = stretched / fnorm
             damping = math.sqrt(parameter) * pnorm / fnorm
             predicted = linear * linear + 2.0 * damping * damping
             directional = -(linear * linear + damping * damping)
@@ -524,7 +525,7 @@ def _levenberg_marquardt(
             if accepted:
                 x, residuals, fnorm = candidate, candidate_residuals, candidate_norm
                 xnorm = _scaled_norm(diag, x)
-                j = jac(x)
+                j, system = jac(x), None
                 if fnorm == 0.0:
                     return finish(True, "residual is zero"), seen
             # A reduction that is small only because the radius cut a step the
@@ -554,7 +555,7 @@ def _scaled_norm(diag: Sequence[float], vector: Sequence[float]) -> float:
         [REF-MORE-1978]. No equation is evaluated.
 
     """
-    return math.hypot(*(d * v for d, v in zip(diag, vector, strict=True)))
+    return math.hypot(*map(mul, diag, vector))
 
 
 @_source("REF-MORE-1978", where=None, relation="background")
@@ -577,17 +578,44 @@ def _triangular_norm(
 
 
 @_source("REF-MORE-1978", where=None, relation="background")
-def _cosine(
-    column: Sequence[float], size: float, residuals: Vector, fnorm: float
-) -> float:
-    """Return ``|a' r| / (||a|| ||r||)``, also where the product leaves the range.
+def _column_norms(rows: Sequence[Sequence[float]]) -> list[float]:
+    """Return the norm of every column.
 
     References:
         [REF-MORE-1978]. No equation is evaluated.
 
     """
-    way = tuple(v / size for v in column)
-    return abs(dot(way, tuple(v / fnorm for v in residuals)))
+    return [math.hypot(*column) for column in zip(*rows, strict=True)]
+
+
+@_source("REF-MORE-1978", where=None, relation="background")
+def _finite_norms(rows: Sequence[Sequence[float]]) -> list[float]:
+    """Return the norm of every column, or nothing if one is too large for a step.
+
+    The reflections of :func:`_qr_reduce` form numbers of up to three times a norm.
+
+    References:
+        [REF-MORE-1978]. No equation is evaluated.
+
+    """
+    columns = _column_norms(rows)
+    return columns if all([size <= _LARGEST_NORM for size in columns]) else []
+
+
+@_source("REF-MORE-1978", where=None, relation="background")
+def _cosine(column: Sequence[float], size: float, direction: Vector) -> float:
+    """Return ``|a' r| / (||a|| ||r||)``, also where the product leaves the range.
+
+    Args:
+        column: The vector ``a``.
+        size: Its norm.
+        direction: ``r / ||r||``.
+
+    References:
+        [REF-MORE-1978]. No equation is evaluated.
+
+    """
+    return abs(dot(tuple([v / size for v in column]), direction))
 
 
 @_source("REF-MORE-1978", where=None, relation="background")
@@ -599,11 +627,11 @@ def _largest_cosine(j: Matrix, residuals: Vector, fnorm: float) -> float:
 
     """
     largest = 0.0
-    for i in range(len(j[0])):
-        column = tuple(row[i] for row in j)
+    direction = tuple([v / fnorm for v in residuals])
+    for column in zip(*j, strict=True):
         size = math.hypot(*column)
         if size > 0.0:
-            largest = max(largest, _cosine(column, size, residuals, fnorm))
+            largest = max(largest, _cosine(column, size, direction))
     return largest
 
 
@@ -618,20 +646,21 @@ def _worst_column(
 
     """
     best, index, ratio = -1.0, 0, 1.0
-    for i, scale in enumerate(diag):
-        column = tuple(row[i] for row in j)
+    direction = tuple([v / fnorm for v in residuals])
+    for i, (column, scale) in enumerate(zip(zip(*j, strict=True), diag, strict=True)):
         size = math.hypot(*column)
         if size > 0.0:
-            cosine = _cosine(column, size, residuals, fnorm)
+            cosine = _cosine(column, size, direction)
             if cosine > best:
                 best, index, ratio = cosine, i, size / max(scale, size)
     return index, ratio
 
 
+@_compiled("reduced_system")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 5.2", relation="background")
 def _qr_reduce(
     rows: Sequence[Sequence[float]], rhs: Sequence[float]
-) -> tuple[list[list[float]], list[float]]:
+) -> tuple[Matrix, Vector]:
     """Return ``R`` and the first ``n`` entries of ``Q' b`` for ``A = QR``.
 
     Householder reflections are applied to the columns of ``A`` and to ``b``
@@ -663,10 +692,67 @@ def _qr_reduce(
                 column[k:] = [
                     c - projection * v for c, v in zip(tail, vector, strict=True)
                 ]
-    upper = [[work[k][i] if k >= i else 0.0 for k in range(size)] for i in range(size)]
-    return upper, target[:size]
+    upper = tuple(
+        [
+            tuple([work[k][i] if k >= i else 0.0 for k in range(size)])
+            for i in range(size)
+        ]
+    )
+    return upper, tuple(target[:size])
 
 
+@_compiled("fit_system")
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 5.2", relation="background")
+@_source("REF-MORE-1978", where=None, relation="background")
+def _reduced_system(rows: Matrix, residuals: Vector, fnorm: float) -> _Reduced:
+    """Return what the steps of a fit need of a Jacobian and its residuals.
+
+    Args:
+        rows: The Jacobian ``J``.
+        residuals: The residuals ``r``.
+        fnorm: Their norm, or zero if no cosine is needed.
+
+    Returns:
+        The norms of the columns, the largest cosine between ``r`` and a column, the
+        triangle ``R`` of ``J = Q R``, the first entries of ``-Q' r``, and whether no
+        diagonal entry of ``R`` is as small as its rounding error. All are empty if a
+        column of ``J`` is not finite or too large, and ``R`` is not formed if ``r`` is
+        orthogonal to all columns.
+
+    References:
+        [REF-MORE-1978], [REF-GOLUB-VANLOAN-2013, Section 5.2]. No equation is
+        evaluated.
+
+    """
+    columns = _finite_norms(rows)
+    cosine = _largest_cosine(rows, residuals, fnorm) if columns and fnorm else 0.0
+    if not columns or (fnorm and cosine == 0.0):
+        return columns, cosine, (), (), False
+    upper, projected = _qr_reduce(rows, [-value for value in residuals])
+    level = 10.0 * len(columns) * _EPS
+    full_rank = all([abs(upper[i][i]) > level * size for i, size in enumerate(columns)])
+    return columns, cosine, upper, projected, full_rank
+
+
+@_compiled("extrapolated")
+@_equation("EQ-OPT-FD-001")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+def _extrapolated(rough: Matrix, better: Matrix) -> Matrix:
+    """Return ``(4 J(h/2) - J(h))/3``, without the error of the order ``h^2``.
+
+    References:
+        [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+    """
+    return tuple(
+        [
+            tuple([(4.0 * b - a) / 3.0 for a, b in zip(row, half, strict=True)])
+            for row, half in zip(rough, better, strict=True)
+        ]
+    )
+
+
+@_compiled("back_substitution")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.1", relation="background")
 def _back_substitute(
     upper: Sequence[Sequence[float]], rhs: Sequence[float]
@@ -793,9 +879,42 @@ def _trust_region_step(
     return step, parameter  # pragma: no cover - the loop returns on its last pass
 
 
+@_compiled("trial_step")
+@_source("REF-MORE-1978", where="Section 2, Algorithm (2.5)", relation="background")
+def _trial_step(
+    upper: Sequence[Sequence[float]],
+    projected: Sequence[float],
+    diag: Sequence[float],
+    delta: float,
+    parameter: float,
+    full_rank: bool,
+) -> tuple[list[float], float, float, float]:
+    """Return the step ``p`` for a radius with the numbers that judge it.
+
+    Args:
+        upper: Triangle ``R`` of the Jacobian.
+        projected: The first entries of ``-Q' r``.
+        diag: Diagonal of the scaling ``D``.
+        delta: Radius of the trust region.
+        parameter: Damping of the step before.
+        full_rank: Whether ``R`` can be inverted.
+
+    Returns:
+        The step, its damping, ``||D p||`` and ``||R p|| = ||J p||``.
+
+    References:
+        [REF-MORE-1978, Section 2, Algorithm (2.5)]. No equation is evaluated.
+
+    """
+    step, parameter = _trust_region_step(
+        upper, projected, diag, delta, parameter, full_rank
+    )
+    return step, parameter, _scaled_norm(diag, step), _triangular_norm(upper, step)
+
+
 @_source("REF-MORE-1978", where=None, relation="background")
 def _flat_parameter(
-    j: Matrix, diag: Sequence[float], x: Vector, residuals: Vector
+    columns: Sequence[float], diag: Sequence[float], x: Vector, residuals: Vector
 ) -> int | None:
     """Return the index of a parameter the residual has stopped seeing, if any.
 
@@ -813,8 +932,7 @@ def _flat_parameter(
 
     """
     level = _EPS * norm(residuals)
-    for i, scale in enumerate(diag):
-        column = math.hypot(*(row[i] for row in j))
+    for i, (column, scale) in enumerate(zip(columns, diag, strict=True)):
         if column <= _EPS * scale and column * abs(x[i]) <= level:
             return i
     return None

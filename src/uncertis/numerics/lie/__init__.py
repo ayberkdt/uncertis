@@ -32,56 +32,63 @@ References:
 
 """
 
-from uncertis.numerics.lie.algebra import LieAlgebra, generated_algebra
-from uncertis.numerics.lie.curves import (
-    CurvePoint,
-    GroupSpline,
-    HermiteSpline,
-    interpolate,
-    interpolating_spline,
-)
-from uncertis.numerics.lie.families import named_algebra
-from uncertis.numerics.lie.groups import (
-    SE2,
-    SE3,
-    SE23,
-    SO2,
-    SO3,
-    CutLocusError,
-    DirectProduct,
-    GroupElement,
-    LieGroup,
-    PlanarMotions,
-    Rotations,
-    SpatialMotions,
-    Translations,
-)
-from uncertis.numerics.lie.harmonic import (
-    RotationFunction,
-    representation_generators,
-    rotation_representation,
-)
-from uncertis.numerics.lie.means import GroupMean, intrinsic_mean, intrinsic_median
-from uncertis.numerics.lie.roots import (
-    Classification,
-    RootSystem,
-    cartan_subalgebra,
-    classify,
-    familiar_name,
-    root_system,
-)
-from uncertis.numerics.lie.series import (
-    LieSeries,
-    SeriesValue,
-    SplittingError,
-    baker_campbell_hausdorff,
-    bracket_bound,
-    group_law,
-    logarithm_of_product,
-    product_series,
-    splitting_error,
-    zassenhaus,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.lie.algebra import LieAlgebra, generated_algebra
+    from uncertis.numerics.lie.curves import (
+        CurvePoint,
+        GroupSpline,
+        HermiteSpline,
+        interpolate,
+        interpolating_spline,
+    )
+    from uncertis.numerics.lie.families import named_algebra
+    from uncertis.numerics.lie.groups import (
+        SE2,
+        SE3,
+        SE23,
+        SO2,
+        SO3,
+        CutLocusError,
+        DirectProduct,
+        GroupElement,
+        LieGroup,
+        PlanarMotions,
+        Rotations,
+        SpatialMotions,
+        Translations,
+    )
+    from uncertis.numerics.lie.harmonic import (
+        RotationFunction,
+        representation_generators,
+        rotation_representation,
+    )
+    from uncertis.numerics.lie.means import GroupMean, intrinsic_mean, intrinsic_median
+    from uncertis.numerics.lie.roots import (
+        Classification,
+        RootSystem,
+        cartan_subalgebra,
+        classify,
+        familiar_name,
+        root_system,
+    )
+    from uncertis.numerics.lie.series import (
+        LieSeries,
+        SeriesValue,
+        SplittingError,
+        baker_campbell_hausdorff,
+        bracket_bound,
+        group_law,
+        logarithm_of_product,
+        product_series,
+        splitting_error,
+        zassenhaus,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "SE2",

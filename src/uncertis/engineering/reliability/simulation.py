@@ -13,17 +13,24 @@ as opt-in methods.
 from __future__ import annotations
 
 import math
-import random
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
+from uncertis.engineering.reliability._levels import (
+    adaptive_level,
+    chain_lengths,
+    conditional_level,
+    hamiltonian_level,
+    metropolis_level,
+)
 from uncertis.engineering.reliability.adaptive import (
     NoFailureObservedWarning,
     cross_entropy_importance_sampling,
@@ -31,6 +38,7 @@ from uncertis.engineering.reliability.adaptive import (
 )
 from uncertis.engineering.reliability.model_based import (
     FORMResult,
+    LimitStateFunction,
     ModelLimitState,
     _require_limit_state,
     _VanishedGradientError,
@@ -38,7 +46,7 @@ from uncertis.engineering.reliability.model_based import (
     generalized_reliability_index,
     sorm,
 )
-from uncertis.numerics.linalg import Vector, as_vector, dot
+from uncertis.numerics.linalg import Vector, as_vector, dot, matvec
 from uncertis.stats.inference import ConfidenceInterval
 from uncertis.uq.monte_carlo import (
     MonteCarloEstimate,
@@ -193,7 +201,7 @@ def model_monte_carlo(
     stream = resolve_stream(seed)
     before = state.model.evaluations
     draws = state.model.inputs.sample(count, seed=stream.child("crude-mc"))
-    events = [state.physical(x) <= 0.0 for x in draws]
+    events = [value <= 0.0 for value in state.physical_many(draws)]
     failure = estimate_probability(events, confidence=confidence)
     return ModelMonteCarloResult(
         limit_state=state.label,
@@ -390,18 +398,14 @@ def design_point_importance_sampling(
     generator = stream.child("design-point-is").generator()
     half_norm = 0.5 * dot(shift, shift)
     before = state.model.evaluations
-    contributions: list[float] = []
-    weights: list[float] = []
-    failures = 0
-    for _ in range(count):
-        u = tuple(generator.gauss(0.0, 1.0) + c for c in shift)
-        weight = math.exp(half_norm - dot(u, shift))
-        weights.append(weight)
-        if state.standard(u) <= 0.0:
-            failures += 1
-            contributions.append(weight)
-        else:
-            contributions.append(0.0)
+    points = normal_rows(generator, count, len(shift), shift)
+    weights = [math.exp(half_norm - along) for along in matvec(points, shift)]
+    events = [value <= 0.0 for value in state.standard_many(points)]
+    failures = sum(events)
+    contributions = [
+        weight if failed else 0.0
+        for weight, failed in zip(weights, events, strict=True)
+    ]
     estimate = estimate_mean(contributions)
     if failures == 0:
         estimate = _no_failure_estimate(estimate)
@@ -562,439 +566,6 @@ def _level_cov(
         covariance = products / pairs - probability * probability
         gamma += 2.0 * (pairs / total) * covariance / variance
     return math.sqrt(base * max(0.0, 1.0 + gamma))
-
-
-class _LevelSample:
-    """States, chain lengths, and acceptance counts of one conditional level.
-
-    Args:
-        points: Chain states, chains stored contiguously, seeds first.
-        values: Limit-state values of ``points``.
-        lengths: Number of states of each chain in storage order.
-        accepted: Accepted candidate states.
-        proposed: Proposed candidate states.
-        scale: Kernel scale reported for the level (see
-            :class:`SubsetSimulationResult`).
-        carry: Adapted scale handed to the next level.
-
-    References:
-        [REF-AU-BECK-2001], [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015].
-        No equation is evaluated.
-
-    """
-
-    __slots__ = (
-        "accepted",
-        "carry",
-        "lengths",
-        "points",
-        "proposed",
-        "scale",
-        "values",
-    )
-
-    @_source("REF-AU-BECK-2001", where=None, relation="background")
-    def __init__(
-        self,
-        points: list[Vector],
-        values: list[float],
-        lengths: list[int],
-        accepted: int,
-        proposed: int,
-        scale: float,
-        carry: float,
-    ) -> None:
-        """Store the level sample.
-
-        References:
-            [REF-AU-BECK-2001]. No equation is evaluated.
-
-        """
-        self.points = points
-        self.values = values
-        self.lengths = lengths
-        self.accepted = accepted
-        self.proposed = proposed
-        self.scale = scale
-        self.carry = carry
-
-
-@_equation("EQ-REL-SUBSET-002")
-@_source("REF-AU-BECK-2001", where=None, relation="background")
-def _modified_metropolis_chain(
-    evaluate: Callable[[Vector], float],
-    generator: random.Random,
-    start: Vector,
-    start_value: float,
-    threshold: float,
-    length: int,
-    spread: float,
-    points: list[Vector],
-    values: list[float],
-) -> int:
-    """Append one component-wise modified Metropolis chain and count acceptances.
-
-    The seed is stored as the first state. Each of the ``length - 1`` steps
-    proposes ``xi_k = u_k + s z_k`` per coordinate, keeps it with probability
-    ``min(1, phi(xi_k)/phi(u_k))``, and evaluates the limit state only when at
-    least one coordinate moved; the candidate replaces the state when
-    ``G(xi) <= b``. The random draws are consumed in the same order as the
-    original inline kernel, so seeded results are unchanged.
-
-    References:
-        [EQ-REL-SUBSET-002], [REF-AU-BECK-2001].
-
-    """
-    gauss = generator.gauss
-    uniform = generator.random
-    exp = math.exp
-    add_point = points.append
-    add_value = values.append
-    current, current_value = start, start_value
-    add_point(current)
-    add_value(current_value)
-    accepted = 0
-    for _ in range(length - 1):
-        candidate = []
-        for coordinate in current:
-            trial = coordinate + spread * gauss(0.0, 1.0)
-            ratio = exp(0.5 * (coordinate * coordinate - trial * trial))
-            candidate.append(trial if uniform() < ratio else coordinate)
-        proposal = tuple(candidate)
-        if proposal != current:
-            proposal_value = evaluate(proposal)
-            if proposal_value <= threshold:
-                current, current_value = proposal, proposal_value
-                accepted += 1
-        add_point(current)
-        add_value(current_value)
-    return accepted
-
-
-@_equation("EQ-REL-HMCSS-001")
-@_equation("EQ-REL-SUBSET-004")
-@_source(
-    "REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015", where=None, relation="background"
-)
-@_source("REF-WANG-BROCCARDO-SONG-2019", where=None, relation="background")
-def _conditional_chain(
-    evaluate: Callable[[Vector], float],
-    generator: random.Random,
-    start: Vector,
-    start_value: float,
-    threshold: float,
-    length: int,
-    correlations: Sequence[float],
-    spreads: Sequence[float],
-    points: list[Vector],
-    values: list[float],
-) -> int:
-    """Append one conditional-sampling chain and count acceptances.
-
-    Each step proposes ``v_i = rho_i u_i + sigma_i z_i`` with
-    ``rho_i^2 + sigma_i^2 = 1``, which leaves the standard normal law
-    invariant, and accepts ``v`` exactly when ``G(v) <= b``. With
-    ``rho_i = cos t`` and ``sigma_i = sin t`` this is the exact Hamiltonian
-    flow ``u(t) = p sin t + u_0 cos t`` with rejection outside ``F_j``.
-
-    References:
-        [EQ-REL-SUBSET-004], [EQ-REL-HMCSS-001],
-        [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015],
-        [REF-WANG-BROCCARDO-SONG-2019].
-
-    """
-    gauss = generator.gauss
-    add_point = points.append
-    add_value = values.append
-    current, current_value = start, start_value
-    add_point(current)
-    add_value(current_value)
-    accepted = 0
-    for _ in range(length - 1):
-        proposal = tuple(
-            rho * coordinate + sigma * gauss(0.0, 1.0)
-            for coordinate, rho, sigma in zip(
-                current, correlations, spreads, strict=True
-            )
-        )
-        proposal_value = evaluate(proposal)
-        if proposal_value <= threshold:
-            current, current_value = proposal, proposal_value
-            accepted += 1
-        add_point(current)
-        add_value(current_value)
-    return accepted
-
-
-@_source(
-    "REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015", where=None, relation="background"
-)
-def _chain_lengths(total: int, chains: int) -> list[int]:
-    """Return ``floor(N/N_s)`` states per chain with the remainder on the first chains.
-
-    References:
-        [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015]. No equation is evaluated.
-
-    """
-    base, remainder = divmod(total, chains)
-    return [base + 1 if chain < remainder else base for chain in range(chains)]
-
-
-@_equation("EQ-REL-SUBSET-005")
-@_source(
-    "REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015", where=None, relation="background"
-)
-def _seed_spreads(seeds: Sequence[tuple[Vector, float]], dimension: int) -> list[float]:
-    """Return the per-coordinate sample standard deviation of the seeds.
-
-    Coordinates with fewer than two seeds or zero spread fall back to ``1``.
-
-    References:
-        [EQ-REL-SUBSET-005], [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015].
-
-    """
-    count = len(seeds)
-    if count < 2:
-        return [1.0] * dimension
-    spreads: list[float] = []
-    for index in range(dimension):
-        column = [point[index] for point, _ in seeds]
-        mean = math.fsum(column) / count
-        variance = math.fsum((item - mean) ** 2 for item in column) / (count - 1)
-        spreads.append(math.sqrt(variance) if variance > 0.0 else 1.0)
-    return spreads
-
-
-@_equation("EQ-REL-SUBSET-002")
-@_source("REF-AU-BECK-2001", where=None, relation="background")
-def _mma_level(
-    evaluate: Callable[[Vector], float],
-    generator: random.Random,
-    seeds: Sequence[tuple[Vector, float]],
-    threshold: float,
-    chain_length: int,
-    spread: float,
-) -> _LevelSample:
-    """Populate a level with component-wise modified Metropolis chains.
-
-    Chains start from the seeds in ascending order of ``G``.
-
-    References:
-        [EQ-REL-SUBSET-002], [REF-AU-BECK-2001].
-
-    """
-    points: list[Vector] = []
-    values: list[float] = []
-    accepted = 0
-    for start, start_value in seeds:
-        accepted += _modified_metropolis_chain(
-            evaluate,
-            generator,
-            start,
-            start_value,
-            threshold,
-            chain_length,
-            spread,
-            points,
-            values,
-        )
-    proposed = len(seeds) * (chain_length - 1)
-    lengths = [chain_length] * len(seeds)
-    return _LevelSample(points, values, lengths, accepted, proposed, spread, spread)
-
-
-@_equation("EQ-REL-SUBSET-004")
-@_source(
-    "REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015", where=None, relation="background"
-)
-def _cs_level(
-    evaluate: Callable[[Vector], float],
-    generator: random.Random,
-    seeds: Sequence[tuple[Vector, float]],
-    threshold: float,
-    lengths: list[int],
-    correlation: float,
-) -> _LevelSample:
-    """Populate a level with fixed-correlation conditional-sampling chains.
-
-    References:
-        [EQ-REL-SUBSET-004], [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015].
-
-    """
-    dimension = len(seeds[0][0])
-    correlations = [correlation] * dimension
-    spreads = [math.sqrt(1.0 - correlation * correlation)] * dimension
-    points: list[Vector] = []
-    values: list[float] = []
-    accepted = 0
-    for (start, start_value), length in zip(seeds, lengths, strict=True):
-        accepted += _conditional_chain(
-            evaluate,
-            generator,
-            start,
-            start_value,
-            threshold,
-            length,
-            correlations,
-            spreads,
-            points,
-            values,
-        )
-    proposed = sum(lengths) - len(lengths)
-    return _LevelSample(
-        points, values, list(lengths), accepted, proposed, correlation, correlation
-    )
-
-
-@_equation("EQ-REL-SUBSET-004")
-@_equation("EQ-REL-SUBSET-005")
-@_source(
-    "REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015", where=None, relation="background"
-)
-def _acs_level(
-    evaluate: Callable[[Vector], float],
-    generator: random.Random,
-    seeds: list[tuple[Vector, float]],
-    threshold: float,
-    lengths: list[int],
-    scale: float,
-    reference: str,
-    adaptation_chains: int,
-    target: float,
-) -> _LevelSample:
-    """Populate a level with adaptive conditional-sampling chains.
-
-    The seeds are randomly permuted. With ``sigma_0`` equal to one or to the
-    seed standard deviations, each chain uses ``sigma_i = min(lambda
-    sigma_0i, 1)`` and ``rho_i = sqrt(1 - sigma_i^2)``. After every
-    ``N_a`` chains the mean acceptance ``a_hat`` (each chain's rate capped at
-    one) updates ``ln lambda <- ln lambda + (a_hat - a*)/sqrt(i + 1)``,
-    ``i = 0, 1, ...`` counting the updates of the level.
-
-    References:
-        [EQ-REL-SUBSET-004], [EQ-REL-SUBSET-005],
-        [REF-PAPAIOANNOU-BETZ-ZWIRGLMAIER-STRAUB-2015].
-
-    """
-    generator.shuffle(seeds)
-    dimension = len(seeds[0][0])
-    base = (
-        _seed_spreads(seeds, dimension) if reference == "seeds" else [1.0] * dimension
-    )
-
-    def kernel(factor: float) -> tuple[list[float], list[float]]:
-        """Return the correlations and spreads for one scaling factor.
-
-        References:
-            [EQ-REL-SUBSET-005]. No further equation is evaluated.
-
-        """
-        spreads = [min(factor * item, 1.0) for item in base]
-        return [math.sqrt(1.0 - item * item) for item in spreads], spreads
-
-    correlations, spreads = kernel(scale)
-    points: list[Vector] = []
-    values: list[float] = []
-    accepted = 0
-    window: list[float] = []
-    updates = 0
-    for chain, ((start, start_value), length) in enumerate(
-        zip(seeds, lengths, strict=True)
-    ):
-        gained = _conditional_chain(
-            evaluate,
-            generator,
-            start,
-            start_value,
-            threshold,
-            length,
-            correlations,
-            spreads,
-            points,
-            values,
-        )
-        accepted += gained
-        window.append(min(1.0, gained / (length - 1)))
-        if (chain + 1) % adaptation_chains == 0:
-            rate = math.fsum(window) / len(window)
-            window.clear()
-            scale = math.exp(math.log(scale) + (rate - target) / math.sqrt(updates + 1))
-            updates += 1
-            correlations, spreads = kernel(scale)
-    proposed = sum(lengths) - len(lengths)
-    return _LevelSample(points, values, list(lengths), accepted, proposed, scale, scale)
-
-
-@_equation("EQ-REL-HMCSS-001")
-@_equation("EQ-REL-HMCSS-002")
-@_source(
-    "REF-WANG-BROCCARDO-SONG-2019",
-    where="arXiv:1706.01435, Section 4.3.1, Algorithm 2",
-    review="locator_checked",
-    relation="background",
-    note="Locator read in the archived arXiv copy.",
-)
-def _hmc_level(
-    evaluate: Callable[[Vector], float],
-    generator: random.Random,
-    seeds: list[tuple[Vector, float]],
-    threshold: float,
-    lengths: list[int],
-    trajectory_time: float,
-    adaptation_chains: int,
-) -> _LevelSample:
-    """Populate a level with rejection-sampling Hamiltonian Monte Carlo chains.
-
-    The seeds are randomly permuted. Each step draws a fresh momentum
-    ``p ~ N(0, I)``, follows the exact flow ``u(t_f) = p sin t_f +
-    u_0 cos t_f`` of the Gaussian Hamiltonian, and accepts the end point
-    exactly when ``G <= b``. After every ``N_a`` chains, a mean acceptance
-    ``a < 0.3`` sets ``t_f <- arcsin(sin t_f exp((a - 0.3)/2))`` and
-    ``a > 0.5`` sets ``t_f <- arcsin(min(1, sin t_f exp((a - 0.5)/2)))``.
-
-    References:
-        [EQ-REL-HMCSS-001], [EQ-REL-HMCSS-002],
-        [REF-WANG-BROCCARDO-SONG-2019, arXiv:1706.01435, Section 4.3.1, Algorithm 2].
-
-    """
-    generator.shuffle(seeds)
-    dimension = len(seeds[0][0])
-    time = trajectory_time
-    correlations = [math.cos(time)] * dimension
-    spreads = [math.sin(time)] * dimension
-    points: list[Vector] = []
-    values: list[float] = []
-    accepted = 0
-    window: list[float] = []
-    for chain, ((start, start_value), length) in enumerate(
-        zip(seeds, lengths, strict=True)
-    ):
-        gained = _conditional_chain(
-            evaluate,
-            generator,
-            start,
-            start_value,
-            threshold,
-            length,
-            correlations,
-            spreads,
-            points,
-            values,
-        )
-        accepted += gained
-        window.append(gained / (length - 1))
-        if (chain + 1) % adaptation_chains == 0:
-            rate = math.fsum(window) / len(window)
-            window.clear()
-            if rate < 0.3 or rate > 0.5:
-                anchor = 0.3 if rate < 0.3 else 0.5
-                time = math.asin(
-                    min(1.0, math.sin(time) * math.exp((rate - anchor) / 2.0))
-                )
-                correlations = [math.cos(time)] * dimension
-                spreads = [math.sin(time)] * dimension
-    proposed = sum(lengths) - len(lengths)
-    return _LevelSample(points, values, list(lengths), accepted, proposed, time, time)
 
 
 @_source(
@@ -1190,15 +761,14 @@ def subset_simulation(
     lengths = (
         [chain_length] * seeds_count
         if sampler == "mma"
-        else _chain_lengths(total, seeds_count)
+        else chain_lengths(total, seeds_count)
     )
     generator = resolve_stream(seed).child("subset-simulation").generator()
     dimension = state.dimension
     before = state.model.evaluations
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(dimension)) for _ in range(total)
-    ]
-    values = [state.standard(u) for u in points]
+    points: list[Vector] = list(normal_rows(generator, total, dimension))
+    evaluate = LimitStateFunction(state)
+    values = list(evaluate.many(points))
     thresholds: list[float] = []
     conditionals: list[float] = []
     level_covs: list[float] = []
@@ -1254,16 +824,16 @@ def subset_simulation(
         product *= p0
         seeds = [(points[index], values[index]) for index in order[:seeds_count]]
         if sampler == "mma":
-            sample = _mma_level(
-                state.standard, generator, seeds, threshold, chain_length, spread
+            sample = metropolis_level(
+                evaluate, generator, seeds, threshold, chain_length, spread
             )
         elif sampler == "cs":
-            sample = _cs_level(
-                state.standard, generator, seeds, threshold, lengths, rho
+            sample = conditional_level(
+                evaluate, generator, seeds, threshold, lengths, rho
             )
         elif sampler == "acs":
-            sample = _acs_level(
-                state.standard,
+            sample = adaptive_level(
+                evaluate,
                 generator,
                 seeds,
                 threshold,
@@ -1274,8 +844,8 @@ def subset_simulation(
                 target,
             )
         else:
-            sample = _hmc_level(
-                state.standard, generator, seeds, threshold, lengths, carry, window
+            sample = hamiltonian_level(
+                evaluate, generator, seeds, threshold, lengths, carry, window
             )
         acceptance.append(sample.accepted / sample.proposed if sample.proposed else 0.0)
         scales.append(sample.scale)

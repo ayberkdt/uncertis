@@ -14,6 +14,7 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
@@ -24,6 +25,7 @@ from uncertis.stats.distributions.constraints import POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.EXPONENTIAL, "rate")
 @dataclass(frozen=True, slots=True)
 class Exponential(ContinuousDistribution):
     """An exponential waiting-time law with positive rate ``rate``.
@@ -376,6 +378,52 @@ class Exponential(ContinuousDistribution):
         """
         return finite_or_overflow(1.0 / self.rate, "Exponential", "standard deviation")
 
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 19", relation="background")
+    def skewness(self) -> float:
+        """Return ``2``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 19].
+
+        """
+        return 2.0
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 19", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``6``.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 19].
+
+        """
+        return 6.0
+
+    @property
+    @_equation("EQ-INFO-DH-002")
+    @_source("REF-COVER-THOMAS-2006", where="Section 8.1", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy ``1 - log(rate)``.
+
+        Equation:
+            [EQ-INFO-DH-002].
+
+        References:
+            [REF-COVER-THOMAS-2006, Section 8.1].
+
+        """
+        return 1.0 - math.log(self.rate)
+
+    @_families.drawn
     @_equation("EQ-DIST-EXP-005")
     @_source("REF-DEVROYE-1986", where="Chapter II", relation="background")
     def sample(

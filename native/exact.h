@@ -28,9 +28,9 @@
  *
  * Assumptions: IEEE binary64, rounding to nearest, no contraction of a * b + c into one
  * operation, no excess precision. The build refuses the last one, the module tests the
- * others when it is loaded. All |x|, |y| are below 2^500 and there are fewer than 2^20
- * terms, so nothing overflows; products that underflow round as they do in Python, and
- * additions are exact there.
+ * others when it is loaded. All products are below 2^1000 and there are at most 2^20 terms,
+ * or all are below 2^900 and there are at most 2^40, so nothing overflows; products that
+ * underflow round as they do in Python, and additions are exact there.
  */
 #ifndef UNCERTIS_EXACT_H
 #define UNCERTIS_EXACT_H
@@ -41,7 +41,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if !defined(FLT_EVAL_METHOD) || FLT_EVAL_METHOD != 0
+/* 16: numbers of half precision are evaluated as such, and all others in their own type. GCC
+ * says so for processors that can calculate with half precision. */
+#if !defined(FLT_EVAL_METHOD) || (FLT_EVAL_METHOD != 0 && FLT_EVAL_METHOD != 16)
 #error "the kernels need expressions of doubles to be evaluated as doubles"
 #endif
 #if DBL_MANT_DIG != 53 || DBL_MAX_EXP != 1024
@@ -49,11 +51,18 @@
 #endif
 #if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__) ||                           \
     defined(__NO_SIGNED_ZEROS__) ||                                                      \
-    (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0)
+    (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__ > 0) || defined(_M_FP_FAST)
 #error "the kernels need the rules of IEEE 754; build them without -ffast-math and the like"
+#endif
+/* No fused operations; for the other compilers the option is in setup.py. */
+#if defined(_MSC_VER) && defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#elif defined(_MSC_VER)
+#pragma fp_contract(off)
 #endif
 
 #define MOST_TERMS ((ptrdiff_t)1 << 20)
+#define MOST_SMALL_TERMS ((long long)1 << 40)
 
 /* s, e = the rounded sum of s and p, and its error */
 #define TWO_SUM(s, p, e)                                                         \

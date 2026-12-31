@@ -5,10 +5,12 @@ from __future__ import annotations
 import math
 import random
 from dataclasses import dataclass
+from functools import partial
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -21,13 +23,17 @@ from uncertis.stats.distributions._autodiff import (
     primal,
     transfer_derivatives,
 )
-from uncertis.stats.distributions._base import DiscreteDistribution
+from uncertis.stats.distributions._base import (
+    DiscreteDistribution,
+    finite_or_overflow,
+)
 from uncertis.stats.distributions._continuous import safe_log
 from uncertis.stats.distributions._log_tails import (
     guarded_log_tail,
     log_gamma_lower_tail,
     log_gamma_upper_tail,
 )
+from uncertis.stats.distributions._moments import indicator_counts
 from uncertis.stats.distributions._saddle import poisson_log_mass
 from uncertis.stats.distributions._special import (
     regularized_gamma_p,
@@ -116,7 +122,7 @@ class Poisson(DiscreteDistribution):
             return -math.inf
         if self.lam == 0.0:
             return 0.0 if k == 0 else -math.inf
-        accurate = poisson_log_mass(k, primal(self.lam))
+        accurate = on_floats(partial(poisson_log_mass, k), primal(self.lam))
         if not is_variable(self.lam):
             return accurate
         return transfer_derivatives(
@@ -345,6 +351,53 @@ class Poisson(DiscreteDistribution):
 
         """
         return self.lam
+
+    @_equation("EQ-DIST-BASE-009")
+    def _entropy_counts(self) -> range:
+        """Return the counts whose masses the entropy adds.
+
+        The law is a limit of sums of independent indicators.
+
+        References:
+            [EQ-DIST-BASE-009]. No outside source is needed.
+
+        """
+        return indicator_counts(self.mean, self.std, 0, None)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 4", relation="background")
+    def skewness(self) -> float:
+        """Return ``1/sqrt(lam)``, ``nan`` for a zero rate.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 4].
+
+        """
+        return 1.0 / math.sqrt(self.lam) if self.lam > 0.0 else math.nan
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 4", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``1/lam``, ``nan`` for a zero rate.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 4].
+
+        """
+        if self.lam == 0.0:
+            return math.nan
+        return finite_or_overflow(1.0 / self.lam, "Poisson", "excess kurtosis")
 
     @_source("REF-DEVROYE-1986", where="Chapter X", relation="background")
     @_source("REF-HORMANN-1993", where=None, relation="background")

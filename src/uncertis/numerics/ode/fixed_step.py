@@ -59,12 +59,19 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import cast
+from functools import partial
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._elementwise import Elementwise
+from uncertis.numerics.ode._compiled_steps import (
+    quickest,
+    recorded_with,
+    run_steps,
+    run_steps_to_event,
+)
 from uncertis.numerics.ode._event_loop import written_loop
 from uncertis.numerics.ode._shared import is_real as _is_real
 
@@ -615,6 +622,10 @@ def integrate_to_event(
     with half the step. The time of step ``n`` is ``start + n h`` computed in
     floating point and must exceed the time of step ``n - 1``.
 
+    If both functions are recorded with the shape ``(None, d)`` for ``d`` states
+    (:func:`~uncertis.numerics.recorded`), the compiled kernels take the steps without
+    Python, with the same bits.
+
     Args:
         rhs: Right-hand side ``f(t, y)`` returning a vector of the length of
             the state.
@@ -677,6 +688,7 @@ def integrate_to_event(
     size = len(y)
     if size == 0:
         raise ValueError("initial_state must not be empty")
+    rhs, event = quickest(rhs), quickest(event)
     g = float(event(t, y))
     if not (math.isfinite(g) and g > 0.0):
         raise ValueError(f"event function must be positive at the start, got {g!r}")
@@ -687,11 +699,36 @@ def integrate_to_event(
     run = written_loop(
         method, size, event_samples, _FAR_FROM_ZERO, _check_advance, _judge_samples
     )
-    kept = path if record else None
-    found = run(rhs, event, start, t, h, max_steps, y, slope, g, places, kept)
-    if found is None:
+    walk = partial(_walk, run, (rhs, event), (start, h), places, record)
+    recorded = recorded_with(rhs, size), recorded_with(event, size)
+    before: Any = t, y, slope, g
+    steps, after = 0, None
+    while after is None and steps < max_steps:
+        last = max_steps
+        if recorded[0] is not None and recorded[1] is not None:
+            quick = run_steps_to_event(
+                (recorded[0], recorded[1]),
+                method,
+                (steps, max_steps),
+                (start, h),
+                before,
+                places,
+                _FAR_FROM_ZERO,
+                record,
+                partial(walk, steps, before),
+            )
+            if quick is None:
+                recorded = None, None
+            else:
+                steps, before, after, points = quick
+                path += points or ()
+                last = steps + 1
+        if after is None and steps < max_steps:
+            steps, before, after, points = walk(steps, before, last)
+            path += points or ()
+    if after is None:
         raise RuntimeError(f"no event within {max_steps} steps of size {h!r}")
-    steps, (t, y, slope, g), (t_new, new, g_new) = found
+    (t, y, slope, g), (t_new, new, g_new) = before, after
     evaluations = steps * _SLOPES[method]
     if location == "step":
         time, state = t_new, new
@@ -703,9 +740,7 @@ def integrate_to_event(
         new_slope = _slope(rhs, t_new, new, size)
         evaluations += 1
         if places:
-            _screen_step(
-                event, t, h, (y, slope), (new, new_slope), (g, g_new), places
-            )
+            _screen_step(event, t, h, (y, slope), (new, new_slope), (g, g_new), places)
         time, state = _locate_on_cubic(
             event, t, h, (y, slope), (new, new_slope), (g, g_new)
         )
@@ -714,6 +749,44 @@ def integrate_to_event(
     return EventSolution(
         time, tuple(state), steps, evaluations, method, location, h, tuple(path)
     )
+
+
+@_equation("EQ-NUM-ODE-001")
+@_equation("EQ-NUM-ODE-002")
+@_source("REF-HAIRER-NORSETT-WANNER-1993", where="Section II.1", relation="background")
+def _walk(
+    run: Callable[..., tuple[Any, ...]],
+    functions: tuple[Rhs, Event],
+    grid: tuple[float, float],
+    places: Sequence[Weights],
+    with_path: bool,
+    done: int,
+    before: tuple[Any, ...],
+    last: int,
+) -> tuple[Any, ...]:
+    """Run the written-out loop from one step to another.
+
+    Args:
+        run: The loop of :func:`~uncertis.numerics.ode._event_loop.written_loop`.
+        functions: The right-hand side and the event function.
+        grid: Start and length of a step.
+        places: Weights of the samples of the event function.
+        with_path: Whether the points of the path are needed.
+        done: Number of steps that are done.
+        before: Time, state, slope and value of the event function after them.
+        last: Number of the last step.
+
+    Returns:
+        The result of the loop, and the points of the path or ``None``.
+
+    References:
+        [EQ-NUM-ODE-001], [EQ-NUM-ODE-002], [REF-HAIRER-NORSETT-WANNER-1993,
+        Section II.1].
+
+    """
+    points: list[Any] | None = [] if with_path else None
+    start, h = grid
+    return *run(*functions, start, done, *before, h, last, places, points), points
 
 
 @dataclass(frozen=True, slots=True)
@@ -795,6 +868,10 @@ def integrate_fixed_step(
     ``h = 0.01`` returns about ``1e95``), so a result should be confirmed by
     repeating the run with half the step.
 
+    If ``rhs`` is recorded with the shape ``(None, d)`` for ``d`` states
+    (:func:`~uncertis.numerics.recorded`), the compiled kernels take the steps without
+    Python, with the same bits.
+
     Args:
         rhs: Right-hand side ``f(t, y)`` returning a vector of the length of
             the state.
@@ -839,20 +916,81 @@ def integrate_fixed_step(
         raise ValueError("y0 must not be empty")
     if not _is_finite(y):
         raise ValueError(f"y0 is not finite: {y}")
-    times = [start]
-    states = [tuple(y)]
-    evaluations = 0
-    t = start
-    for index in range(1, steps + 1):
+    times, states = [start], [tuple(y)]
+    rhs = quickest(rhs)
+    recorded = recorded_with(rhs, size)
+    while len(times) <= steps:
+        done, last = len(times) - 1, steps
+        point = times[-1], states[-1]
+        if recorded is not None:
+            quick = run_steps(
+                recorded,
+                method,
+                (done, steps),
+                (start, h),
+                point,
+                partial(_steps, rhs, method, (start, h), done, point),
+            )
+            if quick is None:
+                recorded = None
+            else:
+                times += quick[0]
+                states += quick[1]
+                done, last = len(times) - 1, len(times)
+                point = times[-1], states[-1]
+        if done < steps:
+            more = _steps(rhs, method, (start, h), done, point, last)
+            times += more[0]
+            states += more[1]
+    return FixedStepTrajectory(
+        tuple(times), tuple(states), method, h, steps * _SLOPES[method]
+    )
+
+
+@_equation("EQ-NUM-ODE-001")
+@_source("REF-HAIRER-NORSETT-WANNER-1993", where="Section II.1", relation="background")
+def _steps(
+    rhs: Rhs,
+    method: str,
+    grid: tuple[float, float],
+    done: int,
+    point: tuple[float, tuple[float, ...]],
+    last: int,
+) -> tuple[list[float], list[tuple[float, ...]]]:
+    """Take the steps after ``done`` up to a last one.
+
+    Args:
+        rhs: Right-hand side.
+        method: One of :data:`ODE_METHODS`.
+        grid: Start and length of a step.
+        done: Number of steps that are done.
+        point: Time and state after them.
+        last: Number of the last step.
+
+    Returns:
+        The times and the states after the steps.
+
+    Raises:
+        ValueError: If a state is not finite or a step does not advance the time.
+
+    References:
+        [EQ-NUM-ODE-001], [REF-HAIRER-NORSETT-WANNER-1993, Section II.1].
+
+    """
+    start, h = grid
+    t, y = point[0], list(point[1])
+    size = len(y)
+    times: list[float] = []
+    states: list[tuple[float, ...]] = []
+    for index in range(done + 1, last + 1):
         t_new = start + index * h
         if t_new == t:
             _check_advance(t, t_new, h, index)
         slope = _slope(rhs, t, y, size)
-        y, extra = _advance(rhs, method, t, y, slope, h)
-        evaluations += 1 + extra
+        y, _ = _advance(rhs, method, t, y, slope, h)
         if not _is_finite(y):
             raise ValueError(f"state is not finite after step {index}: {y}")
         t = t_new
         times.append(t)
         states.append(tuple(y))
-    return FixedStepTrajectory(tuple(times), tuple(states), method, h, evaluations)
+    return times, states

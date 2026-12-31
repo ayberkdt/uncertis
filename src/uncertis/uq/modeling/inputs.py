@@ -47,6 +47,8 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core.kernels import compiled as _compiled
+from uncertis.core.kernels import kernel_answers
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
@@ -65,6 +67,7 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize import brent_root
 from uncertis.stats.distributions import Categorical
+from uncertis.stats.distributions._families import Known, known_law
 from uncertis.uq.modeling.copulas import (
     Copula,
     GaussianCopula,
@@ -818,6 +821,93 @@ def _latent_value(law: Marginal, discrete: bool, z: float) -> float:
     return float(law.quantile(probability))
 
 
+#: The methods ``quantile`` and ``isf`` of a law; the second one is ``None`` for laws of
+#: counts and for laws that do not have it.
+Inverses = tuple[Callable[[float], float], Callable[[float], float] | None]
+
+
+@_compiled("physical_points")
+@_equation("EQ-DIST-ISF-001")
+@_equation("EQ-MOD-NATAF-001")
+@_equation("EQ-SAMP-INV-001")
+@_source("REF-DEVROYE-1986", where="Section II.2", relation="background")
+@_source(
+    "REF-LIU-DERKIUREGHIAN-1986",
+    where='Section "THE NATAF MODEL", Eq. (10)',
+    review="equation_read",
+    relation="background",
+    note="Locator read in the archived copy saved by hand.",
+)
+def _physical_points(
+    points: Sequence[Sequence[float]],
+    unit: bool,
+    lower: Matrix | None,
+    laws: tuple[Known | None, ...],
+    inverses: tuple[Inverses, ...],
+) -> tuple[Vector, ...]:
+    """Return the inputs that belong to points of the unit cube or to normal variables.
+
+    Args:
+        points: The points.
+        unit: Whether they lie in the unit cube. Otherwise their coordinates are
+            values of independent standard normal variables.
+        lower: Factor of the correlation matrix of a Gaussian copula, or ``None`` for
+            independent inputs.
+        laws: What the kernel has to know about the laws. The function does not use it.
+        inverses: Inverse functions of the laws.
+
+    Returns:
+        One vector for each point.
+
+    Raises:
+        TypeError: If a coordinate is not a real number.
+        ValueError: If a point has the wrong length or lies outside of the cube.
+
+    Equation:
+        [EQ-SAMP-INV-001], [EQ-MOD-NATAF-001], [EQ-DIST-ISF-001].
+
+    References:
+        [REF-DEVROYE-1986, Section II.2],
+        [REF-LIU-DERKIUREGHIAN-1986, Section "THE NATAF MODEL", Eq. (10)].
+
+    """
+    found: list[Vector] = []
+    for point in points:
+        values = _checked_vector(point, "point" if unit else "u")
+        if len(values) != len(inverses):
+            what = "design point" if unit else "u"
+            raise ValueError(f"{what} length must equal the dimension")
+        if unit:
+            # Every entry is finite, so "not 0 < v < 1" is "v <= 0 or v >= 1".
+            if values and (min(values) <= 0.0 or max(values) >= 1.0):
+                raise ValueError("design coordinates must lie strictly inside (0, 1)")
+            if lower is None:
+                pairs = zip(inverses, values, strict=True)
+                found.append(tuple([float(own[0](v)) for own, v in pairs]))
+                continue
+            values = tuple([standard_normal_quantile(v) for v in values])
+        latent = values if lower is None else matvec(lower, values)
+        pairs = zip(inverses, latent, strict=True)
+        found.append(tuple([_from_latent(own, z) for own, z in pairs]))
+    return tuple(found)
+
+
+@_equation("EQ-DIST-ISF-001")
+@_equation("EQ-MOD-NATAF-001")
+@_source("REF-LIU-DERKIUREGHIAN-1986", where="Eq. (10)", relation="background")
+def _from_latent(inverses: Inverses, z: float) -> float:
+    """Return ``F^-1(Phi(z))``; see :func:`_marginal_from_latent`.
+
+    References:
+        [EQ-MOD-NATAF-001], [EQ-DIST-ISF-001], [REF-LIU-DERKIUREGHIAN-1986, Eq. (10)].
+
+    """
+    quantile, inverse_survival = inverses
+    if z > 0.0 and inverse_survival is not None:
+        return float(inverse_survival(max(0.5 * math.erfc(z / _SQRT2), 1e-300)))
+    return float(quantile(min(max(0.5 * math.erfc(-z / _SQRT2), 1e-300), _UPPER_CLAMP)))
+
+
 @dataclass(frozen=True, slots=True)
 class RandomInput:
     """One named uncertain model input.
@@ -1288,6 +1378,37 @@ def _latent_matrix_or_repair(latent: Matrix, *, repair: bool, source: str) -> Ma
     return result.matrix
 
 
+class _LawsForPoints:
+    """What the kernel for many points gets of all laws, once it was put together.
+
+    References:
+        [REF-PYTHON-DATAMODEL].
+
+    """
+
+    __slots__ = ("found",)
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __init__(self) -> None:
+        """Start without laws.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        self.found: tuple[tuple[Known | None, ...], tuple[Inverses, ...]] | None = None
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __reduce__(self) -> tuple[Any, tuple[()]]:
+        """Pickle without the laws; they are put together again.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        return (_LawsForPoints, ())
+
+
 @dataclass(frozen=True)
 class JointInput:
     """Joint law of named inputs: marginals plus a copula.
@@ -1330,6 +1451,7 @@ class JointInput:
     _discrete: tuple[bool, ...] = field(init=False, repr=False, compare=False)
     _copula: Copula = field(init=False, repr=False, compare=False)
     _names: tuple[str, ...] = field(init=False, repr=False, compare=False)
+    _laws: _LawsForPoints = field(init=False, repr=False, compare=False)
 
     @_equation("EQ-LINALG-001")
     @_equation("EQ-MOD-COPULA-001")
@@ -1354,6 +1476,7 @@ class JointInput:
         _validated_names(inputs)
         object.__setattr__(self, "inputs", inputs)
         object.__setattr__(self, "_names", tuple(item.name for item in inputs))
+        object.__setattr__(self, "_laws", _LawsForPoints())
         discrete = tuple(item.is_discrete for item in inputs)
         object.__setattr__(self, "_discrete", discrete)
         object.__setattr__(self, "_rosenblatt", False)
@@ -2125,6 +2248,8 @@ class JointInput:
                     )
                 )
             )
+        if kernel_answers("physical_points"):
+            return self._map_points((vector,), unit=False)[0]
         latent = vector if self.is_independent else matvec(self._lower, vector)
         return tuple(
             [
@@ -2181,6 +2306,8 @@ class JointInput:
         # Every entry is finite here, so "not 0 < v < 1" is "v <= 0 or v >= 1".
         if coordinates and (min(coordinates) <= 0.0 or max(coordinates) >= 1.0):
             raise ValueError("design coordinates must lie strictly inside (0, 1)")
+        if not self._rosenblatt and kernel_answers("physical_points"):
+            return self._map_points((coordinates,), unit=True)[0]
         if self.is_independent:
             return tuple(
                 [
@@ -2193,6 +2320,102 @@ class JointInput:
         return self.from_standard_normal(
             tuple(standard_normal_quantile(value) for value in coordinates)
         )
+
+    @_equation("EQ-MOD-NATAF-001")
+    @_equation("EQ-SAMP-INV-001")
+    @_source("REF-DEVROYE-1986", where="Section II.2", relation="background")
+    @_source("REF-LIU-DERKIUREGHIAN-1986", where="Eq. (10)", relation="background")
+    def _map_points(
+        self, points: Iterable[Sequence[float]], *, unit: bool
+    ) -> tuple[Vector, ...]:
+        """Return the inputs that belong to many points; see :func:`_physical_points`.
+
+        References:
+            [EQ-SAMP-INV-001], [EQ-MOD-NATAF-001], [REF-DEVROYE-1986, Section II.2],
+            [REF-LIU-DERKIUREGHIAN-1986, Eq. (10)].
+
+        """
+        if self._rosenblatt:
+            one = self.from_unit if unit else self.from_standard_normal
+            return tuple([one(point) for point in points])
+        asked = points if isinstance(points, list | tuple) else tuple(points)
+        return _physical_points(asked, unit, *self._for_points())
+
+    @_source("REF-LIU-DERKIUREGHIAN-1986", where="Eq. (10)", relation="background")
+    def _for_points(
+        self,
+    ) -> tuple[Matrix | None, tuple[Known | None, ...], tuple[Inverses, ...]]:
+        """Return the last arguments of :func:`_physical_points`.
+
+        References:
+            [REF-LIU-DERKIUREGHIAN-1986, Eq. (10)]. No equation is evaluated.
+
+        """
+        found = self._laws.found
+        if found is None:
+            laws: list[Known | None] = []
+            inverses: list[Inverses] = []
+            for item, discrete in zip(self.inputs, self._discrete, strict=True):
+                law: Any = item.distribution
+                laws.append(known_law(law))
+                survival = None if discrete else getattr(law, "isf", None)
+                inverses.append((law.quantile, survival))
+            found = tuple(laws), tuple(inverses)
+            if None not in laws:  # A law of the user might change.
+                self._laws.found = found
+        return None if self.is_independent else self._lower, *found
+
+    @_equation("EQ-MOD-COP-ROSEN-001")
+    @_equation("EQ-MOD-NATAF-001")
+    @_equation("EQ-SAMP-INV-001")
+    @_source("REF-DEVROYE-1986", where="Section II.2", relation="background")
+    def from_unit_many(self, points: Iterable[Sequence[float]]) -> tuple[Vector, ...]:
+        """Map many points of the unit hypercube to physical input vectors.
+
+        Args:
+            points: Points in ``(0, 1)^d``.
+
+        Returns:
+            What :meth:`from_unit` returns for each of them.
+
+        Raises:
+            ValueError: If a point has the wrong length or a coordinate is outside
+                ``(0, 1)``.
+
+        Equation:
+            [EQ-MOD-NATAF-001], [EQ-SAMP-INV-001], [EQ-MOD-COP-ROSEN-001].
+
+        References:
+            [REF-DEVROYE-1986, Section II.2].
+
+        """
+        return self._map_points(points, unit=True)
+
+    @_equation("EQ-MOD-COP-ROSEN-001")
+    @_equation("EQ-MOD-NATAF-001")
+    @_source("REF-LIU-DERKIUREGHIAN-1986", where="Eq. (10)", relation="background")
+    def from_standard_normal_many(
+        self, points: Iterable[Sequence[float]]
+    ) -> tuple[Vector, ...]:
+        """Map many vectors of independent standard normals to physical inputs.
+
+        Args:
+            points: Finite vectors.
+
+        Returns:
+            What :meth:`from_standard_normal` returns for each of them.
+
+        Raises:
+            ValueError: If a vector has the wrong length.
+
+        Equation:
+            [EQ-MOD-NATAF-001], [EQ-MOD-COP-ROSEN-001].
+
+        References:
+            [REF-LIU-DERKIUREGHIAN-1986, Eq. (10)].
+
+        """
+        return self._map_points(points, unit=False)
 
     @_equation("EQ-SAMP-INV-001")
     @_source("REF-OWEN-2013", where="Chapter 10", relation="background")
@@ -2217,7 +2440,7 @@ class JointInput:
         """
         if design.dimension != self.dimension:
             raise ValueError("design dimension must equal the input dimension")
-        return tuple(self.from_unit(point) for point in design.points)
+        return self.from_unit_many(design.points)
 
     @_equation("EQ-MOD-NATAF-001")
     @_equation("EQ-SAMP-INV-001")

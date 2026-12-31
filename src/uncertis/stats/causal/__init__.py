@@ -90,81 +90,88 @@ References:
 
 """
 
-from uncertis.stats.causal.difference_in_differences import (
-    AggregatedEffect,
-    DifferenceInDifferencesResult,
-    GroupTimeEffect,
-    GroupTimeEffects,
-    did_two_by_two,
-    group_time_effects,
-    panel_from_long,
-)
-from uncertis.stats.causal.discrete import (
-    AdjustmentComparison,
-    DiscreteCausalModel,
-    JointTable,
-    backdoor_adjustment,
-    compare_naive_and_adjusted,
-    frontdoor_adjustment,
-)
-from uncertis.stats.causal.double_ml import (
-    DoubleMLResult,
-    dml_average_treatment_effect,
-    dml_partially_linear,
-    knn_learner,
-    linear_learner,
-    logistic_learner,
-    ridge_learner,
-)
-from uncertis.stats.causal.effects import (
-    BalanceTable,
-    CovariateBalance,
-    EffectEstimate,
-    PositivityWarning,
-    PropensityModel,
-    bootstrap_effect,
-    estimate_aipw,
-    estimate_ipw,
-    estimate_regression_adjustment,
-    fit_propensity_scores,
-    standardized_mean_differences,
-)
-from uncertis.stats.causal.graphs import (
-    CausalGraph,
-    CyclicGraphError,
-    minimal_adjustment_sets,
-    satisfies_backdoor,
-    satisfies_frontdoor,
-)
-from uncertis.stats.causal.instrumental import (
-    InstrumentalVariablesResult,
-    two_stage_least_squares,
-)
-from uncertis.stats.causal.omitted_variable_bias import (
-    ConfounderAdjustment,
-    SensitivityStatistics,
-    adjust_for_confounder,
-    omitted_variable_bias,
-    partial_r2,
-    robustness_value,
-    sensitivity_statistics,
-)
-from uncertis.stats.causal.sensitivity import (
-    EValue,
-    confounding_bias_factor,
-    e_value,
-    risk_ratio_from_odds_ratio,
-    risk_ratio_from_standardized_difference,
-)
-from uncertis.stats.causal.synthetic_control import (
-    PlaceboInference,
-    SimplexWeights,
-    SyntheticControlResult,
-    project_to_simplex,
-    synthetic_control,
-    synthetic_control_placebo,
-    synthetic_control_weights,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.causal.difference_in_differences import (
+        AggregatedEffect,
+        DifferenceInDifferencesResult,
+        GroupTimeEffect,
+        GroupTimeEffects,
+        did_two_by_two,
+        group_time_effects,
+        panel_from_long,
+    )
+    from uncertis.stats.causal.discrete import (
+        AdjustmentComparison,
+        DiscreteCausalModel,
+        JointTable,
+        backdoor_adjustment,
+        compare_naive_and_adjusted,
+        frontdoor_adjustment,
+    )
+    from uncertis.stats.causal.double_ml import (
+        DoubleMLResult,
+        dml_average_treatment_effect,
+        dml_partially_linear,
+        knn_learner,
+        linear_learner,
+        logistic_learner,
+        ridge_learner,
+    )
+    from uncertis.stats.causal.effects import (
+        BalanceTable,
+        CovariateBalance,
+        EffectEstimate,
+        PositivityWarning,
+        PropensityModel,
+        bootstrap_effect,
+        estimate_aipw,
+        estimate_ipw,
+        estimate_regression_adjustment,
+        fit_propensity_scores,
+        standardized_mean_differences,
+    )
+    from uncertis.stats.causal.graphs import (
+        CausalGraph,
+        CyclicGraphError,
+        minimal_adjustment_sets,
+        satisfies_backdoor,
+        satisfies_frontdoor,
+    )
+    from uncertis.stats.causal.instrumental import (
+        InstrumentalVariablesResult,
+        two_stage_least_squares,
+    )
+    from uncertis.stats.causal.omitted_variable_bias import (
+        ConfounderAdjustment,
+        SensitivityStatistics,
+        adjust_for_confounder,
+        omitted_variable_bias,
+        partial_r2,
+        robustness_value,
+        sensitivity_statistics,
+    )
+    from uncertis.stats.causal.sensitivity import (
+        EValue,
+        confounding_bias_factor,
+        e_value,
+        risk_ratio_from_odds_ratio,
+        risk_ratio_from_standardized_difference,
+    )
+    from uncertis.stats.causal.synthetic_control import (
+        PlaceboInference,
+        SimplexWeights,
+        SyntheticControlResult,
+        project_to_simplex,
+        synthetic_control,
+        synthetic_control_placebo,
+        synthetic_control_weights,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "AdjustmentComparison",

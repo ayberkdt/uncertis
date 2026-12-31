@@ -11,23 +11,25 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
-from uncertis.core._checks import integer_at_least, seeded_generator
+from uncertis.core._checks import (
+    confidence_probability,
+    integer_at_least,
+    seeded_generator,
+)
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_finite_real,
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.descriptive.streaming import (
     ExceedanceCounter,
     RunningMoments,
     run_until,
 )
-from uncertis.stats.inference import (
-    ConfidenceInterval,
-    normal_mean_confidence_interval,
-    wilson_score_interval,
-)
+from uncertis.stats.inference import ConfidenceInterval, wilson_score_interval
+from uncertis.stats.inference.testing.confidence import _ESTIMATED_SCALE, _around
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,24 +188,17 @@ def estimate_mean(
     sample = coerce_finite_sample(values)
     if len(sample) < 2:
         raise ValueError("Monte Carlo estimation requires at least two values")
-    variance = statistics.variance(sample)
+    variance, scale = _exact_spread.variance_and_stdev(sample)
+    checked_confidence = confidence_probability(confidence)
+    estimate = math.fsum(sample) / len(sample)
     if variance == 0.0:
-        center = math.fsum(sample) / len(sample)
-        checked_confidence = require_probability(confidence, name="confidence")
-        if checked_confidence in (0.0, 1.0):
-            raise ValueError("confidence must be strictly between zero and one")
         interval = ConfidenceInterval(
-            center,
-            center,
-            checked_confidence,
-            "degenerate Monte Carlo mean",
+            estimate, estimate, checked_confidence, "degenerate Monte Carlo mean"
         )
     else:
-        interval = normal_mean_confidence_interval(
-            sample,
-            confidence=confidence,
+        interval = _around(
+            estimate, scale, len(sample), checked_confidence, _ESTIMATED_SCALE
         )
-    estimate = math.fsum(sample) / len(sample)
     standard_error = math.sqrt(variance / len(sample))
     return MonteCarloEstimate(
         estimate,

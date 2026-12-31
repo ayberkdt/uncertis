@@ -57,7 +57,7 @@ except ValueError as error:
 ```
 
 ```text
-the edge (7, 8) runs in the same direction in the triangles 6 and 7: the orientation is not consistent or more than two triangles meet
+the edge (8, 7) runs in the same direction in the triangles 6 and 7: the orientation is not consistent or more than two triangles meet
 ```
 
 ## 2. Where is it curved?
@@ -80,8 +80,8 @@ print(f"sum of all missing angles: {round(math.fsum(pipe.missing_angles), 9) + 0
 ```
 
 ```text
-outside of the bend    178.8 per m2, smooth pipe   178.6
-inside of the bend    -413.5 per m2, smooth pipe  -416.7
+outside of the bend    179.1 per m2, smooth pipe   178.6
+inside of the bend    -415.1 per m2, smooth pipe  -416.7
 sum of all missing angles: 0.0
 ```
 
@@ -120,12 +120,12 @@ print(f"the way has {len(way)} corners; half way it is at {turns[len(turns) // 2
 ```
 
 ```text
-through the air 152.3 mm, along the wall 181.9 mm, along the edges 203.3 mm
-the way has 56 corners; half way it is at 130 degrees around the pipe
+through the air 152.3 mm, along the wall 181.9 mm, along the edges 195.4 mm
+the way has 47 corners; half way it is at 137 degrees around the pipe
 ```
 
 The way along the wall is exact for these triangles ([EQ-NUM-SURFDIST-001]). Inside of a triangle a shortest way is a straight line, and it stays straight when it crosses an edge, if both triangles are laid flat. The
-way along the edges is a different thing. Here it is 12 % too long, and a finer mesh of the same kind does not help, because the edges still have only a few directions.
+way along the edges is a different thing. Here it is 7 % too long, and a finer mesh of the same kind does not help, because the edges still have only a few directions.
 
 ## 4. An equation on the surface
 
@@ -220,7 +220,7 @@ print(f"least known: {wall.values[blind]:.2f} +- {spread[blind]:.2f} mm at {angl
 
 ```text
 thinnest: 4.57 +- 0.22 mm at 50 degrees along, 11 around
-least known: 5.92 +- 0.52 mm at 0 degrees along, -67 around
+least known: 5.92 +- 0.51 mm at 0 degrees along, -67 around
 ```
 
 "Is the wall thinner than 4.3 mm somewhere?" is not a question about one place. Random fields that agree with the readings answer it:
@@ -233,13 +233,13 @@ print(f"at the thinnest place of the map {at_place:.0%}, somewhere {below:.0%}")
 ```
 
 ```text
-at the thinnest place of the map 11%, somewhere 40%
+at the thinnest place of the map 11%, somewhere 38%
 ```
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/wall-of-an-elbow-dark.png"><img alt="Unrolled wall of a pipe elbow as a map: the thickness falls towards the middle of the outside, sixteen readings are spread over the surface" src="../images/guides/wall-of-an-elbow.png"></picture>
 
 *The wall of the elbow, unrolled, with its thickness in mm from 16 readings (dots). It is thinnest at the cross: 4.57 mm with a standard deviation of 0.22 mm. Inside of the dashed lines at both ends the
-standard deviation is larger than 0.4 mm; the largest one is 0.52 mm.*
+standard deviation is larger than 0.4 mm; the largest one is 0.51 mm.*
 
 ## 6. The parts of a flow
 

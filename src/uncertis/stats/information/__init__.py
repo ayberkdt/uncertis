@@ -102,163 +102,170 @@ References:
 
 """
 
-from uncertis.stats.information._units import UNITS, InformationUnit
-from uncertis.stats.information.channels import (
-    ChannelCapacity,
-    CodeSize,
-    PowerAllocation,
-    Quantizer,
-    best_quantizer,
-    channel_capacity,
-    code_error_bound,
-    vector_channel_capacity,
-    water_filling,
-)
-from uncertis.stats.information.conditional import (
-    CountEntropy,
-    IndependenceTest,
-    conditional_independence_test,
-    conditional_information,
-    count_entropy,
-    transfer_entropy,
-)
-from uncertis.stats.information.context_trees import (
-    ContextTrees,
-    fit_context_trees,
-)
-from uncertis.stats.information.dependence import (
-    InformationParts,
-    JointInformation,
-    finite_information,
-    information_parts,
-    normal_information,
-)
-from uncertis.stats.information.description_length import (
-    ShortestHistogram,
-    description_length,
-    multinomial_regret,
-    parametric_complexity,
-    shortest_histogram,
-)
-from uncertis.stats.information.differential import (
-    beta_entropy,
-    differential_entropy,
-    exponential_entropy,
-    gamma_entropy,
-    gev_entropy,
-    kl_multivariate_normal,
-    kl_normal,
-    lognormal_entropy,
-    multivariate_normal_entropy,
-    normal_entropy,
-    uniform_entropy,
-)
-from uncertis.stats.information.discrete import (
-    conditional_entropy,
-    cross_entropy,
-    entropy,
-    jensen_shannon_divergence,
-    joint_entropy,
-    kl_divergence,
-    marginals,
-    mutual_information,
-)
-from uncertis.stats.information.divergences import (
-    alpha_divergence,
-    alpha_divergence_gaussian,
-    bhattacharyya_coefficient,
-    bhattacharyya_distance,
-    bhattacharyya_distance_gaussian,
-    hellinger_distance,
-    hellinger_distance_gaussian,
-    renyi_divergence,
-    renyi_divergence_gaussian,
-    total_variation_distance,
-    total_variation_gaussian_shared_covariance,
-    total_variation_normal,
-)
-from uncertis.stats.information.estimators import (
-    kozachenko_leonenko_entropy,
-    ksg_mutual_information,
-)
-from uncertis.stats.information.families import ExponentialFamily, NearestLaw
-from uncertis.stats.information.geometry import (
-    bernoulli_fisher_information,
-    beta_fisher_information,
-    binomial_fisher_information,
-    categorical_fisher_information,
-    exponential_fisher_information,
-    fisher_information,
-    fisher_rao_bernoulli,
-    fisher_rao_binomial,
-    fisher_rao_categorical,
-    fisher_rao_exponential,
-    fisher_rao_normal,
-    fisher_rao_normal_mean,
-    fisher_rao_poisson,
-    gamma_fisher_information,
-    multivariate_normal_mean_fisher_information,
-    normal_fisher_information,
-    numerical_fisher_information,
-    poisson_fisher_information,
-)
-from uncertis.stats.information.limits import (
-    ErrorLimits,
-    EstimateBound,
-    chernoff_information,
-    fano_bound,
-    interval_risk_bound,
-    observations_needed,
-    test_error_limits,
-    two_point_bound,
-)
-from uncertis.stats.information.normal_laws import NormalGeodesic, normal_geodesic
-from uncertis.stats.information.projection import (
-    FittedTable,
-    Projection,
-    fit_margins,
-    information_projection,
-)
-from uncertis.stats.information.rate_distortion import (
-    Bottleneck,
-    RateDistortion,
-    ReverseWaterFilling,
-    information_bottleneck,
-    rate_distortion,
-    reverse_water_filling,
-    squared_error_rate,
-)
-from uncertis.stats.information.sliced import (
-    SlicedWassersteinResult,
-    empirical_wasserstein_1d,
-    sliced_wasserstein,
-)
-from uncertis.stats.information.transport import (
-    OptimalityCertificate,
-    SinkhornResult,
-    TransportPlan,
-    discrete_wasserstein,
-    exact_transport,
-    power_cost_matrix,
-    sinkhorn,
-    sinkhorn_divergence,
-    squared_euclidean_cost_matrix,
-    transport_certificate,
-)
-from uncertis.stats.information.unbalanced import (
-    UnbalancedSinkhornResult,
-    unbalanced_sinkhorn,
-)
-from uncertis.stats.information.wasserstein import (
-    GaussianBarycenter,
-    QuantileBarycenter,
-    bures_distance,
-    gaussian_barycenter,
-    gaussian_wasserstein,
-    normal_wasserstein,
-    quantile_barycenter,
-    quantile_wasserstein,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.information._units import UNITS, InformationUnit
+    from uncertis.stats.information.channels import (
+        ChannelCapacity,
+        CodeSize,
+        PowerAllocation,
+        Quantizer,
+        best_quantizer,
+        channel_capacity,
+        code_error_bound,
+        vector_channel_capacity,
+        water_filling,
+    )
+    from uncertis.stats.information.conditional import (
+        CountEntropy,
+        IndependenceTest,
+        conditional_independence_test,
+        conditional_information,
+        count_entropy,
+        transfer_entropy,
+    )
+    from uncertis.stats.information.context_trees import (
+        ContextTrees,
+        fit_context_trees,
+    )
+    from uncertis.stats.information.dependence import (
+        InformationParts,
+        JointInformation,
+        finite_information,
+        information_parts,
+        normal_information,
+    )
+    from uncertis.stats.information.description_length import (
+        ShortestHistogram,
+        description_length,
+        multinomial_regret,
+        parametric_complexity,
+        shortest_histogram,
+    )
+    from uncertis.stats.information.differential import (
+        beta_entropy,
+        differential_entropy,
+        exponential_entropy,
+        gamma_entropy,
+        gev_entropy,
+        kl_multivariate_normal,
+        kl_normal,
+        lognormal_entropy,
+        multivariate_normal_entropy,
+        normal_entropy,
+        uniform_entropy,
+    )
+    from uncertis.stats.information.discrete import (
+        conditional_entropy,
+        cross_entropy,
+        entropy,
+        jensen_shannon_divergence,
+        joint_entropy,
+        kl_divergence,
+        marginals,
+        mutual_information,
+    )
+    from uncertis.stats.information.divergences import (
+        alpha_divergence,
+        alpha_divergence_gaussian,
+        bhattacharyya_coefficient,
+        bhattacharyya_distance,
+        bhattacharyya_distance_gaussian,
+        hellinger_distance,
+        hellinger_distance_gaussian,
+        renyi_divergence,
+        renyi_divergence_gaussian,
+        total_variation_distance,
+        total_variation_gaussian_shared_covariance,
+        total_variation_normal,
+    )
+    from uncertis.stats.information.estimators import (
+        kozachenko_leonenko_entropy,
+        ksg_mutual_information,
+    )
+    from uncertis.stats.information.families import ExponentialFamily, NearestLaw
+    from uncertis.stats.information.geometry import (
+        bernoulli_fisher_information,
+        beta_fisher_information,
+        binomial_fisher_information,
+        categorical_fisher_information,
+        exponential_fisher_information,
+        fisher_information,
+        fisher_rao_bernoulli,
+        fisher_rao_binomial,
+        fisher_rao_categorical,
+        fisher_rao_exponential,
+        fisher_rao_normal,
+        fisher_rao_normal_mean,
+        fisher_rao_poisson,
+        gamma_fisher_information,
+        multivariate_normal_mean_fisher_information,
+        normal_fisher_information,
+        numerical_fisher_information,
+        poisson_fisher_information,
+    )
+    from uncertis.stats.information.limits import (
+        ErrorLimits,
+        EstimateBound,
+        chernoff_information,
+        fano_bound,
+        interval_risk_bound,
+        observations_needed,
+        test_error_limits,
+        two_point_bound,
+    )
+    from uncertis.stats.information.normal_laws import NormalGeodesic, normal_geodesic
+    from uncertis.stats.information.projection import (
+        FittedTable,
+        Projection,
+        fit_margins,
+        information_projection,
+    )
+    from uncertis.stats.information.rate_distortion import (
+        Bottleneck,
+        RateDistortion,
+        ReverseWaterFilling,
+        information_bottleneck,
+        rate_distortion,
+        reverse_water_filling,
+        squared_error_rate,
+    )
+    from uncertis.stats.information.sliced import (
+        SlicedWassersteinResult,
+        empirical_wasserstein_1d,
+        sliced_wasserstein,
+    )
+    from uncertis.stats.information.transport import (
+        OptimalityCertificate,
+        SinkhornResult,
+        TransportPlan,
+        discrete_wasserstein,
+        exact_transport,
+        power_cost_matrix,
+        sinkhorn,
+        sinkhorn_divergence,
+        squared_euclidean_cost_matrix,
+        transport_certificate,
+    )
+    from uncertis.stats.information.unbalanced import (
+        UnbalancedSinkhornResult,
+        unbalanced_sinkhorn,
+    )
+    from uncertis.stats.information.wasserstein import (
+        GaussianBarycenter,
+        QuantileBarycenter,
+        bures_distance,
+        gaussian_barycenter,
+        gaussian_wasserstein,
+        normal_wasserstein,
+        quantile_barycenter,
+        quantile_wasserstein,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "Bottleneck",

@@ -36,6 +36,7 @@ import itertools
 import math
 from collections.abc import Callable, Iterable, Sequence
 from functools import cached_property
+from typing import Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -46,6 +47,9 @@ __all__ = ["TriangleSurface"]
 
 Point3 = tuple[float, float, float]
 Triangle = tuple[int, int, int]
+
+#: Two lengths with a smaller quotient count as equal.
+_EQUAL: Final = 1.0 + 1e-9
 
 
 @_equation("EQ-NUM-SURFACE-001")
@@ -557,8 +561,10 @@ class TriangleSurface:
             for j in range(n if closed[1] else n - 1):
                 a, b = i * n + j, (i + 1) % m * n + j
                 c, d = (i + 1) % m * n + (j + 1) % n, i * n + (j + 1) % n
-                # The shorter diagonal gives the better triangles.
-                if math.dist(points[a], points[c]) <= math.dist(points[b], points[d]):
+                # The shorter diagonal gives the better triangles. Where both are equal
+                # their last digits must not decide.
+                one = math.dist(points[a], points[c])
+                if one <= _EQUAL * math.dist(points[b], points[d]):
                     triangles += [(a, b, c), (a, c, d)]
                 else:
                     triangles += [(a, b, d), (b, c, d)]

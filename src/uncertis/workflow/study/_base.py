@@ -13,7 +13,6 @@ References:
 
 from __future__ import annotations
 
-import dataclasses
 import functools
 import inspect
 import warnings
@@ -504,7 +503,7 @@ class _StudyBase:
 
         """
         previous_label, previous_hash = self._law_label, self._law_hash
-        self._model = dataclasses.replace(self._model, inputs=inputs)
+        self._model = self._model._changed(inputs=inputs)
         self._law_label = label
         self._law_hash = input_law_hash(inputs)
         values: dict[str, float | str] = dict(summary)

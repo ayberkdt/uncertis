@@ -32,21 +32,28 @@ References:
 
 """
 
-from uncertis.numerics.optimize.polynomial.algebra import Polynomial, monomials
-from uncertis.numerics.optimize.polynomial.minimum import (
-    PolynomialMinimum,
-    minimize_polynomial,
-)
-from uncertis.numerics.optimize.polynomial.probability_bounds import (
-    ProbabilityBound,
-    bound_exceedance,
-    bound_probability,
-)
-from uncertis.numerics.optimize.polynomial.sums_of_squares import (
-    CertificateError,
-    NonnegativityCertificate,
-    certify_nonnegative,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.optimize.polynomial.algebra import Polynomial, monomials
+    from uncertis.numerics.optimize.polynomial.minimum import (
+        PolynomialMinimum,
+        minimize_polynomial,
+    )
+    from uncertis.numerics.optimize.polynomial.probability_bounds import (
+        ProbabilityBound,
+        bound_exceedance,
+        bound_probability,
+    )
+    from uncertis.numerics.optimize.polynomial.sums_of_squares import (
+        CertificateError,
+        NonnegativityCertificate,
+        certify_nonnegative,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "CertificateError",

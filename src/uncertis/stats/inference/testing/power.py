@@ -29,6 +29,8 @@ from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
 )
+from uncertis.stats.descriptive import _exact_spread
+from uncertis.stats.distributions._special import log1pmx, stirling_error
 from uncertis.stats.inference.testing._hypothesis import (
     Alternative,
     check_alternative,
@@ -127,7 +129,7 @@ def _sample_with_variation(values: Iterable[object], name: str) -> tuple[float, 
     sample = coerce_finite_sample(values, name=name)
     if len(sample) < 2:
         raise ValueError(f"{name} must contain at least two observations")
-    if statistics.variance(sample) == 0.0:
+    if _exact_spread.variance(sample) == 0.0:
         raise ValueError(f"{name} must have positive variation")
     return sample
 
@@ -209,7 +211,8 @@ def _pooled_deviation(a: Sequence[float], b: Sequence[float]) -> float:
 
     """
     pooled_variance = (
-        (len(a) - 1) * statistics.variance(a) + (len(b) - 1) * statistics.variance(b)
+        (len(a) - 1) * _exact_spread.variance(a)
+        + (len(b) - 1) * _exact_spread.variance(b)
     ) / (len(a) + len(b) - 2)
     if pooled_variance == 0.0:
         raise ValueError("pooled standard deviation is zero")
@@ -272,7 +275,7 @@ def cohens_d(
             raise ValueError(
                 "null_value is too large to be compared with a sample of this scale"
             ) from None
-        return (statistics.fmean(sample) - centre) / statistics.stdev(sample)
+        return (statistics.fmean(sample) - centre) / _exact_spread.stdev(sample)
     a = coerce_finite_sample(first, name="first")
     b = coerce_finite_sample(second, name="second")
     exponent = _unit_exponent(a, b)
@@ -283,7 +286,7 @@ def cohens_d(
         differences = _sample_with_variation(
             [x - y for x, y in zip(a, b, strict=True)], "differences"
         )
-        return statistics.fmean(differences) / statistics.stdev(differences)
+        return statistics.fmean(differences) / _exact_spread.stdev(differences)
     return (statistics.fmean(a) - statistics.fmean(b)) / _pooled_deviation(a, b)
 
 
@@ -317,9 +320,15 @@ def hedges_correction(degrees_of_freedom: float) -> float:
     m = require_finite_real(degrees_of_freedom, name="degrees_of_freedom")
     if m <= 1.0:
         raise ValueError("degrees_of_freedom must exceed one")
-    return math.exp(
-        math.lgamma(0.5 * m) - 0.5 * math.log(0.5 * m) - math.lgamma(0.5 * (m - 1.0))
-    )
+    a = 0.5 * (m - 1.0)
+    if a < 15.0:
+        ratio = math.lgamma(0.5 * m) - math.lgamma(a) - 0.5 * math.log(0.5 * m)
+    else:
+        # Stirling's formula with everything cancelled that is larger than the result,
+        # which is close to -3/(4 m)
+        ratio = (a - 0.5) * log1pmx(0.5 / a) - 0.25 / a
+        ratio += stirling_error(0.5 * m) - stirling_error(a)
+    return math.exp(ratio)
 
 
 @_equation("EQ-INF-ES-001")

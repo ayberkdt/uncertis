@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import Literal
 
@@ -28,6 +29,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _require_count
+from uncertis.core.many_points import Composition, values_of_groups
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
@@ -443,24 +445,18 @@ def shapley_effects(
     )
     lower = cholesky(correlation)
     root = resolve_stream(seed)
-    function = model.scalar_function(quantity)
     before = model.evaluations
-
-    def evaluate_latent(latent: Vector) -> float:
-        """Evaluate the QoI at latent normals ``z``.
-
-        References:
-            [EQ-MOD-NATAF-001], [REF-LIU-DERKIUREGHIAN-1986].
-
-        """
-        u = latent if joint.is_independent else solve_lower(lower, latent)
-        return function(joint.from_standard_normal(u))
+    function = Composition(
+        model.standard_space_function(quantity),
+        before=None if joint.is_independent else partial(solve_lower, lower),
+    )
 
     variance_generator = root.child("shapley-variance").generator()
-    outputs = []
+    sample = []
     for _ in range(n_variance):
-        u = tuple(variance_generator.gauss(0.0, 1.0) for _ in range(dimension))
-        outputs.append(evaluate_latent(matvec(lower, u)))
+        u = tuple([variance_generator.gauss(0.0, 1.0) for _ in range(dimension)])
+        sample.append(matvec(lower, u))
+    outputs = function.many(sample)
     mean_y = math.fsum(outputs) / n_variance
     centered = [(y - mean_y) ** 2 for y in outputs]
     variance = math.fsum(centered) / (n_variance - 1)
@@ -481,28 +477,46 @@ def shapley_effects(
         """
         return cost_generator.gauss(0.0, 1.0)
 
-    def estimate_cost(subset: frozenset[int]) -> tuple[float, float]:
-        """Return ``(c_hat(J), Var c_hat(J))`` for ``c(J) = E[Var(Y | X_-J)]``.
+    def drawn(subset: frozenset[int]) -> list[Vector]:
+        """Return latent normals for ``c(J)``: groups that differ only in ``X_J``.
 
         References:
-            [EQ-SENS-SHAPLEY-002], [REF-SONG-NELSON-STAUM-2016].
+            [EQ-SENS-SHAPLEY-002], [EQ-SENS-SHAPLEY-003],
+            [REF-SONG-NELSON-STAUM-2016].
 
         """
         sampler = samplers.get(subset)
         if sampler is None:
             sampler = _ConditionalSampler(correlation, sorted(subset))
             samplers[subset] = sampler
-        variances = []
+        points: list[Vector] = []
         for _ in range(outer):
-            base = matvec(lower, tuple(gauss() for _ in range(dimension)))
-            values = [evaluate_latent(sampler.draw(base, gauss)) for _ in range(inner)]
-            center = math.fsum(values) / inner
-            variances.append(math.fsum((v - center) ** 2 for v in values) / (inner - 1))
-        estimate = math.fsum(variances) / outer
-        if outer < 2:
-            return estimate, math.nan
-        spread = math.fsum((v - estimate) ** 2 for v in variances) / (outer - 1)
-        return estimate, spread / outer
+            base = matvec(lower, tuple([gauss() for _ in range(dimension)]))
+            points += [sampler.draw(base, gauss) for _ in range(inner)]
+        return points
+
+    def costs_of(
+        subsets: Iterable[frozenset[int]],
+    ) -> Iterator[tuple[float, float]]:
+        """Yield ``(c_hat(J), Var c_hat(J))`` for ``c(J) = E[Var(Y | X_-J)]``.
+
+        References:
+            [EQ-SENS-SHAPLEY-002], [REF-SONG-NELSON-STAUM-2016].
+
+        """
+        for outputs in values_of_groups(function, map(drawn, subsets)):
+            variances = []
+            for start in range(0, outer * inner, inner):
+                values = outputs[start : start + inner]
+                center = math.fsum(values) / inner
+                squares = math.fsum((v - center) ** 2 for v in values)
+                variances.append(squares / (inner - 1))
+            estimate = math.fsum(variances) / outer
+            if outer < 2:
+                yield estimate, math.nan
+            else:
+                spread = math.fsum((v - estimate) ** 2 for v in variances)
+                yield estimate, spread / (outer - 1) / outer
 
     effects: list[float]
     errors: list[float]
@@ -512,10 +526,13 @@ def shapley_effects(
         full = frozenset(range(dimension))
         costs[full] = variance
         cost_variances[full] = variance_of_variance
-        for size in range(1, dimension):
-            for subset in itertools.combinations(range(dimension), size):
-                key = frozenset(subset)
-                costs[key], cost_variances[key] = estimate_cost(key)
+        subsets = [
+            frozenset(subset)
+            for size in range(1, dimension)
+            for subset in itertools.combinations(range(dimension), size)
+        ]
+        for key, (cost, spread) in zip(subsets, costs_of(subsets), strict=True):
+            costs[key], cost_variances[key] = cost, spread
         raw = exact_shapley_values(dimension, costs.__getitem__)
         effects = [value / variance for value in raw]
         errors = []
@@ -545,18 +562,20 @@ def shapley_effects(
         permutation_generator = root.child("shapley-permutations").generator()
         contributions: list[list[float]] = [[] for _ in range(dimension)]
         last_counts = [0] * dimension
-        for _ in range(count_permutations):
-            order = list(range(dimension))
+        orders = [list(range(dimension)) for _ in range(count_permutations)]
+        for order in orders:
             permutation_generator.shuffle(order)
+        found = costs_of(
+            frozenset(order[:size]) for order in orders for size in range(1, dimension)
+        )
+        for order in orders:
             previous = 0.0
-            for position, player in enumerate(order):
-                if position == dimension - 1:
-                    current = variance
-                    last_counts[player] += 1
-                else:
-                    current, _ = estimate_cost(frozenset(order[: position + 1]))
+            for player in order[:-1]:
+                current, _ = next(found)
                 contributions[player].append(current - previous)
                 previous = current
+            contributions[order[-1]].append(variance - previous)
+            last_counts[order[-1]] += 1
         effects = [math.fsum(c) / count_permutations / variance for c in contributions]
         errors = []
         # Sh_i = B_i / V + L_i / m with L_i the permutations ending in i; the

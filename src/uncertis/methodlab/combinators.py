@@ -41,6 +41,7 @@ from typing import TypeVar
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import picks
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -1277,8 +1278,7 @@ def bootstrap_bias_corrected(
         total = 0.0
         for index in range(count):
             generator = root.child("resample", index).generator()
-            resample = tuple(sample[generator.randrange(size)] for _ in range(size))
-            total += float(statistic(resample))
+            total += float(statistic(next(picks(generator, sample, 1))))
         return 2.0 * full - total / count
 
     return corrected

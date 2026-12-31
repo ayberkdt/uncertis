@@ -46,7 +46,6 @@ from __future__ import annotations
 import itertools
 import math
 import random
-import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -71,6 +70,7 @@ from uncertis.numerics.linalg import (
 from uncertis.numerics.optimize import (
     settled_jacobian,
 )
+from uncertis.stats.descriptive import _exact_spread
 
 ForwardFunction = Callable[[Vector, float], float]
 
@@ -335,7 +335,7 @@ def _mean_error(values: Sequence[float]) -> tuple[float, float]:
 
     """
     mean = math.fsum(values) / len(values)
-    return mean, statistics.stdev(values) / math.sqrt(len(values))
+    return mean, _exact_spread.stdev(values) / math.sqrt(len(values))
 
 
 @_equation("EQ-DES-NOED-001")

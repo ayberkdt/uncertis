@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import math
+import sys
 from fractions import Fraction
 from functools import cache
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import clamp_probability as _clamp_probability
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.special._double_double import (
     LOG_SQRT_TWO_PI,
     STIRLING_SERIES_START,
+    DoubleDouble,
     dd_add,
     dd_div,
     dd_exp,
+    dd_log,
     dd_log1pmx,
     dd_mul,
     dd_scaled_log_ratio,
@@ -706,8 +710,7 @@ def log_beta_function(a: float, b: float) -> float:
     )
 
 
-# Below this exponent the prefactors underflow (``exp(-745.2)`` is the
-# smallest subnormal), so the float exponent is used as it is.
+# Below this exponent the prefactors are zero; ``exp(-745.2)`` rounds to zero already.
 _PREFACTOR_UNDERFLOW = -760.0
 # Double-double products and quotients stay exact for magnitudes in this
 # range; arguments outside it (where no cancellation is at stake for the
@@ -731,7 +734,65 @@ def _in_safe_range(*values: float) -> bool:
 
     """
     low, high = _SAFE_RANGE
-    return all(low <= value <= high for value in values)
+    return low <= min(values) and max(values) <= high
+
+
+@_equation("EQ-NUM-GAMMA-003")
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-DEKKER-1971", where=None, relation="background")
+@_source("REF-DIDONATO-MORRIS-1986", where=None, relation="background")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.11", relation="background")
+def _gamma_exponent(a: float, y: DoubleDouble) -> DoubleDouble:
+    """Return ``a log y - y - lgamma(a)`` in double-double arithmetic.
+
+    Args:
+        a: Positive shape in the safe range.
+        y: Positive point in the safe range.
+
+    Returns:
+        The exponent, regrouped as in :func:`gamma_prefactor`.
+
+    Equation:
+        [EQ-NUM-GAMMA-003], [EQ-NUM-STIRLING-001].
+
+    References:
+        [REF-DIDONATO-MORRIS-1986], [REF-DEKKER-1971],
+        [REF-NIST-DLMF-GAMMA, Section 5.11].
+
+    """
+    exponent = dd_add(dd_scaled_log_ratio(a, y), half_log_minus_stirling((a, 0.0)))
+    return dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1]))
+
+
+@_equation("EQ-NUM-GAMMA-003")
+@_equation("EQ-NUM-LOGTAIL-001")
+@_source("REF-DEKKER-1971", where=None, relation="background")
+def log_gamma_prefactor(a: float, x: float, rate: float = 1.0) -> DoubleDouble:
+    """Return ``a log y - y - lgamma(a)`` at ``y = rate x`` as a sum of two doubles.
+
+    :func:`log_gamma_kernel` has an absolute error of ``2^-53`` times its
+    largest term. Here it is below ``1e-18``, unless an argument is below
+    ``1e-280`` or above ``1e280``: then the result is that of the kernel.
+
+    Args:
+        a: Finite positive shape.
+        x: Finite positive point.
+        rate: Finite positive multiplier; ``rate x`` must be finite.
+
+    Returns:
+        The logarithm of ``y^a exp(-y) / Gamma(a)`` and a correction of it.
+
+    Equation:
+        [EQ-NUM-GAMMA-003], [EQ-NUM-LOGTAIL-001].
+
+    References:
+        [REF-DEKKER-1971].
+
+    """
+    scaled = rate * x
+    if _in_safe_range(a, x, rate, scaled, scaled / a):
+        return _gamma_exponent(a, two_product(rate, x))
+    return log_gamma_kernel(a, x, rate), 0.0
 
 
 @_equation("EQ-NUM-GAMMA-003")
@@ -767,13 +828,131 @@ def gamma_prefactor(a: float, x: float) -> float:
         [REF-NIST-DLMF-GAMMA, Section 5.11].
 
     """
-    estimate = log_gamma_kernel(a, x)
-    if estimate < _PREFACTOR_UNDERFLOW or not _in_safe_range(a, x, x / a):
-        return math.exp(estimate)
-    exponent = dd_add(
-        dd_scaled_log_ratio(a, (x, 0.0)), half_log_minus_stirling((a, 0.0))
+    if not _in_safe_range(a, x, x / a):
+        return math.exp(log_gamma_kernel(a, x))
+    exponent = _gamma_exponent(a, (x, 0.0))
+    return 0.0 if exponent[0] < _PREFACTOR_UNDERFLOW else dd_exp(exponent)
+
+
+@_equation("EQ-NUM-BETA-003")
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-DEKKER-1971", where=None, relation="background")
+@_source("REF-DIDONATO-MORRIS-1992", where=None, relation="background")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.11", relation="background")
+def _beta_exponent(
+    a: float, b: float, first: DoubleDouble, second: DoubleDouble
+) -> DoubleDouble:
+    """Return ``a log x + b log(1 - x) - log B(a, b)`` in double-double arithmetic.
+
+    Args:
+        a: Positive first shape in the safe range.
+        b: Positive second shape in the safe range.
+        first: ``(a + b) x``.
+        second: ``(a + b) (1 - x)``.
+
+    Returns:
+        The exponent, regrouped as in :func:`beta_prefactor`.
+
+    Equation:
+        [EQ-NUM-BETA-003], [EQ-NUM-STIRLING-001].
+
+    References:
+        [REF-DIDONATO-MORRIS-1992], [REF-DEKKER-1971],
+        [REF-NIST-DLMF-GAMMA, Section 5.11].
+
+    """
+    exponent = dd_add(dd_scaled_log_ratio(a, first), dd_scaled_log_ratio(b, second))
+    shapes = dd_add(
+        half_log_minus_stirling((a, 0.0)), half_log_minus_stirling((b, 0.0))
     )
-    return dd_exp(dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1])))
+    combined = half_log_minus_stirling(two_sum(a, b))
+    shapes = dd_add(shapes, (-combined[0], -combined[1]))
+    exponent = dd_add(exponent, shapes)
+    return dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1]))
+
+
+@_equation("EQ-NUM-BETA-003")
+@_source("REF-DEKKER-1971", where=None, relation="background")
+def _shared_out(
+    a: float, b: float, x: float, complement: float
+) -> tuple[DoubleDouble, DoubleDouble] | None:
+    """Return ``(a + b) x`` and ``(a + b) (1 - x)`` in double-double arithmetic.
+
+    The smaller of ``x`` and ``1 - x`` is taken as exact and the other is
+    formed from it without rounding.
+
+    Args:
+        a: Finite positive first shape.
+        b: Finite positive second shape.
+        x: Point strictly inside ``(0, 1)``.
+        complement: ``1 - x`` formed without cancellation.
+
+    Returns:
+        The two shares, or ``None`` if a number is outside of the safe range.
+
+    Equation:
+        [EQ-NUM-BETA-003].
+
+    References:
+        [REF-DEKKER-1971].
+
+    """
+    total = two_sum(a, b)
+    if not _in_safe_range(
+        a, b, x, complement, total[0], x * total[0] / a, complement * total[0] / b
+    ):
+        return None
+    if x <= 0.5:
+        point = (x, 0.0)
+        other = two_sum(1.0, -x)
+    else:
+        other = (complement, 0.0)
+        point = two_sum(1.0, -complement)
+    return dd_mul(point, total), dd_mul(other, total)
+
+
+@_equation("EQ-NUM-BETA-003")
+@_equation("EQ-NUM-LOGTAIL-002")
+@_source("REF-DEKKER-1971", where=None, relation="background")
+def log_beta_prefactor(
+    a: float, b: float, x: float, complement: float, offset: Fraction | None = None
+) -> DoubleDouble:
+    """Return ``a log x + b log(1 - x) - log B(a, b)`` as a sum of two doubles.
+
+    :func:`log_beta_kernel` has an absolute error of ``2^-53`` times its
+    largest term. Here it is below ``1e-18`` for the given arguments, unless
+    one of them is below ``1e-280`` or above ``1e280``: then the result is
+    that of the kernel.
+
+    Args:
+        a: Finite positive first shape.
+        b: Finite positive second shape.
+        x: Point strictly inside ``(0, 1)``.
+        complement: ``1 - x`` formed without cancellation.
+        offset: Optional exact value of ``x (a + b) - a``, as in
+            :func:`log_beta_kernel`.
+
+    Returns:
+        The logarithm of ``x^a (1 - x)^b / B(a, b)`` and a correction of it.
+
+    Equation:
+        [EQ-NUM-BETA-003], [EQ-NUM-LOGTAIL-002].
+
+    References:
+        [REF-DEKKER-1971].
+
+    """
+    shares = _shared_out(a, b, x, complement)
+    if shares is None:
+        return log_beta_kernel(a, b, x, complement, offset), 0.0
+    if offset is not None:
+        exact = Fraction(a) + offset, Fraction(b) - offset
+        heads = float(exact[0]), float(exact[1])
+        shares = (
+            (heads[0], float(exact[0] - Fraction(heads[0]))),
+            (heads[1], float(exact[1] - Fraction(heads[1]))),
+        )
+    return _beta_exponent(a, b, *shares)
 
 
 @_equation("EQ-NUM-BETA-003")
@@ -808,31 +987,14 @@ def beta_prefactor(a: float, b: float, x: float, complement: float) -> float:
         [REF-NIST-DLMF-GAMMA, Section 5.11].
 
     """
-    estimate = log_beta_kernel(a, b, x, complement)
-    total = two_sum(a, b)
-    if estimate < _PREFACTOR_UNDERFLOW or not _in_safe_range(
-        a, b, x, complement, total[0], x * total[0] / a, complement * total[0] / b
-    ):
-        return math.exp(estimate)
-    if x <= 0.5:
-        point = (x, 0.0)
-        other = two_sum(1.0, -x)
-    else:
-        other = (complement, 0.0)
-        point = two_sum(1.0, -complement)
-    exponent = dd_add(
-        dd_scaled_log_ratio(a, dd_mul(point, total)),
-        dd_scaled_log_ratio(b, dd_mul(other, total)),
-    )
-    shapes = dd_add(
-        half_log_minus_stirling((a, 0.0)), half_log_minus_stirling((b, 0.0))
-    )
-    combined = half_log_minus_stirling(total)
-    shapes = dd_add(shapes, (-combined[0], -combined[1]))
-    exponent = dd_add(exponent, shapes)
-    return dd_exp(dd_add(exponent, (-LOG_SQRT_TWO_PI[0], -LOG_SQRT_TWO_PI[1])))
+    shares = _shared_out(a, b, x, complement)
+    if shares is None:
+        return math.exp(log_beta_kernel(a, b, x, complement))
+    exponent = _beta_exponent(a, b, *shares)
+    return 0.0 if exponent[0] < _PREFACTOR_UNDERFLOW else dd_exp(exponent)
 
 
+@_compiled("regularized_gamma_p")
 @_equation("EQ-NUM-GAMMA-001")
 @_equation("EQ-NUM-GAMMA-003")
 @_equation("EQ-NUM-GAMMA-004")
@@ -882,6 +1044,7 @@ def regularized_gamma_p(a: float, x: float) -> float:
     return _clamp_probability(1.0 - _gamma_continued_fraction_q(shape, point))
 
 
+@_compiled("regularized_gamma_q")
 @_equation("EQ-NUM-GAMMA-001")
 @_equation("EQ-NUM-GAMMA-003")
 @_equation("EQ-NUM-GAMMA-004")
@@ -901,9 +1064,9 @@ def regularized_gamma_q(a: float, x: float) -> float:
     Returns:
         The complement ``1 - P(a, x)`` evaluated through the numerically
         appropriate expansion (series, continued fraction, Temme's uniform
-        expansion for ``a >= 20`` near ``x = a``, or, for ``a <= 0.05`` and
-        ``x < a + 1`` where ``P`` is within ``O(a)`` of one, a direct form
-        that never subtracts from one) and clamped to ``[0, 1]``.
+        expansion for ``a >= 20`` near ``x = a``, or, for ``a <= 0.8`` and
+        ``x < a + 1`` where ``P`` is close to one, a direct form that never
+        subtracts from one) and clamped to ``[0, 1]``.
 
     Raises:
         TypeError: If an argument is not real.
@@ -930,84 +1093,122 @@ def regularized_gamma_q(a: float, x: float) -> float:
     return _gamma_continued_fraction_q(shape, point)
 
 
-# Below this shape (and for x < a + 1) Q(a, x) is formed without the
+# Up to this shape (and for x < a + 1) Q(a, x) is formed without the
 # subtraction 1 - P: P is within O(a) of one there, so the difference keeps
-# only about log10(1/(a E1(x))) digits. Measured relative error of the
-# subtraction at its worst point: 1.3e-13 at a = 0.01, 2.5e-14 at a = 0.05.
-_GAMMA_UPPER_DIRECT_MAX_SHAPE = 0.05
-_EULER_GAMMA = 0.5772156649015329
-# zeta(k), k = 2..21 (the series of lgamma(1 + a) in powers of a).
-_ZETA_VALUES = (
-    1.6449340668482264,
-    1.2020569031595942,
-    1.0823232337111381,
-    1.03692775514337,
-    1.0173430619844492,
-    1.008349277381923,
-    1.0040773561979444,
-    1.0020083928260821,
-    1.000994575127818,
-    1.0004941886041194,
-    1.000246086553308,
-    1.0001227133475785,
-    1.0000612481350588,
-    1.000030588236307,
-    1.0000152822594086,
-    1.0000076371976379,
-    1.000003817293265,
-    1.0000019082127165,
-    1.0000009539620338,
-    1.0000004769329869,
+# only about log10(1/(a E1(x))) digits. Against ball arithmetic the
+# subtraction loses 434 units of 2^-53 at a = 0.06, 85 at a = 0.3 and 40 at
+# a = 0.9; the direct form loses 23, 28 and 76.
+_GAMMA_UPPER_DIRECT_MAX_SHAPE = 0.8
+# (-1)^k (zeta(k) - 1) / k for k = 2..27, each rounded once: the series of
+# lgamma(2 + z) - (1 - gamma_E) z in powers of z.
+_LOG_GAMMA_SERIES = (
+    0.3224670334241132,
+    -0.0673523010531981,
+    0.020580808427784546,
+    -0.007385551028673986,
+    0.0028905103307415234,
+    -0.001192753911703261,
+    0.0005096695247430425,
+    -0.00022315475845357939,
+    9.945751278180853e-05,
+    -4.492623673813314e-05,
+    2.050721277567069e-05,
+    -9.439488275268397e-06,
+    4.374866789907488e-06,
+    -2.039215753801366e-06,
+    9.55141213040742e-07,
+    -4.492469198764566e-07,
+    2.1207184805554665e-07,
+    -1.0043224823968099e-07,
+    4.7698101693639804e-08,
+    -2.2711094608943164e-08,
+    1.0838659214896955e-08,
+    -5.183475041970047e-09,
+    2.4836745438024785e-09,
+    -1.1921401405860912e-09,
+    5.731367241678862e-10,
+    -2.7595228851242334e-10,
 )
+_ONE_MINUS_EULER_GAMMA = 0.42278433509846713
 
 
-@_equation("EQ-NUM-GAMMA-001")
-@_source("REF-NIST-DLMF-GAMMA", where="Section 5.7", relation="background")
-def _log_gamma_one_plus(a: float) -> float:
-    """Return ``lgamma(1 + a)`` for ``0 < a <= 1/10`` without rounding ``1 + a``.
+@_equation("EQ-NUM-GAMMA-005")
+@_source(
+    "REF-NIST-DLMF-GAMMA",
+    where="Section 5.7(i), Eq. (5.7.3)",
+    relation="background",
+)
+def _log_gamma_near_two(z: float) -> float:
+    """Return ``lgamma(2 + z)`` for ``|z| <= 1/2`` without rounding ``2 + z``.
 
-    ``lgamma(1 + a) = -gamma_E a + sum_(k>=2) zeta(k) (-a)^k / k`` converges
-    for ``|a| < 1``; for ``a <= 1/10`` the terms through ``k = 21`` leave a
-    tail below ``1e-23 a``. ``math.lgamma(1 + a)`` has an absolute error of
-    order ``ulp(1)`` after ``1 + a`` rounds, which is all of the value for
-    ``a`` below ``1e-16``.
+    The terms of the series behind ``k = 27`` add less than ``3e-18 |z|``.
 
     Args:
-        a: Shape in ``(0, 0.1]``.
+        z: Distance from two.
+
+    Returns:
+        ``log Gamma(2 + z)``, accurate in relative terms.
+
+    Equation:
+        [EQ-NUM-GAMMA-005].
+
+    References:
+        [REF-NIST-DLMF-GAMMA, Section 5.7(i), Eq. (5.7.3)].
+
+    """
+    tail = 0.0
+    for coefficient in reversed(_LOG_GAMMA_SERIES):
+        tail = coefficient + z * tail
+    return z * (z * tail + _ONE_MINUS_EULER_GAMMA)
+
+
+@_equation("EQ-NUM-GAMMA-005")
+@_source(
+    "REF-NIST-DLMF-GAMMA",
+    where="Section 5.7(i), Eq. (5.7.3)",
+    relation="background",
+)
+def _log_gamma_one_plus(a: float) -> float:
+    """Return ``lgamma(1 + a)`` for ``0 < a <= 1`` without rounding ``1 + a``.
+
+    ``lgamma(1 + a) = lgamma(2 + a) - log1p(a)`` for ``a <= 1/2``; above it is
+    ``lgamma(2 + z)`` at ``z = a - 1``, which is exact. ``math.lgamma(1 + a)``
+    has an absolute error of order ``ulp(1)`` after ``1 + a`` rounds, which is
+    all of the value for ``a`` below ``1e-16``.
+
+    Args:
+        a: Shape in ``(0, 1]``.
 
     Returns:
         ``log Gamma(1 + a)``, accurate in relative terms.
 
     Equation:
-        [EQ-NUM-GAMMA-001].
+        [EQ-NUM-GAMMA-005].
 
     References:
-        [REF-NIST-DLMF-GAMMA, Section 5.7].
+        [REF-NIST-DLMF-GAMMA, Section 5.7(i), Eq. (5.7.3)].
 
     """
-    tail = 0.0
-    for index in range(len(_ZETA_VALUES) - 1, -1, -1):
-        order = index + 2
-        coefficient = _ZETA_VALUES[index] / order
-        tail = (coefficient if order % 2 == 0 else -coefficient) + a * tail
-    return a * (a * tail - _EULER_GAMMA)
+    if a > 0.5:
+        return _log_gamma_near_two(a - 1.0)
+    return _log_gamma_near_two(a) - math.log1p(a)
 
 
 @_equation("EQ-NUM-GAMMA-001")
 @_source("REF-NIST-DLMF-GAMMA", where="Sections 8.2 and 8.7", relation="background")
 def _gamma_upper_direct(a: float, x: float) -> float:
-    """Return ``Q(a, x)`` for small ``a`` and ``x < a + 1`` without ``1 - P``.
+    """Return ``Q(a, x)`` for ``a < 1`` and ``x < a + 1`` without ``1 - P``.
 
     ``P(a, x) = x^a / Gamma(a + 1) (1 - J)`` with ``J = -a sum_(n>=1) (-x)^n /
     ((a + n) n!)``. With ``L = expm1(a log x)``, ``H = 1/Gamma(a + 1) - 1 =
     expm1(-lgamma(1 + a))`` and ``B = L + H + L H`` (so ``x^a/Gamma(a+1) =
     1 + B``) the complement is ``Q = (1 + B) J - B``. ``L``, ``H`` and ``J``
     are all of order ``a``, so the result keeps its relative accuracy down to
-    ``a = 1e-300``; the cancellation between the two terms is at most a few
-    digits for ``x < 2``.
+    ``a = 1e-300``; the cancellation between the two terms is at most a
+    digit or two for ``x < 2``.
 
     Args:
-        a: Shape in ``(0, 0.1]``.
+        a: Shape in ``(0, 1)``.
         x: Point in ``(0, a + 1)``.
 
     Returns:
@@ -1325,6 +1526,7 @@ def regularized_beta(x: float, a: float, b: float) -> float:
     return regularized_beta_pair(point, 1.0 - point, a, b)
 
 
+@_compiled("regularized_beta")
 @_equation("EQ-NUM-BETA-001")
 @_equation("EQ-NUM-BETA-003")
 @_source(
@@ -1343,12 +1545,11 @@ def regularized_beta_pair(x: float, complement: float, a: float, b: float) -> fl
     recover a small quantity from a difference with one.
 
     The smaller member of the pair ``(I_x(a, b), 1 - I_x(a, b))`` is never
-    obtained as one minus a number close to one: when the symmetry branch
-    would return ``1 - reflected`` with ``reflected > 0.99``, the value is
-    formed from the direct continued fraction past its branch point, or, for
-    ``b <= 0.1`` and ``(1 - x)(a + 1) <= 0.1`` where that fraction needs
-    ``O(1/sqrt(1 - x))`` iterations, from the power series in ``1 - x``
-    (:func:`_beta_small_shape_complement`). If the selected expansion hits its
+    obtained as one minus a number close to one: behind the branch point
+    ``x = (a+1)/(a+b+2)`` the reflected value is at most ``0.87`` for
+    ``b > 1``, and for ``b <= 1`` the value comes from the power series in
+    ``1 - x`` (:func:`_beta_small_shape_complement`), which does not form the
+    reflected one. If the selected expansion hits its
     iteration cap and both shapes are at least eight, the smaller tail of the
     density is integrated directly (:func:`_beta_density_quadrature`); the
     values the expansions return are not changed by that fallback.
@@ -1439,57 +1640,17 @@ def _beta_expansions(
     series = _beta_large_shape(first_shape, second_shape, point, other)
     if series is not None:
         return series
-    front = beta_prefactor(first_shape, second_shape, point, other)
-    split = (first_shape + 1.0) / (first_shape + second_shape + 2.0)
-    if point < split:
-        result = (
-            front
-            * _beta_continued_fraction(first_shape, second_shape, point)
-            / first_shape
-        )
-        return _clamp_probability(result)
-    reflected = (
-        front
-        * _beta_continued_fraction(second_shape, first_shape, other)
-        / second_shape
-    )
-    if reflected <= _BETA_COMPLEMENT_MAX:
-        return _clamp_probability(1.0 - reflected)
-    # The value is below 0.01: ``1 - reflected`` would keep only
-    # ``log10(1/I)`` digits (nothing for a shape near zero), so the direct
-    # expansion is used past its fast-convergence point instead.
-    if (
-        second_shape <= _BETA_SMALL_SHAPE_MAX
-        and other * (first_shape + 1.0) <= _BETA_NEAR_ONE_MAX
-    ):
+    if point < (first_shape + 1.0) / (first_shape + second_shape + 2.0):
+        factor = _beta_continued_fraction(first_shape, second_shape, point, other)
+        front = beta_prefactor(first_shape, second_shape, point, other)
+        return _clamp_probability(front * factor / first_shape)
+    if second_shape <= 1.0:
         small = _beta_small_shape_complement(first_shape, second_shape, other)
         if small is not None:
             return small
-    direct = (
-        front
-        * _beta_continued_fraction(first_shape, second_shape, point, other)
-        / first_shape
-    )
-    return _clamp_probability(direct)
-
-
-# Largest reflected value for which the complement ``1 - reflected`` is used
-# for ``I_x(a, b)``; above it the value is evaluated directly (see
-# :func:`regularized_beta_pair`). Measured worst relative error against
-# 80-digit references over shapes 1e-3..3e3 and points from the branch point
-# upward, by the value of ``reflected``: the subtraction gives 9e-15 up to 0.9,
-# 5e-14 up to 0.99, 6e-13 up to 0.999 and 5e-12 up to 0.9999; the direct
-# expansion past its branch point gives 1e-13, 5e-13, 5e-13 and 4e-13 (at most
-# 80 iterations). The two cross near 0.99, which also leaves every value
-# with ``reflected <= 0.99`` as before.
-_BETA_COMPLEMENT_MAX = 0.99
-# The direct small-shape complement of :func:`_beta_small_shape_complement`
-# is used for ``b <= 0.1`` and ``(1 - x)(a + 1) <= 0.1``: there the continued
-# fraction of ``I_x(a, b)`` needs ``O(1/sqrt(1 - x))`` iterations (beyond its
-# cap for ``1 - x`` below about ``1e-8``) while the power series in ``1 - x``
-# converges in under twenty terms.
-_BETA_SMALL_SHAPE_MAX = 0.1
-_BETA_NEAR_ONE_MAX = 0.1
+    factor = _beta_continued_fraction(second_shape, first_shape, other, point)
+    front = beta_prefactor(first_shape, second_shape, point, other)
+    return _clamp_probability(1.0 - front * factor / second_shape)
 
 
 # Coefficients B_(2k) / (2k (2k - 1)), k = 1..7, of the Stirling series
@@ -1507,8 +1668,8 @@ _STIRLING_COEFFICIENTS = (
 
 @_equation("EQ-NUM-STIRLING-001")
 @_source("REF-NIST-DLMF-GAMMA", where="Sections 5.5 and 5.11", relation="background")
-def _log_gamma_difference(a: float, b: float) -> float:
-    """Return ``lgamma(a + b) - lgamma(a)`` accurately for a small increment.
+def _log_scaled_gamma_ratio(a: float, b: float, y: float) -> float:
+    """Return ``log(y^b Gamma(a + b) / Gamma(a))`` accurately for ``b <= 1``.
 
     The argument is lifted to at least ``15`` by the recurrence
     ``lgamma(z + 1) = lgamma(z) + log z`` (subtracting ``sum log1p(b/(a+j))``),
@@ -1518,14 +1679,17 @@ def _log_gamma_difference(a: float, b: float) -> float:
     z^(1-2k) expm1((1 - 2k) log1p(b/z))`` because the difference of two
     rounded values of ``stirling_error`` would keep only ``1e-18/b`` of its
     digits. Differences of ``math.lgamma`` values likewise keep only about
-    ``log10(b psi(a) / 1e-16)`` digits when ``b`` is small.
+    ``log10(b psi(a) / 1e-16)`` digits when ``b`` is small. The logarithms of
+    ``y`` and ``z`` nearly cancel where the result is needed, so they are one
+    logarithm of ``y z``.
 
     Args:
         a: Finite positive argument.
-        b: Finite positive increment.
+        b: Increment in ``(0, 1]``.
+        y: Point in ``(0, 1)``.
 
     Returns:
-        ``log(Gamma(a + b) / Gamma(a))``.
+        ``b log y + lgamma(a + b) - lgamma(a)``.
 
     Equation:
         [EQ-NUM-STIRLING-001].
@@ -1547,7 +1711,11 @@ def _log_gamma_difference(a: float, b: float) -> float:
     for index, coefficient in enumerate(_STIRLING_COEFFICIENTS, start=1):
         remainder += coefficient * power * math.expm1(-(2 * index - 1) * shift)
         power *= square
-    return b * math.log(z) - b + (z + b - 0.5) * shift + remainder - lift
+    # A product below the normal range has lost digits.
+    product = y * z
+    near = product >= sys.float_info.min
+    logarithm = math.log(product) if near else math.log(y) + math.log(z)
+    return b * logarithm - b + (z + b - 0.5) * shift + remainder - lift
 
 
 @_equation("EQ-NUM-BETA-001")
@@ -1568,14 +1736,13 @@ def _beta_small_shape_complement(a: float, b: float, y: float) -> float | None:
     -B - (1 + B) b T``. ``B = expm1(b log y + lgamma(a + b) - lgamma(a) -
     lgamma(1 + b))`` and ``T`` are both ``O(b)``-small factors formed
     without subtraction from one, so a value as small as ``b`` times a
-    logarithm keeps its relative accuracy. For ``(1 - y)`` above the mean
-    ``-log y`` exceeds ``psi(a) + gamma_E`` so the two terms do not cancel
-    badly.
+    logarithm keeps its relative accuracy. The two terms cancel to about
+    a tenth of their size where ``y (a + 1)`` is near its largest value.
 
     Args:
         a: Finite positive first shape.
-        b: Second shape in ``(0, 0.1]``.
-        y: Complement ``1 - x`` with ``y (a + 1) <= 0.1``.
+        b: Second shape in ``(0, 1]``.
+        y: Complement ``1 - x``, at most ``(b + 1)/(a + b + 2)``.
 
     Returns:
         The value ``I_(1-y)(a, b)`` clamped to ``[0, 1]``, or ``None`` when an
@@ -1589,9 +1756,7 @@ def _beta_small_shape_complement(a: float, b: float, y: float) -> float | None:
         [REF-DIDONATO-MORRIS-1992].
 
     """
-    exponent = (
-        b * math.log(y) + _log_gamma_difference(a, b) - _log_gamma_one_plus(b)
-    )
+    exponent = _log_scaled_gamma_ratio(a, b, y) - _log_gamma_one_plus(b)
     if not math.isfinite(exponent):
         return None
     combined = math.expm1(exponent)
@@ -2010,6 +2175,48 @@ def _beta_large_shape(a: float, b: float, x: float, y: float) -> float | None:
     return _clamp_probability(upper_side if a >= b else lower_side)
 
 
+@_equation("EQ-NUM-BETA-005")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.11", relation="background")
+def _log_central_gamma_ratio(center: float, half: float) -> float:
+    """Return ``log(Gamma(N + h + 1/2) / (Gamma(N - h + 1/2) N^(2h)))``.
+
+    With ``t = h/N`` it is ``-2 N sum_(k>=1) t^(2k+1)/(2k (2k+1))`` plus the
+    difference of two remainders, ``h/(12 (N^2 - h^2))`` and a second term of
+    relative size ``N^-2``. Every term is small; Stirling's formula for each
+    of the two functions has terms of size ``h``.
+
+    Args:
+        center: ``N``, at least ``1e4``.
+        half: ``h`` with ``h^3 <= 3 N^2`` or so.
+
+    Returns:
+        The logarithm of the ratio.
+
+    Equation:
+        [EQ-NUM-BETA-005].
+
+    References:
+        [REF-NIST-DLMF-GAMMA, Section 5.11].
+
+    """
+    t = half / center
+    square = t * t
+    power = half * square
+    total = 0.0
+    order = 2
+    while True:
+        term = power / (order * (order + 1))
+        total += term
+        if term <= 1e-17 * total:
+            break
+        power *= square
+        order += 2
+    scale = 1.0 / (center * center * (1.0 - square))
+    first = half / 12.0 * scale
+    second = 7.0 * half / 1440.0 * (3.0 + square) * scale * scale / (1.0 - square)
+    return first - second - 2.0 * total
+
+
 @_equation("EQ-NUM-BETA-002")
 @_source("REF-NIST-DLMF", where="Sections 4.19 and 24.2", relation="background")
 def _log_sinhc_coefficients() -> list[float]:
@@ -2073,14 +2280,16 @@ def _beta_gamma_series(
     N^(-2n) P(s + 2n, N w)``,
 
     and the same terms with ``Q`` in place of ``P`` give the complementary
-    integral over ``[w, inf)``, an asymptotic expansion in ``1/N`` that is
-    truncated before its terms grow (the large-``L`` expansion behind
-    DiDonato and Morris's ``BGRAT``). The ``P`` series has non-negative terms
-    for ``s >= 1``. The prefactor's logarithm ``L log1pmx(s/L) + (s - 1/2)
-    log(1 + s/L) - s log(1 + (s-1)/(2L)) + stirling(L+s) - stirling(L)``
-    is formed from small terms only, so no ``s log L``-sized cancellation
-    occurs. ``e_n`` follow from ``n e_n = (s - 1) sum_(k=1..n) k l_k
-    e_(n-k)`` with the coefficients of :func:`_log_sinhc_coefficients`.
+    integral over ``[w, inf)``, an asymptotic expansion in ``1/N`` (the
+    large-``L`` expansion behind DiDonato and Morris's ``BGRAT``). Its terms
+    behave like ``(s w^2/24)^n / n!`` far out: they may grow at first. They
+    diverge only behind ``n = pi N``, and ``N`` is at least ``1e4``, so the sum
+    ends where the terms are negligible, and not where they grow. Both series
+    have non-negative terms for ``s >= 1``. The factor in front is
+    :func:`_log_central_gamma_ratio`. ``e_n`` follow from ``n e_n = (s - 1)
+    sum_(k=1..n) k l_k e_(n-k)`` with the coefficients of
+    :func:`_log_sinhc_coefficients`. The argument ``N w`` is formed in
+    double-double arithmetic.
 
     Args:
         large: Large shape ``L``.
@@ -2096,29 +2305,31 @@ def _beta_gamma_series(
         80 terms.
 
     Equation:
-        [EQ-NUM-BETA-002], [EQ-NUM-GAMMA-001], [EQ-NUM-STIRLING-001].
+        [EQ-NUM-BETA-002], [EQ-NUM-BETA-005], [EQ-NUM-GAMMA-001].
 
     References:
         [REF-DIDONATO-MORRIS-1992], [REF-NIST-DLMF-BETA, Section 8.17].
 
     """
-    big_n = large + 0.5 * (small - 1.0)
-    w = -math.log1p(-point) if point <= 0.5 else -math.log(complement)
-    z = big_n * w
-    ratio = small / large
-    log_prefactor = (
-        large * log1pmx(ratio)
-        + (small - 0.5) * math.log1p(ratio)
-        - small * math.log1p(0.5 * (small - 1.0) / large)
-        + stirling_error(large + small)
-        - stirling_error(large)
-    )
+    middle = two_sum(large, 0.5 * (small - 1.0))
+    big_n = middle[0]
+    if point <= 0.5:
+        rest = dd_log1pmx((-point, 0.0))
+        w = dd_add((point, 0.0), (-rest[0], -rest[1]))
+    else:
+        logarithm = dd_log((complement, 0.0))
+        w = (-logarithm[0], -logarithm[1])
+    argument = dd_mul(middle, w)
+    z = argument[0]
+    log_prefactor = _log_central_gamma_ratio(big_n, 0.5 * small)
+    ratio = z / big_n
+    width = 1.0
+    slope = 0.0
     coefficients = _log_sinhc_coefficients()
     exponent = small - 1.0
     e_values = [1.0]
     weight = 1.0
     total = 0.0
-    previous = math.inf
     for n in range(_LOG_SINHC_TERMS):
         shape = small + 2.0 * n
         if n > 0:
@@ -2131,22 +2342,62 @@ def _beta_gamma_series(
             first_factor = small if n == 1 and small < 1.0 else shape - 2.0
             weight *= first_factor * (shape - 1.0) / (big_n * big_n)
         factor = e_values[n] * weight
-        if upper:
-            term = factor * regularized_gamma_p(shape, z)
-        else:
-            term = factor * regularized_gamma_q(shape, z)
-            if n > 1 and abs(term) > abs(previous):
-                break
-            previous = term
+        slope += e_values[n] * width
+        width *= ratio * ratio
+        tail = regularized_gamma_p if upper else regularized_gamma_q
+        term = factor * tail(shape, z)
         total += term
         if n > 0 and abs(term) <= 1e-17 * abs(total):
             break
     else:
         return None
+    if z > 0.0:
+        # The second part of the argument. Far out one rounding of z costs as many
+        # digits as the exponent has.
+        change = gamma_prefactor(small, z) * (argument[1] / z) * slope
+        total += change if upper else -change
     return _clamp_probability(math.exp(log_prefactor) * total)
 
 
-@_equation("EQ-NUM-BETA-001")
+@_equation("EQ-NUM-BETA-004")
+@_equation("EQ-NUM-DD-001")
+@_source("REF-DIDONATO-MORRIS-1992", where=None, relation="background")
+def _beta_first_denominator(a: float, b: float, x: float, y: float) -> float:
+    """Return ``a + 1 - (a + b) x`` for ``y = 1 - x``, rounded about once.
+
+    The smaller of ``x`` and ``y`` is taken as exact. In plain arithmetic the
+    error of ``(a + b) x`` alone is ``a`` units in the last place of one,
+    while the result is of the size of one near the mean.
+
+    Args:
+        a: Validated positive first shape.
+        b: Validated positive second shape.
+        x: Validated point.
+        y: ``1 - x`` formed without cancellation.
+
+    Returns:
+        ``1 + a y - b x``.
+
+    Equation:
+        [EQ-NUM-BETA-004], [EQ-NUM-DD-001].
+
+    References:
+        [REF-DIDONATO-MORRIS-1992].
+
+    """
+    if not _in_safe_range(a, b):
+        return a * y - b * x + 1.0
+    total = two_sum(a, b)
+    if x <= 0.5:
+        part = dd_mul(total, (x, 0.0))
+        excess = dd_add((a, 0.0), (-part[0], -part[1]))
+    else:
+        excess = dd_add(dd_mul(total, (y, 0.0)), (-b, 0.0))
+    return dd_add(excess, (1.0, 0.0))[0]
+
+
+@_equation("EQ-NUM-BETA-004")
+@_source("REF-DIDONATO-MORRIS-1992", where=None, relation="background")
 @_source(
     "REF-NIST-DLMF-BETA",
     where="DLMF 8.17.22-8.17.23",
@@ -2159,14 +2410,16 @@ def _beta_continued_fraction(
 ) -> float:
     """Evaluate the incomplete-beta continued-fraction factor.
 
+    The even part of the fraction of DLMF 8.17.22 is used: each of its steps
+    does the work of two. Up to ``x = a/(a+b)`` its first denominators are
+    sums of positive terms, where the original fraction subtracts numbers of
+    size one that agree to ``1/a``.
+
     Args:
         a: Validated positive first shape.
         b: Validated positive second shape.
         x: Validated point strictly between zero and one.
-        complement: Optional accurate value of ``1 - x``. When given, the first
-            denominator ``1 - (a+b) x/(a+1)`` is formed as
-            ``((1-b) + (a+b)(1-x))/(a+1)``, which does not cancel for ``x``
-            near one; without it the expression is the original one.
+        complement: Accurate value of ``1 - x``; formed here if it is left out.
 
     Returns:
         Continued-fraction multiplier used by ``I_x(a,b)``.
@@ -2175,49 +2428,33 @@ def _beta_continued_fraction(
         ArithmeticError: If convergence is not reached within the iteration cap.
 
     Equation:
-        [EQ-NUM-BETA-001].
+        [EQ-NUM-BETA-004].
 
     References:
-        [REF-NIST-DLMF-BETA, Section 8.17].
+        [REF-NIST-DLMF-BETA, Section 8.17], [REF-DIDONATO-MORRIS-1992].
 
     """
+    y = 1.0 - x if complement is None else complement
+    start = _beta_first_denominator(a, b, x, y)
     total_shape = a + b
-    a_plus_one = a + 1.0
-    a_minus_one = a - 1.0
-    c = 1.0
-    if complement is None:
-        d = 1.0 - total_shape * x / a_plus_one
-    else:
-        d = ((1.0 - b) + total_shape * complement) / a_plus_one
-    if abs(d) < _FPMIN:
-        d = _FPMIN
-    d = 1.0 / d
-    fraction = d
+    fraction = start / (a + 1.0)
+    if abs(fraction) < _FPMIN:
+        fraction = _FPMIN
+    c = fraction
+    d = 0.0
+    lead = 1.0  # a + m - 1; the factor a of the first numerator is left out
     settled: int | None = None
     for index in range(1, _MAX_ITERATIONS + 1):
-        doubled = 2.0 * index
-        coefficient = (
-            index * (b - index) * x / ((a_minus_one + doubled) * (a + doubled))
-        )
-        d = 1.0 + coefficient * d
+        odd = a + (2 * index - 1)
+        rise = index * (b - index) * x / odd
+        numerator = lead * ((total_shape + (index - 1)) * x / odd) * rise
+        lead = a + index
+        share = lead / (a + (2 * index + 1))
+        denominator = index + rise + share * (start + index * (1.0 + y))
+        d = denominator + numerator * d
         if abs(d) < _FPMIN:
             d = _FPMIN
-        c = 1.0 + coefficient / c
-        if abs(c) < _FPMIN:
-            c = _FPMIN
-        d = 1.0 / d
-        fraction *= d * c
-
-        coefficient = -(
-            (a + index)
-            * (total_shape + index)
-            * x
-            / ((a + doubled) * (a_plus_one + doubled))
-        )
-        d = 1.0 + coefficient * d
-        if abs(d) < _FPMIN:
-            d = _FPMIN
-        c = 1.0 + coefficient / c
+        c = denominator + numerator / c
         if abs(c) < _FPMIN:
             c = _FPMIN
         d = 1.0 / d
@@ -2226,7 +2463,7 @@ def _beta_continued_fraction(
         if abs(delta - 1.0) <= _EPSILON:
             settled = index if settled is None else settled
             if abs(delta - 1.0) <= _FRACTION_FINE or index - settled >= _FRACTION_EXTRA:
-                return fraction
+                return 1.0 / fraction
     raise ArithmeticError("regularized-beta continued fraction did not converge")
 
 
@@ -2274,7 +2511,82 @@ def beta_continued_fraction(
     return _beta_continued_fraction(a, b, x, complement)
 
 
-_ENTROPY_ASYMPTOTIC_SHAPE = 15.0
+_ENTROPY_ASYMPTOTIC_SHAPE = 2.0
+
+
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-NIST-DLMF-GAMMA", where="Section 5.11", relation="background")
+def stirling_remainder(x: float) -> float:
+    """Return the remainder of Stirling's formula to some ``1e-16``.
+
+    From ``x = 15`` on it is :func:`stirling_error`. That function takes the defining
+    difference below, whose terms go up to 40, which is what the prefactors need. Here
+    the argument is lifted with ``e(x) - e(x + 1) = (x + 1/2) log(1 + 1/x) - 1``.
+
+    Args:
+        x: Argument, two or more.
+
+    Equation:
+        [EQ-NUM-STIRLING-001].
+
+    References:
+        [REF-NIST-DLMF-GAMMA, Section 5.11].
+
+    """
+    steps = []
+    while x < STIRLING_SERIES_START:
+        steps.append((x + 0.5) * math.log1p(1.0 / x) - 1.0)
+        x += 1.0
+    return math.fsum(steps) + stirling_error(x)
+
+
+@_equation("EQ-INFO-DH-003")
+def _entropy_share(x: float, step: float) -> float:
+    """Return ``e(x) + (x + step) L(x)``, what is left of a large shape in an entropy.
+
+    Args:
+        x: Shape, two or more.
+        step: Number that comes from the density.
+
+    References:
+        [EQ-INFO-DH-003]. No outside source is needed.
+
+    """
+    return stirling_remainder(x) + (x + step) * log_minus_digamma(x)
+
+
+@_equation("EQ-INFO-DH-003")
+@_equation("EQ-NUM-DIGAMMA-001")
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+@_source("REF-NIST-DLMF-GAMMA", where="Sections 5.2 and 5.11", relation="background")
+def gamma_entropy_nats(shape: float) -> float:
+    """Return the differential entropy of ``Gamma(k, 1)`` in nats.
+
+    ``h = k + log Gamma(k) + (1 - k) psi(k)``. For ``k >= 2`` the terms of size
+    ``k log k`` cancel analytically: with the Stirling remainder ``e(k) = log
+    Gamma(k) - (k - 1/2) log k + k - log sqrt(2 pi)`` and ``L(k) = log k -
+    psi(k)`` it is ``log sqrt(2 pi) + (log k)/2 + e(k) + (k - 1) L(k)``, which
+    keeps its accuracy for every large ``k`` (the direct sum loses all digits
+    near ``k = 1e15``).
+
+    Args:
+        shape: Finite positive shape ``k``.
+
+    Returns:
+        Differential entropy for a unit rate.
+
+    Equation:
+        [EQ-INFO-DH-003], [EQ-NUM-STIRLING-001], [EQ-NUM-DIGAMMA-001].
+
+    References:
+        [REF-COVER-THOMAS-2006, Chapter 8], [REF-NIST-DLMF-GAMMA, Sections
+        5.2 and 5.11].
+
+    """
+    if shape < _ENTROPY_ASYMPTOTIC_SHAPE:
+        return shape + math.lgamma(shape) + (1.0 - shape) * digamma(shape)
+    return _LOG_SQRT_TWO_PI + 0.5 * math.log(shape) + _entropy_share(shape, -1.0)
 
 
 @_equation("EQ-INFO-DH-003")
@@ -2286,7 +2598,7 @@ def beta_entropy_nats(a: float, b: float) -> float:
     """Return the ``Beta(a, b)`` differential entropy in nats.
 
     ``h = log B(a, b) - (a - 1) psi(a) - (b - 1) psi(b) + (a + b - 2) psi(a + b)``.
-    When ``max(a, b) >= 15`` each large argument ``x`` is expanded as
+    When ``max(a, b) >= 2`` each such argument ``x`` is expanded as
     ``log Gamma(x) = (x - 1/2) log x - x + log sqrt(2 pi) + e(x)`` and
     ``psi(x) = log x - L(x)`` (Stirling remainder ``e``, ``L = log - psi``),
     so the terms of size ``x log x`` and ``x`` cancel analytically; the direct
@@ -2327,23 +2639,48 @@ def beta_entropy_nats(a: float, b: float) -> float:
     total = small + large
     # Large-argument part: (log x)/2 + e(x) + (x - 1) L(x) for the larger
     # shape, minus 3 (log s)/2 + e(s) + (s - 2) L(s) for the sum.
-    value = (
-        0.5 * math.log(large)
-        - 1.5 * math.log(total)
-        + stirling_error(large)
-        - stirling_error(total)
-        + (large - 1.0) * log_minus_digamma(large)
-        - (total - 2.0) * log_minus_digamma(total)
-    )
+    value = 0.5 * math.log(large) - 1.5 * math.log(total)
+    value += _entropy_share(large, -1.0) - _entropy_share(total, -2.0)
     if small >= _ENTROPY_ASYMPTOTIC_SHAPE:
         # The linear terms -a - b + s cancel exactly; one log sqrt(2 pi) stays.
-        value += (
-            _LOG_SQRT_TWO_PI
-            + 0.5 * math.log(small)
-            + stirling_error(small)
-            + (small - 1.0) * log_minus_digamma(small)
-        )
+        value += _LOG_SQRT_TWO_PI + 0.5 * math.log(small) + _entropy_share(small, -1.0)
     else:
         # The linear terms -large + s equal the small shape exactly.
         value += math.lgamma(small) - (small - 1.0) * digamma(small) + small
     return value
+
+
+@_equation("EQ-DIST-SHAPE-003")
+@_equation("EQ-NUM-STIRLING-001")
+@_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+def fisher_entropy_nats(a: float, b: float) -> float:
+    """Return the entropy of the F law with ``2 a`` and ``2 b`` degrees of freedom.
+
+    It is ``H(Beta(a, b)) + log(b/a) + 2 [psi(a + b) - psi(b)]``. For a shape from two
+    on the logarithms of this sum are collected, as in :func:`beta_entropy_nats`. With
+    two such shapes ``log(2 pi (1/a + 1/b))/2`` is left.
+
+    Args:
+        a: Positive first shape.
+        b: Positive second shape.
+
+    Equation:
+        [EQ-DIST-SHAPE-003], [EQ-NUM-STIRLING-001].
+
+    References:
+        [REF-COVER-THOMAS-2006, Chapter 8].
+
+    """
+    total = a + b
+    if max(a, b) < _ENTROPY_ASYMPTOTIC_SHAPE:
+        rise = math.log1p(a / b) + (log_minus_digamma(b) - log_minus_digamma(total))
+        return beta_entropy_nats(a, b) + (math.log(b) - math.log(a)) + 2.0 * rise
+    value = -_entropy_share(total, 0.0)
+    if min(a, b) >= _ENTROPY_ASYMPTOTIC_SHAPE:
+        value += _LOG_SQRT_TWO_PI + 0.5 * math.log(1.0 / a + 1.0 / b)
+        return value + _entropy_share(a, -1.0) + _entropy_share(b, 1.0)
+    if a < b:
+        value += 0.5 * math.log1p(a / b) - math.log(a) + _entropy_share(b, 1.0)
+        return value + math.lgamma(a) - (a - 1.0) * digamma(a) + a
+    value += 0.5 * math.log1p(b / a) + math.log(b) + _entropy_share(a, -1.0)
+    return value + math.lgamma(b) - (b + 1.0) * digamma(b) + b

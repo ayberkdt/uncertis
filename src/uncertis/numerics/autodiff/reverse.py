@@ -1042,11 +1042,14 @@ class ReverseVariable(_TapeOperand):
                         (self.index,),
                         (other * math.pow(a, other - 1.0),),
                     )
+            elif other == 2 and isinstance(a, _TapeOperand):
+                # A number that is followed has to do what a float does above.
+                return self.tape.push(a * a, (self.index,), (2.0 * a,))
         if _is_constant(other):
             exponent = other
             if exponent == 0.0:
                 return self._unary(_real_pow(self.value, 0.0), 0.0)
-            if _primal(self) == 0.0 and exponent < 1.0:
+            if exponent < 1.0 and _primal(self) == 0.0:
                 raise _not_differentiable(f"x ** {exponent!r}", self)
             return self._unary(
                 _real_pow(self.value, exponent),

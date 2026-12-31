@@ -67,36 +67,43 @@ References:
 
 """
 
-from uncertis.uq.sampling.designs import (
-    HALTON_MAX_DIMENSION,
-    SOBOL_MAX_DIMENSION,
-    SamplingDesign,
-    SobolBalanceWarning,
-    halton,
-    iman_conover,
-    latin_hypercube,
-    maximin_criterion,
-    maximin_latin_hypercube,
-    monte_carlo_design,
-    radical_inverse,
-    sobol,
-    star_discrepancy_bound,
-)
-from uncertis.uq.sampling.lattice import (
-    LatticeRule,
-    cbc_generating_vector,
-    korobov_generating_vector,
-    korobov_vector,
-    lattice_squared_error,
-    rank1_lattice,
-)
-from uncertis.uq.sampling.randomized_integration import (
-    RQMC_METHODS,
-    RQMCResult,
-    median_random_lattice,
-    rqmc_mean,
-    rqmc_median,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.uq.sampling.designs import (
+        HALTON_MAX_DIMENSION,
+        SOBOL_MAX_DIMENSION,
+        SamplingDesign,
+        SobolBalanceWarning,
+        halton,
+        iman_conover,
+        latin_hypercube,
+        maximin_criterion,
+        maximin_latin_hypercube,
+        monte_carlo_design,
+        radical_inverse,
+        sobol,
+        star_discrepancy_bound,
+    )
+    from uncertis.uq.sampling.lattice import (
+        LatticeRule,
+        cbc_generating_vector,
+        korobov_generating_vector,
+        korobov_vector,
+        lattice_squared_error,
+        rank1_lattice,
+    )
+    from uncertis.uq.sampling.randomized_integration import (
+        RQMC_METHODS,
+        RQMCResult,
+        median_random_lattice,
+        rqmc_mean,
+        rqmc_median,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "HALTON_MAX_DIMENSION",

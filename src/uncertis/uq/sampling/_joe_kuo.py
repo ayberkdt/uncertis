@@ -54,6 +54,8 @@ verbatim (also in ``LICENSES/JOE-KUO-SOBOL.txt``):
 
 from __future__ import annotations
 
+from functools import cache
+
 from uncertis._scimeta import source as _source
 
 JOE_KUO_MAX_DIMENSION = 1024
@@ -976,6 +978,7 @@ _RECORDS = """
 """
 
 
+@cache
 @_source("REF-JOE-KUO-2008", where=None, relation="background")
 def joe_kuo_table() -> tuple[tuple[int, int, tuple[int, ...]], ...]:
     """Return ``(s, a, (m_1, ..., m_s))`` for Sobol dimensions 2 to 1024.

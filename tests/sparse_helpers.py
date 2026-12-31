@@ -165,6 +165,7 @@ MAKERS = {
     "sparse_scatter": scatter,
     "sparse_flip": flip,
     "sparse_ordering": symmetric,
+    "sparse_minimum_degree": symmetric,
     "sparse_upper": triangle,
     "sparse_tree": tree,
     "sparse_pattern": pattern,

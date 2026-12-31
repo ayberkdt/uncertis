@@ -11,18 +11,27 @@ an error estimate and a status for every entry.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from typing import Any, TypeVar
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import finite_value as _finite_value
+from uncertis.core.kernels import compiled
+from uncertis.core.many_points import (
+    Ahead,
+    outcomes_at,
+    takes_many,
+    values_of_groups,
+)
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Matrix, Vector, as_vector, transpose
 from uncertis.numerics.optimize._common import _EPS, ScalarFunction, VectorFunction
 
+_F = TypeVar("_F", bound=Callable[..., Any])
 _FORWARD_FACTOR = math.sqrt(_EPS)
 _CENTRAL_FACTOR = _EPS ** (1.0 / 3.0)
 
@@ -121,13 +130,10 @@ def _difference_steps(
                 raise ValueError("relative_step must be positive")
         scales = _per_coordinate(typical_scale, size, "typical_scale", 1.0)
         raw = tuple(
-            multiplier * max(abs(x), s) for x, s in zip(point, scales, strict=True)
+            [multiplier * max(abs(x), s) for x, s in zip(point, scales, strict=True)]
         )
-    steps: list[float] = []
-    for x, h in zip(point, raw, strict=True):
-        exact = (x + h) - x
-        steps.append(exact if exact > 0.0 else h)
-    return tuple(steps)
+    moves = [(x + h) - x for x, h in zip(point, raw, strict=True)]
+    return tuple([m if m > 0.0 else h for m, h in zip(moves, raw, strict=True)])
 
 
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
@@ -166,8 +172,8 @@ def _try_vector(function: VectorFunction, point: Vector) -> Vector | None:
         raw = function(point)
     except (ValueError, ArithmeticError):
         return None
-    values = tuple(float(v) for v in raw)
-    return values if all(math.isfinite(v) for v in values) else None
+    values = tuple(map(float, raw))
+    return values if all(map(math.isfinite, values)) else None
 
 
 @_source(
@@ -185,6 +191,118 @@ def _moved(point: Vector, index: int, delta: float) -> Vector:
     moved = list(point)
     moved[index] += delta
     return tuple(moved)
+
+
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@compiled("both_sides")
+def _both_sides(point: Vector, steps: Vector) -> list[Vector]:
+    """Return the points of all central differences.
+
+    References:
+        [REF-NOCEDAL-WRIGHT-2006, Section 8.1]. No equation is evaluated.
+
+    """
+    places: list[Vector] = []
+    for index, (x, h) in enumerate(zip(point, steps, strict=True)):
+        before, behind = point[:index], point[index + 1 :]
+        places.append((*before, x + h, *behind))
+        places.append((*before, x - h, *behind))
+    return places
+
+
+@_equation("EQ-OPT-FD-001")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@compiled("quotients")
+def _central_quotients(found: Sequence[Any], steps: Vector) -> Vector | None:
+    """Return a gradient from the outcomes at :func:`_both_sides`.
+
+    Returns:
+        The central quotients, or ``None`` if one of the outcomes is not a finite float.
+
+    References:
+        [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+    """
+    if not ({float}.issuperset(map(type, found)) and all(map(math.isfinite, found))):
+        return None
+    sides = zip(found[::2], found[1::2], steps, strict=True)
+    return tuple([(upper - lower) / (2.0 * h) for upper, lower, h in sides])
+
+
+@_equation("EQ-OPT-FD-001")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@compiled("quotient_rows")
+def _central_rows(found: Sequence[Any], steps: Vector) -> Matrix | None:
+    """Return a Jacobian from the outcomes at :func:`_both_sides`.
+
+    Returns:
+        The rows of the central quotients, or ``None`` if the outcomes are not vectors
+        of finite floats with one length.
+
+    References:
+        [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+    """
+    if not {tuple, list}.issuperset(map(type, found)):
+        return None
+    if len({*map(len, found)}) != 1 or not found[0]:
+        return None
+    for values in found:
+        if not {float}.issuperset(map(type, values)):
+            return None
+        if not all(map(math.isfinite, values)):
+            return None
+    columns = []
+    for upper, lower, h in zip(found[::2], found[1::2], steps, strict=True):
+        both = 2.0 * h
+        columns.append([(u - v) / both for u, v in zip(upper, lower, strict=True)])
+    return tuple(zip(*columns, strict=True))
+
+
+@_equation("EQ-OPT-FD-001")
+@_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+def _known_differences(
+    function: Callable[[Vector], Any], point: Vector, steps: Vector, kind: type
+) -> Any | None:
+    """Return the central differences of a function that forms them itself.
+
+    A recorded function does. It repeats for every coordinate only what depends on it.
+    The name of its method is private, so no function of a user has it by accident.
+
+    Args:
+        function: The function.
+        point: The point.
+        steps: One step for each coordinate.
+        kind: Type of the entries that are wanted: ``float`` for a gradient, ``tuple``
+            for the rows of a Jacobian.
+
+    Returns:
+        The differences, or ``None`` if the function has none or others.
+
+    References:
+        [EQ-OPT-FD-001], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+    """
+    differences = getattr(function, "_central_differences", None)
+    if differences is None:
+        return None
+    found = differences(point, steps)
+    return found if found and type(found[0]) is kind else None
+
+
+@_equation("EQ-BATCH-001")
+def _asked_ahead(function: _F, points: Iterable[Vector]) -> _F | Ahead:
+    """Return a function that knows its values at some points, if it takes many.
+
+    References:
+        [EQ-BATCH-001].
+
+    """
+    if isinstance(function, Ahead) or not takes_many(function):
+        return function
+    ahead = Ahead(function)
+    ahead.ask(points)
+    return ahead
 
 
 @_equation("EQ-OPT-FD-004")
@@ -229,13 +347,15 @@ def _one_sided(
     if far is not None and len(far) == len(centre):
         return (
             tuple(
-                direction * (-3.0 * c + 4.0 * n - f) / (2.0 * h)
-                for c, n, f in zip(centre, near, far, strict=True)
+                [
+                    direction * (-3.0 * c + 4.0 * n - f) / (2.0 * h)
+                    for c, n, f in zip(centre, near, far, strict=True)
+                ]
             ),
             1,
         )
     return (
-        tuple(direction * (n - c) / h for c, n in zip(centre, near, strict=True)),
+        tuple([direction * (n - c) / h for c, n in zip(centre, near, strict=True)]),
         1,
     )
 
@@ -302,10 +422,9 @@ def _difference_columns(
             if upper is not None and lower is not None:
                 if len(upper) != len(lower):
                     raise ValueError("vector function changed output length")
+                both = 2.0 * h
                 columns.append(
-                    tuple(
-                        (u - v) / (2.0 * h) for u, v in zip(upper, lower, strict=True)
-                    )
+                    tuple([(u - v) / both for u, v in zip(upper, lower, strict=True)])
                 )
                 continue
         else:
@@ -315,7 +434,7 @@ def _difference_columns(
                 if len(upper) != len(value):
                     raise ValueError("vector function changed output length")
                 columns.append(
-                    tuple((u - c) / h for u, c in zip(upper, value, strict=True))
+                    tuple([(u - c) / h for u, c in zip(upper, value, strict=True)])
                 )
                 continue
             lower = evaluate(_moved(point, index, -h))
@@ -410,6 +529,19 @@ def central_gradient(
         typical_scale=typical_scale,
     )
 
+    known = _known_differences(function, point, steps, float)
+    if known is not None:
+        return known, 2 * len(point)
+    asked: ScalarFunction = function
+    if takes_many(function) and not isinstance(function, Ahead):
+        places = _both_sides(point, steps)
+        found = outcomes_at(function, places)
+        gradient = _central_quotients(found, steps)
+        if gradient is not None:
+            return gradient, len(places)
+        asked = ahead = Ahead(function)
+        ahead.put(places, found)
+
     def evaluate(at: Vector) -> Vector | None:
         """Wrap the scalar function as a one-component vector function.
 
@@ -417,7 +549,7 @@ def central_gradient(
             [REF-NOCEDAL-WRIGHT-2006, Section 8.1]. No equation is evaluated.
 
         """
-        value = _try_value(function, at)
+        value = _try_value(asked, at)
         return None if value is None else (value,)
 
     columns, evaluations = _difference_columns(
@@ -489,6 +621,12 @@ def forward_gradient(
         typical_scale=typical_scale,
     )
 
+    centre = None if value is None else (require_finite_real(value, name="value"),)
+    ahead = [_moved(point, index, h) for index, h in enumerate(steps)]
+    if centre is None:
+        ahead.append(point)
+    asked = _asked_ahead(function, ahead)
+
     def evaluate(at: Vector) -> Vector | None:
         """Wrap the scalar function as a one-component vector function.
 
@@ -496,10 +634,9 @@ def forward_gradient(
             [REF-NOCEDAL-WRIGHT-2006, Section 8.1]. No equation is evaluated.
 
         """
-        result = _try_value(function, at)
+        result = _try_value(asked, at)
         return None if result is None else (result,)
 
-    centre = None if value is None else (require_finite_real(value, name="value"),)
     columns, evaluations = _difference_columns(
         evaluate, point, steps, central=False, centre=centre
     )
@@ -571,6 +708,19 @@ def central_jacobian(
         typical_scale=typical_scale,
     )
 
+    known = _known_differences(function, point, steps, tuple)
+    if known is not None:
+        return known, 2 * len(point)
+    asked: VectorFunction = function
+    if takes_many(function) and not isinstance(function, Ahead):
+        places = _both_sides(point, steps)
+        found = outcomes_at(function, places)
+        rows = _central_rows(found, steps)
+        if rows is not None:
+            return rows, len(places)
+        asked = ahead = Ahead(function)
+        ahead.put(places, found)
+
     def evaluate(at: Vector) -> Vector | None:
         """Evaluate the vector function, ``None`` on failure.
 
@@ -578,7 +728,7 @@ def central_jacobian(
             [REF-NOCEDAL-WRIGHT-2006, Section 8.1]. No equation is evaluated.
 
         """
-        return _try_vector(function, at)
+        return _try_vector(asked, at)
 
     columns, evaluations = _difference_columns(
         evaluate, point, steps, central=True, centre=None
@@ -1062,35 +1212,49 @@ def central_hessian(
         step=None,
         typical_scale=typical_scale,
     )
-    center = _finite_value(function(point), "f(x)")
-    evaluations = 1
-    hessian = [[0.0] * size for _ in range(size)]
+    axes = [_moved(point, i, move) for i, h in enumerate(steps) for move in (h, -h)]
 
-    def shifted(i: int, si: float, j: int | None = None, sj: float = 0.0) -> float:
-        """Evaluate the function at a point shifted along one or two axes.
+    def places() -> Iterator[list[Vector]]:
+        """Yield the point, and for each coordinate the places that it needs.
 
         References:
             [EQ-OPT-FD-002], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
 
         """
-        nonlocal evaluations
-        moved = list(point)
-        moved[i] += si * steps[i]
-        if j is not None:
-            moved[j] += sj * steps[j]
-        evaluations += 1
-        return _finite_value(function(tuple(moved)), "f(shifted x)")
+        yield [point]
+        for i in range(size):
+            above, below = axes[2 * i], axes[2 * i + 1]
+            yield [above, below]
+            for j in range(i + 1, size):
+                yield [
+                    _moved(side, j, move)
+                    for side in (above, below)
+                    for move in (steps[j], -steps[j])
+                ]
 
+    values = values_of_groups(
+        function, ([place] for group in places() for place in group)
+    )
+
+    def after(name: str = "f(shifted x)") -> float:
+        """Return the value at the next place.
+
+        References:
+            [EQ-OPT-FD-002], [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
+
+        """
+        return _finite_value(next(values)[0], name)
+
+    center = after("f(x)")
+    hessian = [[0.0] * size for _ in range(size)]
     for i in range(size):
-        plus = shifted(i, 1.0)
-        minus = shifted(i, -1.0)
+        plus = after()
+        minus = after()
         hessian[i][i] = (plus - 2.0 * center + minus) / (steps[i] ** 2)
         for j in range(i + 1, size):
-            value = (
-                shifted(i, 1.0, j, 1.0)
-                - shifted(i, 1.0, j, -1.0)
-                - shifted(i, -1.0, j, 1.0)
-                + shifted(i, -1.0, j, -1.0)
-            ) / (4.0 * steps[i] * steps[j])
+            value = (after() - after() - after() + after()) / (
+                4.0 * steps[i] * steps[j]
+            )
             hessian[i][j] = hessian[j][i] = value
+    evaluations = 1 + 2 * size * size
     return tuple(tuple(row) for row in hessian), evaluations

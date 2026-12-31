@@ -74,90 +74,102 @@ References:
 
 """
 
-from uncertis.uq.modeling.benchmarks import (
-    FLOOD_INPUT_NAMES,
-    FLOOD_NOMINAL,
-    FLOOD_NOMINAL_STANDARD_DEVIATIONS,
-    FOUR_BRANCH_REFERENCE_PROBABILITY,
-    ISHIGAMI_FIRST_ORDER,
-    ISHIGAMI_TOTAL,
-    OSCILLATOR_INPUT_NAMES,
-    OSCILLATOR_REFERENCE_PROBABILITY,
-    RASTRIGIN_REFERENCE_PROBABILITY,
-    flood_cost,
-    flood_model,
-    flood_overflow,
-    four_branch,
-    four_branch_model,
-    ishigami,
-    ishigami_model,
-    oscillator,
-    oscillator_model,
-    rastrigin,
-    rastrigin_model,
-)
-from uncertis.uq.modeling.copulas import (
-    ArchimedeanCopula,
-    ClaytonCopula,
-    Copula,
-    FrankCopula,
-    GaussianCopula,
-    GumbelCopula,
-    IndependenceCopula,
-    NearestCorrelation,
-    StudentTCopula,
-    frank_tau,
-    nearest_correlation_matrix,
-)
-from uncertis.uq.modeling.fitting import (
-    CopulaFit,
-    GaussianCopulaFit,
-    JointInputFit,
-    archimedean_theta_from_tau,
-    fit_copula,
-    fit_gaussian_copula,
-    fit_joint_input,
-    kendall_tau,
-    kendall_to_latent_correlation,
-    normal_scores,
-    pseudo_observations,
-    spearman_to_latent_correlation,
-)
-from uncertis.uq.modeling.inputs import (
-    ContinuousMarginal,
-    DiscreteMarginal,
-    IntegerCodedCategorical,
-    IntervalInput,
-    JointInput,
-    RandomInput,
-    gauss_hermite,
-    is_discrete_law,
-    nataf_correlation,
-    standard_normal_cdf,
-    standard_normal_quantile,
-)
-from uncertis.uq.modeling.model import (
-    EvaluationBatch,
-    EvaluationCounter,
-    ProbabilisticModel,
-)
-from uncertis.uq.modeling.random_field import RandomFieldInput, karhunen_loeve_inputs
-from uncertis.uq.modeling.tensor_inputs import (
-    TensorCopula,
-    joint_input_from_density,
-)
-from uncertis.uq.modeling.vines import (
-    PAIR_COPULA_FAMILIES,
-    CVineCopula,
-    DVineCopula,
-    PairCopula,
-    VineCopula,
-    VineCopulaFit,
-    VineEdge,
-    VineEdgeFit,
-    fit_vine_copula,
-    kendall_independence_p_value,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.uq.modeling.benchmarks import (
+        FLOOD_INPUT_NAMES,
+        FLOOD_NOMINAL,
+        FLOOD_NOMINAL_STANDARD_DEVIATIONS,
+        FOUR_BRANCH_REFERENCE_PROBABILITY,
+        ISHIGAMI_FIRST_ORDER,
+        ISHIGAMI_TOTAL,
+        OSCILLATOR_INPUT_NAMES,
+        OSCILLATOR_REFERENCE_PROBABILITY,
+        RASTRIGIN_REFERENCE_PROBABILITY,
+        flood_cost,
+        flood_model,
+        flood_overflow,
+        four_branch,
+        four_branch_model,
+        ishigami,
+        ishigami_model,
+        oscillator,
+        oscillator_model,
+        rastrigin,
+        rastrigin_model,
+    )
+    from uncertis.uq.modeling.copulas import (
+        ArchimedeanCopula,
+        ClaytonCopula,
+        Copula,
+        FrankCopula,
+        GaussianCopula,
+        GumbelCopula,
+        IndependenceCopula,
+        NearestCorrelation,
+        StudentTCopula,
+        frank_tau,
+        nearest_correlation_matrix,
+    )
+    from uncertis.uq.modeling.fitting import (
+        CopulaFit,
+        GaussianCopulaFit,
+        JointInputFit,
+        archimedean_theta_from_tau,
+        fit_copula,
+        fit_gaussian_copula,
+        fit_joint_input,
+        kendall_tau,
+        kendall_to_latent_correlation,
+        normal_scores,
+        pseudo_observations,
+        spearman_to_latent_correlation,
+    )
+    from uncertis.uq.modeling.inputs import (
+        ContinuousMarginal,
+        DiscreteMarginal,
+        IntegerCodedCategorical,
+        IntervalInput,
+        JointInput,
+        RandomInput,
+        gauss_hermite,
+        is_discrete_law,
+        nataf_correlation,
+        standard_normal_cdf,
+        standard_normal_quantile,
+    )
+    from uncertis.uq.modeling.model import (
+        EvaluationBatch,
+        EvaluationCounter,
+        ModelFunction,
+        ProbabilisticModel,
+    )
+    from uncertis.uq.modeling.random_field import (
+        RandomFieldInput,
+        karhunen_loeve_inputs,
+    )
+    from uncertis.uq.modeling.recorded_model import RecordedModel
+    from uncertis.uq.modeling.tensor_inputs import (
+        TensorCopula,
+        joint_input_from_density,
+    )
+    from uncertis.uq.modeling.vines import (
+        PAIR_COPULA_FAMILIES,
+        CVineCopula,
+        DVineCopula,
+        PairCopula,
+        VineCopula,
+        VineCopulaFit,
+        VineEdge,
+        VineEdgeFit,
+        fit_vine_copula,
+        kendall_independence_p_value,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "FLOOD_INPUT_NAMES",
@@ -201,12 +213,14 @@ __all__ = [
     "IntervalInput",
     "JointInput",
     "JointInputFit",
+    "ModelFunction",
     "NearestCorrelation",
     "PAIR_COPULA_FAMILIES",
     "PairCopula",
     "ProbabilisticModel",
     "RandomFieldInput",
     "RandomInput",
+    "RecordedModel",
     "StudentTCopula",
     "VineCopula",
     "VineCopulaFit",

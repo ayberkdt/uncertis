@@ -8,7 +8,7 @@ References:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, cast
 
@@ -17,6 +17,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream
 from uncertis.stats.information import InformationUnit, ksg_mutual_information
 from uncertis.uq.modeling import ProbabilisticModel
+from uncertis.uq.modeling._runs import Runs
 from uncertis.uq.sensitivity import (
     ModelSobolResult,
     MorrisResult,
@@ -406,6 +407,60 @@ def _interval_text(result: ModelSobolResult) -> str:
     return "none"
 
 
+class _Replay:
+    """The forward map of a model that runs every point once and keeps the outputs.
+
+    References:
+        [REF-SALTELLI-2010]. No equation is evaluated.
+
+    """
+
+    __slots__ = ("known", "model")
+
+    @_source("REF-SALTELLI-2010", where=None, relation="background")
+    def __init__(self, model: ProbabilisticModel) -> None:
+        """Start without runs.
+
+        References:
+            [REF-SALTELLI-2010]. No equation is evaluated.
+
+        """
+        self.model = model
+        self.known: dict[tuple[float, ...], Mapping[str, float]] = {}
+
+    @_source("REF-SALTELLI-2010", where=None, relation="background")
+    def __call__(self, parameters: Mapping[str, Any]) -> Mapping[str, float]:
+        """Return the outputs at one input point.
+
+        References:
+            [REF-SALTELLI-2010]. No equation is evaluated.
+
+        """
+        return self.evaluate_batch([parameters])[0]
+
+    @_source("REF-SALTELLI-2010", where=None, relation="background")
+    def evaluate_batch(
+        self, points: Sequence[Mapping[str, Any]]
+    ) -> list[Mapping[str, float]]:
+        """Return the outputs at many input points; the new ones are run together.
+
+        If a run fails, its error is raised. The runs before it are kept.
+
+        References:
+            [REF-SALTELLI-2010]. No equation is evaluated.
+
+        """
+        names = self.model.inputs.names
+        keys = [tuple([float(point[name]) for name in names]) for point in points]
+        new = [key for key in dict.fromkeys(keys) if key not in self.known]
+        runs = Runs()
+        try:
+            self.model._run(new, stop=True, alone=True, runs=runs)
+        finally:
+            self.known |= {new[k]: found for k, found in runs.completed_points()}
+        return [self.known[key] for key in keys]
+
+
 @_equation("EQ-SENS-FIRST-001")
 @_equation("EQ-SENS-TOTAL-001")
 @_source(
@@ -438,23 +493,7 @@ def _shared_design(
         [REF-SALTELLI-2010], [EQ-SENS-FIRST-001], [EQ-SENS-TOTAL-001].
 
     """
-    names = model.inputs.names
-    runs: dict[tuple[float, ...], Mapping[str, float]] = {}
-
-    def replay(parameters: Mapping[str, Any]) -> Mapping[str, float]:
-        """Return the outputs at one input point, running the model once.
-
-        References:
-            [REF-SALTELLI-2010]. No equation is evaluated.
-
-        """
-        key = tuple(float(parameters[name]) for name in names)
-        known = runs.get(key)
-        if known is None:
-            known = model.evaluate({name: parameters[name] for name in names})
-            runs[key] = known
-        return known
-
+    replay = _Replay(model)
     view = ProbabilisticModel(model.inputs, replay, model.quantities, name=model.name)
     before = model.evaluations
     try:

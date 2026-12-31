@@ -432,7 +432,7 @@ def cross_entropy_importance_sampling(
     for _ in range(levels_limit):
         levels += 1
         draws = [_gaussian_draw(mean, lower, gauss) for _ in range(count)]
-        values = [state.standard(u) for u, _ in draws]
+        values = state.standard_many([u for u, _ in draws])
         ordered = sorted(values)
         threshold = max(ordered[elite_count - 1], 0.0)
         thresholds.append(threshold)
@@ -479,18 +479,14 @@ def cross_entropy_importance_sampling(
         if threshold == 0.0:
             converged = True
             break
-    contributions: list[float] = []
-    weights_all: list[float] = []
-    failures = 0
-    for _ in range(final_count):
-        u, z = _gaussian_draw(mean, lower, gauss)
-        weight = math.exp(_log_weight(u, z, log_det_lower))
-        weights_all.append(weight)
-        if state.standard(u) <= 0.0:
-            failures += 1
-            contributions.append(weight)
-        else:
-            contributions.append(0.0)
+    draws = [_gaussian_draw(mean, lower, gauss) for _ in range(final_count)]
+    weights_all = [math.exp(_log_weight(u, z, log_det_lower)) for u, z in draws]
+    values = state.standard_many([u for u, _ in draws])
+    failures = sum(value <= 0.0 for value in values)
+    contributions = [
+        weight if value <= 0.0 else 0.0
+        for weight, value in zip(weights_all, values, strict=True)
+    ]
     probability, standard_error = _mean_and_error(contributions)
     failure_ess = _kish_effective_size([w for w in contributions if w > 0.0])
     smallest = min(symmetric_eigen(covariance)[0]) if adapt_covariance else 1.0

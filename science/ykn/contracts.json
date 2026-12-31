@@ -18679,9 +18679,9 @@
       "x_condition_basis": {
         "C.bracket_changes_sign": "if fa * fb > 0.0:",
         "C.lower_finite_real": "a = require_finite_real(lower, name=\"lower\")",
-        "C.lower_value_finite": "fa = _finite_value(function(a), \"f(lower)\")",
+        "C.lower_value_finite": "fa = _finite_value((yield a), \"f(lower)\")",
         "C.upper_finite_real": "b = require_finite_real(upper, name=\"upper\")",
-        "C.upper_value_finite": "fb = _finite_value(function(b), \"f(upper)\")"
+        "C.upper_value_finite": "fb = _finite_value((yield b), \"f(upper)\")"
       },
       "x_review": "model_reviewed"
     }
@@ -23228,7 +23228,7 @@
       "x_research": [],
       "x_condition_basis": {
         "C.model_callable": "if not callable(model):",
-        "C.model_values_finite": "upper = require_finite_real(model(tuple(plus)), name=f\"model(plus {i})\")",
+        "C.model_values_finite": "upper = require_finite_real(next(values)[0], name=f\"model(plus {i})\")",
         "C.point_and_steps_matching_nonempty": "if not x or len(x) != len(h):",
         "C.point_finite": "x = tuple(require_finite_real(v, name=f\"point[{i}]\") for i, v in enumerate(point))",
         "C.steps_finite": "h = tuple(require_finite_real(v, name=f\"steps[{i}]\") for i, v in enumerate(steps))",
@@ -58042,8 +58042,8 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.confidence_open_when_constant": "raise ValueError(\"confidence must be strictly between zero and one\")",
-        "C.confidence_probability_when_constant": "checked_confidence = require_probability(confidence, name=\"confidence\")",
+        "C.confidence_open_when_constant": "checked_confidence = confidence_probability(confidence)",
+        "C.confidence_probability_when_constant": "checked_confidence = confidence_probability(confidence)",
         "C.sample_at_least_two": "raise ValueError(\"Monte Carlo estimation requires at least two values\")",
         "C.values_finite_sample": "sample = coerce_finite_sample(values)"
       },
@@ -85857,7 +85857,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.dimension_within_primes": "if dimension > len(_PRIMES):",
+        "C.dimension_within_primes": "if dimension > HALTON_MAX_DIMENSION:",
         "C.size_dimension_valid": "_check_size_dimension(size, dimension)",
         "C.skip_nonnegative_integer": "if isinstance(skip, bool) or not isinstance(skip, int) or skip < 0:"
       },
@@ -286855,8 +286855,8 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.center_value_finite": "center = _finite_value(function(point), \"f(x)\")",
-        "C.shifted_value_finite": "return _finite_value(function(tuple(moved)), \"f(shifted x)\")"
+        "C.center_value_finite": "center = after(\"f(x)\")",
+        "C.shifted_value_finite": "return _finite_value(next(values)[0], name)"
       },
       "x_review": "model_reviewed"
     }
@@ -394732,7 +394732,7 @@
         "C.relative_step_positive": "math.isfinite(relative_step) and relative_step > 0.0",
         "C.continuous_inputs": "if model.inputs.has_discrete:",
         "C.positive_marginal_density": "if not density > 0.0:",
-        "C.finite_values": "if not math.isfinite(value) or not all(math.isfinite(g) for g in grad):"
+        "C.finite_values": "if not all(map(math.isfinite, (value, *gradient))):"
       },
       "x_review": "model_reviewed"
     }

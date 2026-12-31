@@ -4,108 +4,16 @@
  * products and additions on the same numbers. Python forms them with complex numbers; the
  * functions below do what its complex type does, down to the signs of zeros. */
 #include "kernels.h"
-#include "exact.h"
+#include "complexes.h"
 
-typedef struct {
-    double re, im;
-} Complex;
-
-static inline Complex plus(Complex a, Complex b)
-{
-    return (Complex){a.re + b.re, a.im + b.im};
-}
-
-static inline Complex minus(Complex a, Complex b)
-{
-    return (Complex){a.re - b.re, a.im - b.im};
-}
-
-/* Whether Python fuses the first product of a sum with the addition. Clang compiles it so for
- * processors that have such an operation, GCC does not. x86-64 has none in general. */
-#if defined(__x86_64__) || defined(_M_X64)
-enum { fused = 0 };
-#else
-static int fused = 0;
+#if !defined(__x86_64__) && !defined(_M_X64)
+int fused_products = 0;
 #endif
-
-static inline Complex times(Complex a, Complex b)
-{
-    if (fused)
-        return (Complex){fma(a.re, b.re, -(a.im * b.im)), fma(a.re, b.im, a.im * b.re)};
-    return (Complex){a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re};
-}
 
 static inline Complex conjugate(Complex a)
 {
     return (Complex){a.re, -a.im};
 }
-
-/* The built-in sum of complex numbers, term by term. It starts with the integer 0. */
-typedef struct {
-    Complex total, rest;
-} Sum;
-
-#if PY_VERSION_HEX < 0x030E0000
-/* A float in front of a complex number counts as one with the imaginary part 0.0. */
-static inline Complex scaled(double a, Complex b)
-{
-    return times((Complex){a, 0.0}, b);
-}
-
-/* a / b for a positive float b; Python divides by the complex number b + 0i. */
-static inline Complex divided(Complex a, double b)
-{
-    return (Complex){(a.re + a.im * 0.0) / b, (a.im - a.re * 0.0) / b};
-}
-
-static inline Sum first_term(Complex first)
-{
-    return (Sum){{0.0 + first.re, 0.0 + first.im}, {0.0, 0.0}};
-}
-
-static inline void next_term(Sum *sum, Complex next)
-{
-    sum->total = plus(sum->total, next);
-}
-
-static inline Complex end_of(const Sum *sum)
-{
-    return sum->total;
-}
-#else
-/* From Python 3.14 on a float has no imaginary part, and the sum keeps the errors. */
-static inline Complex scaled(double a, Complex b)
-{
-    return (Complex){a * b.re, a * b.im};
-}
-
-static inline Complex divided(Complex a, double b)
-{
-    return (Complex){a.re / b, a.im / b};
-}
-
-static inline Sum first_term(Complex first)
-{
-    return (Sum){{0.0 + first.re, first.im}, {0.0, 0.0}};
-}
-
-static inline void next_term(Sum *sum, Complex next)
-{
-    double error;
-    TWO_SUM(sum->total.re, next.re, error);
-    sum->rest.re += error;
-    TWO_SUM(sum->total.im, next.im, error);
-    sum->rest.im += error;
-}
-
-/* A correction of 0.0 is not added, because -0.0 would become 0.0. */
-static inline Complex end_of(const Sum *sum)
-{
-    const Complex a = sum->total, b = sum->rest;
-    return (Complex){b.re != 0.0 && b.re - b.re == 0.0 ? a.re + b.re : a.re,
-                     b.im != 0.0 && b.im - b.im == 0.0 ? a.im + b.im : a.im};
-}
-#endif
 
 /* One stage of a transform whose length is a product of small numbers */
 typedef struct {
@@ -192,10 +100,11 @@ static inline void butterfly_four(Complex *x, Py_ssize_t span, Complex b, Comple
     x[3 * span] = minus(even_diff, odd_diff);
 }
 
-/* The butterfly of an odd radix in its symmetric form. */
-static void butterfly_odd(Complex *x, const Stage *stage, const Complex *t, Complex *room)
+/* The butterfly of an odd radix in its symmetric form. ``room`` has radix - 1 places. */
+static ALWAYS_INLINE void butterfly_odd(Complex *x, Py_ssize_t span, const Py_ssize_t radix,
+                                        const Complex *roots, const Complex *t, Complex *room)
 {
-    const Py_ssize_t radix = stage->radix, span = stage->span, half = radix / 2;
+    const Py_ssize_t half = radix / 2;
     Complex *sum = room, *diff = room + half;
     for (Py_ssize_t j = 1; j <= half; j++) {
         sum[j - 1] = plus(t[j], t[radix - j]);
@@ -206,18 +115,35 @@ static void butterfly_odd(Complex *x, const Stage *stage, const Complex *t, Comp
         next_term(&all, sum[j]);
     x[0] = plus(t[0], end_of(&all));
     for (Py_ssize_t q = 1; q <= half; q++) {
-        Complex root = stage->root[q];
+        Complex root = roots[q];
         Sum cosines = first_term(scaled(root.re, sum[0]));
         Sum sines = first_term(times((Complex){0.0, root.im}, diff[0]));
         for (Py_ssize_t j = 1, at = q; j < half; j++) {
             at = at + q < radix ? at + q : at + q - radix;
-            root = stage->root[at];
+            root = roots[at];
             next_term(&cosines, scaled(root.re, sum[j]));
             next_term(&sines, times((Complex){0.0, root.im}, diff[j]));
         }
         const Complex even = plus(t[0], end_of(&cosines)), odd = end_of(&sines);
         x[q * span] = plus(even, odd);
         x[(radix - q) * span] = minus(even, odd);
+    }
+}
+
+/* The butterflies of an odd radix in one block. With a radix that the compiler knows, the
+ * loops over its parts disappear. */
+static ALWAYS_INLINE void odd_block(const Stage *stage, Complex *x, const Py_ssize_t radix,
+                                    Py_ssize_t first, Complex *restrict t, Complex *restrict room)
+{
+    const Py_ssize_t span = stage->span;
+    const Complex *u = stage->twiddle;
+    for (Py_ssize_t k = 0; k < span; k++) {
+        t[0] = x[k];
+        for (Py_ssize_t r = 1; r < radix; r++) {
+            const Complex value = x[r * span + k];
+            t[r] = k < first ? value : times(u[(r - 1) * span + k], value);
+        }
+        butterfly_odd(x + k, span, radix, stage->root, t, room);
     }
 }
 
@@ -244,15 +170,14 @@ static void run_stage(const Stage *stage, Complex *x, Py_ssize_t n, Complex *roo
                 butterfly_four(at + k, span, times(u[k], at[span + k]),
                                times(u[span + k], at[2 * span + k]),
                                times(u[2 * span + k], at[3 * span + k]));
+        } else if (radix == 3 || radix == 5) {
+            Complex t[5], few[4];
+            if (radix == 3)
+                odd_block(stage, at, 3, first, t, few);
+            else
+                odd_block(stage, at, 5, first, t, few);
         } else
-            for (Py_ssize_t k = 0; k < span; k++) {
-                room[0] = at[k];
-                for (Py_ssize_t r = 1; r < radix; r++) {
-                    const Complex value = at[r * span + k];
-                    room[r] = k < first ? value : times(u[(r - 1) * span + k], value);
-                }
-                butterfly_odd(at + k, stage, room, room + radix);
-            }
+            odd_block(stage, at, radix, first, room, room + radix);
     }
 }
 
@@ -398,8 +323,8 @@ enum task { RUN, FORWARD, BACKWARD };
 /* Load, transform and store. ``plan``: check the range, take floats for complex numbers,
  * divide by ``divisor`` unless it is 0, and return a tuple; ``inverse``: conjugate before and
  * after. None if the numbers have to go through the Python functions. */
-static PyObject *complete(Transform *self, PyObject *values, enum task task, int plan,
-                          double divisor, int inverse)
+static PyObject *perform_task(Transform *self, PyObject *values, enum task task, int plan,
+                              double divisor, int inverse)
 {
     const int real = self->kind == REAL_EVEN || self->kind == REAL_FULL;
     const Py_ssize_t n = self->length, bins = n / 2 + 1;
@@ -453,12 +378,22 @@ static PyObject *complete(Transform *self, PyObject *values, enum task task, int
             result = store(found, out, 0, !plan);
         else
             result = store(found, out / 2, 1, !plan);
-        answered[TRANSFORM]++;
+        COUNT_UP(answered[TRANSFORM], 1);
     } else {
         result = Py_NewRef(Py_None);
-        passed_on[TRANSFORM]++;
+        COUNT_UP(passed_on[TRANSFORM], 1);
     }
     PyMem_Free(data);
+    return result;
+}
+
+static PyObject *complete(Transform *self, PyObject *values, enum task task, int plan,
+                          double divisor, int inverse)
+{
+    PyObject *own = own_copy(values, 1), *result = NULL;
+    if (own != NULL)
+        result = perform_task(self, own, task, plan, divisor, inverse);
+    Py_XDECREF(own);
     return result;
 }
 
@@ -714,8 +649,9 @@ static PyType_Spec transform_spec = {
     .slots = transform_slots,
 };
 
-/* complex_operations(z, w, x): what this file takes for the operations of Python: z + w,
- * z - w, z * w, x * z, z / x and sum([z, w, -z]), for the test when the module is loaded */
+/* complex_operations(z, w, x): what the module takes for the operations of Python: z + w,
+ * z - w, z * w, x * z, z / x, sum([z, w, -z]), z * x, x - w and x / w, for the test when it is
+ * loaded */
 static PyObject *complex_operations(PyObject *module, PyObject *args)
 {
     Py_complex a, b;
@@ -727,9 +663,10 @@ static PyObject *complex_operations(PyObject *module, PyObject *args)
     Sum sum = first_term(z);
     next_term(&sum, w);
     next_term(&sum, (Complex){-z.re, -z.im});
-    const Complex found[6] = {plus(z, w),   minus(z, w),   times(z, w),
-                              scaled(x, z), divided(z, x), end_of(&sum)};
-    return store(&found[0].re, 6, 1, 0);
+    const Complex found[9] = {plus(z, w),        minus(z, w),       times(z, w),
+                              scaled(x, z),      divided(z, x),     end_of(&sum),
+                              times_float(z, x), float_minus(x, w), float_over(x, w)};
+    return store(&found[0].re, 9, 1, 0);
 }
 
 /* fuse_products(flag): choose the way of ``times``; False if there is no choice */
@@ -740,9 +677,9 @@ static PyObject *fuse_products(PyObject *module, PyObject *flag)
     if (given < 0)
         return NULL;
 #if defined(__x86_64__) || defined(_M_X64)
-    return PyBool_FromLong(given == fused);
+    return PyBool_FromLong(given == fused_products);
 #else
-    fused = given;
+    fused_products = given;
     Py_RETURN_TRUE;
 #endif
 }
@@ -752,8 +689,8 @@ static PyMethodDef transform_functions[] = {
      "fuse_products(flag)\n--\n\nFuse one product of a complex product with the sum, or not; "
      "return whether that is possible here."},
     {"complex_operations", complex_operations, METH_VARARGS,
-     "complex_operations(z, w, x)\n--\n\nReturn z + w, z - w, z * w, x * z, z / x and "
-     "sum([z, w, -z])."},
+     "complex_operations(z, w, x)\n--\n\nReturn z + w, z - w, z * w, x * z, z / x, "
+     "sum([z, w, -z]), z * x, x - w and x / w."},
     {NULL},
 };
 

@@ -9,12 +9,15 @@ from __future__ import annotations
 import copy
 import gc
 import hashlib
+import importlib
 import importlib.util
 import inspect
 import math
 import os
 import pickle
+import platform
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -31,6 +34,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import law_helpers
+import loop_helpers
 import sparse_helpers
 
 from uncertis.core import kernels
@@ -55,6 +60,19 @@ MODULE: Any = kernels.compiled_module("wrap")
 needs_kernels = unittest.skipIf(MODULE is None, "the compiled kernels are not built")
 
 Make = Callable[[random.Random], tuple[Any, ...]]
+
+
+def load_users() -> None:
+    """Import all modules with a compiled function.
+
+    A package loads its modules when they are used (ADR-0712), and a kernel is known
+    only after its function is.
+    """
+    source = ROOT / "src"
+    for path in sorted(source.rglob("*.py")):
+        if "core.kernels import" in path.read_text(encoding="utf-8"):
+            names = path.relative_to(source).with_suffix("").parts
+            importlib.import_module(".".join(names).removesuffix(".__init__"))
 
 
 class Heavy(float):
@@ -318,6 +336,7 @@ ARGUMENTS: dict[str, Make] = {
     "symmetrize": of_size(positive),
     "dot": pair,
     "dot_unchecked": pair,
+    "rounded_sum": one_vector,
     "plain_dot": pair,
     "euclidean_norm": one_vector,
     "matvec": lambda s: (matrix(s, size(s), n := size(s)), vector(s, n)),
@@ -352,7 +371,12 @@ ARGUMENTS: dict[str, Make] = {
     "interval_product": interval_matrices,
     **{f"interval_{k}": WITH_FACTOR for k in "add sub rsub mul div rdiv".split()},
     **sparse_helpers.MAKERS,
+    **loop_helpers.MAKERS,
+    **law_helpers.MAKERS,
 }
+#: Number of the last arguments that are not spoiled. The largest degree of a polynomial
+#: is one: with 2**60 the Python function would not end.
+UNTOUCHED = {"basis_row": 1, **law_helpers.UNTOUCHED}
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (
     *(0.0, -0.0, math.inf, -math.inf, math.nan, 5e-324, 1e-310, 2.0**-537, 1e200),
@@ -387,11 +411,11 @@ def made(make: Make, seed: int) -> tuple[Any, ...]:
     return make(random.Random(seed))
 
 
-def wrong(make: Make, seed: int) -> tuple[Any, ...]:
-    """Return arguments of which one is spoiled."""
+def wrong(make: Make, seed: int, untouched: int = 0) -> tuple[Any, ...]:
+    """Return arguments of which one is spoiled, but none of the last ones."""
     stream = random.Random(seed)
     found = list(make(stream))
-    at = stream.randrange(len(found))
+    at = stream.randrange(len(found) - untouched)
     # The first operand of a method is an interval by definition.
     if at or not isinstance(found[0], Interval):
         found[at] = spoiled(stream, found[at])
@@ -401,6 +425,11 @@ def wrong(make: Make, seed: int) -> tuple[Any, ...]:
 @needs_kernels
 class SameResults(unittest.TestCase):
     """Every wrapped function with its kernel, without it, and checked."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Import the functions first."""
+        load_users()
 
     def compare(self, wrapper: Any, make: Callable[[], tuple[Any, ...]]) -> Any:
         """Call a function in all three modes with arguments of their own."""
@@ -414,7 +443,14 @@ class SameResults(unittest.TestCase):
     def test_every_kernel_has_a_user_and_arguments(self) -> None:
         """No kernel is there without a function and without a test."""
         names = set(MODULE.kernel_names())
-        self.assertEqual({w.kernel for w in MODULE.wrappers}, names - {"norm"})
+        excluded = kernels._layer.excluded
+        used = names - {"norm"} - excluded
+        self.assertEqual({w.kernel for w in MODULE.wrappers}, used)
+        if platform.machine() == "x86_64" and "GCC" in sys.version:
+            self.assertEqual(excluded, set())  # Nothing differs from Python here.
+        if not kernels._layer.different:  # The functions behind them are the same.
+            self.assertFalse(excluded & kernels._WITH_DRAWS)
+            self.assertFalse(excluded & kernels._WITH_NORMAL_QUANTILES)
         self.assertEqual(set(ARGUMENTS), names - {"norm", "finite_real"})
 
     def test_every_kernel_on_ordinary_arguments(self) -> None:
@@ -439,8 +475,9 @@ class SameResults(unittest.TestCase):
             # Integers are places in arrays, and there are many ways to get them wrong.
             seeds = 2_000 if wrapper.kernel.startswith("sparse") else 300
             with self.subTest(kernel=wrapper.kernel, module=wrapper.__module__):
+                kept = UNTOUCHED.get(wrapper.kernel, 0)
                 for seed in range(seeds):
-                    self.compare(wrapper, partial(wrong, make, seed))
+                    self.compare(wrapper, partial(wrong, make, seed, kept))
 
     def test_the_check_of_one_number(self) -> None:
         """A float comes back as it is; everything else is decided in Python."""
@@ -558,6 +595,16 @@ class Edges(unittest.TestCase):
                 self.same(lambda a=a: singular_value_decomposition(a))
                 self.same(lambda a=a: dense.determinant(a))
                 self.same(lambda a=a: dense.matmul(a, a))
+
+    def test_eigenvalues_below_the_normal_range(self) -> None:
+        """Some libraries do not round these products as Python does."""
+        ordinary = ((1.0, 0.5), (0.5, 2.0))
+        small = ((1e-310, 2e-311), (2e-311, 3e-310))
+        for a in (ordinary, ((1e300, 1e-12), (1e-12, 3e-12)), small):
+            with self.subTest(matrix=a):
+                self.same(lambda a=a: dense.symmetric_eigen(a))
+                answer = MODULE.attempt("symmetric_eigen", a)
+                self.assertEqual(answer is NotImplemented, a is not ordinary)
 
     def test_columns_that_are_rounding_errors(self) -> None:
         """Their rotations would go on for ever; from a certain sweep they are zero."""
@@ -947,6 +994,25 @@ class Loops(unittest.TestCase):
                 boxes(**changed)
 
 
+class Sources(unittest.TestCase):
+    """Rules for the text of the C files that no result shows on this machine."""
+
+    def test_functions_of_the_library_have_no_name(self) -> None:
+        """A compiler that sees the name may call another function in a loop."""
+        functions = "exp expm1 log log1p log2 log10 sin cos tan asin acos atan atan2"
+        functions += " sinh cosh tanh erf erfc pow hypot cbrt lgamma tgamma"
+        calls = re.compile(rf"\b({'|'.join(functions.split())})\s*\(")
+        found = []
+        for path in sorted((ROOT / "native").glob("*.[ch]")):
+            text = path.read_text(encoding="utf-8")
+            text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+            text = re.sub(r'"(\\.|[^"\\\n])*"', '""', text)
+            found += [f"{path.name}: {call[0]}" for call in calls.finditer(text)]
+        # In the table of functions, and where every turn of a loop does something else
+        allowed = {"powers.c: atan2(", "programs.c: log1p(", "programs.c: atan2("}
+        self.assertEqual({*found}, {*allowed, "replay.c: atan2("})
+
+
 class PlantedErrors(unittest.TestCase):
     """The errors that ``tools/kernel_checks.py`` plants into the C files."""
 
@@ -958,7 +1024,7 @@ class PlantedErrors(unittest.TestCase):
         checks: Any = importlib.util.module_from_spec(spec)
         with mock.patch.dict(sys.modules, {"kernel_checks": checks}):
             spec.loader.exec_module(checks)
-        errors = (*checks.ERRORS, checks.UNWRITTEN)
+        errors = (*checks.ERRORS, *checks.ERRORS_WITHOUT_LOCK, checks.UNWRITTEN)
         self.assertEqual(len({error.name for error in errors}), len(errors))
         for error in errors:
             with self.subTest(error=error.name):
@@ -1072,6 +1138,8 @@ class Layer(unittest.TestCase):
         class Other:
             """The module with a cosine, lengths, sums and products that differ."""
 
+            OWN_FUNCTIONS = 0
+
             def __getattr__(self, name: str) -> Any:
                 """Pass everything else on."""
                 return getattr(MODULE, name)
@@ -1110,15 +1178,45 @@ class Layer(unittest.TestCase):
             layer = self.layer(Other())
         finally:
             MODULE.set_mode(mode)
-        self.assertEqual(layer.different, {"cos"})
+        self.assertIn("cos", layer.different)
+        if not kernels._layer.different:  # or else others differ as well
+            self.assertEqual(layer.different, {"cos"})
         self.assertLessEqual(
             {"norm", "rotated_columns", "series", "transform"}, layer.excluded
         )
         with mock.patch.object(kernels, "_layer", layer):
             self.assertIsNone(kernels.compiled_function("cos"))
-            self.assertIsNotNone(kernels.compiled_function("sin"))
+            self.assertIsNotNone(kernels.compiled_function("sqrt"))
             self.assertIsNone(kernels.compiled_module("series"))
             self.assertIn("cos", kernel_report().excluded)
+
+    @needs_kernels
+    def test_a_module_with_functions_of_its_own(self) -> None:
+        """A sample does not count then; MinGW builds such modules for Windows."""
+
+        class Own:
+            """The module with a constant of its own."""
+
+            OWN_FUNCTIONS = 1
+
+            def __getattr__(self, name: str) -> Any:
+                """Pass everything else on."""
+                return getattr(MODULE, name)
+
+        for version, own in (("3.13 [MSC v.1944]", True), ("3.13 [GCC 14]", False)):
+            if not own and kernels._layer.different:
+                continue  # The functions of this machine really differ.
+            with self.subTest(python=version), mock.patch("sys.version", version):
+                mode, quick = MODULE.set_mode(1), MODULE.quick_powers(True)
+                try:
+                    layer = self.layer(Own())
+                finally:
+                    MODULE.set_mode(mode)
+                    MODULE.quick_powers(quick)
+                self.assertEqual("exp" in layer.different, own)
+                self.assertEqual("normal_tail" in layer.excluded, own)
+                self.assertEqual({"flow", "pow", "steps"} <= layer.excluded, own)
+                self.assertNotIn("sqrt", layer.different)
 
     def test_modes(self) -> None:
         """The mode of the block ends with the block, also after an error."""

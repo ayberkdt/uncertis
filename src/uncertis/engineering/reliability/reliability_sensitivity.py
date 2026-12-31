@@ -46,6 +46,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import integer_at_least as _int_at_least
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._draws import normal_rows, picks
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.model_based import _hlrf_iterate
@@ -228,12 +229,10 @@ def _form_search(
             [EQ-REL-RSENS-001]. No equation is evaluated.
 
         """
-        nonlocal count
         if gradient_u is not None:
             return as_vector(gradient_u(u, theta), name="gradient")
-        grad, calls = central_gradient(function, u, relative_step=1e-6)
-        count += calls
-        return grad
+        # ``function`` counts these calls itself.
+        return central_gradient(function, u, relative_step=1e-6)[0]
 
     u, _, grad, _, ok, message = _hlrf_iterate(
         function, start, gradient, True, max_iterations, tolerance
@@ -776,9 +775,7 @@ def score_function_subset(
         """
         return known_number(limit_state(physical(u)), "limit_state")
 
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(n_inputs)) for _ in range(total)
-    ]
+    points: list[Vector] = list(normal_rows(generator, total, n_inputs))
     values = [value(u) for u in points]
     evaluations = total
     covs_sq = 0.0
@@ -1019,8 +1016,7 @@ def failure_indicator_sobol(
     if boot > 1:
         generator = resolve_stream(seed).child("failure-sobol").generator()
         replicates: list[Vector] = []
-        for _ in range(boot):
-            pick = [generator.randrange(n) for _ in range(n)]
+        for pick in picks(generator, tuple(range(n)), boot):
             resampled_flags = [flags[j] for j in pick]
             if all(resampled_flags) or not any(resampled_flags):
                 continue

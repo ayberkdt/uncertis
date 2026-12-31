@@ -20,6 +20,7 @@ from collections.abc import Callable
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.special._double_double import (
     INV_SQRT_TWO,
     LOG_SQRT_TWO_PI,
@@ -47,6 +48,8 @@ LOG_MIN = -744.0
 LOG_MAX = 709.0
 SINH_LIMIT = 710.0
 LOGIT_LIMIT = 744.0
+#: log(2 pi e)/2, the entropy of a standard normal law
+HALF_LOG_TWO_PI_E = 1.4189385332046727
 
 
 @_source(
@@ -638,6 +641,34 @@ def standard_normal_sf_dd(z: DoubleDouble) -> float:
     ) + low_part * _INV_SQRT_TWO_LOW
     trailing = error + high * INV_SQRT_TWO[1] + low * INV_SQRT_TWO[0]
     return 0.5 * erfc_double_double((argument, trailing))
+
+
+@_compiled("normal_tail")
+@_equation("EQ-DIST-NORM-007")
+@_source("REF-DEKKER-1971", where=None, relation="background")
+@_source("REF-NIST-DLMF", where="Sections 7.2 and 7.10", relation="background")
+def normal_tail(x: float, mu: float, sigma: float, upper: bool) -> float:
+    """Return the probability of a normal value above or below a point.
+
+    Args:
+        x: Finite point.
+        mu: Finite location.
+        sigma: Finite positive scale.
+        upper: Whether the probability above ``x`` is wanted.
+
+    Returns:
+        ``1 - Phi(z)`` or ``Phi(z)`` for ``z = (x - mu)/sigma``, both without a
+        difference of nearly equal numbers.
+
+    Equation:
+        [EQ-DIST-NORM-007].
+
+    References:
+        [REF-NIST-DLMF, Sections 7.2 and 7.10], [REF-DEKKER-1971].
+
+    """
+    high, low = standardized_double_double(x, mu, sigma)
+    return standard_normal_sf_dd((high, low) if upper else (-high, -low))
 
 
 @_equation("EQ-DIST-NORM-007")

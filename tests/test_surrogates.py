@@ -297,12 +297,14 @@ class GaussianProcessTests(unittest.TestCase):
                 self.assertAlmostEqual(a, b, 5)
             # With the default nugget the squared-exponential kernel matrix has
             # condition number ~5e12, so a stationary point cannot be verified
-            # (the fit warns); 1e-6 keeps the convergence check well posed.
+            # (the fit warns). With 1e-6 the last digits of the exponential function
+            # decide: one of three runs passed the check with the C library of GNU and
+            # none with the one of Microsoft. With 1e-3 all of them pass with both.
             start = fit_gaussian_process(
-                self.POINTS, values, kernel=kernel, nugget=1e-6, optimize=False
+                self.POINTS, values, kernel=kernel, nugget=1e-3, optimize=False
             )
             fitted = fit_gaussian_process(
-                self.POINTS, values, kernel=kernel, nugget=1e-6, seed=1
+                self.POINTS, values, kernel=kernel, nugget=1e-3, seed=1
             )
             self.assertGreater(
                 fitted.log_marginal_likelihood, start.log_marginal_likelihood

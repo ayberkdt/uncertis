@@ -60,6 +60,16 @@ def _rotate(
     return new_mean, new_cov
 
 
+#: Point, degrees of freedom, noncentrality and probability.
+ROWS = (
+    (146.9, 24, 103.0, 0.825234282487526834),
+    (60.0, 2, 61.9, 0.426256250207794483),
+    (75.0, 5, 61.875, 0.709321259146647878),
+    (900.0, 3, 1001.5, 0.0465817384113938653),
+    (20.0, 1, 90.25, 2.47986650094587333e-7),
+)
+
+
 class IsotropicClosedFormTests(unittest.TestCase):
     """The noncentral chi-square form against R and basic identities.
 
@@ -94,6 +104,22 @@ class IsotropicClosedFormTests(unittest.TestCase):
                 self.assertAlmostEqual(
                     noncentral_chi_square_cdf(x, dof, ncp) / expected, 1.0, places=10
                 )
+
+    def test_noncentralities_that_are_not_even(self) -> None:
+        """The weights of the former series had a wrong sign between even numbers.
+
+        With ``lambda/2`` halfway between two integers above 30 the result was up to
+        1.6 % too large, and close to the next integer up to 3.3 %. The references come
+        from ball arithmetic.
+
+        References:
+            [REF-JKB-1995]. Checks [EQ-MVN-RICE-001].
+
+        """
+        for x, dof, noncentrality, reference in ROWS:
+            with self.subTest(x=x, dof=dof, noncentrality=noncentrality):
+                value = noncentral_chi_square_cdf(x, dof, noncentrality)
+                self.assertAlmostEqual(value / reference, 1.0, delta=1e-13)
 
     def test_isotropic_ball_matches_r_pin_and_reports_a_bound(self) -> None:
         """Offset 5, sigma 2, radius 2 gives the pinned Rice probability.
@@ -163,7 +189,10 @@ class IsotropicClosedFormTests(unittest.TestCase):
                     math.sqrt(noncentrality), 1.0, math.sqrt(x), dimension=dof
                 )
                 error = abs(result.probability - reference)
-                self.assertLessEqual(error, result.error_estimate)
+                # The square roots are rounded: both squares move by up to two units.
+                spread = math.sqrt(2.0 * (dof + 2.0 * noncentrality))
+                moved = 2.0**-52 * (noncentrality + x) * 0.4 / spread
+                self.assertLessEqual(error, result.error_estimate + moved)
                 self.assertLess(error, 1.0e-13)
                 self.assertFalse(result.rigorous)
                 self.assertAlmostEqual(
@@ -514,18 +543,24 @@ class RubenSeriesTests(unittest.TestCase):
         ]
         self.assertEqual(values, sorted(values))
 
-    def test_exhausted_terms_report_non_convergence(self) -> None:
-        """A single term cannot certify a skewed case and says so.
+    def test_the_integral_takes_over_from_a_series_without_terms(self) -> None:
+        """A single term is not enough here, and the result says what was used.
 
         References:
-            [REF-RUBEN-1962]. Checks [EQ-MVN-BALL-001].
+            [REF-RUBEN-1962]. Checks [EQ-MVN-BALL-001], [EQ-MVN-QUAD-002].
 
         """
-        result = gaussian_ball_probability(
-            (0.0, 0.0), ((100.0, 0.0), (0.0, 1.0)), 5.0, max_terms=1
-        )
-        self.assertFalse(result.converged)
-        self.assertGreater(result.error_estimate, 1e-3)
+        mean, cov = (0.0, 0.0), ((100.0, 0.0), (0.0, 1.0))
+        result = gaussian_ball_probability(mean, cov, 5.0, max_terms=1)
+        disc = gaussian_disc_probability(mean, cov, 5.0, tolerance=1e-13)
+        self.assertEqual(result.method, "contour-integral")
+        self.assertTrue(result.converged)
+        self.assertFalse(result.rigorous)
+        self.assertAlmostEqual(result.probability, disc.probability, delta=1e-14)
+        long = gaussian_ball_probability((0.0, 3.0), ((1e10, 0.0), (0.0, 1.0)), 5.0)
+        disc = gaussian_disc_probability((3.0, 0.0), ((1.0, 0.0), (0.0, 1e10)), 5.0)
+        self.assertEqual(long.method, "contour-integral")
+        self.assertAlmostEqual(long.probability / disc.probability, 1.0, places=12)
 
     def test_four_dimensional_anisotropic_case_matches_seeded_monte_carlo(self) -> None:
         """A 4-D correlated case agrees with a seeded sample on its error.

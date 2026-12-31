@@ -11513,6 +11513,24 @@ Ralph Byers. "A Bisection Method for Measuring the Distance of a Stable Matrix t
 Unstable Matrices." *SIAM Journal on Scientific and Statistical Computing* 9(5),
 875-881, 1988. DOI: [10.1137/0909059](https://doi.org/10.1137/0909059).
 
+## REF-RICE-1980
+
+S. O. Rice. "Distribution of quadratic forms in normal random variables: evaluation by
+numerical integration." *SIAM Journal on Scientific and Statistical Computing* 1(4),
+438-448, 1980. DOI: [10.1137/0901032](https://doi.org/10.1137/0901032).
+
+## REF-TREFETHEN-WEIDEMAN-2014
+
+L. N. Trefethen and J. A. C. Weideman. "The exponentially convergent trapezoidal rule."
+*SIAM Review* 56(3), 385-458, 2014. DOI:
+[10.1137/130932132](https://doi.org/10.1137/130932132).
+
+## REF-TVEDT-1990
+
+L. Tvedt. "Distribution of quadratic forms in normal space: application to structural
+reliability." *Journal of Engineering Mechanics* 116(6), 1183-1197, 1990. DOI:
+[10.1061/(ASCE)0733-9399(1990)116:6(1183)](https://doi.org/10.1061/(ASCE)0733-9399(1990)116:6(1183)).
+
 ## REF-DAVIES-HIGHAM-2003
 
 Philip I. Davies and Nicholas J. Higham. "A Schur-Parlett Algorithm for Computing Matrix
@@ -12632,3 +12650,49 @@ on Computers* 64(7), 2060-2070, 2015. DOI:
 
 Radford M. Neal. "Fast Exact Summation Using Small and Large Superaccumulators."
 Preprint, 2015. [arXiv:1505.05571](https://arxiv.org/abs/1505.05571).
+
+## REF-JOHANSSON-2017
+
+Fredrik Johansson. "Arb: Efficient Arbitrary-Precision Midpoint-Radius Interval
+Arithmetic." *IEEE Transactions on Computers* 66(8), 1281-1292, 2017. DOI:
+[10.1109/TC.2017.2690633](https://doi.org/10.1109/TC.2017.2690633).
+Cited for the library whose balls are the references in
+`tools/special_function_errors.py`.
+
+## REF-MASSON-RIM-LEE-2019
+
+Charles Masson, Jee E. Rim, and Homin K. Lee. "DDSketch: A Fast and Fully-Mergeable
+Quantile Sketch with Relative-Error Guarantees." *Proceedings of the VLDB Endowment*
+12(12), 2195-2205, 2019. DOI:
+[10.14778/3352063.3352135](https://doi.org/10.14778/3352063.3352135).
+
+## REF-HARTMANN-SCHLOSSNAGLE-2020
+
+Heinrich Hartmann and Theo Schlossnagle. "Circllhist: A Log-Linear Histogram Data
+Structure for IT Infrastructure Monitoring." Preprint, 2020.
+[arXiv:2001.06561](https://arxiv.org/abs/2001.06561).
+
+## REF-PEP-562
+
+Ivan Levkivskyi. "PEP 562 – Module __getattr__ and __dir__." Python Enhancement
+Proposals, 2017.
+[https://peps.python.org/pep-0562/](https://peps.python.org/pep-0562/). Cited
+for the function `__getattr__` of a module, which Python calls when a name is
+missing. With it a package loads the module of a name at its first use.
+
+## REF-GLIBC-POW
+
+Free Software Foundation. "GNU C Library, sysdeps/ieee754/dbl-64/e_pow.c."
+Source code, versions 2.29 to 2.42, 2018.
+[https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/ieee754/dbl-64/e_pow.c).
+Cited for the comment at the head of the file: the largest error of the function
+`pow` is 0.54 units in the last place.
+
+## REF-MSVC-VECTORIZER
+
+Jim Hogg. "Auto-Vectorizer in Visual Studio 2012 – Rules for Loop Body."
+Microsoft, blog Parallel Programming in Native Code, 8 May 2012.
+[https://learn.microsoft.com/en-us/archive/blogs/nativeconcurrency/auto-vectorizer-in-visual-studio-2012-rules-for-loop-body](https://learn.microsoft.com/en-us/archive/blogs/nativeconcurrency/auto-vectorizer-in-visual-studio-2012-rules-for-loop-body).
+Cited for a loop that calls the sine: the compiler takes a function that returns
+several values at once. In a comment the author says that their last bit can
+differ, and that the option `/fp:fast` is not needed for it.

@@ -554,8 +554,8 @@ def model_sample(
     stream = resolve_stream(seed).child(label)
     unit = make_design(design, size, model.dimension, seed=stream)
     before = model.evaluations
-    rows = tuple(tuple(model.inputs.from_unit(point)) for point in unit.points)
-    values = tuple(float(model.evaluate(row)[quantity]) for row in rows)
+    rows = model.inputs.from_unit_many(unit.points)
+    values = model.scalar_function(quantity).many(rows)
     return rows, values, model.evaluations - before
 
 

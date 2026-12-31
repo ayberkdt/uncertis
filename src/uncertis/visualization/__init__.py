@@ -51,36 +51,43 @@ References:
 
 """
 
-from uncertis.visualization.foundation_plots import (
-    plot_bernoulli_pmf,
-    plot_categorical_pmf,
-    plot_characteristic_function,
-    plot_continuous_functions,
-    plot_efficiency_comparison,
-    plot_empirical_cdf,
-    plot_finite_measure,
-    plot_fitted_cdf,
-    plot_integer_pmf,
-    plot_joint_pmf,
-    plot_monte_carlo_convergence,
-    plot_normal_pdf,
-    plot_random_variable_pmf,
-    plot_refinement_convergence,
-    plot_waiting_count_pmfs,
-)
-from uncertis.visualization.sensitivity_plots import (
-    plot_cobweb,
-    plot_input_scatter,
-    plot_tornado,
-)
-from uncertis.visualization.theme import (
-    GRAPHITE,
-    PORCELAIN,
-    ChartPalette,
-    active_palette,
-    chart_theme,
-    save_figure,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.visualization.foundation_plots import (
+        plot_bernoulli_pmf,
+        plot_categorical_pmf,
+        plot_characteristic_function,
+        plot_continuous_functions,
+        plot_efficiency_comparison,
+        plot_empirical_cdf,
+        plot_finite_measure,
+        plot_fitted_cdf,
+        plot_integer_pmf,
+        plot_joint_pmf,
+        plot_monte_carlo_convergence,
+        plot_normal_pdf,
+        plot_random_variable_pmf,
+        plot_refinement_convergence,
+        plot_waiting_count_pmfs,
+    )
+    from uncertis.visualization.sensitivity_plots import (
+        plot_cobweb,
+        plot_input_scatter,
+        plot_tornado,
+    )
+    from uncertis.visualization.theme import (
+        GRAPHITE,
+        PORCELAIN,
+        ChartPalette,
+        active_palette,
+        chart_theme,
+        save_figure,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "GRAPHITE",

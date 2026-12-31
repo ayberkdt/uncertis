@@ -10,6 +10,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import seeded_generator
+from uncertis.core._draws import normal_rows
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.validation import (
     require_finite_real,
@@ -624,8 +625,8 @@ def estimate_directional_failure_probability(
     generator = seeded_generator(seed)
     contributions: list[float] = []
     finite_boundaries = 0
-    for index in range(checked_directions):
-        raw = tuple(generator.gauss(0.0, 1.0) for _ in range(checked_dimension))
+    rows = normal_rows(generator, checked_directions, checked_dimension)
+    for index, raw in enumerate(rows):
         norm = math.sqrt(math.fsum(value * value for value in raw))
         direction = tuple(value / norm for value in raw)
         radius = radial_boundary(direction)

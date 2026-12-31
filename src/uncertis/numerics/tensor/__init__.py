@@ -46,101 +46,112 @@ References:
 
 """
 
-from uncertis.numerics.tensor.certified import (
-    CertifiedError,
-    certify_distance,
-    certify_kronecker_solution,
-    certify_residual,
-    certify_solution,
-)
-from uncertis.numerics.tensor.completion import CompletedTrain, complete_train
-from uncertis.numerics.tensor.cross import CrossResult, interpolate_tensor
-from uncertis.numerics.tensor.decompositions import (
-    CanonicalForm,
-    TuckerForm,
-    canonical_decomposition,
-    train_decomposition,
-    tucker_decomposition,
-)
-from uncertis.numerics.tensor.densities import TensorDensity
-from uncertis.numerics.tensor.density_fitting import (
-    DensityApproximation,
-    LayeredDensity,
-    LayeredMargin,
-    MarginalLaw,
-    ProductLaw,
-    SampledDensity,
-    approximate_density,
-)
-from uncertis.numerics.tensor.derivatives import (
-    AdjointSolution,
-    Perturbation,
-    TruncationDerivative,
-    adjoint_solution,
-    contract_numbers,
-    core_direction,
-    core_gradients,
-    solution_jacobian,
-    truncation_derivative,
-)
-from uncertis.numerics.tensor.dynamics import (
-    TrainEvolution,
-    conserving_truncation,
-    evolve_linear_train,
-    evolve_projected,
-    evolve_split,
-    evolve_train,
-)
-from uncertis.numerics.tensor.enclosures import (
-    ModelError,
-    TrainModel,
-    ValueMoments,
-    train_model,
-    train_model_from_coefficients,
-    train_model_variables,
-)
-from uncertis.numerics.tensor.functions import FunctionTrain, fit_function_train
-from uncertis.numerics.tensor.hierarchical import (
-    HierarchicalForm,
-    hierarchical_decomposition,
-)
-from uncertis.numerics.tensor.krylov import tensor_conjugate_gradient, tensor_gmres
-from uncertis.numerics.tensor.matrix import TensorMatrix, TensorMatrixOperator
-from uncertis.numerics.tensor.parametric import (
-    ParametricSolution,
-    ParametricSystem,
-    SystemQuantity,
-    solve_parametric_system,
-)
-from uncertis.numerics.tensor.piecewise import PiecewiseGrid, PiecewiseLaw
-from uncertis.numerics.tensor.quantics import (
-    QuanticsGrid,
-    interpolate_on_grid,
-    join_indices,
-    quantics_laplacian,
-    quantics_shift,
-    split_indices,
-)
-from uncertis.numerics.tensor.separable import (
-    ExponentialSum,
-    SeparableInverse,
-    SeparableSolution,
-    exponential_sum,
-    invert_kronecker_sum,
-)
-from uncertis.numerics.tensor.systems import (
-    IndefiniteError,
-    TensorSolution,
-    solve_tensor_system,
-    tensor_residual,
-)
-from uncertis.numerics.tensor.tangent import (
-    TangentSpace,
-    TangentVector,
-    TrainMinimum,
-    minimize_on_trains,
-)
-from uncertis.numerics.tensor.train import TensorRankWarning, TensorTrain, Truncation
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.tensor.certified import (
+        CertifiedError,
+        certify_distance,
+        certify_kronecker_solution,
+        certify_residual,
+        certify_solution,
+    )
+    from uncertis.numerics.tensor.completion import CompletedTrain, complete_train
+    from uncertis.numerics.tensor.cross import CrossResult, interpolate_tensor
+    from uncertis.numerics.tensor.decompositions import (
+        CanonicalForm,
+        TuckerForm,
+        canonical_decomposition,
+        train_decomposition,
+        tucker_decomposition,
+    )
+    from uncertis.numerics.tensor.densities import TensorDensity
+    from uncertis.numerics.tensor.density_fitting import (
+        DensityApproximation,
+        LayeredDensity,
+        LayeredMargin,
+        MarginalLaw,
+        ProductLaw,
+        SampledDensity,
+        approximate_density,
+    )
+    from uncertis.numerics.tensor.derivatives import (
+        AdjointSolution,
+        Perturbation,
+        TruncationDerivative,
+        adjoint_solution,
+        contract_numbers,
+        core_direction,
+        core_gradients,
+        solution_jacobian,
+        truncation_derivative,
+    )
+    from uncertis.numerics.tensor.dynamics import (
+        TrainEvolution,
+        conserving_truncation,
+        evolve_linear_train,
+        evolve_projected,
+        evolve_split,
+        evolve_train,
+    )
+    from uncertis.numerics.tensor.enclosures import (
+        ModelError,
+        TrainModel,
+        ValueMoments,
+        train_model,
+        train_model_from_coefficients,
+        train_model_variables,
+    )
+    from uncertis.numerics.tensor.functions import FunctionTrain, fit_function_train
+    from uncertis.numerics.tensor.hierarchical import (
+        HierarchicalForm,
+        hierarchical_decomposition,
+    )
+    from uncertis.numerics.tensor.krylov import tensor_conjugate_gradient, tensor_gmres
+    from uncertis.numerics.tensor.matrix import TensorMatrix, TensorMatrixOperator
+    from uncertis.numerics.tensor.parametric import (
+        ParametricSolution,
+        ParametricSystem,
+        SystemQuantity,
+        solve_parametric_system,
+    )
+    from uncertis.numerics.tensor.piecewise import PiecewiseGrid, PiecewiseLaw
+    from uncertis.numerics.tensor.quantics import (
+        QuanticsGrid,
+        interpolate_on_grid,
+        join_indices,
+        quantics_laplacian,
+        quantics_shift,
+        split_indices,
+    )
+    from uncertis.numerics.tensor.separable import (
+        ExponentialSum,
+        SeparableInverse,
+        SeparableSolution,
+        exponential_sum,
+        invert_kronecker_sum,
+    )
+    from uncertis.numerics.tensor.systems import (
+        IndefiniteError,
+        TensorSolution,
+        solve_tensor_system,
+        tensor_residual,
+    )
+    from uncertis.numerics.tensor.tangent import (
+        TangentSpace,
+        TangentVector,
+        TrainMinimum,
+        minimize_on_trains,
+    )
+    from uncertis.numerics.tensor.train import (
+        TensorRankWarning,
+        TensorTrain,
+        Truncation,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "AdjointSolution",

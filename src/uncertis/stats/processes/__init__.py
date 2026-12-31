@@ -81,105 +81,112 @@ References:
 
 """
 
-from uncertis.stats.processes.continuous import (
-    BrownianMotion,
-    CompoundPoissonProcess,
-    GeometricBrownianMotion,
-    JumpLaw,
-    OrnsteinUhlenbeck,
-    PoissonProcess,
-    SamplePath,
-    brownian_increments,
-    uniform_grid,
-)
-from uncertis.stats.processes.ctmc import (
-    BoundedValue,
-    ContinuousTimeMarkovChain,
-    CTMCAbsorption,
-    CTMCPath,
-    OccupancySolution,
-    TransientSolution,
-)
-from uncertis.stats.processes.first_passage import FirstPassage, first_passage
-from uncertis.stats.processes.hidden_markov import (
-    HiddenMarkovFit,
-    HiddenMarkovModel,
-    NormalReadings,
-    PoissonReadings,
-    StateProbabilities,
-    TableReadings,
-    fit_hidden_markov,
-)
-from uncertis.stats.processes.markov import AbsorptionAnalysis, MarkovChain
-from uncertis.stats.processes.neural_sde import (
-    DIFFUSION_MODELS,
-    NeuralSDE,
-    NeuralSDEFit,
-    VectorSamplePath,
-    fit_neural_sde,
-)
-from uncertis.stats.processes.quadratic_functionals import SquaredPathLaw
-from uncertis.stats.processes.random_fields import (
-    KERNEL_FAMILIES,
-    QUADRATURE_RULES,
-    CovarianceKernel,
-    ExponentialKLMode,
-    KarhunenLoeveExpansion,
-    as_points,
-    covariance_matrix,
-    exponential_kernel_kl_modes,
-    gauss_legendre,
-    interval_rule,
-    karhunen_loeve,
-    karhunen_loeve_interval,
-    rectangle_rule,
-)
-from uncertis.stats.processes.score_diffusion import (
-    ODE_METHODS,
-    DiffusionSample,
-    ForwardSDE,
-    GaussianScore,
-    ScoreNetwork,
-    TrainedScore,
-    VarianceExplodingSDE,
-    VariancePreservingSDE,
-    perturb,
-    perturbation_moments,
-    predictor_corrector_sample,
-    probability_flow_map,
-    probability_flow_sample,
-    reverse_sde_sample,
-    train_score_network,
-)
-from uncertis.stats.processes.sde import (
-    SCHEMES,
-    ConvergenceStudy,
-    ScalarSDE,
-    empirical_order,
-    euler_maruyama,
-    milstein,
-    solve_sde,
-    strong_convergence_study,
-    weak_convergence_study,
-)
-from uncertis.stats.processes.semi_markov import (
-    RenewalCurve,
-    SemiMarkovAbsorption,
-    SemiMarkovEstimate,
-    SemiMarkovMonteCarlo,
-    SemiMarkovProcess,
-    SemiMarkovTransient,
-    SemiMarkovTransitionMatrix,
-)
-from uncertis.stats.processes.surface_fields import (
-    SurfaceField,
-    SurfacePrediction,
-)
-from uncertis.stats.processes.triggered_events import (
-    TriggeredEvents,
-    TriggeredEventsFit,
-    fit_triggered_events,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.stats.processes.continuous import (
+        BrownianMotion,
+        CompoundPoissonProcess,
+        GeometricBrownianMotion,
+        JumpLaw,
+        OrnsteinUhlenbeck,
+        PoissonProcess,
+        SamplePath,
+        brownian_increments,
+        uniform_grid,
+    )
+    from uncertis.stats.processes.ctmc import (
+        BoundedValue,
+        ContinuousTimeMarkovChain,
+        CTMCAbsorption,
+        CTMCPath,
+        OccupancySolution,
+        TransientSolution,
+    )
+    from uncertis.stats.processes.first_passage import FirstPassage, first_passage
+    from uncertis.stats.processes.hidden_markov import (
+        HiddenMarkovFit,
+        HiddenMarkovModel,
+        NormalReadings,
+        PoissonReadings,
+        StateProbabilities,
+        TableReadings,
+        fit_hidden_markov,
+    )
+    from uncertis.stats.processes.markov import AbsorptionAnalysis, MarkovChain
+    from uncertis.stats.processes.neural_sde import (
+        DIFFUSION_MODELS,
+        NeuralSDE,
+        NeuralSDEFit,
+        VectorSamplePath,
+        fit_neural_sde,
+    )
+    from uncertis.stats.processes.quadratic_functionals import SquaredPathLaw
+    from uncertis.stats.processes.random_fields import (
+        KERNEL_FAMILIES,
+        QUADRATURE_RULES,
+        CovarianceKernel,
+        ExponentialKLMode,
+        KarhunenLoeveExpansion,
+        as_points,
+        covariance_matrix,
+        exponential_kernel_kl_modes,
+        gauss_legendre,
+        interval_rule,
+        karhunen_loeve,
+        karhunen_loeve_interval,
+        rectangle_rule,
+    )
+    from uncertis.stats.processes.score_diffusion import (
+        ODE_METHODS,
+        DiffusionSample,
+        ForwardSDE,
+        GaussianScore,
+        ScoreNetwork,
+        TrainedScore,
+        VarianceExplodingSDE,
+        VariancePreservingSDE,
+        perturb,
+        perturbation_moments,
+        predictor_corrector_sample,
+        probability_flow_map,
+        probability_flow_sample,
+        reverse_sde_sample,
+        train_score_network,
+    )
+    from uncertis.stats.processes.sde import (
+        SCHEMES,
+        ConvergenceStudy,
+        ScalarSDE,
+        empirical_order,
+        euler_maruyama,
+        milstein,
+        solve_sde,
+        strong_convergence_study,
+        weak_convergence_study,
+    )
+    from uncertis.stats.processes.semi_markov import (
+        RenewalCurve,
+        SemiMarkovAbsorption,
+        SemiMarkovEstimate,
+        SemiMarkovMonteCarlo,
+        SemiMarkovProcess,
+        SemiMarkovTransient,
+        SemiMarkovTransitionMatrix,
+    )
+    from uncertis.stats.processes.surface_fields import (
+        SurfaceField,
+        SurfacePrediction,
+    )
+    from uncertis.stats.processes.triggered_events import (
+        TriggeredEvents,
+        TriggeredEventsFit,
+        fit_triggered_events,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "DIFFUSION_MODELS",

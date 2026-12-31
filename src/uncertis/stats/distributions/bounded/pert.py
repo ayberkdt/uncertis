@@ -12,22 +12,28 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream, resolve_stream
-from uncertis.numerics.special.polygamma import digamma
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
     finite_or_overflow,
 )
-from uncertis.stats.distributions._special import log_beta_function
+from uncertis.stats.distributions._moments import beta_kurtosis, beta_skewness
+from uncertis.stats.distributions._special import (
+    beta_entropy_nats,
+    regularized_beta_pair,
+)
 from uncertis.stats.distributions.bounded.beta import Beta
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
 from uncertis.stats.distributions.support import RealSupport
 
 
+@_families.family(_families.PERT, "alpha", "beta", "low", "width")
 @dataclass(frozen=True, slots=True)
 class PERT(ContinuousDistribution):
     """The beta-PERT law on ``[low, high]`` with most likely value ``mode``.
@@ -156,6 +162,20 @@ class PERT(ContinuousDistribution):
         return min(max((point - self.low) / self.width, 0.0), 1.0)
 
     @_equation("EQ-DIST-PERT-001")
+    def _shares(self, x: float) -> tuple[float, float]:
+        """Return the distances of a point from both ends over the width.
+
+        One minus the first share would lose the digits of the second near the
+        upper end.
+
+        References:
+            [EQ-DIST-PERT-001]. No new equation.
+
+        """
+        point = real_argument(x, name="x")
+        return (point - self.low) / self.width, (self.high - point) / self.width
+
+    @_equation("EQ-DIST-PERT-001")
     @_source("REF-VOSE-2008", where=None, relation="background")
     def log_pdf(self, x: float) -> float:
         """Return ``log f_B(u) - log(high - low)`` (``-inf`` outside).
@@ -192,6 +212,8 @@ class PERT(ContinuousDistribution):
     def cdf(self, x: float) -> float:
         """Return ``F_B((x - low)/(high - low))``.
 
+        The complement of the argument is formed from the upper end.
+
         Equation:
             [EQ-DIST-PERT-001].
 
@@ -199,13 +221,20 @@ class PERT(ContinuousDistribution):
             [REF-VOSE-2008].
 
         """
-        return self.standard.cdf(self._unit(x))
+        below, above = self._shares(x)
+        if below <= 0.0:
+            return 0.0
+        if above <= 0.0:
+            return 1.0
+        return regularized_beta_pair(below, above, self.alpha, self.beta)
 
     @_equation("EQ-DIST-PERT-001")
     @_source("REF-VOSE-2008", where=None, relation="background")
     def sf(self, x: float) -> float:
         """Return ``S_B((x - low)/(high - low))``.
 
+        The complement of the argument is formed from the upper end.
+
         Equation:
             [EQ-DIST-PERT-001].
 
@@ -213,7 +242,12 @@ class PERT(ContinuousDistribution):
             [REF-VOSE-2008].
 
         """
-        return self.standard.sf(self._unit(x))
+        below, above = self._shares(x)
+        if below <= 0.0:
+            return 1.0
+        if above <= 0.0:
+            return 0.0
+        return regularized_beta_pair(above, below, self.beta, self.alpha)
 
     @_equation("EQ-DIST-PERT-001")
     @_source("REF-VOSE-2008", where=None, relation="background")
@@ -301,7 +335,10 @@ class PERT(ContinuousDistribution):
     @_equation("EQ-DIST-PERT-002")
     @_source("REF-VOSE-2008", where=None, relation="background")
     def _mean_distances(self) -> tuple[float, float]:
-        """Return ``(mean - low, high - mean)``, each clamped at zero.
+        """Return ``(mean - low, high - mean)`` as sums of positive terms.
+
+        They are ``(high - low + lam (mode - low)) / (lam + 2)`` and
+        ``(high - low + lam (high - mode)) / (lam + 2)``.
 
         Equation:
             [EQ-DIST-PERT-002].
@@ -310,8 +347,29 @@ class PERT(ContinuousDistribution):
             [REF-VOSE-2008].
 
         """
-        mean = self.mean
-        return max(mean - self.low, 0.0), max(self.high - mean, 0.0)
+        size = self.lam + 2.0
+        below = self.width + self.lam * (self.mode - self.low)
+        above = self.width + self.lam * (self.high - self.mode)
+        return below / size, above / size
+
+    @_equation("EQ-DIST-PERT-001")
+    @_source("REF-VOSE-2008", where=None, relation="background")
+    def _exact_shapes(self) -> tuple[Fraction, Fraction]:
+        """Return the two shapes as rational numbers.
+
+        For a small ``lam`` both are near one, and the skewness depends on
+        their difference.
+
+        Equation:
+            [EQ-DIST-PERT-001].
+
+        References:
+            [REF-VOSE-2008].
+
+        """
+        low, mode, high = Fraction(self.low), Fraction(self.mode), Fraction(self.high)
+        share = Fraction(self.lam) / (high - low)
+        return 1 + share * (mode - low), 1 + share * (high - mode)
 
     @property
     @_equation("EQ-DIST-PERT-002")
@@ -328,10 +386,8 @@ class PERT(ContinuousDistribution):
             [REF-JKB-1995, Chapter 25].
 
         """
-        a, b = self.alpha, self.beta
-        return (
-            2.0 * (b - a) * math.sqrt(a + b + 1.0) / ((a + b + 2.0) * math.sqrt(a * b))
-        )
+        a, b = self._exact_shapes()
+        return beta_skewness(float(a), float(b), float(b - a))
 
     @property
     @_equation("EQ-DIST-PERT-002")
@@ -349,10 +405,7 @@ class PERT(ContinuousDistribution):
             [REF-JKB-1995, Chapter 25].
 
         """
-        a, b = self.alpha, self.beta
-        total = a + b
-        numerator = (a - b) ** 2 * (total + 1.0) - a * b * (total + 2.0)
-        return 6.0 * numerator / (a * b * (total + 2.0) * (total + 3.0))
+        return beta_kurtosis(*self._exact_shapes())
 
     @property
     @_equation("EQ-DIST-PERT-002")
@@ -370,15 +423,9 @@ class PERT(ContinuousDistribution):
             [REF-COVER-THOMAS-2006, Chapter 8].
 
         """
-        a, b = self.alpha, self.beta
-        return (
-            log_beta_function(a, b)
-            - (a - 1.0) * digamma(a)
-            - (b - 1.0) * digamma(b)
-            + (a + b - 2.0) * digamma(a + b)
-            + math.log(self.width)
-        )
+        return beta_entropy_nats(self.alpha, self.beta) + math.log(self.width)
 
+    @_families.drawn
     @_equation("EQ-DIST-PERT-001")
     @_source("REF-VOSE-2008", where=None, relation="background")
     def sample(

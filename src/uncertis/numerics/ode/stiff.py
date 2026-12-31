@@ -57,7 +57,13 @@ from uncertis.core._checks import (
 from uncertis.numerics.autodiff.forward import jacobian as _dense_jacobian
 from uncertis.numerics.ode._elimination import PivotedFactor
 from uncertis.numerics.ode._implicit_system import ImplicitSystem, OutsideError, Rows
-from uncertis.numerics.ode._radau import NODES, Newton, Piece, stage_derivatives
+from uncertis.numerics.ode._radau import (
+    NODES,
+    Newton,
+    Piece,
+    rows_ahead,
+    stage_derivatives,
+)
 
 __all__ = [
     "FoundEvent",
@@ -437,7 +443,7 @@ class _Walker:
         if system.plain:
             return list(value)
         if not system.left:
-            return PivotedFactor(system.mass).solve(value)
+            return list(PivotedFactor(system.mass).solve(value))
         table = _dense_jacobian(
             lambda v: system.called(v[0], v[1:], system.parameters), (time, *state)
         )
@@ -452,7 +458,7 @@ class _Walker:
             ]
             rows[place] = {j: v for j, v in enumerate(line[1:]) if v != 0.0}
             right[place] = -line[0]
-        return PivotedFactor(rows).solve(right)
+        return list(PivotedFactor(rows).solve(right))
 
     @_equation("EQ-ODE-DAE-002")
     def consistent_tangents(
@@ -793,10 +799,12 @@ class _Walker:
         step = sign * length
         if newton.real is None or newton.length != step:
             newton.prepare(here.rows, step)
-        guess: list[Sequence[float]] = [[0.0] * system.size] * 3
-        if here.near is not None:
-            ends = [here.near.at(1.0 + step * c / here.near.step) for c in NODES]
-            guess = [[a - y for a, y in zip(e, here.state, strict=True)] for e in ends]
+        near = here.near
+        if near is None:
+            guess: Matrix = ((0.0,) * system.size,) * 3
+        else:
+            places = tuple([near.shares(1.0 + step * c / near.step) for c in NODES])
+            guess = rows_ahead(near.state, near.stages, places, here.state)
         stages = newton.stages(here.time, here.state, guess, self.widths(here.state))
         if stages is None:
             newton.real = None
@@ -955,7 +963,7 @@ def _size(values: Sequence[float], widths: Sequence[float]) -> float:
         [EQ-ODE-RADAU-002].
 
     """
-    total = math.fsum((v / w) ** 2 for v, w in zip(values, widths, strict=True))
+    total = math.fsum([(v / w) ** 2 for v, w in zip(values, widths, strict=True)])
     return math.sqrt(total / len(widths))
 
 

@@ -117,6 +117,7 @@ from uncertis.numerics.linalg import (
     cholesky,
     cholesky_solve,
     cholesky_solve_many,
+    dot,
     inverse_spd,
     matmul,
     singular_value_decomposition,
@@ -136,8 +137,8 @@ from uncertis.uq.surrogates.gaussian_process import (
     KERNELS,
     GaussianProcessRegression,
     GaussianProcessRegularization,
+    _cross_covariance,
     fit_gaussian_process,
-    kernel_value,
 )
 from uncertis.uq.validation.koh_emulator import (
     SAMPLERS,
@@ -565,19 +566,11 @@ class _WeightProcess:
         self.nugget = hyper.noise_variance
         self.kernel = gp.kernel
         self.points = gp.points
-        size = len(gp.points)
-        matrix = tuple(
-            tuple(
-                kernel_value(
-                    self.kernel, gp.points[a], gp.points[b], self.scales, self.signal
-                )
-                + (self.nugget if a == b else 0.0)
-                for b in range(size)
-            )
-            for a in range(size)
-        )
+        matrix = [list(row) for row in self._covariances(gp.points, gp.points)]
+        for a, row in enumerate(matrix):
+            row[a] += self.nugget
         try:
-            self.lower = cholesky(matrix)
+            self.lower = cholesky(tuple([tuple(row) for row in matrix]))
         except ValueError as error:
             raise ValueError(
                 "run covariance of a weight is not positive definite; use a "
@@ -585,6 +578,19 @@ class _WeightProcess:
             ) from error
         centred = tuple(v - self.mean for v in gp.values)
         self.whitened = solve_lower(self.lower, centred)
+
+    @_equation("EQ-VAL-FUNCEM-002")
+    def _covariances(
+        self, points: Sequence[Vector], others: Sequence[Vector]
+    ) -> Matrix:
+        """Return the prior covariances between two sets of points, without nugget.
+
+        References:
+            [EQ-VAL-FUNCEM-002].
+
+        """
+        kernel, given = self.kernel, (self.scales, self.signal)
+        return tuple([_cross_covariance(kernel, p, others, *given) for p in points])
 
     @_equation("EQ-VAL-FUNCEM-002")
     def conditional(self, points: Sequence[Vector]) -> tuple[Vector, Matrix]:
@@ -601,28 +607,18 @@ class _WeightProcess:
             [EQ-VAL-FUNCEM-002].
 
         """
-        sides = [
-            tuple(
-                kernel_value(self.kernel, point, run, self.scales, self.signal)
-                for run in self.points
-            )
-            for point in points
-        ]
-        columns = solve_lower_many(self.lower, sides)
+        columns = solve_lower_many(self.lower, self._covariances(points, self.points))
         means = tuple(
             self.mean
             + math.fsum(a * b for a, b in zip(col, self.whitened, strict=True))
             for col in columns
         )
         count = len(points)
+        prior = self._covariances(points, points)
         rows = [[0.0] * count for _ in range(count)]
         for a in range(count):
             for b in range(a + 1):
-                value = kernel_value(
-                    self.kernel, points[a], points[b], self.scales, self.signal
-                ) - math.fsum(
-                    x * y for x, y in zip(columns[a], columns[b], strict=True)
-                )
+                value = prior[a][b] - dot(columns[a], columns[b])
                 rows[a][b] = value
                 rows[b][a] = value
         return means, tuple(tuple(row) for row in rows)

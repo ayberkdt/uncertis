@@ -603,7 +603,7 @@
     "stats/program_sampling": {
       "best": 0.11198020999290748,
       "calls": 1,
-      "digest": "5b7e6bf2dc4a32a6",
+      "digest": "ed4011e5af32be61",
       "median": 0.11324863100162474
     },
     "transforms/fft_1000": {

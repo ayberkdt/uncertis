@@ -83,7 +83,6 @@ References:
 from __future__ import annotations
 
 import math
-import statistics
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -115,6 +114,7 @@ from uncertis.numerics.linalg import (
 from uncertis.numerics.optimize import (
     settled_jacobian,
 )
+from uncertis.stats.descriptive import _exact_spread
 
 __all__ = [
     "ImportanceEigEstimate",
@@ -867,7 +867,7 @@ def nested_eig_importance(
         terms.append(_log_kernel(y, center, inverse) - evidence.log_evidence)
         sizes.append(evidence.effective_sample_size)
     mean = math.fsum(terms) / n_outer
-    error = statistics.stdev(terms) / math.sqrt(n_outer)
+    error = _exact_spread.stdev(terms) / math.sqrt(n_outer)
     return ImportanceEigEstimate(
         value=mean,
         standard_error=error,
@@ -964,11 +964,11 @@ def importance_reduction_study(
             evaluations = estimate.model_evaluations
         measured[name] = (values, sizes, evaluations)
     base_values = measured[names[0]][0]
-    base_variance = statistics.variance(base_values)
+    base_variance = _exact_spread.variance(base_values)
     base_se = _log_variance_se(base_values)
     rows = []
     for name, (values, sizes, evaluations) in measured.items():
-        variance = statistics.variance(values)
+        variance = _exact_spread.variance(values)
         se = _log_variance_se(values)
         mean = math.fsum(values) / reps
         rows.append(

@@ -38,6 +38,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _require_count
 from uncertis.core._checks import positive_real as _require_positive
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.learning import (
@@ -524,17 +525,14 @@ def ak_mcs(
             [REF-MATSUMOTO-NISHIMURA-1998].
 
         """
-        return [
-            tuple(population_generator.gauss(0.0, 1.0) for _ in range(dimension))
-            for _ in range(count)
-        ]
+        return list(normal_rows(population_generator, count, dimension))
 
     before = state.model.evaluations
     training_u = _design_points(
         design, first_size, dimension, design_bound, root.child("ak-mcs", "design")
     )
     training_u.extend(seeds)
-    training_g: list[float] = [state.standard(u) for u in training_u]
+    training_g: list[float] = list(state.standard_many(training_u))
     refits = 0
     previous_theta: Vector | None = None
 
@@ -683,7 +681,7 @@ def ak_mcs(
     misclassified = -1
     if compare_with_monte_carlo:
         reference_before = state.model.evaluations
-        truth = [state.standard(u) for u in points]
+        truth = state.standard_many(points)
         reference_calls = state.model.evaluations - reference_before
         reference = sum(1 for g in truth if g <= 0.0) / len(points)
         misclassified = sum(

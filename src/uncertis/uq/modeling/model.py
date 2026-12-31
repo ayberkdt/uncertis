@@ -26,16 +26,17 @@ The model is also the evaluation engine of the library:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import Executor
 from contextlib import contextmanager
-from dataclasses import dataclass, field
-from itertools import repeat
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._counting import AT_THE_SAME_TIME, COUNTING
+from uncertis.core._followed import UnfaithfulFunctionError
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector, as_vector
 from uncertis.uq import (
@@ -50,10 +51,9 @@ from uncertis.uq import (
     QuantityOfInterest,
     select_outputs,
 )
+from uncertis.uq.modeling._runs import Replayed, Runs, run_points
 from uncertis.uq.modeling.inputs import JointInput
 from uncertis.uq.verification.evaluation import describe_error, require_failure_policy
-
-_Outcome = tuple[str, Any]
 
 
 @dataclass
@@ -158,11 +158,16 @@ class EvaluationCounter:
         """
         if amount < 0:
             raise ValueError("amount must be non-negative")
-        self.check(amount)
-        node: EvaluationCounter | None = self
-        while node is not None:
-            node.count += amount
-            node = node.parent
+        locked = AT_THE_SAME_TIME and COUNTING.acquire()
+        try:
+            self.check(amount)
+            node: EvaluationCounter | None = self
+            while node is not None:
+                node.count += amount
+                node = node.parent
+        finally:
+            if locked:
+                COUNTING.release()
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def add_failed(self, amount: int = 1) -> None:
@@ -180,10 +185,15 @@ class EvaluationCounter:
         """
         if amount < 0:
             raise ValueError("amount must be non-negative")
-        node: EvaluationCounter | None = self
-        while node is not None:
-            node.failed += amount
-            node = node.parent
+        locked = AT_THE_SAME_TIME and COUNTING.acquire()
+        try:
+            node: EvaluationCounter | None = self
+            while node is not None:
+                node.failed += amount
+                node = node.parent
+        finally:
+            if locked:
+                COUNTING.release()
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def add_cache_hits(self, amount: int = 1) -> None:
@@ -201,10 +211,15 @@ class EvaluationCounter:
         """
         if amount < 0:
             raise ValueError("amount must be non-negative")
-        node: EvaluationCounter | None = self
-        while node is not None:
-            node.cache_hits += amount
-            node = node.parent
+        locked = AT_THE_SAME_TIME and COUNTING.acquire()
+        try:
+            node: EvaluationCounter | None = self
+            while node is not None:
+                node.cache_hits += amount
+                node = node.parent
+        finally:
+            if locked:
+                COUNTING.release()
 
     @contextmanager
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
@@ -239,16 +254,17 @@ class EvaluationCounter:
 class _EvaluationSettings:
     """Per-model evaluation settings that are not part of the model value.
 
-    Holds the cache and executor installed by
-    :meth:`ProbabilisticModel.evaluation_context`. Pickling yields empty
-    settings, because executors cannot cross process boundaries.
+    Holds the cache, the executor and the size of its jobs, as they were installed by
+    :meth:`ProbabilisticModel.evaluation_context`, and how many runs took less than ten
+    milliseconds the last time. Pickling yields empty settings, because executors cannot
+    cross process boundaries.
 
     References:
         [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
     """
 
-    __slots__ = ("cache", "executor")
+    __slots__ = ("batch", "cache", "executor", "pace")
 
     @_source(
         "REF-PYTHON-DATAMODEL",
@@ -263,8 +279,10 @@ class _EvaluationSettings:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        self.batch: int | None = None
         self.cache: EvaluationCache | None = None
         self.executor: Executor | None = None
+        self.pace = 1
 
     @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
     def __reduce__(self) -> tuple[Any, tuple[()]]:
@@ -277,70 +295,19 @@ class _EvaluationSettings:
         return (_EvaluationSettings, ())
 
 
-@_equation("EQ-UQ-001")
-@_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
-def _run_job(
-    model: Any, parameters: Sequence[Mapping[str, object]], vectorised: bool
-) -> list[_Outcome]:
-    """Run forward-model calls for one job and tag each outcome.
-
-    The function is module-level so process pools can pickle it. Exceptions
-    of the simulator are returned, not raised, so one failed run cannot
-    abort the other runs of a parallel batch.
-
-    Args:
-        model: Forward model (with ``evaluate_batch`` when ``vectorised``).
-        parameters: Complete parameter mappings, one per run.
-        vectorised: Call ``model.evaluate_batch`` once for the whole job.
-
-    Returns:
-        ``("ok", raw_output)``, ``("error", exception)``, or one
-        ``("contract", exception)`` per run when ``evaluate_batch`` breaks
-        its contract.
+@_source("REF-UNCERTIS-VALIDATION", where=None, relation="background")
+def _checked_batch(batch: int | None) -> int | None:
+    """Return the size of a job if it is a positive integer or ``None``.
 
     References:
-        [EQ-UQ-001], [REF-SMITH-UQ-2024, Chapter 3].
+        [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
 
     """
-    if vectorised:
-        frozen = [MappingProxyType(dict(item)) for item in parameters]
-        try:
-            raw = model.evaluate_batch(frozen)
-        except Exception as error:
-            return [("error", error) for _ in parameters]
-        if isinstance(raw, str | bytes) or not isinstance(raw, Sequence):
-            problem: Exception = TypeError(
-                "evaluate_batch must return a sequence of outputs"
-            )
-            return [("contract", problem) for _ in parameters]
-        if len(raw) != len(parameters):
-            problem = ValueError(
-                f"evaluate_batch returned {len(raw)} outputs for "
-                f"{len(parameters)} inputs"
-            )
-            return [("contract", problem) for _ in parameters]
-        return [
-            ("error", item) if isinstance(item, BaseException) else ("ok", _plain(item))
-            for item in raw
-        ]
-    outcomes: list[_Outcome] = []
-    for item in parameters:
-        try:
-            outcomes.append(("ok", _plain(model(MappingProxyType(dict(item))))))
-        except Exception as error:
-            outcomes.append(("error", error))
-    return outcomes
-
-
-@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
-def _plain(output: object) -> object:
-    """Return a plain dictionary copy of a mapping output (else the output).
-
-    References:
-        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
-
-    """
-    return dict(output) if isinstance(output, Mapping) else output
+    if batch is not None and (
+        isinstance(batch, bool) or not isinstance(batch, int) or batch < 1
+    ):
+        raise ValueError("batch must be a positive integer or None")
+    return batch
 
 
 class EvaluationBatch(FrozenMapping[str, tuple[float, ...]]):
@@ -410,6 +377,25 @@ class EvaluationBatch(FrozenMapping[str, tuple[float, ...]]):
         object.__setattr__(self, "model_evaluations", model_evaluations)
         object.__setattr__(self, "failed_evaluations", failed_evaluations)
         object.__setattr__(self, "cache_hits", cache_hits)
+
+    @classmethod
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def _of(cls, runs: Runs) -> EvaluationBatch:
+        """Return the outputs and counts of runs.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        return cls(
+            runs.columns,
+            tuple(range(runs.size)) if runs.kept is None else runs.kept,
+            tuple([runs.failures[k] for k in sorted(runs.failures)]),
+            runs.size,
+            runs.completed,
+            runs.attempts,
+            runs.hits,
+        )
 
     @property
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
@@ -483,6 +469,7 @@ class ProbabilisticModel:
     failures: FailureLog = field(init=False, compare=False, repr=False)
     _settings: _EvaluationSettings = field(init=False, compare=False, repr=False)
     _fixed_items: dict[str, Any] = field(init=False, compare=False, repr=False)
+    _names: tuple[str, ...] = field(init=False, compare=False, repr=False)
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def __post_init__(self) -> None:
@@ -508,7 +495,7 @@ class ProbabilisticModel:
         for index, quantity in enumerate(quantities):
             if not isinstance(quantity, QuantityOfInterest):
                 raise TypeError(f"quantities[{index}] must be a QuantityOfInterest")
-        names = [quantity.name for quantity in quantities]
+        names = tuple([quantity.name for quantity in quantities])
         if len(set(names)) != len(names):
             raise ValueError("quantity names must be distinct")
         if not isinstance(self.fixed, Mapping):
@@ -532,7 +519,11 @@ class ProbabilisticModel:
         if counter._claimed:
             counter = EvaluationCounter(parent=counter)
         counter._claimed = True
+        if isinstance(self.model, Replayed):
+            forward = self.model.fitted(self.inputs.names, fixed, names)
+            object.__setattr__(self, "model", forward)
         object.__setattr__(self, "quantities", quantities)
+        object.__setattr__(self, "_names", names)
         object.__setattr__(self, "fixed", FrozenMapping(fixed))
         object.__setattr__(self, "_fixed_items", fixed)
         object.__setattr__(self, "on_failure", policy)
@@ -560,7 +551,7 @@ class ProbabilisticModel:
             [REF-SMITH-UQ-2024, Chapter 3].
 
         """
-        return tuple(quantity.name for quantity in self.quantities)
+        return self._names
 
     @property
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
@@ -627,39 +618,121 @@ class ProbabilisticModel:
         *,
         cache: EvaluationCache | None = None,
         executor: Executor | None = None,
+        batch: int | None = None,
     ) -> Iterator[ProbabilisticModel]:
         """Install a cache and/or executor for every evaluation in a block.
 
-        Code that only receives the model (sensitivity, reliability, and
-        surrogate fitting call :meth:`evaluate` or :meth:`evaluate_many`)
-        then reuses cached runs; :meth:`evaluate_many` also runs in parallel.
-        Settings are restored on exit; ``None`` keeps the current setting.
+        Code that only receives the model then reuses cached runs. Sensitivity and
+        reliability methods, propagation and surrogate fitting ask for all points
+        that they know in advance together, through :meth:`evaluate_all` or
+        :meth:`evaluate_many`, so these runs are parallel as well. Points that depend
+        on earlier outputs, such as the steps of a Markov chain, stay one after the
+        other. Settings are restored on exit; ``None`` keeps the current setting.
 
         Args:
-            cache: Cache consulted by :meth:`evaluate` and
-                :meth:`evaluate_many`. An entry is keyed by the exact inputs
-                and by the forward callable of the model, so models with
+            cache: Cache consulted by all evaluations. An entry is keyed by the
+                exact inputs and by the forward callable of the model, so models with
                 different callables never serve each other; a callable
                 whose captured state changes between calls is not detected
                 (call :meth:`EvaluationCache.clear` after such a change).
-            executor: Executor used by :meth:`evaluate_many`.
+            executor: Executor used by :meth:`evaluate_all` and
+                :meth:`evaluate_many`.
+            batch: Points per job of the executor or per call of the
+                ``evaluate_batch`` hook, as in :meth:`evaluate_many`. Cheap models need
+                larger jobs than expensive ones.
 
         Yields:
             This model.
+
+        Raises:
+            ValueError: If ``batch`` is not a positive integer.
 
         References:
             [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
 
         """
-        previous = (self._settings.cache, self._settings.executor)
+        settings = self._settings
+        previous = (settings.cache, settings.executor, settings.batch)
+        size = _checked_batch(batch)
         if cache is not None:
-            self._settings.cache = cache
+            settings.cache = cache
         if executor is not None:
-            self._settings.executor = executor
+            settings.executor = executor
+        if size is not None:
+            settings.batch = size
         try:
             yield self
         finally:
-            self._settings.cache, self._settings.executor = previous
+            settings.cache, settings.executor, settings.batch = previous
+
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def _changed(self, **changes: Any) -> ProbabilisticModel:
+        """Return a copy with other fields that runs as this model does.
+
+        ``dataclasses.replace`` returns a model without the cache and the executor of
+        :meth:`evaluation_context`. An analysis that changes a model on its way uses
+        this method, so that they work in all of its parts.
+
+        References:
+            [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
+
+        """
+        changed = replace(self, **changes)
+        object.__setattr__(changed, "_settings", self._settings)
+        return changed
+
+    @_equation("EQ-AD-REPLAY-001")
+    @_equation("EQ-UQ-001")
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def recorded(self, *, warn: bool = True) -> ProbabilisticModel:
+        """Return the same model, run from a record of what its function does.
+
+        The function is run once with numbers that write down what happens to them, and
+        the compiled module repeats this at many points without Python. Every record is
+        compared with the function when it is made and at the 1st, 2nd, 4th, 8th, ...
+        use, so the outputs are the same, bit by bit. A comparison of an input that
+        comes out in another way makes another record.
+
+        The function may use the arithmetic operators, comparisons, ``float``, ``sum``,
+        ``abs``, ``min``, ``max`` and the functions of ``math``, also in other functions
+        of yours that it calls by their names. It cannot be recorded if it uses a number
+        as an index, as text or in an array of NumPy; it is run as it is then, with a
+        warning. A model that reads a file or the time, or draws random numbers, raises
+        :class:`~uncertis.numerics.RecordingError` in the end.
+
+        Runs from the record count as evaluations. Without the compiled module the
+        function is run as it is.
+
+        Args:
+            warn: Whether to warn, once for every reason, when points are run without a
+                record.
+
+        Returns:
+            A model with its own counter that is linked to this one. Its ``model`` is a
+            :class:`RecordedModel` with a :meth:`~RecordedModel.report`.
+
+        Raises:
+            TypeError: If the model has an ``evaluate_batch`` of its own.
+
+        Equation:
+            [EQ-AD-REPLAY-001], [EQ-UQ-001].
+
+        References:
+            [EQ-AD-REPLAY-001], [REF-SMITH-UQ-2024, Chapter 3].
+
+        """
+        if isinstance(self.model, Replayed):
+            return self
+        if callable(getattr(self.model, "evaluate_batch", None)):
+            raise TypeError("a model with evaluate_batch cannot be recorded")
+        # Most programs never ask for a record and do not load what it needs.
+        from uncertis.uq.modeling.recorded_model import RecordedModel
+
+        names = self.quantity_names
+        forward = RecordedModel(
+            self.model, self.inputs.names, self._fixed_items, names, warn=warn
+        )
+        return self._changed(model=forward)
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def _parameters(self, x: Sequence[float] | Mapping[str, float]) -> dict[str, Any]:
@@ -790,6 +863,8 @@ class ProbabilisticModel:
         try:
             outputs = self.model(MappingProxyType(parameters))
             selected = select_outputs(outputs, self.quantities)
+        except UnfaithfulFunctionError:  # This is not about one point.
+            raise
         except Exception as error:
             failure = self._log_failure(parameters, error, None, self.on_failure)
             if self.on_failure == "raise":
@@ -861,144 +936,85 @@ class ProbabilisticModel:
         policy = require_failure_policy(
             self.on_failure if on_failure is None else on_failure
         )
-        if batch is not None and (
-            isinstance(batch, bool) or not isinstance(batch, int) or batch < 1
-        ):
-            raise ValueError("batch must be a positive integer or None")
-        pool = executor if executor is not None else self._settings.executor
-        store = cache if cache is not None else self._settings.cache
-        parameters = [self._parameters(point) for point in points]
-        size = len(parameters)
-        names = self.quantity_names
-        results: list[Mapping[str, float] | None] = [None] * size
-        keys: list[Hashable | None] = [None] * size
-        pending: list[int] = []
-        repeats: list[tuple[int, int]] = []
-        hits = 0
-        if store is not None:
-            first: dict[Hashable, int] = {}
-            for index, item in enumerate(parameters):
-                key = store.key(item, self.model)
-                keys[index] = key
-                hit = store.get(key, names)
-                if hit is not None:
-                    results[index] = hit
-                    hits += 1
-                elif key is not None and key in first:
-                    repeats.append((index, first[key]))
-                else:
-                    if key is not None:
-                        first[key] = index
-                    pending.append(index)
-        else:
-            pending = list(range(size))
-        self.counter.check(len(pending))
+        stop = policy == "raise"
+        runs = self._run(points, executor, batch, cache, policy, stop=stop)
+        return EvaluationBatch._of(runs)
 
-        vectorised = callable(getattr(self.model, "evaluate_batch", None))
-        width = (batch or len(pending) or 1) if vectorised else (batch or 1)
-        jobs = [
-            pending[start : start + width] for start in range(0, len(pending), width)
-        ]
-        forward = self.model
+    @_equation("EQ-UQ-001")
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def evaluate_all(
+        self, points: Iterable[Sequence[float] | Mapping[str, float]]
+    ) -> EvaluationBatch:
+        """Evaluate every QoI at many points, and end with an error if one run fails.
 
-        def direct(index: int) -> list[_Outcome]:
-            """Run one point in this thread without defensive copies.
+        The outputs, the counts and the error are those of one call of
+        :meth:`evaluate` for each point, in their order. The runs may be parallel, a
+        batch or answers of a cache, as :meth:`evaluation_context` says. With an
+        executor all runs are made and counted before the first failure is raised.
 
-            References:
-                [EQ-UQ-001], [REF-SMITH-UQ-2024, Chapter 3].
+        Args:
+            points: Physical input vectors or name mappings.
 
-            """
-            try:
-                return [("ok", forward(MappingProxyType(parameters[index])))]
-            except Exception as error:
-                return [("error", error)]
+        Returns:
+            Read-only mapping from QoI name to the outputs at all points.
 
-        if pool is None and not vectorised and width == 1:
-            outcomes: Iterable[list[_Outcome]] = (direct(job[0]) for job in jobs)
-        elif pool is None:
-            outcomes = (
-                _run_job(self.model, [parameters[i] for i in job], vectorised)
-                for job in jobs
-            )
-        else:
-            outcomes = pool.map(
-                _run_job,
-                repeat(self.model),
-                [[parameters[i] for i in job] for job in jobs],
-                repeat(vectorised),
-            )
+        Raises:
+            ModelEvaluationError: If a run fails under a dropping policy.
+            EvaluationBudgetExceeded: If the runs would exceed the limit. No run is
+                made then.
 
-        failures: dict[int, FailedEvaluation] = {}
-        errors: dict[int, BaseException] = {}
-        completed = 0
-        first_error: BaseException | None = None
-        for job, job_outcomes in zip(jobs, outcomes, strict=True):
-            for index, (tag, payload) in zip(job, job_outcomes, strict=True):
-                if tag == "contract":
-                    raise payload
-                if tag == "ok":
-                    try:
-                        selected = select_outputs(payload, self.quantities)
-                    except Exception as error:
-                        tag, payload = "error", error
-                if tag == "ok":
-                    self.counter.add(1)
-                    completed += 1
-                    results[index] = selected
-                    if store is not None:
-                        store.put(keys[index], selected)
-                    continue
-                failures[index] = self._log_failure(
-                    parameters[index], payload, index, policy
-                )
-                errors[index] = payload
-                if policy == "raise" and first_error is None:
-                    first_error = payload
-                    if pool is None:
-                        raise payload
-        if first_error is not None:
-            raise first_error
-        for index, source in repeats:
-            if results[source] is not None:
-                results[index] = results[source]
-                hits += 1
-                if store is not None:
-                    store.hits += 1
-                    store.misses -= 1
-            else:
-                origin = failures[source]
-                failures[index] = FailedEvaluation(
-                    index, origin.inputs, origin.error_type, origin.message
-                )
-        if hits:
-            self.counter.add_cache_hits(hits)
-        kept_pairs = [
-            (index, item) for index, item in enumerate(results) if item is not None
-        ]
-        kept = tuple(index for index, _ in kept_pairs)
-        collected = {
-            name: tuple(item[name] for _, item in kept_pairs) for name in names
-        }
-        return EvaluationBatch(
-            collected,
-            kept,
-            tuple(failures[i] for i in sorted(failures)),
-            size,
-            completed,
-            len(errors),
-            hits,
+        Equation:
+            [EQ-UQ-001].
+
+        References:
+            [REF-SMITH-UQ-2024, Chapter 3].
+
+        """
+        return EvaluationBatch._of(self._run(points, stop=True, alone=True))
+
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def _run(
+        self,
+        points: Iterable[Sequence[float] | Mapping[str, float]],
+        executor: Executor | None = None,
+        batch: int | None = None,
+        cache: EvaluationCache | None = None,
+        policy: FailurePolicy | None = None,
+        *,
+        stop: bool,
+        alone: bool = False,
+        runs: Runs | None = None,
+    ) -> Runs:
+        """Run the model at many points with the settings that are installed.
+
+        References:
+            [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
+
+        """
+        settings = self._settings
+        return run_points(
+            self,
+            points,
+            executor if executor is not None else settings.executor,
+            _checked_batch(batch if batch is not None else settings.batch),
+            cache if cache is not None else settings.cache,
+            self.on_failure if policy is None else policy,
+            Runs() if runs is None else runs,
+            stop=stop,
+            alone=alone,
         )
 
     @_equation("EQ-UQ-001")
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
-    def scalar_function(self, quantity: str) -> Callable[[Sequence[float]], float]:
+    def scalar_function(self, quantity: str) -> ModelFunction:
         """Return ``x -> g_q(x)`` on physical input vectors.
 
         Args:
             quantity: QoI name.
 
         Returns:
-            Scalar callable that counts evaluations through this model.
+            Function of a point that counts evaluations through this model. Its
+            method ``many`` takes all points together.
 
         Raises:
             KeyError: If the quantity is unknown.
@@ -1011,31 +1027,20 @@ class ProbabilisticModel:
 
         """
         self.quantity(quantity)
-
-        def function(x: Sequence[float]) -> float:
-            """Evaluate one QoI at a physical input vector.
-
-            References:
-                [EQ-UQ-001], [REF-SMITH-UQ-2024, Chapter 3].
-
-            """
-            return self.evaluate(as_vector(x, name="x"))[quantity]
-
-        return function
+        return ModelFunction(self, quantity, "physical")
 
     @_equation("EQ-MOD-NATAF-001")
     @_equation("EQ-UQ-001")
     @_source("REF-MELCHERS-BECK-2018", where="Chapter 5", relation="background")
-    def standard_space_function(
-        self, quantity: str
-    ) -> Callable[[Sequence[float]], float]:
+    def standard_space_function(self, quantity: str) -> ModelFunction:
         """Return ``u -> g_q(T^-1(u))`` on independent standard normals.
 
         Args:
             quantity: QoI name.
 
         Returns:
-            Scalar callable used by FORM, SORM, and subset simulation.
+            Function used by FORM, SORM, and subset simulation. Its method ``many``
+            takes all points together.
 
         Equation:
             [EQ-UQ-001], [EQ-MOD-NATAF-001].
@@ -1044,18 +1049,8 @@ class ProbabilisticModel:
             [REF-MELCHERS-BECK-2018, Chapter 5].
 
         """
-        physical = self.scalar_function(quantity)
-
-        def function(u: Sequence[float]) -> float:
-            """Evaluate one QoI at a standard-normal point.
-
-            References:
-                [EQ-MOD-NATAF-001], [REF-MELCHERS-BECK-2018, Chapter 5].
-
-            """
-            return physical(self.inputs.from_standard_normal(u))
-
-        return function
+        self.quantity(quantity)
+        return ModelFunction(self, quantity, "standard")
 
     @_equation("EQ-SAMP-INV-001")
     @_equation("EQ-UQ-001")
@@ -1066,14 +1061,15 @@ class ProbabilisticModel:
         relation="background",
         note="Locator read in the archived copy saved by hand.",
     )
-    def unit_function(self, quantity: str) -> Callable[[Sequence[float]], float]:
+    def unit_function(self, quantity: str) -> ModelFunction:
         """Return ``p -> g_q(F^-1(p))`` on the unit hypercube.
 
         Args:
             quantity: QoI name.
 
         Returns:
-            Scalar callable on ``(0, 1)^d`` used by pick-freeze Sobol designs.
+            Function on ``(0, 1)^d`` used by pick-freeze Sobol designs. Its method
+            ``many`` takes all points together.
 
         Equation:
             [EQ-UQ-001], [EQ-SAMP-INV-001].
@@ -1082,18 +1078,8 @@ class ProbabilisticModel:
             [REF-SALTELLI-2010, Section 2, Eq. (5)].
 
         """
-        physical = self.scalar_function(quantity)
-
-        def function(point: Sequence[float]) -> float:
-            """Evaluate one QoI at a unit-hypercube point.
-
-            References:
-                [EQ-SAMP-INV-001], [REF-SALTELLI-2010].
-
-            """
-            return physical(self.inputs.from_unit(point))
-
-        return function
+        self.quantity(quantity)
+        return ModelFunction(self, quantity, "unit")
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def nominal(self) -> Vector:
@@ -1104,3 +1090,154 @@ class ProbabilisticModel:
 
         """
         return self.inputs.means()
+
+
+Space = Literal["physical", "standard", "unit"]
+
+
+class ModelFunction:
+    """One quantity of interest of a model as a function of a point.
+
+    :meth:`ProbabilisticModel.scalar_function` and its relatives return such functions.
+    A method that needs the values at several points calls :meth:`many`, so that they
+    can be computed in parallel, as a batch or from a record.
+
+    Attributes:
+        model: The model, which counts all runs.
+        quantity: Name of the quantity of interest.
+        space: Where the points come from: ``"physical"`` inputs, ``"standard"``
+            normal coordinates, or the ``"unit"`` hypercube.
+
+    References:
+        [EQ-UQ-001], [REF-SMITH-UQ-2024, Chapter 3].
+
+    """
+
+    __slots__ = ("model", "quantity", "space")
+
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def __init__(self, model: ProbabilisticModel, quantity: str, space: Space) -> None:
+        """Bind a model, one of its quantities and a space.
+
+        References:
+            [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
+
+        """
+        self.model = model
+        self.quantity = quantity
+        self.space: Space = space
+
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def __repr__(self) -> str:
+        """Return the names of the model and the quantity.
+
+        References:
+            [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
+
+        """
+        name = self.model.name
+        return f"ModelFunction({name!r}, {self.quantity!r}, {self.space!r})"
+
+    @_equation("EQ-MOD-NATAF-001")
+    @_equation("EQ-SAMP-INV-001")
+    @_equation("EQ-UQ-001")
+    @_source("REF-MELCHERS-BECK-2018", where="Chapter 5", relation="background")
+    @_source("REF-SALTELLI-2010", where=None, relation="background")
+    def __call__(self, point: Sequence[float]) -> float:
+        """Return the quantity at one point.
+
+        References:
+            [EQ-UQ-001], [EQ-MOD-NATAF-001], [EQ-SAMP-INV-001],
+            [REF-MELCHERS-BECK-2018, Chapter 5], [REF-SALTELLI-2010].
+
+        """
+        if self.space == "unit":
+            x = self.model.inputs.from_unit(point)
+        elif self.space == "standard":
+            x = self.model.inputs.from_standard_normal(point)
+        else:
+            x = as_vector(point, name="x")
+        return self.model.evaluate(x)[self.quantity]
+
+    @_equation("EQ-MOD-NATAF-001")
+    @_equation("EQ-SAMP-INV-001")
+    @_equation("EQ-UQ-001")
+    @_source("REF-MELCHERS-BECK-2018", where="Chapter 5", relation="background")
+    @_source("REF-SALTELLI-2010", where=None, relation="background")
+    def many(self, points: Iterable[Sequence[float]]) -> tuple[float, ...]:
+        """Return the quantity at many points, in their order.
+
+        Args:
+            points: The points.
+
+        Returns:
+            What single calls would return. All runs are made together, as
+            :meth:`ProbabilisticModel.evaluate_all` does it.
+
+        Equation:
+            [EQ-UQ-001], [EQ-MOD-NATAF-001], [EQ-SAMP-INV-001].
+
+        References:
+            [REF-MELCHERS-BECK-2018, Chapter 5], [REF-SALTELLI-2010].
+
+        """
+        runs = self.model._run(self._rows(points), stop=True, alone=True)
+        return runs.columns[self.quantity]
+
+    @_equation("EQ-UQ-001")
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def outcomes(self, points: Iterable[Sequence[float]]) -> list[float | Exception]:
+        """Return the quantity or the error at many points.
+
+        Every point is run once, also behind a failure. The error is the one that a
+        single call would raise.
+
+        Args:
+            points: The points.
+
+        Returns:
+            A float or an exception for each point.
+
+        References:
+            [EQ-UQ-001], [REF-SMITH-UQ-2024, Chapter 3].
+
+        """
+        asked = tuple(points)
+        try:
+            rows = self._rows(asked)
+        except Exception:
+            return [self._outcome(point) for point in asked]
+        runs = self.model._run(rows, stop=False, alone=True)
+        return runs.outcomes(self.quantity)
+
+    @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+    def _outcome(self, point: Sequence[float]) -> float | Exception:
+        """Return the quantity or the error at one point.
+
+        References:
+            [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
+
+        """
+        try:
+            return self(point)
+        except UnfaithfulFunctionError:
+            raise
+        except Exception as error:
+            return error
+
+    @_equation("EQ-MOD-NATAF-001")
+    @_equation("EQ-SAMP-INV-001")
+    @_source("REF-MELCHERS-BECK-2018", where="Chapter 5", relation="background")
+    def _rows(self, points: Iterable[Sequence[float]]) -> tuple[Vector, ...]:
+        """Return the physical inputs that belong to points of the space.
+
+        References:
+            [EQ-MOD-NATAF-001], [EQ-SAMP-INV-001], [REF-MELCHERS-BECK-2018, Chapter 5].
+
+        """
+        inputs = self.model.inputs
+        if self.space == "unit":
+            return inputs.from_unit_many(points)
+        if self.space == "standard":
+            return inputs.from_standard_normal_many(points)
+        return tuple([as_vector(point, name="x") for point in points])

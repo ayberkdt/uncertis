@@ -68,15 +68,14 @@ def _units(value: float) -> int:
 
 @_equation("EQ-STAT-EXACT-001")
 @compiled("exact_sums")
-def _exact_sums(values: Sequence[float]) -> tuple[int, int]:
+def _float_sums(values: Sequence[float]) -> tuple[int, int] | None:
     """Return the sum in units of ``2**-1074`` and the squares in those of ``2**-2148``.
 
     The last digit of the smallest value decides by which power of two all values
     become integers. Multiplying by a power of two is exact.
 
-    Raises:
-        TypeError: If a value is not a real number.
-        ValueError: If a value is not finite.
+    Returns:
+        Both sums, or ``None`` if one of the values is not a finite ``float``.
 
     Equation:
         [EQ-STAT-EXACT-001].
@@ -86,7 +85,7 @@ def _exact_sums(values: Sequence[float]) -> tuple[int, int]:
 
     """
     if not ({float}.issuperset(map(type, values)) and all(map(math.isfinite, values))):
-        values = [require_finite_real(v, name="value") for v in values]
+        return None
     sizes = [abs(x) for x in values if x]
     if not sizes:
         return 0, 0
@@ -97,6 +96,25 @@ def _exact_sums(values: Sequence[float]) -> tuple[int, int]:
         power, whole = _UNIT, list(map(_units, values))
     left = _UNIT - power
     return sum(whole) << left, sum(map(mul, whole, whole)) << 2 * left
+
+
+@_equation("EQ-STAT-EXACT-001")
+def _exact_sums(values: Sequence[float]) -> tuple[int, int]:
+    """Return the sums of :func:`_float_sums` for all kinds of real numbers.
+
+    Raises:
+        TypeError: If a value is not a real number.
+        ValueError: If a value is not finite.
+
+    References:
+        [EQ-STAT-EXACT-001].
+
+    """
+    found = _float_sums(values)
+    if found is None:
+        found = _float_sums([require_finite_real(v, name="value") for v in values])
+        assert found is not None
+    return found
 
 
 @_equation("EQ-STAT-EXACT-001")
@@ -129,12 +147,17 @@ def _root(numerator: int, denominator: int, units: int) -> float:
     """
     if not numerator:
         return 0.0
-    shift = max(0, 132 + denominator.bit_length() - numerator.bit_length())
+    shift = 132 + denominator.bit_length() - numerator.bit_length()
     shift += shift % 2
-    whole, rest = divmod(numerator << shift, denominator)
+    if shift >= 0:
+        left, numerator = 0, numerator << shift
+    else:  # digits that only matter for the last one
+        left, numerator = numerator & ((1 << -shift) - 1), numerator >> -shift
+    whole, rest = divmod(numerator, denominator)
     root = math.isqrt(whole)
-    sticky = rest != 0 or root * root != whole
-    return (2 * root + sticky) / (1 << (units + shift // 2 + 1))
+    digits = 2 * root + (left != 0 or rest != 0 or root * root != whole)
+    places = units + shift // 2 + 1
+    return digits / (1 << places) if places >= 0 else float(digits << -places)
 
 
 class ExactMoments:
@@ -190,6 +213,16 @@ class ExactMoments:
             count += len(portion)
             total += more
             squares += more_squares
+        self._add(count, total, squares)
+
+    @_equation("EQ-STAT-EXACT-001")
+    def _add(self, count: int, total: int, squares: int) -> None:
+        """Add the sums of some values, in the units of :func:`_float_sums`.
+
+        References:
+            [EQ-STAT-EXACT-001]. Sums of integers.
+
+        """
         self._count += count
         self._total += total
         self._squares += squares

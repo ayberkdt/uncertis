@@ -26,9 +26,9 @@ for a flat prior); the specific consumer's risk of accepting is
 ``P(q in T | y)`` [EQ-MEAS-CONF-061].
 
 The series needs terms in proportion to the squared Mahalanobis offset of the
-region from the law and to the condition number of ``L' S L``; when
-``max_terms`` runs out the result says ``converged = False`` with the
-remaining bound, and the probability is then not reliable.
+region from the law and to the condition number of ``L' S L``. When ``max_terms``
+is not enough, one contour integral takes its place, whose cost does not grow with
+them; the error is then an estimate and no bound.
 
 Global risks of an ellipsoidal acceptance region are not evaluated here: the
 joint probability ``P(accept and conform)`` is a ``k``-dimensional integral,
@@ -55,12 +55,13 @@ from uncertis.numerics.linalg import (
     inverse_spd,
     matmul,
     matvec,
-    symmetric_eigen,
     symmetrize,
     transpose,
 )
-from uncertis.stats.distributions import ChiSquare
-from uncertis.stats.multivariate import gaussian_ball_probability
+from uncertis.stats.multivariate import (
+    NormalQuadraticForm,
+    gaussian_ball_probability,
+)
 
 __all__ = [
     "Ellipsoid",
@@ -70,10 +71,9 @@ __all__ = [
     "ellipsoid_specific_risk",
 ]
 
-_RESCALE_LIMIT = 1.0e150
 _EPS = 2.0**-52
 # ``1 - P`` is kept while the error of ``P`` leaves it a relative accuracy of
-# ``1 / _RESOLVED_RELATIVE``; below that the upper tails are summed directly.
+# ``1 / _RESOLVED_RELATIVE``; below that the upper tail is computed directly.
 _RESOLVED_RELATIVE = 1.0e10
 
 Vec = tuple[float, ...]
@@ -251,9 +251,11 @@ class EllipsoidProbability:
     Args:
         probability: ``P(X in E)``.
         error_bound: Upper bound of the truncation error of the series (up to
-            rounding of its weight sum).
-        terms: Series terms used.
-        converged: Whether the stopping rule was met before the term limit.
+            rounding of its weight sum). Where the contour integral took its
+            place it is an estimate of the rounding error.
+        terms: Series terms used, or points of the integral.
+        converged: Whether the series met its stopping rule or the integral
+            settled. An integral that does not settle is an error.
 
     References:
         [EQ-MEAS-CONF-060].
@@ -293,8 +295,9 @@ def ellipsoid_probability(
         mean: Mean of ``X``.
         covariance: Symmetric positive definite covariance of ``X``.
         tolerance: Relative truncation tolerance of the series.
-        max_terms: Largest number of series terms; an elongated region or law
-            (large condition number of ``L' S L``) needs more terms.
+        max_terms: Largest number of series terms. An elongated region or law
+            (large condition number of ``L' S L``) can need more; then the
+            probability comes from a contour integral.
 
     Returns:
         The probability with its truncation bound.
@@ -396,96 +399,31 @@ def _posterior(
 
 
 @_equation("EQ-MEAS-CONF-060")
-@_source("REF-RUBEN-1962", where=None, relation="background")
-def _ball_upper_tail(
-    mean: Vec,
-    covariance: Mat,
-    radius: float,
-    *,
-    tolerance: float,
-    max_terms: int,
-) -> tuple[float, float, bool]:
-    """Return ``P(|X| > R)`` for ``X ~ N(mean, covariance)`` as a sum of upper tails.
+@_equation("EQ-MVN-QUAD-002")
+def _ball_upper_tail(mean: Vec, covariance: Mat, level: float) -> tuple[float, float]:
+    """Return ``P(|X|^2 > level)`` for ``X ~ N(mean, covariance)``.
 
-    The squared norm is the mixture ``sum_k a_k beta chi2_(n+2k)`` with
-    non-negative weights ``a_k`` of the series used by
-    :func:`uncertis.stats.multivariate.gaussian_ball_probability`
-    [REF-RUBEN-1962]; the complement of the ball is the same mixture of
-    chi-square upper tails, a sum of non-negative terms with no subtraction
-    from one [EQ-MEAS-CONF-060].
+    It is the upper tail of a quadratic form in normal variables, one contour integral
+    without a subtraction from one [EQ-MVN-QUAD-002].
 
     Args:
         mean: Mean of ``X``.
         covariance: Symmetric positive definite covariance.
-        radius: Positive radius.
-        tolerance: Relative size below which the last terms must stay.
-        max_terms: Largest number of series terms.
+        level: Squared radius.
 
     Returns:
-        The probability of the complement, an estimate of the truncation
-        error and whether the terms had settled (five successive terms below
-        ``tolerance`` times the sum, each smaller than its predecessor, with
-        a ratio below 0.9).
+        The probability of the complement and an allowance for its rounding error.
 
     References:
-        [EQ-MEAS-CONF-060], [REF-RUBEN-1962].
+        [EQ-MEAS-CONF-060], [EQ-MVN-QUAD-002]. No outside source is needed.
 
     """
-    values, vectors = symmetric_eigen(covariance)
-    size = len(values)
-    rotated = tuple(
-        math.fsum(vectors[row][col] * mean[row] for row in range(size))
-        for col in range(size)
-    )
-    shifts_sq = tuple(a * a / lam for a, lam in zip(rotated, values, strict=True))
-    beta = values[0]
-    ratios = tuple(max(0.0, 1.0 - beta / lam) for lam in values)
-    log_a0 = 0.5 * math.fsum(math.log(beta / lam) for lam in values) - 0.5 * math.fsum(
-        shifts_sq
-    )
-    argument = radius * radius / beta
-    powers = [1.0] * size
-    scaled = [1.0]
-    log_shift = 0.0
-    d_terms: list[float] = []
-    terms: list[float] = []
-    for k in range(max_terms):
-        if k > 0:
-            powers_next = [p * r for p, r in zip(powers, ratios, strict=True)]
-            d_k = math.fsum(
-                0.5 * pn + 0.5 * k * s * (1.0 - r) * p
-                for pn, p, r, s in zip(
-                    powers_next, powers, ratios, shifts_sq, strict=True
-                )
-            )
-            powers = powers_next
-            d_terms.append(d_k)
-            value = (
-                math.fsum(d_terms[j - 1] * scaled[k - j] for j in range(1, k + 1)) / k
-            )
-            scaled.append(value)
-            if value > _RESCALE_LIMIT:
-                scaled = [v / _RESCALE_LIMIT for v in scaled]
-                log_shift += math.log(_RESCALE_LIMIT)
-        weight = (
-            math.exp(math.log(scaled[k]) + log_a0 + log_shift)
-            if scaled[k] > 0.0
-            else 0.0
-        )
-        terms.append(weight * float(ChiSquare(float(size + 2 * k)).sf(argument)))
-        if k >= 5:
-            total = math.fsum(terms)
-            recent = terms[-6:]
-            pairs = list(zip(recent, recent[1:], strict=False))
-            ratio = max((b / a if a > 0.0 else 0.0) for a, b in pairs)
-            if (
-                total > 0.0
-                and ratio < 0.9
-                and all(x <= tolerance * total for x in recent[1:])
-                and all(b <= a for a, b in pairs)
-            ):
-                return total, terms[-1] * ratio / (1.0 - ratio), True
-    return math.fsum(terms), math.inf, False
+    size = len(mean)
+    unit = [[float(i == j) for j in range(size)] for i in range(size)]
+    law = NormalQuadraticForm.from_normal(unit, mean, covariance)
+    above, tail = law.side(level)
+    risk = tail.probability if above else 1.0 - tail.probability
+    return risk, 64.0 * _EPS * (1.0 - tail.exponent) * risk
 
 
 @_equation("EQ-MEAS-CONF-061")
@@ -522,9 +460,9 @@ def ellipsoid_specific_risk(
     :func:`ellipsoid_probability` [EQ-MEAS-CONF-061]. When that probability
     leaves ``1 - P`` without a relative accuracy of ``1e-10`` (its truncation
     bound or the rounding of one exceeds ``1e-10`` times the risk), the
-    consumer's risk is not ``1 - P``: it is summed directly from the upper
-    tails of the same chi-square mixture, so risks far below ``1e-16`` keep
-    their relative accuracy.
+    consumer's risk is not ``1 - P``: it is the upper tail of the same quadratic
+    form, computed directly, so risks far below ``1e-16`` keep their relative
+    accuracy.
 
     Args:
         reading: The reading ``y`` in ``R^k``.
@@ -569,15 +507,9 @@ def ellipsoid_specific_risk(
         g = transpose(lower)
         d = tuple(a - b for a, b in zip(m, tolerance_region.center, strict=True))
         cov_u = symmetrize(matmul(matmul(g, s), lower), name="covariance")
-        tail, truncation, settled = _ball_upper_tail(
-            matvec(g, d),
-            cov_u,
-            math.sqrt(tolerance_region.level),
-            tolerance=series_tolerance,
-            max_terms=max_terms,
+        risk, resolution = _ball_upper_tail(
+            matvec(g, d), cov_u, tolerance_region.level
         )
-        if settled:
-            risk, resolution = tail, truncation + 4.0 * _EPS * tail
     return EllipsoidSpecificRisk(
         m,
         symmetrize(s, name="posterior_covariance"),

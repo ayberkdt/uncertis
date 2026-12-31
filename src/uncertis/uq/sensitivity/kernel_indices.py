@@ -44,7 +44,7 @@ from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.uq.modeling import ProbabilisticModel
 from uncertis.uq.propagation import DESIGNS, make_design
-from uncertis.uq.sensitivity.analysis import _evaluate, _matrix
+from uncertis.uq.sensitivity.analysis import _evaluate_rows, _matrix
 from uncertis.uq.sensitivity.hsic import _bandwidth
 
 KERNELS = ("gaussian", "linear")
@@ -311,15 +311,15 @@ def kernel_sobol_indices(
     labels = tuple(f"x{i}" for i in range(dimension)) if names is None else tuple(names)
     if len(labels) != dimension:
         raise ValueError("names must match the number of input columns")
-    yb = tuple(_evaluate(model, row) for row in b)
+    yb = _evaluate_rows(model, b)
     function, label, h = _resolve_kernel(kernel, bandwidth, yb)
     indices: list[float] = []
     for i in range(dimension):
-        frozen = tuple(
-            _evaluate(model, a_row[:i] + (b_row[i],) + a_row[i + 1 :])
+        rows = [
+            a_row[:i] + (b_row[i],) + a_row[i + 1 :]
             for a_row, b_row in zip(a, b, strict=True)
-        )
-        indices.append(_pair_index(function, yb, frozen))
+        ]
+        indices.append(_pair_index(function, yb, _evaluate_rows(model, rows)))
     return KernelSobolResult(labels, tuple(indices), label, h, n, n * (dimension + 1))
 
 

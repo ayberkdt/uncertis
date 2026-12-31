@@ -475,9 +475,27 @@ def minimum_degree_ordering(matrix: CSRMatrix | CSCMatrix) -> tuple[int, ...]:
 
     """
     matrix = _check_matrix(matrix)
-    size = matrix.shape[0]
-    neighbours_of = _adjacency(matrix.indptr, matrix.indices, matrix.data)
-    graph = [set(neighbours) for neighbours in neighbours_of]
+    return _minimum_degree(matrix.indptr, matrix.indices, matrix.data)
+
+
+@_equation("EQ-LINALG-SPCHOL-003")
+@compiled("sparse_minimum_degree")
+def _minimum_degree(
+    indptr: Sequence[int], indices: Sequence[int], data: Sequence[float]
+) -> tuple[int, ...]:
+    """Return the ordering of :func:`minimum_degree_ordering` for a checked matrix.
+
+    Args:
+        indptr: Pointers of the matrix.
+        indices: Its indices.
+        data: Its values; zeros do not count as entries.
+
+    References:
+        [EQ-LINALG-SPCHOL-003].
+
+    """
+    size = len(indptr) - 1
+    graph = [set(neighbours) for neighbours in _adjacency(indptr, indices, data)]
     heap = [(len(graph[node]), node) for node in range(size)]
     heapq.heapify(heap)
     done = [False] * size

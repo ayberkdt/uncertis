@@ -207,3 +207,254 @@ Functions for all right-hand sides at once are to return the bits of the calls o
 The Kalman filter of section 4 misses its target after part A (1.17 instead of 1.4). It solves
 with several right-hand sides, forms a product twice for a symmetric covariance, and
 factorizes one matrix twice. Its target stays 1.4.
+
+## 8. Fourth part, written on 2026-12-28 after the third part and before its own code
+
+### What was measured
+
+A sampling profile of the 58 examples with the kernels takes 497 s, without the drawing of
+figures.
+
+| Where | Time |
+|---|---:|
+| Loading the modules of the library | 89 s |
+| of this, making data classes | 61 s |
+| One sum in `bulk_effective_sample_size` | 14 s |
+| The written-out loop of the integration up to an event | 14 s |
+| Least squares: factorization, norms, substitution | 12 s |
+| All else; no function above 1.3 % | 368 s |
+
+Loading is the largest item, and the one that everybody meets first. The library has 1,377
+modules and 3,038 data classes. `from uncertis.inverse.filtering import kalman_filter` loads 965
+modules, and 21 of them are needed.
+
+The second item is what the kernels do not reach: functions of the user. Right-hand sides,
+residuals and log densities are called from Python, and every operation in them makes a new
+object. [verification.md](verification.md) lists the cases in which the kernels gain nothing.
+Almost all of them have this reason.
+
+The times below are those of the code before this part, on CPython 3.13
+(`benchmarks/results/computing_core_fourth_before_py313.json` and
+`..._fourth_before_kernels_py313.json`).
+
+### F. Start of a process
+
+A package loads the module of a name when somebody asks for the name. `from package import name`,
+`package.name`, `dir`, star imports, type checkers and editors work as before.
+
+| A new process that runs | Now | At most |
+|---|---:|---:|
+| `from uncertis.numerics.linalg import matmul` | 224 ms | 65 ms |
+| `from uncertis.stats.distributions import Normal` | 380 ms | 95 ms |
+| `from uncertis.stats.inference import ppl` | 650 ms | 260 ms |
+| `from uncertis.uq.modeling import ProbabilisticModel` | 857 ms | 210 ms |
+| `from uncertis.inverse.filtering import kalman_filter` | 2,123 ms | 140 ms |
+
+| Target | Limit |
+|---|---|
+| Loading in all examples together | 25 s instead of 89 s |
+| Every public name | the same object as before, by every way to reach it |
+| Every module | can be imported first in a new process |
+
+### G. Functions of the user
+
+A function that is written with the operators and with `admath` is run once on numbers that write
+down what happens to them. The record is repeated without Python objects. It holds the comparisons
+too: if one of them comes out in another way, the record does not hold for that point and the
+function itself is called. The result has the bits that the function returns when every operation
+is performed on its own; the gradient has the bits of the reverse mode. A record cannot know
+whether a function reads the clock, a random number or a variable that changes. So the function is
+called again after 1, 2, 4, 8, … uses and has to return the bits of the record.
+
+| Case | Python now | without kernels, at least | with kernels, at least |
+|---|---:|---:|---:|
+| `recorded/regression_gradient` | 75.6 ms | 4 times faster | 40 |
+| `recorded/schools_gradient` | 5.7 ms | 4 | 30 |
+| `recorded/schools_sampling` | 709 ms | 1.5 | 4 |
+| `recorded/orbit_fixed_steps` | 2.8 ms | 1 | 8 |
+| `recorded/fall` | 4.0 ms | 1 | 8 |
+| `recorded/many_orbits` | 27 ms with kernels | | 4 |
+
+### H. Loops that were left
+
+Same bits, against the code before this part with the kernels.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `loops/effective_sample_size` | 7.4 ms | 10 times faster |
+| `loops/bandwidth` | 84 ms | 8 |
+| `loops/dependence` | 3.1 ms | 4 |
+| `loops/chaos_predict` | 2.2 ms | 4 |
+| `loops/optimal_particles` | 5.1 ms | 2 |
+| `loops/curve_fit` | 2.3 ms | 1.5 |
+| `ode/stiff` | 22 ms | 2 |
+
+### I. Other systems
+
+| Target | Limit |
+|---|---|
+| Installation with kernels and without a compiler | wheels for Linux on x86-64 and ARM, macOS and Windows, built and tested by the continuous integration |
+| Windows, here in Wine | the tests of the kernels and of the core pass, with and without kernels |
+| Python 3.14 | supported: whole suite, continuous integration, package data |
+| Python 3.14 without the global lock | the module does not switch the lock on; four threads that use all kernels get the bits of one; no data race is found |
+
+### All examples
+
+Unchanged, with the kernels, under the same profiler: at most 380 s instead of 497 s.
+
+The rules of section 2 and the limits for every change in section 4 hold here as well. Cases
+that this part does not improve may become 5 % slower at most.
+
+## 9. Fifth part, written on 2026-12-29 after the fourth part and before its own code
+
+### What was measured
+
+The library exists to run a model many times. So this part starts with that: a model with six
+inputs and three results, a beam under load, run at a million random points by `propagate`. That
+takes 12.4 s and 1,452 MB. One point costs 11 microseconds:
+
+| Step | Time for one point |
+|---|---:|
+| Six random numbers | 0.9 µs |
+| Six quantiles, from random numbers to inputs | 4.2 µs |
+| Dictionaries, checks and counters around the model | 3.3 µs |
+| The model itself, in Python | 0.3 µs |
+| Means and intervals of three results | 2.4 µs |
+
+A second table asks what happens if a law has no closed quantile.
+
+| Quantile of | Time for one |
+|---|---:|
+| A normal, uniform, Weibull or Gumbel law | 0.1 to 0.4 µs |
+| A gamma or chi-square law | 90 to 150 µs |
+| A beta, PERT, Student or Fisher law | 150 to 190 µs |
+
+One gamma input makes the study of a million points 90 seconds longer. The same functions are behind
+most intervals and tests.
+
+Resampling is the third item. A bootstrap interval for the variance of 20,000 results takes 24
+seconds.
+
+Reading the code showed a gap that is not about speed. `evaluation_context(executor=...)` lets a model
+run on several processes. Only `evaluate_many` looks at it, and no sensitivity method and no
+reliability method uses `evaluate_many`. So a Sobol' analysis of an expensive simulator runs one point
+after the other, also if there are 32 processors.
+
+The times below are those of the code before this part on CPython 3.13, with the kernels
+(`benchmarks/results/computing_core_fifth_before_kernels_py313.json`; without them
+`computing_core_fifth_before_py313.json`).
+
+### J. Laws in compiled code
+
+Both tails, quantiles and draws of the laws keep their bits.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `laws/gamma_quantiles`, 50 quantiles | 4.5 ms | 30 times faster |
+| `laws/large_gamma_quantiles` | 7.6 ms | 30 |
+| `laws/beta_quantiles` | 7.9 ms | 20 |
+| `laws/student_quantiles` | 7.4 ms | 20 |
+| `laws/fisher_quantiles` | 8.8 ms | 20 |
+| `laws/truncated_quantiles` | 0.98 ms | 5 |
+| `laws/poisson_quantiles` | 1.5 ms | 5 |
+| `laws/probabilities` | 18.1 ms | 10 |
+| `laws/normal_draws`, 10,000 draws | 4.3 ms | 5 |
+
+### K. Many points at once
+
+Random numbers, designs, inputs, the model and the summaries are handled for all points together. A
+model that is written with the operators and with `admath` can be recorded
+([ADR-0715](../../adr/ADR-0715-recorded-functions.md)); then no Python runs between the points.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `studies/propagate`, 4,000 points | 39 ms | 6 times faster |
+| `studies/propagate_recorded`, the same with a record | 40 ms | 15 |
+| `studies/propagate_correlated` | 54 ms | 6 |
+| `studies/propagate_iterative_laws`, 100 points | 55 ms | 20 |
+| `studies/propagate_latin` | 45 ms | 6 |
+| `studies/propagate_sobol` | 46 ms | 6 |
+| `studies/sobol_indices`, 4,096 runs with a record | 36 ms | 10 |
+| `studies/importance_sampling`, 2,000 runs with a record | 24 ms | 8 |
+| `studies/subset_simulation` with a record | 10.4 ms | 6 |
+| `studies/design_point` with a record | 1.3 ms | 3 |
+| `studies/designs` | 8.2 ms | 4 |
+| A million points of the beam with a record, all of them kept | 12.4 s, 1,452 MB | 1.2 s, 800 MB |
+
+Every method that knows several points in advance hands them over together. Then an executor, a model
+for whole batches and a cache work in all of them.
+
+| Target | Limit |
+|---|---|
+| Results, counts and errors of every method | the same as one point after the other |
+| Sobol' indices of a model that waits 5 ms, with eight threads | at least 6 times faster |
+
+### L. Studies that do not fit into memory
+
+| Target | Limit |
+|---|---|
+| Mean, variance, probabilities and quantile bounds from 100 million points | at most 60 s on one thread, at most 100 MB |
+| Any division of the work into threads and processes, any order | the same bits |
+| Two threads on two cores | at least 1.7 times faster |
+
+### M. Resampling
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `studies/bootstrap_variance` | 74 ms | 20 times faster |
+| `studies/bootstrap_mean` | 7.4 ms | 2.5 |
+| `studies/permutations` | 15.7 ms | 6 |
+
+These three were met. Then two more cases were added, before there was code for them. In them the
+numbers are drawn quickly now, and the statistics of the permuted samples take the time.
+
+| Case | Before this part | With kernels, at least |
+|---|---:|---:|
+| `studies/permuted_dependence`, two tests of independence with 199 permutations | 161 ms | 10 times faster |
+| `studies/two_samples`, two tests for equal laws with 499 permutations | 42 ms | 8 |
+
+### N. Loops around functions that are not recorded
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `loops/plain_fall`, steps up to an event | 1.64 ms | 1.8 times faster |
+| `loops/recorded_fit`, least squares with a record | 0.87 ms | 3 |
+
+### O. Are the laws right?
+
+Until now the special functions were compared with references of 50 to 80 digits at some thousand
+points. Compiled functions allow millions. The reference is ball arithmetic: every value comes with a
+bound that is proved to hold the exact one.
+
+| Target | Limit |
+|---|---|
+| Points for each function, over the whole range of its arguments | at least 100,000 |
+| The largest error | written down for every function and region, and why it is there |
+| Errors above what the documentation of a function promises | corrected, or the promise is |
+
+*Added while the work went on:* the first comparisons showed that moments and entropies needed the same
+look ([ADR-0725](../../adr/ADR-0725-moments-and-entropies-in-closed-form.md)), and then the noncentral laws
+and the distances between laws ([ADR-0726](../../adr/ADR-0726-quadratic-forms-from-one-integral.md)). They
+were not in this list.
+
+### P. Covariances of other models
+
+This part was added on 2026-12-30, when the others were done and before there was code for it. A new profile of the
+examples showed 6 million covariances of two points that were formed one after the other in Python. The Gaussian process
+itself has had a kernel for all covariances of a point since the first part. The other models that rest on it did not use it: the
+calibration with an emulator, stochastic kriging, processes with sampled parameters, the emulators of whole fields and Bayesian
+quadrature. The discrepancy of a model in the package `inverse` has covariances of its own. That package lies below the one with
+the kernel, so they stay as they are.
+
+| Case | Now | With kernels, at least |
+|---|---:|---:|
+| `models/calibration`, a posterior density at four parameter vectors, 40 runs and 15 measurements | 3.5 ms | 4 times faster |
+| `models/stochastic_kriging`, 30 points and 40 predictions | 2.0 ms | 4 |
+| `models/sampled_process`, eight steps of a sampler for a process on 20 points | 84 ms | 8 |
+
+### All examples
+
+Unchanged, with the kernels, under the same profiler: at most 285 s instead of 325 s.
+
+The rules of section 2 and the limits for every change in section 4 hold here as well. Cases
+that this part does not improve may become 5 % slower at most, also without kernels.

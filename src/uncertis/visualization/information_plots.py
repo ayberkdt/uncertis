@@ -15,6 +15,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.stats.information import (
     InformationUnit,
     conditional_entropy,
@@ -96,7 +97,7 @@ def plot_estimator_check(
     palette = active_palette()
     xs = [float(x) for x in parameters]
     means = [statistics.fmean(group) for group in replicates]
-    spreads = [statistics.stdev(group) for group in replicates]
+    spreads = [_exact_spread.stdev(group) for group in replicates]
     exact_values = [exact(x) for x in xs]
     fine = [xs[0] + (xs[-1] - xs[0]) * k / 200 for k in range(201)]
     line(axes, fine, [exact(x) for x in fine], entity="closed form", zorder=2)

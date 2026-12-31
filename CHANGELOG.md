@@ -14,6 +14,196 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Added (Python 3.15, ADR-0728)
+
+- Python 3.15 is supported and tested. Functions that use `fmax`, `fmin`, `isnormal`, `issubnormal` or `signbit`, which are new in its module `math`,
+  can be recorded and differentiated.
+
+### Added (laws of quadratic forms, ADR-0726)
+
+- `stats.multivariate.NormalQuadraticForm` is the law of `X' A X + b' X + c` for a normal vector `X`, or of a weighted sum of noncentral
+  chi-square variables and a normal one, with weights of both signs. It has both tails and their logarithms, density, quantiles, moments,
+  entropy and draws. One value takes 0.1 to 0.3 ms for any number of degrees of freedom and any noncentrality.
+- `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
+  second-order reliability approximates.
+
+### Changed (computing core, fifth part, ADR-0718 to ADR-0729)
+
+- Gamma, chi-square, beta, PERT, Student, Fisher and truncated normal laws find their quantiles 17 to 56 times as
+  fast with the kernels, with the same bits: 3 to 5 microseconds instead of 90 to 190. The incomplete gamma and
+  beta functions, the tails of the laws of counts and the samples of 21 laws take part (ADR-0718).
+- Sensitivity and reliability methods, mixed propagation, tensor surrogates and derivatives by differences run all
+  points together that they know in advance. With `model.evaluation_context(executor=...)` they are parallel now: for a
+  model that waits 5 milliseconds and eight threads, Sobol' indices take 0.22 s instead of 1.67 s. Results and counts
+  are the same. Chains of subset simulation take their steps side by side (ADR-0719).
+- New: `ProbabilisticModel.evaluate_all`, the class `ModelFunction` with `many`, `JointInput.from_unit_many` and
+  `from_standard_normal_many`, `ModelLimitState.physical_many` and `standard_many`, and the option `batch` of
+  `evaluation_context` (ADR-0719).
+- One run of a cheap model costs 0.15 microseconds around the model itself instead of 3.3, and the way from random numbers to
+  six inputs 0.35 instead of 4.2 (ADR-0719).
+- An analysis that ends with an error may have made other runs before it than in earlier versions (ADR-0719).
+- Uniform designs, Latin hypercubes, Halton and Sobol' points, tables of normal variables and the proposals of Markov
+  chains are formed by kernels, with the same bits; four designs with 1,024 points take 0.8 ms instead of 8.2. Leaving
+  out the first points of a Sobol' sequence costs nothing any more (ADR-0720).
+- All variances and standard deviations that came from the module `statistics` are formed from exact sums. The numbers are
+  the same, and 1,000 of them take 20 microseconds instead of 450 (ADR-0720).
+- New: `ProbabilisticModel.recorded()`. The model runs from a record of what its function does, with the same
+  outputs, counts and errors. A study of 4,000 points of a beam takes 2.4 milliseconds instead of 40, one of a
+  million points 1.1 s and 770 MB instead of 12.4 s and 1,452 MB. `RecordedModel.report()` tells how often the
+  record was used (ADR-0721).
+- Functions that use `math`, `float()`, `sum`, `%` or `//` can be recorded. `numerics.with_admath` returns a
+  copy of such a function that can also be differentiated. `RecordedFunction.many` takes many points at once
+  (ADR-0721).
+- A record is kept only if the function returns the same bits for floats. Functions with random numbers have
+  none and are called as they are, with a warning; before, their second call raised `RecordingError` (ADR-0721).
+- New: `propagate_streaming` runs any number of random points in constant memory and keeps exact moments, bounds of
+  quantiles and counts above thresholds. A hundred million points of a recorded model take 20 s and 34 MB on one
+  thread and 10 s on two. The result has the same bits for any number of threads or processes, and parts of
+  a study from several computers can be merged (ADR-0722).
+- New: `BinnedCounts` in `stats.descriptive`: two floats with a quantile of the data between them, and intervals for the
+  quantile of their law, from counts that can be merged in any order (ADR-0722).
+- `RecordingError` ends a study also if failed runs are left out, because it says something about all results (ADR-0722).
+- Bootstrap intervals and permutation tests draw their rows in kernels, with the same numbers in the same order. The
+  tests with the distance correlation, `hsic_indices`, `energy_distance_test` and `mmd_test` form the statistics of eight
+  permutations side by side. An interval for a variance is 40 times as fast, tests of independence are 13 to 20 times as
+  fast, and `mean` of 200 numbers takes 0.6 microseconds instead of 1.7 (ADR-0723).
+- The incomplete gamma and beta functions, the digamma function and its derivatives have smaller errors, and last digits of
+  probabilities, quantiles, p-values and intervals of gamma, beta, Student, Fisher, binomial and Poisson laws change.
+  `tools/special_function_errors.py` compares 54 functions with ball arithmetic at 100,000 points each; the largest errors
+  and their reasons are in `docs/research/computing-core/special-functions.md` (ADR-0724).
+- `gaussian_ball_probability` turns to a contour integral where Ruben's series would need more terms than allowed, instead of a result with
+  `converged=False`. `BallProbability.method` is `"contour-integral"` where it was `"isotropic-poisson"` (ADR-0726).
+- Skewness, excess kurtosis and entropy of 24 laws have closed forms. They take microseconds; for wide laws of counts it was
+  seconds before, or a minute. `stats.information.differential_entropy` accepts 20 laws instead of nine (ADR-0725).
+- With the kernels, Fourier transforms of lengths with factors of three, five or seven are 2 to 11 times as fast: 1,000 numbers take 24
+  instead of 109 microseconds (ADR-0706).
+- `least_squares` with recorded residuals is two to three times as fast, with the same bits. `central_jacobian` asks a function that takes many
+  points for all of them at once. `RecordedFunction.outcomes` returns values and errors at many points, and a recorded function calls `exp` and
+  the like again only where the argument has changed (ADR-0727).
+- With the kernels, the calibration with an emulator, stochastic kriging, processes with sampled parameters, emulators of fields and Bayesian
+  quadrature are about five times as fast, with the same bits (ADR-0729).
+
+### Fixed (tails of the laws, ADR-0724)
+
+- Far lower tails of beta, Fisher and binomial laws with one large shape were too small, in one case by a factor of five
+  (`3.3e-180`). The incomplete beta function was off by up to `2e-12` for a large shape beside a small one.
+- Probabilities of gamma and beta laws depended on the precision of the module `decimal` that the calling program had set.
+- `log_cdf` and `log_sf` are right for every probability below the smallest normal double. Between `1e-314` and `2e-308` up to six
+  digits were missing. `StudentT(1e10).log_sf(40.0)` was minus infinity and is -804.608; count laws with billions of trials and gamma
+  and beta laws with shapes down to `1e-300` keep all digits.
+
+### Fixed (moments and entropies of the laws, ADR-0725)
+
+- Variance, skewness, kurtosis and entropy of narrow laws, of laws far from zero and of laws with very large or very small parameters
+  were wrong, `nan` or zero without a warning. `Weibull(1e8, 1).variance` was 0, `Gumbel(5.6, 6e-22).skewness` was 0 instead of 1.14,
+  and `StudentT(1e16).entropy` was 0.92 instead of 1.42.
+- Standard errors of the method of moments had no digits left for narrow Weibull laws.
+- Third and fourth moments that diverge are `inf` for `FisherF`, `GeneralizedExtremeValue` and `GeneralizedPareto` laws. They were `nan`, or a
+  number from a quadrature.
+- Mean, variance, skewness and kurtosis of a normal law that is truncated far out in its tail keep all digits. The variance had eight
+  digits left at 29 standard deviations.
+- Small probabilities of triangular laws whose mode is an end, and of PERT laws near their upper end, keep all digits.
+
+### Fixed (noncentral laws and formulas that cancelled, ADR-0726)
+
+- `noncentral_chi_square_cdf` and `isotropic_gaussian_ball_probability` were up to 3.3 % too large for noncentralities above 60, unless the
+  noncentrality was an even number: `noncentral_chi_square_cdf(60.0, 2, 61.9)` returned 0.43900 and is 0.42626. For noncentralities above `1e8` the
+  sum was cut without a warning.
+- `noncentral_f_sf` returned zero or far too small numbers for upper tails below `1e-14`, and took 6 s for a noncentrality of `1e5`. It takes
+  0.2 ms.
+- `renyi_divergence` and `alpha_divergence` lost their digits for orders next to zero and one, and they, `hellinger_distance` and the divergences
+  between normal laws for laws that nearly agree. `renyi_divergence(p, q, 1 + 1e-12)` was off by 0.8 %.
+- `hedges_correction` was 7.39 instead of 1 for `1e15` degrees of freedom, and `studentized_range_cdf(4, 3, 1e13)` 0.9987 instead of 0.9870.
+- The Fisher information of a beta law with a small second shape beside a large first one, and Fisher-Rao distances of close binomial, Poisson and
+  exponential laws, keep their digits.
+
+### Fixed (fits whose numbers leave the range, ADR-0727)
+
+- `least_squares` returned its start as converged if the norm of a column of the Jacobian was no finite float, which entries near `1e307` give. It
+  now returns `converged=False` with the reason, and does the same for such a residual.
+
+### Fixed (reported numbers of evaluations)
+
+- Nine results reported another number of evaluations than there were calls of the function.
+  Reliability sensitivities and first-passage analyses counted the calls for a gradient twice (102
+  reported for 66 made). The Laplace approximation with automatic derivatives did so as well. The
+  constrained design optimizers left out the calls at the final design. Transport maps left out the
+  calls for differences of the density. `linearized_correlated_gain` and
+  `laplace_correlated_gain` reported a formula, although the steps of the differences are tested
+  with more calls. `estimate_hessian` left out a search along other axes that had failed, and
+  `integrate` the calls before an error of its first rule. All of them count the calls now, and the
+  results themselves have not changed.
+- On a Python without the global lock (3.13t and later), threads that shared a model or a cache reported fewer runs,
+  failures and hits than there were, and could pass a limit of runs. The counts are exact now (ADR-0717).
+
+### Added (functions of the user in compiled code, ADR-0715, experimental)
+
+- `numerics.recorded(function, shape)` runs a function once on numbers that write down what
+  happens to them, and repeats the record. Comparisons are part of it: a function
+  may have `if` and `while`, and every way through it gets a record of its own. Values and
+  gradients have the bits of the function and of the reverse mode. The function is called again after
+  1, 2, 4, 8, ... uses, and `RecordingError` is raised if it returns something else, because then it
+  depends on more than its arguments. `RecordingReport` counts paths, uses and refusals.
+- The samplers, variational inference and `ppl` take `"recorded"` where they took the names of the other
+  ways to a gradient. 40 gradients of a regression with 200 observations take 0.9 instead of 77 ms
+  with the kernels and 10 ms without them.
+- `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their functions
+  are recorded, 9 to 13 times as fast. Without the kernels they gain nothing from it.
+
+### Changed (computing core, fourth part, ADR-0712 to ADR-0716)
+
+The same results in less time once more; the targets and what was missed are in
+`docs/research/computing-core/`.
+
+- A package loads the module of a name when the name is used (ADR-0712). `from
+  uncertis.inverse.filtering import kalman_filter` takes 62 ms instead of 2.1 s in a new process.
+  `from package import name`, `package.name`, `dir` and star imports work as before. An error inside
+  of a module shows when one of its names is used.
+- Squares and cubes do without the power function where it certainly returns the same (ADR-0713).
+- Taylor integration runs its loop over the steps in compiled code, 3 times as fast as before and 36
+  times as fast as in Python (ADR-0714). `TaylorFlow.final_states` returns the end points of many
+  initial states, four of them at a time, on several processors with `workers`.
+- Effective sample sizes, bandwidths, dependence indices, particle filters, polynomial chaos,
+  stiff integration and least squares, 2 to 15 times as fast with the kernels (ADR-0716). `fit` and the
+  extreme value methods evaluate the likelihood of 16 laws from a record: a fit of the generalized
+  extreme value law takes 7 instead of 21 ms.
+- `TaylorFlow.steps` checks its arguments when it is called and not at the first step.
+- For right-hand sides that contain the time, `TaylorFlow` may return another last digit than before on
+  Python 3.12 and later: the coefficients of the time are floats now and are added like the others.
+- `PivotedFactor.solve` returns a tuple.
+
+### Added (other systems, ADR-0717)
+
+- Python 3.14 is supported and tested.
+- The kernels work without the global lock of the interpreter (Python 3.14t) and do not turn it on
+  again. Several threads get the bits of one.
+- Tests of the kernels on Windows, macOS and ARM processors in the continuous integration, and a workflow
+  that builds wheels with the kernels for these systems when somebody starts it.
+- A module that MinGW builds for Windows leaves `exp`, `sin`, `pow` and what depends on them to Python,
+  because it brings functions of its own that differ in the last digit now and then.
+- The kernels can be built with `-march=native` on processors that calculate with half precision.
+- The kernels call `exp`, `log`, `pow` and the like through pointers. In a loop the compiler of Microsoft
+  would otherwise take functions with other last digits.
+- `tools/kernel_checks.py powers` searches for a wrong square or cube, `races` looks for two threads
+  that use the same memory.
+
+### Fixed (ends of optimizers that were called converged, ADR-0696)
+
+- `minimize_bfgs` without a gradient could end at a wrong place and call it converged if an
+  unknown started `1e-12` of its size away from zero, or thousands of sizes away. Slopes that
+  rounding errors can explain do not count any more, and the steps of the differences follow the
+  size of the unknown. Of 20,000 random problems 56 were wrong before, and none is now.
+- `minimize_box_projected` had the same error in a box that is narrow next to the start: 49 of 20,000
+  before, none now.
+
+### Fixed (results that depended on last digits, ADR-0275, ADR-0684)
+
+- `estimate_delay` reported a noise below `1e-8` of the signal as zero or as `2e-8`. It forms the residuals
+  themselves now.
+- `TriangleSurface.grid` and `torus` gave cells with two equal diagonals a division that depended on
+  rounding errors, so on the C library. Every cell of a pipe is such a cell. The results of the guide on surfaces change
+  by up to 4 %, that for the way along the edges.
+
 ### Fixed (tails of the normal distribution function, ADR-0711)
 
 `statistics.NormalDist.cdf` has no lower tail before Python 3.14: at -8 it is wrong by 2 %, and

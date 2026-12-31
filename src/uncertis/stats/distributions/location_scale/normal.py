@@ -14,16 +14,18 @@ from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
 )
+from uncertis.stats.distributions import _families
 from uncertis.stats.distributions._autodiff import admath, real_argument
 from uncertis.stats.distributions._base import (
     ContinuousDistribution,
     finite_or_overflow,
 )
 from uncertis.stats.distributions._continuous import (
+    HALF_LOG_TWO_PI_E,
     density_from_log,
     log_standard_normal_cdf,
     log_standard_normal_sf,
-    standard_normal_sf_dd,
+    normal_tail,
     standardized_double_double,
 )
 from uncertis.stats.distributions.constraints import FINITE_REAL, POSITIVE_FINITE
@@ -32,6 +34,7 @@ from uncertis.stats.distributions.support import RealSupport
 _STANDARD_NORMAL = NormalDist()
 
 
+@_families.family(_families.NORMAL, "mu", "sigma")
 @dataclass(frozen=True, slots=True)
 class Normal(ContinuousDistribution):
     """A univariate normal distribution parameterized by mean and scale.
@@ -156,10 +159,9 @@ class Normal(ContinuousDistribution):
 
         """
         point = require_finite_real(x, name="x")
-        high, low = standardized_double_double(point, self.mu, self.sigma)
         # erfc(-z/sqrt 2)/2 equals (1 + erf(z/sqrt 2))/2 but keeps full
         # relative accuracy in the lower tail, where 1 + erf cancels.
-        return standard_normal_sf_dd((-high, -low))
+        return normal_tail(point, self.mu, self.sigma, False)
 
     @_equation("EQ-DIST-NORM-007")
     @_equation("EQ-DIST-TN-004")
@@ -223,9 +225,7 @@ class Normal(ContinuousDistribution):
 
         """
         point = require_finite_real(x, name="x")
-        return standard_normal_sf_dd(
-            standardized_double_double(point, self.mu, self.sigma)
-        )
+        return normal_tail(point, self.mu, self.sigma, True)
 
     @_equation("EQ-DIST-NORM-006")
     @_source(
@@ -360,6 +360,52 @@ class Normal(ContinuousDistribution):
         """
         return self.sigma
 
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 13", relation="background")
+    def skewness(self) -> float:
+        """Return ``0``: the law is symmetric.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 13].
+
+        """
+        return 0.0
+
+    @property
+    @_equation("EQ-DIST-SHAPE-001")
+    @_source("REF-JKB-1994", where="Chapter 13", relation="background")
+    def kurtosis(self) -> float:
+        """Return ``0``, the excess kurtosis that defines the scale.
+
+        Equation:
+            [EQ-DIST-SHAPE-001].
+
+        References:
+            [REF-JKB-1994, Chapter 13].
+
+        """
+        return 0.0
+
+    @property
+    @_equation("EQ-INFO-DH-001")
+    @_source("REF-COVER-THOMAS-2006", where="Section 8.1", relation="background")
+    def entropy(self) -> float:
+        """Return the differential entropy ``log(2 pi e sigma^2)/2``.
+
+        Equation:
+            [EQ-INFO-DH-001].
+
+        References:
+            [REF-COVER-THOMAS-2006, Section 8.1].
+
+        """
+        return HALF_LOG_TWO_PI_E + math.log(self.sigma)
+
+    @_families.drawn
     @_source("REF-DEVROYE-1986", where="Chapter IX", relation="background")
     def sample(
         self, size: int = 1, *, seed: int | RandomStream | None = None

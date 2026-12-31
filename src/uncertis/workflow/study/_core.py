@@ -331,8 +331,8 @@ class UQStudy(
     ) -> UQStudy:
         """Replace the joint input law used by every later stage.
 
-        The model becomes ``dataclasses.replace(model, inputs=inputs)``: same
-        forward map, QoIs, fixed parameters, and failure policy, with its own
+        The model gets the new law and keeps its forward map, QoIs, fixed
+        parameters, failure policy, cache and executor, with its own
         evaluation counter linked to the previous one. Earlier records keep
         the law they used; each record names its law by label and hash. The
         change is recorded as an ``input_law`` stage with no evaluations.

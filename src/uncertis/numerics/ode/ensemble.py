@@ -18,6 +18,9 @@ Assumptions:
 Common pitfalls:
     - The gain begins at some ten trajectories. A single one is faster with
       ``TaylorFlow.integrate``.
+    - With the compiled kernels ``TaylorFlow.final_states`` is faster for every number
+      of trajectories. It needs no NumPy and returns the bits of ``integrate``; here the
+      last digits differ.
     - A trajectory that ends in a singularity gives ``nan`` and does not stop the
       others; look at ``completed``.
 

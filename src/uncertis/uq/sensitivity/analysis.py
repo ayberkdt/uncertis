@@ -13,10 +13,12 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.many_points import takes_many, values_at, values_of_groups
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
 )
+from uncertis.stats.descriptive import _exact_spread
 from uncertis.uq.sensitivity._sobol_estimators import (
     alternative_indices,
     check_estimator,
@@ -295,13 +297,17 @@ def central_difference_gradient(
     if any(value <= 0.0 for value in h):
         raise ValueError("steps must be positive")
     gradient: list[float] = []
+    places: list[tuple[float, ...]] = []
     for i, step in enumerate(h):
         plus = list(x)
         minus = list(x)
         plus[i] += step
         minus[i] -= step
-        upper = require_finite_real(model(tuple(plus)), name=f"model(plus {i})")
-        lower = require_finite_real(model(tuple(minus)), name=f"model(minus {i})")
+        places += [tuple(plus), tuple(minus)]
+    values = values_of_groups(model, [[place] for place in places])
+    for i, step in enumerate(h):
+        upper = require_finite_real(next(values)[0], name=f"model(plus {i})")
+        lower = require_finite_real(next(values)[0], name=f"model(minus {i})")
         gradient.append((upper - lower) / (2.0 * step))
     return LocalSensitivityResult(x, tuple(gradient), h, 2 * len(x))
 
@@ -443,7 +449,7 @@ def estimate_sobol_indices(
         return _alternative_sobol(model, a, b, ya, yb, estimator, shift)
     ya = _working_outputs(ya, shift)
     yb = _working_outputs(yb, shift)
-    variance = statistics.pvariance(ya + yb)
+    variance = _exact_spread.pvariance(ya + yb)
     # Centre f_B before the Saltelli product: adding a constant c to the
     # model adds c * mean(f_ABi - f_A) to the raw estimator, whose variance
     # grows like c^2; centring removes that dependence on the output mean.
@@ -934,8 +940,9 @@ def _evaluate_rows(
 ) -> tuple[float, ...]:
     """Evaluate the model on every row in order and validate each response.
 
-    The common case, a finite built-in ``float``, is accepted inline; any other
-    response goes through :func:`require_finite_real` so errors are unchanged.
+    A model with a method ``many`` gets all rows together (ADR-0719). The common case,
+    a finite built-in ``float``, is accepted inline; any other response goes through
+    :func:`require_finite_real` so errors are unchanged.
 
     References:
         [REF-SALTELLI-2010]. No new equation is introduced.
@@ -944,8 +951,9 @@ def _evaluate_rows(
     result: list[float] = []
     append = result.append
     isfinite = math.isfinite
-    for row in rows:
-        value = model(row)
+    together = takes_many(model)
+    values = values_at(model, rows) if together else map(model, rows)
+    for value in values:
         if type(value) is float and isfinite(value):
             append(value)
         else:

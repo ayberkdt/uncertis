@@ -24,6 +24,7 @@ from uncertis.core.validation import (
     require_probability,
 )
 from uncertis.stats.distributions._base import DiscreteDistribution
+from uncertis.stats.distributions._moments import indicator_counts
 from uncertis.stats.distributions._saddle import binomial_log_mass
 from uncertis.stats.distributions.support import IntegerSupport
 
@@ -352,6 +353,76 @@ class Hypergeometric(DiscreteDistribution):
             return 0.0
         good, n = self.successes, self.draws
         return n * good * (total - good) * (total - n) / (total * total * (total - 1))
+
+    @_equation("EQ-DIST-BASE-009")
+    def _entropy_counts(self) -> range:
+        """Return the counts whose masses the entropy adds.
+
+        The law is a sum of independent indicators: the zeros of its generating
+        polynomial are real and not positive.
+
+        References:
+            [EQ-DIST-BASE-009]. No outside source is needed.
+
+        """
+        return indicator_counts(self.mean, self.std, *self._bounds())
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 6", relation="background")
+    def skewness(self) -> float:
+        """Return the skewness from a ratio of integers.
+
+        ``(N - 2 K) (N - 2 n) sqrt(N - 1) / ((N - 2) sqrt(n K (N - K) (N - n)))``;
+        ``nan`` for a certain result.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 6].
+
+        """
+        size, marked, drawn = self.population, self.successes, self.draws
+        product = drawn * marked * (size - marked) * (size - drawn)
+        if product == 0:
+            return math.nan
+        if size < 3:  # two units, one marked and one drawn
+            return 0.0
+        lead = (size - 2 * marked) * (size - 2 * drawn)
+        root = math.sqrt(Fraction(size - 1, product))
+        return float(Fraction(lead, size - 2)) * root
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 6", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis from a ratio of integers.
+
+        The numerator is ``(N - 1) N^2 [N (N + 1) - 6 K (N - K) - 6 n (N - n)]
+        + 6 P (5 N - 6)`` and the denominator ``P (N - 2) (N - 3)`` with
+        ``P = n K (N - K) (N - n)``; ``nan`` for a certain result.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 6].
+
+        """
+        size, marked, drawn = self.population, self.successes, self.draws
+        product = drawn * marked * (size - marked) * (size - drawn)
+        if product == 0:
+            return math.nan
+        if size < 4:
+            # Two values with the chances p and 1 - p, p = K/2 or 1/3 or 2/3.
+            chance = Fraction(drawn * marked, size) % 1
+            chance = chance * (1 - chance)
+            return float((1 - 6 * chance) / chance)
+        beside = marked * (size - marked) + drawn * (size - drawn)
+        lead = (size - 1) * size * size * (size * (size + 1) - 6 * beside)
+        lead += 6 * product * (5 * size - 6)
+        return float(Fraction(lead, product * (size - 2) * (size - 3)))
 
     @_equation("EQ-DIST-HYPERGEOM-001")
     @_source("REF-DEVROYE-1986", where="Chapter X", relation="background")

@@ -26,24 +26,31 @@ References:
 
 """
 
-from uncertis.engineering.fatigue.cracks import Crack, GrowthLaw
-from uncertis.engineering.fatigue.cycles import (
-    CycleCount,
-    LoadCycle,
-    count_cycles,
-    turning_points,
-)
-from uncertis.engineering.fatigue.inspections import (
-    DetectionCurve,
-    InspectionRisk,
-    inspection_risk,
-)
-from uncertis.engineering.fatigue.life_curves import (
-    LifeCurve,
-    LifeCurveFit,
-    equivalent_range,
-    fit_life_curve,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.engineering.fatigue.cracks import Crack, GrowthLaw
+    from uncertis.engineering.fatigue.cycles import (
+        CycleCount,
+        LoadCycle,
+        count_cycles,
+        turning_points,
+    )
+    from uncertis.engineering.fatigue.inspections import (
+        DetectionCurve,
+        InspectionRisk,
+        inspection_risk,
+    )
+    from uncertis.engineering.fatigue.life_curves import (
+        LifeCurve,
+        LifeCurveFit,
+        equivalent_range,
+        fit_life_curve,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "Crack",

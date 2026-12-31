@@ -8,37 +8,44 @@ References:
 
 """
 
-from uncertis.numerics.differential_algebra.complex_series import (
-    ComplexSeries,
-    complex_expansion,
-)
-from uncertis.numerics.differential_algebra.flow import (
-    FLOW_METHOD_ORDERS,
-    FLOW_METHODS,
-    FlowExpansion,
-    FlowRefinement,
-    flow_expansion,
-    flow_step_halving,
-)
-from uncertis.numerics.differential_algebra.maps import TaylorMap, taylor_expand
-from uncertis.numerics.differential_algebra.moments import (
-    PolynomialMoments,
-    gaussian_moments_of_map,
-    gaussian_monomial_moments,
-)
-from uncertis.numerics.differential_algebra.monomials import (
-    DEFAULT_MAX_COEFFICIENTS,
-    MonomialBasis,
-    SeriesSizeError,
-    coefficient_count,
-    monomial_basis,
-    product_term_count,
-)
-from uncertis.numerics.differential_algebra.series import (
-    Coefficient,
-    TruncatedSeries,
-    series_variables,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.differential_algebra.complex_series import (
+        ComplexSeries,
+        complex_expansion,
+    )
+    from uncertis.numerics.differential_algebra.flow import (
+        FLOW_METHOD_ORDERS,
+        FLOW_METHODS,
+        FlowExpansion,
+        FlowRefinement,
+        flow_expansion,
+        flow_step_halving,
+    )
+    from uncertis.numerics.differential_algebra.maps import TaylorMap, taylor_expand
+    from uncertis.numerics.differential_algebra.moments import (
+        PolynomialMoments,
+        gaussian_moments_of_map,
+        gaussian_monomial_moments,
+    )
+    from uncertis.numerics.differential_algebra.monomials import (
+        DEFAULT_MAX_COEFFICIENTS,
+        MonomialBasis,
+        SeriesSizeError,
+        coefficient_count,
+        monomial_basis,
+        product_term_count,
+    )
+    from uncertis.numerics.differential_algebra.series import (
+        Coefficient,
+        TruncatedSeries,
+        series_variables,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "DEFAULT_MAX_COEFFICIENTS",

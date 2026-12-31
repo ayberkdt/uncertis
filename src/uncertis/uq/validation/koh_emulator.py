@@ -92,6 +92,7 @@ import math
 import random
 from collections.abc import Sequence
 from dataclasses import dataclass
+from operator import add
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -120,8 +121,8 @@ from uncertis.uq.surrogates.gaussian_process import (
     KERNELS,
     GaussianProcessRegression,
     GaussianProcessRegularization,
+    _cross_covariance,
     fit_gaussian_process,
-    kernel_value,
 )
 
 SAMPLERS = ("slice", "tmcmc")
@@ -775,16 +776,11 @@ class KOHEmulatorCalibration:
         self._cache: tuple[Vector, Vector, Matrix] | None = None
         self._failures = 0
         self._evaluations = 0
-        matrix = [
-            [
-                kernel_value(self._kernel, joint[a], joint[b], self._ells, self._signal)
-                + (self._nugget if a == b else 0.0)
-                for b in range(runs)
-            ]
-            for a in range(runs)
-        ]
+        matrix = [list(self._eta(point, joint)) for point in joint]
+        for a, row in enumerate(matrix):
+            row[a] += self._nugget
         try:
-            self._lower_a = cholesky(tuple(tuple(row) for row in matrix))
+            self._lower_a = cholesky(tuple([tuple(row) for row in matrix]))
         except ValueError as error:
             raise ValueError(
                 "simulator-run covariance is not positive definite; use a larger "
@@ -906,44 +902,42 @@ class KOHEmulatorCalibration:
         return self._field_x[i] + theta
 
     @_equation("EQ-VAL-KOHEM-001")
-    def _eta(self, left: Sequence[float], right: Sequence[float]) -> float:
-        """Return the emulator prior covariance ``k_eta``.
+    def _eta(self, point: Sequence[float], others: Sequence[Vector]) -> Vector:
+        """Return emulator prior covariances ``k_eta`` of one point with others.
 
         Args:
-            left: Joint point.
-            right: Joint point.
+            point: Joint point.
+            others: Joint points.
 
         Returns:
-            Kernel value with the fitted ARD hyperparameters.
+            Kernel values with the fitted ARD hyperparameters.
 
         References:
             [EQ-VAL-KOHEM-001].
 
         """
-        return kernel_value(self._kernel, left, right, self._ells, self._signal)
+        return _cross_covariance(self._kernel, point, others, self._ells, self._signal)
 
     @_equation("EQ-VAL-KOHEM-002")
-    def _delta(
-        self, left: Sequence[float], right: Sequence[float], sigma: float, ells: Vector
-    ) -> float:
-        """Return the discrepancy covariance ``k_delta``.
+    def _delta(self, point: Sequence[float], sigma: float, ells: Vector) -> Vector:
+        """Return discrepancy covariances ``k_delta`` with the field points.
 
         Args:
-            left: Control input.
-            right: Control input.
-            sigma: Discrepancy sd (0 gives zero).
+            point: Control input.
+            sigma: Discrepancy sd (0 gives zeros).
             ells: Length scales.
 
         Returns:
-            ``k_delta(left, right)``.
+            ``k_delta(point, x_i)`` for the control inputs ``x_i`` of the field data.
 
         References:
             [EQ-VAL-KOHEM-002].
 
         """
         if sigma == 0.0:
-            return 0.0
-        return kernel_value(self.discrepancy_kernel, left, right, ells, sigma * sigma)
+            return (0.0,) * self._count
+        kernel, variance = self.discrepancy_kernel, sigma * sigma
+        return _cross_covariance(kernel, point, self._field_x, ells, variance)
 
     @_equation("EQ-VAL-KOHEM-003")
     def _emulator_part(self, theta: Vector) -> tuple[Vector, Matrix]:
@@ -966,20 +960,13 @@ class KOHEmulatorCalibration:
         cached = self._cache
         if cached is not None and cached[0] == theta:
             return cached[1], cached[2]
-        sides = [
-            tuple(
-                self._eta(self._theta_point(i, theta), run)
-                for run in self._joint_points
-            )
-            for i in range(self._count)
-        ]
+        places = [self._theta_point(i, theta) for i in range(self._count)]
+        sides = [self._eta(place, self._joint_points) for place in places]
         columns = solve_lower_many(self._lower_a, sides)
         means = [self._m + dot(white, self._whitened_z) for white in columns]
         rows: list[list[float]] = [[0.0] * self._count for _ in range(self._count)]
-        for i in range(self._count):
-            point_i = self._theta_point(i, theta)
-            for j in range(i + 1):
-                covariance = self._eta(point_i, self._theta_point(j, theta))
+        for i, place in enumerate(places):
+            for j, covariance in enumerate(self._eta(place, places[: i + 1])):
                 value = covariance - dot(columns[i], columns[j])
                 rows[i][j] = value
                 rows[j][i] = value
@@ -1007,10 +994,8 @@ class KOHEmulatorCalibration:
         theta, sigma, ells, noise = self.unpack(phi)
         mean, base = self._emulator_part(theta)
         rows: list[list[float]] = []
-        for i in range(self._count):
-            row = list(base[i])
-            for j in range(self._count):
-                row[j] += self._delta(self._field_x[i], self._field_x[j], sigma, ells)
+        for i, point in enumerate(self._field_x):
+            row = [*map(add, base[i], self._delta(point, sigma, ells))]
             row[i] += noise[i]
             rows.append(row)
         return mean, tuple(tuple(row) for row in rows), theta, noise
@@ -1397,18 +1382,16 @@ class KOHEmulatorCalibration:
         )
         rows = [[0.0] * size for _ in range(size)]
         for a in range(size):
-            for b in range(a + 1):
-                value = self._eta(points[a], points[b])
-                if a >= self._runs and b >= self._runs:
-                    i = a - self._runs
-                    j = b - self._runs
-                    value += self._delta(
-                        self._field_x[i], self._field_x[j], sigma, ells
-                    )
-                    if i == j:
-                        value += noise[i]
-                elif a == b:
-                    value += self._nugget
+            row = list(self._eta(points[a], points[: a + 1]))
+            if a >= self._runs:
+                i = a - self._runs
+                extra = self._delta(self._field_x[i], sigma, ells)
+                for j in range(i + 1):
+                    row[self._runs + j] += extra[j]
+                row[a] += noise[i]
+            else:
+                row[a] += self._nugget
+            for b, value in enumerate(row):
                 rows[a][b] = value
                 rows[b][a] = value
         return tuple(tuple(row) for row in rows)
@@ -1516,18 +1499,10 @@ class KOHEmulatorCalibration:
                     noise_variance = fixed_noise**2
             else:
                 noise_variance = 0.0
+            places = [self._theta_point(i, theta) for i in range(self._count)]
             for n, x in enumerate(new_x):
-                point = x + theta
-                c_eta = tuple(
-                    self._eta(point, run) for run in self._joint_points
-                ) + tuple(
-                    self._eta(point, self._theta_point(i, theta))
-                    for i in range(self._count)
-                )
-                c_delta = (0.0,) * self._runs + tuple(
-                    self._delta(x, self._field_x[i], sigma, ells)
-                    for i in range(self._count)
-                )
+                c_eta = self._eta(x + theta, (*self._joint_points, *places))
+                c_delta = (0.0,) * self._runs + self._delta(x, sigma, ells)
                 w_eta, w_delta = solve_lower_many(lower, (c_eta, c_delta))
                 mean = self._m + math.fsum(
                     (a + b) * r

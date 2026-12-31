@@ -44,43 +44,50 @@ References:
 
 """
 
-from uncertis.numerics.geometry.charts import (
-    Chart,
-    CoordinateMap,
-    cartesian,
-    cylindrical_map,
-    polar_map,
-    spherical_map,
-)
-from uncertis.numerics.geometry.connections import Connection, holonomy_angles
-from uncertis.numerics.geometry.curves import (
-    Curve,
-    CurveFrame,
-    ShapedCurve,
-    curve_from_curvatures,
-)
-from uncertis.numerics.geometry.fields import (
-    TensorField,
-    lie_bracket,
-    lie_derivative,
-    pullback,
-    scalar_field,
-    vector_field,
-)
-from uncertis.numerics.geometry.forms import DifferentialForm, FormIntegral
-from uncertis.numerics.geometry.geodesics import (
-    Geodesic,
-    GeodesicFlow,
-    GeodesicSegment,
-)
-from uncertis.numerics.geometry.jacobi import ConjugatePoint, GeodesicSpread
-from uncertis.numerics.geometry.metrics import ConnectionCoefficients, Metric
-from uncertis.numerics.geometry.submanifolds import (
-    Shape,
-    Submanifold,
-    level_set_shape,
-)
-from uncertis.numerics.geometry.tensors import Tensor, tensor
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.numerics.geometry.charts import (
+        Chart,
+        CoordinateMap,
+        cartesian,
+        cylindrical_map,
+        polar_map,
+        spherical_map,
+    )
+    from uncertis.numerics.geometry.connections import Connection, holonomy_angles
+    from uncertis.numerics.geometry.curves import (
+        Curve,
+        CurveFrame,
+        ShapedCurve,
+        curve_from_curvatures,
+    )
+    from uncertis.numerics.geometry.fields import (
+        TensorField,
+        lie_bracket,
+        lie_derivative,
+        pullback,
+        scalar_field,
+        vector_field,
+    )
+    from uncertis.numerics.geometry.forms import DifferentialForm, FormIntegral
+    from uncertis.numerics.geometry.geodesics import (
+        Geodesic,
+        GeodesicFlow,
+        GeodesicSegment,
+    )
+    from uncertis.numerics.geometry.jacobi import ConjugatePoint, GeodesicSpread
+    from uncertis.numerics.geometry.metrics import ConnectionCoefficients, Metric
+    from uncertis.numerics.geometry.submanifolds import (
+        Shape,
+        Submanifold,
+        level_set_shape,
+    )
+    from uncertis.numerics.geometry.tensors import Tensor, tensor
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "Chart",

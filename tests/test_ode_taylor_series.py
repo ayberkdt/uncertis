@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import mpmath
 from dynamics_oracles import (
@@ -20,6 +22,7 @@ from dynamics_oracles import (
     three_body,
 )
 
+from uncertis.core.kernels import use_kernels
 from uncertis.numerics import admath
 from uncertis.numerics.ode.taylor_series import (
     TaylorFlow,
@@ -173,6 +176,25 @@ class Integration(unittest.TestCase):
         )
         exact = math.exp(-0.5 * (10 + 1 + 8 / 3))
         self.assertAlmostEqual(determinant, exact, delta=1e-13)
+
+    def test_several_threads_share_a_flow(self) -> None:
+        """The coefficients of one integration are not those of another one."""
+        flow = TaylorFlow(lambda t, x: [x[1], -admath.sin(x[0]) + 0.1 * t], 2)
+
+        def section(x):
+            return x[0]
+
+        def work(k):
+            start = [0.4 + 0.1 * k, 0.0]
+            crossing = flow.crossing(start, section, horizon=9.0)
+            return flow.integrate(start, 3.0).final, crossing.time, crossing.state
+
+        self.addCleanup(sys.setswitchinterval, sys.getswitchinterval())
+        with use_kernels("off"):
+            alone = [work(k) for k in range(8)]
+            sys.setswitchinterval(1e-6)
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                self.assertEqual(list(pool.map(work, range(8))), alone)
 
     def test_singularity(self) -> None:
         """A solution that ends in finite time raises an error."""

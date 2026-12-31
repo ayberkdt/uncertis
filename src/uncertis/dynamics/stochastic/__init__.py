@@ -38,32 +38,42 @@ References:
 
 """
 
-from uncertis.dynamics.stochastic.fields import (
-    FieldLikelihood,
-    FieldNoise,
-    FieldPaths,
-    ReactionPaths,
-    StochasticField,
-    TruncatedValue,
-    simulate_reaction,
-)
-from uncertis.dynamics.stochastic.gradient_flow import (
-    QuantileFlow,
-    descend_free_energy,
-)
-from uncertis.dynamics.stochastic.grid import DiffusionGrid
-from uncertis.dynamics.stochastic.process import (
-    SCHEMES,
-    DiffusionProcess,
-    PathEnsemble,
-    simulate_paths,
-)
-from uncertis.dynamics.stochastic.stability import almost_sure_rate, mean_square_rate
-from uncertis.dynamics.stochastic.tensor_grid import (
-    GridDensity,
-    TensorDiffusionGrid,
-    decorrelated,
-)
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from uncertis.dynamics.stochastic.fields import (
+        FieldLikelihood,
+        FieldNoise,
+        FieldPaths,
+        ReactionPaths,
+        StochasticField,
+        TruncatedValue,
+        simulate_reaction,
+    )
+    from uncertis.dynamics.stochastic.gradient_flow import (
+        QuantileFlow,
+        descend_free_energy,
+    )
+    from uncertis.dynamics.stochastic.grid import DiffusionGrid
+    from uncertis.dynamics.stochastic.process import (
+        SCHEMES,
+        DiffusionProcess,
+        PathEnsemble,
+        simulate_paths,
+    )
+    from uncertis.dynamics.stochastic.stability import (
+        almost_sure_rate,
+        mean_square_rate,
+    )
+    from uncertis.dynamics.stochastic.tensor_grid import (
+        GridDensity,
+        TensorDiffusionGrid,
+        decorrelated,
+    )
+else:
+    from uncertis._on_demand import names_of
+
+    __getattr__, __dir__ = names_of(__name__)
 
 __all__ = [
     "SCHEMES",

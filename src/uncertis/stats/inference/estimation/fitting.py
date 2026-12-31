@@ -52,6 +52,7 @@ from uncertis.stats.distributions import (
     Uniform,
     Weibull,
 )
+from uncertis.stats.distributions._likelihood import log_likelihood
 from uncertis.stats.inference.estimation.continuous_mle import (
     fit_gamma_mle,
     fit_lognormal_mle,
@@ -932,7 +933,7 @@ def _negative_log_likelihood(
     """
     try:
         law = family.build(parameters)
-        total = math.fsum(map(law.log_pdf, sample))
+        total = log_likelihood(law, sample)
     except _FIT_FAILURES:
         return math.inf
     if math.isnan(total) or total == math.inf:

@@ -42,6 +42,7 @@ import operator
 import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
@@ -49,6 +50,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core._dense import symmetric_part as _average_transpose
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -1202,9 +1204,14 @@ def _validated_chains(
         [REF-GELMAN-ETAL-2013, Section 11.4]. No equation is evaluated.
 
     """
+    given = [tuple(chain) for chain in chains]
     materialized = tuple(
-        tuple(require_finite_real(value, name="draw") for value in chain)
-        for chain in chains
+        [
+            chain
+            if {float}.issuperset(map(type, chain)) and math.isfinite(sum(chain))
+            else tuple([require_finite_real(value, name="draw") for value in chain])
+            for chain in given
+        ]
     )
     if not materialized:
         raise ValueError("at least one chain is required")
@@ -1326,8 +1333,13 @@ def _standardized(
 
     """
     count = len(chains[0])
-    shift = _binary_exponent(max(abs(v) for chain in chains for v in chain))
-    unit = [[math.ldexp(v, -shift) for v in chain] for chain in chains]
+    shift = _binary_exponent(max([max(map(abs, chain)) for chain in chains]))
+    if abs(shift) <= 1022:
+        # Both the factor and the product of it are the same numbers as with ldexp.
+        factor = 2.0**-shift
+        unit = [[v * factor for v in chain] for chain in chains]
+    else:
+        unit = [[math.ldexp(v, -shift) for v in chain] for chain in chains]
     means = [math.fsum(chain) / count for chain in unit]
     grand = math.fsum(means) / len(means)
     deviations = [
@@ -1439,6 +1451,53 @@ def split_rhat(chains: Sequence[Sequence[float]]) -> float:
 
 
 @_equation("EQ-MCMC-RHAT-002")
+@_source("REF-VEHTARI-ETAL-2021", where="Section 4.1", relation="background")
+class _NormalScores(dict[float, float]):
+    """The normal scores of the average ranks among a number of draws.
+
+    Those of whole ranks are formed at once, those of equal draws when they are used.
+
+    References:
+        [EQ-MCMC-RHAT-002], [REF-VEHTARI-ETAL-2021].
+
+    """
+
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def __init__(self, size: int) -> None:
+        """Form the scores of the ranks ``1 .. size``.
+
+        References:
+            [EQ-MCMC-RHAT-002].
+
+        """
+        self._size = size
+        score = _STANDARD_NORMAL.inv_cdf
+        super().__init__(
+            {
+                float(rank): score((float(rank) - 0.375) / (size + 0.25))
+                for rank in range(1, size + 1)
+            }
+        )
+
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def __missing__(self, rank: float) -> float:
+        """Return the score of a rank between two whole numbers, and keep it.
+
+        References:
+            [EQ-MCMC-RHAT-002].
+
+        """
+        score = _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (self._size + 0.25))
+        self[rank] = score
+        return score
+
+
+#: Every parameter of a run has the same number of draws, so few sizes are in use.
+_known_scores = lru_cache(maxsize=4)(_NormalScores)
+_MOST_KNOWN_SCORES = 100_000
+
+
+@_equation("EQ-MCMC-RHAT-002")
 @_source(
     "REF-VEHTARI-ETAL-2021",
     where="Section 4.1 (author manuscript)",
@@ -1456,10 +1515,13 @@ def _rank_normalize(
     """
     pooled = [value for chain in chains for value in chain]
     size = len(pooled)
-    scores = [
-        _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (size + 0.25))
-        for rank in ranks(pooled)
-    ]
+    if size <= _MOST_KNOWN_SCORES:
+        scores = list(map(_known_scores(size).__getitem__, ranks(pooled)))
+    else:
+        scores = [
+            _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (size + 0.25))
+            for rank in ranks(pooled)
+        ]
     length = len(chains[0])
     return tuple(
         tuple(scores[k * length : (k + 1) * length]) for k in range(len(chains))
@@ -1561,6 +1623,69 @@ def effective_sample_size(
     return _ess(_split_chains(checked) if split else checked)
 
 
+@_compiled("positive_sequence")
+@_equation("EQ-MCMC-ESS-001")
+@_source(
+    "REF-BURKNER-ETAL-POSTERIOR",
+    where="function ``.ess`` in R/convergence.R",
+    relation="background",
+)
+@_source("REF-GEYER-1992", where=None, relation="background")
+def _positive_sequence(
+    centered: Sequence[Sequence[float]], between: float
+) -> tuple[float, ...]:
+    """Return the autocorrelations up to the lag where Geyer's sequence stops.
+
+    Args:
+        centered: The deviations of the draws from the mean of their chain.
+        between: The variance of the means of the chains.
+
+    Returns:
+        ``rho_0, ..., rho_{T + 1}`` for the stopping lag ``T``; nothing if all draws
+        are equal. A last pair with a negative sum is not kept, but its first member is
+        if it is positive.
+
+    References:
+        [EQ-MCMC-ESS-001], [REF-GEYER-1992],
+        [REF-BURKNER-ETAL-POSTERIOR, function ``.ess`` in R/convergence.R].
+
+    """
+    m = len(centered)
+    n = len(centered[0])
+
+    def mean_autocovariance(lag: int) -> float:
+        """Return the chain-averaged biased autocovariance at one lag.
+
+        References:
+            [EQ-MCMC-ESS-001], [REF-GEYER-1992].
+
+        """
+        sums = [sum(map(operator.mul, c[: n - lag], c[lag:])) for c in centered]
+        return math.fsum(sums) / (n * m)
+
+    within = mean_autocovariance(0) * n / (n - 1)
+    pooled = within * (n - 1) / n + between
+    if pooled <= 0.0:
+        return ()
+    # Geyer's initial positive sequence, exactly as stan-dev/posterior's
+    # .ess (R/convergence.R): pairs (rho_t, rho_{t+1}), t even, are added
+    # while their sum is positive, scanning t < n - 5; a pair with a
+    # negative sum is not stored.
+    even, odd = 1.0, 1.0 - (within - mean_autocovariance(1)) / pooled
+    found = [even, odd]
+    t = 0
+    while t < n - 5 and even + odd > 0.0:
+        t += 2
+        even = 1.0 - (within - mean_autocovariance(t)) / pooled
+        odd = 1.0 - (within - mean_autocovariance(t + 1)) / pooled
+        found += (even, odd) if even + odd >= 0.0 else (0.0, 0.0)
+    # The improved estimate uses the even autocorrelation at the stopping
+    # lag when it is positive.
+    if even > 0.0:
+        found[t] = even
+    return tuple(found)
+
+
 @_equation("EQ-MCMC-ESS-001")
 @_source(
     "REF-BURKNER-ETAL-POSTERIOR",
@@ -1623,57 +1748,11 @@ def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
     m = len(checked)
     n = len(checked[0])
     centered, offsets, _ = _standardized(checked)
-
-    def mean_autocovariance(lag: int) -> float:
-        """Return the chain-averaged biased autocovariance at one lag.
-
-        References:
-            [EQ-MCMC-ESS-001], [REF-GEYER-1992].
-
-        """
-        sums = (sum(map(operator.mul, c[: n - lag], c[lag:])) for c in centered)
-        return math.fsum(sums) / (n * m)
-
-    within = mean_autocovariance(0) * n / (n - 1)
-    pooled = within * (n - 1) / n
-    if m > 1:
-        pooled += math.fsum(o**2 for o in offsets) / (m - 1)
-    if pooled <= 0.0:
+    between = math.fsum(o**2 for o in offsets) / (m - 1) if m > 1 else 0.0
+    rho_hat = list(_positive_sequence(centered, between))
+    if not rho_hat:
         return math.nan
-
-    def rho(lag: int) -> float:
-        """Return the combined autocorrelation estimate at one lag.
-
-        References:
-            [EQ-MCMC-ESS-001], [REF-VEHTARI-ETAL-2021].
-
-        """
-        if lag == 0:
-            return 1.0
-        return 1.0 - (within - mean_autocovariance(lag)) / pooled
-
-    # Geyer's initial positive sequence, exactly as stan-dev/posterior's
-    # .ess (R/convergence.R): pairs (rho_t, rho_{t+1}), t even, are added
-    # while their sum is positive, scanning t < n - 5; a pair with a
-    # negative sum is not stored.
-    rho_hat = [0.0] * n
-    rho_even = 1.0
-    rho_odd = rho(1)
-    rho_hat[0] = rho_even
-    rho_hat[1] = rho_odd
-    t = 0
-    while t < n - 5 and rho_even + rho_odd > 0.0:
-        t += 2
-        rho_even = rho(t)
-        rho_odd = rho(t + 1)
-        if rho_even + rho_odd >= 0.0:
-            rho_hat[t] = rho_even
-            rho_hat[t + 1] = rho_odd
-    max_t = t
-    # The improved estimate uses the even autocorrelation at the stopping
-    # lag when it is positive.
-    if rho_even > 0.0:
-        rho_hat[max_t] = rho_even
+    max_t = len(rho_hat) - 2
     # Geyer's initial monotone sequence: a pair larger than its predecessor
     # is replaced by the predecessor's mean.
     t = 0
@@ -2382,6 +2461,8 @@ def laplace_approximation(
             + ", ".join(map(repr, GRADIENT_OPTIONS))
             + ", a callable, or None"
         )
+    if option == "recorded":
+        option = "reverse"  # The same bits; there are too few gradients for a record.
     if option == "forward":
         option = "autodiff"
     elif option == "finite":
@@ -2479,9 +2560,11 @@ def laplace_approximation(
             """
             return reverse_value_and_gradient(negative_tape, point)[1]
 
+    before_search = dual_calls
     optimization = minimize_bfgs(
         negative, start, gradient=negative_gradient, max_iterations=max_iterations
     )
+    dual_calls = before_search  # The search has counted the gradients that it took.
     extra_calls = 0
 
     def curvature(point: Vector) -> tuple[Vector | None, HessianEstimate, str]:

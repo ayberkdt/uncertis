@@ -528,13 +528,16 @@ Canonical form `P = [[Q, R], [0, I]]` (transient block `Q`); `N = (I - Q)^-1`,
 
 ### EQ-PROC-ENERGY-002 — Probabilities with a small relative error in both tails
 
-`P(Q > x) = -1/(2 pi i) integral exp(s x) E exp(-s Q)/s ds` along a parabola through the real point where `s x + log E exp(-s Q)` is smallest, left of the pole at zero; right of it the integral is `P(Q <= x)`.
+`P(Q > x) = -1/(2 pi i) integral exp(s x) E exp(-s Q)/s ds` along a path through the real point where `s x + log E exp(-s Q)` is smallest, left of the pole at zero; right of it the integral is `P(Q <= x)`. With `t = -s` this is [EQ-MVN-QUAD-002].
 
-- Domain: `x > 0`. The trapezoidal rule is halved until two values agree.
+- Domain: `x > 0`.
 - Meaning: nothing is subtracted, so a probability of `1e-300` keeps its digits.
-- Code: `stats.processes.SquaredPathLaw.cdf`, `.sf`.
+- Code: `stats.processes.SquaredPathLaw.cdf`, `.sf`, through `stats.multivariate.NormalQuadraticForm`.
 - Source: [REF-IMHOF-1961] inverts the same transform along the imaginary axis; section 27 of `docs/research/groups-and-operators/derivations.md`.
   - [REF-IMHOF-1961](../references.md#ref-imhof-1961): J. P. Imhof. "Computing the Distribution of Quadratic Forms in Normal Variables." *Biometrika* 48(3-4), 419-426, 1961. DOI: [10.1093/biomet/48.3-4.419](https://doi.org/10.1093/biomet/48.3-4.419).
+- Also names: [`stats.multivariate`](stats.multivariate.md)
+- Builds on:
+  - [EQ-MVN-QUAD-002](stats.distributions.md#eq-mvn-quad-002--tail-of-a-quadratic-form-as-an-integral-through-the-saddle-point) Tail of a quadratic form as an integral through the saddle point (register formula)
 - Registry: [EQ-PROC-ENERGY-002](../equation-registry.md#eq-proc-energy-002--probabilities-with-a-small-relative-error-in-both-tails)
 
 ## `uncertis.stats.processes.random_fields`

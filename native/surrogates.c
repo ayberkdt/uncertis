@@ -1,58 +1,12 @@
 /* Gaussian processes with the bits of uncertis.uq.surrogates.gaussian_process. */
 #include "kernels.h"
-#include "exact.h"
+#include "products.h"
 
 #define ROOT3 0x1.bb67ae8584caap+0 /* math.sqrt(3.0) */
 #define ROOT5 0x1.1e3779b97f4a8p+1 /* math.sqrt(5.0) */
 #define LOG_TWO_PI 0x1.d67f1c864beb4p+0 /* math.log(2.0 * math.pi) */
 
-/* -- Sums of products as _sumprod forms them ----------------------------------------------
- *
- * Since Python 3.12 this is math.sumprod: a sum of three doubles that takes the exact error
- * of every product along (Ogita, Rump and Oishi 2005, Algorithm 5.10 with K = 3). Its last
- * digit may depend on the order of the terms. So the terms are added in the order of
- * Python, but many sums advance at the same time. Before 3.12 it is math.fsum of the
- * rounded products, for which exact.h has the rule.
- *
- * In both cases a sum has three numbers: high, low and tiny part, or the sum, the sum of
- * the errors and the sum of their sizes. */
-typedef struct {
-    double *first, *second, *third;
-} Sums;
-
-#if PY_VERSION_HEX >= 0x030C0000
-#define ADD_PRODUCT(first, second, third, v, w)                                        \
-    do {                                                                               \
-        const double p_ = (v) * (w), rest_ = fma((v), (w), -p_);                       \
-        double high_ = (first), low_ = (second), e1_, e2_, e3_;                        \
-        TWO_SUM(high_, p_, e1_);                                                       \
-        TWO_SUM(low_, rest_, e2_);                                                     \
-        TWO_SUM(low_, e1_, e3_);                                                       \
-        (first) = high_;                                                               \
-        (second) = low_;                                                               \
-        (third) = (third) + e2_ + e3_;                                                 \
-    } while (0)
-#define END_SUM(first, second, third, terms, value) (*(value) = three(first, second, third), 1)
-
-static inline double three(double high, double low, double tiny)
-{
-    double rest;
-    TWO_SUM(low, high, rest);
-    return tiny + rest + low;
-}
-#else
-#define ADD_PRODUCT(first, second, third, v, w)                                        \
-    do {                                                                               \
-        const double p_ = (v) * (w);                                                   \
-        double sum_ = (first), error_;                                                 \
-        TWO_SUM(sum_, p_, error_);                                                     \
-        (first) = sum_;                                                                \
-        (second) += error_;                                                            \
-        (third) += fabs(error_);                                                       \
-    } while (0)
-#define END_SUM(first, second, third, terms, value)                                    \
-    settled(first, second, third, (double)(terms) + 8.0, value)
-#endif
+/* -- Sums of products as _sumprod forms them; see products.h ----------------------------- */
 
 WITH_FMA
 static int add_all(const double *x, const double *y, Py_ssize_t n, double *value)
@@ -138,14 +92,14 @@ static enum family family_of(PyObject *name)
 static inline double correlation(enum family family, double squared, double *slope)
 {
     if (family == SQUARED_EXPONENTIAL)
-        return *slope = exp(-0.5 * squared);
+        return *slope = library_exp(-0.5 * squared);
     const double r = sqrt(squared);
     if (family == MATERN32) {
-        const double decay = exp(-ROOT3 * r);
+        const double decay = library_exp(-ROOT3 * r);
         *slope = 3.0 * decay;
         return (1.0 + ROOT3 * r) * decay;
     }
-    const double decay = exp(-ROOT5 * r);
+    const double decay = library_exp(-ROOT5 * r);
     *slope = 5.0 / 3.0 * (1.0 + ROOT5 * r) * decay;
     return (1.0 + ROOT5 * r + 5.0 * squared / 3.0) * decay;
 }
@@ -293,7 +247,7 @@ static int likelihood(const Model *model, const double *y, double *work, double 
         !solve_factored(lower, n, y, half, alpha))
         return 0;
     for (Py_ssize_t i = 0; i < n; i++)
-        line[i] = log(lower[i * n + i]);
+        line[i] = library_log(lower[i * n + i]);
     if (!plain_sum(line, model->ones, n, &total))
         return 0;
     const double log_determinant = 2.0 * total;
@@ -581,6 +535,74 @@ static PyObject *run_inverse_columns(PyObject *const *args, Py_ssize_t count, Py
     return result;
 }
 
+/* -- Polynomial chaos -------------------------------------------------------------------- */
+
+/* The orthonormal polynomials of the degrees 0 to ``degree`` at x */
+static void hermite(double x, Py_ssize_t degree, double *value)
+{
+    value[0] = 1.0;
+    if (degree >= 1)
+        value[1] = x;
+    for (Py_ssize_t n = 1; n < degree; n++)
+        value[n + 1] = (x * value[n] - sqrt((double)n) * value[n - 1]) / sqrt((double)(n + 1));
+}
+
+static void legendre(double x, Py_ssize_t degree, double *value)
+{
+    value[0] = 1.0;
+    if (degree >= 1)
+        value[1] = x;
+    for (Py_ssize_t n = 1; n < degree; n++)
+        value[n + 1] = ((double)(2 * n + 1) * x * value[n] - (double)n * value[n - 1]) /
+                       (double)(n + 1);
+    for (Py_ssize_t n = 0; n <= degree; n++)
+        value[n] = sqrt((double)(2 * n + 1)) * value[n];
+}
+
+/* (point, basis, indices, degree): for every multi-index the product of the polynomials of
+ * the single variables */
+static PyObject *run_basis_row(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    const Py_ssize_t d = names == NULL && count == 4 ? length_of(args[0]) : -1;
+    const Py_ssize_t terms = d < 1 ? -1 : length_of(args[2]);
+    if (terms < 0 || !PyUnicode_CheckExact(args[1]) || !PyLong_CheckExact(args[3]))
+        return NULL;
+    const long degree = PyLong_AsLong(args[3]);
+    if (degree < 0 || degree > 1000 || d > 100000) {
+        PyErr_Clear();
+        return NULL;
+    }
+    const int is_hermite = PyUnicode_CompareWithASCIIString(args[1], "hermite") == 0;
+    const Py_ssize_t wide = degree + 1;
+    double *point = doubles(d + d * wide + terms);
+    if (point == NULL)
+        return NULL;
+    double *table = point + d, *row = table + d * wide;
+    int fine = load_vector(args[0], d, point, 1);
+    for (Py_ssize_t i = 0; fine && i < d; i++)
+        (is_hermite ? hermite : legendre)(point[i], degree, table + i * wide);
+    for (Py_ssize_t k = 0; fine && k < d * wide; k++)
+        fine = moderate(table[k]);
+    for (Py_ssize_t t = 0; fine && t < terms; t++) {
+        PyObject *index = items_of(args[2])[t];
+        double product = 1.0;
+        fine = length_of(index) == d;
+        for (Py_ssize_t i = 0; fine && i < d; i++) {
+            PyObject *part = items_of(index)[i];
+            const long a = PyLong_CheckExact(part) ? PyLong_AsLong(part) : -1;
+            fine = a >= 0 && a <= degree;
+            if (fine && a > 0)
+                product *= table[i * wide + a];
+        }
+        row[t] = product;
+        fine = fine && moderate(product);
+    }
+    PyErr_Clear(); /* an integer that is too long */
+    PyObject *result = fine ? vector_to_tuple(row, terms) : NULL;
+    PyMem_Free(point);
+    return result;
+}
+
 const KernelEntry surrogate_kernels[] = {
     {"gp_likelihood", run_likelihood},
     {"gp_covariances", run_covariances},
@@ -588,5 +610,6 @@ const KernelEntry surrogate_kernels[] = {
     {"gp_factor", run_factor_rows},
     {"gp_inverse_columns", run_inverse_columns},
     {"gp_condition", run_condition},
+    {"basis_row", run_basis_row},
     {NULL, NULL},
 };

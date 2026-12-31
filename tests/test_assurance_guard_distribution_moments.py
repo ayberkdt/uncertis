@@ -504,6 +504,35 @@ class ShapeMomentsAtFarScalesTests(unittest.TestCase):
                     self.assertAlmostEqual(law.skewness, skewness, delta=1e-6)
                     self.assertAlmostEqual(law.kurtosis, kurtosis, delta=1e-6)
 
+    def test_a_law_without_closed_forms(self) -> None:
+        """The moments of a law of the user come from its quantiles."""
+
+        class Waiting(ContinuousDistribution):
+            """An exponential law that says nothing about its third moment."""
+
+            def __init__(self, scale: float) -> None:
+                self._scale = scale
+
+            @property
+            def mean(self) -> float:
+                """Return the mean."""
+                return self._scale
+
+            @property
+            def std(self) -> float:
+                """Return the standard deviation, whose square may not be a float."""
+                return self._scale
+
+            def quantile(self, probability: float) -> float:
+                """Return the time that is exceeded with ``1 - probability``."""
+                return -self._scale * math.log1p(-probability)
+
+        for scale in SCALES:
+            with self.subTest(scale=scale):
+                law = Waiting(scale)
+                self.assertAlmostEqual(law.skewness, 2.0, delta=1e-6)
+                self.assertAlmostEqual(law.kurtosis, 6.0, delta=1e-6)
+
     def test_entropy_is_log_scale_plus_a_constant(self) -> None:
         """Normal entropy ``log(sigma) + (1 + log(2 pi)) / 2`` at every scale."""
         constant = 0.5 * (1.0 + math.log(2.0 * math.pi))

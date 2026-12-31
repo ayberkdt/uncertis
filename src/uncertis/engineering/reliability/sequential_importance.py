@@ -26,6 +26,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _require_count
+from uncertis.core._draws import normal_rows
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.improved_cross_entropy import (
@@ -350,10 +351,8 @@ def sequential_importance_sampling(
     generator = resolve_stream(seed).child("sequential-importance").generator()
     dimension = state.dimension
     before = state.model.evaluations
-    points: list[Vector] = [
-        tuple(generator.gauss(0.0, 1.0) for _ in range(dimension)) for _ in range(count)
-    ]
-    values = [state.standard(u) for u in points]
+    points: list[Vector] = list(normal_rows(generator, count, dimension))
+    values = list(state.standard_many(points))
     if not all(math.isfinite(value) for value in values):
         raise ValueError("the limit state returned a non-finite value")
     sigma = math.inf

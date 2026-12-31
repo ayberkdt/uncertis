@@ -52,6 +52,27 @@ def strip() -> TriangleSurface:
 class MeshTests(unittest.TestCase):
     """Checks, topology and curvature."""
 
+    def test_last_digits_do_not_choose_the_triangles(self) -> None:
+        """The cells of a pipe have two diagonals of the same length."""
+        found = set()
+        for seed in range(4):
+            noise = random.Random(seed)
+
+            def pipe(u: float, v: float, noise: random.Random = noise) -> list[float]:
+                """Return a point whose last digits differ from run to run."""
+                away = 5.0 + 2.0 * math.cos(v)
+                point = (away * math.cos(u), away * math.sin(u), 2.0 * math.sin(v))
+                return [x * (1.0 + noise.uniform(-1e-15, 1e-15)) for x in point]
+
+            surface = TriangleSurface.grid(
+                pipe,
+                [0.1 * k for k in range(8)],
+                [math.tau * k / 9 for k in range(9)],
+                closed=(False, True),
+            )
+            found.add(surface.triangles)
+        self.assertEqual(len(found), 1)
+
     def test_shapes(self) -> None:
         """Numbers of Euler, handles, areas and volumes."""
         for surface, euler, handles, borders in (

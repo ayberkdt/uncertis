@@ -4,6 +4,8 @@
 
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
+#include <float.h>
+#include <math.h>
 
 /* A kernel gets the arguments of a Python function as they were passed. It returns a new
  * reference to the result, or NULL. NULL without an exception means that the kernel steps
@@ -15,6 +17,7 @@ typedef PyObject *(*Kernel)(PyObject *const *args, Py_ssize_t positional, PyObje
 typedef struct {
     const char *name;
     Kernel run;
+    int levels; /* how many containers lie inside of each other in an argument; 0: two */
 } KernelEntry;
 
 extern const KernelEntry dense_kernels[];
@@ -23,6 +26,16 @@ extern const KernelEntry interval_kernels[];
 extern const KernelEntry surrogate_kernels[];
 extern const KernelEntry sparse_kernels[];
 extern const KernelEntry moment_kernels[];
+extern const KernelEntry bin_kernels[];
+extern const KernelEntry statistics_kernels[];
+extern const KernelEntry elimination_kernels[];
+extern const KernelEntry law_kernels[];
+extern const KernelEntry count_kernels[];
+extern const KernelEntry sample_kernels[];
+extern const KernelEntry design_kernels[];
+extern const KernelEntry resampling_kernels[];
+extern const KernelEntry pair_kernels[];
+extern const KernelEntry fit_kernels[];
 
 /* Matrices as rows of doubles. */
 typedef struct {
@@ -35,10 +48,15 @@ enum part { WHOLE, LOWER, UPPER };
 
 int load_vector(PyObject *object, Py_ssize_t size, double *into, int limited);
 int load_number(PyObject *object, double *into);
+int load_count(PyObject *object, Py_ssize_t *into);
 int load_table(PyObject *object, Table *table, int limited);
 int load_triangle(PyObject *object, Py_ssize_t size, enum part part, int exact_rows,
                   double *into);
+/* Look at the numbers of an array.array("d") with ``size`` of them; 0 if it is something else.
+ * PyBuffer_Release the view. */
+int view_row(PyObject *object, Py_ssize_t size, Py_buffer *view);
 PyObject *vector_to_tuple(const double *from, Py_ssize_t size);
+PyObject *vector_to_list(const double *from, Py_ssize_t size);
 PyObject *table_to_tuple(const double *from, Py_ssize_t rows, Py_ssize_t columns);
 double *doubles(Py_ssize_t count);
 
@@ -58,6 +76,34 @@ static inline PyObject *const *items_of(PyObject *object)
                                       : &PyList_GET_ITEM(object, 0);
 }
 
+/* Python may run without its global lock (3.13t and later). Then another thread may change
+ * a list while a kernel reads it, and two threads may count at the same time. So whoever
+ * calls a kernel hands over ``own_copy`` of its arguments: copies of the lists and of the
+ * dictionaries, for as many ``levels`` of containers as the kernel looks into. Counters are
+ * changed by COUNT_UP, and the one kind of object that changes, the records of a function,
+ * is locked while it changes. ``between_looks`` and the choice of ``quick_powers`` are for
+ * tests, which set them while no other thread works.
+ *
+ * With the global lock only a comparison needs copies: the Python function that it runs lets
+ * other threads go on, and would find another list than the kernel. */
+PyObject *copied(PyObject *object, int levels);
+#ifdef Py_GIL_DISABLED
+#define own_copy(object, levels) copied(object, levels)
+#define COUNT_UP(counter, more)                                                        \
+    ((void)_Py_atomic_add_uint64((uint64_t *)(void *)&(counter), (uint64_t)(more)))
+#define COUNT_OF(counter)                                                              \
+    ((unsigned long long)_Py_atomic_load_uint64_relaxed((uint64_t *)(void *)&(counter)))
+#else
+#define own_copy(object, levels)                                                       \
+    (kernel_mode() == CHECK ? copied(object, levels) : Py_NewRef(object))
+#define COUNT_UP(counter, more) ((void)((counter) += (unsigned long long)(more)))
+#define COUNT_OF(counter) (counter)
+#endif
+#ifndef Py_BEGIN_CRITICAL_SECTION /* before Python 3.13 there is always the global lock */
+#define Py_BEGIN_CRITICAL_SECTION(object) {
+#define Py_END_CRITICAL_SECTION() }
+#endif
+
 /* The mode of all kernels, and the comparison of a result with the Python function in the
  * mode CHECK: 0 with an exception if they differ. */
 enum mode { OFF, ON, CHECK };
@@ -66,7 +112,7 @@ int confirmed(const char *name, PyObject *function, PyObject *const *args, size_
               PyObject *names, PyObject *found);
 
 /* Calls of all objects of one type: answered, passed on to Python */
-enum loop { PROGRAM, SERIES, BOXES, TRANSFORM, LOOPS };
+enum loop { PROGRAM, SERIES, FLOW, RECORD, STEPS, BOXES, TRANSFORM, LOOPS };
 extern unsigned long long answered[LOOPS], passed_on[LOOPS];
 
 /* 1 or 0 for two intervals with the same bits or not; -1 if they are something else */
@@ -80,8 +126,50 @@ int factor(const double *a, Py_ssize_t size, double *lower);
  * 0 if there is no memory */
 int product_sum(const double *x, const double *y, Py_ssize_t n, double *value);
 
-/* x ** 2 calls the power function, which need not return the rounded product. */
+/* x ** 2; the power function need not return the rounded product */
 double square(double x);
+
+/* base ** exponent as float.__pow__ and math.pow form it; 0 for infinite and missing numbers
+ * and for everything that is an error */
+int python_power(double base, double exponent, double *value);
+
+/* Functions of the mathematical library that Python calls as well. The pointers are volatile,
+ * so that no compiler can know what stands behind them. If it knows, it may take other
+ * functions in a loop, which return several values at once and have other last digits. The
+ * compiler of Microsoft does so also with /fp:precise. A loop over operations is safe: every
+ * turn does something else, and atan2 is called by its name there. */
+extern double (*volatile const library_exp)(double);
+extern double (*volatile const library_expm1)(double);
+extern double (*volatile const library_log)(double);
+extern double (*volatile const library_log1p)(double);
+extern double (*volatile const library_sinh)(double);
+extern double (*volatile const library_erf)(double);
+extern double (*volatile const library_tan)(double);
+extern double (*volatile const library_sin)(double);
+extern double (*volatile const library_cos)(double);
+extern double (*volatile const library_erfc)(double);
+extern double (*volatile const library_pow)(double, double);
+extern double (*volatile const library_atan2)(double, double);
+
+/* math.ldexp(x, shift), or 0 for a result below the normal range: some libraries of Windows
+ * do not round it, and newer versions of Python do. */
+static inline int shifted(double x, int shift, double *value)
+{
+    *value = ldexp(x, shift);
+    return x == 0.0 || fabs(*value) >= DBL_MIN;
+}
+
+/* math.hypot of finite numbers, or -1 if Python has to form it */
+double python_length(const double *x, Py_ssize_t size);
+
+/* Reflections that turn the first ``columns`` of ``all`` columns, stored as rows, into a
+ * triangle; 0 if a number leaves the range or the user wants to stop */
+int reduced_columns(double *a, Py_ssize_t rows, Py_ssize_t columns, Py_ssize_t all,
+                    double *vectors);
+
+/* The functions of one number, in the order of ``FUNCTIONS`` of the module */
+int python_functions(void);
+double python_function(int index, double x);
 
 /* Work of this size is done without the lock of the interpreter. */
 #define LONG_WORK 200000.0

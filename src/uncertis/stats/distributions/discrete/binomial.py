@@ -5,10 +5,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import partial
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import on_floats
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -28,6 +31,7 @@ from uncertis.stats.distributions._log_tails import (
     log_beta_tail,
     log_unit_pair,
 )
+from uncertis.stats.distributions._moments import indicator_counts, quotient
 from uncertis.stats.distributions._saddle import binomial_log_mass
 from uncertis.stats.distributions._special import regularized_beta_pair
 from uncertis.stats.distributions.constraints import NON_NEGATIVE_INTEGER, PROBABILITY
@@ -36,6 +40,33 @@ from uncertis.stats.distributions.support import IntegerSupport
 # Largest trial count whose distribution function is a direct mass sum;
 # above it the regularized incomplete beta function is used.
 _DIRECT_SUM_MAX_TRIALS = 256
+
+
+@_compiled("binomial_sum")
+@_equation("EQ-DIST-BIN-001")
+@_equation("EQ-DIST-BIN-005")
+@_source("REF-LOADER-2000", where="Equation 2", relation="background")
+def _mass_between(trials: int, p: float, first: int, last: int) -> float:
+    """Return the sum of the masses from ``first`` to ``last``, rounded once.
+
+    Args:
+        trials: Number of trials.
+        p: Probability of success.
+        first: Smallest count.
+        last: Largest count, at most ``trials``.
+
+    Returns:
+        ``P(first <= X <= last)``.
+
+    Equation:
+        [EQ-DIST-BIN-001], [EQ-DIST-BIN-005].
+
+    References:
+        [REF-LOADER-2000, Equation 2].
+
+    """
+    law = Binomial(trials, p)
+    return math.fsum(law.pmf(k) for k in range(first, last + 1))
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,8 +151,7 @@ class Binomial(DiscreteDistribution):
             return 0.0 if k == 0 else -math.inf
         if self.p == 1.0:
             return 0.0 if k == self.n else -math.inf
-        numerator, denominator = primal(self.p).as_integer_ratio()
-        accurate = binomial_log_mass(k, self.n, numerator, denominator)
+        accurate = on_floats(partial(_log_mass_at, k, self.n), primal(self.p))
         if not is_variable(self.p):
             return accurate
 
@@ -217,12 +247,9 @@ class Binomial(DiscreteDistribution):
             return 1.0
         if self.n <= _DIRECT_SUM_MAX_TRIALS:
             if cutoff < self.mean:
-                result = math.fsum(self.pmf(k) for k in range(cutoff + 1))
+                result = _mass_between(self.n, self.p, 0, cutoff)
             else:
-                upper_tail = math.fsum(
-                    self.pmf(k) for k in range(cutoff + 1, self.n + 1)
-                )
-                result = 1.0 - upper_tail
+                result = 1.0 - _mass_between(self.n, self.p, cutoff + 1, self.n)
             return max(0.0, min(1.0, result))
         if self.p == 0.0:
             return 1.0
@@ -280,7 +307,7 @@ class Binomial(DiscreteDistribution):
             # Each mass carries the rounding of exp(log mass), so the sum can
             # exceed one by a few units in the last place; clamp it as the
             # CDF is clamped (an unclamped S(0) > 1 made isf(1) wrong).
-            upper_tail = math.fsum(self.pmf(k) for k in range(cutoff + 1, self.n + 1))
+            upper_tail = _mass_between(self.n, self.p, cutoff + 1, self.n)
             return max(0.0, min(1.0, upper_tail))
         if self.p == 0.0:
             return 0.0
@@ -433,6 +460,61 @@ class Binomial(DiscreteDistribution):
         """
         return self.n * self.p * (1.0 - self.p)
 
+    @_equation("EQ-DIST-BASE-009")
+    def _entropy_counts(self) -> range:
+        """Return the counts whose masses the entropy adds.
+
+        The law is a sum of independent indicators.
+
+        References:
+            [EQ-DIST-BASE-009]. No outside source is needed.
+
+        """
+        return indicator_counts(self.mean, self.std, 0, self.n)
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 3", relation="background")
+    def skewness(self) -> float:
+        """Return ``(1 - 2 p)/sqrt(n p (1 - p))``, ``nan`` for a certain result.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 3].
+
+        """
+        if self.n == 0 or not 0.0 < self.p < 1.0:
+            return math.nan
+        q = 1.0 - self.p
+        return (q - self.p) / (math.sqrt(self.n * self.p) * math.sqrt(q))
+
+    @property
+    @_equation("EQ-DIST-SHAPE-002")
+    @_source("REF-JKB-2005", where="Chapter 3", relation="background")
+    def kurtosis(self) -> float:
+        """Return the excess kurtosis ``(1 - 6 p (1 - p))/(n p (1 - p))``.
+
+        ``nan`` for a certain result.
+
+        Raises:
+            OverflowError: If the value exceeds float range.
+
+        Equation:
+            [EQ-DIST-SHAPE-002].
+
+        References:
+            [REF-JKB-2005, Chapter 3].
+
+        """
+        if self.n == 0 or not 0.0 < self.p < 1.0:
+            return math.nan
+        product = Fraction(self.p) * (1 - Fraction(self.p))
+        return quotient(
+            1 - 6 * product, self.n * product, "Binomial excess kurtosis"
+        )
+
     @_source("REF-DEVROYE-1986", where="Chapter X", relation="background")
     def sample(
         self, size: int = 1, *, seed: int | RandomStream | None = None
@@ -463,3 +545,15 @@ class Binomial(DiscreteDistribution):
             for _ in range(checked_size)
         )
 
+
+@_equation("EQ-DIST-BIN-001")
+@_source("REF-ROSS-2019", where="Section 4.3", relation="background")
+def _log_mass_at(k: int, n: int, p: float) -> float:
+    """Return the log mass at a plain float ``p``.
+
+    References:
+        [EQ-DIST-BIN-001], [REF-ROSS-2019, Section 4.3].
+
+    """
+    numerator, denominator = p.as_integer_ratio()
+    return binomial_log_mass(k, n, numerator, denominator)

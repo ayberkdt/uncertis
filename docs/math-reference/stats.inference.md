@@ -1106,8 +1106,6 @@ the negative log-likelihood in `u` at the estimate and diagonal Jacobian
 - Code: `stats.inference.estimation.fitting._observed_information`, `stats.inference.fit_distribution`.
 - Source: [REF-CASELLA-BERGER-2002, Section 10.1].
   - [REF-CASELLA-BERGER-2002](../references.md#ref-casella-berger-2002): George Casella and Roger L. Berger. *Statistical Inference*. 2nd edition. Duxbury, 2002.
-- Used by:
-  - [EQ-EVA-GPD-001](engineering.risk.md#eq-eva-gpd-001--threshold-excesses-and-the-gpd-likelihood) Threshold excesses and the GPD likelihood (code `engineering.risk.hazard.extremes.fit_gpd` via `stats.inference.estimation.fitting.fit_distribution`)
 - Registry: [EQ-INF-MLE-GEN-002](../equation-registry.md#eq-inf-mle-gen-002--observed-information-covariance-by-the-delta-method)
 
 ### EQ-INF-IC-001 — Akaike information criterion
@@ -1269,12 +1267,9 @@ Weibull: `Gamma(1 + 2/k)/Gamma(1 + 1/k)^2 - 1 = v/m^2`,
   moment), searched on `[-50, 1/3)`.
 - Meaning: the squared coefficient of variation decreases strictly in the
   Weibull shape and the GEV skewness increases strictly in `xi` from `-inf`
-  to `+inf`, so each equation has one root (Brent's method). The skewness
-  is evaluated through `a = L2 - 2 L1`, `b = L3 - 3 L1`,
-  `L_j = log g_j`, as `(b - 3a + phi(b) - 3 phi(a))/expm1(a)^(3/2)` times
-  `sign(xi)`, `phi(t) = e^t - 1 - t`, with the log-gamma Maclaurin series
-  for `|xi| < 0.05`; its `xi = 0` value is the Gumbel skewness
-  `12 sqrt(6) zeta(3)/pi^3`.
+  to `+inf`, so each equation has one root (Brent's method). Both sides are
+  evaluated as in [EQ-DIST-BASE-008]; the skewness at `xi = 0` is that of the
+  Gumbel law, `12 sqrt(6) zeta(3)/pi^3`.
 - Code: `stats.inference.estimation.moments._weibull_inverse`,
   `stats.inference.estimation.moments._gev_inverse`,
   `stats.inference.estimation.moments._gev_skewness`.
@@ -1283,6 +1278,8 @@ Weibull: `Gamma(1 + 2/k)/Gamma(1 + 1/k)^2 - 1 = v/m^2`,
   - [REF-JKB-1994](../references.md#ref-jkb-1994): Norman L. Johnson, Samuel Kotz, and N. Balakrishnan. *Continuous Univariate Distributions*, Volume 1. 2nd edition. Wiley, 1994.
   - [REF-COLES-2001](../references.md#ref-coles-2001): Stuart Coles. *An Introduction to Statistical Modeling of Extreme Values*. Springer, 2001. DOI: [10.1007/978-1-4471-3675-0](https://doi.org/10.1007/978-1-4471-3675-0).
   - [REF-NIST-DLMF-GAMMA](../references.md#ref-nist-dlmf-gamma): NIST Digital Library of Mathematical Functions, Chapters 5 and 8, "Gamma Function" and "Incomplete Gamma and Related Functions." National Institute of Standards and Technology. [Chapter 5](https://dlmf.nist.gov/5) and [Chapter 8](https://dlmf.nist.gov/8).
+- See also:
+  - [EQ-DIST-BASE-008](stats.distributions.md#eq-dist-base-008--moments-of-a-power-of-an-exponential-variable) Moments of a power of an exponential variable (register Meaning)
 - Registry: [EQ-INF-MOM-003](../equation-registry.md#eq-inf-mom-003--weibull-and-gev-moment-equations)
 
 ### EQ-INF-MOM-004 — Delta-method covariance of moment estimators
@@ -6738,12 +6735,15 @@ sample), `d_bar/s_d` (paired); `g = J(m) d`,
 
 - Domain: positive standard deviation; `m > 1` degrees of freedom.
 - Meaning: scale-free effect magnitude; `g` removes the small-sample upward
-  bias of `|d|`.
+  bias of `|d|`. The ratio of the gamma functions is formed as one number
+  ([EQ-NUM-STIRLING-001]), not as a difference of two logarithms.
 - Code: `stats.inference.cohens_d`, `stats.inference.hedges_g`,
   `stats.inference.hedges_correction`.
 - Source: [REF-COHEN-1988, Chapter 2] and [REF-HEDGES-1981].
   - [REF-COHEN-1988](../references.md#ref-cohen-1988): Jacob Cohen. *Statistical Power Analysis for the Behavioral Sciences*. 2nd edition. Lawrence Erlbaum Associates, 1988; electronic edition by Taylor & Francis, 2013. DOI: [10.4324/9780203771587](https://doi.org/10.4324/9780203771587).
   - [REF-HEDGES-1981](../references.md#ref-hedges-1981): Larry V. Hedges. "Distribution Theory for Glass's Estimator of Effect Size and Related Estimators." *Journal of Educational Statistics* 6(2), 107-128, 1981. DOI: [10.3102/10769986006002107](https://doi.org/10.3102/10769986006002107).
+- See also:
+  - [EQ-NUM-STIRLING-001](stats.distributions.md#eq-num-stirling-001--stirling-difference-prefactors-for-large-parameters) Stirling-difference prefactors for large parameters (register Meaning)
 - Registry: [EQ-INF-ES-001](../equation-registry.md#eq-inf-es-001--cohens-d-and-hedges-g)
 
 ### EQ-INF-POWER-001 — Power of z tests
@@ -7125,7 +7125,9 @@ estimate within the panel's share of `1e-13`; breakpoints at
 - Meaning: the law of the range of `k` independent normal means divided by
   an independent root mean square on `nu` degrees of freedom; inner rule
   16-point Gauss-Legendre on nine panels of `[-9, 9]`, outer rule adaptive
-  Gauss-Kronrod; absolute error about `1e-12`.
+  Gauss-Kronrod in the variable `s - 1`, with
+  `log f_nu(s) = log f_nu(1) + nu (log s - (s^2 - 1)/2) - log s` formed without the
+  large terms; absolute error about `1e-12` for any `nu`.
 - Code: `stats.inference.studentized_range_cdf`, `stats.inference.studentized_range_sf`,
   `stats.inference.studentized_range_quantile`,
   `stats.inference.testing.studentized_range._range_cdf`.
