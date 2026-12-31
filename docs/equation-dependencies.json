@@ -30735,6 +30735,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-SPEC-PSEUDO-002": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-SPEC-SCHUR-001": [
       {
         "certain": true,

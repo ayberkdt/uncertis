@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0752)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0753)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -77,6 +77,10 @@ the mathematics re-derived.
 
 - `matrix_power` with a whole exponent returned **wrong matrices without a warning** if large numbers cancel in the products, as for high powers of matrices far from normal ones. It notices the loss now and uses
   a triangular form. With other exponents it could lose two digits if many eigenvalues lie close together, and it is 5 to 13 times as fast now.
+
+### Fixed (gain of a system, ADR-0753)
+
+- The bounds of `h_infinity_norm` are as narrow as its tolerance for systems with fast and slow states or mixed units. Before, they were wide, or the function ended with an error.
 
 ### Fixed (noise over a step, ADR-0751)
 

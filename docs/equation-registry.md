@@ -47697,7 +47697,7 @@ With `J = f'(u)` and `D(v) = f(v) - f(u) - J (v - u)`: `U_2 = u + (h/2) phi_1(h 
 
 `R(z + d) = sum_(k<p) (-d)^k R(z)^(k+1) + (-d)^p R(z)^p R(z + d)`. So `|R(z + d)| <= sum_(k<p) |d|^k |R^(k+1)|/(1 - |d|^p |R^p|)`. Discs in which this is below `1/e` cover a line; for `|z| > |A| + e` nothing is to be shown. If the resolvent is below `1/e` on `Re z = x` and all eigenvalues are to the left, all eigenvalues of `A + E`, `|E| <= e`, are to the left of `x`.
 
-- Domain: every matrix; the same expansion with `C` and `B` for transfer functions.
+- Domain: every matrix; the same expansion with `C` and `B` for transfer functions. There the states are balanced first ([EQ-LINALG-BAL-001]). A change `E` of the matrix by rounding errors changes the gain by `C R E R B` to first order, so `|C R| |E| |R B|` is added, not a product of the norms of all factors.
 - Meaning: a bound for the whole line, not for samples of it.
 - Code: `numerics.spectral.pseudospectral_abscissa`, `.distance_to_instability`, `.h_infinity_norm`.
 - Source: section 15 of `docs/research/groups-and-operators/derivations.md`; [REF-TREFETHEN-EMBREE-2005] for the connection of the components with the eigenvalues; [REF-BYERS-1988], [REF-BOYD-BALAKRISHNAN-KABAMBA-1989] for the quantities.

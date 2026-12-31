@@ -254,6 +254,31 @@ class RangeAndGainTests(BoundsCase):
                 abs(point), math.sqrt(1.0 - 2.0 * damping**2), delta=1e-4
             )
 
+    def test_gain_of_fast_and_slow_states(self) -> None:
+        """Filters whose poles span nine powers of ten have the gain one at zero."""
+        for poles in ((1.0, 10.0, 100.0, 1000.0), (1e-3, 1e3, 1e6)):
+            n = len(poles)
+            series = [1.0]
+            for p in poles:
+                series = [
+                    a + p * b
+                    for a, b in zip([*series, 0.0], [0.0, *series], strict=True)
+                ]
+            a = [
+                [-series[j + 1] if i == 0 else float(i == j + 1) for j in range(n)]
+                for i in range(n)
+            ]
+            with self.subTest(poles=poles):
+                found = h_infinity_norm(
+                    a,
+                    [[float(i == 0)] for i in range(n)],
+                    [[0.0] * (n - 1) + series[-1:]],
+                )
+                self.assertLessEqual(found.lower, 1.0 + 1e-12)
+                self.assertGreater(found.lower, 0.9999)
+                self.assertGreaterEqual(found.upper, 1.0)
+                self.assertLess(found.upper, 1.002)
+
     def test_gain_at_high_frequencies(self) -> None:
         """A direct path can be the largest gain."""
         found = h_infinity_norm([[-1.0]], [[1.0]], [[-1.0]], [[2.0]])

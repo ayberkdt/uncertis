@@ -51,6 +51,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.numerics.autodiff.forward import admath
+from uncertis.numerics.linalg import balance
 from uncertis.numerics.spectral import _matrices as m
 from uncertis.numerics.spectral.functions import matrix_function
 from uncertis.numerics.spectral.schur import triangularized
@@ -481,8 +482,16 @@ def h_infinity_norm(
 
     """
     _check_tolerance(tolerance)
-    t, q = triangularized(m.checked(a))
-    n = len(t)
+    rows = m.checked(a)
+    n = len(rows)
+    # The gain does not depend on the units of the states, but its rounding errors do.
+    units = balance([[abs(v) for v in row] for row in rows])[1]
+    t, q = triangularized(
+        [
+            [v * y / x for v, y in zip(row, units, strict=True)]
+            for row, x in zip(rows, units, strict=True)
+        ]
+    )
     if max(t[i][i].real for i in range(n)) >= 0.0:
         raise ValueError("the matrix has an eigenvalue that is not stable")
     inputs = [[complex(v) for v in row] for row in b]
@@ -500,6 +509,8 @@ def h_infinity_norm(
     if len(direct) != len(outputs) or any(len(row) != width for row in direct):
         raise ValueError("the matrix D does not fit")
     finite_entries((*inputs, *outputs, *direct), "the matrices B, C and D")
+    inputs = [[v / x for v in row] for row, x in zip(inputs, units, strict=True)]
+    outputs = [[v * y for v, y in zip(row, units, strict=True)] for row in outputs]
     left = m.product(m.adjoint(q), inputs)
     right = m.product(outputs, q)
     system = _Transfer(t, left, right, direct)
@@ -906,9 +917,17 @@ class _Transfer:
         """
         inverse = _inverse(self.t, 1j * w)
         assert inverse is not None
-        value = m.combined(m.product(m.product(self.c, inverse), self.b), self.d)
-        low, high = _norm(value)
-        share = _noise(self.t, 1j * w, m.size(inverse)) * m.size(inverse) * self.far
+        left, right = m.product(self.c, inverse), m.product(inverse, self.b)
+        low, high = _norm(m.combined(m.product(left, self.b), self.d))
+        # A change E of T changes the gain by C R E R B, and products with R have errors
+        # of their own.
+        size = m.size(inverse)
+        noise = _noise(self.t, 1j * w, size)
+        share = math.inf
+        if noise < 1.0:
+            unit = 8.0 * len(self.t) * m.UNIT
+            through = noise / size * m.size(left) * m.size(right)
+            share = (unit * self.far * size + through) / (1.0 - noise)
         return max(low - share, 0.0), high + share, inverse
 
     @_equation("EQ-SPEC-PSEUDO-002")

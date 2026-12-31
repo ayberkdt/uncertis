@@ -345,7 +345,8 @@ meet the line and all eigenvalues are to its left, no part of the set is to its 
 
 **Transfer functions.** With `C` on the left and `B` on the right:
 `C R(z + d) B = sum_(k<p) (-d)^k C R^(k+1) B + (-d)^p C R^p R(z + d) B`, and `|R(z + d) B|` is bounded by
-the first formula with `B`.
+the first formula with `B`. Rounding errors `E` of `A` add `C R E R B/(1 - |R E|)`, at most `|C R| |E| |R B|/(1 - |R| |E|)`. The norms of `C R` and `R B` are often far smaller than `|C| |R|` and `|R| |B|`.
+The transfer function does not depend on the units of the states, so they are chosen such that `|A|` is small.
 
 **Growth in time.** For `a <= t <= b` both `|exp(t A)| <= |exp(a A)| exp(m (t - a))` and
 `|exp(t A)| <= |exp(b A)| exp(m' (b - t))` hold, with the growth rates of `A` and `-A`. The smaller one is

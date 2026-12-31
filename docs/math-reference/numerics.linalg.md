@@ -1390,6 +1390,7 @@ balanced first ([EQ-LINALG-BAL-001]).
   - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula; code `numerics.linalg.lyapunov._by_triangles` via `numerics.linalg.nonsymmetric._prepared`)
   - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register formula)
   - [EQ-SPEC-FUN-003](numerics.spectral.md#eq-spec-fun-003--principal-square-root-and-powers) Principal square root and powers (register formula)
+  - [EQ-SPEC-PSEUDO-002](numerics.spectral.md#eq-spec-pseudo-002--upper-bound-on-a-line-from-discs) Upper bound on a line from discs (register Domain)
   - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula; code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.schur_vectors`)
 - Registry: [EQ-LINALG-BAL-001](../equation-registry.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two)
 

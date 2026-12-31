@@ -23267,6 +23267,24 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         origin="negative control of ADR-0752",
         meaning="the units of a balanced matrix are put back upside down",
     ),
+    Mutant(
+        name="gain_in_the_units_of_the_states",
+        path="uncertis/numerics/spectral/pseudospectra.py",
+        old="    units = balance([[abs(v) for v in row] for row in rows])[1]\n",
+        new="    units = (1.0,) * n\n",
+        tests=("test_pseudospectra",),
+        origin="negative control of ADR-0753",
+        meaning="bounds of a gain are wide if the numbers of the states differ much",
+    ),
+    Mutant(
+        name="gain_with_the_norms_of_all_factors",
+        path="uncertis/numerics/spectral/pseudospectra.py",
+        old="            through = noise / size * m.size(left) * m.size(right)\n",
+        new="            through = noise * size * self.far\n",
+        tests=("test_pseudospectra",),
+        origin="negative control of ADR-0753",
+        meaning="rounding errors of a gain are bounded by a product of four norms",
+    ),
 )
 
 

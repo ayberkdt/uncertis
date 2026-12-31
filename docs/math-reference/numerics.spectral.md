@@ -121,13 +121,15 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 
 `R(z + d) = sum_(k<p) (-d)^k R(z)^(k+1) + (-d)^p R(z)^p R(z + d)`. So `|R(z + d)| <= sum_(k<p) |d|^k |R^(k+1)|/(1 - |d|^p |R^p|)`. Discs in which this is below `1/e` cover a line; for `|z| > |A| + e` nothing is to be shown. If the resolvent is below `1/e` on `Re z = x` and all eigenvalues are to the left, all eigenvalues of `A + E`, `|E| <= e`, are to the left of `x`.
 
-- Domain: every matrix; the same expansion with `C` and `B` for transfer functions.
+- Domain: every matrix; the same expansion with `C` and `B` for transfer functions. There the states are balanced first ([EQ-LINALG-BAL-001]). A change `E` of the matrix by rounding errors changes the gain by `C R E R B` to first order, so `|C R| |E| |R B|` is added, not a product of the norms of all factors.
 - Meaning: a bound for the whole line, not for samples of it.
 - Code: `numerics.spectral.pseudospectral_abscissa`, `.distance_to_instability`, `.h_infinity_norm`.
 - Source: section 15 of `docs/research/groups-and-operators/derivations.md`; [REF-TREFETHEN-EMBREE-2005] for the connection of the components with the eigenvalues; [REF-BYERS-1988], [REF-BOYD-BALAKRISHNAN-KABAMBA-1989] for the quantities.
   - [REF-TREFETHEN-EMBREE-2005](../references.md#ref-trefethen-embree-2005): Lloyd N. Trefethen and Mark Embree. *Spectra and Pseudospectra*. Princeton University Press, 2005. DOI: [10.1515/9780691213101](https://doi.org/10.1515/9780691213101).
   - [REF-BYERS-1988](../references.md#ref-byers-1988): Ralph Byers. "A Bisection Method for Measuring the Distance of a Stable Matrix to the Unstable Matrices." *SIAM Journal on Scientific and Statistical Computing* 9(5), 875-881, 1988. DOI: [10.1137/0909059](https://doi.org/10.1137/0909059).
   - [REF-BOYD-BALAKRISHNAN-KABAMBA-1989](../references.md#ref-boyd-balakrishnan-kabamba-1989): S. Boyd, V. Balakrishnan, and P. Kabamba. "A bisection method for computing the H-infinity norm of a transfer matrix and related problems." *Mathematics of Control, Signals, and Systems* 2(3), 207-219, 1989. DOI: [10.1007/BF02551385](https://doi.org/10.1007/BF02551385).
+- Builds on:
+  - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register Domain)
 - Registry: [EQ-SPEC-PSEUDO-002](../equation-registry.md#eq-spec-pseudo-002--upper-bound-on-a-line-from-discs)
 
 ### EQ-SPEC-PSEUDO-003 — Search for the rightmost point
