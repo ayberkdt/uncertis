@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0760)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0761)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,11 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Added (samplers against exact laws, ADR-0761)
+
+- `tools/sampler_laws.py` compares ten million draws of each sampler with seven laws that are known exactly. Every chain starts at an exact draw, so nothing has to be left out and no autocorrelation has to be estimated. The results, one
+  miss with its reason, and twelve planted errors that the comparison finds are in `docs/research/computing-core/samplers.md`.
 
 ### Fixed (symmetry of a covariance in any unit, ADR-0760)
 

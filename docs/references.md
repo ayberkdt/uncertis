@@ -12696,3 +12696,10 @@ Microsoft, blog Parallel Programming in Native Code, 8 May 2012.
 Cited for a loop that calls the sine: the compiler takes a function that returns
 several values at once. In a comment the author says that their last bit can
 differ, and that the option `/fp:fast` is not needed for it.
+
+## REF-GANDY-SCOTT-2020
+
+Axel Gandy and James Scott. "Unit Testing for MCMC and other Monte Carlo Methods."
+Preprint, 2020. [arXiv:2001.06465](https://arxiv.org/abs/2001.06465). Cited for
+tests of samplers that start at exact draws (Sections 2.1 and 2.2, Algorithms 1 and
+2). These sections were looked up in the text of the PDF; their proofs were not read.

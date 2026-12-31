@@ -1,0 +1,1046 @@
+{
+ "schema": 1,
+ "limit": 5.0,
+ "samplers": {
+  "exact draws": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 9935642,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 3.1518409016010116,
+    "where": "square of U3",
+    "difference": -7.4378783982035e-05,
+    "root_mean_square": 1.1493959956932116,
+    "seconds": 7.6
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 9939602,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.74895806252298,
+    "where": "P(U2 <= 0.95)",
+    "difference": 0.00012030000000002569,
+    "root_mean_square": 0.7743597857756608,
+    "seconds": 5.2
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 9954953,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 2.6270794572939677,
+    "where": "P(U2 <= 0.001)",
+    "difference": 2.6599999999999647e-05,
+    "root_mean_square": 1.107686950626029,
+    "seconds": 3.3
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 9959168,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.0211807653236233,
+    "where": "product of U2 and U1",
+    "difference": -5.3490504562131494e-05,
+    "root_mean_square": 0.6894330259496826,
+    "seconds": 6.1
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 10030810,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.641969367904766,
+    "where": "variance of X2",
+    "difference": -0.007994798886474218,
+    "root_mean_square": 1.2204900752372625,
+    "seconds": 5.5
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 9984689,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.475076965958101,
+    "where": "product of U2 and U1",
+    "difference": -6.520083369802408e-05,
+    "root_mean_square": 1.0910087875343266,
+    "seconds": 3.2
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 9946247,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.4307006421895045,
+    "where": "P(U5 <= 0.25)",
+    "difference": 0.00033190000000000297,
+    "root_mean_square": 0.9898652052676844,
+    "seconds": 34.2
+   }
+  },
+  "Metropolis": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 465292,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 2.651034534135518,
+    "where": "P(U1 <= 0.999)",
+    "difference": -9.850000000000166e-05,
+    "root_mean_square": 1.2006956887126599,
+    "seconds": 25.5
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 1224107,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.829123601965807,
+    "where": "P(U2 <= 0.95)",
+    "difference": -0.0004739999999999666,
+    "root_mean_square": 0.8867802357055468,
+    "seconds": 19.2
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 1047126,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 3.324068531449253,
+    "where": "P(U1 <= 0.05)",
+    "difference": 0.0006827000000000062,
+    "root_mean_square": 1.3895668057885253,
+    "seconds": 11.5
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 1020849,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.8411978951381873,
+    "where": "P(U2 <= 0.001)",
+    "difference": -6.310000000000076e-05,
+    "root_mean_square": 1.2144050205456223,
+    "seconds": 14.0
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 492962,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.063505022817731,
+    "where": "P(U1 <= 0.05)",
+    "difference": 0.0007993000000000354,
+    "root_mean_square": 0.9109389073852288,
+    "seconds": 11.5
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 739827,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.5844768565800162,
+    "where": "P(U1 <= 0.01)",
+    "difference": -0.00019809999999999175,
+    "root_mean_square": 0.6633642448702785,
+    "seconds": 11.9
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 493344,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.707223065099105,
+    "where": "product of U6 and U4",
+    "difference": -0.00027615872700046073,
+    "root_mean_square": 1.0052390931272153,
+    "seconds": 29.8
+   }
+  },
+  "Langevin": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 227599,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 1.8063484951262068,
+    "where": "product of U3 and U2",
+    "difference": -0.00020908736960142225,
+    "root_mean_square": 0.7864088828194377,
+    "seconds": 22.3
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 455490,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.865641732777309,
+    "where": "square of U2",
+    "difference": 9.329972493925191e-05,
+    "root_mean_square": 1.182473958396111,
+    "seconds": 17.6
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 2995619,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 2.687066535370382,
+    "where": "P(U1 <= 0.999)",
+    "difference": 0.00013639999999999575,
+    "root_mean_square": 1.4548390105276958,
+    "seconds": 19.7
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 525257,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.4094594986678954,
+    "where": "P(U2 <= 0.99)",
+    "difference": -5.5599999999999786e-05,
+    "root_mean_square": 0.6164317622038628,
+    "seconds": 20.5
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 228832,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.517870510541702,
+    "where": "square of U2",
+    "difference": -0.0004935083047915274,
+    "root_mean_square": 1.1902801316090885,
+    "seconds": 20.5
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 335313,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.085132493431417,
+    "where": "P(U1 <= 0.999)",
+    "difference": 0.00014299999999998927,
+    "root_mean_square": 0.7315868885178718,
+    "seconds": 35.4
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 102698,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.748075176302868,
+    "where": "product of U3 and U1",
+    "difference": 0.0001442433087913961,
+    "root_mean_square": 1.0100263865545915,
+    "seconds": 71.7
+   }
+  },
+  "Hamiltonian": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 982182,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 2.962473976359923,
+    "where": "P(U3 <= 0.999)",
+    "difference": 6.330000000000036e-05,
+    "root_mean_square": 1.1276988670750945,
+    "seconds": 42.2
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 4686738,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.6165687583586201,
+    "where": "P(U2 <= 0.001)",
+    "difference": 2.33999999999994e-05,
+    "root_mean_square": 0.6485215161836538,
+    "seconds": 38.9
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 8791331,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 2.084672792436208,
+    "where": "P(U2 <= 0.25)",
+    "difference": 0.000436700000000005,
+    "root_mean_square": 0.784335484684734,
+    "seconds": 36.6
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 888716,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.6509966910340317,
+    "where": "P(U2 <= 0.99)",
+    "difference": -9.169999999999789e-05,
+    "root_mean_square": 0.8043876517939855,
+    "seconds": 38.4
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 131850,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.3540560311201904,
+    "where": "P(U2 <= 0.001)",
+    "difference": -0.00019369999999998189,
+    "root_mean_square": 0.9262513568547791,
+    "seconds": 32.2
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 615460,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.481596948906586,
+    "where": "P(U2 <= 0.5)",
+    "difference": -0.0015618999999999982,
+    "root_mean_square": 1.119974148821788,
+    "seconds": 34.6
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 8022437,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.954884652437558,
+    "where": "product of U3 and U1",
+    "difference": -8.765592341187835e-05,
+    "root_mean_square": 0.9298809847673312,
+    "seconds": 97.4
+   }
+  },
+  "no U-turns": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 864203,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 2.510666117755215,
+    "where": "product of U2 and U1",
+    "difference": 0.00012141639138464497,
+    "root_mean_square": 1.1030250956925585,
+    "seconds": 53.1
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 3559490,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.4135441634647146,
+    "where": "P(U2 <= 0.999)",
+    "difference": 1.5500000000000014e-05,
+    "root_mean_square": 0.6634534409091686,
+    "seconds": 58.7
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 7467253,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 1.8332546030994532,
+    "where": "P(U2 <= 0.01)",
+    "difference": -0.00011270000000000203,
+    "root_mean_square": 0.9106005166815558,
+    "seconds": 72.9
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 943514,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.8490445433188776,
+    "where": "P(U2 <= 0.999)",
+    "difference": 3.970000000000006e-05,
+    "root_mean_square": 0.9394693082160182,
+    "seconds": 72.3
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 317089,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.4193032413893265,
+    "where": "P(U2 <= 0.001)",
+    "difference": -0.00018129999999998579,
+    "root_mean_square": 1.050013091651259,
+    "seconds": 50.0
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 1253916,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.059786757420683,
+    "where": "P(U2 <= 0.95)",
+    "difference": 0.0003446000000000335,
+    "root_mean_square": 0.8374482946921228,
+    "seconds": 61.6
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 9548774,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.6537757279232883,
+    "where": "P(U2 <= 0.75)",
+    "difference": 0.00039570000000000084,
+    "root_mean_square": 0.9682213228342088,
+    "seconds": 192.6
+   }
+  },
+  "no U-turns, slices": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 866846,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 2.572177643082476,
+    "where": "P(U1 <= 0.95)",
+    "difference": -0.0005209999999999696,
+    "root_mean_square": 1.1303534702680877,
+    "seconds": 76.3
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 3114224,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.1894343350658927,
+    "where": "P(U2 <= 0.95)",
+    "difference": 0.000195700000000029,
+    "root_mean_square": 0.9602257102537191,
+    "seconds": 66.2
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 6588298,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 1.8262436207164734,
+    "where": "P(U1 <= 0.25)",
+    "difference": 0.0003420000000000036,
+    "root_mean_square": 1.1224400257274547,
+    "seconds": 71.1
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 842274,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 3.330876337689062,
+    "where": "P(U1 <= 0.05)",
+    "difference": 0.00047529999999999995,
+    "root_mean_square": 1.5372189771559823,
+    "seconds": 72.5
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 317447,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.057413154850485,
+    "where": "P(U2 <= 0.999)",
+    "difference": -0.00021610000000002195,
+    "root_mean_square": 0.7747114180346106,
+    "seconds": 57.4
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 1256021,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.4349331698389491,
+    "where": "product of U2 and U1",
+    "difference": -9.427271387185922e-05,
+    "root_mean_square": 0.9100874207809732,
+    "seconds": 57.7
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 9528410,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 3.815017551321394,
+    "where": "product of U4 and U2",
+    "difference": 0.00015133405268334143,
+    "root_mean_square": 1.0044085837885146,
+    "seconds": 173.0
+   }
+  },
+  "Crank-Nicolson": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 222002,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 1.8164688965688587,
+    "where": "P(U3 <= 0.999)",
+    "difference": 0.0001326999999999879,
+    "root_mean_square": 0.9380986299529799,
+    "seconds": 65.2
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 235825,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.5848523026594576,
+    "where": "P(U2 <= 0.75)",
+    "difference": -0.0006927999999999996,
+    "root_mean_square": 0.706533765952082,
+    "seconds": 59.2
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 601073,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 1.9346979522326406,
+    "where": "P(U1 <= 0.01)",
+    "difference": -0.0005203999999999209,
+    "root_mean_square": 0.9163111836010769,
+    "seconds": 104.9
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 266024,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 3.3000087828789066,
+    "where": "P(U1 <= 0.001)",
+    "difference": -0.00011050000000000083,
+    "root_mean_square": 1.077901036306685,
+    "seconds": 67.1
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 294963,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.9702828094222722,
+    "where": "P(U2 <= 0.01)",
+    "difference": 0.00012769999999999782,
+    "root_mean_square": 0.8544822148785239,
+    "seconds": 63.9
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 512048,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.590812238400177,
+    "where": "P(U1 <= 0.99)",
+    "difference": 0.00041119999999992684,
+    "root_mean_square": 1.013336571763455,
+    "seconds": 54.9
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 101727,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 3.2852244389694545,
+    "where": "P(U3 <= 0.99)",
+    "difference": 0.0008624999999999345,
+    "root_mean_square": 0.85770060382192,
+    "seconds": 235.3
+   }
+  },
+  "slices": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 1524683,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 2.144917914006694,
+    "where": "square of U1",
+    "difference": 0.00010836796110787665,
+    "root_mean_square": 0.9301058760868275,
+    "seconds": 56.3
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 7243120,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.938332634322525,
+    "where": "P(U2 <= 0.05)",
+    "difference": 0.00025029999999999855,
+    "root_mean_square": 1.2237341097149654,
+    "seconds": 46.6
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 9898261,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 2.217572008365395,
+    "where": "P(U1 <= 0.95)",
+    "difference": -0.00020489999999997004,
+    "root_mean_square": 1.3211607997162202,
+    "seconds": 48.9
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 4751536,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.0451922261438584,
+    "where": "P(U2 <= 0.01)",
+    "difference": 7.259999999999918e-05,
+    "root_mean_square": 0.9957442611262254,
+    "seconds": 50.1
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 1300933,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.4417876607140307,
+    "where": "P(U2 <= 0.25)",
+    "difference": -0.00034649999999999655,
+    "root_mean_square": 0.9549572600512802,
+    "seconds": 45.2
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 4501878,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.623213298082056,
+    "where": "P(U2 <= 0.01)",
+    "difference": 8.829999999999923e-05,
+    "root_mean_square": 1.3318679043860324,
+    "seconds": 41.1
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 9943764,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.9824605931306,
+    "where": "P(U5 <= 0.5)",
+    "difference": -0.0004728999999999996,
+    "root_mean_square": 1.0273290540371607,
+    "seconds": 187.3
+   }
+  },
+  "slices on ellipses": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 1343558,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 1.855259459873131,
+    "where": "P(U3 <= 0.95)",
+    "difference": -0.00024379999999996676,
+    "root_mean_square": 0.8242416282720587,
+    "seconds": 51.3
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 3054134,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.8772841565145963,
+    "where": "P(U2 <= 0.001)",
+    "difference": -3.670000000000054e-05,
+    "root_mean_square": 1.6278761354970963,
+    "seconds": 42.0
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 7773119,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 1.3909250941739826,
+    "where": "P(U2 <= 0.75)",
+    "difference": -0.00025249999999999985,
+    "root_mean_square": 0.8613585228092007,
+    "seconds": 242.3
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 4674604,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.747840095158848,
+    "where": "P(U2 <= 0.999)",
+    "difference": 2.0700000000000022e-05,
+    "root_mean_square": 0.793634934146694,
+    "seconds": 64.3
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 2748840,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.6490102980632935,
+    "where": "P(U2 <= 0.95)",
+    "difference": 0.00013840000000002868,
+    "root_mean_square": 0.7256012720257319,
+    "seconds": 49.9
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 1234350,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.6882367724346032,
+    "where": "P(U2 <= 0.05)",
+    "difference": -0.00024400000000000013,
+    "root_mean_square": 0.942849972780657,
+    "seconds": 52.1
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 4509668,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.7705045993600836,
+    "where": "product of U5 and U4",
+    "difference": 0.00016998598943949273,
+    "root_mean_square": 0.9876500718486385,
+    "seconds": 377.8
+   }
+  },
+  "walkers": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 351753,
+    "groups": 5000,
+    "quantities": 42,
+    "largest": 2.038064166737436,
+    "where": "P(U2 <= 0.999)",
+    "difference": 4.5300000000014864e-05,
+    "root_mean_square": 0.8561729204374493,
+    "seconds": 17.6
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 421384,
+    "groups": 5000,
+    "quantities": 27,
+    "largest": 1.2733351309108587,
+    "where": "P(U2 <= 0.999)",
+    "difference": -2.789999999998387e-05,
+    "root_mean_square": 0.5685545482426617,
+    "seconds": 14.1
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 474629,
+    "groups": 5000,
+    "quantities": 23,
+    "largest": 1.6571486568484686,
+    "where": "mean of U1",
+    "difference": 0.0008043342824076067,
+    "root_mean_square": 0.8485644068645339,
+    "seconds": 12.7
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 329713,
+    "groups": 5000,
+    "quantities": 27,
+    "largest": 1.497442974727758,
+    "where": "P(U2 <= 0.05)",
+    "difference": -0.00035120000000000263,
+    "root_mean_square": 0.8918325147306838,
+    "seconds": 16.8
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 229904,
+    "groups": 5000,
+    "quantities": 27,
+    "largest": 1.9804850416992597,
+    "where": "square of U1",
+    "difference": 0.0003086854318495892,
+    "root_mean_square": 1.0043784944171135,
+    "seconds": 13.8
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 324157,
+    "groups": 5000,
+    "quantities": 27,
+    "largest": 3.048310913850893,
+    "where": "P(U1 <= 0.25)",
+    "difference": -0.0019638999999999993,
+    "root_mean_square": 1.5103334250878495,
+    "seconds": 11.0
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 193328,
+    "groups": 2500,
+    "quantities": 175,
+    "largest": 2.2787540919199833,
+    "where": "product of U6 and U4",
+    "difference": -0.00040030584338062553,
+    "root_mean_square": 0.9364993549749308,
+    "seconds": 51.3
+   }
+  },
+  "two stages": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 356103,
+    "groups": 100000,
+    "quantities": 42,
+    "largest": 1.619839627677282,
+    "where": "P(U3 <= 0.95)",
+    "difference": -0.0004771999999999959,
+    "root_mean_square": 0.7303514096255711,
+    "seconds": 95.8
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 864426,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 3.103140372423481,
+    "where": "mean of X1",
+    "difference": 0.00747719341080623,
+    "root_mean_square": 1.6196378556506816,
+    "seconds": 80.5
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 693134,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 1.5319965781674931,
+    "where": "P(U1 <= 0.25)",
+    "difference": 0.0007477000000000025,
+    "root_mean_square": 0.71489450059279,
+    "seconds": 75.1
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 741736,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.3853075036281464,
+    "where": "product of U2 and U1",
+    "difference": -0.00017924240486824207,
+    "root_mean_square": 1.189460272043572,
+    "seconds": 84.5
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 367563,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 1.8689743677157502,
+    "where": "P(U2 <= 0.001)",
+    "difference": 6.650000000000148e-05,
+    "root_mean_square": 1.0027097929329307,
+    "seconds": 49.9
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 519264,
+    "groups": 100000,
+    "quantities": 27,
+    "largest": 2.0671478799434655,
+    "where": "P(U2 <= 0.05)",
+    "difference": 0.0004714000000000161,
+    "root_mean_square": 0.9123224700484345,
+    "seconds": 47.6
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 368481,
+    "groups": 100000,
+    "quantities": 175,
+    "largest": 2.785014424312042,
+    "where": "P(U4 <= 0.001)",
+    "difference": 0.00010390000000000144,
+    "root_mean_square": 1.0855761130419581,
+    "seconds": 168.0
+   }
+  },
+  "adaptive Metropolis": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 1078778,
+    "groups": 1000,
+    "quantities": 42,
+    "largest": 1.6841766728696819,
+    "where": "P(U1 <= 0.75)",
+    "difference": 0.0006693999999999989,
+    "root_mean_square": 0.769817820175151,
+    "seconds": 13.2
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 1140925,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 1.840460642338595,
+    "where": "P(U2 <= 0.999)",
+    "difference": 3.840000000000787e-05,
+    "root_mean_square": 0.665114116174334,
+    "seconds": 9.9
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 1066006,
+    "groups": 1000,
+    "quantities": 23,
+    "largest": 2.3759173741412125,
+    "where": "P(U2 <= 0.999)",
+    "difference": 0.0001331000000000049,
+    "root_mean_square": 0.9900430059669186,
+    "seconds": 8.9
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 988813,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 1.9530570167836117,
+    "where": "P(U2 <= 0.999)",
+    "difference": -4.819999999999292e-05,
+    "root_mean_square": 0.8232562938486796,
+    "seconds": 11.7
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 371297,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 1.8280868848242076,
+    "where": "P(U2 <= 0.5)",
+    "difference": 0.0010188999999999984,
+    "root_mean_square": 0.9968289196694493,
+    "seconds": 10.4
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 685872,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 1.7380846298775834,
+    "where": "P(U1 <= 0.01)",
+    "difference": 0.0002322999999999997,
+    "root_mean_square": 0.7726374190662143,
+    "seconds": 7.4
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 3574,
+    "groups": 1000,
+    "quantities": 175,
+    "largest": 2.8418224188516916,
+    "where": "P(U7 <= 0.999)",
+    "difference": 0.00011370000000000691,
+    "root_mean_square": 1.0328525145525904,
+    "seconds": 51.2
+   }
+  },
+  "no U-turns, tuned": {
+   "normal": {
+    "draws": 10000000,
+    "independent": 5452644,
+    "groups": 1000,
+    "quantities": 42,
+    "largest": 2.470678101044056,
+    "where": "P(U2 <= 0.999)",
+    "difference": -2.6499999999997303e-05,
+    "root_mean_square": 0.7583351198150586,
+    "seconds": 78.4
+   },
+   "skewed": {
+    "draws": 10000000,
+    "independent": 3446790,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 1.7314236860617043,
+    "where": "mean of X1",
+    "difference": -0.0029077229138307317,
+    "root_mean_square": 1.0781777729588573,
+    "seconds": 43.3
+   },
+   "heavy tails": {
+    "draws": 10000000,
+    "independent": 7624191,
+    "groups": 1000,
+    "quantities": 23,
+    "largest": 2.0741152107921694,
+    "where": "P(U2 <= 0.01)",
+    "difference": 0.0001362999999999998,
+    "root_mean_square": 0.8222756763488857,
+    "seconds": 39.0
+   },
+   "two humps": {
+    "draws": 10000000,
+    "independent": 1111766,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 2.1199021714333646,
+    "where": "P(U2 <= 0.05)",
+    "difference": 0.00022019999999999725,
+    "root_mean_square": 0.931345140093563,
+    "seconds": 53.7
+   },
+   "curved": {
+    "draws": 10000000,
+    "independent": 398006,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 5.8293972572587425,
+    "where": "P(U1 <= 0.001)",
+    "difference": -0.0006574000000000005,
+    "root_mean_square": 1.9403013691660707,
+    "seconds": 45.8
+   },
+   "walls": {
+    "draws": 10000000,
+    "independent": 711237,
+    "groups": 1000,
+    "quantities": 27,
+    "largest": 2.3389651017227124,
+    "where": "P(U1 <= 0.999)",
+    "difference": -9.02999999999895e-05,
+    "root_mean_square": 0.9870794373255609,
+    "seconds": 65.7
+   },
+   "ten scales": {
+    "draws": 10000000,
+    "independent": 9153183,
+    "groups": 1000,
+    "quantities": 175,
+    "largest": 2.523399563850224,
+    "where": "product of U8 and U5",
+    "difference": 9.26967926219671e-05,
+    "root_mean_square": 0.911184802964722,
+    "seconds": 68.5
+   }
+  },
+  "tempering": {
+   "normal at four temperatures": {
+    "draws": 10000000,
+    "independent": 2088347,
+    "groups": 100000,
+    "quantities": 23,
+    "largest": 2.3909426196514887,
+    "where": "P(U2 <= 0.5)",
+    "difference": -0.0007321999999999978,
+    "root_mean_square": 1.0558099456293848,
+    "seconds": 352.3
+   }
+  }
+ }
+}

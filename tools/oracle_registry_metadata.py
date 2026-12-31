@@ -54,6 +54,10 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
         "arguments of public functions without results (ADR-0759); the test compares "
         "each function with itself"
     ),
+    "benchmarks/results/sampler_laws.json": (
+        "measurement record (ADR-0761) with errors in standard errors; a test compares "
+        "the page with it and makes smaller comparisons itself"
+    ),
     "benchmarks/results/batch_gaussian.json": (
         "performance record; no test uses it as an expected value"
     ),
