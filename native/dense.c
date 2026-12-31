@@ -23,7 +23,10 @@
  *
  * The sizes of the errors are not added up here. Every partial sum of row i and column j
  * is at most R C with R = sum of |a_ik| over k and C = max of |b_kj| over k, up to
- * rounding, so the errors together are at most n u R C. ``settled`` gets twice that. */
+ * rounding, so the errors together are at most n u R C. ``settled`` gets twice that.
+ *
+ * R C has to be formed first: n u R is zero for numbers near the lower end of the range. If
+ * n u R C is below 2^-1021, then so are the errors and their sums, which are exact there. */
 FOR_THIS_PROCESSOR
 static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
                     const double *restrict b, Py_ssize_t columns, double *restrict out)
@@ -31,13 +34,14 @@ static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
     double *packed = malloc(sizeof(double) * (WIDE * (size_t)inner + (size_t)rows));
     if (packed == NULL)
         return 0;
+    const double units = (double)inner * DBL_EPSILON;
     double *weight = packed + WIDE * inner, work = 0.0;
     int fine = 1;
     for (Py_ssize_t i = 0; i < rows; i++) {
         double total = 0.0;
         for (Py_ssize_t k = 0; k < inner; k++)
             total += fabs(a[i * inner + k]);
-        weight[i] = total * (double)inner * DBL_EPSILON;
+        weight[i] = total;
     }
     for (Py_ssize_t first = 0; fine && first < columns; first += WIDE) {
         const Py_ssize_t width = columns - first < WIDE ? columns - first : WIDE;
@@ -66,7 +70,8 @@ static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
                 }
             double *target = out + i * columns + first;
             for (Py_ssize_t j = 0; j < width; j++)
-                if (!settled(s[j], c[j], weight[i] * largest[j], (double)inner, target + j) &&
+                if (!settled(s[j], c[j], weight[i] * largest[j] * units, (double)inner,
+                             target + j) &&
                     !exact_sum(packed + j, WIDE, row, inner, target + j))
                     fine = 0;
         }
@@ -137,10 +142,10 @@ static ALWAYS_INLINE int step_wide(const double *restrict row, const double *res
             c[j] += error;
         }
     }
-    weight *= (double)terms * DBL_EPSILON;
+    const double units = (double)terms * DBL_EPSILON;
     for (int j = 0; j < WIDE; j++) {
         double total;
-        if (!settled(s[j], c[j], weight * largest[j], (double)terms, &total) &&
+        if (!settled(s[j], c[j], weight * largest[j] * units, (double)terms, &total) &&
             !exact_sum(known + j, WIDE, row, terms, &total))
             return 0;
         x[j] = (x[j] - total) / pivot;

@@ -996,7 +996,8 @@ def _lu_columns(
         if candidates == 0 or best <= tolerance * scale or best == 0.0:
             refused = ("numerical", j, max(best, 0.0))
             break
-        diagonal = pinv[k] < 0 and mark[k] == j
+        # A zero is no pivot, also where the product below underflows to zero.
+        diagonal = pinv[k] < 0 and mark[k] == j and work[k] != 0.0
         if diagonal and abs(work[k]) >= threshold * best and ipiv != k:
             ipiv = k
         diagonal_pivots += ipiv == k

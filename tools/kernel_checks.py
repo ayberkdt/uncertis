@@ -169,6 +169,7 @@ SUMS = ("test_kernels.RoundedOnce",)
 LENGTHS = ("test_kernels.LengthsOfPython",)
 ORDINARY = ("test_kernels.SameResults.test_every_kernel_on_ordinary_arguments",)
 SPOILED = ("test_kernels.SameResults.test_every_kernel_on_spoiled_arguments",)
+ENDS = ("test_kernels.SameResults.test_every_kernel_near_the_ends_of_the_range",)
 USERS = ("test_kernels.SameResults.test_every_kernel_has_a_user_and_arguments",)
 PROGRAMS = ("test_kernel_programs",)
 TRANSFORMS = ("test_kernel_transforms",)
@@ -2331,6 +2332,38 @@ ERRORS: tuple[PlantedError, ...] = (
         "density->outside += 0 * outside;",
         CHAINS,
         "points without a density count as evaluations of the gradient",
+    ),
+    PlantedError(
+        "deviations_below_the_normal_range",
+        "statistics.c",
+        "isfinite(scale) ? x[k] * scale : ldexp(x[k], -*exponent);",
+        "x[k] * scale;",
+        ENDS,
+        "the spread of numbers that differ by less than 2^-1024 is zero",
+    ),
+    PlantedError(
+        "products_with_a_bound_that_vanishes",
+        "dense.c",
+        "weight[i] * largest[j] * units",
+        "weight[i] * units * largest[j]",
+        SUMS,
+        "tiny numbers times large ones: the last digit counts as certain",
+    ),
+    PlantedError(
+        "solves_with_a_bound_that_vanishes",
+        "dense.c",
+        "weight * largest[j] * units",
+        "weight * units * largest[j]",
+        SUMS,
+        "the same in a triangular system with eight right-hand sides",
+    ),
+    PlantedError(
+        "zeros_as_pivots",
+        "sparse_lu.c",
+        " && e->work[k] != 0.0 &&\n",
+        " &&\n",
+        ("test_sparse_lu",),
+        "a zero on the diagonal is a pivot if the threshold underflows",
     ),
 )
 #: These change nothing as long as the interpreter has a global lock.

@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0763)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0764)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,14 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (kernels near the ends of the range, ADR-0764)
+
+- Spreads and scaled deviations of numbers that differ by less than `2^-1024` were zero or infinite with kernels, and are those of the Python functions now.
+- Products and triangular systems with eight or more columns could differ from Python in the last digit if a row had numbers below about `2^-1022` and the
+  columns large ones.
+- `sparse_lu_factor` could take a zero on the diagonal as pivot if `pivot_threshold` times the largest candidate underflows. It raised `ZeroDivisionError`, or returned infinite
+  factors for a singular matrix with kernels. A zero is never a pivot now.
 
 ### Added (how far eigenvalues move, ADR-0763)
 

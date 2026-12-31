@@ -329,9 +329,10 @@ static double form_length(const double *x, ptrdiff_t step, ptrdiff_t size, int h
     double scale, value;
     if (largest == 0.0 || size <= 1 || largest > DBL_MAX)
         return largest;
-    if (largest <= LEAST_LENGTH || largest >= 0x1p1023)
+    if (largest <= LEAST_LENGTH || largest >= 0x1p1022)
         return -1.0;
-    /* The power of two that brings the largest number into [0.5, 1). */
+    /* The power of two that brings the largest number into [0.5, 1). It has the exponent zero
+     * for numbers from 2^1022 on, and would not be a normal number. */
     memcpy(&bits, &largest, sizeof bits);
     bits = (2045ULL - (bits >> 52)) << 52;
     memcpy(&scale, &bits, sizeof scale);

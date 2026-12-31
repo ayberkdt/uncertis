@@ -57,6 +57,11 @@ from uncertis.numerics.linalg.svd import (
     singular_value_decomposition,
 )
 from uncertis.numerics.verified import Interval, compiled_enclosure
+from uncertis.stats.descriptive.descriptive import (
+    _scaled_moments,
+    _squared_spread,
+    standard_deviation,
+)
 from uncertis.uq.surrogates import gaussian_process
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -423,6 +428,41 @@ def spoiled(stream: random.Random, value: Any) -> Any:
     return type(value)(changed)
 
 
+#: Exponents of two that carry numbers of ordinary size to the ends of the range.
+SHIFTS = (-1074, -1060, -1040, -1022, -1000, -700, -540, -500, 0, 500, 540, 900, 1000)
+
+
+def shifted(
+    stream: random.Random, value: Any, shifts: Sequence[int], share: float
+) -> Any:
+    """Return a nested argument, some of its floats multiplied by powers of two."""
+    if type(value) is float:
+        shift = stream.choice(shifts) if stream.random() < share else 0
+        found = value * 2.0 ** (shift // 2) * 2.0 ** (shift - shift // 2)
+        return found if math.isfinite(found) else value
+    if type(value) in (list, tuple):
+        return type(value)([shifted(stream, v, shifts, share) for v in value])
+    return value
+
+
+def far(make: Make, seed: int, untouched: int = 0) -> tuple[Any, ...]:
+    """Return arguments near the ends of the range of floats, but not the last ones.
+
+    All numbers of an argument have the same size, or some of them another one.
+    """
+    stream = random.Random(seed)
+    found = list(make(stream))
+    kind, common = stream.randrange(3), (stream.choice(SHIFTS),)
+    for at in range(len(found) - untouched):
+        if kind == 2:
+            share = stream.choice((0.0, 0.05, 0.3, 1.0))
+            found[at] = shifted(stream, found[at], SHIFTS, share)
+        else:
+            own = (stream.choice(SHIFTS),)
+            found[at] = shifted(stream, found[at], own if kind else common, 1.0)
+    return tuple(found)
+
+
 def made(make: Make, seed: int) -> tuple[Any, ...]:
     """Return the arguments that belong to a seed, new ones at every call."""
     return make(random.Random(seed))
@@ -495,6 +535,17 @@ class SameResults(unittest.TestCase):
                 kept = UNTOUCHED.get(wrapper.kernel, 0)
                 for seed in range(seeds):
                     self.compare(wrapper, partial(wrong, make, seed, kept))
+
+    def test_every_kernel_near_the_ends_of_the_range(self) -> None:
+        """Very small and very large numbers give the same bits or the same error."""
+        for wrapper in MODULE.wrappers:
+            if wrapper.kernel not in ARGUMENTS:
+                continue
+            make = ARGUMENTS[wrapper.kernel]
+            with self.subTest(kernel=wrapper.kernel, module=wrapper.__module__):
+                kept = UNTOUCHED.get(wrapper.kernel, 0)
+                for seed in range(150):
+                    self.compare(wrapper, partial(far, make, seed, kept))
 
     def test_the_check_of_one_number(self) -> None:
         """A float comes back as it is; everything else is decided in Python."""
@@ -622,6 +673,18 @@ class Edges(unittest.TestCase):
                 self.same(lambda a=a: dense.symmetric_eigen(a))
                 answer = MODULE.attempt("symmetric_eigen", a)
                 self.assertEqual(answer is NotImplemented, a is not ordinary)
+
+    def test_deviations_below_the_normal_range(self) -> None:
+        """The power of two that makes them ordinary numbers is no float itself."""
+        for exponent in (-969, -970, -971, -972, -973, -1000, -1021, -1022):
+            sample = [math.ldexp(1.0 + k * 2.0**-52, exponent) for k in (0, 0, 0, 1)]
+            with self.subTest(exponent=exponent):
+                self.same(lambda x=sample: _squared_spread(tuple(x)))
+                self.same(lambda x=sample: _scaled_moments(tuple(x)))
+                expected = math.ldexp(1.0, exponent - 53)  # exactly half a last place
+                for mode in ("off", "on"):
+                    with use_kernels(mode):
+                        self.assertEqual(standard_deviation(sample, ddof=1), expected)
 
     def test_columns_that_are_rounding_errors(self) -> None:
         """Their rotations would go on for ever; from a certain sweep they are zero."""
@@ -763,6 +826,27 @@ class RoundedOnce(unittest.TestCase):
             solved = dense.solve_upper_many(upper, [[0.0, *side] for side in sides])
             again = [math.fsum(map(mul, reversed(x), side)) for side in sides]
             self.assertEqual([-found[0] for found in solved], again)
+
+    def test_tiny_weights_and_large_numbers(self) -> None:
+        """The bound for eight sums side by side does not vanish with the weights.
+
+        The four terms are a number, half a unit in its last place, and a rest far
+        below, beside a pair that cancels. Only the exact sum sees the rest.
+        """
+        terms = (2.0**490, 2.0**430, 2.0**377, 2.0**324, -(2.0**490))
+        for weight in (1.0, 2.0**-1000, 2.0**-1040):
+            above = 2.0**430 * weight * (1.0 + 2.0**-52)
+            with self.subTest(weight=weight):
+                sides = tuple((v,) * 9 for v in terms)
+                found = dense.matmul(((weight,) * 5,), sides)
+                self.assertEqual(found, ((above,) * 9,))
+                unit = [[float(i == j) for j in range(6)] for i in range(5)]
+                lower = [*unit, [*(weight,) * 5, 1.0]]
+                solved = dense.solve_lower_many(lower, [[*terms, 0.0]] * 9)
+                self.assertEqual([x[-1] for x in solved], [-above] * 9)
+                upper = [row[::-1] for row in lower[::-1]]
+                solved = dense.solve_upper_many(upper, [[0.0, *terms[::-1]]] * 9)
+                self.assertEqual([x[0] for x in solved], [-above] * 9)
 
     def test_moderate_numbers_only(self) -> None:
         """The error analysis needs products that stay finite."""

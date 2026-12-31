@@ -322,7 +322,8 @@ static int eliminate(Elimination *e)
             e->candidate = larger(best, 0.0);
             return 1;
         }
-        if (e->place[k] < 0 && e->mark[k] == j && fabs(e->work[k]) >= e->threshold * best)
+        if (e->place[k] < 0 && e->mark[k] == j && e->work[k] != 0.0 &&
+            fabs(e->work[k]) >= e->threshold * best)
             chosen = k;
         e->on_diagonal += chosen == k;
         const double pivot = e->work[chosen], ratio = fabs(pivot) / scale;

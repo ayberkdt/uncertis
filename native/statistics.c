@@ -457,10 +457,11 @@ static int scaled_moments(double *x, double *other, Py_ssize_t n, double *total,
     *exponent = 0;
     if (largest > 0.0)
         frexp(largest, exponent);
-    /* The product with a power of two is rounded as ldexp rounds it. */
+    /* The product with a power of two is rounded as ldexp rounds it. The power that belongs to
+     * deviations below the normal range is no double. */
     const double scale = ldexp(1.0, -*exponent);
     for (Py_ssize_t k = 0; k < n; k++)
-        x[k] = x[k] * scale;
+        x[k] = isfinite(scale) ? x[k] * scale : ldexp(x[k], -*exponent);
     if (!sum_once(x, ones, n, &sum) || !dot_rounded_once(x, x, n, &squares))
         return 0;
     const double found = squares - sum * sum / (double)n;
