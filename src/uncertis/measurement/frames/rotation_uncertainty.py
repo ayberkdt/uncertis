@@ -39,6 +39,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.measurement.frames.rotations import Quaternion, skew
 from uncertis.measurement.frames.time_frames import FramedVector, FrameRotation
 from uncertis.numerics.linalg import matmul, transpose
@@ -54,7 +55,6 @@ Matrix = tuple[tuple[float, ...], ...]
 Vector = tuple[float, ...]
 Poly = dict[tuple[int, ...], float]
 _MAX_DEGREE = 3
-_SYMMETRY_TOLERANCE = 1e-12
 
 
 @dataclass(frozen=True)
@@ -239,13 +239,10 @@ def _checked_covariance(
     )
     if len(cov) != size or any(len(row) != size for row in cov):
         raise ValueError(f"{name} covariance must be {size} x {size}")
-    scale = max(abs(v) for row in cov for v in row) or 1.0
-    for i in range(size):
-        if cov[i][i] < 0.0:
-            raise ValueError(f"{name} covariance has a negative variance")
-        for j in range(i):
-            if abs(cov[i][j] - cov[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError(f"{name} covariance must be symmetric")
+    if any(cov[i][i] < 0.0 for i in range(size)):
+        raise ValueError(f"{name} covariance has a negative variance")
+    if not is_symmetric(cov):
+        raise ValueError(f"{name} covariance must be symmetric")
     return cov
 
 

@@ -4750,7 +4750,7 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "input_covariance is symmetric to within 1e-12 of its largest absolute entry.",
+          "description": "input_covariance is symmetric up to rounding errors, 1e-9 of the entry or of the root of the product of its variances.",
           "id": "C.input_covariance_symmetric",
           "kind": "executable"
         }
@@ -4787,7 +4787,7 @@
         "C.covariance_square": "if len(input_covariance) != n or any(len(row) != n for row in input_covariance):",
         "C.gains_finite": "g = tuple(require_finite_real(v",
         "C.input_covariance_finite": "tuple(require_finite_real(v, name=\"input_covariance\") for v in row)",
-        "C.input_covariance_symmetric": "abs(cov[i][j] - cov[j][i]) > 1e-12 * largest for i in range(n) for j in range(i)",
+        "C.input_covariance_symmetric": "if not is_symmetric(cov):",
         "C.noise_variances_finite": "ve = tuple(require_finite_real(v",
         "C.one_noise_variance_per_sensor": "if len(noise_variances) != n:",
         "C.shared_offset_variance_finite": "vb = require_finite_real(shared_offset_variance",
@@ -25026,7 +25026,7 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "the matrix is symmetric to a relative 1e-12.",
+          "description": "the matrix is symmetric to a relative 1e-9.",
           "id": "C.symmetric_matrix",
           "kind": "executable"
         }
@@ -25048,7 +25048,7 @@
       "x_condition_basis": {
         "C.finite_entries": "m = tuple(tuple(require_finite_real(v, name=\"matrix\") for v in r) for r in matrix)",
         "C.nonempty_square_matrix": "if n == 0 or any(len(r) != n for r in matrix):",
-        "C.symmetric_matrix": "if any(abs(m[i][j] - m[j][i]) > 1e-12 * scale for i in range(n) for j in range(n)):"
+        "C.symmetric_matrix": "if not is_symmetric(m):"
       },
       "x_review": "model_reviewed"
     }
@@ -26057,7 +26057,7 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The matrix is symmetric within the symmetry tolerance relative to its largest entry.",
+          "description": "The matrix is symmetric up to rounding errors.",
           "id": "C.symmetric_within_tolerance",
           "kind": "executable"
         }
@@ -26084,7 +26084,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.symmetric_within_tolerance": "if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * scale:",
+        "C.symmetric_within_tolerance": "if not is_symmetric(matrix):",
         "C.three_rows": "if len(matrix) != 3:"
       },
       "x_review": "model_reviewed"
@@ -54043,7 +54043,7 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The information matrix is symmetric to a relative tolerance of 1e-12.",
+          "description": "The information matrix is symmetric to a relative tolerance of 1e-9.",
           "id": "C.information_symmetric",
           "kind": "executable"
         },
@@ -54092,7 +54092,7 @@
       "x_condition_basis": {
         "A.information_psd": "Symmetric positive-semidefinite information matrix.",
         "C.information_square": "if not n or any(len(row) != n for row in info):",
-        "C.information_symmetric": "abs(info[i][j] - info[j][i]) > 1e-12 * max(scale, 1e-300)",
+        "C.information_symmetric": "if not is_symmetric(info):",
         "C.keep_valid": "if not kept or len(set(kept)) != len(kept) or any(not 0 <= i < n for i in kept):",
         "C.nuisance_positive_definite": "cholesky(i_nn)"
       },
@@ -65166,7 +65166,7 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The parameter covariance is symmetric to within the symmetry tolerance.",
+          "description": "The parameter covariance is symmetric up to rounding errors.",
           "id": "C.covariance_symmetric",
           "kind": "executable"
         },
@@ -65201,7 +65201,7 @@
       "x_condition_basis": {
         "C.covariance_positive_semidefinite": "if eigenvalues[0] < -_EIGENVALUE_TOLERANCE * top:",
         "C.covariance_square_matching_parameters": "raise ValueError(f\"parameter_covariance must be {width} by {width}\")",
-        "C.covariance_symmetric": "if abs(cov[i][j] - cov[j][i]) > _SYMMETRY_TOLERANCE * scale:",
+        "C.covariance_symmetric": "if not is_symmetric(cov):",
         "C.derivative_rows_equal_positive_width": "raise ValueError(\"log_derivatives rows must have equal, positive length\")",
         "C.log_derivatives_finite": "_finite_complex(row, \"log_derivatives\") for row in sensor.log_derivatives",
         "C.one_derivative_row_per_frequency": "raise ValueError(\"log_derivatives needs one row per frequency\")",

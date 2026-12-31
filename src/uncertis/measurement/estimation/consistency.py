@@ -35,7 +35,7 @@ from statistics import NormalDist
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import known_number
+from uncertis.core._checks import is_symmetric, known_number
 from uncertis.core._dense import symmetric_part as _sym
 from uncertis.core._plain import plain
 from uncertis.measurement.estimation._shared import vec as _vec
@@ -1019,12 +1019,7 @@ def eliminate_nuisance(
     n = len(info)
     if not n or any(len(row) != n for row in info):
         raise ValueError("information must be a non-empty square matrix")
-    scale = max(abs(v) for row in info for v in row)
-    if any(
-        abs(info[i][j] - info[j][i]) > 1e-12 * max(scale, 1e-300)
-        for i in range(n)
-        for j in range(i)
-    ):
+    if not is_symmetric(info):
         raise ValueError("information must be symmetric")
     kept = tuple(int(i) for i in keep)
     if not kept or len(set(kept)) != len(kept) or any(not 0 <= i < n for i in kept):

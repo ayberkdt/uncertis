@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_real
+from uncertis.core._checks import finite_real, is_symmetric
 from uncertis.numerics.linalg import symmetric_eigen
 from uncertis.numerics.sets.convex import ConvexSet, checked
 from uncertis.numerics.sets.relations import Relation
@@ -63,9 +63,7 @@ class Ellipsoid(ConvexSet):
         if not all(map(math.isfinite, numbers)):
             raise ValueError("an ellipsoid needs finite numbers")
         size = max(abs(v) for row in q for v in row)
-        if any(
-            abs(q[i][j] - q[j][i]) > 1e-12 * size for i in range(n) for j in range(i)
-        ):
+        if not is_symmetric(q):
             raise ValueError("the matrix must be symmetric")
         even = tuple(
             tuple(0.5 * (q[i][j] + q[j][i]) for j in range(n)) for i in range(n)

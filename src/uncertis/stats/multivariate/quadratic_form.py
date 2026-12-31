@@ -30,6 +30,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, resolve_stream
+from uncertis.core._checks import is_symmetric
 from uncertis.core.validation import require_finite_real, require_probability
 from uncertis.numerics.linalg import symmetric_eigen
 from uncertis.numerics.quadrature.double_exponential import tanh_sinh
@@ -246,11 +247,8 @@ class NormalQuadraticForm(ContinuousDistribution):
         a = _square(matrix, "matrix", size)
         a = [[0.5 * (a[i][j] + a[j][i]) for j in range(size)] for i in range(size)]
         s = _square(covariance, "covariance", size)
-        largest = max((abs(v) for row in s for v in row), default=0.0)
-        for i in range(size):
-            for j in range(i):
-                if abs(s[i][j] - s[j][i]) > 1e-12 * largest:
-                    raise ValueError("covariance must be symmetric")
+        if not is_symmetric(s):
+            raise ValueError("covariance must be symmetric")
         variances, axes = symmetric_eigen(tuple(map(tuple, s)))
         if min(variances) < -1e-12 * max(max(variances), 0.0):
             raise ValueError("covariance must not have a negative eigenvalue")

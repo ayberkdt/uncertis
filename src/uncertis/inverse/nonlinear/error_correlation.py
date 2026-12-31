@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Matrix, as_matrix, cholesky
 from uncertis.stats.distributions._autodiff import admath
@@ -158,11 +159,8 @@ class ErrorCorrelation:
             size = len(matrix)
             if size == 0 or any(len(row) != size for row in matrix):
                 raise ValueError("matrix must be square and non-empty")
-            scale = max(abs(entry) for row in matrix for entry in row)
-            for i in range(size):
-                for j in range(i):
-                    if abs(matrix[i][j] - matrix[j][i]) > 1e-12 * scale:
-                        raise ValueError("matrix must be symmetric")
+            if not is_symmetric(matrix):
+                raise ValueError("matrix must be symmetric")
             try:
                 cholesky(matrix)
             except ValueError as error:

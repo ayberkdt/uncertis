@@ -40,7 +40,11 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._checks import (
+    integer_at_least,
+    is_symmetric,
+    known_number,
+)
 from uncertis.core._plain import plain
 from uncertis.measurement.comparison.agreement import _correlation
 from uncertis.numerics.linalg import symmetric_eigen
@@ -612,8 +616,7 @@ def check_covariance(
     if n == 0 or any(len(r) != n for r in matrix):
         raise ValueError("matrix must be square")
     m = tuple(tuple(require_finite_real(v, name="matrix") for v in r) for r in matrix)
-    scale = max(abs(v) for r in m for v in r) or 1.0
-    if any(abs(m[i][j] - m[j][i]) > 1e-12 * scale for i in range(n) for j in range(n)):
+    if not is_symmetric(m):
         raise ValueError("matrix must be symmetric")
     eig, _ = symmetric_eigen(m)
     lam = tuple(float(v) for v in eig)

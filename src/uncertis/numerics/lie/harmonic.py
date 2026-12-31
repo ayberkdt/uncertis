@@ -50,7 +50,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_entries
+from uncertis.core._checks import finite_entries, is_symmetric
 from uncertis.numerics.lie.groups import SO3, GroupElement
 from uncertis.numerics.linalg import (
     matmul,
@@ -377,11 +377,7 @@ class RotationFunction:
         if not duration >= 0.0:
             raise ValueError("duration must not be negative")
         spread = max(abs(float(v)) for row in diffusion for v in row)
-        if any(
-            abs(diffusion[i][j] - diffusion[j][i]) > 1e-12 * spread
-            for i in range(3)
-            for j in range(i)
-        ):
+        if not is_symmetric(diffusion):
             raise ValueError("diffusion must be symmetric")
         if min(symmetric_eigen(_floats(diffusion))[0]) < -1e-12 * spread:
             raise ValueError("diffusion must not have negative eigenvalues")

@@ -42,6 +42,7 @@ from uncertis.core import (
     require_finite_real,
     resolve_stream,
 )
+from uncertis.core._checks import is_symmetric
 from uncertis.numerics.linalg import cholesky_semidefinite, symmetric_eigen
 from uncertis.uq.bayesian.nonlinear import SampledOutput, _batch_se, _shortest_of_draws
 
@@ -59,7 +60,6 @@ __all__ = [
 
 _MAX_ORDER = 40
 _BATCHES = 20
-_SYMMETRY = 1e-10
 
 
 @_equation("EQ-MEAS-GUM-074")
@@ -230,7 +230,7 @@ def _square(
 
     Raises:
         ValueError: If it is not square of the given size, not finite or not
-            symmetric to ``1e-10`` of its largest entry.
+            symmetric up to rounding errors.
 
     References:
         [EQ-MEAS-GUM-074]. No mathematical equation is evaluated.
@@ -239,11 +239,8 @@ def _square(
     rows = [[require_finite_real(v, name=name) for v in row] for row in matrix]
     if len(rows) != size or any(len(row) != size for row in rows):
         raise ValueError(f"{name} must be a {size} by {size} matrix")
-    scale = max((abs(v) for row in rows for v in row), default=0.0)
-    for i in range(size):
-        for j in range(i):
-            if abs(rows[i][j] - rows[j][i]) > _SYMMETRY * max(scale, 1e-300):
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(rows):
+        raise ValueError(f"{name} must be symmetric")
     return rows
 
 

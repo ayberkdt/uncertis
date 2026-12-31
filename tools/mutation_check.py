@@ -7433,11 +7433,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="adr0500_affine_covariance_asymmetry_accepted",
         path="uncertis/measurement/signal/instruments.py",
-        old=(
-            "        abs(cov[i][j] - cov[j][i]) > 1e-12 * largest for "
-            "i in range(n) for j in range(i)\n"
-        ),
-        new="        False for i in range(n) for j in range(i)\n",
+        old="    if not is_symmetric(cov):\n",
+        new="    if False:\n",
         tests=(
             "test_assurance_guard_instruments.InstrumentInputGuardTests.test_affine_covariance_refuses_bad_arguments",
         ),

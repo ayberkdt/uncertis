@@ -82,6 +82,7 @@ the mathematics re-derived.
 
 - 25 functions, among them `MultivariateNormal`, `BlockDiagonalMatrix`, `gls_line` and `mahalanobis_metric`, **accepted a covariance whose entries do not agree** if its numbers were small, such as variances of nanometres in square metres. They
   raise `ValueError` now in every unit.
+- 28 more functions compared with the largest entry of the matrix and did not see a wrong small entry if the rows have different units, such as positions and velocities. They do now.
 - `gaussian_wasserstein`, `method_of_moments_total` and the chance constraints accepted negative eigenvalues or variances below `1e-9` without regard to the unit.
 
 ### Fixed (arrays of NumPy at every public function, ADR-0759)

@@ -31,7 +31,11 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import known_number, seeded_generator
+from uncertis.core._checks import (
+    is_symmetric,
+    known_number,
+    seeded_generator,
+)
 from uncertis.measurement.estimation._shared import matrix as _matrix
 from uncertis.numerics.linalg import (
     cholesky,
@@ -85,11 +89,8 @@ def _covariance(values: Sequence[Sequence[float]], name: str) -> Matrix:
     n = len(mat)
     if any(len(r) != n for r in mat):
         raise ValueError(f"{name} must be square")
-    scale = max(abs(v) for row in mat for v in row)
-    for i in range(n):
-        for j in range(i):
-            if abs(mat[i][j] - mat[j][i]) > 1e-12 * max(scale, 1e-300):
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(mat):
+        raise ValueError(f"{name} must be symmetric")
     try:
         cholesky(mat)
     except ValueError as error:

@@ -47,7 +47,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._checks import known_labels
+from uncertis.core._checks import is_symmetric, known_labels
 from uncertis.core._checks import open_level as _level
 from uncertis.numerics.linalg import (
     cholesky,
@@ -754,7 +754,7 @@ def _matrix(values: Sequence[Sequence[float]], name: str) -> Matrix:
 
     Raises:
         ValueError: If the matrix is empty, ragged, not square, not finite
-            or not symmetric to ``1e-10`` relative tolerance.
+            or not symmetric up to rounding errors.
 
     References:
         [EQ-MEAS-INT-051]. No mathematical equation is evaluated.
@@ -766,11 +766,8 @@ def _matrix(values: Sequence[Sequence[float]], name: str) -> Matrix:
     p = len(rows)
     if p == 0 or any(len(r) != p for r in rows):
         raise ValueError(f"{name} must be a non-empty square matrix")
-    scale = max(abs(x) for r in rows for x in r) or 1.0
-    for i in range(p):
-        for j in range(i):
-            if abs(rows[i][j] - rows[j][i]) > 1e-10 * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(rows):
+        raise ValueError(f"{name} must be symmetric")
     return tuple(
         tuple(0.5 * (rows[i][j] + rows[j][i]) for j in range(p)) for i in range(p)
     )

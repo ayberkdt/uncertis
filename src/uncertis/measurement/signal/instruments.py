@@ -47,7 +47,11 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core._checks import (
+    finite_entries,
+    integer_at_least,
+    is_symmetric,
+)
 from uncertis.core._plain import plain
 from uncertis.stats.distributions._interval_mass import log_interval_mass_value
 
@@ -1372,8 +1376,8 @@ def affine_observation_covariance(
     Raises:
         ValueError: If a gain, an entry of ``input_covariance`` or a
             variance is not finite, the shapes disagree, a variance is
-            negative, or ``input_covariance`` is not symmetric (entries
-            that differ by more than ``1e-12`` of the largest entry).
+            negative, or ``input_covariance`` is not symmetric up to
+            rounding errors.
 
     References:
         [EQ-MEAS-INST-006].
@@ -1393,10 +1397,7 @@ def affine_observation_covariance(
     ve = tuple(require_finite_real(v, name="noise_variances") for v in noise_variances)
     if vb < 0.0 or any(v < 0.0 for v in ve):
         raise ValueError("variances must be non-negative")
-    largest = max((abs(v) for row in cov for v in row), default=0.0)
-    if any(
-        abs(cov[i][j] - cov[j][i]) > 1e-12 * largest for i in range(n) for j in range(i)
-    ):
+    if not is_symmetric(cov):
         raise ValueError("input_covariance must be symmetric")
     return tuple(
         tuple(

@@ -57,6 +57,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.core._plain import plain
 from uncertis.measurement.dynamics.dynamic_calibration import (
     Deconvolution,
@@ -560,15 +561,12 @@ def _symmetric_matrix(
     matrix = as_matrix(values, name=name)
     if len(matrix) != size or any(len(row) != size for row in matrix):
         raise ValueError(f"{name} must be {size} by {size}")
-    scale = max(max(abs(v) for v in row) for row in matrix)
+    if any(matrix[i][i] < 0.0 for i in range(size)):
+        raise ValueError(f"{name} must have a non-negative diagonal")
+    if not is_symmetric(matrix):
+        raise ValueError(f"{name} must be symmetric")
     for i in range(size):
-        if matrix[i][i] < 0.0:
-            raise ValueError(f"{name} must have a non-negative diagonal")
         for j in range(i):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * max(
-                scale, 1e-300
-            ):
-                raise ValueError(f"{name} must be symmetric")
             bound = math.sqrt(matrix[i][i] * matrix[j][j])
             if abs(matrix[i][j]) > bound * (1.0 + 1e-9) + 1e-300:
                 raise ValueError(f"{name} has a correlation above one")

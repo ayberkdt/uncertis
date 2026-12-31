@@ -42,6 +42,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.numerics.linalg import cholesky_semidefinite
 from uncertis.uq.gum.monte_carlo import draw_multivariate_normal
 
@@ -284,11 +285,8 @@ def _covariance(
     )
     if len(mat) != m or any(len(row) != m for row in mat):
         raise ValueError(f"covariance must be {m} x {m}")
-    scale = max((abs(v) for row in mat for v in row), default=0.0)
-    for i in range(m):
-        for j in range(i):
-            if abs(mat[i][j] - mat[j][i]) > 1e-9 * max(scale, 1e-300):
-                raise ValueError("covariance must be symmetric")
+    if not is_symmetric(mat):
+        raise ValueError("covariance must be symmetric")
     cholesky_semidefinite(mat)
     return mat
 

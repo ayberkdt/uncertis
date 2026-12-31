@@ -79,7 +79,11 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import finite_entries, known_number
+from uncertis.core._checks import (
+    finite_entries,
+    is_symmetric,
+    known_number,
+)
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -110,13 +114,12 @@ from uncertis.stats.inference.mcmc.transitional import (
 )
 
 _LOG_TWO_PI = math.log(2.0 * math.pi)
-_SYMMETRY_TOLERANCE = 1e-10
 _SIMPLE_GAP = 1e-8
 
 
 @_equation("EQ-INV-MODAL-001")
 def _check_symmetric(matrix: Matrix, name: str) -> None:
-    """Raise unless ``matrix`` is symmetric to a relative tolerance.
+    """Raise unless ``matrix`` is symmetric up to rounding errors.
 
     Raises:
         ValueError: If ``matrix`` is not symmetric.
@@ -125,12 +128,8 @@ def _check_symmetric(matrix: Matrix, name: str) -> None:
         [EQ-INV-MODAL-001]. No new equation is introduced.
 
     """
-    size = len(matrix)
-    scale = max(abs(v) for row in matrix for v in row) or 1.0
-    for i in range(size):
-        for j in range(i + 1, size):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(matrix):
+        raise ValueError(f"{name} must be symmetric")
 
 
 @_equation("EQ-INV-MODAL-001")

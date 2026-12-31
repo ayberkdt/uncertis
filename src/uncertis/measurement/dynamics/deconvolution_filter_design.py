@@ -102,6 +102,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.measurement.dynamics.dynamic_calibration import (
     FilterCovariance,
     fir_filter_covariance,
@@ -135,7 +136,6 @@ __all__ = [
 
 _PIVOT_FLOOR = 1e-12
 _RESPONSE_FLOOR = 1e-9
-_SYMMETRY_TOLERANCE = 1e-10
 _INTEGER_TOLERANCE = 1e-12
 _EIGENVALUE_TOLERANCE = 1e-10
 
@@ -789,7 +789,7 @@ def filter_coefficient_uncertainty(
             its logarithmic derivatives are used. It is not checked that its
             response equals the one the design was made from.
         parameter_covariance: Covariance ``S_theta`` of the parameters,
-            symmetric within ``1e-10`` of its largest entry and positive
+            symmetric up to rounding errors and positive
             semi-definite (smallest eigenvalue at least ``-1e-10`` times the
             largest absolute one).
 
@@ -824,12 +824,10 @@ def filter_coefficient_uncertainty(
     if len(cov) != width:
         raise ValueError(f"parameter_covariance must be {width} by {width}")
     scale = max(abs(v) for row in cov for v in row)
-    for i in range(width):
-        if cov[i][i] < 0.0:
-            raise ValueError("parameter_covariance has a negative variance")
-        for j in range(i + 1, width):
-            if abs(cov[i][j] - cov[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError("parameter_covariance must be symmetric")
+    if any(cov[i][i] < 0.0 for i in range(width)):
+        raise ValueError("parameter_covariance has a negative variance")
+    if not is_symmetric(cov):
+        raise ValueError("parameter_covariance must be symmetric")
     if scale > 0.0:
         sym = tuple(
             tuple(0.5 * (cov[i][j] + cov[j][i]) for j in range(width))

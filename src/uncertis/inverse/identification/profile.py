@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core.validation import require_finite_real
 from uncertis.inverse.identification._shared import real as _real
 from uncertis.numerics.linalg import (
@@ -610,12 +611,8 @@ def _symmetric_matrix(values: Sequence[Sequence[float]], name: str) -> Matrix:
 
     """
     mat = as_matrix(values, name=name, square=True)
-    scale = max(abs(x) for row in mat for x in row) or 1.0
-    n = len(mat)
-    for i in range(n):
-        for j in range(i):
-            if abs(mat[i][j] - mat[j][i]) > 1e-10 * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(mat):
+        raise ValueError(f"{name} must be symmetric")
     return mat
 
 

@@ -60,7 +60,11 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._checks import (
+    integer_at_least,
+    is_symmetric,
+    known_number,
+)
 from uncertis.core._plain import plain
 from uncertis.inverse.linear.regularization import (
     discrepancy_principle,
@@ -102,7 +106,6 @@ __all__ = [
     "tikhonov_deconvolution",
 ]
 
-_SYMMETRY_TOLERANCE = 1e-10
 _MAX_ORDER = 2
 
 
@@ -119,8 +122,8 @@ def _covariance(values: Sequence[Sequence[float]], size: int, name: str) -> Matr
         The matrix as a tuple of float rows.
 
     Raises:
-        ValueError: If the shape is wrong, the matrix is not symmetric within
-            ``1e-10`` of its largest entry, or a variance is negative.
+        ValueError: If the shape is wrong, the matrix is not symmetric up to
+            rounding errors, or a variance is negative.
 
     References:
         [EQ-MEAS-SIG-021]. No mathematical equation is evaluated.
@@ -129,13 +132,10 @@ def _covariance(values: Sequence[Sequence[float]], size: int, name: str) -> Matr
     matrix = as_matrix(values, name=name, square=True)
     if len(matrix) != size:
         raise ValueError(f"{name} must be {size} by {size}")
-    scale = max(abs(v) for row in matrix for v in row)
-    for i in range(size):
-        if matrix[i][i] < 0.0:
-            raise ValueError(f"{name} has a negative variance")
-        for j in range(i + 1, size):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if any(matrix[i][i] < 0.0 for i in range(size)):
+        raise ValueError(f"{name} has a negative variance")
+    if not is_symmetric(matrix):
+        raise ValueError(f"{name} must be symmetric")
     return matrix
 
 

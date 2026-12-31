@@ -52,6 +52,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.core._checks import open_level as _check_level
 from uncertis.core._dense import relative_step
 from uncertis.numerics.linalg import inverse_spd, solve_spd
@@ -937,8 +938,7 @@ def _check_g(g: Sequence[Sequence[float]]) -> _Mat2:
     if len(g) != 2 or any(len(row) != 2 for row in g):
         raise ValueError("g must be a 2 by 2 matrix")
     m = tuple(tuple(require_finite_real(v, name="g") for v in row) for row in g)
-    scale = max(1e-300, abs(m[0][0]), abs(m[1][1]))
-    if abs(m[0][1] - m[1][0]) > 1e-12 * scale:
+    if not is_symmetric(m):
         raise ValueError("g must be symmetric")
     if m[0][0] < 0.0 or m[1][1] < 0.0 or m[0][1] ** 2 > m[0][0] * m[1][1] * (1 + 1e-12):
         raise ValueError("g must be positive semidefinite")

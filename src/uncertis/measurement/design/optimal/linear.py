@@ -49,6 +49,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core._plain import plain
 from uncertis.core.validation import (
     require_finite_real,
@@ -70,7 +71,6 @@ from uncertis.numerics.linalg import (
 )
 
 _CRITERIA = ("d", "a", "goal")
-_SYMMETRY_TOLERANCE = 1e-10
 _RANK_FACTOR = 1e-12
 _ESTIMABLE_TOLERANCE = 1e-9
 _JACOBI_TOLERANCE = 1e-15
@@ -93,11 +93,8 @@ def _require_symmetric(matrix: Matrix, *, name: str) -> None:
         [REF-GOLUB-VANLOAN-2013, Section 4.2]. No equation is evaluated.
 
     """
-    scale = max((abs(value) for row in matrix for value in row), default=0.0)
-    for i in range(len(matrix)):
-        for j in range(i):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(matrix):
+        raise ValueError(f"{name} must be symmetric")
 
 
 @_equation("EQ-DES-LIN-001")

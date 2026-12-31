@@ -18,8 +18,13 @@ from uncertis.engineering.cost import method_of_moments_total
 from uncertis.measurement.calibration.calibration import inverse_prediction
 from uncertis.measurement.calibration.calibration_nonlinear import gls_line
 from uncertis.measurement.comparison.proficiency import mcdonald_omega
+from uncertis.measurement.data.quality import check_covariance
+from uncertis.measurement.estimation.consistency import eliminate_nuisance
+from uncertis.measurement.estimation.fusion import fuse_independent
 from uncertis.measurement.inference.imputation_vector import rubin_pool_vector
 from uncertis.measurement.inference.structured_covariance import BlockDiagonalMatrix
+from uncertis.measurement.signal.instruments import affine_observation_covariance
+from uncertis.numerics.sets import Ellipsoid
 from uncertis.stats.information import gaussian_wasserstein
 from uncertis.stats.multivariate import MultivariateNormal
 from uncertis.uq import matrix_definiteness
@@ -118,6 +123,22 @@ class Functions(unittest.TestCase):
             ),
             (1.0, 1e-18),
         )
+
+    def test_a_small_entry_beside_a_large_one(self) -> None:
+        """A position in millimetres beside a velocity in metres per second."""
+        good = ((1e12, 1.0), (1.0, 1.0))
+        wrong = ((1e12, 1.0), (0.0, 1.0))
+        for call in (
+            lambda c: MultivariateNormal((0.0, 0.0), c),
+            lambda c: fuse_independent(((1.0, 2.0), (1.0, 2.0)), (c, c)),
+            lambda c: Ellipsoid((0.0, 0.0), c),
+            lambda c: affine_observation_covariance((1.0, 1.0), c, 0.0, (1.0, 1.0)),
+            lambda c: eliminate_nuisance(c, (0,)),
+            check_covariance,
+        ):
+            call(good)
+            with self.assertRaisesRegex(ValueError, "symmetric"):
+                call(wrong)
 
     def test_no_covariance(self) -> None:
         """Symmetric matrices that no costs and no laws can have, in small units."""

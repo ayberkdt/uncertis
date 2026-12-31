@@ -42,7 +42,7 @@ from types import MappingProxyType
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import integer_at_least
+from uncertis.core._checks import integer_at_least, is_symmetric
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -69,7 +69,6 @@ Condition = Mapping[str, float]
 """Deterministic model inputs of one experiment."""
 
 _METHODS = ("linearized", "laplace", "nested")
-_SYMMETRY_TOLERANCE = 1e-10
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
@@ -87,12 +86,8 @@ def _require_symmetric(matrix: Matrix, *, name: str) -> None:
         [REF-GOLUB-VANLOAN-2013, Section 4.2]. No equation is evaluated.
 
     """
-    scale = max((abs(value) for row in matrix for value in row), default=0.0)
-    size = len(matrix)
-    for i in range(size):
-        for j in range(i):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(matrix):
+        raise ValueError(f"{name} must be symmetric")
 
 
 @_source("REF-ROBERT-CASELLA-2004", where="Chapter 3", relation="background")

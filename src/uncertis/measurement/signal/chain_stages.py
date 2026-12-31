@@ -60,7 +60,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._checks import positive_real
+from uncertis.core._checks import is_symmetric, positive_real
 from uncertis.measurement.signal.instrument_chain import (
     ChainStage,
     MeasurementChain,
@@ -473,8 +473,8 @@ class CrossChannelNoiseStage(ChainStage):
             covariance: Symmetric positive-definite ``c x c`` matrix.
 
         Raises:
-            ValueError: If the matrix is not square, not symmetric to
-                ``1e-12`` of its largest entry, or not positive definite.
+            ValueError: If the matrix is not square, not symmetric up to
+                rounding errors, or not positive definite.
 
         References:
             [EQ-MEAS-NOISE-009].
@@ -484,11 +484,8 @@ class CrossChannelNoiseStage(ChainStage):
         c = len(rows)
         if c == 0 or any(len(r) != c for r in rows):
             raise ValueError("covariance must be a non-empty square matrix")
-        scale = max(abs(x) for r in rows for x in r)
-        for i in range(c):
-            for j in range(i):
-                if abs(rows[i][j] - rows[j][i]) > 1e-12 * scale:
-                    raise ValueError("covariance must be symmetric")
+        if not is_symmetric(rows):
+            raise ValueError("covariance must be symmetric")
         self.covariance = rows
         self.channels = c
         self.lower = cholesky(rows)

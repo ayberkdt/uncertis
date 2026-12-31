@@ -34,7 +34,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._checks import known_number
+from uncertis.core._checks import is_symmetric, known_number
 from uncertis.measurement.frames.time_frames import FramedVector, FrameRotation
 from uncertis.numerics.linalg import matmul, transpose
 
@@ -832,13 +832,10 @@ def rotate_with_attitude_uncertainty(
     )
     if len(s_theta) != 3 or any(len(row) != 3 for row in s_theta):
         raise ValueError("attitude_covariance must be 3 x 3")
-    scale = max(abs(v) for row in s_theta for v in row) or 1.0
-    for i in range(3):
-        if s_theta[i][i] < 0.0:
-            raise ValueError("attitude covariance has a negative variance")
-        for j in range(i):
-            if abs(s_theta[i][j] - s_theta[j][i]) > 1e-12 * scale:
-                raise ValueError("attitude covariance must be symmetric")
+    if any(s_theta[i][i] < 0.0 for i in range(3)):
+        raise ValueError("attitude covariance has a negative variance")
+    if not is_symmetric(s_theta):
+        raise ValueError("attitude covariance must be symmetric")
     rot = quaternion.to_matrix()
     y = quaternion.rotate(vector.values)
     s_x = vector.covariance

@@ -60,6 +60,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.core._plain import plain
 from uncertis.inverse.identification.modal import generalized_eigen
 from uncertis.measurement.data.laboratories import TwoDofChain
@@ -407,13 +408,10 @@ def _as_square(matrix: Matrix, size: int, name: str) -> Matrix:
     rows = tuple(tuple(float(v) for v in row) for row in matrix)
     if len(rows) != size or any(len(r) != size for r in rows):
         raise ValueError(f"{name} must be {size} x {size}")
-    scale = max((abs(v) for r in rows for v in r), default=0.0) or 1.0
-    for i in range(size):
-        for j in range(size):
-            if not math.isfinite(rows[i][j]):
-                raise ValueError(f"{name} must be finite")
-            if abs(rows[i][j] - rows[j][i]) > 1e-10 * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not all(math.isfinite(v) for row in rows for v in row):
+        raise ValueError(f"{name} must be finite")
+    if not is_symmetric(rows):
+        raise ValueError(f"{name} must be symmetric")
     return rows
 
 
