@@ -558,7 +558,8 @@ class ErrorTests(unittest.TestCase):
             x, y = v
             self.assertTrue(x < y and y > x and x <= 1.0 and y >= 2.0)
             self.assertTrue(x == 1.0 and x != y and bool(x))
-            self.assertEqual(hash(x), hash(1.0))
+            with self.assertRaisesRegex(AutodiffUnsupportedError, "cache"):
+                hash(x)
             self.assertIn("index=0", repr(x))
             self.assertTrue(M.isfinite(x) and not M.isnan(y) and not M.isinf(y))
             return -x + (+y)

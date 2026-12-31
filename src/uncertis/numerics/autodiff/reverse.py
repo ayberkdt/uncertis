@@ -93,6 +93,7 @@ from uncertis.numerics.autodiff.forward import (
     _log1p,
     _log2,
     _log10,
+    _no_key,
     _point,
     _polygamma,
     _primal,
@@ -636,13 +637,16 @@ class ReverseVariable(_TapeOperand):
         note="Python special-method protocol for this definition.",
     )
     def __hash__(self) -> int:
-        """Hash the innermost value (consistent with value equality).
+        """Refuse to be a key of a dictionary, a set or a cache.
+
+        Raises:
+            AutodiffUnsupportedError: Always.
 
         References:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
-        return hash(_primal(self))
+        raise _no_key("ReverseVariable")
 
     @_source(
         "REF-PYTHON-DATAMODEL",

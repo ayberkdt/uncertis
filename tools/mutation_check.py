@@ -23498,6 +23498,27 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="a right derivative between two close kinks is refused",
     ),
     Mutant(
+        name="cache_with_the_derivatives_of_before",
+        path="uncertis/numerics/autodiff/forward.py",
+        old='        raise _no_key("Dual")\n',
+        new="        return hash(_primal(self))\n",
+        tests=(
+            "test_lost_derivatives.Caches."
+            "test_numbers_with_derivatives_are_no_keys",
+        ),
+        origin="negative control of ADR-0767",
+        meaning="a cached function returns the derivatives of an earlier call",
+    ),
+    Mutant(
+        name="copy_that_shares_a_cache",
+        path="uncertis/numerics/autodiff/substitution.py",
+        old="            memory = self._remember(value, _Memory())\n",
+        new="            return value\n",
+        tests=("test_lost_derivatives.Caches.test_a_copy_has_a_cache_of_its_own",),
+        origin="negative control of ADR-0767",
+        meaning="a function with a cache has no derivative",
+    ),
+    Mutant(
         name="user_inside_of_the_library",
         path="uncertis/numerics/autodiff/substitution.py",
         old=(

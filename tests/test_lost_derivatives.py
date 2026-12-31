@@ -1,8 +1,8 @@
-"""Automatic derivatives that are not those of the function (ADR-0766).
+"""Automatic derivatives that are not those of the function (ADR-0766, ADR-0767).
 
-A search that is steered by comparisons has the right value and no derivative. Methods
-that choose automatic derivatives for a function of the user have to say so, or to take
-differences.
+A search that is steered by comparisons has the right value and no derivative. A cache
+returns the derivatives of an earlier call. Methods that choose automatic derivatives
+for a function of the user have to say so, or to take differences.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import math
 import random
 import unittest
 from collections.abc import Callable, Sequence
+from functools import cache, lru_cache
 from types import MappingProxyType
 from typing import Any
 
@@ -31,11 +32,15 @@ from uncertis.numerics import (
     gradient,
     integrate_stiff,
     jacobian,
+    recorded,
+    reverse_gradient,
     reverse_value_and_gradient,
     rk4_adjoint_gradient,
     value_and_gradient,
+    with_admath,
 )
 from uncertis.numerics.autodiff.differentiated import Differentiated
+from uncertis.numerics.differential_algebra import taylor_expand
 from uncertis.numerics.ode.stiff import StiffEvent
 from uncertis.stats.distributions import Normal
 from uncertis.stats.processes import BrownianMotion
@@ -289,6 +294,78 @@ class OneDoor(unittest.TestCase):
         """A method may prefer differences to a copy."""
         with self.assertRaises(AutodiffUnsupportedError):
             gradient(Differentiated(lambda x: math.exp(x[0]), copies=False), (1.0,))
+
+
+class Caches(unittest.TestCase):
+    """Equal values may have other derivatives."""
+
+    def test_numbers_with_derivatives_are_no_keys(self) -> None:
+        """The cache of a function would return the derivatives of before."""
+
+        @lru_cache
+        def area(width: Any) -> Any:
+            return 0.25 * math.pi * width * width
+
+        def total(x: Sequence[Any]) -> Any:
+            return area(x[0]) + x[1]
+
+        for differentiate in (gradient, reverse_gradient):
+            with self.assertRaisesRegex(AutodiffUnsupportedError, "__wrapped__"):
+                differentiate(total, (2.0, 1.0))
+        with self.assertRaisesRegex(AutodiffUnsupportedError, "cache"):
+            taylor_expand(lambda x: [area(x[0])], (2.0,), 3)
+        self.assertEqual(area.cache_info().currsize, 0)
+        for y in (1.0, 5.0):
+            for differentiate in (gradient, reverse_gradient):
+                found = differentiate(with_admath(total), (2.0, y))
+                self.assertEqual(found, (math.pi, 1.0))
+        self.assertEqual(total((2.0, 1.0)), math.pi + 1.0)
+
+    def test_a_copy_has_a_cache_of_its_own(self) -> None:
+        """A recursion that is only possible with a cache stays fast."""
+        calls = []
+
+        @cache
+        def spline(i: int, degree: int, x: Any) -> Any:
+            """Return a basis spline; without a cache this takes 2^40 calls."""
+            calls.append(i)
+            if degree == 0:
+                return 1.0 if i <= x < i + 1 else 0.0
+            left = (x - i) / degree * spline(i, degree - 1, x)
+            right = (i + degree + 1 - x) / degree * spline(i + 1, degree - 1, x)
+            return left + right
+
+        def function(x: Sequence[Any]) -> Any:
+            return 1e3 * spline(0, 40, x[0])
+
+        point = (18.3,)
+        slope = gradient(with_admath(function), point)[0]
+        self.assertEqual(len(calls), 41 * 42 // 2)
+        h = 1e-5
+        change = function((point[0] + h,)) - function((point[0] - h,))
+        self.assertAlmostEqual(slope, change / (2.0 * h), delta=1e-6)
+        other = reverse_gradient(with_admath(function), point)[0]
+        self.assertAlmostEqual(other, slope, delta=1e-10)
+        followed = recorded(function, 1)
+        self.assertEqual(followed.value_and_gradient(point)[0], function(point))
+        self.assertEqual(followed.report().refusals, {})
+
+    def test_arguments_of_a_cached_function(self) -> None:
+        """Vectors, names and plain numbers; the cache may also be emptied."""
+
+        @cache
+        def power(x: Any, *, scale: float = 1.0) -> Any:
+            return scale * math.exp(x[0] * x[1])
+
+        def function(x: Any) -> Any:
+            power.cache_clear()
+            pair = (x[0], x[1])
+            return power(pair, scale=2.0) + power(pair) + power(pair, scale=2.0)
+
+        value, slopes = value_and_gradient(with_admath(function), (0.5, 0.25))
+        self.assertAlmostEqual(value, 5.0 * math.exp(0.125), delta=1e-14)
+        self.assertAlmostEqual(slopes[0], 0.25 * value, delta=1e-14)
+        self.assertEqual(function((0.5, 0.25)), value)
 
 
 class Methods(unittest.TestCase):

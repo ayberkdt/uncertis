@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0766)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0767)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -75,6 +75,11 @@ the mathematics re-derived.
 - Functions, models and laws of the user may be written with `math` wherever the library differentiates them, from samplers and reliability to optimal control, weak forms and curved spaces: a copy with `admath` takes their place. Eight schools with a half-Cauchy law of one's own
   take 0.018 s instead of 9.3 for 1,200 iterations. Samplers for a plain density still take differences unless `"recorded"`, `"auto-recorded"` or `"reverse"` is chosen. The Hessian of
   `laplace_approximation` is exact for such densities (ADR-0766).
+
+### Fixed (numbers with derivatives in caches, ADR-0767)
+
+- A function with `functools.lru_cache` **returned the derivatives of an earlier call** if its argument had the same value, and afterwards a dual number for plain floats. `hash()` of dual numbers, variables
+  of the reverse mode and truncated series raises `AutodiffUnsupportedError` now, and a copy by `with_admath` has caches of its own.
 
 ### Fixed (derivatives that a search has lost, ADR-0766)
 

@@ -207,7 +207,8 @@ class ArithmeticTests(unittest.TestCase):
         )
         d = Dual(1.5, (1.0,))
         self.assertTrue(d == 1.5 and d < 2 and d >= 1.5 and bool(d))
-        self.assertEqual(hash(d), hash(1.5))
+        with self.assertRaisesRegex(AutodiffUnsupportedError, "cache"):
+            hash(d)
         self.assertTrue(M.isfinite(d) and not M.isnan(d) and not M.isinf(d))
 
     def test_fsum_is_exact_and_differentiable(self) -> None:

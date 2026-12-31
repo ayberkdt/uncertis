@@ -136,6 +136,25 @@ def _unsupported(operation: str) -> AutodiffUnsupportedError:
     )
 
 
+@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+def _no_key(kind: str) -> AutodiffUnsupportedError:
+    """Return the error of a number that is asked for its hash.
+
+    These numbers are equal if their values are. ``functools.lru_cache`` would take one
+    for another and return the result of an earlier call with the derivatives of then.
+
+    References:
+        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+    """
+    return AutodiffUnsupportedError(
+        f"a {kind} cannot be a key of a dictionary, a set or a cache such as "
+        "functools.lru_cache, because a result with the derivatives of an earlier call "
+        "would be found there; differentiate the function behind the cache "
+        "(function.__wrapped__) or a copy (uncertis.numerics.with_admath)"
+    )
+
+
 class _TapeOperand:
     """Base class of operands that evaluate the :class:`admath` functions.
 
@@ -539,13 +558,16 @@ class Dual:
         note="Python special-method protocol for this definition.",
     )
     def __hash__(self) -> int:
-        """Hash the innermost value (consistent with value equality).
+        """Refuse to be a key of a dictionary, a set or a cache.
+
+        Raises:
+            AutodiffUnsupportedError: Always.
 
         References:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
-        return hash(_primal(self))
+        raise _no_key("Dual")
 
     @_source(
         "REF-PYTHON-DATAMODEL",

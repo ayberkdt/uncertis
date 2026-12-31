@@ -17,7 +17,8 @@ Assumptions:
     around it, or in another module of the user. It may also stand in a list, a tuple or
     a dictionary with up to 64 entries that has such a name. Methods of objects and
     functions of other packages run as they are. Functions of this library do so too,
-    but a function of the user that one of them holds is reached.
+    but a function of the user that one of them holds is reached. A function with a
+    cache of ``functools`` gets a new cache for every use of the copy.
 
 Common pitfalls:
     - A copy sees the global names of its module as they were when it was made. It is
@@ -421,6 +422,75 @@ class _Float(float, metaclass=_FloatKind):
         return value if _is_tracked(value) else float(value)
 
 
+@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+def _key_of(value: Any) -> Any:
+    """Return a key for an argument; numbers with derivatives count by their identity.
+
+    References:
+        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+    """
+    if type(value) is tuple:
+        return tuple([_key_of(part) for part in value])
+    return (_Memory, id(value)) if _is_tracked(value) else value
+
+
+class _Memory:
+    """What a copy finds in the place of a function with a cache of ``functools``.
+
+    Numbers with derivatives are equal if their values are. Such a cache would return
+    the result of an earlier call with the derivatives of then. Here they are told apart
+    by their identity. A copy is made for one use, and so is its memory.
+
+    Attributes:
+        function: The copy of the function behind the cache.
+
+    References:
+        [REF-PYTHON-DATAMODEL].
+
+    """
+
+    __slots__ = ("_known", "function")
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __init__(self) -> None:
+        """Start without a result; the function is added later.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        self.function: Callable[..., Any] = len
+        self._known: dict[Any, tuple[Any, Any]] = {}
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __call__(self, *given: Any, **named: Any) -> Any:
+        """Return the result for these arguments, the one of before if there is one.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        arguments = (*given, *named.values())
+        key = (len(given), *named, *map(_key_of, arguments))
+        if key not in self._known:
+            # The arguments are kept, so that no other number gets their identity.
+            self._known[key] = arguments, self.function(*given, **named)
+        return self._known[key][1]
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def cache_clear(self) -> None:
+        """Forget all results.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        self._known.clear()
+
+
+#: Type of what ``functools.lru_cache`` and ``functools.cache`` return
+_CACHED: Final = type(lru_cache(len))
 #: Most entries of a list or a dictionary in which functions are looked for.
 _LARGEST_TABLE: Final = 64
 #: Functions of floats without a rule for derivatives. A record calls them.
@@ -515,7 +585,7 @@ def _is_code(value: Any) -> bool:
         [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
     """
-    kinds = (FunctionType, MethodType, partial, ModuleType)
+    kinds = (FunctionType, MethodType, partial, ModuleType, _CACHED)
     return id(value) in _REPLACED or isinstance(value, kinds)
 
 
@@ -546,6 +616,8 @@ def _packages_of(function: Any) -> set[str]:
         return set().union(*found)
     if kind is MethodType:
         return _packages_of(function.__func__)
+    if kind is _CACHED:
+        return _packages_of(function.__wrapped__)
     if kind is FunctionType:
         return {_package(function.__globals__.get("__name__"))}
     return {_package(kind.__module__)}
@@ -683,6 +755,15 @@ class _Copies:
         kind = type(value)
         if kind is FunctionType:
             return self._function(value)
+        if kind is _CACHED:
+            behind = value.__wrapped__
+            names = getattr(behind, "__globals__", None)
+            if names is None or not self._are_copied(names):
+                return value
+            self.needed = True
+            memory = self._remember(value, _Memory())
+            memory.function = self._instead_of(behind)
+            return memory
         if kind is MethodType:
             function = self._instead_of(value.__func__)
             same = function is value.__func__

@@ -85,6 +85,7 @@ from uncertis.numerics.autodiff._watch import DECISIONS
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     Dual,
+    _no_key,
     _TapeOperand,
     _unsupported,
 )
@@ -1104,13 +1105,16 @@ class TruncatedSeries(_TapeOperand):
         note="Python special-method protocol for this definition.",
     )
     def __hash__(self) -> int:
-        """Hash the constant term (consistent with ``==``).
+        """Refuse to be a key of a dictionary, a set or a cache.
+
+        Raises:
+            AutodiffUnsupportedError: Always.
 
         References:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
-        return hash(self.value)
+        raise _no_key("TruncatedSeries")
 
     @staticmethod
     @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
