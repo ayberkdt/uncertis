@@ -13,7 +13,7 @@
 /* Entries of the matrices. Nothing overflows then, and the inner products are exact. */
 #define MODERATE 0x1p300
 #define LARGE 0x1p300
-#define MOST_STEPS 100
+#define MOST_STEPS 300
 #define UNUSUAL 10
 
 /* -- Square matrices with room behind every row --------------------------------------------- */
@@ -411,14 +411,16 @@ static int triangularize(Form *form)
         for (Py_ssize_t j = 0; j < n; j++)
             norm = fabs(row_of(h, i)[j]) > norm ? fabs(row_of(h, i)[j]) : norm;
     norm = norm != 0.0 ? norm : 1.0;
+    static const double limits[] = {1.0, 1.0, 1.0, 2.0, 4.0, 8.0, 16.0};
     int steps = 0;
     for (Py_ssize_t high = n - 1; high > 0;) {
         Py_ssize_t low = high;
+        const double limit = EPSILON * limits[steps < 60 ? steps / 10 : 6];
         for (; low > 0; low--) {
             double *row = row_of(h, low);
             double local = fabs(row_of(h, low - 1)[low - 1]) + fabs(row[low]);
             local = local != 0.0 ? local : norm;
-            if (fabs(row[low - 1]) <= EPSILON * local) {
+            if (fabs(row[low - 1]) <= limit * local) {
                 row[low - 1] = 0.0;
                 break;
             }

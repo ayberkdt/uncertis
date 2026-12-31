@@ -1165,6 +1165,14 @@ ERRORS: tuple[PlantedError, ...] = (
         "a matrix with a cycle gets other steps than in Python",
     ),
     PlantedError(
+        "limits_that_grow_too_early",
+        "spectra.c",
+        "limits[steps < 60 ? steps / 10 : 6]",
+        "limits[steps < 30 ? steps / 5 : 6]",
+        MATRICES,
+        "eigenvalues that are equal to rounding get other steps than in Python",
+    ),
+    PlantedError(
         "blocks_with_the_sum_beside_them",
         "spectra.c",
         "one[k + 1] = b - c;",

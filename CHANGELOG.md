@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0747)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0748)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -95,10 +95,11 @@ the mathematics re-derived.
 - `balanced_truncation` returned singular values that were up to 41 percent too large if they fall fast, because its basis was not orthonormal. The models were not the
   balanced ones, and in one case the error was above a bound with `proved=True`. Models of systems with more than about ten states should be formed again.
 
-### Fixed (general matrices, ADR-0736)
+### Fixed (general matrices, ADR-0736, ADR-0748)
 
 - `eigen_nonsymmetric` raised an error for some matrices that have no basis of eigenvectors, such as `[[2, -1], [1, 0]]`, and returned inaccurate vectors for eigenvalues that
   occur more than once.
+- The iteration for the eigenvalues of a real matrix no longer ends with an error if the eigenvalues are equal up to rounding errors. Three of 40,000 such matrices were refused.
 
 ### Fixed (fast and slow states together, ADR-0737)
 

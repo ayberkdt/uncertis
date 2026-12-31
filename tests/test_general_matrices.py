@@ -42,6 +42,35 @@ UNIT_MATRIX = ((1.0, 0.0), (0.0, 1.0))
 Matrix = tuple[tuple[float, ...], ...]
 
 
+# All eigenvalues of these matrices are two and one, up to rounding errors of an earlier
+# product. The eigenvalues of the second blocks differ from those of the first ones by
+# less than a step of the iteration changes them.
+NEARLY_EQUAL: tuple[Matrix, ...] = (
+    (
+        (1.9999999999999678, 1.0000000000000127, 4.115703059628338e-14)
+        + (-7.228294796989388e-14,),
+        (-3.2668885152350637e-14, 2.0000000000001443, -3.51250839648352e-14)
+        + (3.6277109221909956e-14,),
+        (9.012014161562578e-14, 1.1081337734195026e-13, 1.9999999999999698)
+        + (1.0000000000000422,),
+        (-1.8174807144505047e-15, 1.823339406599476e-14, -3.4139376718143714e-14)
+        + (1.9999999999999882,),
+    ),
+    (
+        (1.0000000000000018, 1.0000000000000027, -1.5724118883625546e-15)
+        + (-4.019656786345926e-15, 7.750510227133615e-15),
+        (-3.815106841278894e-15, 0.9999999999999997, -1.7513007958293554e-15)
+        + (2.4687425904383817e-15, -2.8056115779927765e-15),
+        (2.932764790292709e-15, -1.4188704120358798e-15, 0.9999999999999986)
+        + (3.2054667004702667e-16, -7.924247458613538e-17),
+        (-3.668075681395681e-15, -9.842287393196738e-16, 4.141983145175584e-15)
+        + (0.9999999999999999, 1.0),
+        (-3.9571833910500077e-16, -3.21045733895261e-15, -5.067734198341164e-16)
+        + (-1.4383602754043211e-15, 0.9999999999999934),
+    ),
+)
+
+
 def product(a: Any, b: Any) -> list[list[Fraction]]:
     """Return the exact product of two matrices of floats."""
     columns = [[Fraction(v) for v in c] for c in zip(*b, strict=True)]
@@ -117,6 +146,17 @@ class SchurForms(unittest.TestCase):
                         self.assertGreater(values[i - 1].imag, 0.0)
                         self.assertEqual(values[i], values[i - 1].conjugate())
                         self.assertEqual(i > 1 and t[i - 1][i - 2], 0.0 * (i > 1))
+
+    def test_eigenvalues_that_are_equal_to_rounding(self) -> None:
+        """The iteration ends, with the errors of an ordinary matrix."""
+        for a in NEARLY_EQUAL:
+            for mode in MODES:
+                with self.subTest(size=len(a), mode=mode), use_kernels(mode):
+                    self.check(a, *real_schur(a, True))
+                    alone = diagonal_values(real_schur(a, False)[0])
+                    self.assertEqual(alone, diagonal_values(real_schur(a, True)[0]))
+                    for value in alone:
+                        self.assertAlmostEqual(abs(value - a[0][0]), 0.0, delta=1e-6)
 
     def test_eigenvalues_alone_have_the_same_bits(self) -> None:
         """Only the parts that they need are changed."""

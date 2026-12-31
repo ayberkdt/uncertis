@@ -33,8 +33,12 @@ ComplexMatrix = tuple[ComplexVector, ...]
 EPS = 2.0**-52
 # Computational choices (not from the literature): the iteration gives up after so many
 # steps for one eigenvalue, and every tenth of them has shifts that belong to no block.
-_MOST_STEPS = 100
+_MOST_STEPS = 300
 _UNUSUAL = 10
+# An entry below the diagonal counts as zero if it is a rounding error of the entries
+# beside it. If eigenvalues are equal up to rounding errors, it can stay a little above
+# that for a long time. In every ten steps the limit is another multiple of the error.
+_LIMITS = (1.0, 1.0, 1.0, 2.0, 4.0, 8.0, 16.0)
 # A vector with a larger component is scaled back.
 _LARGE = 2.0**300
 
@@ -105,9 +109,10 @@ def real_schur(matrix: Matrix, whole: bool) -> tuple[Matrix, Matrix]:
     steps = 0
     while high > 0:
         low = high
+        limit = EPS * _LIMITS[min(steps // 10, len(_LIMITS) - 1)]
         while low > 0:
             local = abs(h[low - 1][low - 1]) + abs(h[low][low]) or norm
-            if abs(h[low][low - 1]) <= EPS * local:
+            if abs(h[low][low - 1]) <= limit * local:
                 h[low][low - 1] = 0.0
                 break
             low -= 1
