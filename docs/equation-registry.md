@@ -47642,11 +47642,11 @@ With the residual `E = A Q - Q T`, formed with one rounding for every entry, `A`
 
 ### EQ-SPEC-DIG-001 — Rounding errors of a triangular form in a function
 
-`A` is similar to `T + M`, `M = Q* (A Q - Q T)`, up to rounding errors of the similarity, so `f(A) = Q (f(T) + L(M)) Q* + O(M^2)` with the derivative `L` of `f` at `T`. For the root `R^2 = T` it is the solution of `R E + E R = M`. For the logarithm this equation is solved with one root after the other, and `log(I + X)` has the derivative `integral_0^1 (I + s X)^(-1) E (I + s X)^(-1) ds`. For a power, `P^2` has the derivative `P E + E P`. If zero is the first eigenvalue, `R = [[0, b], [0, H]]`, then `E_00 = b H^(-1) E_10`, which keeps an eigenvalue zero.
+`A` is similar to `T + M`, `M = Q* (A Q - Q T)`, up to rounding errors of the similarity, so `f(A) = Q (f(T) + L(M)) Q* + O(M^2)` with the derivative `L` of `f` at `T`. For the root `R^2 = T` it is the solution of `R E + E R = M`. For the logarithm this equation is solved with one root after the other, and `log(I + X)` has the derivative `integral_0^1 (I + s X)^(-1) E (I + s X)^(-1) ds`. For a power, `P^2` has the derivative `P E + E P`. The projection `[[I, X], [0, 0]]` on the space of the first eigenvalues of `T = [[A, C], [0, B]] = V diag(A, B) V^(-1)` changes by `V [[0, Y], [Z, 0]] V^(-1)` with `A Y - Y B = N_12`, `B Z - Z A = -N_21` and `N = V^(-1) M V`, and the sign is `I - 2 P`. If zero is the first eigenvalue, `R = [[0, b], [0, H]]`, then `E_00 = b H^(-1) E_10`, which keeps an eigenvalue zero.
 
-- Domain: used where rounding errors can matter: for a root in which the sum of two eigenvalues is below `|R|/64`, and for other functions if the condition number of an eigenvalue is above 1000 ([EQ-SPEC-DIG-002]).
+- Domain: used where rounding errors can matter: for a root in which the sum of two eigenvalues is below `|R|/64`, and for other functions if the condition number of an eigenvalue is above 1000 ([EQ-SPEC-DIG-002]), for the sign and projections also if two eigenvalues on both sides differ by less than `|T|/1024`.
 - Meaning: the function is corrected by `L(M)`. An error of second order is left. The result is refused if `L(M)` is above a quarter of it, or if this share times `L(M)` is above a quarter of it in the given units.
-- Code: `numerics.spectral._digits.corrected`, used by `matrix_function`, `matrix_logarithm`, `matrix_square_root` and `matrix_power`.
+- Code: `numerics.spectral._digits.corrected`, used by `matrix_function`, `matrix_logarithm`, `matrix_square_root`, `matrix_power`, `matrix_sign` and `spectral_projector`.
 - Source: derivatives of functions of matrices are the subject of [REF-HIGHAM-2008]. The use of the residual is derived in section 50 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-SPEC-DIG-002 — How far an eigenvalue moves

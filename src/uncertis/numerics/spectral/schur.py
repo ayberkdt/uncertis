@@ -37,7 +37,14 @@ from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.spectral import _matrices as m
-from uncertis.numerics.spectral._digits import is_inside, rounding, wandering
+from uncertis.numerics.spectral._digits import (
+    change_of_projection,
+    corrected,
+    residual,
+    rounding,
+    sides,
+    wandering,
+)
 
 __all__ = [
     "SchurForm",
@@ -177,8 +184,8 @@ def spectral_projector(
         inside: Whether an eigenvalue belongs to the space.
 
     Raises:
-        ArithmeticError: If eigenvalues inside and outside are too close, or if a
-            rounding error decides whether an eigenvalue is inside.
+        ArithmeticError: If a rounding error decides whether an eigenvalue is inside, or
+            if rounding errors leave no digit of the projection.
 
     References:
         [EQ-SPEC-SCHUR-002], [REF-KATO-1995], [REF-BARTELS-STEWART-1972].
@@ -188,9 +195,9 @@ def spectral_projector(
     n = len(rows)
     level, units = m.balanced(rows)
     t, q = triangularized(level)
-    ranks = [0 if is_inside(t, i, inside) else 1 for i in range(n)]
-    ordered(t, q, ranks)
-    k = ranks.count(0)
+    chosen, exposed = sides(t, inside)
+    ordered(t, q, [int(not v) for v in chosen])
+    k = chosen.count(True)
     if k in (0, n):
         value = m.unit(n) if k else m.scaled(m.unit(n), 0.0)
         return m.as_result(value, m.is_real(matrix))
@@ -203,6 +210,10 @@ def spectral_projector(
         [*(1.0 if i == j else 0.0 for j in range(k)), *x[i]] for i in range(k)
     ] + [[0.0] * n for _ in range(n - k)]
     found = m.product(m.product(q, middle), m.adjoint(q))
+    if exposed:
+        change = change_of_projection(t, x, residual((level,), t, q))
+        change = m.product(m.product(q, change), m.adjoint(q))
+        found = corrected(found, change, units, "projection")
     real = m.is_real(matrix) and _symmetric_choice(t, k)
     return m.as_result(m.in_units(found, units), real)
 

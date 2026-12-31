@@ -35,13 +35,16 @@ from uncertis.numerics.spectral import _matrices as m
 __all__ = [
     "change_of_logarithm",
     "change_of_power",
+    "change_of_projection",
     "change_of_root",
     "condition",
     "corrected",
     "is_exposed",
     "is_inside",
+    "is_worn",
     "residual",
     "rounding",
+    "sides",
     "stays_away",
     "wandering",
 ]
@@ -53,6 +56,10 @@ Real = tuple[tuple[float, ...], ...]
 _CLOSE = 2.0**-6
 #: Largest share of a change by rounding errors in a result
 _MOST = 0.25
+#: Eigenvalues on two sides of a border are close if they differ by a smaller share.
+_APART = 2.0**-10
+#: Condition number of an eigenvalue from which on a function of a matrix is corrected
+_WORN = 1e3
 
 
 # -- The residual ----------------------------------------------------------------------
@@ -202,6 +209,43 @@ def stays_away(t: Rows, place: complex, change: float) -> bool:
 
 
 @_equation("EQ-SPEC-DIG-002")
+def sides(t: Rows, inside: Callable[[complex], bool]) -> tuple[list[bool], bool]:
+    """Return which eigenvalues are inside, and whether their space needs a correction.
+
+    It does if two eigenvalues on both sides are close to each other, or if the
+    condition number of one is large.
+
+    Raises:
+        ArithmeticError: If four rounding errors can move one of them over the border.
+
+    References:
+        [EQ-SPEC-DIG-002]. No other equation is evaluated.
+
+    """
+    values = [row[i] for i, row in enumerate(t)]
+    found = [is_inside(t, i, inside) for i in range(len(t))]
+    one, two = (
+        [v for v, f in zip(values, found, strict=True) if f == s] for s in (0, 1)
+    )
+    gap = min([abs(v - w) for v in one for w in two], default=math.inf)
+    if math.isinf(gap):
+        return found, False
+    return found, gap < _APART * m.size(t) or is_worn(t)
+
+
+@_equation("EQ-SPEC-DIG-002")
+def is_worn(t: Rows) -> bool:
+    """Return whether an eigenvalue of a triangle has a large condition number.
+
+    References:
+        [EQ-SPEC-DIG-002]. No other equation is evaluated.
+
+    """
+    least = rounding(t)
+    return any(condition(t, i, least) > _WORN for i in range(len(t)))
+
+
+@_equation("EQ-SPEC-DIG-002")
 def is_inside(t: Rows, i: int, inside: Callable[[complex], bool]) -> bool:
     """Return whether an eigenvalue is inside of a region, also after rounding errors.
 
@@ -284,6 +328,38 @@ def change_of_root(root: Rows, change: Rows) -> Rows:
         [corner, *above],
         *([*one, *two] for one, two in zip(low, rest, strict=True)),
     ]
+
+
+@_equation("EQ-SPEC-DIG-001")
+@_source("REF-KATO-1995", where=None, relation="background")
+def change_of_projection(t: Rows, across: Rows, change: Rows) -> Rows:
+    """Return the change of the projection ``[[I, X], [0, 0]]`` by a change of ``T``.
+
+    With ``V = [[I, -X], [0, I]]`` the triangle ``T = [[A, C], [0, B]]`` is
+    ``V diag(A, B) V^(-1)``. For a change ``N`` of the middle the projection changes by
+    ``[[0, Y], [Z, 0]]`` with ``A Y - Y B = N_12`` and ``B Z - Z A = -N_21``.
+
+    Args:
+        t: The triangle.
+        across: The block ``X``.
+        change: The change of ``T``.
+
+    References:
+        [EQ-SPEC-DIG-001], [REF-KATO-1995].
+
+    """
+    n, k = len(t), len(across)
+    turn, back = m.unit(n), m.unit(n)
+    for i, row in enumerate(across):
+        turn[i][k:], back[i][k:] = [-v for v in row], list(row)
+    inner = m.product(m.product(back, change), turn)
+    a, b = [row[:k] for row in t[:k]], [row[k:] for row in t[k:]]
+    above = triangular_sylvester(a, b, [row[k:] for row in inner[:k]])
+    below = m.scaled([row[:k] for row in inner[k:]], -1.0)
+    below = triangular_sylvester(b, a, below)
+    middle = [[0.0j] * k + row for row in above]
+    middle += [row + [0.0j] * (n - k) for row in below]
+    return m.product(m.product(turn, middle), back)
 
 
 @_equation("EQ-SPEC-DIG-001")

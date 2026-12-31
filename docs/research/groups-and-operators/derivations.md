@@ -1428,6 +1428,9 @@ two terms is `(I + s X)^(-1) E (I + s X)^(-1)`. A power is the exponential of `p
 contain `E_00`, because the square of a small corner is of second order. But `A` is singular too, so `T + M` has a vector `[1; w]` that it makes zero, `w = -G^(-1) M_10` with `G = H^2`. The root makes the same vector zero:
 `E_00 + b w = 0`, which gives `E_00 = b H^(-1) E_10`.
 
+*Projections.* With `X` from `A X - X B = C` and `V = [[I, -X], [0, I]]` the triangle is `V diag(A, B) V^(-1)`, and the projection on the space of `A` is `V diag(I, 0) V^(-1)`. A projection commutes with its matrix. For
+`diag(A, B) + N` and `diag(I, 0) + E` the terms of first order are `A Y - Y B = N_12` and `B Z - Z A = -N_21` for the corners `Y` and `Z` of `E`. Its diagonal blocks are zero, because `(P + E)^2 = P + E` gives `P E + E P = E`.
+
 *What is left.* The terms of second order are about the share of `L(M)` in the result times `L(M)`. For 223 logarithms of exponentials of whole numbers with a share above `10^(-5)` they were 0.02 of that in the middle and 0.71 at most. If the matrix was balanced, the same must hold after
 the units have been put back, where an entry of `L(M)` can be large beside the result. So a result is refused if `L(M)` is more than a quarter of it, or if the share times `L(M)` is more than a quarter of it in the given units.
 

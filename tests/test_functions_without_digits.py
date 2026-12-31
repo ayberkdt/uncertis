@@ -142,6 +142,37 @@ class ExactResults(unittest.TestCase):
         self.assertLess(refused, 0.4 * answered)
         self.assertGreater(hard, 30)
 
+    def test_signs_and_projections(self) -> None:
+        """``S diag(A, B) S^-1`` has the projection ``S diag(I, 0) S^-1``."""
+        stream = random.Random(14)
+        errors: tuple[list[float], list[float]] = ([], [])
+        for n, top in ((3, 3000), (4, 1000), (5, 300)):
+            for turn in range(40):
+                k = stream.randint(1, n - 1)
+                heads = [
+                    -stream.choice((1, 1, 2)) if i < k else stream.choice((1, 1, 3))
+                    for i in range(n)
+                ]
+                middle = above(stream, heads, top)
+                for row in middle[:k]:
+                    row[k:] = [0] * (n - k)
+                s, back = whole_pair(stream, n)
+                one, two = whole_pair(stream, n)
+                s, back = times(s, one), times(two, back)
+                matrix = floats(times(times(s, middle), back))
+                chosen = [[int(i == j < k) for j in range(n)] for i in range(n)]
+                known = times(times(s, chosen), back)
+                sign = minus(unit(n), [[2 * v for v in row] for row in known])
+                with self.subTest(n=n, top=top, turn=turn):
+                    found = spectral_projector(matrix, lambda z: z.real < 0.0)
+                    errors[0].append(size(minus(found, known)) / size(known))
+                    found = matrix_sign(matrix)
+                    errors[1].append(size(minus(found, sign)) / size(sign))
+                    self.assertLess(max(errors[0][-1], errors[1][-1]), 1e-4)
+        for name, numbers in zip(("projection", "sign"), errors, strict=True):
+            with self.subTest(name=name):  # Without corrections the middle is 1e-7.
+                self.assertLess(sorted(numbers)[len(numbers) // 2], 1e-11)
+
     def test_logarithms_without_a_digit(self) -> None:
         """Even corrected ones have errors of 0.35 and 0.27 of their size."""
         balanced = ((-3762, -5016, 2378), (4002, 5336, -1390), (-4722, -6296, -1574))

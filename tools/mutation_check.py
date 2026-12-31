@@ -23433,6 +23433,27 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="a body that nothing holds is stable",
     ),
     Mutant(
+        name="signs_left_uncorrected",
+        path="uncertis/numerics/spectral/functions.py",
+        old=(
+            "    if exposed:  # The sign is I - 2 P with the projection P on the left "
+            "half.\n"
+        ),
+        new="    if not t:\n",
+        tests=("test_functions_without_digits.ExactResults",),
+        origin="negative control of ADR-0762",
+        meaning="the sign keeps the errors of the triangular form",
+    ),
+    Mutant(
+        name="projection_changed_in_one_corner",
+        path="uncertis/numerics/spectral/_digits.py",
+        old="    below = m.scaled([row[:k] for row in inner[k:]], -1.0)\n",
+        new="    below = m.scaled([row[:k] for row in inner[k:]], 0.0)\n",
+        tests=("test_functions_without_digits.ExactResults",),
+        origin="negative control of ADR-0762",
+        meaning="the space of the other eigenvalues stays as it is",
+    ),
+    Mutant(
         name="group_taken_for_zero",
         path="uncertis/numerics/spectral/_small.py",
         old=(

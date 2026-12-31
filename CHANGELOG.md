@@ -83,7 +83,7 @@ the mathematics re-derived.
 - `matrix_square_root`, `matrix_logarithm`, `matrix_power` and `matrix_function` **returned matrices without a correct digit** for some matrices far from normal. The root of a matrix of whole numbers with three rows had an error of 448 times
   its size. The error of the triangular form is known from its residual now. It is removed from the result, or `ArithmeticError` is raised.
 - `matrix_sign` and `spectral_projector` **returned matrices with entries up to `1e12`** for systems with a position and a speed, whose double eigenvalue zero a rounding error moves to one side or the other. They raise an error now.
-  Ask for eigenvalues with `z.real < -1e-3` instead of `z.real < 0`.
+  Ask for eigenvalues with `z.real < -1e-3` instead of `z.real < 0`. For matrices far from normal their errors are up to 100,000 times smaller.
 - A group of equal eigenvalues far below the size of a matrix is no longer taken for zeros (a fault of ADR-0757 in this part).
 
 ### Added (samplers against exact laws, ADR-0761)

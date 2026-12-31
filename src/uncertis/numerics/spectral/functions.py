@@ -83,8 +83,6 @@ Result = tuple[tuple[Any, ...], ...]
 Analytic = Callable[[Any], Any]
 
 _LONGEST = 200
-#: Condition number of an eigenvalue from which on a function is checked
-_WANDERING = 1e3
 
 
 class BranchCutError(ValueError):
@@ -450,6 +448,7 @@ def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
     Raises:
         BranchCutError: If an eigenvalue is on the imaginary axis, or if rounding errors
             can move it there.
+        ArithmeticError: If rounding errors of the matrix leave no digit.
 
     References:
         [EQ-SPEC-SCHUR-002], [REF-HIGHAM-2008].
@@ -459,17 +458,14 @@ def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
     t, q = triangularized(level)
     n = len(t)
     try:
-        signs = [
-            0 if digits.is_inside(t, i, lambda z: z.real <= 0.0) else 1
-            for i in range(n)
-        ]
+        right, exposed = digits.sides(t, lambda z: z.real > 0.0)
     except ArithmeticError as error:
         raise BranchCutError(
             "an eigenvalue is on the imaginary axis, or a rounding error of the matrix "
             "can move it there"
         ) from error
-    ordered(t, q, signs)
-    k = signs.count(0)
+    ordered(t, q, list(map(int, right)))
+    k = right.count(False)
     found = m.unit(n)
     for i in range(k):
         found[i][i] = -1.0 + 0.0j
@@ -478,9 +474,15 @@ def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
     a = [row[:k] for row in t[:k]]
     b = [row[k:] for row in t[k:]]
     c = [[-2.0 * v for v in row[k:]] for row in t[:k]]
-    for i, row in enumerate(triangular_sylvester(a, b, c)):
+    across = triangular_sylvester(a, b, c)
+    for i, row in enumerate(across):
         found[i][k:] = row
-    return _realized(_back(q, found), units, matrix, None)
+    change: Rows = []
+    if exposed:  # The sign is I - 2 P with the projection P on the left half.
+        rest = digits.residual((level,), t, q)
+        change = digits.change_of_projection(t, m.scaled(across, -0.5), rest)
+        change = m.scaled(change, -2.0)
+    return _finished(found, change, q, units, matrix, "sign")
 
 
 @_equation("EQ-SPEC-FUN-004")
@@ -704,9 +706,8 @@ def _with_digits(
         [EQ-SPEC-FUN-001], [EQ-SPEC-DIG-001]. No other equation is evaluated.
 
     """
-    n, least = len(t), digits.rounding(t)
     form, turns = ([list(row) for row in x] for x in (t, q))
-    wanders = any(digits.condition(t, i, least) > _WANDERING for i in range(n))
+    wanders = digits.is_worn(t)
     value, error, way = _triangular_function(function, t, q)
     if not math.isfinite(m.size(value)):
         raise ArithmeticError("the function is not finite at an eigenvalue")
