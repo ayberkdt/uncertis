@@ -109656,7 +109656,7 @@
       "kind": "none",
       "revision": "tests.test_aerospace_attitude_estimation.SteadyStateClosedFormTests::test_riccati_reports_non_convergence"
     },
-    "basis": "self.assertEqual(slow.iterations, 50)",
+    "basis": "self.assertEqual(slow.iterations, 32)  # the last power of two",
     "x_oracle": "mathematical_property"
   },
   {

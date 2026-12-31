@@ -635,18 +635,18 @@ def steady_state_attitude_riccati(
 ) -> SteadyStateAttitude:
     """Return the steady-state covariance by solving the Riccati equation.
 
-    ``"doubling"`` runs a structure-preserving doubling iteration (a few dozen
-    steps even for slowly converging cases); ``"iteration"`` runs the library's
-    plain recursion :func:`uncertis.inverse.filtering.steady_state_kalman`, whose
-    convergence is only linear and may need very many steps for weak process
-    noise. Both are independent of the closed form.
+    ``"doubling"`` runs a structure-preserving doubling iteration for the limit of
+    the recursion that starts from zero; ``"iteration"`` runs the library's
+    :func:`uncertis.inverse.filtering.steady_state_kalman`, which starts from the
+    initial covariance of the model and gives the covariance after 1, 2, 4, 8, ...
+    steps of the recursion. Both are independent of the closed form.
 
     Args:
         model: The gyro and star-tracker model.
         method: ``"doubling"`` or ``"iteration"``.
         tolerance: Relative-change stopping tolerance.
-        max_iterations: Iteration limit (default 100 for doubling, 100000 for
-            the plain recursion).
+        max_iterations: Limit for the number of doublings (default 100), or for the
+            steps of the recursion with ``"iteration"`` (default ``10^15``).
 
     Returns:
         The :class:`SteadyStateAttitude`; ``converged`` is false when the
@@ -670,7 +670,7 @@ def steady_state_attitude_riccati(
         raise ValueError("method must be 'doubling' or 'iteration'")
     tol = _positive(tolerance, "tolerance")
     limit = (
-        (100 if method == "doubling" else 100_000)
+        (100 if method == "doubling" else 10**15)
         if max_iterations is None
         else _count(max_iterations, "max_iterations", 1)
     )

@@ -31,9 +31,10 @@ from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
-from uncertis.dynamics.control.riccati import divided, largest, times, transposed
+from uncertis.dynamics.control.riccati import largest, times, transposed
 from uncertis.dynamics.control.trajectory import _cholesky, _solved
 from uncertis.numerics.linalg import CSRMatrix
+from uncertis.numerics.matrix_equations._doubling import divided
 
 __all__ = ["StageFactorization", "stage_solver"]
 

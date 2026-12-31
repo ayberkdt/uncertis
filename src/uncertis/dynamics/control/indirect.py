@@ -41,9 +41,9 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.control.direct import ControlSolution, converted, sampled
 from uncertis.dynamics.control.problem import OptimalControlProblem
-from uncertis.dynamics.control.riccati import divided
 from uncertis.dynamics.control.scaling import ProblemUnits
 from uncertis.numerics.autodiff.graph import Program, trace_program
+from uncertis.numerics.matrix_equations._doubling import divided
 from uncertis.numerics.ode.taylor_series import TaylorFlow, TaylorSolution
 
 __all__ = ["Extremal", "solve_extremal"]

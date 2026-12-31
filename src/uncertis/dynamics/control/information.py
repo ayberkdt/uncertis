@@ -47,7 +47,6 @@ from uncertis.core._checks import finite_real, positive_real
 from uncertis.dynamics.control.riccati import (
     Matrix,
     Rows,
-    divided,
     even,
     plus,
     solve_discrete_riccati,
@@ -63,6 +62,7 @@ from uncertis.numerics.linalg import (
     symmetric_eigen,
 )
 from uncertis.numerics.linalg.nonsymmetric import eigenvalues_nonsymmetric
+from uncertis.numerics.matrix_equations._doubling import divided
 
 __all__ = ["ControlInformation", "information_for_control", "least_data_rate"]
 

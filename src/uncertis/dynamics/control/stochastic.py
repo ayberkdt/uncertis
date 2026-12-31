@@ -45,10 +45,11 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
-from uncertis.dynamics.control.riccati import divided, even, plus, times, transposed
+from uncertis.dynamics.control.riccati import even, plus, times, transposed
 from uncertis.dynamics.control.scaling import nearest_power
 from uncertis.numerics.linalg.dense import cholesky_semidefinite
 from uncertis.numerics.linalg.nonsymmetric import typical_sizes
+from uncertis.numerics.matrix_equations._doubling import divided
 from uncertis.numerics.optimize import Cone, solve_conic
 
 __all__ = [

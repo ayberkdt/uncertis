@@ -4982,6 +4982,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-FILT-KF-005": [
+      {
+        "certain": true,
+        "equation": "EQ-CTL-LQR-001",
+        "register": [
+          "Source"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-FILT-KF-006": [
       {
         "certain": false,

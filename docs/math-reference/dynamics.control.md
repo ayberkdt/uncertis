@@ -190,6 +190,7 @@ Let `f(P)` be the information, `P_0` positive definite, `L >= 0`, `s >= 0` and `
 - Used by:
   - [EQ-CTL-KKT-001](dynamics.control.md#eq-ctl-kkt-001--newton-system-by-stages) Newton system by stages (register Source)
   - [EQ-CTL-LQR-002](dynamics.control.md#eq-ctl-lqr-002--continuous-riccati-equation) Continuous Riccati equation (register formula; code `dynamics.control.riccati.solve_continuous_riccati` via `dynamics.control.riccati._Regulator.solution`)
+  - [EQ-FILT-KF-005](inverse.filtering.md#eq-filt-kf-005--discrete-riccati-steady-state) Discrete Riccati steady state (register Source)
 - Registry: [EQ-CTL-LQR-001](../equation-registry.md#eq-ctl-lqr-001--discrete-riccati-equation-by-doubling)
 
 ### EQ-CTL-LQR-002 — Continuous Riccati equation

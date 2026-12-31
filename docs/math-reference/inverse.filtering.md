@@ -503,16 +503,28 @@ update (Bayes): `p(x_k|y_1:k) ∝ p(y_k|x_k) p(x_k|y_1:k-1)`.
 `P^- = F (P^- - P^- H' (H P^- H' + R)^-1 H P^-) F' + Q`, iterated from
 `F P_0 F' + Q`; `K = P^- H' (H P^- H' + R)^-1`. For the scalar random walk
 (`F = H = 1`) the fixed point is `P^- = (q + sqrt(q^2 + 4qr))/2`.
+The covariance after `k` steps is `H_k + A_k' P (I + G_k P)^-1 A_k` for the
+start `P`, with `A_1 = F'`, `G_1 = H' R^-1 H`, `H_1 = Q`, and for twice as many
+steps, with `W = I + G H`: `A -> A W^-1 A`, `G -> G + A W^-1 G A'`,
+`H -> H + A' H W^-1 A`. So `H_k` is the covariance after `k` steps from zero.
 
 - Domain: time-invariant model satisfying the usual detectability and
   stabilizability conditions.
-- Meaning: the gain and covariance a long-running filter settles to;
-  non-convergence is reported, not raised.
+- Meaning: the gain and covariance a long-running filter settles to. It has
+  settled when the start no longer matters: when the covariances from `P` and
+  from zero differ by less than the tolerance, relative to the deviations of
+  both states of an entry. Non-convergence is reported, not raised. A filter
+  that needs `10^d` steps costs about `d` digits.
 - Code: `inverse.filtering.steady_state_kalman`.
 - Source: [REF-SIMON-2006, Chapter 7] and
-  [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001, Chapter 5].
+  [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001, Chapter 5]; the doubling is that of
+  [EQ-CTL-LQR-001], [REF-CHU-FAN-LIN-2005]. Checked against the closed form,
+  against single steps, and against a calculation with 180 digits.
   - [REF-SIMON-2006](../references.md#ref-simon-2006): Dan Simon. *Optimal State Estimation: Kalman, H-infinity, and Nonlinear Approaches*. Wiley, 2006. DOI: [10.1002/0470045345](https://doi.org/10.1002/0470045345).
   - [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001](../references.md#ref-bar-shalom-li-kirubarajan-2001): Yaakov Bar-Shalom, X. Rong Li, and Thiagalingam Kirubarajan. *Estimation with Applications to Tracking and Navigation*. Wiley, 2001. DOI: [10.1002/0471221279](https://doi.org/10.1002/0471221279).
+  - [REF-CHU-FAN-LIN-2005](../references.md#ref-chu-fan-lin-2005): E. K.-W. Chu, H.-Y. Fan, and W.-W. Lin. "A structure-preserving doubling algorithm for continuous-time algebraic Riccati equations." *Linear Algebra and its Applications* 396, 55-80, 2005. DOI: [10.1016/j.laa.2004.10.010](https://doi.org/10.1016/j.laa.2004.10.010).
+- Builds on:
+  - [EQ-CTL-LQR-001](dynamics.control.md#eq-ctl-lqr-001--discrete-riccati-equation-by-doubling) Discrete Riccati equation by doubling (register Source)
 - Used by:
   - [EQ-MEAS-FUS-004](measurement.md#eq-meas-fus-004--steady-state-of-a-random-walk-in-white-noise) Steady state of a random walk in white noise (register Source)
 - Registry: [EQ-FILT-KF-005](../equation-registry.md#eq-filt-kf-005--discrete-riccati-steady-state)

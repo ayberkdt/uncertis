@@ -42,12 +42,12 @@ from uncertis.numerics.linalg._rounded_products import rounded_products
 from uncertis.numerics.linalg.dense import (
     as_matrix,
     cholesky_semidefinite,
-    lu_solve_many,
     matmul,
     symmetric_eigen,
 )
 from uncertis.numerics.linalg.lyapunov import solve_continuous_lyapunov
 from uncertis.numerics.linalg.nonsymmetric import eigenvalues_nonsymmetric
+from uncertis.numerics.matrix_equations._doubling import divided, doubled, shifted
 
 __all__ = [
     "RiccatiSolution",
@@ -131,17 +131,6 @@ def negative(a: Rows) -> Matrix:
 
 
 @_source("REF-LAUB-1979", where=None, relation="background")
-def shifted(a: Rows, shift: float) -> Matrix:
-    """Return ``a + shift I``.
-
-    References:
-        [REF-LAUB-1979]. No mathematical equation is evaluated.
-
-    """
-    return tuple([(*row[:i], row[i] + shift, *row[i + 1 :]) for i, row in enumerate(a)])
-
-
-@_source("REF-LAUB-1979", where=None, relation="background")
 def even(a: Rows) -> Matrix:
     """Return the symmetric part of a matrix.
 
@@ -161,31 +150,6 @@ def largest(a: Rows) -> float:
 
     """
     return max(map(abs, chain.from_iterable(a)), default=0.0)
-
-
-@_source("REF-LAUB-1979", where=None, relation="background")
-def divided(a: Rows, b: Rows) -> Matrix:
-    """Return ``a^(-1) b`` by elimination with pivoting on scaled rows.
-
-    Raises:
-        ArithmeticError: If the matrix is singular.
-
-    References:
-        [REF-LAUB-1979]. No equation of the registry is evaluated.
-
-    """
-    left, right = [], []
-    for row, other in zip(a, b, strict=True):
-        top = max(map(abs, row))
-        if not 0.0 < top < math.inf:
-            raise ArithmeticError("the matrix is singular")
-        left.append(tuple([v / top for v in row]))
-        right.append(tuple([v / top for v in other]))
-    try:
-        columns = lu_solve_many(tuple(left), tuple(zip(*right, strict=True)))
-    except ValueError:
-        raise ArithmeticError("the matrix is singular") from None
-    return tuple(zip(*columns, strict=True))
 
 
 @dataclass(frozen=True, slots=True)
@@ -440,20 +404,13 @@ def _double(a: Matrix, g: Matrix, h: Matrix) -> tuple[Matrix, int]:
         [EQ-CTL-LQR-001], [REF-CHU-FAN-LIN-2005].
 
     """
-    n = len(a)
     for k in range(1, _MOST_DOUBLINGS + 1):
-        w = shifted(times(g, h), 1.0)
-        beside = times(g, transposed(a))
         try:
-            both = divided(w, [(*x, *y) for x, y in zip(a, beside, strict=True)])
+            a, g, fresh = doubled(a, g, h)
         except ArithmeticError:
             break
-        left, right = tuple([row[:n] for row in both]), tuple([row[n:] for row in both])
-        fresh = plus(h, times(transposed(a), times(h, left)))
-        g = even(plus(g, times(a, right)))
-        a = times(a, left)
         change = plus(fresh, h, -1.0)
-        h = even(fresh)
+        h = fresh
         if not largest(change) < math.inf:
             break
         roots = [math.sqrt(abs(row[i])) for i, row in enumerate(h)]

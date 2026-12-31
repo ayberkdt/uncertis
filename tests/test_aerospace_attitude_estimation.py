@@ -225,7 +225,7 @@ class SteadyStateClosedFormTests(unittest.TestCase):
             model, method="iteration", max_iterations=50
         )
         self.assertFalse(slow.converged)
-        self.assertEqual(slow.iterations, 50)
+        self.assertEqual(slow.iterations, 32)  # the last power of two
         tight = steady_state_attitude_riccati(model, max_iterations=1)
         self.assertFalse(tight.converged)
 

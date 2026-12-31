@@ -182456,7 +182456,7 @@
     "dependency_files": [],
     "spec": {
       "revision": 1,
-      "summary": "Iterates the discrete Riccati recursion of a time-invariant linear-Gaussian model to its fixed point and returns the steady predicted and filtered covariances and gain.",
+      "summary": "Finds the fixed point of the discrete Riccati recursion of a time-invariant linear-Gaussian model by doubling the number of steps, and returns the steady predicted and filtered covariances and gain.",
       "inputs": [
         {
           "name": "model",
@@ -264773,7 +264773,7 @@
       "required_claims": [
         {
           "claim_id": "uncertis.steady_state_attitude_riccati#iteration_limit_reported",
-          "proposition": "With method iteration and max_iterations 50, the result reports converged as false after 50 iterations.",
+          "proposition": "With method iteration and max_iterations 50, the result reports converged as false after 32 iterations, the last power of two below the limit.",
           "requirement": {
             "kind": "code_test"
           }

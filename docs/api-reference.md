@@ -4662,7 +4662,7 @@ State-space filtering and smoothing (sequential Bayesian state estimation).
 | `StateSpaceObservationModel` | class | Linear Gaussian state-space model with parameters in every object. |
 | `StateSpaceParameterModel` | class | Linear Gaussian state-space model with parameters in ``F``, ``Q``, ``R``. |
 | `StateSpaceSimulation` | class | One simulated trajectory of a state-space model. |
-| `steady_state_kalman` | function | Iterate the discrete Riccati recursion to its fixed point. |
+| `steady_state_kalman` | function | Return the fixed point of the discrete Riccati recursion. |
 | `SteadyStateKalman` | class | Limit of the Riccati recursion for a time-invariant model. |
 | `systematic_resample` | function | Return ancestor indices by systematic resampling. |
 | `univariate_splitting` | function | Return the equal-variance mixture approximation of ``N(0, 1)``. |

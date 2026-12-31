@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0753)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0754)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,12 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (steady state of a Kalman filter, ADR-0754)
+
+- `steady_state_kalman` said **`converged=True` too early** if one state has much smaller numbers than another one, such as an angle in radians beside a distance in metres. Changes were compared with the largest entry of the
+  covariance. In an example the variance of the small state was 909 times too large. Now every state is judged by its own deviation, and the steps are doubled: 200 random filters take 0.09 seconds instead of 5.9, and all settle.
+- Its default for `max_iterations` is `10^15` instead of 10,000, and `iterations` is a power of two.
 
 ### Fixed (powers of matrices, ADR-0752)
 
