@@ -1126,16 +1126,17 @@ spectral norm of `A`.
 
 ### EQ-LINALG-LTI-001 — Matrix exponential by scaling, Taylor polynomial and squaring
 
-`exp(M) = D (sum_(k=0)^(19) (B / 2^s)^k / k!)^(2^s) D^(-1)` with `M = D B D^(-1)` balanced by powers of two ([EQ-LINALG-BAL-001]) and `s` the smallest nonnegative integer for which the infinity norm of `B / 2^s` is below `1/2`. With `r(X) = ||X||_F / n^(1/2)` the square of `X` multiplies relative rounding errors by at most a constant times `r(X)^2 / r(X^2)`. For a nilpotent matrix `exp(M) = sum_(k=0)^(n-1) M^k / k!` exactly.
+`exp(M) = D (sum_(k=0)^(19) (B / 2^s)^k / k!)^(2^s) D^(-1)` with `M = D B D^(-1)` balanced by powers of two ([EQ-LINALG-BAL-001]) and `s` the smallest nonnegative integer for which the infinity norm of `B / 2^s` is below `1/2`. The diagonal of `X = exp(h B)` is kept as `x_ii` and as `y_i = x_ii - 1`. For twice the time `y_i` becomes `2 y_i + y_i^2 + sum_(k != i) x_ik x_ki`, and then `x_ii = 1 + y_i` if `|y_i| < 1/2`, and `y_i = x_ii - 1` otherwise. With `r(X) = ||X||_F / n^(1/2)` the square of `X` multiplies relative rounding errors by at most a constant times `r(X)^2 / r(X^2)`. For a nilpotent matrix `exp(M) = sum_(k=0)^(n-1) M^k / k!` exactly.
 
 - Domain: a square real matrix. In rational arithmetic only the nilpotent case is offered, because the exponential of a rational matrix is not rational in general.
-- Meaning: the truncation error of the polynomial is below `(1/2)^20 / 20!` relative to the scaled exponential and is negligible in double precision; the error of the result is dominated by rounding. For a normal matrix `r(X)^2 <= r(X^2)`, and nothing is lost by the squares. If the product of the quotients above one is larger than `2^16`, the result comes from [EQ-LINALG-LTI-004]. No error bound is returned.
+- Meaning: the truncation error of the polynomial is below `(1/2)^20 / 20!` relative to the scaled exponential and is negligible in double precision; the error of the result is dominated by rounding. For a normal matrix `r(X)^2 <= r(X^2)`, and nothing is lost by the squares; without negative entries in `X` nothing can cancel either. If the product of the quotients above one is larger than `2^10`, the result comes from [EQ-LINALG-LTI-004]. No error bound is returned. For 10,000 matrices of ten kinds the error, with either method, was at most 3 times what a relative error of `n 2^(-53)` in the whole matrix changes. If slow and fast states stand together, every entry has digits of its own: for random matrices with rates over ten to twelve powers of ten the errors were at most 12 times what relative errors of `n 2^(-53)` in the single entries change.
 - Code: `numerics.linalg.matrix_exponential`.
-- Source: scaling and squaring with a Taylor polynomial, among the methods surveyed in [REF-MOLER-VAN-LOAN-2003] (not consulted for this record). The truncation bound is the tail of the exponential series for a norm below `1/2`. The loss of the squares is derived in section 47 of `docs/research/groups-and-operators/derivations.md`. Checked against ball arithmetic.
+- Source: scaling and squaring with a Taylor polynomial, among the methods surveyed in [REF-MOLER-VAN-LOAN-2003] (not consulted for this record). The truncation bound is the tail of the exponential series for a norm below `1/2`. The loss of the squares is derived in section 47 of `docs/research/groups-and-operators/derivations.md`, the two forms of the diagonal in section 48. Checked against ball arithmetic.
   - [REF-MOLER-VAN-LOAN-2003](../references.md#ref-moler-van-loan-2003): Cleve Moler and Charles Van Loan. "Nineteen Dubious Ways to Compute the Exponential of a Matrix, Twenty-Five Years Later." *SIAM Review* 45(1), 3-49, 2003. DOI: [10.1137/s00361445024180](https://doi.org/10.1137/s00361445024180).
 - Builds on:
   - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register formula)
 - Used by:
+  - [EQ-LINALG-LTI-002](numerics.linalg.md#eq-linalg-lti-002--discretization-of-a-linear-stochastic-differential-equation) Discretization of a linear stochastic differential equation (register formula)
   - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register Domain; code `numerics.linalg.lyapunov.matrix_exponential` via `numerics.linalg._exponential.exponential`)
   - [EQ-MEAS-SIG-017](measurement.md#eq-meas-sig-017--exact-zero-order-hold-discretization-of-the-second-order-sensor) Exact zero-order-hold discretization of the second-order sensor (register Domain)
   - [EQ-SUR-SSGP-002](uq.surrogates.md#eq-sur-ssgp-002--matern-kernel-with-half-integer-smoothness-as-a-state-space-model) Matern kernel with half-integer smoothness as a state-space model (register Source)
@@ -1145,15 +1146,18 @@ spectral norm of `A`.
 
 ### EQ-LINALG-LTI-002 — Discretization of a linear stochastic differential equation
 
-For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x(t) + q`, `q ~ N(0, Q)`, with `A = exp(F h)` and `Q = int_0^h exp(F s) Q_c exp(F' s) ds`. Both follow from one exponential of a block matrix: `exp([[F, Q_c], [0, -F']] h) = [[A, B], [0, (A')^-1]]` and `Q = B A'`.
+For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x(t) + q`, `q ~ N(0, Q)`, with `A = exp(F h)` and `Q = int_0^h exp(F s) Q_c exp(F' s) ds`. For twice the time `Q(2 t) = Q(t) + A(t) Q(t) A(t)'`. The first small time `t = h / 2^s` of [EQ-LINALG-LTI-001] starts with `Q(t) = sum_(k=1)^(19) V_k`, `V_1 = Q_c t`, `V_k = (F t V_(k-1) + V_(k-1) F' t) / k`. In rational arithmetic both follow from one exponential of a block matrix: `exp([[F, Q_c], [0, -F']] h) = [[A, B], [0, (A')^-1]]` and `Q = B A'`.
 
 - Domain: `F` square, `Q_c` symmetric of the same size, `h > 0`.
-- Meaning: `Q` is computed without a difference of nearly equal matrices. For a stationary system `Q = P - A P A'` ([EQ-LINALG-LTI-003]), which loses digits by cancellation for a small step.
+- Meaning: `Q` is a sum of covariances, so nothing cancels. The block matrix contains `exp(-F' h)`, which grows as fast as the fastest state falls: with floating-point numbers `B A'` has lost all digits if the largest rate times the step is above 40. For a stationary system `Q = P - A P A'` ([EQ-LINALG-LTI-003]), which loses digits by cancellation for a small step. Errors of `q_ij` are small relative to `(q_ii q_jj)^(1/2)`. For an oscillator with the damping ratio `zeta` they are about `2^(-53) / zeta`.
 - Code: `numerics.linalg.discretize_linear_sde`.
-- Source: the block form is due to [REF-VAN-LOAN-1978], not read; it is verified here (ADR-0562) by differentiating the block exponential with respect to `h`. Checked in rational arithmetic on a nilpotent drift and against multiprecision quadrature.
+- Source: derived in section 48 of `docs/research/groups-and-operators/derivations.md`. The block form is due to [REF-VAN-LOAN-1978], not read; it is verified here (ADR-0562) by differentiating the block exponential with respect to `h`. Checked in rational arithmetic on a nilpotent drift, and against the block form in ball arithmetic and with whole numbers of 500 digits.
   - [REF-VAN-LOAN-1978](../references.md#ref-van-loan-1978): C. Van Loan. "Computing Integrals Involving the Matrix Exponential." *IEEE Transactions on Automatic Control* 23(3), 395-404, 1978. DOI: [10.1109/TAC.1978.1101743](https://doi.org/10.1109/TAC.1978.1101743). Cited for attribution of the block-matrix exponential that gives the transition matrix and the accumulated noise covariance of a linear stochastic differential equation together. Metadata checked against Crossref (2026-12-08). The article itself was not consulted: [EQ-LINALG-LTI-002] is verified in the equation registry and checked in rational arithmetic.
+- Builds on:
+  - [EQ-LINALG-LTI-001](numerics.linalg.md#eq-linalg-lti-001--matrix-exponential-by-scaling-taylor-polynomial-and-squaring) Matrix exponential by scaling, Taylor polynomial and squaring (register formula)
 - Used by:
   - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula)
+  - [EQ-SUR-LFM-007](uq.surrogates.md#eq-sur-lfm-007--kalman-evidence-and-smoother-of-the-state-space-latent-force-model) Kalman evidence and smoother of the state-space latent force model (register formula)
 - See also:
   - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register Meaning)
 - Registry: [EQ-LINALG-LTI-002](../equation-registry.md#eq-linalg-lti-002--discretization-of-a-linear-stochastic-differential-equation)
@@ -1183,10 +1187,10 @@ For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x
 
 ### EQ-LINALG-LTI-004 — Exponential from squares of a triangular form
 
-`exp(M) = D Q (sum_(k=0)^(19) (T / 2^s)^k / k!)^(2^s) Q* D^(-1)` with `M = D B D^(-1)` balanced ([EQ-LINALG-BAL-001]) and `B = Q T Q*`, `T` upper triangular ([EQ-SPEC-SCHUR-001]).
+`exp(M) = D Q (sum_(k=0)^(19) (T / 2^s)^k / k!)^(2^s) Q* D^(-1)` with `M = D B D^(-1)` balanced ([EQ-LINALG-BAL-001]) and `B = Q T Q*`, `T` upper triangular ([EQ-SPEC-SCHUR-001]). After every square the diagonal is replaced by `exp(h t_ii)`.
 
 - Domain: a square real matrix. The function uses it where the squares of `B` itself lose digits, see [EQ-LINALG-LTI-001].
-- Meaning: the exponential of a stable matrix far from normal ones is small, but the numbers on the way are large and cancel each other. In the triangular form nothing cancels on the diagonal, so the errors fall as fast as the exponential does. This is an observation, not a theorem: for 10,000 matrices of ten kinds the error was at most 8 times what a relative error of `n 2^(-53)` in the matrix changes.
+- Meaning: the exponential of a stable matrix far from normal ones is small, but the numbers on the way are large and cancel each other. In the triangular form nothing cancels on the diagonal, so the errors fall as fast as the exponential does. This is an observation, not a theorem.
 - Code: `numerics.linalg.matrix_exponential`.
 - Source: derived in section 47 of `docs/research/groups-and-operators/derivations.md`. Checked against ball arithmetic and against whole numbers with 500 digits.
 - Builds on:

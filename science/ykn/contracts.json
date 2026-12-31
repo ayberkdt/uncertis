@@ -50666,7 +50666,7 @@
       "x_research": [],
       "x_condition_basis": {
         "C.matching_sizes": "if len(q) != size:",
-        "C.nilpotent_drift_when_exact": "exponential = matrix_exponential(block, exact=use_exact)",
+        "C.nilpotent_drift_when_exact": "exponential = matrix_exponential(block, exact=True)",
         "C.positive_finite_step": "if not (h > 0 and (use_exact or math.isfinite(cast(float, h)))):",
         "C.real_step": "if isinstance(step, bool) or not isinstance(step, Real):",
         "C.square_diffusion": "q = _square(diffusion, use_exact, \"diffusion\")",
@@ -112085,7 +112085,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.finite_result": "if not all(map(math.isfinite, chain.from_iterable(found))):",
+        "C.finite_result": "if not all(map(math.isfinite, chain.from_iterable(rows))):",
         "C.nilpotent_when_exact": "\"the matrix is not nilpotent; its exponential is not computed in \"",
         "C.square_matrix": "base = _square(matrix, use_exact, \"matrix\")"
       },

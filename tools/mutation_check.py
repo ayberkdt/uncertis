@@ -12703,8 +12703,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="structure_lti_noise_without_the_transpose",
         path="uncertis/numerics/linalg/lyapunov.py",
-        old="product = _matmul(upper, transposed, use_exact)",
-        new="product = _matmul(upper, transition, use_exact)",
+        old="_matmul(upper, transposed, True)",
+        new="_matmul(upper, transition, True)",
         tests=(
             "test_semiseparable.TestDiscretization",
         ),
@@ -12727,11 +12727,11 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         path="uncertis/numerics/linalg/_exponential.py",
         old=(
             "        for _ in range(squarings):\n"
-            "            result = _multiplied(result, result)\n"
+            "            if noise:\n"
         ),
         new=(
             "        for _ in range(max(0, squarings - 1)):\n"
-            "            result = _multiplied(result, result)\n"
+            "            if noise:\n"
         ),
         tests=(
             "test_semiseparable.TestMatrixExponential",
@@ -23120,7 +23120,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="exponential_never_from_the_triangle",
         path="uncertis/numerics/linalg/_exponential.py",
-        old="_MOST_LOST = 2.0**16\n",
+        old="_MOST_LOST = 2.0**10\n",
         new="_MOST_LOST = math.inf\n",
         tests=("test_matrix_exponential.ExponentialTests.test_a_double_eigenvalue",),
         origin="negative control of ADR-0750",
@@ -23147,8 +23147,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="exponential_units_the_wrong_way",
         path="uncertis/numerics/linalg/_exponential.py",
-        old="math.ldexp(v, a - b)",
-        new="math.ldexp(v, b - a)",
+        old="_with_units(result, units, [-u for u in units], 0)",
+        new="_with_units(result, [-u for u in units], units, 0)",
         tests=("test_matrix_exponential.ExponentialTests.test_ordinary_matrices_with_units",),
         origin="negative control of ADR-0750",
         meaning="the units of a balanced matrix are put back upside down",
@@ -23157,13 +23157,85 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         name="exponential_overflow_with_another_error",
         path="uncertis/numerics/linalg/_exponential.py",
         old=(
-            "    except (OverflowError, ValueError):  # Sums of numbers that are not "
-            "finite.\n"
+            "    except (OverflowError, ValueError) as error:  # Sums that are not "
+            "finite\n"
         ),
-        new="    except OverflowError:  # Sums of numbers that are not finite.\n",
+        new="    except OverflowError as error:  # Sums that are not finite\n",
         tests=("test_matrix_exponential.ExponentialTests.test_matrices_of_any_size",),
         origin="negative control of ADR-0750",
         meaning="an exponential out of range raises an error about infinite sums",
+    ),
+    Mutant(
+        name="exponential_distance_from_one_forgotten",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="        if abs(distance) < 0.5:\n",
+        new="        if abs(distance) < 0.0:\n",
+        tests=("test_matrix_exponential.StiffTests.test_coupled_states",),
+        origin="negative control of ADR-0751",
+        meaning="slow states lose the digits by which fast ones are larger",
+    ),
+    Mutant(
+        name="exponential_distance_without_other_states",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="math.fsum([short[i], short[i], *terms])",
+        new="math.fsum([short[i], short[i], short[i] * short[i]])",
+        tests=("test_matrix_exponential.ExponentialTests.test_ordinary_matrices_with_units",),
+        origin="negative control of ADR-0751",
+        meaning="couplings do not reach the diagonal of a square",
+    ),
+    Mutant(
+        name="exponential_loss_without_a_sign",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="    signed = min(map(min, result)) < 0.0\n",
+        new="    signed = True\n",
+        tests=("test_matrix_exponential.LossTests.test_normal_matrices_lose_nothing",),
+        origin="negative control of ADR-0751",
+        meaning="rates of jumps are said to lose digits, and lose them in the triangle",
+    ),
+    Mutant(
+        name="exponential_triangle_without_its_diagonal",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="        row[i] = cmath.exp(times * small[i][i])\n",
+        new="        row[i] = row[i] + 0.0 * times\n",
+        tests=("test_matrix_exponential.StiffTests.test_a_slow_state_beside_a_lossy_block",),
+        origin="negative control of ADR-0751",
+        meaning="a slow state loses digits in the triangular form",
+    ),
+    Mutant(
+        name="noise_of_one_half_of_a_product",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="[v + 0.5 * (a + b) for v, a, b in zip(*rows, strict=True)]",
+        new="[v + a for v, a, b in zip(*rows, strict=True)]",
+        tests=("test_matrix_exponential.NoiseTests.test_random_systems",),
+        origin="negative control of ADR-0751",
+        meaning="a covariance is not symmetric",
+    ),
+    Mutant(
+        name="noise_series_with_a_wrong_divisor",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="[(a + b) / k for a, b in zip(*rows, strict=True)]",
+        new="[(a + b) / (k + 1) for a, b in zip(*rows, strict=True)]",
+        tests=("test_matrix_exponential.NoiseTests.test_a_fast_and_a_slow_state",),
+        origin="negative control of ADR-0751",
+        meaning="the noise of the first small step is wrong",
+    ),
+    Mutant(
+        name="noise_with_the_load_of_the_whole_step",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="-a - b - top - squarings",
+        new="-a - b - top",
+        tests=("test_matrix_exponential.NoiseTests.test_a_fast_and_a_slow_state",),
+        origin="negative control of ADR-0751",
+        meaning="the load is not divided with the time",
+    ),
+    Mutant(
+        name="exponential_two_diagonals_that_drift",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="            distance = found[i][i] - 1.0\n",
+        new="            distance = distance + 0.0\n",
+        tests=("test_matrix_exponential.StiffTests.test_two_forms_of_the_diagonal",),
+        origin="negative control of ADR-0751",
+        meaning="the two forms of the diagonal belong to different matrices",
     ),
 )
 

@@ -65,7 +65,7 @@ from uncertis.core._checks import finite_value as _real
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
-from uncertis.numerics.linalg import Vector
+from uncertis.numerics.linalg import Vector, discretize_linear_sde
 from uncertis.numerics.optimize import minimize_bfgs
 from uncertis.uq.surrogates.gp_advanced import (
     _backward,
@@ -1758,35 +1758,6 @@ def _mt(a: _Matrix) -> _Matrix:
     return [list(col) for col in zip(*a, strict=True)]
 
 
-@_source("REF-GOLUB-VANLOAN-2013", where=None, relation="background")
-@_source("REF-VAN-LOAN-1976", where=None, relation="background")
-def _expm(matrix: _Matrix) -> _Matrix:
-    """Matrix exponential by scaling and squaring with an 18-term Taylor series.
-
-    The matrix is scaled to infinity norm at most ``1/2`` (truncation error
-    below ``1e-22``) and squared back.
-
-    References:
-        [REF-VAN-LOAN-1976], [REF-GOLUB-VANLOAN-2013].
-
-    """
-    n = len(matrix)
-    norm = max(sum(abs(v) for v in row) for row in matrix)
-    squarings = 0 if norm <= 0.5 else math.ceil(math.log2(norm / 0.5))
-    factor = 2.0**-squarings
-    a = [[v * factor for v in row] for row in matrix]
-    result = [[(1.0 if i == j else 0.0) + a[i][j] for j in range(n)] for i in range(n)]
-    term = [row[:] for row in a]
-    for k in range(2, 19):
-        term = [[v / k for v in row] for row in _mm(term, a)]
-        for i in range(n):
-            for j in range(n):
-                result[i][j] += term[i][j]
-    for _ in range(squarings):
-        result = _mm(result, result)
-    return result
-
-
 @dataclass(frozen=True, slots=True)
 class _StateModel:
     """Assembled continuous-time state-space model (internal).
@@ -1851,33 +1822,6 @@ def _assemble_state_model(
         for j in range(nf):
             p0[fs + i][fs + j] = force_p[i][j]
     return _StateModel(drift, diffusion, p0, tuple(outputs), fs)
-
-
-@_equation("EQ-SUR-LFM-007")
-@_source("REF-VAN-LOAN-1976", where=None, relation="background")
-def _discretize(model: _StateModel, step: float) -> tuple[_Matrix, _Matrix]:
-    """Return ``A = exp(F dt)`` and ``Q = int exp(F s) G exp(F' s) ds``.
-
-    Q is computed by the Van Loan block exponential of ``[[F, G], [0, -F']]``
-    [EQ-SUR-LFM-007].
-
-    References:
-        [REF-VAN-LOAN-1976], [EQ-SUR-LFM-007].
-
-    """
-    n = len(model.drift)
-    big = [[0.0] * (2 * n) for _ in range(2 * n)]
-    for i in range(n):
-        for j in range(n):
-            big[i][j] = model.drift[i][j] * step
-            big[i][n + j] = model.diffusion[i][j] * step
-            big[n + i][n + j] = -model.drift[j][i] * step
-    ex = _expm(big)
-    a = [row[:n] for row in ex[:n]]
-    b = [row[n:] for row in ex[:n]]
-    q = _mm(b, _mt(a))
-    q = [[0.5 * (q[i][j] + q[j][i]) for j in range(n)] for i in range(n)]
-    return a, q
 
 
 @dataclass(frozen=True, slots=True)
@@ -1990,7 +1934,11 @@ def _kalman(
         if k > 0:
             key = float(f"{t - stamps[k - 1]:.9g}")
             if key not in cache:
-                cache[key] = _discretize(model, key)
+                flow, noise = discretize_linear_sde(model.drift, model.diffusion, key)
+                cache[key] = (
+                    [[float(v) for v in row] for row in flow],
+                    [[float(v) for v in row] for row in noise],
+                )
             a, q = cache[key]
             mean = [sum(a[i][j] * mean[j] for j in range(n)) for i in range(n)]
             cov = _mm(_mm(a, cov), _mt(a))

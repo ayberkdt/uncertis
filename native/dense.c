@@ -624,6 +624,8 @@ static PyObject *run_matmul(PyObject *const *args, Py_ssize_t count, PyObject *n
     return result;
 }
 
+enum { MOST_FACTORIALS = 22 }; /* The factorials up to this one are floats. */
+
 /* C = A B for square matrices; 0 if an entry is too large for the next product. */
 static int square_product(const double *a, const double *b, Py_ssize_t n, double *out)
 {
@@ -658,36 +660,168 @@ static int load_exponent(PyObject *object, int *value)
     return PyLong_CheckExact(object) && beyond == 0 && number >= -3000 && number <= 3000;
 }
 
-/* x[i][j] 2^(units[i] - units[j]) for all entries; 0 if one gets too large */
-static int with_units(double *x, const int *units, Py_ssize_t n)
+/* x[i][j] 2^(units[i] + sign units[j] + common) for all entries; 0 if one gets too large */
+static int with_units(double *x, const int *units, Py_ssize_t n, int sign, int common)
 {
     int fine = 1;
     for (Py_ssize_t i = 0; i < n; i++)
         for (Py_ssize_t j = 0; j < n; j++) {
             double *entry = x + i * n + j;
-            *entry = units[i] == units[j] ? *entry : ldexp(*entry, units[i] - units[j]);
+            const int power = units[i] + sign * units[j] + common;
+            *entry = power == 0 ? *entry : ldexp(*entry, power);
             fine = fine && isfinite(*entry);
         }
     return fine;
 }
 
-/* (A, units, size, terms, most): exp(M) for M = 2^size D A D^(-1) from squares of a Taylor
- * polynomial, and the loss of the squares. They end when it is above ``most``. */
+/* The matrices of an exponential: powers of the small matrix, the sum or the last square with the
+ * distances of its diagonal from one, and the integral, which is NULL without a load */
+typedef struct {
+    Py_ssize_t n;
+    double *power[5]; /* the first, second, third and fourth one */
+    double *total, *next, *distance, *noise, *term;
+} Squares;
+
+static void exchange(double **a, double **b)
+{
+    double *old = *a;
+    *a = *b;
+    *b = old;
+}
+
+/* The Taylor polynomial of the small matrix in powers of the fourth one, first without the
+ * identity */
+static int polynomial(Squares *s, Py_ssize_t terms)
+{
+    const Py_ssize_t n = s->n, top = terms / 4;
+    double **x = s->power, weight[MOST_FACTORIALS + 4] = {1.0}, factorial = 1.0;
+    for (Py_ssize_t k = 1; k <= terms; k++) {
+        factorial *= (double)k;
+        weight[k] = 1.0 / factorial;
+    }
+    for (Py_ssize_t k = 0; k < n * n; k++)
+        s->total[k] = 0.0;
+    int fine = square_product(x[1], x[1], n, x[2]) && square_product(x[2], x[1], n, x[3]) &&
+               square_product(x[2], x[2], n, x[4]);
+    for (Py_ssize_t block = top; fine && block >= 0; block--) {
+        const double *w = weight + 4 * block, unit = block > 0 ? w[0] : 0.0;
+        if (block < top) {
+            fine = square_product(s->total, x[4], n, s->next);
+            exchange(&s->total, &s->next);
+        }
+        for (Py_ssize_t k = 0; fine && k < n * n; k++) {
+            const double one = k % (n + 1) == 0 ? 1.0 : 0.0;
+            s->total[k] = s->total[k] + w[3] * x[3][k] + w[2] * x[2][k] + w[1] * x[1][k] +
+                          unit * one;
+            fine = moderate(s->total[k]);
+        }
+    }
+    for (Py_ssize_t i = 0; i < n; i++) {
+        s->distance[i] = s->total[i * (n + 1)];
+        s->total[i * (n + 1)] = 1.0 + s->distance[i];
+    }
+    return fine;
+}
+
+/* The next square; ``distance`` has room for the factors of a sum behind its n numbers. */
+static int squared(Squares *s)
+{
+    const Py_ssize_t n = s->n;
+    double *a = s->distance + n, *b = a + n + 2;
+    int fine = square_product(s->total, s->total, n, s->next);
+    for (Py_ssize_t i = 0; fine && i < n; i++) {
+        const double old = s->distance[i];
+        for (Py_ssize_t k = 0; k < n; k++) {
+            a[k] = k == i ? old : s->total[i * n + k];
+            b[k] = k == i ? old : s->total[k * n + i];
+        }
+        a[n] = a[n + 1] = old;
+        b[n] = b[n + 1] = 1.0;
+        fine = dot_rounded_once(a, b, n + 2, s->distance + i) && moderate(s->distance[i]);
+        if (fabs(s->distance[i]) < 0.5)
+            s->next[i * (n + 1)] = 1.0 + s->distance[i];
+        else /* Two numbers with errors of their own would drift apart. */
+            s->distance[i] = s->next[i * (n + 1)] - 1.0;
+    }
+    exchange(&s->total, &s->next);
+    return fine;
+}
+
+/* The integral over the first small time as a power series; its load is in ``noise``. */
+static int first_integral(Squares *s, Py_ssize_t terms)
+{
+    const Py_ssize_t n = s->n;
+    memcpy(s->term, s->noise, sizeof(double) * (size_t)(n * n));
+    int fine = 1;
+    for (Py_ssize_t k = 2; fine && k <= terms; k++) {
+        fine = square_product(s->power[1], s->term, n, s->next);
+        for (Py_ssize_t i = 0; fine && i < n; i++)
+            for (Py_ssize_t j = 0; j < n; j++) {
+                s->term[i * n + j] = (s->next[i * n + j] + s->next[j * n + i]) / (double)k;
+                s->noise[i * n + j] = s->noise[i * n + j] + s->term[i * n + j];
+            }
+    }
+    return fine;
+}
+
+/* N + X N X' for the exponential X in ``total`` and the integral N in ``noise`` */
+static int integral_for_twice_the_time(Squares *s)
+{
+    const Py_ssize_t n = s->n;
+    double *turned = s->power[2], *moved = s->power[3];
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++)
+            turned[j * n + i] = s->total[i * n + j];
+    int fine = square_product(s->total, s->noise, n, s->next) &&
+               square_product(s->next, turned, n, moved);
+    for (Py_ssize_t i = 0; fine && i < n; i++)
+        for (Py_ssize_t j = 0; fine && j < n; j++) {
+            double *entry = s->noise + i * n + j;
+            *entry = *entry + 0.5 * (moved[i * n + j] + moved[j * n + i]);
+            fine = moderate(*entry);
+        }
+    return fine;
+}
+
+/* The load in the units of the states and for the first small time, with entries below one; the
+ * exponent of the common factor that is taken out */
+static int load_in_units(double *load, const int *units, Py_ssize_t n, int squarings)
+{
+    int top = 0, found = 0, exponent;
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++)
+            if (load[i * n + j] != 0.0) {
+                frexp(load[i * n + j], &exponent);
+                exponent = exponent - units[i] - units[j];
+                top = !found || exponent > top ? exponent : top;
+                found = 1;
+            }
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++)
+            load[i * n + j] = ldexp(load[i * n + j], -units[i] - units[j] - top - squarings);
+    return top;
+}
+
+/* (A, units, size, W, terms, most): exp(M) for M = 2^size D A D^(-1) from squares of a Taylor
+ * polynomial, the integral of exp(s M) W exp(s M') for s from 0 to 1 or None without W, and the
+ * loss of the squares. They end when it is above ``most``. */
 static PyObject *run_exponential(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
-    enum { MOST_FACTORIALS = 22 }; /* The factorials up to this one are floats. */
-    Table m = {0, 0, NULL};
+    Table m = {0, 0, NULL}, load = {0, 0, NULL};
     Py_ssize_t terms;
     int size;
-    if (names != NULL || count != 5 || !load_exponent(args[2], &size) ||
-        !load_count(args[3], &terms) || terms > MOST_FACTORIALS ||
-        !PyFloat_CheckExact(args[4]) || !load_table(args[0], &m, 1))
+    if (names != NULL || count != 6 || !load_exponent(args[2], &size) ||
+        !load_count(args[4], &terms) || terms > MOST_FACTORIALS ||
+        !PyFloat_CheckExact(args[5]) || !load_table(args[0], &m, 1))
         return NULL;
-    const Py_ssize_t n = m.rows, cells = n * n, top = terms / 4;
-    const double most = PyFloat_AS_DOUBLE(args[4]);
-    double *room = m.columns == n && length_of(args[1]) == n ? doubles(5 * cells) : NULL;
-    int *units = room != NULL ? PyMem_Calloc((size_t)n, sizeof(int)) : NULL, fine = units != NULL;
-    double norm = 0.0;
+    const int with_load = args[3] != Py_None;
+    const Py_ssize_t n = m.rows, cells = n * n;
+    const double most = PyFloat_AS_DOUBLE(args[5]);
+    int fine = m.columns == n && length_of(args[1]) == n &&
+               (!with_load || (load_table(args[3], &load, 1) && load.rows == n && load.columns == n));
+    double *room = fine && n < MOST_TERMS - 2 ? doubles(6 * cells + 3 * n + 4) : NULL, norm = 0.0;
+    int *units = room != NULL ? PyMem_Calloc((size_t)n, sizeof(int)) : NULL;
+    fine = units != NULL;
     for (Py_ssize_t i = 0; fine && i < n; i++) {
         double total = 0.0;
         for (Py_ssize_t j = 0; j < n; j++)
@@ -700,41 +834,21 @@ static PyObject *run_exponential(PyObject *const *args, Py_ssize_t count, PyObje
     squarings = squarings + size + 1 > 0 ? squarings + size + 1 : 0;
     PyObject *result = NULL;
     if (fine && squarings <= 1000) {
-        double *first = m.at, *second = room, *third = room + cells, *fourth = room + 2 * cells;
-        double *total = room + 3 * cells, *next = room + 4 * cells, *old;
-        double weight[MOST_FACTORIALS + 4] = {1.0}, factorial = 1.0;
+        Squares s = {n, {NULL, m.at, room, room + cells, room + 2 * cells}, room + 3 * cells,
+                     room + 4 * cells, room + 6 * cells, load.at, room + 5 * cells};
         const double factor = ldexp(1.0, size - squarings);
-        for (Py_ssize_t k = 1; k <= terms; k++) {
-            factorial *= (double)k;
-            weight[k] = 1.0 / factorial;
-        }
-        for (Py_ssize_t k = 0; k < cells; k++) {
-            first[k] = factor * first[k];
-            total[k] = 0.0;
-        }
-        fine = square_product(first, first, n, second) &&
-               square_product(second, first, n, third) &&
-               square_product(second, second, n, fourth);
-        for (Py_ssize_t block = top; fine && block >= 0; block--) {
-            const double *w = weight + 4 * block;
-            if (block < top) {
-                fine = square_product(total, fourth, n, next);
-                old = total, total = next, next = old;
-            }
-            for (Py_ssize_t k = 0; fine && k < cells; k++) {
-                const double one = k % (n + 1) == 0 ? 1.0 : 0.0;
-                total[k] = total[k] + w[3] * third[k] + w[2] * second[k] + w[1] * first[k] +
-                           w[0] * one;
-                fine = moderate(total[k]);
-            }
-        }
-        int exponent = 0, later = 0, going = 1;
-        double lost = 1.0, before = fine ? square_sum(total, cells, &exponent) : 0.0;
+        for (Py_ssize_t k = 0; k < cells; k++)
+            m.at[k] = factor * m.at[k];
+        const int top = with_load ? load_in_units(load.at, units, n, squarings) : 0;
+        fine = polynomial(&s, terms) && (!with_load || first_integral(&s, terms));
+        int exponent = 0, later = 0, going = 1, has_sign = 0;
+        double lost = 1.0, before = fine ? square_sum(s.total, cells, &exponent) : 0.0;
+        for (Py_ssize_t k = 0; k < cells; k++)
+            has_sign |= s.total[k] < 0.0;
         for (int turn = 0; fine && going && turn < squarings; turn++) {
-            fine = square_product(total, total, n, next);
-            old = total, total = next, next = old;
-            const double after = fine ? square_sum(total, cells, &later) : 0.0;
-            if (after > 0.0) {
+            fine = (!with_load || integral_for_twice_the_time(&s)) && squared(&s);
+            const double after = fine ? square_sum(s.total, cells, &later) : 0.0;
+            if (has_sign && after > 0.0) {
                 const int moved = 2 * exponent - later < 900 ? 2 * exponent - later : 900;
                 const double share = ldexp(before / sqrt((double)n * after), moved);
                 lost = share > 1.0 ? lost * share : lost;
@@ -743,11 +857,16 @@ static PyObject *run_exponential(PyObject *const *args, Py_ssize_t count, PyObje
             before = after;
             exponent = later;
         }
-        if (fine && with_units(total, units, n))
-            result = Py_BuildValue("(Nd)", table_to_tuple(total, n, n), lost);
+        fine = fine && with_units(s.total, units, n, -1, 0) &&
+               (!with_load || with_units(s.noise, units, n, 1, top));
+        if (fine)
+            result = Py_BuildValue("(NNd)", table_to_tuple(s.total, n, n),
+                                   with_load ? table_to_tuple(s.noise, n, n) : Py_NewRef(Py_None),
+                                   lost);
     }
     PyMem_Free(units);
     PyMem_Free(room);
+    PyMem_Free(load.at);
     PyMem_Free(m.at);
     return result;
 }

@@ -819,14 +819,15 @@ With `s = sqrt(2) l`, `P(E, a, b) = e^E (erf(a) + erf(b))`: `Cov(y_d(t), y_d'(t'
 
 ### EQ-SUR-LFM-007 — Kalman evidence and smoother of the state-space latent force model
 
-Joint state `x = (y_1, y_1', ..., z)`, `dx = F x dt + L dW`; discretization `A = exp(F dt)`, `Q = int_0^dt exp(F s) (q L L') exp(F' s) ds` (Van Loan block exponential of `[[F, q L L'], [0, -F']] dt`); scalar updates `s = P_ii + sigma^2`, `e = y - m_i`, `K = P e_i / s`; `log p(y) = sum -(log(2 pi s) + e^2 / s) / 2`; smoother `r_(j-1) = z' e_j / s_j + L_j' r_j`, `N_(j-1) = z' z / s_j + L_j' N_j L_j`, `L_j = T_j (I - K_j z)`, `E x_j = a_j + P_j r_(j-1)`, `Var x_j = P_j - P_j N_(j-1) P_j`.
+Joint state `x = (y_1, y_1', ..., z)`, `dx = F x dt + L dW`; discretization `A = exp(F dt)`, `Q = int_0^dt exp(F s) (q L L') exp(F' s) ds` ([EQ-LINALG-LTI-002]); scalar updates `s = P_ii + sigma^2`, `e = y - m_i`, `K = P e_i / s`; `log p(y) = sum -(log(2 pi s) + e^2 / s) / 2`; smoother `r_(j-1) = z' e_j / s_j + L_j' r_j`, `N_(j-1) = z' z / s_j + L_j' N_j L_j`, `L_j = T_j (I - K_j z)`, `E x_j = a_j + P_j r_(j-1)`, `Var x_j = P_j - P_j N_(j-1) P_j`.
 
 - Domain: `P_0` has zero variance in the output states (equilibrium start) and the stationary `P_inf` in the force states; observations may be heterotopic; diagonal noise.
 - Meaning: the Kalman filter returns the exact GP evidence and the Bryson-Frazier (adjoint) smoother the exact posterior marginals of the outputs and the force, both in `O(n)`; no predicted covariance is inverted. The tests compare both with a dense GP built from the Green's function convolution with the Matern kernel (evidence to 1e-8 and marginals to 2e-6).
 - Code: `uq.surrogates.latent_force.smooth_latent_force_state_space`.
-- Source: [REF-SARKKA-ALVAREZ-LAWRENCE-2019], [REF-VAN-LOAN-1976].
+- Source: [REF-SARKKA-ALVAREZ-LAWRENCE-2019].
   - [REF-SARKKA-ALVAREZ-LAWRENCE-2019](../references.md#ref-sarkka-alvarez-lawrence-2019): Simo Sarkka, Mauricio A. Alvarez, and Neil D. Lawrence. "Gaussian Process Latent Force Models for Learning and Stochastic Control of Physical Systems." *IEEE Transactions on Automatic Control* 64(7), 2953-2960, 2019. Cited for the state-space (stochastic differential equation) form of latent force models that gives exact GP regression in linear time. Metadata checked against Crossref (2026-11-27). DOI: [10.1109/tac.2018.2874749](https://doi.org/10.1109/tac.2018.2874749).
-  - [REF-VAN-LOAN-1976](../references.md#ref-van-loan-1976): Charles F. Van Loan. "Generalizing the Singular Value Decomposition." *SIAM Journal on Numerical Analysis* 13(1), 76-83, 1976. Cited for the generalized singular value decomposition of a matrix pair. Metadata checked against Crossref (2026-11-26). DOI: [10.1137/0713009](https://doi.org/10.1137/0713009).
+- Builds on:
+  - [EQ-LINALG-LTI-002](numerics.linalg.md#eq-linalg-lti-002--discretization-of-a-linear-stochastic-differential-equation) Discretization of a linear stochastic differential equation (register formula)
 - Registry: [EQ-SUR-LFM-007](../equation-registry.md#eq-sur-lfm-007--kalman-evidence-and-smoother-of-the-state-space-latent-force-model)
 
 ### EQ-SUR-LFM-008 — Second-order (mass-spring-damper) latent force channel

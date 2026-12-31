@@ -1,4 +1,4 @@
-"""Exponentials of matrices, also of those whose squares lose all digits."""
+"""Exponentials of matrices and the noise of linear systems over a step."""
 
 import math
 import random
@@ -7,10 +7,14 @@ from collections.abc import Sequence
 from fractions import Fraction
 
 from uncertis.core.kernels import use_kernels
-from uncertis.numerics.linalg import matrix_exponential
+from uncertis.numerics.linalg import (
+    discretize_linear_sde,
+    matrix_exponential,
+    stationary_covariance,
+)
 from uncertis.numerics.linalg._exponential import (
-    exponential_by_triangle,
     squared_series,
+    squared_triangle,
 )
 from uncertis.numerics.linalg.nonsymmetric import _prepared, balance
 
@@ -21,20 +25,22 @@ BITS = 1600
 Matrix = Sequence[Sequence[float | Fraction]]
 
 
-def exact(matrix: Matrix) -> list[list[float]]:
-    """Return ``exp(M)`` from whole numbers of about 500 digits."""
+def times(a: list[list[int]], b: list[list[int]]) -> list[list[int]]:
+    """Return a product of matrices whose entries are multiples of ``2^-BITS``."""
+    columns = list(zip(*b, strict=True))
+    return [
+        [sum(x * y for x, y in zip(row, c, strict=True)) >> BITS for c in columns]
+        for row in a
+    ]
+
+
+def whole(matrix: Matrix) -> list[list[int]]:
+    """Return ``2^BITS exp(M)`` with about 500 digits."""
     one = 1 << BITS
     size = len(matrix)
     norm = max(sum(abs(float(v)) for v in row) for row in matrix)
     turns = max(0, math.frexp(norm)[1] + 6)
     small = [[int(Fraction(v) * one) >> turns for v in row] for row in matrix]
-
-    def times(a: list[list[int]], b: list[list[int]]) -> list[list[int]]:
-        columns = list(zip(*b, strict=True))
-        return [
-            [sum(x * y for x, y in zip(row, c, strict=True)) >> BITS for c in columns]
-            for row in a
-        ]
 
     term = [[one * (i == j) for j in range(size)] for i in range(size)]
     total = [row[:] for row in term]
@@ -46,7 +52,32 @@ def exact(matrix: Matrix) -> list[list[float]]:
         ]
     for _ in range(turns):
         total = times(total, total)
-    return [[v / one for v in row] for row in total]
+    return total
+
+
+def exact(matrix: Matrix) -> list[list[float]]:
+    """Return ``exp(M)``, every entry rounded once."""
+    return [[v / (1 << BITS) for v in row] for row in whole(matrix)]
+
+
+def exact_noise(drift: Matrix, load: Matrix) -> list[list[float]]:
+    """Return ``int_0^1 exp(s F) W exp(s F') ds`` from the exponential of a block.
+
+    ``exp([[F, W], [0, -F']]) = [[A, B], [0, A'^(-1)]]``, and the integral is ``B A'``.
+    """
+    size = len(drift)
+    zero = [0.0] * size
+    rows = [[*f, *w] for f, w in zip(drift, load, strict=True)]
+    rows += [[*zero, *(-v for v in c)] for c in zip(*drift, strict=True)]
+    block = whole(rows)[:size]
+    first = [list(c) for c in zip(*(row[:size] for row in block), strict=True)]
+    found = times([row[size:] for row in block], first)
+    return [[v / (1 << BITS) for v in row] for row in found]
+
+
+def loss(matrix: Matrix, most: float = math.inf) -> float:
+    """Return what the squares of ``exp(M / 2^s)`` lose."""
+    return squared_series(*_prepared(matrix), None, 19, most)[2]
 
 
 def length(rows: Sequence[Sequence[float]]) -> float:
@@ -145,13 +176,13 @@ class ExponentialTests(unittest.TestCase):
         for turn in range(40):
             matrix = far_from_normal(stream, stream.randint(2, 6))
             answer = exact(matrix)
-            allowed = 40.0 * room(matrix, answer, turn)
+            allowed = 20.0 * room(matrix, answer, turn)
             units = balance(matrix)[1]
             for mode in MODES:
                 with use_kernels(mode), self.subTest(turn=turn, mode=mode):
                     found = matrix_exponential(matrix)
                     self.assertLessEqual(difference(found, answer, units), allowed)
-            lossy += squared_series(*_prepared(matrix), 19, math.inf)[1] > 2.0**16
+            lossy += loss(matrix) > 2.0**10
         self.assertGreater(lossy, 15)
 
     def test_ordinary_matrices_with_units(self) -> None:
@@ -182,8 +213,8 @@ class ExponentialTests(unittest.TestCase):
                 tuple(stream.gauss(0.0, 1.0) for _ in range(size)) for _ in range(size)
             )
             parts = _prepared(matrix)
-            found, lost = squared_series(*parts, 19, math.inf)
-            other = exponential_by_triangle(*parts)
+            found, _, lost = squared_series(*parts, None, 19, math.inf)
+            other = squared_triangle(*parts, None)[0]
             with self.subTest(turn=turn):
                 self.assertLess(lost, 1e4)
                 ones = [1.0] * size
@@ -282,11 +313,110 @@ class ExponentialTests(unittest.TestCase):
                     self.assertLessEqual(difference(found, answer, units), allowed)
 
 
+def rounded(stream: random.Random, matrix: Matrix) -> list[list[Fraction]]:
+    """Return the matrix after a relative change of every entry by about 2^-53."""
+    return [
+        [Fraction(v) * (1 + Fraction(UNIT * stream.gauss(0.0, 1.0))) for v in row]
+        for row in matrix
+    ]
+
+
+class StiffTests(unittest.TestCase):
+    """Fast and slow states together: every entry has its own digits."""
+
+    def assert_entries(self, matrix: list[list[float]], seed: int) -> None:
+        """Compare every entry with what rounding the entries of the matrix changes."""
+        stream = random.Random(seed)
+        size = len(matrix)
+        answer = exact(matrix)
+        others = [exact(rounded(stream, matrix)) for _ in range(3)]
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(seed=seed, mode=mode):
+                found = matrix_exponential(matrix)
+                for i in range(size):
+                    for j in range(size):
+                        value = answer[i][j]
+                        near = max(abs(other[i][j] - value) for other in others)
+                        self.assertLessEqual(
+                            abs(found[i][j] - value),
+                            30.0 * (near + size * UNIT * abs(value)) + 1e-300,
+                        )
+
+    def test_rates_of_jumps(self) -> None:
+        """Probabilities of a process whose rates span twelve powers of ten."""
+        stream = random.Random(755)
+        for turn in range(40):
+            size = stream.randint(2, 5)
+            time = 10.0 ** stream.uniform(-6.0, 3.0)
+            matrix = [
+                [
+                    time * 10.0 ** stream.uniform(-6.0, 6.0)
+                    if i != j and stream.random() < 0.7
+                    else 0.0
+                    for j in range(size)
+                ]
+                for i in range(size)
+            ]
+            for i, row in enumerate(matrix):
+                row[i] = -math.fsum(row)
+            self.assert_entries(matrix, turn)
+            self.assertGreaterEqual(min(map(min, matrix_exponential(matrix))), 0.0)
+
+    def test_coupled_states(self) -> None:
+        """Rates from 0.0001 to a million that push each other."""
+        stream = random.Random(756)
+        for turn in range(40):
+            size = stream.randint(2, 5)
+            rates = [10.0 ** stream.uniform(-4.0, 6.0) for _ in range(size)]
+            time = 10.0 ** stream.uniform(-5.0, 2.0)
+            matrix = [
+                [
+                    time * (-r if i == j else stream.gauss(0.0, 0.2) * min(r, s))
+                    for j, s in enumerate(rates)
+                ]
+                for i, r in enumerate(rates)
+            ]
+            self.assert_entries(matrix, turn)
+
+    def test_two_forms_of_the_diagonal(self) -> None:
+        """``x_ii`` and ``x_ii - 1`` must not get errors of their own.
+
+        The eigenvalue zero of this matrix belongs to no single state. The numbers on
+        the diagonal go far away from one and come back to it.
+        """
+        matrix = [
+            [-4636.69, -22863.0, -10179.4],
+            [-1104.83, -5561.61, -2485.17],
+            [3928.32, 19324.4, 8600.35],
+        ]
+        answer = exact(matrix)
+        units = balance(matrix)[1]
+        allowed = 10.0 * room(matrix, answer, 0)
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(mode=mode):
+                found = matrix_exponential(matrix)
+                self.assertLessEqual(difference(found, answer, units), allowed)
+
+    def test_a_slow_state_beside_a_lossy_block(self) -> None:
+        """The triangular form keeps the digits of a slow state as well."""
+        c = 1e6
+        matrix = [[c - 2.0, c, 0.0], [-c, -c - 2.0, 0.0], [0.0, 0.0, -1e-3]]
+        self.assertGreater(loss(matrix), 2.0**10)
+        load = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 2.0]]
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(mode=mode):
+                flow, noise = discretize_linear_sde(matrix, load, 1.0)
+                self.assertAlmostEqual(flow[2][2], math.exp(-1e-3), delta=3e-16)
+                self.assertAlmostEqual(
+                    noise[2][2], -1e3 * math.expm1(-2e-3), delta=3e-15
+                )
+
+
 class LossTests(unittest.TestCase):
     """The size of the squares shows what they lose."""
 
     def test_normal_matrices_lose_nothing(self) -> None:
-        """Symmetric matrices, turns, and rates of jumps."""
+        """Symmetric matrices, turns, and matrices without negative couplings."""
         for size in (2, 3, 6):
             symmetric = [
                 [-30.0 / (1 + abs(i - j)) - 50.0 * (i == j) for j in range(size)]
@@ -296,11 +426,17 @@ class LossTests(unittest.TestCase):
                 [100.0 / (1 + i + j) * ((i > j) - (i < j)) for j in range(size)]
                 for i in range(size)
             ]
-            for matrix in (symmetric, turning):
+            jumps = [
+                [
+                    1e4 * (j + 1) if i < j else 1.0 if i > j else -1e4 * size**2
+                    for j in range(size)
+                ]
+                for i in range(size)
+            ]
+            for matrix in (symmetric, turning, jumps):
                 for mode in MODES:
                     with use_kernels(mode), self.subTest(size=size, mode=mode):
-                        found = squared_series(*_prepared(matrix), 19, math.inf)
-                        self.assertLess(found[1], 1.0 + 1e-12)
+                        self.assertLess(loss(matrix), 1.0 + 1e-12)
 
     def test_the_loss_of_a_double_eigenvalue(self) -> None:
         """The factors of the squares follow from a formula.
@@ -310,8 +446,8 @@ class LossTests(unittest.TestCase):
         """
         c = 1000.0
         for rate in (1.0, 700.0):  # The last squares are below the smallest float.
-            balanced, units, size = _prepared(((c - rate, c), (-c, -c - rate)))
-            self.assertEqual(units, (0, 0))
+            matrix = ((c - rate, c), (-c, -c - rate))
+            self.assertEqual(_prepared(matrix)[1], (0, 0))
             turns = math.frexp(2.0 * c + rate)[1] + 1
             expected = 1.0
             for k in range(turns, 0, -1):
@@ -319,10 +455,143 @@ class LossTests(unittest.TestCase):
                 expected *= max(1.0, a / math.sqrt(2.0 * b))
             for mode in MODES:
                 with use_kernels(mode), self.subTest(rate=rate, mode=mode):
-                    lost = squared_series(balanced, units, size, 19, math.inf)[1]
+                    lost = loss(matrix)
                     self.assertAlmostEqual(lost / expected, 1.0, delta=1e-6)
-                    early = squared_series(balanced, units, size, 19, 100.0)[1]
-                    self.assertTrue(100.0 < early < lost)
+                    self.assertTrue(100.0 < loss(matrix, 100.0) < lost)
+
+
+class NoiseTests(unittest.TestCase):
+    """The noise of a linear system over a step."""
+
+    def assert_close(
+        self, found: Matrix, answer: list[list[float]], limit: float
+    ) -> None:
+        """Compare every entry with the deviations of its two states."""
+        deviations = [math.sqrt(row[i]) for i, row in enumerate(answer)]
+        for i, rows in enumerate(zip(found, answer, strict=True)):
+            for j, (v, w) in enumerate(zip(*rows, strict=True)):
+                self.assertLessEqual(abs(v - w), limit * deviations[i] * deviations[j])
+
+    def test_a_fast_and_a_slow_state(self) -> None:
+        """A step that is long for one state and short for the other one.
+
+        The formula with a block matrix gave a variance of a million instead of 0.44
+        for the rate 60.
+        """
+        load = [[1.0, 0.2], [0.2, 1.0]]
+        for rate in (2.0, 36.0, 60.0, 300.0):
+            drift = [[-1.0, 1.0], [0.3, -rate]]
+            answer = exact_noise(drift, load)
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(rate=rate, mode=mode):
+                    found = discretize_linear_sde(drift, load, 1.0)[1]
+                    self.assert_close(found, answer, 1e-14)
+
+    def test_random_systems(self) -> None:
+        """Matrices far from normal, with units, for loads of any rank."""
+        stream = random.Random(754)
+        for turn in range(30):
+            size = stream.randint(1, 5)
+            drift = [
+                [v / 30.0 for v in row] for row in far_from_normal(stream, max(2, size))
+            ]
+            size = len(drift)
+            units = [2.0 ** stream.randint(-20, 20) for _ in range(size)]
+            drift = [
+                [v * a / b for v, b in zip(row, units, strict=True)]
+                for row, a in zip(drift, units, strict=True)
+            ]
+            half = [
+                [stream.gauss(0.0, 1.0) * a for _ in range(stream.choice((1, size)))]
+                for a in units
+            ]
+            width = min(map(len, half))
+            load = [
+                [math.fsum(a[k] * b[k] for k in range(width)) for b in half]
+                for a in half
+            ]
+            answer = exact_noise(drift, load)
+            allowed = self.room(drift, load, answer, turn)
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(turn=turn, mode=mode):
+                    flow, noise = discretize_linear_sde(drift, load, 1.0)
+                    self.assertEqual(flow, matrix_exponential(drift))
+                    self.assertEqual(noise, tuple(zip(*noise, strict=True)))
+                    self.assert_close(noise, answer, allowed)
+
+    def room(
+        self,
+        drift: list[list[float]],
+        load: list[list[float]],
+        answer: list[list[float]],
+        seed: int,
+    ) -> float:
+        """Return 20 times what rounding errors of the drift change, or more."""
+        stream = random.Random(seed)
+        balanced, units = balance(drift)
+        unit = UNIT * length(balanced)
+        deviations = [math.sqrt(row[i]) for i, row in enumerate(answer)]
+        near = 0.0
+        for _ in range(2):
+            moved = [
+                [
+                    Fraction(v) + Fraction(unit * stream.gauss(0.0, 1.0) * a / b)
+                    for v, b in zip(row, units, strict=True)
+                ]
+                for row, a in zip(drift, units, strict=True)
+            ]
+            other = exact_noise(moved, load)
+            near = max(
+                near,
+                *(
+                    abs(v - w) / (a * b)
+                    for *rows, a in zip(other, answer, deviations, strict=True)
+                    for v, w, b in zip(*rows, deviations, strict=True)
+                ),
+            )
+        return 20.0 * (near + len(drift) * UNIT)
+
+    def test_a_long_step_gives_the_stationary_covariance(self) -> None:
+        """The solution of the Lyapunov equation, for rates from 0.001 to a million."""
+        rates = (1e-3, 1.0, 50.0, 1e6)
+        drift = [
+            [-r if i == j else 0.3 * min(r, s) for j, s in enumerate(rates)]
+            for i, r in enumerate(rates)
+        ]
+        load = [[1.0 + (i == j) for j in range(4)] for i in range(4)]
+        expected = stationary_covariance(drift, load)
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(mode=mode):
+                found = discretize_linear_sde(drift, load, 1e5)[1]
+                self.assert_close(
+                    found, [[float(v) for v in row] for row in expected], 1e-11
+                )
+
+    def test_results_out_of_range(self) -> None:
+        """An infinite variance is refused, also if the transition is finite."""
+        for rate in (400.0, 800.0):
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(rate=rate, mode=mode):
+                    with self.assertRaisesRegex(OverflowError, "range"):
+                        discretize_linear_sde([[rate]], [[1.0]], 1.0)
+
+    def test_loads_of_any_size(self) -> None:
+        """No load, and loads that are almost too small or too large for floats."""
+        drift = [[-1.0, 0.5], [0.0, -2.0]]
+        zero = [[0.0, 0.0], [0.0, 0.0]]
+        one = discretize_linear_sde(drift, [[1.0, 0.0], [0.0, 2.0]], 0.5)[1]
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(mode=mode):
+                found = discretize_linear_sde(drift, zero, 0.5)[1]
+                self.assertEqual(found, ((0.0, 0.0), (0.0, 0.0)))
+                for size in (2.0**-1000, 2.0**1000):
+                    load = [[size, 0.0], [0.0, 2.0 * size]]
+                    found = discretize_linear_sde(drift, load, 0.5)[1]
+                    self.assertEqual(
+                        found, tuple(tuple(size * v for v in row) for row in one)
+                    )
+                still = discretize_linear_sde(zero, [[2.0, 1.0], [1.0, 3.0]], 0.25)[1]
+                self.assertEqual(still, ((0.5, 0.25), (0.25, 0.75)))
 
 
 if __name__ == "__main__":

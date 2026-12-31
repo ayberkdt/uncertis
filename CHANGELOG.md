@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0750)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0751)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,13 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (noise over a step, ADR-0751)
+
+- `discretize_linear_sde` returned **wrong covariances without a warning** if the step is long for the fastest state, from about 35 times its time constant. For rates of 1 and 60 and a step of 1 the variance of the slow state
+  was a million instead of 0.44. From about 700 time constants on it raised `OverflowError`. `smooth_latent_force_state_space` had the same fault. Both forms of the error are gone, and for four and more states the
+  function takes half of the time or less with kernels.
+- Slow states beside fast ones keep their digits in `matrix_exponential`. For rates over ten powers of ten half of the results had lost two to eight digits.
 
 ### Fixed (exponentials of matrices, ADR-0750)
 

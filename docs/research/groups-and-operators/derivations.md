@@ -1332,9 +1332,35 @@ The factor 2 belongs to the longer time: rounding errors of `M` have twice the e
 `q <= 1`. For `M = -r I + c N` with `N^2 = 0` the exponential is `exp(-r h) (I + h c N)`. The large part of the square, `(h c N)^2`, vanishes, so all of its digits cancel and `q` is about `h c`. The product of these quotients over all squares tells
 how much is lost beyond what the problem itself costs. It does not depend on `r`: subtracting a multiple of the identity changes no relative error.
 
-The product is no bound, because the constants `n^(1/2)` are left out and errors of different squares do not add up in the worst way. For 10,000 matrices of ten kinds with two to five rows the error was at most 16 times what a relative error of `n u` in the matrix changes, as long as the product was below `2^16`.
+The product is no bound, because the constants `n^(1/2)` are left out and errors of different squares do not add up in the worst way. For 10,000 matrices of ten kinds with two to five rows the error was at most 5 times what a relative error of `n u` in the matrix changes, as long as the product was below `2^16`. The function changes to the triangular form at `2^10`.
 
 **Why a triangular form helps.** For an upper triangular `X` the diagonal of `X^2` is the square of the diagonal, so nothing cancels there. An entry `x_ij` above it gets `x_ij (x_ii + x_jj)` and products of entries that lie between `i` and `j`. If all
 `|x_ii|` are below one, an error of `x_ij` is multiplied by a number that falls from 2 to 0 as the time grows, and in the same way as the entry itself. In the full matrix the same errors stand beside large numbers whose sum is small.
 
 **Units.** The norm depends on the units of the states. A position in metres beside a speed in millimetres per second makes `q` large although nothing is lost. The matrix is balanced before, so that only what no units can remove counts.
+
+## 48. Fast and slow states over one step (EQ-LINALG-LTI-001, EQ-LINALG-LTI-002)
+
+The number of squares follows from the largest rate. If a slow state stands beside a fast one, the first small time `h` is tiny for it: with the rates 1 and `10^6` its entry on the diagonal of `exp(h M)` is `1 - 10^(-6)/2`. A float near one has the
+absolute error `u`, and relative to `10^(-6)/2` this is an error of `2 * 10^6 u` in the rate of the slow state. All further squares keep it. So the result for the slow state has lost six digits, although its rate is given with all of them.
+
+The digits are there if `y = x - 1` is kept instead of `x`. For a square
+
+`y_i(2 h) = x_ii^2 + sum_(k != i) x_ik x_ki - 1 = 2 y_i + y_i^2 + sum_(k != i) x_ik x_ki`,
+
+and all terms are as small as the result. When a state has fallen below one half, `x_ii` itself has the better relative error, down to the smallest numbers, so then the square gives it. Entries beside the diagonal need no second form: they start
+near zero. For a matrix whose entries beside the diagonal are not negative (rates of jumps) all products of the off-diagonal sums are positive, so every entry of the result has a small relative error, and no probability becomes negative.
+
+Both numbers have to describe the same matrix. If `y` goes on by its own recursion after `x_ii` comes from the square, it has an error `d` of its own. The next one is `2 x_ii d`, and nothing of the other entries can take it back. Such numbers return to the
+neighbourhood of one if a slow state is a mixture of many. For a matrix of nearly rank one the error was then 500 times as large as with `y = x_ii - 1`, which is used as soon as `|y|` is above one half.
+
+In the triangular form the diagonal of `exp(h T)` consists of the numbers `exp(h t_ii)`, so they can replace it after every square.
+
+**Noise.** `Q(t) = int_0^t exp(F s) Q_c exp(F' s) ds`. Splitting the integral over `[0, 2 t]` at `t` gives `Q(2 t) = Q(t) + A(t) Q(t) A(t)'`. For the first small time the derivatives of `exp(F s) Q_c exp(F' s)` at zero are `L^k(Q_c)` with
+`L(V) = F V + V F'`, so `Q(t) = sum_(k >= 0) L^k(Q_c) t^(k+1)/(k+1)!`. If the norm of `F t` is below one half, `L` times `t` is at most one, and the first term that is left out is smaller than the first one by the factor `1/20!`.
+
+Both terms of a doubling are positive semidefinite, so their diagonals add and nothing cancels. An error of `A` with the relative size `e` changes `A Q A'` by about `2 e`, and this is not multiplied by later steps: `Q(2 t)` contains `Q(t)` once with its
+error and once more with the factor `A . A'`, so relative errors are added but do not double.
+
+For an oscillator with the frequency `w` and the damping ratio `z` the amplitude changes in the first small time by `z w h`, and its rounding error is `u`. As `w h` is about one half, the damping has the relative error `u/z`, and so has the
+variance. Entries of `F` that are changed by relative errors of `u` would only change it by `u`.

@@ -7,8 +7,8 @@ values at discrete times:
 - the transition matrix over a step ``h``, ``A(h) = exp(F h)``
   ([EQ-LINALG-LTI-001]);
 - the covariance of the noise accumulated over the step,
-  ``Q(h) = int_0^h exp(F s) Q_c exp(F' s) ds``, obtained from one exponential
-  of a block matrix ([EQ-LINALG-LTI-002]);
+  ``Q(h) = int_0^h exp(F s) Q_c exp(F' s) ds``, doubled together with ``A``
+  from a short time ([EQ-LINALG-LTI-002]);
 - the stationary covariance ``P`` of a stable system, the solution of the
   Lyapunov equation ``F P + P F' + Q_c = 0`` ([EQ-LINALG-LTI-003]). For a
   stationary system ``Q(h) = P - A(h) P A(h)'``.
@@ -39,9 +39,8 @@ Assumptions:
 Common pitfalls:
     - The floating-point exponential has no error bound. For a matrix far from
       normal it can depend strongly on the last digits of the matrix.
-    - ``Q(h)`` from the block exponential and ``P - A P A'`` agree in exact
-      arithmetic. For a small step the second loses digits by cancellation
-      and the first does not.
+    - ``Q(h)`` and ``P - A P A'`` agree in exact arithmetic. For a small step the
+      difference loses digits by cancellation; ``discretize_linear_sde`` does not.
     - ``solve_continuous_lyapunov`` returns a solution whenever one exists;
       for an unstable ``F`` it is not a covariance. Use
       ``stationary_covariance`` when a covariance is meant.
@@ -74,7 +73,10 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import product, triangular_sylvester
-from uncertis.numerics.linalg._exponential import exponential
+from uncertis.numerics.linalg._exponential import (
+    exponential,
+    exponential_and_integral,
+)
 from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.linalg._rounded_products import rounded_products
 from uncertis.numerics.linalg.dense import as_matrix, matmul
@@ -338,10 +340,7 @@ def matrix_exponential(
             "the matrix is not nilpotent; its exponential is not computed in "
             "rational arithmetic"
         )
-    found = exponential(cast(_Floats, tuple(map(tuple, base))))
-    if not all(map(math.isfinite, chain.from_iterable(found))):
-        raise OverflowError("the matrix exponential leaves the range of floating point")
-    return found
+    return exponential(cast(_Floats, tuple(map(tuple, base))))
 
 
 @_equation("EQ-LINALG-LTI-002")
@@ -369,9 +368,12 @@ def discretize_linear_sde(
 ) -> tuple[MatrixResult, MatrixResult]:
     """Return the transition matrix and the noise covariance over one step.
 
-    The exponential of the block matrix ``[[F, Q_c], [0, -F']] h`` has the
-    blocks ``[[A, B], [0, .]]`` with ``A = exp(F h)`` and
-    ``B A' = int_0^h exp(F s) Q_c exp(F' s) ds``.
+    The step is divided by a power of two. For the short time both follow from power
+    series, and for twice the time from ``A A`` and ``Q + A Q A'``. Slow and fast states
+    may stand together: every entry of ``Q`` is accurate relative to the deviations of
+    its two states, for a step of any length. In rational arithmetic the exponential of
+    the block matrix ``[[F, Q_c], [0, -F']] h`` has the blocks ``[[A, B], [0, .]]``, and
+    ``Q = B A'``.
 
     Args:
         drift: ``F``, square.
@@ -380,14 +382,14 @@ def discretize_linear_sde(
         exact: Use rational arithmetic; ``F`` must be nilpotent.
 
     Returns:
-        ``(A, Q)``. In floating point ``Q`` is the mean of ``B A'`` and its
-        transpose, which differ by rounding only.
+        ``(A, Q)``. ``Q`` is exactly symmetric.
 
     Raises:
         TypeError: If an argument has the wrong type.
         ValueError: If the shapes do not fit, ``diffusion`` is not
             symmetric, ``step`` is not positive and finite, or ``exact`` is
             set for a drift that is not nilpotent.
+        OverflowError: If a result leaves the range of floating point.
 
     Equation:
         [EQ-LINALG-LTI-002].
@@ -408,30 +410,23 @@ def discretize_linear_sde(
     )
     if not (h > 0 and (use_exact or math.isfinite(cast(float, h)))):
         raise ValueError(f"step must be positive and finite, got {step!r}")
-    zero: Number = Fraction(0) if use_exact else 0.0
+    if not use_exact:
+        return exponential_and_integral(
+            tuple([tuple([v * h for v in row]) for row in cast(_Floats, f)]),
+            tuple([tuple([v * h for v in row]) for row in cast(_Floats, q)]),
+        )
+    zero = Fraction(0)
     block: _Rows = [[zero] * (2 * size) for _ in range(2 * size)]
     for i in range(size):
         for j in range(size):
             block[i][j] = f[i][j] * h
             block[i][size + j] = q[i][j] * h
             block[size + i][size + j] = -f[j][i] * h
-    exponential = matrix_exponential(block, exact=use_exact)
+    exponential = matrix_exponential(block, exact=True)
     transition: _Rows = [list(row[:size]) for row in exponential[:size]]
     upper: _Rows = [list(row[size:]) for row in exponential[:size]]
     transposed: _Rows = [[transition[j][i] for j in range(size)] for i in range(size)]
-    product = _matmul(upper, transposed, use_exact)
-    noise: _Table
-    if use_exact:
-        noise = product
-    else:
-        noise = [
-            [
-                0.5 * (cast(float, product[i][j]) + cast(float, product[j][i]))
-                for j in range(size)
-            ]
-            for i in range(size)
-        ]
-    return _freeze(transition), _freeze(noise)
+    return _freeze(transition), _freeze(_matmul(upper, transposed, True))
 
 
 @_source("REF-GOLUB-VANLOAN-2013", where=None, relation="background")

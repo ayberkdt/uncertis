@@ -13,11 +13,12 @@ References:
 
 from __future__ import annotations
 
+import cmath
 import math
 from collections.abc import Callable, Sequence
 from itertools import chain
 from operator import mul
-from typing import TypeVar
+from typing import TypeVar, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -32,68 +33,135 @@ _N = TypeVar("_N", float, complex)
 
 _TERMS = 19
 # The triangular form is used if the squares make relative errors larger than this.
-_MOST_LOST = 2.0**16
+_MOST_LOST = 2.0**10
+_TOO_LARGE = "the matrix exponential leaves the range of floating point"
 
 
 @_equation("EQ-LINALG-LTI-001")
 def exponential(matrix: Matrix) -> Matrix:
-    """Return ``exp(M)``, with entries that are not finite if it is out of range.
+    """Return ``exp(M)``.
+
+    Raises:
+        OverflowError: If it leaves the range of floating point.
 
     References:
         [EQ-LINALG-LTI-001]. No other equation is evaluated.
 
     """
-    balanced, units, size = _prepared(matrix)
-    found, lost = squared_series(balanced, units, size, _TERMS, _MOST_LOST)
-    if lost <= _MOST_LOST:
-        return found
-    return exponential_by_triangle(balanced, units, size)
+    parts = _prepared(matrix)
+    found, _, lost = squared_series(*parts, None, _TERMS, _MOST_LOST)
+    if not lost <= _MOST_LOST:
+        found = squared_triangle(*parts, None)[0]
+    return _in_range(found)
+
+
+@_equation("EQ-LINALG-LTI-002")
+def exponential_and_integral(matrix: Matrix, load: Matrix) -> tuple[Matrix, Matrix]:
+    """Return ``exp(M)`` and ``int_0^1 exp(s M) W exp(s M') ds`` for a symmetric ``W``.
+
+    Raises:
+        OverflowError: If one of them leaves the range of floating point.
+
+    References:
+        [EQ-LINALG-LTI-002]. No other equation is evaluated.
+
+    """
+    parts = _prepared(matrix)
+    found, noise, lost = squared_series(*parts, load, _TERMS, _MOST_LOST)
+    if not lost <= _MOST_LOST:
+        found, noise = squared_triangle(*parts, load)
+    return _in_range(found), _in_range(cast(Matrix, noise))
+
+
+@_equation("EQ-LINALG-LTI-001")
+def _in_range(rows: Matrix) -> Matrix:
+    """Return the same matrix if all of its entries are finite.
+
+    Raises:
+        OverflowError: If one is not.
+
+    References:
+        [EQ-LINALG-LTI-001]. No other equation is evaluated.
+
+    """
+    if not all(map(math.isfinite, chain.from_iterable(rows))):
+        raise OverflowError(_TOO_LARGE)
+    return rows
 
 
 @_compiled("exponential_series")
 @_equation("EQ-LINALG-LTI-001")
+@_equation("EQ-LINALG-LTI-002")
 @_source("REF-MOLER-VAN-LOAN-2003", where=None, relation="background")
 def squared_series(
-    balanced: Matrix, units: Sequence[int], size: int, terms: int, most: float
-) -> tuple[Matrix, float]:
-    """Return ``exp(M)`` from squares of a Taylor polynomial, and their loss.
+    balanced: Matrix,
+    units: Sequence[int],
+    size: int,
+    load: Matrix | None,
+    terms: int,
+    most: float,
+) -> tuple[Matrix, Matrix | None, float]:
+    """Return ``exp(M)`` from squares of a Taylor polynomial, an integral and the loss.
+
+    With ``X = exp(h M)`` and ``N = int_0^h exp(s M) W exp(s M') ds`` the values for
+    twice the time are ``X^2`` and ``N + X N X'``.
 
     The loss is the product of ``r(X)^2 / r(X^2)`` over all squares, without factors
     below one, where ``r`` is the root mean square of the singular values. Relative
     errors grow by this factor, beside the doubling that belongs to the longer time. It
-    is one for normal matrices. The squares end when it is above ``most``.
+    is one for normal matrices. Without negative entries nothing can cancel, so there is
+    no loss. The squares end when it is above ``most``.
 
     Args:
         balanced: ``A`` in ``M = 2^size D A D^(-1)``.
         units: The exponents of the powers of two on the diagonal of ``D``.
         size: Exponent of the common factor.
+        load: ``W``, or ``None`` for the exponential alone.
         terms: Degree of the polynomial.
         most: The largest loss.
 
+    Raises:
+        OverflowError: If a matrix leaves the range of floating point.
+
     References:
-        [EQ-LINALG-LTI-001], [REF-MOLER-VAN-LOAN-2003].
+        [EQ-LINALG-LTI-001], [EQ-LINALG-LTI-002], [REF-MOLER-VAN-LOAN-2003].
 
     """
     squarings = _squarings(balanced, size)
     factor = math.ldexp(1.0, size - squarings)
     small = [[factor * v for v in row] for row in balanced]
     result = _polynomial(small, terms, _multiplied, 1.0)
+    short = [row[i] for i, row in enumerate(result)]
+    for i, v in enumerate(short):
+        result[i][i] = 1.0 + v
+    noise: Table = []
+    top = 0
+    if load is not None:
+        start, top = _load_in_units(load, units, squarings)
+        noise = _first_integral(small, start, terms, _multiplied)
+    signed = min(map(min, result)) < 0.0
     lost = 1.0
     before, exponent = _square_sum(result)
     try:
         for _ in range(squarings):
-            result = _multiplied(result, result)
+            if noise:
+                noise = _for_twice_the_time(noise, result, _multiplied)
+            result, short = _squared(result, short)
             after, later = _square_sum(result)
-            if after > 0.0:
+            if signed and after > 0.0:
                 share = before / math.sqrt(len(result) * after)
                 share = math.ldexp(share, min(2 * exponent - later, 900))
                 lost = lost * share if share > 1.0 else lost
             if not lost <= most:
                 break
             before, exponent = after, later
-        return _with_units(result, units), lost
-    except (OverflowError, ValueError):  # Sums of numbers that are not finite.
-        return ((math.inf,),), lost
+        return (
+            _with_units(result, units, [-u for u in units], 0),
+            _with_units(noise, units, units, top) if noise else None,
+            lost,
+        )
+    except (OverflowError, ValueError) as error:  # Sums that are not finite
+        raise OverflowError(_TOO_LARGE) from error
 
 
 @_equation("EQ-LINALG-LTI-001")
@@ -114,19 +182,49 @@ def _squarings(rows: Sequence[Sequence[complex]], size: int) -> int:
 
 
 @_equation("EQ-LINALG-BAL-001")
-def _with_units(rows: Sequence[Sequence[float]], units: Sequence[int]) -> Matrix:
-    """Return ``D X D^(-1)`` for the powers of two in ``D``.
+def _with_units(
+    rows: Sequence[Sequence[float]],
+    left: Sequence[int],
+    right: Sequence[int],
+    common: int,
+) -> Matrix:
+    """Return the entries times ``2^(left_i + right_j + common)``.
 
     References:
         [EQ-LINALG-BAL-001]. No other equation is evaluated.
 
     """
-    if not any(units):
+    if common == 0 and not any(left):
         return tuple(map(tuple, rows))
     return tuple(
-        tuple([math.ldexp(v, a - b) for v, b in zip(row, units, strict=True)])
-        for row, a in zip(rows, units, strict=True)
+        tuple([math.ldexp(v, a + b) for v, b in zip(row, right, strict=True)])
+        for row, a in zip(rows, [u + common for u in left], strict=True)
     )
+
+
+@_equation("EQ-LINALG-LTI-002")
+def _load_in_units(
+    load: Matrix, units: Sequence[int], squarings: int
+) -> tuple[Table, int]:
+    """Return ``2^(-s - e) D^(-1) W D^(-1)`` with entries below one, and ``e``.
+
+    References:
+        [EQ-LINALG-LTI-002]. No other equation is evaluated.
+
+    """
+    exponents = [
+        [math.frexp(v)[1] - a - b for v, b in zip(row, units, strict=True) if v != 0.0]
+        for row, a in zip(load, units, strict=True)
+    ]
+    top = max(chain.from_iterable(exponents), default=0)
+    rows = [
+        [
+            math.ldexp(v, -a - b - top - squarings)
+            for v, b in zip(row, units, strict=True)
+        ]
+        for row, a in zip(load, units, strict=True)
+    ]
+    return rows, top
 
 
 @_equation("EQ-LINALG-LTI-001")
@@ -136,7 +234,7 @@ def _polynomial(
     times: Callable[[list[list[_N]], list[list[_N]]], list[list[_N]]],
     one: _N,
 ) -> list[list[_N]]:
-    """Return ``I + X + X^2 / 2 + ... + X^m / m!`` as a polynomial in ``X^4``.
+    """Return ``X + X^2 / 2 + ... + X^m / m!`` as a polynomial in ``X^4``.
 
     Args:
         first: ``X``.
@@ -157,7 +255,7 @@ def _polynomial(
     result = [[zero] * size for _ in range(size)]
     for block in range(terms // 4, -1, -1):
         a, b, c, d = (
-            1.0 / math.factorial(k) if k <= terms else 0.0
+            1.0 / math.factorial(k) if 0 < k <= terms else 0.0
             for k in range(4 * block, 4 * block + 4)
         )
         if 4 * block + 4 <= terms:
@@ -170,6 +268,98 @@ def _polynomial(
             for rows in zip(result, unit, first, second, third, strict=True)
         ]
     return result
+
+
+@_equation("EQ-LINALG-LTI-002")
+def _first_integral(
+    small: list[list[_N]],
+    start: list[list[_N]],
+    terms: int,
+    times: Callable[[list[list[_N]], list[list[_N]]], list[list[_N]]],
+) -> list[list[_N]]:
+    """Return ``int_0^1 exp(s X) V exp(s X') ds`` as a power series.
+
+    The terms are ``V_1 = V`` and ``V_k = (X V_(k-1) + V_(k-1) X') / k``.
+
+    Args:
+        small: ``X``, with a norm below one half.
+        start: ``V``, symmetric.
+        terms: Number of terms.
+        times: Product of two matrices.
+
+    References:
+        [EQ-LINALG-LTI-002]. No other equation is evaluated.
+
+    """
+    total = term = start
+    for k in range(2, terms + 1):
+        half = times(small, term)
+        term = [
+            [(a + b) / k for a, b in zip(*rows, strict=True)]
+            for rows in zip(half, _turned(half), strict=True)
+        ]
+        total = [
+            [a + b for a, b in zip(*rows, strict=True)]
+            for rows in zip(total, term, strict=True)
+        ]
+    return total
+
+
+@_equation("EQ-LINALG-LTI-002")
+def _for_twice_the_time(
+    noise: list[list[_N]],
+    flow: list[list[_N]],
+    times: Callable[[list[list[_N]], list[list[_N]]], list[list[_N]]],
+) -> list[list[_N]]:
+    """Return ``N + X N X'``, with the mean of the two halves of the product.
+
+    References:
+        [EQ-LINALG-LTI-002]. No other equation is evaluated.
+
+    """
+    moved = times(times(flow, noise), _turned(flow))
+    return [
+        [v + 0.5 * (a + b) for v, a, b in zip(*rows, strict=True)]
+        for rows in zip(noise, moved, _turned(moved), strict=True)
+    ]
+
+
+@_equation("EQ-LINALG-LTI-002")
+def _turned(rows: Sequence[Sequence[_N]]) -> list[list[_N]]:
+    """Return the transposed matrix, conjugated.
+
+    References:
+        [EQ-LINALG-LTI-002]. No other equation is evaluated.
+
+    """
+    return [[v.conjugate() for v in column] for column in zip(*rows, strict=True)]
+
+
+@_equation("EQ-LINALG-LTI-001")
+def _squared(rows: Table, short: list[float]) -> tuple[Table, list[float]]:
+    """Return ``X^2`` and the numbers ``y_i = x_ii - 1`` of the square.
+
+    A number near one has few digits of its distance from one, and every square doubles
+    the error of this distance. So the distance is kept beside the diagonal. It becomes
+    ``2 y_i + y_i^2`` and the sum of ``x_ik x_ki`` over the other states. A slow state
+    keeps its digits then, however fast the others are.
+
+    References:
+        [EQ-LINALG-LTI-001]. No other equation is evaluated.
+
+    """
+    found = _multiplied(rows, rows)
+    later = []
+    for i, (row, column) in enumerate(zip(rows, zip(*rows, strict=True), strict=True)):
+        terms = list(map(mul, row, column))
+        terms[i] = short[i] * short[i]
+        distance = math.fsum([short[i], short[i], *terms])
+        if abs(distance) < 0.5:
+            found[i][i] = 1.0 + distance
+        else:  # Two numbers with errors of their own would drift apart.
+            distance = found[i][i] - 1.0
+        later.append(distance)
+    return found, later
 
 
 @_equation("EQ-LINALG-LTI-001")
@@ -203,31 +393,65 @@ def _square_sum(rows: Table) -> tuple[float, int]:
     return total, exponent
 
 
+@_equation("EQ-LINALG-LTI-002")
 @_equation("EQ-LINALG-LTI-004")
-def exponential_by_triangle(
-    balanced: Matrix, units: Sequence[int], size: int
-) -> Matrix:
-    """Return ``exp(M)`` from squares of the triangular form of the balanced matrix.
+def squared_triangle(
+    balanced: Matrix, units: Sequence[int], size: int, load: Matrix | None
+) -> tuple[Matrix, Matrix | None]:
+    """Return the same two matrices from squares of the triangular form.
+
+    Raises:
+        OverflowError: If they leave the range of floating point.
 
     Args:
         balanced: ``A`` in ``M = 2^size D A D^(-1)``.
         units: The exponents of the powers of two on the diagonal of ``D``.
         size: Exponent of the common factor.
+        load: ``W``, or ``None`` for the exponential alone.
+
+    References:
+        [EQ-LINALG-LTI-002], [EQ-LINALG-LTI-004]. No other equation is evaluated.
+
+    """
+    t, q = complex_triangle(*real_schur(balanced, True))
+    back = _turned(q)
+    squarings = _squarings(t, size)
+    factor = math.ldexp(1.0, size - squarings)
+    small = [[factor * v for v in row] for row in t]
+    found = _polynomial(small, _TERMS, product, 1.0 + 0j)
+    _known_diagonal(found, small, 1.0)
+    noise: list[list[complex]] = []
+    top = 0
+    if load is not None:
+        rows, top = _load_in_units(load, units, squarings)
+        start = product(product(back, [[complex(v) for v in row] for row in rows]), q)
+        noise = _first_integral(small, start, _TERMS, product)
+    for turn in range(squarings):
+        if noise:
+            noise = _for_twice_the_time(noise, found, product)
+        found = product(found, found)
+        _known_diagonal(found, small, 2.0 ** (turn + 1))
+    rows = [[v.real for v in row] for row in product(product(q, found), back)]
+    flow = _with_units(rows, units, [-u for u in units], 0)
+    if not noise:
+        return flow, None
+    moved = product(product(q, noise), back)
+    rows = [
+        [0.5 * (a.real + b.real) for a, b in zip(*pair, strict=True)]
+        for pair in zip(moved, _turned(moved), strict=True)
+    ]
+    return flow, _with_units(rows, units, units, top)
+
+
+@_equation("EQ-LINALG-LTI-004")
+def _known_diagonal(
+    rows: list[list[complex]], small: list[list[complex]], times: float
+) -> None:
+    """Put ``exp(k x_ii)`` on the diagonal of ``exp(k X)`` for a triangle ``X``.
 
     References:
         [EQ-LINALG-LTI-004]. No other equation is evaluated.
 
     """
-    t, q = complex_triangle(*real_schur(balanced, True))
-    squarings = _squarings(t, size)
-    factor = math.ldexp(1.0, size - squarings)
-    small = [[factor * v for v in row] for row in t]
-    found = _polynomial(small, _TERMS, product, 1.0 + 0j)
-    for _ in range(squarings):
-        found = product(found, found)
-    back = [[v.conjugate() for v in column] for column in zip(*q, strict=True)]
-    rows = [[v.real for v in row] for row in product(product(q, found), back)]
-    try:
-        return _with_units(rows, units)
-    except OverflowError:
-        return ((math.inf,),)
+    for i, row in enumerate(rows):
+        row[i] = cmath.exp(times * small[i][i])

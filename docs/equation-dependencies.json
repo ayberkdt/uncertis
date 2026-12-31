@@ -9915,6 +9915,14 @@
     ],
     "EQ-LINALG-LTI-002": [
       {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
         "certain": false,
         "equation": "EQ-LINALG-LTI-003",
         "register": [
@@ -31163,6 +31171,16 @@
       {
         "certain": true,
         "equation": "EQ-SUR-LFM-003",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-SUR-LFM-007": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-002",
         "register": [
           "formula"
         ],

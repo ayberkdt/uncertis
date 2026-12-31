@@ -144,12 +144,19 @@ def root(stream: random.Random) -> tuple[Any, ...]:
 
 
 def exponential(stream: random.Random) -> tuple[Any, ...]:
-    """Return a matrix, its units, a common factor, a degree and the largest loss."""
+    """Return a matrix, its units, a factor, a load, a degree and the largest loss."""
     rows = square(stream)
     units = tuple(stream.choice((0, 0, 3, -7, 40)) for _ in rows)
     size = stream.choice((-1200, -3, 0, 0, 1, 5))
+    load = None
+    if stream.random() < 0.6:
+        half = table(stream, len(rows), len(rows))
+        load = tuple(
+            tuple(a + b for a, b in zip(*pair, strict=True))
+            for pair in zip(half, zip(*half, strict=True), strict=True)
+        )
     most = stream.choice((math.inf, 1.0, 4.0, 1e5))
-    return rows, units, size, stream.choice((0, 1, 7, 19, 23)), most
+    return rows, units, size, load, stream.choice((0, 1, 7, 19, 23)), most
 
 
 def remainder(a: Matrix, b: Matrix) -> Matrix:
@@ -196,4 +203,4 @@ MAKERS: dict[str, Callable[[random.Random], tuple[Any, ...]]] = {
 }
 
 #: The last arguments say how much is to be done. With 2**60 the function would not end.
-UNTOUCHED = {"exponential_series": 3}
+UNTOUCHED = {"exponential_series": 4}
