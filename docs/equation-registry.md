@@ -43352,7 +43352,7 @@ With `y' = y - mean(y)`, `omega = 2 pi f`: classical `Delta SS = (sum y' c)^2 / 
 
 State `s = (z, z')`, `A = [[0, 1], [-wn^2, -2 zeta wn]]`, `B = [0, K wn^2]`; `exp([[A, B], [0, 0]] dt) = [[Ad, Bd], [0, 1]]`; `s_(k+1) = Ad s_k + Bd x_k`, `z_k = s_k[0]`.
 
-- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential is a scaled Taylor series (24 terms, norm at most 1/2) squared back, with no matrix inverse.
+- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential comes from [EQ-LINALG-LTI-001], with no matrix inverse.
 - Meaning: with a held unit step from rest the samples equal the closed-form step response of [EQ-MEAS-SIG-015] at `t = k dt` to 1e-12 in the underdamped, critical and overdamped cases.
 - Code: `measurement.signal.spectral.SecondOrderSensor.zoh`, `measurement.signal.spectral.ZohSecondOrder`.
 - Source: derived here from the variation-of-constants formula; first-order case in [EQ-MEAS-SIG-004].
@@ -45103,12 +45103,12 @@ For a symmetric positive definite `A = L D L'` with unit lower triangular `L`: `
 
 ### EQ-LINALG-LTI-001 — Matrix exponential by scaling, Taylor polynomial and squaring
 
-`exp(M) = (sum_(k=0)^(18) (M / 2^s)^k / k!)^(2^s)` with `s` the smallest nonnegative integer for which the infinity norm of `M / 2^s` is below `1/2`. For a nilpotent matrix `exp(M) = sum_(k=0)^(n-1) M^k / k!` exactly.
+`exp(M) = D (sum_(k=0)^(19) (B / 2^s)^k / k!)^(2^s) D^(-1)` with `M = D B D^(-1)` balanced by powers of two ([EQ-LINALG-BAL-001]) and `s` the smallest nonnegative integer for which the infinity norm of `B / 2^s` is below `1/2`. With `r(X) = ||X||_F / n^(1/2)` the square of `X` multiplies relative rounding errors by at most a constant times `r(X)^2 / r(X^2)`. For a nilpotent matrix `exp(M) = sum_(k=0)^(n-1) M^k / k!` exactly.
 
 - Domain: a square real matrix. In rational arithmetic only the nilpotent case is offered, because the exponential of a rational matrix is not rational in general.
-- Meaning: the truncation error of the polynomial is below `(1/2)^19 / 19!` relative to the scaled exponential and is negligible in double precision; the error of the result is dominated by rounding, which the `s` squarings can amplify for a strongly nonnormal matrix. No error bound is returned.
+- Meaning: the truncation error of the polynomial is below `(1/2)^20 / 20!` relative to the scaled exponential and is negligible in double precision; the error of the result is dominated by rounding. For a normal matrix `r(X)^2 <= r(X^2)`, and nothing is lost by the squares. If the product of the quotients above one is larger than `2^16`, the result comes from [EQ-LINALG-LTI-004]. No error bound is returned.
 - Code: `numerics.linalg.matrix_exponential`.
-- Source: scaling and squaring with a Taylor polynomial, among the methods surveyed in [REF-MOLER-VAN-LOAN-2003] (not consulted for this record). The truncation bound is the tail of the exponential series for a norm below `1/2`. Checked against a multiprecision exponential.
+- Source: scaling and squaring with a Taylor polynomial, among the methods surveyed in [REF-MOLER-VAN-LOAN-2003] (not consulted for this record). The truncation bound is the tail of the exponential series for a norm below `1/2`. The loss of the squares is derived in section 47 of `docs/research/groups-and-operators/derivations.md`. Checked against ball arithmetic.
 
 ### EQ-LINALG-LTI-002 — Discretization of a linear stochastic differential equation
 
@@ -45127,6 +45127,15 @@ For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x
 - Meaning: meant for the state dimension of a model, not for the number of observations: the cost is `O(n^3)` in floating point and `O(n^6)` in rational arithmetic. States with small variances have as many digits as the others.
 - Code: `numerics.linalg.solve_continuous_lyapunov`, `numerics.linalg.stationary_covariance`, `numerics.linalg.lyapunov_residual`.
 - Source: the stationary covariance of a linear stochastic differential equation is treated in [REF-SARKKA-2013] (not consulted for this record); the condition of unique solvability is the spectrum of the Kronecker sum `F (x) I + I (x) F`, whose eigenvalues are the pairwise sums. The triangular form is used as in [REF-BARTELS-STEWART-1972] (not consulted for this record). Checked in rational arithmetic by the residual, and in floating point against the rational solutions of systems whose rates and units differ by up to `10^18`.
+
+### EQ-LINALG-LTI-004 — Exponential from squares of a triangular form
+
+`exp(M) = D Q (sum_(k=0)^(19) (T / 2^s)^k / k!)^(2^s) Q* D^(-1)` with `M = D B D^(-1)` balanced ([EQ-LINALG-BAL-001]) and `B = Q T Q*`, `T` upper triangular ([EQ-SPEC-SCHUR-001]).
+
+- Domain: a square real matrix. The function uses it where the squares of `B` itself lose digits, see [EQ-LINALG-LTI-001].
+- Meaning: the exponential of a stable matrix far from normal ones is small, but the numbers on the way are large and cancel each other. In the triangular form nothing cancels on the diagonal, so the errors fall as fast as the exponential does. This is an observation, not a theorem: for 10,000 matrices of ten kinds the error was at most 8 times what a relative error of `n 2^(-53)` in the matrix changes.
+- Code: `numerics.linalg.matrix_exponential`.
+- Source: derived in section 47 of `docs/research/groups-and-operators/derivations.md`. Checked against ball arithmetic and against whole numbers with 500 digits.
 
 ### EQ-SUR-SSGP-001 — Covariance function of a stationary state-space model
 

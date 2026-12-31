@@ -177,6 +177,7 @@ In the direction `u` the largest eigenvalue of `(conj(u) A + u A*)/2` is the lar
   - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula)
 - Used by:
   - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula; code `numerics.linalg.lyapunov._Triangle.of` via `numerics.linalg._real_schur.complex_triangle`)
+  - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register formula)
   - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.real_schur`; uncertain)
 - Registry: [EQ-SPEC-SCHUR-001](../equation-registry.md#eq-spec-schur-001--triangular-form-of-a-matrix)
 

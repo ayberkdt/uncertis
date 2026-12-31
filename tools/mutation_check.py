@@ -12724,9 +12724,15 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="structure_lti_one_squaring_short",
-        path="uncertis/numerics/linalg/lyapunov.py",
-        old="    for _ in range(squarings):\n",
-        new="    for _ in range(max(0, squarings - 1)):\n",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old=(
+            "        for _ in range(squarings):\n"
+            "            result = _multiplied(result, result)\n"
+        ),
+        new=(
+            "        for _ in range(max(0, squarings - 1)):\n"
+            "            result = _multiplied(result, result)\n"
+        ),
         tests=(
             "test_semiseparable.TestMatrixExponential",
         ),
@@ -23110,6 +23116,54 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_compiled_solvers", "test_sparse_lu",),
         origin="negative control of ADR-0739",
         meaning="the order of the columns comes from A instead of A + A'",
+    ),
+    Mutant(
+        name="exponential_never_from_the_triangle",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="_MOST_LOST = 2.0**16\n",
+        new="_MOST_LOST = math.inf\n",
+        tests=("test_matrix_exponential.ExponentialTests.test_a_double_eigenvalue",),
+        origin="negative control of ADR-0750",
+        meaning="squares that have lost all digits are returned",
+    ),
+    Mutant(
+        name="exponential_loss_without_the_size",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="math.sqrt(len(result) * after)",
+        new="math.sqrt(after)",
+        tests=("test_matrix_exponential.LossTests.test_normal_matrices_lose_nothing",),
+        origin="negative control of ADR-0750",
+        meaning="matrices that lose nothing are said to lose digits",
+    ),
+    Mutant(
+        name="exponential_loss_of_small_squares",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="    exponent = max(math.frexp(largest)[1], -1000)\n",
+        new="    exponent = 0\n",
+        tests=("test_matrix_exponential.LossTests.test_the_loss_of_a_double_eigenvalue",),
+        origin="negative control of ADR-0750",
+        meaning="squares below the smallest float seem to lose nothing",
+    ),
+    Mutant(
+        name="exponential_units_the_wrong_way",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="math.ldexp(v, a - b)",
+        new="math.ldexp(v, b - a)",
+        tests=("test_matrix_exponential.ExponentialTests.test_ordinary_matrices_with_units",),
+        origin="negative control of ADR-0750",
+        meaning="the units of a balanced matrix are put back upside down",
+    ),
+    Mutant(
+        name="exponential_overflow_with_another_error",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old=(
+            "    except (OverflowError, ValueError):  # Sums of numbers that are not "
+            "finite.\n"
+        ),
+        new="    except OverflowError:  # Sums of numbers that are not finite.\n",
+        tests=("test_matrix_exponential.ExponentialTests.test_matrices_of_any_size",),
+        origin="negative control of ADR-0750",
+        meaning="an exponential out of range raises an error about infinite sums",
     ),
 )
 

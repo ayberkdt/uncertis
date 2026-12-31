@@ -9895,6 +9895,24 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-LINALG-LTI-001": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-LINALG-LTI-004",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-LINALG-LTI-002": [
       {
         "certain": false,
@@ -9947,6 +9965,39 @@
       {
         "certain": true,
         "equation": "EQ-SPEC-SCHUR-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-LINALG-LTI-004": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.linalg.lyapunov.matrix_exponential",
+            "via": "numerics.linalg._exponential.exponential"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-LTI-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-SCHUR-001",
         "register": [
           "formula"
         ],
@@ -20894,6 +20945,14 @@
       }
     ],
     "EQ-MEAS-SIG-017": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      },
       {
         "certain": true,
         "equation": "EQ-MEAS-SIG-004",

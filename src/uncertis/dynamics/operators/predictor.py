@@ -41,14 +41,18 @@ import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from operator import mul
-from typing import Any
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.control import ControlAffineSystem
 from uncertis.numerics import trace_program, uniform_gauss_rule
-from uncertis.numerics.linalg import cholesky, cholesky_solve_many
+from uncertis.numerics.linalg import (
+    cholesky,
+    cholesky_solve_many,
+    matrix_exponential,
+)
 from uncertis.numerics.tensor import train_model_variables
 from uncertis.numerics.verified import Interval
 
@@ -250,7 +254,10 @@ class LiftedPredictor:
         pushes: list[list[list[float]]] = []
         for u in plan:
             matrix = self._matrix(u)
-            turn = _exponential(matrix, h)
+            turn = cast(
+                Sequence[Sequence[float]],
+                matrix_exponential([[h * v for v in row] for row in matrix]),
+            )
             sizes = [abs(v) for v in u]
             left = list(zip(sizes, self.input_residuals, strict=True))
             rest = [
@@ -507,41 +514,6 @@ def _multiplied(
     """
     columns = list(zip(*second, strict=True))
     return [[sum(map(mul, row, c)) for c in columns] for row in first]
-
-
-@_source("REF-MOLER-VAN-LOAN-2003", where=None, relation="background")
-def _exponential(matrix: Sequence[Sequence[float]], step: float) -> list[list[float]]:
-    """Return ``exp(h M)`` from a Taylor polynomial of degree 15 and squares.
-
-    The polynomial is summed in powers of ``M^4``, which needs six products.
-
-    References:
-        [REF-MOLER-VAN-LOAN-2003]. No numbered equation is evaluated.
-
-    """
-    norm = step * max(math.fsum(map(abs, row)) for row in matrix)
-    turns = max(0, math.ceil(math.log2(norm)) + 1) if norm > 0.0 else 0
-    scale = step / 2.0**turns
-    size = len(matrix)
-    one = [[float(i == j) for j in range(size)] for i in range(size)]
-    first = [[scale * v for v in row] for row in matrix]
-    second = _multiplied(first, first)
-    third = _multiplied(second, first)
-    fourth = _multiplied(second, second)
-    total = [[0.0] * size for _ in range(size)]
-    for block in (12, 8, 4, 0):
-        weights = [1.0 / math.factorial(block + k) for k in range(4)]
-        moved = _multiplied(total, fourth) if block < 12 else total
-        total = [
-            [
-                v + weights[0] * a + weights[1] * b + weights[2] * c + weights[3] * d
-                for v, a, b, c, d in zip(*rows, strict=True)
-            ]
-            for rows in zip(moved, one, first, second, third, strict=True)
-        ]
-    for _ in range(turns):
-        total = _multiplied(total, total)
-    return total
 
 
 @_equation("EQ-OPER-LIFT-002")

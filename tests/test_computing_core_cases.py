@@ -59,7 +59,7 @@ EXPECTED = {
     "many/points_4_500": {"solve_lower_many"},
     "many/positive_30": {"cholesky_solve_many"},
     "matrices/eigen_24": {"_prepared", "real_schur", "schur_vectors"},
-    "matrices/exponential_24": {"_exponential"},
+    "matrices/exponential_24": {"squared_series"},
     "matrices/lyapunov_16": {"complex_triangle", "product", "triangular_sylvester"},
     "matrices/riccati_6": {"matmul", "rounded_products", "triangular_sylvester"},
     "matrices/roots_and_logarithms_16": {

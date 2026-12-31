@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import cmath
+import math
 import random
 from collections.abc import Callable
 from operator import mul
@@ -143,10 +144,12 @@ def root(stream: random.Random) -> tuple[Any, ...]:
 
 
 def exponential(stream: random.Random) -> tuple[Any, ...]:
-    """Return a matrix, the degree of the polynomial and the number of squarings."""
-    size = 10.0 ** stream.choice((-2, 0, 0, 1))
-    rows = tuple(tuple(size * v for v in row) for row in square(stream))
-    return rows, stream.choice((0, 1, 18)), stream.choice((0, 1, 3, 8))
+    """Return a matrix, its units, a common factor, a degree and the largest loss."""
+    rows = square(stream)
+    units = tuple(stream.choice((0, 0, 3, -7, 40)) for _ in rows)
+    size = stream.choice((-1200, -3, 0, 0, 1, 5))
+    most = stream.choice((math.inf, 1.0, 4.0, 1e5))
+    return rows, units, size, stream.choice((0, 1, 7, 19, 23)), most
 
 
 def remainder(a: Matrix, b: Matrix) -> Matrix:
@@ -193,4 +196,4 @@ MAKERS: dict[str, Callable[[random.Random], tuple[Any, ...]]] = {
 }
 
 #: The last arguments say how much is to be done. With 2**60 the function would not end.
-UNTOUCHED = {"exponential_series": 2}
+UNTOUCHED = {"exponential_series": 3}

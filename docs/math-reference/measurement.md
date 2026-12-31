@@ -7869,11 +7869,12 @@ With `y' = y - mean(y)`, `omega = 2 pi f`: classical `Delta SS = (sum y' c)^2 / 
 
 State `s = (z, z')`, `A = [[0, 1], [-wn^2, -2 zeta wn]]`, `B = [0, K wn^2]`; `exp([[A, B], [0, 0]] dt) = [[Ad, Bd], [0, 1]]`; `s_(k+1) = Ad s_k + Bd x_k`, `z_k = s_k[0]`.
 
-- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential is a scaled Taylor series (24 terms, norm at most 1/2) squared back, with no matrix inverse.
+- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential comes from [EQ-LINALG-LTI-001], with no matrix inverse.
 - Meaning: with a held unit step from rest the samples equal the closed-form step response of [EQ-MEAS-SIG-015] at `t = k dt` to 1e-12 in the underdamped, critical and overdamped cases.
 - Code: `measurement.signal.spectral.SecondOrderSensor.zoh`, `measurement.signal.spectral.ZohSecondOrder`.
 - Source: derived here from the variation-of-constants formula; first-order case in [EQ-MEAS-SIG-004].
 - Builds on:
+  - [EQ-LINALG-LTI-001](numerics.linalg.md#eq-linalg-lti-001--matrix-exponential-by-scaling-taylor-polynomial-and-squaring) Matrix exponential by scaling, Taylor polynomial and squaring (register Domain)
   - [EQ-MEAS-SIG-004](measurement.md#eq-meas-sig-004--exact-zero-order-hold-first-order-sensor) Exact zero-order-hold first-order sensor (register Source)
 - See also:
   - [EQ-MEAS-SIG-015](measurement.md#eq-meas-sig-015--second-order-sensor-step-and-frequency-response) Second-order sensor: step and frequency response (register Meaning)

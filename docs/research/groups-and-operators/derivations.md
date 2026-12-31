@@ -1321,3 +1321,20 @@ second one. The products `F T` contain large numbers of fast states that cancel.
 
 **What is not proved.** The factor `e = 8 n u` for the steps after the triangular form is an assumption. Exact arithmetic is the reference in the tests, and a comparison with 5,000 systems measured which part of the allowance the errors use.
 
+## 47. Digits that are lost in squares (EQ-LINALG-LTI-001, EQ-LINALG-LTI-004)
+
+`exp(2 h M)` is the square of `X = exp(h M)`. If `X` has the relative error `e`, measured with the norm of Frobenius, then the square has an absolute error of at most `(2 e + n u) ||X||^2` to first order, with the rounding unit `u`. Relative to
+the result this is
+
+`e' <= (2 e + n u) ||X||^2 / ||X^2|| = n^(1/2) (2 e + n u) q`, `q = r(X)^2 / r(X^2)`, `r(X) = ||X|| / n^(1/2)`.
+
+The factor 2 belongs to the longer time: rounding errors of `M` have twice the effect as well. The quotient `q` is different. For a normal matrix with the eigenvalues `l_i` of `X`, `||X||^4 = (sum |l_i|^2)^2 <= n sum |l_i|^4 = n ||X^2||^2`, so
+`q <= 1`. For `M = -r I + c N` with `N^2 = 0` the exponential is `exp(-r h) (I + h c N)`. The large part of the square, `(h c N)^2`, vanishes, so all of its digits cancel and `q` is about `h c`. The product of these quotients over all squares tells
+how much is lost beyond what the problem itself costs. It does not depend on `r`: subtracting a multiple of the identity changes no relative error.
+
+The product is no bound, because the constants `n^(1/2)` are left out and errors of different squares do not add up in the worst way. For 10,000 matrices of ten kinds with two to five rows the error was at most 16 times what a relative error of `n u` in the matrix changes, as long as the product was below `2^16`.
+
+**Why a triangular form helps.** For an upper triangular `X` the diagonal of `X^2` is the square of the diagonal, so nothing cancels there. An entry `x_ij` above it gets `x_ij (x_ii + x_jj)` and products of entries that lie between `i` and `j`. If all
+`|x_ii|` are below one, an error of `x_ij` is multiplied by a number that falls from 2 to 0 as the time grows, and in the same way as the entry itself. In the full matrix the same errors stand beside large numbers whose sum is small.
+
+**Units.** The norm depends on the units of the states. A position in metres beside a speed in millimetres per second makes `q` large although nothing is lost. The matrix is balanced before, so that only what no units can remove counts.

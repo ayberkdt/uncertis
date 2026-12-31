@@ -1242,10 +1242,26 @@ ERRORS: tuple[PlantedError, ...] = (
     PlantedError(
         "series_with_a_term_less",
         "dense.c",
-        "const int squared = turn > terms;",
-        "const int squared = turn >= terms;",
+        "for (Py_ssize_t k = 1; k <= terms; k++) {",
+        "for (Py_ssize_t k = 1; k < terms; k++) {",
         ORDINARY,
         "the polynomial of an exponential has the wrong degree",
+    ),
+    PlantedError(
+        "loss_of_the_last_square_alone",
+        "dense.c",
+        "lost = share > 1.0 ? lost * share : lost;",
+        "lost = share > 1.0 ? share : lost;",
+        ORDINARY,
+        "an exponential forgets what earlier squares have lost",
+    ),
+    PlantedError(
+        "units_of_an_exponential_upside_down",
+        "dense.c",
+        "ldexp(*entry, units[i] - units[j])",
+        "ldexp(*entry, units[j] - units[i])",
+        ORDINARY,
+        "an exponential has the units of its transpose",
     ),
     PlantedError(
         "products_without_their_errors",

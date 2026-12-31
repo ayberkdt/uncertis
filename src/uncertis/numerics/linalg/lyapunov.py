@@ -37,9 +37,8 @@ Assumptions:
     when ``F`` is stable and ``Q_c`` is positive semidefinite.
 
 Common pitfalls:
-    - The floating-point exponential scales the matrix, sums a Taylor
-      polynomial and squares the result. No error bound is returned; for a
-      strongly nonnormal matrix the squaring can amplify rounding.
+    - The floating-point exponential has no error bound. For a matrix far from
+      normal it can depend strongly on the last digits of the matrix.
     - ``Q(h)`` from the block exponential and ``P - A P A'`` agree in exact
       arithmetic. For a small step the second loses digits by cancellation
       and the first does not.
@@ -51,7 +50,8 @@ Experimental (unreleased; ADR-0562).
 
 References:
     [EQ-LINALG-LTI-001], [EQ-LINALG-LTI-002], [EQ-LINALG-LTI-003],
-    [REF-MOLER-VAN-LOAN-2003], [REF-VAN-LOAN-1978], [REF-SARKKA-2013],
+    [EQ-LINALG-LTI-004], [REF-MOLER-VAN-LOAN-2003], [REF-VAN-LOAN-1978],
+    [REF-SARKKA-2013],
     [REF-BARTELS-STEWART-1972].
 
 """
@@ -73,8 +73,8 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.linalg._complex_rows import product, triangular_sylvester
+from uncertis.numerics.linalg._exponential import exponential
 from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.linalg._rounded_products import rounded_products
 from uncertis.numerics.linalg.dense import as_matrix, matmul
@@ -95,7 +95,6 @@ _Floats = tuple[tuple[float, ...], ...]
 _Complex = Sequence[Sequence[complex]]
 MatrixResult = tuple[tuple[Number, ...], ...]
 
-_TAYLOR_TERMS = 18
 _EPSILON = sys.float_info.epsilon
 # The corrections of a solution end when the last one is this small, relative to the
 # sizes of its two states, or when it is nothing beside the largest variance.
@@ -277,39 +276,8 @@ def _checked_equation(
     return f, q
 
 
-@_compiled("exponential_series")
 @_equation("EQ-LINALG-LTI-001")
-@_source("REF-MOLER-VAN-LOAN-2003", where=None, relation="background")
-def _exponential(matrix: _Floats, terms: int, squarings: int) -> _Floats:
-    """Return the Taylor polynomial of ``M / 2^s``, squared ``s`` times.
-
-    Args:
-        matrix: ``M``.
-        terms: Degree of the polynomial.
-        squarings: The number ``s``.
-
-    References:
-        [EQ-LINALG-LTI-001], [REF-MOLER-VAN-LOAN-2003].
-
-    """
-    size = len(matrix)
-    factor = math.ldexp(1.0, -squarings)
-    result = [[1.0 if i == j else 0.0 for j in range(size)] for i in range(size)]
-    term = result
-    columns = list(zip(*[[v * factor for v in row] for row in matrix], strict=True))
-    for k in range(1, terms + 1):
-        term = [[math.fsum(map(mul, row, c)) / k for c in columns] for row in term]
-        result = [
-            [a + b for a, b in zip(row, extra, strict=True)]
-            for row, extra in zip(result, term, strict=True)
-        ]
-    for _ in range(squarings):
-        columns = list(zip(*result, strict=True))
-        result = [[math.fsum(map(mul, row, c)) for c in columns] for row in result]
-    return tuple(map(tuple, result))
-
-
-@_equation("EQ-LINALG-LTI-001")
+@_equation("EQ-LINALG-LTI-004")
 @_source("REF-MOLER-VAN-LOAN-2003", where=None, relation="background")
 @_scientific_method(
     "uncertis.matrix_exponential", operation="numerics.linalg.exponential_evaluation"
@@ -319,11 +287,13 @@ def matrix_exponential(
 ) -> MatrixResult:
     """Return ``exp(M)`` of a small square matrix.
 
-    In floating point the matrix is divided by a power of two that brings
-    its infinity norm to at most one half, the Taylor polynomial of degree
-    18 is summed (relative truncation below ``1e-22`` at that norm) and the
-    result is squared back. In rational arithmetic the Taylor series is
-    summed until a power of the matrix vanishes, which happens exactly for a
+    In floating point the matrix is balanced and divided by a power of two that
+    brings its infinity norm below one half. The Taylor polynomial of degree 19 is
+    summed (relative truncation below ``1e-24`` at that norm) and the result is
+    squared back. If the exponential is much smaller than the matrices on the way,
+    large numbers cancel in these squares. Their sizes show it, and then the squares
+    are formed with a triangular form of the matrix. In rational arithmetic the Taylor
+    series is summed until a power of the matrix vanishes, which happens exactly for a
     nilpotent matrix.
 
     Args:
@@ -331,8 +301,8 @@ def matrix_exponential(
         exact: Use rational arithmetic; the matrix must be nilpotent.
 
     Returns:
-        ``exp(M)`` as rows. The floating-point result carries no error
-        bound.
+        ``exp(M)`` as rows. The floating-point result carries no error bound.
+        ``numerics.spectral.function_condition`` tells how sensitive it is.
 
     Raises:
         TypeError: If ``matrix`` is not a sequence of rows of real numbers.
@@ -341,7 +311,7 @@ def matrix_exponential(
         OverflowError: If the result leaves the range of floating point.
 
     Equation:
-        [EQ-LINALG-LTI-001].
+        [EQ-LINALG-LTI-001], [EQ-LINALG-LTI-004].
 
     References:
         [REF-MOLER-VAN-LOAN-2003].
@@ -368,12 +338,7 @@ def matrix_exponential(
             "the matrix is not nilpotent; its exponential is not computed in "
             "rational arithmetic"
         )
-    floats = cast(_Floats, tuple(map(tuple, base)))
-    norm = max([math.fsum(map(abs, row)) for row in floats])
-    squarings = 0
-    if norm > 0.5:
-        squarings = max(0, math.frexp(norm)[1] + 1)
-    found = _exponential(floats, _TAYLOR_TERMS, squarings)
+    found = exponential(cast(_Floats, tuple(map(tuple, base))))
     if not all(map(math.isfinite, chain.from_iterable(found))):
         raise OverflowError("the matrix exponential leaves the range of floating point")
     return found

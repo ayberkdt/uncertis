@@ -624,44 +624,129 @@ static PyObject *run_matmul(PyObject *const *args, Py_ssize_t count, PyObject *n
     return result;
 }
 
-/* (M, terms, s): the Taylor polynomial of M / 2^s with so many terms, squared s times */
+/* C = A B for square matrices; 0 if an entry is too large for the next product. */
+static int square_product(const double *a, const double *b, Py_ssize_t n, double *out)
+{
+    int fine;
+    UNLOCKED_IF((double)n * (double)n * (double)n > LONG_WORK,
+                fine = multiply(a, n, n, b, n, out));
+    for (Py_ssize_t k = 0; fine && k < n * n; k++)
+        fine = moderate(out[k]);
+    return fine;
+}
+
+/* The sum of all squares is the returned number times 4^exponent. */
+static double square_sum(const double *x, Py_ssize_t cells, int *exponent)
+{
+    double largest = 0.0, total = 0.0;
+    for (Py_ssize_t k = 0; k < cells; k++)
+        largest = fabs(x[k]) > largest ? fabs(x[k]) : largest;
+    frexp(largest, exponent);
+    *exponent = *exponent < -1000 ? -1000 : *exponent;
+    const double scale = ldexp(1.0, -*exponent);
+    for (Py_ssize_t k = 0; k < cells; k++)
+        total += (scale * x[k]) * (scale * x[k]);
+    return total;
+}
+
+/* An exponent of a power of two; 0 if it is not a whole number or far too large. */
+static int load_exponent(PyObject *object, int *value)
+{
+    int beyond = 0;
+    const long number = PyLong_CheckExact(object) ? PyLong_AsLongAndOverflow(object, &beyond) : 0;
+    *value = (int)number;
+    return PyLong_CheckExact(object) && beyond == 0 && number >= -3000 && number <= 3000;
+}
+
+/* x[i][j] 2^(units[i] - units[j]) for all entries; 0 if one gets too large */
+static int with_units(double *x, const int *units, Py_ssize_t n)
+{
+    int fine = 1;
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++) {
+            double *entry = x + i * n + j;
+            *entry = units[i] == units[j] ? *entry : ldexp(*entry, units[i] - units[j]);
+            fine = fine && isfinite(*entry);
+        }
+    return fine;
+}
+
+/* (A, units, size, terms, most): exp(M) for M = 2^size D A D^(-1) from squares of a Taylor
+ * polynomial, and the loss of the squares. They end when it is above ``most``. */
 static PyObject *run_exponential(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
+    enum { MOST_FACTORIALS = 22 }; /* The factorials up to this one are floats. */
     Table m = {0, 0, NULL};
-    Py_ssize_t terms, squarings;
-    if (names != NULL || count != 3 || !load_count(args[1], &terms) ||
-        !load_count(args[2], &squarings) || squarings > 1000 || !load_table(args[0], &m, 1))
+    Py_ssize_t terms;
+    int size;
+    if (names != NULL || count != 5 || !load_exponent(args[2], &size) ||
+        !load_count(args[3], &terms) || terms > MOST_FACTORIALS ||
+        !PyFloat_CheckExact(args[4]) || !load_table(args[0], &m, 1))
         return NULL;
-    const Py_ssize_t n = m.rows, cells = n * n;
-    double *room = m.columns == n ? doubles(3 * cells) : NULL;
-    PyObject *result = NULL;
-    if (room != NULL) {
-        double *total = room, *term = room + cells, *next = room + 2 * cells;
-        const double factor = ldexp(1.0, -(int)squarings);
-        int fine = 1;
-        for (Py_ssize_t k = 0; k < cells; k++) {
-            m.at[k] = m.at[k] * factor;
-            total[k] = term[k] = k % (n + 1) == 0 ? 1.0 : 0.0;
-        }
-        for (Py_ssize_t turn = 1; fine && turn <= terms + squarings; turn++) {
-            const int squared = turn > terms;
-            UNLOCKED_IF((double)cells * (double)n > LONG_WORK,
-                        fine = squared ? multiply(total, n, n, total, n, next)
-                                       : multiply(term, n, n, m.at, n, next));
-            for (Py_ssize_t k = 0; fine && k < cells; k++) {
-                if (!squared) {
-                    next[k] = next[k] / (double)turn;
-                    total[k] = total[k] + next[k];
-                }
-                fine = moderate(next[k]) && moderate(total[k]);
-            }
-            double **old = squared ? &total : &term, *other = *old;
-            *old = next;
-            next = other;
-        }
-        if (fine)
-            result = table_to_tuple(total, n, n);
+    const Py_ssize_t n = m.rows, cells = n * n, top = terms / 4;
+    const double most = PyFloat_AS_DOUBLE(args[4]);
+    double *room = m.columns == n && length_of(args[1]) == n ? doubles(5 * cells) : NULL;
+    int *units = room != NULL ? PyMem_Calloc((size_t)n, sizeof(int)) : NULL, fine = units != NULL;
+    double norm = 0.0;
+    for (Py_ssize_t i = 0; fine && i < n; i++) {
+        double total = 0.0;
+        for (Py_ssize_t j = 0; j < n; j++)
+            total += fabs(m.at[i * n + j]);
+        norm = total > norm ? total : norm;
+        fine = load_exponent(items_of(args[1])[i], units + i);
     }
+    int squarings = 0;
+    frexp(norm, &squarings);
+    squarings = squarings + size + 1 > 0 ? squarings + size + 1 : 0;
+    PyObject *result = NULL;
+    if (fine && squarings <= 1000) {
+        double *first = m.at, *second = room, *third = room + cells, *fourth = room + 2 * cells;
+        double *total = room + 3 * cells, *next = room + 4 * cells, *old;
+        double weight[MOST_FACTORIALS + 4] = {1.0}, factorial = 1.0;
+        const double factor = ldexp(1.0, size - squarings);
+        for (Py_ssize_t k = 1; k <= terms; k++) {
+            factorial *= (double)k;
+            weight[k] = 1.0 / factorial;
+        }
+        for (Py_ssize_t k = 0; k < cells; k++) {
+            first[k] = factor * first[k];
+            total[k] = 0.0;
+        }
+        fine = square_product(first, first, n, second) &&
+               square_product(second, first, n, third) &&
+               square_product(second, second, n, fourth);
+        for (Py_ssize_t block = top; fine && block >= 0; block--) {
+            const double *w = weight + 4 * block;
+            if (block < top) {
+                fine = square_product(total, fourth, n, next);
+                old = total, total = next, next = old;
+            }
+            for (Py_ssize_t k = 0; fine && k < cells; k++) {
+                const double one = k % (n + 1) == 0 ? 1.0 : 0.0;
+                total[k] = total[k] + w[3] * third[k] + w[2] * second[k] + w[1] * first[k] +
+                           w[0] * one;
+                fine = moderate(total[k]);
+            }
+        }
+        int exponent = 0, later = 0, going = 1;
+        double lost = 1.0, before = fine ? square_sum(total, cells, &exponent) : 0.0;
+        for (int turn = 0; fine && going && turn < squarings; turn++) {
+            fine = square_product(total, total, n, next);
+            old = total, total = next, next = old;
+            const double after = fine ? square_sum(total, cells, &later) : 0.0;
+            if (after > 0.0) {
+                const int moved = 2 * exponent - later < 900 ? 2 * exponent - later : 900;
+                const double share = ldexp(before / sqrt((double)n * after), moved);
+                lost = share > 1.0 ? lost * share : lost;
+            }
+            going = lost <= most;
+            before = after;
+            exponent = later;
+        }
+        if (fine && with_units(total, units, n))
+            result = Py_BuildValue("(Nd)", table_to_tuple(total, n, n), lost);
+    }
+    PyMem_Free(units);
     PyMem_Free(room);
     PyMem_Free(m.at);
     return result;
