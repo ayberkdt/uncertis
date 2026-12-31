@@ -6,6 +6,7 @@ import math
 import random
 import statistics
 import unittest
+from array import array
 
 from uncertis.numerics import AutodiffUnsupportedError, admath
 from uncertis.numerics.linalg import matmul, symmetric_eigen
@@ -512,8 +513,17 @@ class ActiveSubspaceTests(unittest.TestCase):
         result = active_subspace(model, "y", 30, seed=1)
         self.assertEqual(result.gradient_method, "finite-difference")
         self.assertIn("Dual", str(result.gradient_fallback_reason))
+        # If it is asked for, a copy with admath is differentiated.
+        exact = active_subspace(model, "y", 30, seed=1, gradient="autodiff")
+        for one, two in zip(exact.eigenvalues, result.eigenvalues, strict=True):
+            self.assertAlmostEqual(one, two, delta=1e-6)
+        for_floats = ProbabilisticModel(
+            JointInput.independent(*laws),
+            lambda p: {"y": math.exp(array("d", [p["a"]])[0]) + p["b"]},
+            qoi,
+        )
         with self.assertRaises(AutodiffUnsupportedError):
-            active_subspace(model, "y", 30, seed=1, gradient="autodiff")
+            active_subspace(for_floats, "y", 30, seed=1, gradient="autodiff")
         dependent = ProbabilisticModel(
             JointInput.from_spearman(laws, ((1.0, 0.5), (0.5, 1.0))), response, qoi
         )

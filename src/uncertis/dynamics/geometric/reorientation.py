@@ -52,6 +52,7 @@ from uncertis.dynamics.geometric.lie_groups import (
     rotation_logarithm,
 )
 from uncertis.numerics import admath
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.graph import trace_program
 from uncertis.numerics.linalg import cholesky_of_covariance, lu_solve
 from uncertis.numerics.ode.taylor_series import TaylorFlow
@@ -204,10 +205,10 @@ class JointedBody:
             """
             found: list[Any] = []
             for part in self.parts:
-                at = part.position
-                found += at(q) if callable(at) else at
-                turn = _IDENTITY if part.attitude is None else part.attitude(q)
-                found += [v for row in turn for v in row]
+                at, turn = part.position, part.attitude
+                found += Differentiated(at)(q) if callable(at) else at
+                rows = _IDENTITY if turn is None else Differentiated(turn)(q)
+                found += [v for row in rows for v in row]
             return found
 
         self._places = trace_program(places, self.joints)

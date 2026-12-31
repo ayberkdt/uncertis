@@ -75,6 +75,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.autodiff._kink_policy import kink_refusal, strict_kinks_active
+from uncertis.numerics.autodiff._watch import DECISIONS
 from uncertis.numerics.special.polygamma import digamma as _float_digamma
 from uncertis.numerics.special.polygamma import polygamma as _float_polygamma
 from uncertis.numerics.special.polygamma import trigamma as _float_trigamma
@@ -105,6 +106,19 @@ class AutodiffUnsupportedError(TypeError):
     """
 
 
+class LostDerivativeError(AutodiffUnsupportedError):
+    """The automatic derivative of a function is not the derivative of its values.
+
+    Raised by methods that choose automatic derivatives for a function of the user. The
+    function contains a search that is steered by comparisons, or it asks for the type
+    of its argument. Differences of the function can be used instead.
+
+    References:
+        [EQ-AD-CONFIRM-001].
+
+    """
+
+
 @_source("REF-GRIEWANK-WALTHER-2008", where="Chapter 3", relation="background")
 def _unsupported(operation: str) -> AutodiffUnsupportedError:
     """Return the error raised when a dual meets a float-only operation.
@@ -116,7 +130,8 @@ def _unsupported(operation: str) -> AutodiffUnsupportedError:
     return AutodiffUnsupportedError(
         f"{operation} on a Dual number would discard its derivative. The "
         "differentiated function must use arithmetic operators and the "
-        "uncertis.numerics.admath functions instead of math.* or float(); "
+        "uncertis.numerics.admath functions instead of math.* or float(), as "
+        "the copy does that uncertis.numerics.with_admath(function) returns; "
         "callers with gradient='auto' fall back to finite differences."
     )
 
@@ -513,6 +528,7 @@ class Dual:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(_primal(self))
 
     @_source(
@@ -547,6 +563,7 @@ class Dual:
         """
         if not (isinstance(other, Dual) or _is_real(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(_primal(self) == _primal(other))
 
     @_source(
@@ -565,6 +582,7 @@ class Dual:
         """
         if not (isinstance(other, Dual) or _is_real(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(_primal(self) != _primal(other))
 
     @_source(
@@ -580,6 +598,7 @@ class Dual:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) < _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -595,6 +614,7 @@ class Dual:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) <= _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -610,6 +630,7 @@ class Dual:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) > _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -625,6 +646,7 @@ class Dual:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) >= _primal(other))  # type: ignore[operator]
 
     # -- arithmetic ------------------------------------------------------------

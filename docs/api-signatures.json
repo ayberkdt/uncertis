@@ -4787,6 +4787,7 @@
    "KKTSolutionMap": {"kind": "class", "signature": "(status, reason, certificate, inner, classification, sizes)", "stability": "experimental"},
    "KKT_RECORD_TOLERANCE": {"kind": "constant", "stability": "experimental", "type": "float"},
    "KKT_SOLUTION_FLOOR": {"kind": "constant", "stability": "experimental", "type": "float"},
+   "LostDerivativeError": {"kind": "class", "signature": "unavailable", "stability": "stable"},
    "METHOD_ORDERS": {"kind": "constant", "stability": "stable", "type": "dict"},
    "MLP": {"kind": "class", "signature": "(layer_sizes, activation='tanh', output_activation='identity')", "stability": "stable"},
    "MonomialBasis": {"kind": "class", "signature": "(dimension, order, *, max_degrees=None, max_coefficients=50000)", "stability": "experimental"},
@@ -8042,6 +8043,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7909,
+ "public_names": 7910,
  "schema": 1
 }

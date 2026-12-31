@@ -24,7 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from operator import eq
 from types import MappingProxyType
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -36,6 +36,7 @@ from uncertis.core.kernels import (
     kernel_answers,
     kernels_are_compared,
 )
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.recording import RecordedFunction, RecordingReport
 from uncertis.stats.descriptive._kept import Kept, kept_of
 from uncertis.uq.modeling._runs import Replayed
@@ -121,9 +122,11 @@ class RecordedModel(Replayed):
     """
 
     __slots__ = (
-        *("_names", "_places", "_record", "function", "inputs", "others", "outputs"),
-        "shared",
+        *("_differentiated", "_names", "_places", "_record", "function", "inputs"),
+        *("others", "outputs", "shared"),
     )
+    #: See :class:`~uncertis.numerics.autodiff.differentiated.Differentiated`.
+    compares_itself: ClassVar = True
 
     @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
     def __init__(
@@ -149,7 +152,7 @@ class RecordedModel(Replayed):
             [REF-SMITH-UQ-2024, Chapter 3]. No equation is evaluated.
 
         """
-        self.function = function
+        self.function, self._differentiated = function, Differentiated(function)
         self.inputs = tuple(inputs)
         self.shared = tuple([k for k, v in fixed.items() if type(v) is float])
         self.others = {k: v for k, v in fixed.items() if type(v) is not float}
@@ -266,10 +269,10 @@ class RecordedModel(Replayed):
 
         """
         if compiled_module("record") is None or not self._fits(parameters):
-            return self.function(parameters)
+            return self._differentiated(parameters)
         numbers = tuple(map(parameters.__getitem__, (*self.inputs, *self.shared)))
         if not {float}.issuperset(map(type, numbers)):
-            return self.function(parameters)
+            return self._differentiated(parameters)
         try:
             values = self._record(numbers)
         except _OtherOutput as error:

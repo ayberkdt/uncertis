@@ -11,13 +11,15 @@ import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from fractions import Fraction
 from operator import mul
-from typing import Any
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.numerics.autodiff._kink_policy import strict_kinks_active
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import jacobian as _dense_jacobian
+from uncertis.numerics.autodiff.recording import RecordedFunction
 from uncertis.numerics.autodiff.sparse import SparsityPattern
 from uncertis.numerics.linalg._subspaces import null_space
 from uncertis.numerics.linalg.sparse import COOBuilder
@@ -104,14 +106,17 @@ class ImplicitSystem:
         if self.parameters is not None:
             finite_entries(self.parameters, "parameters")
         self.rhs, self._given = rhs, jacobian
+        self._known = Differentiated(rhs)
         self._thresholds = thresholds
         self.mass = _mass_rows(mass, size)
         self.plain = mass is None
         self.evaluations = self.jacobians = 0
         self.exact = True
-        self.slopes = RowsByDuals(
-            rhs if parameters is None else self._with_parameters, size, self._sizes
-        )
+        by_state = rhs if parameters is None else self._with_parameters
+        if not isinstance(by_state, RecordedFunction):
+            # Differences take the place of a derivative that does not exist.
+            by_state = Differentiated(by_state, copies=False)
+        self.slopes = RowsByDuals(by_state, size, self._sizes)
         self.order = tuple(range(size))
         # Directions that the matrix does not see: constraints and free unknowns.
         self.left: list[list[float]] = []
@@ -158,15 +163,14 @@ class ImplicitSystem:
 
     @_equation("EQ-ODE-DAE-001")
     def called(self, time: Any, state: Any, parameters: Any) -> Sequence[Any]:
-        """Call the function of the user with or without parameters.
+        """Call the function of the user, or its copy, for numbers with derivatives.
 
         References:
             [EQ-ODE-DAE-001].
 
         """
-        if self.parameters is None:
-            return self.rhs(time, state)
-        return self.rhs(time, state, parameters)
+        given = () if self.parameters is None else (parameters,)
+        return cast(Sequence[Any], self._known(time, state, *given))
 
     @_equation("EQ-ODE-DAE-001")
     def _with_parameters(self, time: float, state: Any) -> Sequence[Any]:
@@ -217,7 +221,8 @@ class ImplicitSystem:
             try:
                 return self._differentiated(time, tuple(state))
             except TypeError:
-                # The function is not written for dual numbers.
+                # The function is not written for dual numbers, or a search in it has
+                # no derivative.
                 self.exact = False
         return self._differences(time, state)
 

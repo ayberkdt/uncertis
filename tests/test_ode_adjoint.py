@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from array import array
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 
@@ -1002,12 +1003,12 @@ class RefusalTests(unittest.TestCase):
             )
 
     def test_untraceable_cost(self) -> None:
-        """``math.exp`` in a cost names the remedy."""
+        """A cost for numbers in an array of C names the remedy."""
         with self.assertRaises(AutodiffUnsupportedError) as caught:
-            self.call(terminal_cost=lambda x, th: math.exp(x[0]))
+            self.call(terminal_cost=lambda x, th: math.exp(array("d", x)[0]))
         self.assertIn("admath", str(caught.exception))
         with self.assertRaises(AutodiffUnsupportedError):
-            self.call(running_cost=lambda k, t, x, th: math.exp(x[0]))
+            self.call(running_cost=lambda k, t, x, th: math.exp(array("d", x)[0]))
 
     def test_needs_a_cost(self) -> None:
         """An objective with no term is refused."""
@@ -1022,16 +1023,16 @@ class RefusalTests(unittest.TestCase):
             self.call(vjp_theta=decay_vjp_theta)
 
     def test_untraceable_right_hand_side(self) -> None:
-        """``math.exp`` on a tape variable is refused; user products still work."""
+        """Numbers in an array of C are not traceable; user products still work."""
 
         def rhs(t: float, x: Sequence[float], th: Sequence[float]) -> list[float]:
-            """Return ``-th0 exp(x0)`` using ``math`` (not traceable).
+            """Return ``-th0 exp(x0)``, with ``x`` in an array (not traceable).
 
             References:
                 [EQ-NUM-ODE-007].
 
             """
-            return [-th[0] * math.exp(x[0])]
+            return [-th[0] * math.exp(array("d", x)[0])]
 
         with self.assertRaises(AutodiffUnsupportedError) as caught:
             self.call(rhs=rhs, y0=[0.1])

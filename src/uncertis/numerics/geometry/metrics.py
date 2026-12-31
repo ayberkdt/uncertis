@@ -946,7 +946,7 @@ def _recordable(
     if inside is None:
         return None
     n, m = change.source.dimension, change.target.dimension
-    path = trace_program(lambda x: list(change.function(x)), n)
+    path = trace_program(lambda x: list(change._known(x)), n)
     slopes = path.jacobian(range(n))
 
     def source(x: Sequence[Any]) -> list[list[Any]]:

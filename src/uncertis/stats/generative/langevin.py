@@ -35,6 +35,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_integer
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics import reverse_value_and_gradient
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.stats.generative._common import Point, as_points, positive_real, resolve
 
 LogDensity = Callable[[Sequence[Any]], Any]
@@ -104,8 +105,9 @@ def _reverse_value_and_gradient(log_density: LogDensity) -> ValueAndGradient:
             [EQ-AD-REVERSE-001].
 
         """
-        return reverse_value_and_gradient(log_density, x)
+        return reverse_value_and_gradient(known, x)
 
+    known = Differentiated(log_density)
     return evaluate
 
 

@@ -169,7 +169,8 @@ needs only the score. Run as a chain (ULA) it samples a law that differs from
 `pi` by `O(h)`: on `N(0, 1)` its variance is `1 / (1 - h/4)`. Used as a
 Metropolis-Hastings proposal (MALA) the bias disappears [EQ-GEN-LANG-002]
 [REF-ROBERTS-TWEEDIE-1996]. `sample_langevin` takes any log-density written
-with `admath`; `EnergyFit.sample_langevin` samples a fitted energy model.
+with functions of `math` or `admath`; `EnergyFit.sample_langevin` samples a
+fitted energy model.
 
 ```python
 from uncertis.stats.generative import EnergyModel, fit_score_matching

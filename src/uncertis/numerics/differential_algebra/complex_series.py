@@ -36,6 +36,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import _TapeOperand, _unsupported
 
 __all__ = ["ComplexSeries", "complex_expansion"]
@@ -311,7 +312,8 @@ def complex_expansion(
     """Return ``f(c), f'(c), f''(c)/2, ...`` up to an order.
 
     Args:
-        function: A program written with operators and ``admath``.
+        function: A program written with operators and functions of ``math`` or
+            ``admath``.
         center: The complex number ``c``.
         order: Largest degree.
 
@@ -326,7 +328,7 @@ def complex_expansion(
     if order < 0:
         raise ValueError("order must not be negative")
     variable = ComplexSeries((center, *(1.0, *(0.0,) * order)[:order]))
-    found = function(variable)
+    found = Differentiated(function)(variable)
     if isinstance(found, ComplexSeries):
         return found.coefficients
     return (complex(found), *(0.0j,) * order)
@@ -339,7 +341,8 @@ def expansion_beside_cuts(
     """Return ``complex_expansion`` and where the function passes branch cuts.
 
     Args:
-        function: A program written with operators and ``admath``.
+        function: A program written with operators and functions of ``math`` or
+            ``admath``.
         center: The complex number.
         order: Largest degree.
 

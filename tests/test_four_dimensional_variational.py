@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import random
 import unittest
+from array import array
 
 from uncertis.inverse.assimilation import (
     FourDimensionalVariationalResult,
@@ -21,7 +22,7 @@ from uncertis.inverse.filtering import (
     rts_smoother,
     simulate,
 )
-from uncertis.numerics import AutodiffUnsupportedError, integrate_fixed_step
+from uncertis.numerics import AutodiffUnsupportedError, admath, integrate_fixed_step
 
 PRIOR_MEAN = (0.0, 1.0)
 PRIOR_COVARIANCE = ((1.0, 0.0), (0.0, 0.5))
@@ -205,10 +206,11 @@ class GradientTests(unittest.TestCase):
             _assert_close(self, gradient_a, gradient, rel=1e-10, abs_tol=1e-9)
 
     def test_non_differentiable_model_needs_explicit_central(self) -> None:
-        """A ``math``-based model raises in reverse mode and works with central."""
+        """A model for floats raises in reverse mode and works with central."""
 
         def stepper(state):
-            return (state[0] + 0.1 * math.sin(state[1]), state[1])
+            place, speed = array("d", state)
+            return (place + 0.1 * math.sin(speed), speed)
 
         arguments = (
             (0.2, 0.4),
@@ -223,6 +225,29 @@ class GradientTests(unittest.TestCase):
         result = four_dimensional_variational(*arguments, gradient="central")
         self.assertTrue(result.converged)
         self.assertLess(result.gradient_norm, 1e-6)
+
+    def test_a_model_with_math(self) -> None:
+        """A copy with ``admath`` gives the analysis of a model written with it."""
+
+        def by_math(state):
+            return (state[0] + 0.1 * math.sin(state[1]), state[1])
+
+        def by_admath(state):
+            return (state[0] + 0.1 * admath.sin(state[1]), state[1])
+
+        one, two = (
+            four_dimensional_variational(
+                (0.2, 0.4),
+                PRIOR_COVARIANCE,
+                [(0.5,), (0.7,)],
+                stepper,
+                _position,
+                R_POSITION,
+            )
+            for stepper in (by_math, by_admath)
+        )
+        self.assertEqual(one.trajectory, two.trajectory)
+        self.assertEqual(one.gradient_norm, two.gradient_norm)
 
 
 class LinearGaussianEquivalenceTests(unittest.TestCase):

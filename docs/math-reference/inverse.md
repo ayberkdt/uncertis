@@ -5243,8 +5243,6 @@ observations.
   - [REF-CASELLA-BERGER-2002](../references.md#ref-casella-berger-2002): George Casella and Roger L. Berger. *Statistical Inference*. 2nd edition. Duxbury, 2002.
 - Builds on:
   - [EQ-MOD-COPULA-001](uq.modeling.md#eq-mod-copula-001--gaussian-copula-joint-density) Gaussian-copula joint density (code `inverse.nonlinear.calibration.CalibrationProblem.log_prior` via `uq.modeling.inputs.JointInput.log_pdf`)
-- Used by:
-  - [EQ-AD-REVERSE-001](numerics.md#eq-ad-reverse-001--reverse-mode-adjoint-sweep) Reverse-mode (adjoint) sweep (code `inverse.nonlinear.calibration.CalibrationProblem._traced_log_posterior` via `inverse.nonlinear.calibration.CalibrationProblem.log_posterior`)
 - Registry: [EQ-CAL-POST-001](../equation-registry.md#eq-cal-post-001--calibration-posterior-with-log-noise-parameters)
 
 ### EQ-CAL-STD-001 — Posterior in the prior's standard-normal space
@@ -5268,8 +5266,6 @@ prod_q p_sigma(e^eta_q) e^eta_q`.
 - Builds on:
   - [EQ-CAL-CORR-002](inverse.md#eq-cal-corr-002--correlated-gaussian-calibration-log-likelihood) Correlated Gaussian calibration log-likelihood (code `inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior` via `inverse.nonlinear.calibration.CalibrationProblem._log_likelihood`)
   - [EQ-MOD-NATAF-001](uq.modeling.md#eq-mod-nataf-001--nataf-isoprobabilistic-transformation) Nataf isoprobabilistic transformation (code `inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior` via `uq.modeling.inputs.JointInput.from_standard_normal`)
-- Used by:
-  - [EQ-AD-REVERSE-001](numerics.md#eq-ad-reverse-001--reverse-mode-adjoint-sweep) Reverse-mode (adjoint) sweep (code `inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior` via `inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior`)
 - Registry: [EQ-CAL-STD-001](../equation-registry.md#eq-cal-std-001--posterior-in-the-priors-standard-normal-space)
 
 ### EQ-CAL-WLS-001 — Weighted calibration least squares
@@ -5362,7 +5358,6 @@ computed once.
 - Builds on:
   - [EQ-CAL-LIK-001](inverse.md#eq-cal-lik-001--gaussian-and-student-t-calibration-likelihood) Gaussian and Student-t calibration likelihood (register formula)
 - Used by:
-  - [EQ-AD-REVERSE-001](numerics.md#eq-ad-reverse-001--reverse-mode-adjoint-sweep) Reverse-mode (adjoint) sweep (code `inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior` via `inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior`)
   - [EQ-CAL-PRED-001](inverse.md#eq-cal-pred-001--posterior-push-forward-prediction) Posterior push-forward prediction (code `inverse.nonlinear.prediction.predict` via `inverse.nonlinear.prediction._correlated_draw`)
   - [EQ-CAL-STD-001](inverse.md#eq-cal-std-001--posterior-in-the-priors-standard-normal-space) Posterior in the prior's standard-normal space (code `inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior` via `inverse.nonlinear.calibration.CalibrationProblem._log_likelihood`)
 - Registry: [EQ-CAL-CORR-002](../equation-registry.md#eq-cal-corr-002--correlated-gaussian-calibration-log-likelihood)

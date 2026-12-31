@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0765)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0766)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,16 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+- Functions, models and laws of the user may be written with `math` wherever the library differentiates them, from samplers and reliability to optimal control, weak forms and curved spaces: a copy with `admath` takes their place. Eight schools with a half-Cauchy law of one's own
+  take 0.018 s instead of 9.3 for 1,200 iterations. Samplers for a plain density still take differences unless `"recorded"`, `"auto-recorded"` or `"reverse"` is chosen. The Hessian of
+  `laplace_approximation` is exact for such densities (ADR-0766).
+
+### Fixed (derivatives that a search has lost, ADR-0766)
+
+- Automatic derivatives of a function that contains a bisection, or another loop that is steered by comparisons alone, **lacked the part of the search without a word**. `propagate_gum` returned a
+  standard uncertainty 25 times too small, `form_hlrf(gradient="auto")` a probability of failure of 0.101 instead of 0.125 with `converged=True`, and `laplace_approximation` and `advi` stopped at a point
+  that is no mode. Curvatures, brackets of vector fields, filters on groups and derivatives of implicit functions had the same gap. Methods that choose automatic derivatives compare them with the
+  function now if it takes more than eight decisions. They take differences, or raise the new `LostDerivativeError`. A stiff equation with such a function takes 997 evaluations instead of 34,065.
 
 ### Added (errors of general matrices, ADR-0765)
 

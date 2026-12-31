@@ -51,10 +51,10 @@ Not covered:
 Common pitfalls:
     - Every function the model calls (``f``, ``h``, both Jacobians and the
       four parameter objects) must be written with arithmetic operators and
-      :data:`uncertis.numerics.admath`; a call to a ``math`` function or to
-      ``float()`` on a dual raises
-      :class:`~uncertis.numerics.AutodiffUnsupportedError` naming the
-      function.
+      functions of ``math`` or :data:`uncertis.numerics.admath`. Another
+      function that needs floats, for example a method of an object that uses
+      ``math``, raises :class:`~uncertis.numerics.AutodiffUnsupportedError`
+      naming the function.
     - The Jacobian functions are taken as given. A Jacobian that is not the
       derivative of its map defines a different objective, and that objective
       is what the score differentiates.
@@ -79,7 +79,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import cast
 
 from uncertis._scimeta import equation as _equation
@@ -87,7 +87,13 @@ from uncertis._scimeta import source as _source
 from uncertis.inverse.filtering.kalman import Observation
 from uncertis.inverse.filtering.state_space import NonlinearStateSpace, _covariance
 from uncertis.inverse.filtering.state_space_dual_derivatives import _seeds
-from uncertis.numerics import AutodiffUnsupportedError, Dual, admath
+from uncertis.numerics import (
+    AutodiffUnsupportedError,
+    Dual,
+    LostDerivativeError,
+    admath,
+)
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import as_vector
 
 __all__ = [
@@ -432,6 +438,10 @@ class ExtendedKalmanObjective:
     n_parameters: int
     state_dimension: int
     observation_dimension: int
+    #: The functions, or their copies with admath, by name
+    _differentiated: dict[str, Differentiated] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     @_equation("EQ-FILT-EKF-002")
     @_source(
@@ -494,8 +504,11 @@ class ExtendedKalmanObjective:
             [EQ-FILT-EKF-002]. No mathematical equation is evaluated.
 
         """
+        known = self._differentiated.setdefault(name, Differentiated(function))
         try:
-            return function(*args)
+            return known(*args)
+        except LostDerivativeError:
+            raise
         except AutodiffUnsupportedError as error:
             raise AutodiffUnsupportedError(
                 f"{name} rejected a dual number, so its derivative cannot be "

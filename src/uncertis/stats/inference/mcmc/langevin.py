@@ -234,7 +234,7 @@ def _run_mala_chain(
         [EQ-INF-MALA-001], [REF-ROBERTS-TWEEDIE-1996].
 
     """
-    before = target.density_calls
+    before = target.all_calls
     current, gradient = target.start(start)
     calls = target.density_calls
     samples, trace, warm_accepted, kept_accepted, more = _drift_and_noise(
@@ -258,7 +258,7 @@ def _run_mala_chain(
             tuple(step * step if i == j else 0.0 for j in range(dimension))
             for i in range(dimension)
         ),
-        target.density_calls - before,
+        target.all_calls - before,
         stream.seed,
     )
 

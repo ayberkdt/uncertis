@@ -5,6 +5,7 @@ from __future__ import annotations
 import cmath
 import math
 import unittest
+from array import array
 
 from uncertis.numerics import (
     AutodiffUnsupportedError,
@@ -326,7 +327,7 @@ class GradientEvaluatorTests(unittest.TestCase):
 
     def test_explicit_modes_and_errors(self) -> None:
         """Autodiff raises, finite-difference never tries duals, callables work."""
-        strict = GradientEvaluator(lambda v: math.exp(v[0]), "autodiff")
+        strict = GradientEvaluator(lambda v: math.exp(array("d", v)[0]), "autodiff")
         with self.assertRaises(AutodiffUnsupportedError):
             strict.value_and_gradient((0.0,))
         fd = GradientEvaluator(

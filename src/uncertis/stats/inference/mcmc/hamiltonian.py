@@ -87,6 +87,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from itertools import pairwise
 from random import Random
 from typing import Any, Literal
@@ -665,7 +666,8 @@ class _Target:
     callables at a *trajectory* point are mapped to ``log p = -inf`` so that
     the sampler can flag a divergence instead of crashing. Every call of the
     user log-density (float or dual) is counted once; see :attr:`counts_records` for
-    evaluations by a record of it.
+    evaluations by a record of it. Calls that serve to compare derivatives are counted
+    by the evaluator, because the checked mode of the kernels repeats iterations.
 
     References:
         [REF-HOFFMAN-GELMAN-2014], [EQ-OPT-FD-001], [EQ-AD-DUAL-001].
@@ -716,8 +718,11 @@ class _Target:
             values, _ = central_gradient(function, point, relative_step=relative_step)
             return values
 
+        # The density is an argument, so that a copy with admath can take its place.
         self.evaluator = GradientEvaluator(
-            self._call, gradient, finite_difference=finite_difference
+            partial(self._counted, log_density),
+            gradient,
+            finite_difference=finite_difference,
         )
 
     @property
@@ -746,6 +751,17 @@ class _Target:
         """
         return self.evaluator.repeats and not self.counts_records
 
+    @property
+    @_source("REF-NEAL-2011", where=None, relation="background")
+    def all_calls(self) -> int:
+        """Return how often the density was called, also to compare derivatives.
+
+        References:
+            [REF-NEAL-2011]. No equation is evaluated.
+
+        """
+        return self.density_calls + self.evaluator.comparisons
+
     @_source("REF-NEAL-2011", where=None, relation="background")
     def record(self) -> object:
         """Return the compiled record of value and gradient, or ``None``.
@@ -757,15 +773,19 @@ class _Target:
         return self.evaluator.compiled()
 
     @_source("REF-NEAL-2011", where=None, relation="background")
-    def _call(self, x: Sequence[object]) -> object:
+    def _counted(self, log_density: LogDensity, x: Sequence[object]) -> object:
         """Call and count the user log-density (floats or duals).
+
+        Args:
+            log_density: The function of the user, or its copy with ``admath``.
+            x: Its argument.
 
         References:
             [REF-NEAL-2011]. No equation is evaluated.
 
         """
         self.density_calls += 1
-        return self.log_density_function(x)  # type: ignore[arg-type]
+        return log_density(x)  # type: ignore[arg-type]
 
     @_source("REF-NEAL-2011", where=None, relation="background")
     def _density(self, x: Vector) -> float:
@@ -775,7 +795,9 @@ class _Target:
             [REF-NEAL-2011]. No equation is evaluated.
 
         """
-        return float(self._call(x))  # type: ignore[arg-type]
+        return float(
+            self._counted(self.log_density_function, x)  # type: ignore[arg-type]
+        )
 
     @_equation("EQ-AD-DUAL-001")
     @_equation("EQ-OPT-FD-001")
@@ -796,7 +818,7 @@ class _Target:
         """
         self.failure = None
         self.missing = False
-        calls = self.density_calls
+        calls, compared = self.density_calls, self.evaluator.comparisons
         try:
             value, gradient = self.evaluator.value_and_gradient(x)
         except (ArithmeticError, ValueError) as error:
@@ -805,6 +827,8 @@ class _Target:
         finally:
             if self.counts_records:
                 self.density_calls = calls + 1
+            else:
+                self.density_calls -= self.evaluator.comparisons - compared
         self.missing = math.isnan(value) and all(map(math.isfinite, x))
         if gradient is None or not math.isfinite(value):
             return -math.inf, None
@@ -1897,7 +1921,7 @@ def _run_hamiltonian_chain(
         [REF-NEAL-2011].
 
     """
-    before, sweeps = target.density_calls, target.gradient_calls
+    before, sweeps = target.all_calls, target.gradient_calls
     generator = stream.generator()
     dense = settings.metric == "dense"
     metric = _Metric(settings.inverse_metric, dense=dense)
@@ -1987,7 +2011,7 @@ def _run_hamiltonian_chain(
         mean_acceptance,
         warm_rate,
         metric.matrix(),
-        target.density_calls - before,
+        target.all_calls - before,
         stream.seed,
     )
     statistics = HamiltonianChainStatistics(
@@ -2002,7 +2026,7 @@ def _run_hamiltonian_chain(
         tuple(energies),
         settings.max_tree_depth if settings.algorithm == "nuts" else 0,
         target.gradient_calls - sweeps,
-        target.density_calls - before,
+        target.all_calls - before,
         target.evaluator.method,
         target.evaluator.fallback_reason,
     )

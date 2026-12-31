@@ -42,9 +42,10 @@ import operator
 import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from random import Random
 from statistics import NormalDist
+from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -63,14 +64,14 @@ from uncertis.core.validation import (
 from uncertis.numerics import (
     GRADIENT_OPTIONS,
     AutodiffUnsupportedError,
-    Dual,
     RecordedFunction,
-    ReverseVariable,
     reverse_value_and_gradient,
     reverse_value_gradient_and_hessian,
     value_and_gradient,
     value_gradient_and_hessian,
+    with_admath,
 )
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -2524,8 +2525,10 @@ def laplace_approximation(
     receives the exact forward-mode gradient and ``H`` is the exact
     forward-over-forward Hessian (one call). If the log-density does not
     accept duals (it calls ``math.*`` or validates with ``float``), BFGS uses
-    its own finite differences and ``H`` is the central finite-difference
-    Hessian; the result records the methods and the reason. ``"autodiff"``
+    its own finite differences, and ``H`` is the exact Hessian of a copy with
+    ``admath`` (ADR-0766) or, if there is no such copy, a central
+    finite-difference Hessian. The result records the methods and the reason.
+    All other automatic options use the copy for the search too. ``"autodiff"``
     raises instead of falling back, ``"finite-difference"`` never tries
     duals, and a callable is used as the analytic gradient of ``log p`` (the
     Hessian is then still taken by autodiff when possible). ``"reverse"`` and
@@ -2597,6 +2600,22 @@ def laplace_approximation(
     automatic_label = "reverse" if reverse else "autodiff"
     dual_calls = 0
 
+    def counted(function: LogDensity, point: Vector) -> object:
+        """Call ``log p`` or its copy, for numbers with derivatives or in comparisons.
+
+        References:
+            [EQ-LAPLACE-001]. No new equation is introduced.
+
+        """
+        nonlocal dual_calls
+        dual_calls += 1
+        return function(point)
+
+    # Differences take less time than the forward mode of a copy with admath. The
+    # curvature is exact all the same.
+    called = partial(counted, log_density)
+    differentiable = Differentiated(called, copies=option != "auto")
+
     def negative(point: Vector) -> float:
         """Return ``-log p``; ``+inf`` outside the support raises in BFGS.
 
@@ -2606,39 +2625,26 @@ def laplace_approximation(
         """
         return -checked(point)
 
-    def negative_dual(point: tuple[Dual, ...]) -> float | Dual:
-        """Return ``-log p`` on dual numbers (counted).
+    def negated(point: Sequence[object]) -> Any:
+        """Return ``-log p`` for numbers with derivatives.
 
         References:
-            [EQ-LAPLACE-001], [EQ-AD-DUAL-001]. No new equation is introduced.
+            [EQ-LAPLACE-001], [EQ-AD-DUAL-001], [EQ-AD-REVERSE-001].
 
         """
-        nonlocal dual_calls
-        dual_calls += 1
-        return -log_density(point)  # type: ignore[arg-type]
-
-    def negative_tape(point: tuple[ReverseVariable, ...]) -> object:
-        """Return ``-log p`` on reverse-mode variables (counted).
-
-        References:
-            [EQ-LAPLACE-001], [EQ-AD-REVERSE-001]. No new equation is
-            introduced.
-
-        """
-        nonlocal dual_calls
-        dual_calls += 1
-        return -log_density(point)  # type: ignore[arg-type]
+        return -differentiable(point)
 
     gradient_method = "finite-difference"
     fallback: str | None = None
     automatic = option in ("auto", "autodiff", "auto-reverse", "reverse")
     try_duals = automatic or callable(option)
+    first_order = reverse_value_and_gradient if reverse else value_and_gradient
+    second_order = (
+        reverse_value_gradient_and_hessian if reverse else value_gradient_and_hessian
+    )
     if automatic:
         try:
-            if reverse:
-                reverse_value_and_gradient(negative_tape, start)
-            else:
-                value_and_gradient(negative_dual, start)
+            first_order(negated, start)
         except TypeError as error:
             if strict:
                 kind = "reverse-mode variables" if reverse else "Dual numbers"
@@ -2646,7 +2652,8 @@ def laplace_approximation(
                     f"log_density does not support {kind}: {error}"
                 ) from error
             fallback = f"{type(error).__name__}: {error}"
-            try_duals = False
+            try_duals = option == "auto" and with_admath(log_density) is not log_density
+            differentiable = Differentiated(called)
         else:
             gradient_method = automatic_label
     negative_gradient: Callable[[Vector], Sequence[float]] | None = None
@@ -2672,7 +2679,7 @@ def laplace_approximation(
                 [EQ-LAPLACE-001], [EQ-AD-DUAL-001].
 
             """
-            return value_and_gradient(negative_dual, point)[1]
+            return value_and_gradient(negated, point)[1]
 
     elif gradient_method == "reverse":
 
@@ -2683,7 +2690,7 @@ def laplace_approximation(
                 [EQ-LAPLACE-001], [EQ-AD-REVERSE-001].
 
             """
-            return reverse_value_and_gradient(negative_tape, point)[1]
+            return reverse_value_and_gradient(negated, point)[1]
 
     before_search = dual_calls
     optimization = minimize_bfgs(
@@ -2702,14 +2709,7 @@ def laplace_approximation(
         nonlocal fallback, extra_calls
         if try_duals:
             try:
-                if reverse:
-                    value, slope, exact = reverse_value_gradient_and_hessian(
-                        negative_tape, point
-                    )
-                else:
-                    value, slope, exact = value_gradient_and_hessian(
-                        negative_dual, point
-                    )
+                value, slope, exact = second_order(negated, point)
             except (TypeError, ValueError, ArithmeticError) as error:
                 if fallback is None:
                     fallback = f"Hessian: {type(error).__name__}: {error}"

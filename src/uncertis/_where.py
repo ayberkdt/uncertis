@@ -2736,8 +2736,8 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "symmetry_test"
         ),
         "uncertis.numerics.autodiff.forward": (
-            "AutodiffUnsupportedError Dual admath derivative gradient hessian jacobian "
-            "value_and_gradient value_gradient_and_hessian"
+            "AutodiffUnsupportedError Dual LostDerivativeError admath derivative "
+            "gradient hessian jacobian value_and_gradient value_gradient_and_hessian"
         ),
         "uncertis.numerics.autodiff.graph": "Program trace_program",
         "uncertis.numerics.autodiff.networks": "ACTIVATIONS MLP",

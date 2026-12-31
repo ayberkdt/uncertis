@@ -39,7 +39,7 @@ shape 2.310, scale 265.3 h
 standard error of the shape 0.433
 ```
 
-Any family can be used: `ExponentialFamily(potential, member)` needs the potential, written with `admath`, and one member to start from.
+Any family can be used: `ExponentialFamily(potential, member)` needs the potential, written with functions of `math` or `admath`, and one member to start from.
 
 ## 2. The nearest simpler law
 

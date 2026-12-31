@@ -45,6 +45,33 @@ Point = Sequence[float] | Mapping[str, float]
 _BLOCK_SECONDS: Final = 0.01
 
 
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def counted_run(counter: Any, model: Any, values: Mapping[str, Any]) -> Any:
+    """Run a model, or its copy with ``admath``, and count the run.
+
+    References:
+        Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
+
+    """
+    counter.add()
+    return model(MappingProxyType(dict(values)))
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def run_and_count(counter: Any, model: Any, values: Mapping[str, Any]) -> Any:
+    """Run a model, or its copy with ``admath``, and count the run if it ends.
+
+    A model that refuses numbers with derivatives has not run.
+
+    References:
+        Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
+
+    """
+    outputs = model(MappingProxyType(dict(values)))
+    counter.add()
+    return outputs
+
+
 class Replayed:
     """The base of :class:`~uncertis.uq.modeling.RecordedModel`.
 

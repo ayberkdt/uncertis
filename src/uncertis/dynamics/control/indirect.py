@@ -153,7 +153,7 @@ class _Conditions:
             [EQ-CTL-PMP-001], [EQ-CTL-PMP-002].
 
         """
-        self.problem = problem
+        self.problem = problem = problem.recordable()
         n, m = len(problem.initial), problem.controls
         self.n, self.m = n, m
         self.hamiltonian = problem.hamiltonian()

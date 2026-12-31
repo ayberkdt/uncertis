@@ -57,6 +57,7 @@ from uncertis.core._checks import (
     positive_real,
 )
 from uncertis.core.kernels import kernel_answers
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import jacobian as _dense_jacobian
 from uncertis.numerics.autodiff.recording import RecordedFunction
 from uncertis.numerics.ode._elimination import PivotedFactor
@@ -390,6 +391,11 @@ class _Walker:
 
         """
         self.system, self.events = system, events
+        #: The functions of the events and of their jumps for numbers with derivatives
+        self.known_events = [
+            [Differentiated(f) for f in (event.function, event.change) if f is not None]
+            for event in events
+        ]
         # The estimate has the order three and the method the order five. So the
         # estimate may be larger than the error that is wanted.
         self.relative = 0.01 * relative ** (2.0 / 3.0)
@@ -632,7 +638,7 @@ class _Walker:
         """
         system, size = self.system, len(state)
         parameters = system.parameters or ()
-        function = self.events[number].function
+        function = self.known_events[number][0]
         (row,) = _dense_jacobian(
             lambda v: [function(v[0], v[1 : size + 1], v[size + 1 :])],
             (time, *state, *parameters),
@@ -686,8 +692,9 @@ class _Walker:
         after = self.settled(time, after, search=True)
         if tangents is None or given is None:
             return after, None
+        known = self.known_events[number][1]
         rows = _dense_jacobian(
-            lambda v: change(v[0], v[1 : size + 1], v[size + 1 :]),
+            lambda v: known(v[0], v[1 : size + 1], v[size + 1 :]),
             (time, *state, *given),
         )
         beyond = self.slope(time, after, system.value(time, after))
@@ -1138,7 +1145,8 @@ def integrate_stiff(
 
     Args:
         rhs: Function ``f`` of time and state, and of the parameters if there are some.
-            Written with :class:`~uncertis.numerics.admath` its derivatives are exact.
+            Written with :class:`~uncertis.numerics.admath` its derivatives by the
+            state are exact. Derivatives by the parameters are exact in any case.
         initial: The state at the begin.
         span: Begin and end. The end may be earlier.
         mass: The constant matrix ``M``, or its diagonal. It may be singular.

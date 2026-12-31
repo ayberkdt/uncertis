@@ -20,6 +20,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real, positive_real
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import derivative
 from uncertis.numerics.integral_equations import SampledSolution, solve_volterra
 from uncertis.numerics.quadrature.gauss import power_gauss_rule
@@ -156,6 +157,7 @@ def first_passage(
     if start == first:
         raise ValueError("the process starts on the limit")
     places: dict[float, tuple[float, float]] = {}
+    known = Differentiated(boundary) if callable(boundary) else limit
 
     @_equation("EQ-PROC-PASSAGE-001")
     def line(t: float) -> tuple[float, float]:
@@ -167,7 +169,7 @@ def first_passage(
         """
         found = places.get(t)
         if found is None:
-            found = places[t] = float(limit(t)), derivative(limit, t)
+            found = places[t] = float(limit(t)), derivative(known, t)
             finite_entries(found, "the boundary and its slope")
         return found
 

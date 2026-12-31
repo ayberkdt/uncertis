@@ -130,6 +130,8 @@ ASIDE = {
     "inference/program": {_ONE_NUMBER},
     "laws/poisson_quantiles": {_ONE_NUMBER},
     "laws/probabilities": {_ONE_NUMBER},
+    # Derivatives are compared once, and there an inner record gets dual numbers.
+    "recorded/regression_gradient": {"record"},
     "recorded/schools_sampling": {_ONE_NUMBER},
     "stats/gev_fit": {_ONE_NUMBER, "record"},
     "stats/program_sampling": {_ONE_NUMBER},

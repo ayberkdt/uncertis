@@ -1507,9 +1507,7 @@ ESS positive for strongly antithetic chains.
   - [REF-GELMAN-ETAL-2013](../references.md#ref-gelman-etal-2013): Andrew Gelman, John B. Carlin, Hal S. Stern, David B. Dunson, Aki Vehtari, and Donald B. Rubin. *Bayesian Data Analysis*. 3rd edition. CRC Press, 2013. ISBN 978-1-4398-4095-5. The authors' PDF for non-commercial use: <https://sites.stat.columbia.edu/gelman/book/BDA3.pdf>.
 - Also names: [`inverse`](inverse.md)
 - Builds on:
-  - [EQ-AD-DUAL-001](numerics.md#eq-ad-dual-001--forward-mode-dual-number-chain-rule) Forward-mode dual-number chain rule (code `stats.inference.mcmc.core.laplace_approximation` via `numerics.autodiff.forward.value_and_gradient`)
-  - [EQ-AD-HESSIAN-001](numerics.md#eq-ad-hessian-001--forward-over-forward-hessian) Forward-over-forward Hessian (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.curvature`)
-  - [EQ-AD-REVERSE-001](numerics.md#eq-ad-reverse-001--reverse-mode-adjoint-sweep) Reverse-mode (adjoint) sweep (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.negative_tape`; uncertain)
+  - [EQ-AD-DUAL-001](numerics.md#eq-ad-dual-001--forward-mode-dual-number-chain-rule) Forward-mode dual-number chain rule (code `stats.inference.mcmc.core.laplace_approximation` via `stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient`; uncertain)
   - [EQ-OPT-BFGS-001](numerics.optimize.md#eq-opt-bfgs-001--bfgs-inverse-hessian-update) BFGS inverse-Hessian update (code `stats.inference.mcmc.core.laplace_approximation` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
 - Registry: [EQ-LAPLACE-001](../equation-registry.md#eq-laplace-001--laplace-approximation)
 

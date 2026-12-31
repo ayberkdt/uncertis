@@ -22,6 +22,7 @@ import dataclasses
 import math
 import unittest
 import warnings
+from array import array
 
 from uncertis.stats.distributions import Categorical, Normal
 from uncertis.stats.inference import ppl
@@ -119,16 +120,16 @@ class GradientAndWarningTest(unittest.TestCase):
     """Gradient fallback and convergence warnings reported on the result."""
 
     def test_non_traceable_model_reports_why_it_fell_back(self) -> None:
-        """``math.exp`` on a latent value cannot be differentiated by tape.
+        """A latent value in an array of floats cannot be differentiated by tape.
 
         With ``gradient="auto"`` the sampler falls back to central
         differences and the result must say that and why.
         """
 
         def opaque(m) -> None:
-            """Use ``math.exp`` on a latent value, which the tape cannot follow."""
+            """Put a latent value into an array, where the tape cannot follow it."""
             mu = m.sample("mu", Normal(0.0, 2.0))
-            scale = math.exp(0.1 * float(mu))
+            scale = math.exp(0.1 * array("d", [mu])[0])
             m.observe("y", Normal(mu * 0 + scale, 1.0), 1.5)
 
         posterior = _sample(opaque, chains=1, draws=10, warmup=10)

@@ -68,6 +68,7 @@ from uncertis.dynamics.operators._columns import (
     triangular_factor,
 )
 from uncertis.dynamics.stochastic import DiffusionProcess
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra import TruncatedSeries, series_variables
 from uncertis.numerics.linalg import singular_value_decomposition
 from uncertis.numerics.spectral import schur_form
@@ -1007,8 +1008,8 @@ def generator_operator(
 
     Args:
         functions: Returns the values of all functions at a state, written with
-            operators and :class:`~uncertis.numerics.admath`, because they are
-            differentiated.
+            operators and functions of ``math`` or :class:`~uncertis.numerics.admath`,
+            because they are differentiated.
         motion: The vector field ``f(x)`` of ``x' = f(x)``, or a diffusion whose
             coefficients do not depend on the time.
         points: Points of the measure ``mu``: samples, or nodes of a rule.
@@ -1029,9 +1030,10 @@ def generator_operator(
     states = _states(points, "points")
     n = len(states[0])
     diffusion = isinstance(motion, DiffusionProcess)
+    known = Differentiated(functions)
     values, images = [], []
     for x in states:
-        found = functions(series_variables(x, 2 if diffusion else 1))
+        found = known(series_variables(x, 2 if diffusion else 1))
         if isinstance(motion, DiffusionProcess):
             drift, noise = motion.drift(0.0, x), motion.noise(0.0, x)
         else:

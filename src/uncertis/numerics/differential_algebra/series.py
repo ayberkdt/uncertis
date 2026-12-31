@@ -81,6 +81,7 @@ from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.kernels import kernel_answers
 from uncertis.numerics.autodiff._kink_policy import NonDifferentiableError
+from uncertis.numerics.autodiff._watch import DECISIONS
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     Dual,
@@ -1092,6 +1093,7 @@ class TruncatedSeries(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(self.value)
 
     @_source(
@@ -1137,6 +1139,7 @@ class TruncatedSeries(_TapeOperand):
         """
         if not (isinstance(other, TruncatedSeries) or _is_scalar(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(self.value == self._constant_of(other))
 
     @_source(
@@ -1155,6 +1158,7 @@ class TruncatedSeries(_TapeOperand):
         """
         if not (isinstance(other, TruncatedSeries) or _is_scalar(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(self.value != self._constant_of(other))
 
     @_source(
@@ -1170,6 +1174,7 @@ class TruncatedSeries(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(self.value < cast(float, self._constant_of(other)))
 
     @_source(
@@ -1185,6 +1190,7 @@ class TruncatedSeries(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(self.value <= cast(float, self._constant_of(other)))
 
     @_source(
@@ -1200,6 +1206,7 @@ class TruncatedSeries(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(self.value > cast(float, self._constant_of(other)))
 
     @_source(
@@ -1215,6 +1222,7 @@ class TruncatedSeries(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(self.value >= cast(float, self._constant_of(other)))
 
     # -- ring operations ---------------------------------------------------

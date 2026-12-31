@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from operator import mul
 from types import MappingProxyType
 from typing import Literal
@@ -25,6 +26,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_real as _require_positive
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics import AutodiffUnsupportedError, Dual
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import _differentiation, _seeds
 from uncertis.numerics.geometry.submanifolds import Shape
 from uncertis.numerics.linalg import (
@@ -45,6 +47,7 @@ from uncertis.uq.modeling import (
     standard_normal_cdf,
     standard_normal_quantile,
 )
+from uncertis.uq.modeling._runs import run_and_count
 
 FailureSide = Literal["above", "below"]
 GradientFunction = Callable[[Vector], Sequence[float]]
@@ -571,7 +574,7 @@ def _gradient_at(
     note="Locator read in the archived copy saved by hand.",
 )
 def _dual_standard_gradient(
-    limit_state: ModelLimitState, point: Vector
+    limit_state: ModelLimitState, point: Vector, by_duals: Differentiated
 ) -> tuple[float, Vector]:
     """Return ``G(u)`` and ``grad_u G`` by forward-mode AD through the model.
 
@@ -580,6 +583,11 @@ def _dual_standard_gradient(
     exact Jacobian ``dx/du = D L`` with ``z = L u`` and
     ``D_ii = phi(z_i) / f_i(x_i)`` (from ``F_i(x_i) = Phi(z_i)``), so
     ``grad_u G = L' D grad_x g`` ([EQ-REL-FORM-AD-001]).
+
+    Args:
+        limit_state: The limit state.
+        point: The point ``u``.
+        by_duals: The model for dual numbers, which counts its runs.
 
     Raises:
         AutodiffUnsupportedError: If the model does not accept duals or an
@@ -606,7 +614,7 @@ def _dual_standard_gradient(
     values: dict[str, object] = dict(zip(inputs.names, seeds, strict=True))
     values.update(model.fixed)
     with _differentiation(order):
-        outputs = model.model(values)  # type: ignore[arg-type]
+        outputs = by_duals(values)
     if not isinstance(outputs, Mapping) or limit_state.quantity not in outputs:
         raise ValueError(f"model output is missing QoI {limit_state.quantity!r}")
     output = outputs[limit_state.quantity]
@@ -618,7 +626,6 @@ def _dual_standard_gradient(
     else:
         y = require_finite_real(output, name=f"output[{limit_state.quantity!r}]")
         grad_x = (0.0,) * size
-    model.counter.add()
     if not math.isfinite(y) or not all(math.isfinite(g) for g in grad_x):
         raise ValueError("limit-state value or gradient is not finite")
     sign = -1.0 if limit_state.failure == "above" else 1.0
@@ -654,8 +661,9 @@ class _LimitStateGradient:
 
     ``"auto"`` tries :func:`_dual_standard_gradient` once and, if the model
     rejects dual numbers (``TypeError``), uses central differences for the
-    rest of the search and records the reason. A failed dual probe is not
-    counted as a model evaluation.
+    rest of the search and records the reason. So it does if the derivatives
+    contradict the model, as those of a search that halves an interval. A
+    failed dual probe is not counted as a model evaluation.
 
     References:
         [EQ-OPT-FD-001], [EQ-REL-FORM-AD-001], [REF-GRIEWANK-WALTHER-2008,
@@ -665,6 +673,7 @@ class _LimitStateGradient:
 
     __slots__ = (
         "analytic",
+        "by_duals",
         "calls",
         "fallback_reason",
         "method",
@@ -711,6 +720,11 @@ class _LimitStateGradient:
         self.method = (
             "finite-difference" if option == "finite-difference" else "autodiff"
         )
+        model = state.model
+        self.by_duals = Differentiated(
+            partial(run_and_count, model.counter, model.model),
+            copies=option == "autodiff",
+        )
 
     @_equation("EQ-OPT-FD-001")
     @_equation("EQ-REL-FORM-AD-001")
@@ -729,7 +743,9 @@ class _LimitStateGradient:
             return values
         if self.method == "autodiff":
             try:
-                _, values = _dual_standard_gradient(self.state, point)
+                _, values = _dual_standard_gradient(
+                    self.state, point, self.by_duals
+                )
             except TypeError as error:
                 if self.requested == "autodiff":
                     if isinstance(error, AutodiffUnsupportedError):
@@ -965,7 +981,8 @@ def form_hlrf(
             forward model and the Nataf Jacobian (one model call per
             gradient) when the model accepts :class:`~uncertis.numerics.Dual`
             inputs, central differences otherwise (recorded in
-            ``gradient_method``). ``"autodiff"`` forces autodiff. A callable
+            ``gradient_method``). ``"autodiff"`` forces autodiff; a copy with
+            ``admath`` takes the place of a model with ``math`` then. A callable
             is an analytic gradient of ``G`` in standard-normal space. The
             default stays finite differences because the two differ at kinks
             of ``g``: autodiff returns the derivative of the active branch of

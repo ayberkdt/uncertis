@@ -36,6 +36,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.geometry import _entries as entries
 from uncertis.numerics.geometry._entries import Entry, slope, times, total
 from uncertis.numerics.geometry.charts import (
@@ -124,6 +125,7 @@ class DifferentialForm:
             raise ValueError("degree must be a whole number that is not negative")
         self.chart, self.degree = chart, degree
         places = increasing(chart.dimension, degree)
+        known = Differentiated(function)
 
         def expansion(point: Point, order: int) -> list[Entry]:
             """Return the components of the given function.
@@ -132,7 +134,7 @@ class DifferentialForm:
                 [EQ-GEO-FORM-001]. No equation is evaluated.
 
             """
-            found = function(variables(point, order))
+            found = known(variables(point, order))
             if isinstance(found, Mapping):
                 unknown = set(found) - set(places)
                 if unknown:

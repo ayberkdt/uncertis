@@ -434,7 +434,14 @@ Without an analytic gradient (`gradient="auto"`, the default, or `None`) the
 samplers evaluate the log-density on dual numbers (forward-mode automatic
 differentiation). When the log-density does not accept dual numbers, they fall
 back to central differences ([EQ-OPT-FD-001]), costing `2d` extra evaluations
-per gradient, and `gradient_method` records the fallback. The tests check that
+per gradient, and `gradient_method` records the fallback. A log-density that is
+written with `math` does not accept dual numbers. With `gradient="auto-recorded"`
+such a function is followed as it is and repeated from a record, usually many times
+as fast as with differences; `"recorded"` does the same and raises an error if it is
+not possible ([ADR-0766](../adr/ADR-0766-functions-that-are-differentiated.md)). The
+function has to depend on its argument alone. The result of a bisection inside of the
+function has no automatic derivative. This is noticed at the first gradient after more
+than eight comparisons, and differences are taken ([EQ-AD-CONFIRM-001]). The tests check that
 with `gradient="finite-difference"` density evaluations equal `(2d + 1)` times
 gradient evaluations exactly. In calibration,
 `sample_posterior(method="nuts")` or `"hmc"` samples
@@ -1008,8 +1015,8 @@ meaning at new conditions, so noise draws for it raise unless
 the log posterior by reverse-mode automatic differentiation instead of
 central differences (the default `gradient="central"` reproduces earlier
 results exactly). The forward model must then be written with operators and
-`numerics.admath`, because it is called with reverse-mode variables. The
-prior's standard-normal map keeps its float value; its derivative comes
+functions of `math` or `numerics.admath`, because it is called with
+reverse-mode variables. The prior's standard-normal map keeps its float value; its derivative comes
 from the inverse-function rule `dx_i/dz_i = phi(z_i) / f_i(x_i)`
 ([EQ-CAL-AD-001]), so every continuous prior family with independence or a
 Gaussian copula is supported. Discrete inputs, other copulas, and a model

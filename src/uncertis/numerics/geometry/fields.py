@@ -14,8 +14,9 @@ Main entry points:
     ``pullback``: a field with lower indices on the source of a map.
 
 Assumptions:
-    Functions are written with operators and :class:`~uncertis.numerics.admath` and have
-    as many derivatives as are needed: two for a curvature, three for its derivative.
+    Functions are written with operators and functions of ``math`` or
+    :class:`~uncertis.numerics.admath`. They have as many derivatives as are needed: two
+    for a curvature, three for its derivative.
 
 Common pitfalls:
     - The partial derivatives of the components are not a tensor. Use the covariant
@@ -35,6 +36,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.geometry import _entries as entries
 from uncertis.numerics.geometry._entries import Entry, slope, times, total
 from uncertis.numerics.geometry.charts import (
@@ -103,8 +105,9 @@ class TensorField:
             raise TypeError("function must be callable")
         self.chart, self.indices = chart, checked_kinds(indices)
         rank, n = len(indices), chart.dimension
+        known = Differentiated(function)
         self._expansion: Expansion = lambda point, order: entries.flattened(
-            function(variables(point, order)), n, rank
+            known(variables(point, order)), n, rank
         )
         self._known: dict[Point, tuple[int, list[Entry]]] = {}
 

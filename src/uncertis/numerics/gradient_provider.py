@@ -136,12 +136,14 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Protocol, cast, runtime_checkable
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.autodiff.oracle import (
     FiniteDifference,
@@ -354,7 +356,7 @@ class _Counted:
 
     """
 
-    __slots__ = ("_function", "calls")
+    __slots__ = ("calls", "function")
 
     @_source(
         "REF-PYTHON-DATAMODEL",
@@ -369,8 +371,19 @@ class _Counted:
             [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
         """
-        self._function = function
+        self.function = function
         self.calls = 0
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def ask(self, function: Callable[..., object], x: Any) -> object:
+        """Count the call of the function, or of its copy with ``admath``.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
+
+        """
+        self.calls += 1
+        return function(x)
 
     @_source(
         "REF-PYTHON-DATAMODEL",
@@ -385,8 +398,7 @@ class _Counted:
             [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
         """
-        self.calls += 1
-        return self._function(x)
+        return self.ask(self.function, x)
 
 
 @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
@@ -535,7 +547,9 @@ class EvaluatorGradientProvider:
 
         """
         return GradientEvaluator(
-            self._counter, self._option, finite_difference=self._rule
+            partial(self._counter.ask, self._counter.function),
+            self._option,
+            finite_difference=self._rule,
         )
 
     @_source("REF-GRIEWANK-WALTHER-2008", where="Chapter 3", relation="background")
@@ -642,7 +656,7 @@ class ProductGradientProvider:
 
     """
 
-    __slots__ = ("_function", "_mode", "_strict", "route")
+    __slots__ = ("_counter", "_function", "_mode", "_strict", "route")
 
     @_source(
         "REF-UNCERTIS-VALIDATION",
@@ -667,7 +681,10 @@ class ProductGradientProvider:
             raise TypeError("function must be callable")
         if mode not in ("reverse", "forward"):
             raise ValueError("mode must be 'reverse' or 'forward'")
-        self._function = function
+        self._counter = _Counted(function)
+        self._function = Differentiated(
+            partial(self._counter.ask, self._counter.function)
+        )
         self._mode = mode
         self._strict = bool(strict)
         self.route = f"derivative products ({mode})"
@@ -681,7 +698,7 @@ class ProductGradientProvider:
             [EQ-AD-PROD-001], [EQ-AD-REVERSE-001].
 
         """
-        function = self._function
+        function, before = self._function, self._counter.calls
 
         def vector(v: Any) -> tuple[object]:
             """Return the scalar function as a one-output vector function.
@@ -703,7 +720,7 @@ class ProductGradientProvider:
                 method="reverse",
                 exact=True,
                 step=None,
-                function_evaluations=product.function_evaluations,
+                function_evaluations=self._counter.calls - before,
                 backward_sweeps=product.backward_sweeps,
                 requested="reverse",
             )
@@ -712,20 +729,18 @@ class ProductGradientProvider:
             raise ValueError("x must be non-empty")
         entries: list[float] = []
         value = math.nan
-        calls = 0
         for i in range(size):
             direction = [1.0 if j == i else 0.0 for j in range(size)]
             product = jacobian_vector_product(forward_vector, x, direction)
             value = cast(tuple[float, ...], product.value)[0]
             entries.append(product.product[0])
-            calls += product.function_evaluations
         return GradientResult(
             value=value,
             gradient=tuple(entries),
             method="forward",
             exact=True,
             step=None,
-            function_evaluations=calls,
+            function_evaluations=self._counter.calls - before,
             backward_sweeps=0,
             requested="forward",
         )

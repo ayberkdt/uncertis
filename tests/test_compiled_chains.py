@@ -6,6 +6,7 @@ import math
 import random
 import unittest
 import warnings
+from array import array
 from collections.abc import Callable
 from typing import Any
 
@@ -168,6 +169,28 @@ class SameChains(unittest.TestCase):
                         self.assertEqual(found, found[:1] * len(MODES))
                 if name not in ("langevin", "hmc", "nuts", "nuts with slices"):
                     break  # There is no gradient.
+
+    def test_derivatives_are_compared_inside_of_a_loop(self) -> None:
+        """The checked mode runs a loop twice and compares derivatives only once.
+
+        The first point is not where the density looks something up in a table.
+        """
+
+        def looked_up(point: Any) -> Any:
+            """Return a density with a table that is searched for large numbers."""
+            x, y = point
+            level = -0.5 * (x * x + y * y)
+            if x > 0.35:
+                level = level - 0.01 * sum(x > 0.1 * k for k in range(12))
+            return level
+
+        for name in ("langevin", "hmc", "nuts"):
+            found = []
+            for mode in MODES:
+                with use_kernels(mode):
+                    found.append(everything(SAMPLERS[name](looked_up, "auto-reverse")))
+            with self.subTest(sampler=name):
+                self.assertEqual(found, found[:1] * len(MODES))
 
     def test_a_record_does_not_change_the_draws(self) -> None:
         """The reverse mode and its record give the same bits and counts."""
@@ -403,7 +426,7 @@ class Programs(unittest.TestCase):
 
         def model(m: Any) -> None:
             level = m.sample("level", Normal(0.0, 2.0))
-            m.observe("y", Normal(math.atan(float(level)), 1.0), 0.4)
+            m.observe("y", Normal(math.atan(array("d", [level])[0]), 1.0), 0.4)
 
         options = {"draws": 5, "warmup": 5, "chains": 1, "seed": 1}
         found = []

@@ -16,13 +16,17 @@ Assumptions:
     What the function calls is found by its name: in its own module, in the function
     around it, or in another module of the user. It may also stand in a list, a tuple or
     a dictionary with up to 64 entries that has such a name. Methods of objects and
-    functions of other packages run as they are.
+    functions of other packages run as they are. Functions of this library do so too,
+    but a function of the user that one of them holds is reached.
 
 Common pitfalls:
     - A copy sees the global names of its module as they were when it was made. It is
       meant for one use.
     - ``math.floor``, ``math.ceil`` and ``int`` return integers. They are not replaced,
       and other numbers than floats are refused there.
+    - A search that is steered by comparisons, such as a bisection, returns a constant.
+      It has the right value and no slope
+      (:mod:`uncertis.numerics.autodiff.differentiated`).
 
 References:
     [REF-PYTHON-DATAMODEL], [REF-PYTHON-MATH], [REF-GRIEWANK-WALTHER-2008].
@@ -42,6 +46,7 @@ from typing import Any, Final, TypeVar, cast
 
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import Followed, on_floats
+from uncertis.numerics.autodiff._watch import COPIES
 from uncertis.numerics.autodiff.forward import Dual, _TapeOperand, admath
 
 __all__ = ["with_admath"]
@@ -718,19 +723,24 @@ class _Copies:
     def _function(self, given: FunctionType) -> Any:
         """Return the copy of a function of the user, and others as they are.
 
-        Functions of one module share the copy of its global names.
+        Functions of one module share the copy of its global names. A function of this
+        library that was made inside of another one keeps its names. Only what stands in
+        its cells is replaced: there may be functions of the user.
 
         References:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
-        if not self._are_copied(given.__globals__):
-            return given
-        scope = self._scopes.get(id(given.__globals__))
-        if scope is None:
-            scope = {**given.__globals__, "__builtins__": self._builtins}
-            self._scopes[id(given.__globals__)] = scope
-            self._kept.append(given.__globals__)
+        names = given.__globals__
+        scope = self._scopes.get(id(names))
+        if not self._are_copied(names):
+            if not given.__closure__ or _package(names.get("__name__")) != "uncertis":
+                return given
+            scope = names
+        elif scope is None:
+            scope = {**names, "__builtins__": self._builtins}
+            self._scopes[id(names)] = scope
+            self._kept.append(names)
         cells = tuple(
             [
                 CellType() if self._may_change(self._content(cell)) else cell
@@ -757,11 +767,13 @@ class _Copies:
         for old, new in cells:
             if new is not old:
                 new.cell_contents = self._instead_of(self._content(old))
-        made.__defaults__ = self._each(given.__defaults__)
+        made.__defaults__ = self._each(given.__defaults__) or None
         if given.__kwdefaults__:
             values = self._each(tuple(given.__kwdefaults__.values()))
             made.__kwdefaults__ = dict(zip(given.__kwdefaults__, values, strict=True))
         scope = made.__globals__
+        if scope is given.__globals__:
+            return  # A function of this library keeps its names.
         for name in _names_in(given.__code__):
             if name in scope:
                 scope[name] = self._instead_of(scope[name])
@@ -863,4 +875,7 @@ def with_admath(function: F) -> F:
         call = next((kind["__call__"] for kind in kinds if "__call__" in kind), None)
         if type(call) is FunctionType:
             made = cast(F, MethodType(copies.of(call), function))
-    return cast(F, made) if copies.needed else function
+    if not copies.needed:
+        return function
+    COPIES[0] += 1
+    return cast(F, made)

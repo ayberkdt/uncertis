@@ -74,6 +74,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.reverse import reverse_value_and_gradient
 from uncertis.numerics.autodiff.sparse import (
     SparseHessian,
@@ -188,7 +189,7 @@ class SparseJacobianProvider:
             raise TypeError("function must be callable")
         if pattern is not None and not isinstance(pattern, SparsityPattern):
             raise TypeError("pattern must be a SparsityPattern")
-        self._function = function
+        self._function = Differentiated(function)
         self._supplied = pattern
         self._pattern: SparsityPattern | None = None
         self._value_dependent: bool | None = None
@@ -453,7 +454,7 @@ class SparseHessianProvider:
             raise TypeError("function must be callable")
         if pattern is not None and not isinstance(pattern, SparsityPattern):
             raise TypeError("pattern must be a SparsityPattern")
-        self._function = function
+        self._function = Differentiated(function)
         self._supplied = pattern
         self._pattern: SparsityPattern | None = None
         self._value_dependent: bool | None = None
@@ -791,7 +792,7 @@ class SparseWeightedHessianProvider:
         """
         if not callable(function):
             raise TypeError("function must be callable")
-        self._function = function
+        self._function = Differentiated(function)
         self._pattern: SparsityPattern | None = None
         self._value_dependent: bool | None = None
         self._method = method
@@ -1147,6 +1148,7 @@ def sparse_derivative_problem(
     if not callable(objective):
         raise TypeError("objective must be callable")
     hessian = SparseHessianProvider(objective, method=method, order=order)
+    known = Differentiated(objective)
 
     def value(x: Sequence[float]) -> float:
         """Return ``f(x)`` by a plain evaluation.
@@ -1164,7 +1166,7 @@ def sparse_derivative_problem(
             [EQ-AD-REVERSE-001], [REF-GRIEWANK-WALTHER-2008].
 
         """
-        return reverse_value_and_gradient(objective, _point(x))[1]
+        return reverse_value_and_gradient(known, _point(x))[1]
 
     equality_block = equality_jacobian = equality_hessian = None
     if equality is not None:

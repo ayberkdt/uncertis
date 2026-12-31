@@ -22681,9 +22681,9 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     ),
     Mutant(
         name="math_functions_without_a_copy",
-        path="uncertis/numerics/autodiff/recording.py",
-        old="                if not self._values.copied:\n",
-        new="                if True:\n",
+        path="uncertis/numerics/autodiff/differentiated.py",
+        old="            if used is not self.function or not self._copies:\n",
+        new="            if True:\n",
         tests=("test_recorded_functions.InsideOfOthers.test_math_with_dual_numbers",),
         origin="negative control of ADR-0741",
         meaning="A recorded function with math has no exact derivative.",
@@ -23440,6 +23440,131 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_matrix_errors.Recorded.test_the_hardest_matrices",),
         origin="negative control of ADR-0765",
         meaning="exponentials are formed by squaring although digits cancel",
+    ),
+    Mutant(
+        name="copy_with_another_value",
+        path="uncertis/numerics/autodiff/differentiated.py",
+        old="        elif COPIES[0] != copies and not self._value_known:\n",
+        new="        elif not decisions and not self._value_known:\n",
+        tests=(
+            "test_functions_with_math.Derivatives.test_a_copy_that_goes_another_way",
+            "test_functions_with_math.Programs.test_a_model_that_goes_another_way",
+        ),
+        origin="negative control of ADR-0766",
+        meaning="the slope of another function is taken for that of the user",
+    ),
+    Mutant(
+        name="domain_error_told_as_a_type_error",
+        path="uncertis/numerics/autodiff/differentiated.py",
+        old=(
+            "                self.function(*build(floats))  # Its error for floats "
+            "says more.\n"
+        ),
+        new="                pass\n",
+        tests=("test_functions_with_math.Derivatives.test_errors_of_the_function",),
+        origin="negative control of ADR-0766",
+        meaning="a logarithm of -1 is reported as a function without derivatives",
+    ),
+    Mutant(
+        name="search_that_nobody_sees",
+        path="uncertis/numerics/autodiff/_watch.py",
+        old="FEW: Final = 8\n",
+        new="FEW: Final = 800\n",
+        tests=("test_lost_derivatives.Methods.test_uncertainty_of_a_measurement",),
+        origin="negative control of ADR-0766",
+        meaning="an uncertainty lacks an input that goes through a bisection",
+    ),
+    Mutant(
+        name="search_that_stays_where_it_is",
+        path="uncertis/numerics/autodiff/_contradictions.py",
+        old="    if 0.0 in far[1:]:\n",
+        new="    if 0.0 in far:\n",
+        tests=(
+            "test_lost_derivatives.OneDoor.test_searches_with_a_coarse_tolerance",
+        ),
+        origin="negative control of ADR-0766",
+        meaning="a search with a coarse tolerance passes for a constant",
+    ),
+    Mutant(
+        name="kink_beside_the_point_refused",
+        path="uncertis/numerics/autodiff/_contradictions.py",
+        old=(
+            "                if math.isfinite(slope) and here.is_lost(centre, "
+            "direction, k):\n"
+        ),
+        new="                if math.isfinite(slope):\n",
+        tests=("test_lost_derivatives.OneDoor.test_exact_derivatives_are_accepted",),
+        origin="negative control of ADR-0766",
+        meaning="a right derivative between two close kinks is refused",
+    ),
+    Mutant(
+        name="user_inside_of_the_library",
+        path="uncertis/numerics/autodiff/substitution.py",
+        old=(
+            '            if not given.__closure__ or _package(names.get("__name__")) '
+            '!= "uncertis":\n'
+        ),
+        new="            if names:\n",
+        tests=("test_math_everywhere.SameResults.test_every_method",),
+        origin="negative control of ADR-0766",
+        meaning="flows, chaos and control refuse functions with math",
+    ),
+    Mutant(
+        name="series_that_decides_unseen",
+        path="uncertis/numerics/differential_algebra/series.py",
+        old=(
+            "        DECISIONS[0] += 1\n"
+            "        return bool(self.value > cast(float, self._constant_of(other)))\n"
+        ),
+        new="        return bool(self.value > cast(float, self._constant_of(other)))\n",
+        tests=("test_math_everywhere.LostSlopes.test_methods_without_a_fallback",),
+        origin="negative control of ADR-0766",
+        meaning="a metric with a bisection has no curvature",
+    ),
+    Mutant(
+        name="recorded_function_compared_twice",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="    compares_itself: ClassVar = True\n",
+        new="    compares_itself: ClassVar = False\n",
+        tests=("test_math_everywhere.LostSlopes.test_calls_are_compared_once",),
+        origin="negative control of ADR-0766",
+        meaning="counts depend on what a record has seen before",
+    ),
+    Mutant(
+        name="comparison_counted_inside_of_a_loop",
+        path="uncertis/stats/inference/mcmc/hamiltonian.py",
+        old=(
+            "                self.density_calls -= self.evaluator.comparisons - "
+            "compared\n"
+        ),
+        new="                pass\n",
+        tests=(
+            "test_compiled_chains.SameChains."
+            "test_derivatives_are_compared_inside_of_a_loop",
+        ),
+        origin="negative control of ADR-0766",
+        meaning="the checked mode of the kernels complains without a reason",
+    ),
+    Mutant(
+        name="wrong_derivative_by_the_unknowns",
+        path="uncertis/numerics/ode/_implicit_system.py",
+        old="            by_state = Differentiated(by_state, copies=False)\n",
+        new="            pass\n",
+        tests=("test_lost_derivatives.Methods.test_steps_of_a_stiff_equation",),
+        origin="negative control of ADR-0766",
+        meaning="a stiff equation takes 36 times as many steps",
+    ),
+    Mutant(
+        name="law_of_the_user_without_a_copy",
+        path="uncertis/stats/inference/ppl/_program.py",
+        old=(
+            '    if tracked and not type(distribution).__module__.startswith('
+            '"uncertis."):\n'
+        ),
+        new="    if tracked and not distribution:\n",
+        tests=("test_functions_with_math.Programs.test_a_law_with_math",),
+        origin="negative control of ADR-0766",
+        meaning="a law with math makes the program 27 times as slow",
     ),
     Mutant(
         name="equilibrium_stable_by_a_rounding_error",

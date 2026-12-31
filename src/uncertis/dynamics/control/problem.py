@@ -23,12 +23,13 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.graph import Program, trace_program
 
 __all__ = ["OptimalControlProblem"]
@@ -135,6 +136,27 @@ class OptimalControlProblem:
         return found
 
     @_equation("EQ-CTL-OCP-001")
+    def recordable(self) -> OptimalControlProblem:
+        """Return this problem with functions that can be written down.
+
+        A copy with ``admath`` takes the place of a function that is written with
+        ``math``.
+
+        References:
+            [EQ-CTL-OCP-001]. No equation is evaluated.
+
+        """
+        given = {
+            "dynamics": self.dynamics,
+            "running_cost": self.running_cost,
+            "terminal_cost": self.terminal_cost,
+            "terminal_constraint": self.terminal_constraint,
+            "path_constraint": self.path_constraint,
+        }
+        known = {name: Differentiated(f) for name, f in given.items() if f is not None}
+        return replace(self, **known)  # type: ignore[arg-type]
+
+    @_equation("EQ-CTL-OCP-001")
     @_source("REF-BRYSON-HO-1975", where=None, relation="background")
     def hamiltonian(self) -> Program:
         """Return ``H = L + p'f`` as a program of ``(t, x, p, u)``.
@@ -146,7 +168,7 @@ class OptimalControlProblem:
             [EQ-CTL-OCP-001], [REF-BRYSON-HO-1975].
 
         """
-        n = len(self.initial)
+        n, known = len(self.initial), self.recordable()
 
         @_equation("EQ-CTL-OCP-001")
         def total(z: Sequence[Any]) -> Any:
@@ -157,8 +179,8 @@ class OptimalControlProblem:
 
             """
             t, x, p, u = z[0], z[1 : n + 1], z[n + 1 : 2 * n + 1], z[2 * n + 1 :]
-            value = self.running(t, x, u)
-            for a, b in zip(p, self.rates(t, x, u), strict=True):
+            value = known.running(t, x, u)
+            for a, b in zip(p, known.rates(t, x, u), strict=True):
                 value = value + a * b
             return value
 

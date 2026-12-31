@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from array import array
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 
@@ -1255,9 +1256,11 @@ class DualCallableTests(unittest.TestCase):
         nested = dual_matrix_derivatives(lambda t: [[Dual(t[0], (t[0],))]], 1)
         with self.assertRaisesRegex(ValueError, "nested"):
             nested((1.0,))
-        used_math = dual_matrix_derivatives(lambda t: [[math.exp(t[0])]], 1)
+        for_floats = dual_matrix_derivatives(lambda t: [[array("d", t)[0]]], 1)
         with self.assertRaises(AutodiffUnsupportedError):
-            used_math((1.0,))
+            for_floats((1.0,))
+        used_math = dual_matrix_derivatives(lambda t: [[math.exp(t[0])]], 1)
+        self.assertEqual(used_math((1.0,)), (((math.e,),),))
         ragged = dual_matrix_derivatives(lambda t: [[t[0]], [t[0], t[0]]], 1)
         with self.assertRaisesRegex(ValueError, "rectangle"):
             ragged((1.0,))

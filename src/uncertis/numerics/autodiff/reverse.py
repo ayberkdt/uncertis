@@ -65,6 +65,7 @@ from uncertis.numerics.autodiff._kink_policy import (
     NonDifferentiableError as NonDifferentiableError,
 )
 from uncertis.numerics.autodiff._kink_policy import kink_refusal, strict_kinks_active
+from uncertis.numerics.autodiff._watch import DECISIONS
 from uncertis.numerics.autodiff.forward import (
     _LOG_TEN,
     _LOG_TWO,
@@ -624,6 +625,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(_primal(self))
 
     @_source(
@@ -658,6 +660,7 @@ class ReverseVariable(_TapeOperand):
         """
         if not (isinstance(other, ReverseVariable | Dual) or _is_constant(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(_primal(self) == _primal(other))
 
     @_source(
@@ -676,6 +679,7 @@ class ReverseVariable(_TapeOperand):
         """
         if not (isinstance(other, ReverseVariable | Dual) or _is_constant(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(_primal(self) != _primal(other))
 
     @_source(
@@ -691,6 +695,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) < _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -706,6 +711,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) <= _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -721,6 +727,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) > _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -736,6 +743,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) >= _primal(other))  # type: ignore[operator]
 
     # -- arithmetic ------------------------------------------------------------

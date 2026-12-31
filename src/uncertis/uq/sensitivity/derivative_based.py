@@ -29,6 +29,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
@@ -36,11 +37,13 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import non_negative_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics import AutodiffUnsupportedError, Dual
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import _differentiation, _seeds
 from uncertis.numerics.linalg import Vector
 from uncertis.numerics.optimize._gradients_at import values_and_gradients
 from uncertis.stats.distributions import Normal, Uniform
 from uncertis.uq.modeling import ProbabilisticModel
+from uncertis.uq.modeling._runs import run_and_count
 from uncertis.uq.propagation import DESIGNS, make_design
 
 
@@ -168,6 +171,23 @@ def poincare_constant(law: object) -> float | None:
     return None
 
 
+@_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+def _by_duals(model: ProbabilisticModel, *, copies: bool) -> Differentiated:
+    """Return a model for dual numbers, which counts its runs.
+
+    Args:
+        model: The model.
+        copies: Whether a copy with ``admath`` may take its place. Differences take less
+            time than the forward mode of a copy.
+
+    References:
+        [REF-GRIEWANK-WALTHER-2008]. No equation is evaluated.
+
+    """
+    counted = partial(run_and_count, model.counter, model.model)
+    return Differentiated(counted, copies=copies)
+
+
 @_equation("EQ-AD-DUAL-001")
 @_source(
     "REF-GRIEWANK-WALTHER-2008",
@@ -177,9 +197,18 @@ def poincare_constant(law: object) -> float | None:
     note="Locator read in the archived copy saved by hand. Earlier locator: Chapter 3.",
 )
 def _dual_value_and_gradient(
-    model: ProbabilisticModel, quantity: str, x: Sequence[float]
+    model: ProbabilisticModel,
+    quantity: str,
+    x: Sequence[float],
+    by_duals: Differentiated,
 ) -> tuple[float, tuple[float, ...]]:
     """Return ``f(x)`` and ``grad_x f`` from one dual-number model call.
+
+    Args:
+        model: The model.
+        quantity: Name of the output.
+        x: Values of the inputs.
+        by_duals: What :func:`_by_duals` returned for the model.
 
     Raises:
         AutodiffUnsupportedError: If the model output is not a usable dual.
@@ -195,7 +224,7 @@ def _dual_value_and_gradient(
     values: dict[str, object] = dict(zip(model.inputs.names, seeds, strict=True))
     values.update(model.fixed)
     with _differentiation(order):
-        outputs = model.model(values)  # type: ignore[arg-type]
+        outputs = by_duals(values)
     if not isinstance(outputs, Mapping) or quantity not in outputs:
         raise ValueError(f"model output is missing QoI {quantity!r}")
     output = outputs[quantity]
@@ -208,7 +237,6 @@ def _dual_value_and_gradient(
         value, gradient = float(output), (0.0,) * size
     else:
         raise TypeError("model output must be a number or a Dual")
-    model.counter.add()
     if not math.isfinite(value) or not all(math.isfinite(g) for g in gradient):
         raise ValueError("model value or gradient is not finite")
     return value, gradient
@@ -318,9 +346,11 @@ def dgsm(
     fallback: str | None = None
     before = model.evaluations
     found: list[tuple[float, Vector]] = []
+    duals = _by_duals(model, copies=gradient == "autodiff")
     while method == "autodiff" and len(found) < size:
+        x = points[len(found)]
         try:
-            found.append(_dual_value_and_gradient(model, quantity, points[len(found)]))
+            found.append(_dual_value_and_gradient(model, quantity, x, duals))
         except TypeError as error:
             if gradient == "autodiff":
                 if isinstance(error, AutodiffUnsupportedError):

@@ -23,7 +23,8 @@ Main entry points:
     ``feedback_linearizability``: whether the whole state can be made linear.
 
 Assumptions:
-    Analytic fields, written with operators and ``admath``. Inputs may have both signs.
+    Analytic fields, written with operators and functions of ``math`` or ``admath``.
+    Inputs may have both signs.
 
 Common pitfalls:
     - A rank below the dimension at some depth is not a proof that states cannot be
@@ -53,6 +54,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra import TruncatedSeries, taylor_expand
 
 __all__ = [
@@ -757,9 +759,10 @@ class _Fields:
         if function is None:
             return ()
         center = [Fraction(v) if self.exact else float(v) for v in point]
+        known = Differentiated(function)
         return tuple(
             taylor_expand(
-                lambda x: tuple(function(x)), center, self.order, exact=self.exact
+                lambda x: tuple(known(x)), center, self.order, exact=self.exact
             ).components
         )
 

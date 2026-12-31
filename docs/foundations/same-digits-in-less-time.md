@@ -73,7 +73,7 @@ True
 2
 ```
 
-`loss` can be used where `pressure_loss` was used. In a sampler the option `gradient="recorded"` does the same for a log density, and the whole chain runs in compiled code then. Probabilistic programs do this by themselves ([ADR-0734](../adr/ADR-0734-chains-in-compiled-code.md)). `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their right-hand side is recorded. `least_squares` and the other methods that form differences ask a recorded function for all of them at once. The points differ from each other in one coordinate, so a function such as `exp` is called again only where its argument has changed ([ADR-0727](../adr/ADR-0727-fits-in-compiled-code.md)).
+`loss` can be used where `pressure_loss` was used. In a sampler the option `gradient="recorded"` does the same for a log density, which may use `math`, and the whole chain runs in compiled code then. Probabilistic programs do this by themselves ([ADR-0734](../adr/ADR-0734-chains-in-compiled-code.md)). `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their right-hand side is recorded. `least_squares` and the other methods that form differences ask a recorded function for all of them at once. The points differ from each other in one coordinate, so a function such as `exp` is called again only where its argument has changed ([ADR-0727](../adr/ADR-0727-fits-in-compiled-code.md)).
 
 A record cannot know whether a function reads a clock, a random number or a list that changes. So the function is called with plain numbers as well before a record is kept, and again after 1, 2, 4, 8, ... uses. If the first call returns something else, there is no record. If a later one does, `RecordingError` says so.
 

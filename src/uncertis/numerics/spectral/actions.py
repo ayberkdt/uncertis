@@ -43,6 +43,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.linalg import CSRMatrix, LinearOperator, symmetric_eigen
 
@@ -352,13 +353,14 @@ def exponential_rosenbrock(
     if not step > 0.0:
         raise ValueError("the first step must be positive")
     states = [tuple(state)]
+    known = Differentiated(function)
     accepted = rejected = products = 0
     shortest = 1e-14 * (plan[-1] - plan[0])
     for stop in plan[1:]:
         while now < stop:
             size = min(step, stop - now)
             new, error, used = _rosenbrock_step(
-                function, jacobian, state, size, 0.01 * tolerance, space
+                known, jacobian, state, size, 0.01 * tolerance, space
             )
             products += used
             whole = max(whole, math.hypot(*new)) if math.isfinite(error) else whole

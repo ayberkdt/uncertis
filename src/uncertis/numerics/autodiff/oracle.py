@@ -34,6 +34,11 @@ Options (``GRADIENT_OPTIONS``)
 
 The recorded ``method`` is ``"autodiff"`` (forward mode, the label used since
 ADR-0065), ``"reverse"``, ``"recorded"``, ``"finite-difference"``, or ``"analytic"``.
+
+A function that is written with ``math`` refuses numbers with derivatives. Then a copy
+with ``admath`` takes its place (:func:`~uncertis.numerics.with_admath`, ADR-0766).
+``"auto"`` uses differences instead, because the forward mode would take several times
+as long.
 """
 
 from __future__ import annotations
@@ -44,14 +49,17 @@ from typing import cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
+    LostDerivativeError,
     _differentiation,
     _first_order,
     _seeds,
 )
 from uncertis.numerics.autodiff.recording import PATIENCE, RecordedFunction
 from uncertis.numerics.autodiff.reverse import _input_adjoints, _record_scalar
+from uncertis.numerics.autodiff.substitution import with_admath
 
 GradientCallable = Callable[[tuple[float, ...]], Sequence[float]]
 FiniteDifference = Callable[
@@ -76,6 +84,10 @@ _AUTOMATIC = {
     "auto-recorded": "reverse",
 }
 _EXACT = ("autodiff", "reverse", "recorded")
+_OTHER_OPTIONS = (
+    ". The options 'recorded' and 'reverse' differentiate a copy of the function with "
+    "admath"
+)
 
 
 class GradientEvaluator:
@@ -93,6 +105,16 @@ class GradientEvaluator:
     :class:`~uncertis.numerics.AutodiffUnsupportedError`) while the plain
     float evaluation succeeds; errors that also occur for floats propagate
     unchanged.
+
+    A function that uses ``math`` raises this error. Its copy with ``admath`` is asked
+    then, unless the option is ``"auto"``, and from then on if it takes the numbers. The
+    copy is made for every use, so it sees the global names as they are. What it stores
+    under a global name is lost.
+
+    A gradient after many decisions is compared with the function once, and so is the
+    value of a copy. This finds a bisection inside of the function, whose result has no
+    derivative (:mod:`~uncertis.numerics.autodiff.differentiated`). It has the same
+    consequence as an unsupported operation.
 
     The evaluator never counts function calls itself; wrap ``function`` in a
     counter to account for them. One dual or one reverse-mode evaluation is
@@ -117,6 +139,7 @@ class GradientEvaluator:
 
     __slots__ = (
         "_analytic",
+        "_differentiated",
         "_finite_difference",
         "_function",
         "_record",
@@ -149,6 +172,8 @@ class GradientEvaluator:
         if not callable(function):
             raise TypeError("function must be callable")
         self._function = function
+        # The forward mode of a copy takes several times as long as differences.
+        self._differentiated = Differentiated(function, copies=option != "auto")
         self._finite_difference = finite_difference
         self._analytic: GradientCallable | None = None
         self._record: RecordedFunction | None = None
@@ -163,7 +188,8 @@ class GradientEvaluator:
             return
         if option not in GRADIENT_OPTIONS:
             raise ValueError(
-                "gradient must be one of " + ", ".join(map(repr, GRADIENT_OPTIONS))
+                "gradient must be one of "
+                + ", ".join(map(repr, GRADIENT_OPTIONS))
                 + ", or a callable"
             )
         requested = _ALIASES.get(option, option)
@@ -172,6 +198,17 @@ class GradientEvaluator:
         self.requested = requested
         self.method = _AUTOMATIC.get(requested, requested)
         self.repeats = requested in ("recorded", "auto-recorded")
+
+    @property
+    @_equation("EQ-AD-CONFIRM-001")
+    def comparisons(self) -> int:
+        """Return how many calls of the function served to compare derivatives.
+
+        References:
+            [EQ-AD-CONFIRM-001]. No equation is evaluated.
+
+        """
+        return self._differentiated.comparisons
 
     @_source(
         "REF-UNCERTIS-API",
@@ -237,13 +274,13 @@ class GradientEvaluator:
                 )
             return self._record.value_and_gradient(x)
         if self.method == "reverse":
-            value, tape, index = _record_scalar(self._function, x)
+            value, tape, index = _record_scalar(self._differentiated, x)
             if not math.isfinite(value):
                 return value, None
             return value, _input_adjoints(tape, index, len(x), value)
         seeds = _seeds(x)
         with _differentiation(seeds[0].order):
-            output = self._function(seeds)
+            output = self._differentiated(seeds)
         value, grad = _first_order(output, len(x), seeds[0].order)
         if not math.isfinite(value):
             return value, None
@@ -307,6 +344,9 @@ class GradientEvaluator:
                 value = self._float_value(point)
                 self.method, self.repeats = "finite-difference", False
                 self.fallback_reason = f"{type(error).__name__}: {error}"
+                lost = isinstance(error, LostDerivativeError)
+                if not lost and with_admath(self._function) is not self._function:
+                    self.fallback_reason += _OTHER_OPTIONS
             else:
                 if grad is None:
                     return value, None

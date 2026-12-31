@@ -53,7 +53,7 @@ The gain is `(1, sqrt 2)`. The control is `u = -K x`.
 
 A pole hangs from a cart. A force on the cart shall bring it upright in two
 seconds, one unit further along, with the least effort. The functions are written
-once with `admath`; all derivatives follow from the recording.
+once with `math` or `admath`; all derivatives follow from the recording.
 
 ```python
 import math

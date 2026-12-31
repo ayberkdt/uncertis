@@ -46,6 +46,7 @@ from uncertis.core._checks import known_number, positive_integer
 from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics import MLP, integrate_fixed_step
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import _differentiation, _first_order, _seeds
 from uncertis.numerics.optimize import AdamResult, adam_minimize
 from uncertis.stats.generative import _backprop
@@ -436,7 +437,7 @@ def _autodiff_divergence(velocity: VelocityField) -> DivergenceFunction:
         size = len(x)
         seeded = _seeds(tuple(x))
         with _differentiation(seeded[0].order):
-            outputs = velocity(t, list(seeded))
+            outputs = known(t, list(seeded))
         if len(outputs) != size:
             raise ValueError("velocity must return one value per coordinate")
         total = 0.0
@@ -444,6 +445,7 @@ def _autodiff_divergence(velocity: VelocityField) -> DivergenceFunction:
             total += float(_first_order(output, size, seeded[0].order)[1][k])
         return total
 
+    known = Differentiated(velocity)
     return divergence
 
 

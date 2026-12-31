@@ -159,8 +159,8 @@ tolerance 1e-06:  8 digits are right after about  80 steps
 tolerance 1e-08: 10 digits are right after about 170 steps
 ```
 
-The method needs the derivative of the right-hand side by the unknowns. It is exact if functions of the unknowns are written with `admath`. A function that uses `math.exp` or a table still works: then difference quotients are taken,
-`exact_jacobian` of the result is false, and only the number of iterations suffers. Derivatives by parameters need `admath`.
+The method needs the derivative of the right-hand side by the unknowns. It is exact if functions of the unknowns are written with `admath`. A function that uses `math.exp`, a table or a bisection still works: then difference quotients are taken,
+`exact_jacobian` of the result is false, and only the number of iterations suffers. Derivatives by parameters are exact for functions of `math` as well.
 
 ## 6. Without calling the function
 

@@ -31,6 +31,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from statistics import median
 
 from uncertis._scimeta import equation as _equation
@@ -578,8 +579,12 @@ def advi(
         density_calls += 1
         return float(log_density(point))
 
-    def counted(point: Sequence[object]) -> object:
+    def counted(function: LogDensity, point: Sequence[object]) -> object:
         """Call and count ``log p`` on floats or dual numbers.
+
+        Args:
+            function: ``log p``, or its copy with ``admath``.
+            point: Its argument.
 
         References:
             [EQ-VI-ELBO-001]. No new equation is introduced.
@@ -587,7 +592,7 @@ def advi(
         """
         nonlocal density_calls
         density_calls += 1
-        return log_density(point)  # type: ignore[arg-type]
+        return function(point)  # type: ignore[arg-type]
 
     def finite_difference(
         function: Callable[[Vector], float], point: Vector
@@ -602,7 +607,7 @@ def advi(
         return values
 
     evaluator = GradientEvaluator(
-        counted, option, finite_difference=finite_difference
+        partial(counted, log_density), option, finite_difference=finite_difference
     )
 
     def grad_log_p(point: Vector) -> Vector:

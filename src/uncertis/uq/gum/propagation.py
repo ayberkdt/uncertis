@@ -52,6 +52,7 @@ from uncertis.core._checks import (
 )
 from uncertis.core._plain import plain
 from uncertis.numerics import admath, hessian, jacobian
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import (
     cholesky_semidefinite,
     householder_qr,
@@ -796,9 +797,8 @@ def propagate_gum(
     """Propagate an input estimate and covariance through a measurement model.
 
     Args:
-        model: ``f(x)`` returning a number or a sequence. With
-            ``derivatives="autodiff"`` it must be written with arithmetic
-            operators and :class:`uncertis.numerics.admath` functions.
+        model: ``f(x)`` returning a number or a sequence, written with arithmetic
+            operators and functions of ``math`` or :class:`uncertis.numerics.admath`.
         x: Input estimates.
         covariance: Input covariance, symmetric and positive semidefinite (a
             singular covariance, such as an exact common reference or
@@ -828,8 +828,9 @@ def propagate_gum(
             covariance is not symmetric and positive semidefinite, an output
             variance is negative beyond rounding, or the second-order
             conditions are not met.
-        AutodiffUnsupportedError: If the model does not accept dual numbers;
-            use ``derivatives="symmetric"``.
+        AutodiffUnsupportedError: If the model does not accept dual numbers, or if it
+            contains a search that is steered by comparisons, so that its automatic
+            derivatives are not its slopes; use ``derivatives="symmetric"``.
 
     References:
         [EQ-MEAS-GUM-003], [EQ-MEAS-GUM-004], [REF-KRAGTEN-1994].
@@ -848,8 +849,9 @@ def propagate_gum(
     u = [math.sqrt(cov[i][i]) for i in range(n)]
     base = tuple(float(v) for v in _as_vector(model(point)))
     m = len(base)
+    exact = Differentiated(model)
     if derivatives == "autodiff":
-        jac = jacobian(lambda z: _as_vector(model(z)), point)
+        jac = jacobian(lambda z: _as_vector(exact(z)), point)
     else:
         cols: list[tuple[float, ...]] = []
         for i in range(n):
@@ -900,7 +902,7 @@ def propagate_gum(
                 [EQ-MEAS-GUM-004]. No mathematical equation is evaluated.
 
             """
-            return _as_vector(model(z))[0]
+            return _as_vector(exact(z))[0]
 
         h = hessian(scalar, point)
         third = [[0.0] * n for _ in range(n)]
@@ -1079,7 +1081,8 @@ def implicit_propagation(
 
     Args:
         residual: ``F(y, x)`` returning one value per unknown, written with
-            arithmetic operators and :class:`uncertis.numerics.admath`.
+            arithmetic operators and functions of ``math`` or
+            :class:`uncertis.numerics.admath`.
         y0: Starting point on the wanted branch.
         x: Input estimates.
         covariance: Input covariance.
@@ -1109,6 +1112,7 @@ def implicit_propagation(
     y = [require_finite_real(v, name="y0") for v in y0]
     m = len(y)
     tol = require_finite_real(tolerance, name="tolerance")
+    exact = Differentiated(residual)
 
     def norm(values: Sequence[Any]) -> float:
         """Return the largest absolute residual.
@@ -1126,7 +1130,7 @@ def implicit_propagation(
             [EQ-MEAS-GUM-005].
 
         """
-        return jacobian(lambda z: tuple(residual(z, xs)), point)
+        return jacobian(lambda z: tuple(exact(z, xs)), point)
 
     def fx(point: Sequence[float]) -> Matrix:
         """Return ``dF / dx`` at ``point``.
@@ -1135,7 +1139,7 @@ def implicit_propagation(
             [EQ-MEAS-GUM-005].
 
         """
-        return jacobian(lambda z: tuple(residual(point, z)), xs)
+        return jacobian(lambda z: tuple(exact(point, z)), xs)
 
     first = tuple(y)
     step_tol = math.sqrt(max(tol, 0.0))
@@ -1572,8 +1576,8 @@ def linearization_table(
     Taylor model are tabulated (GUM-5 Example 14, Table 14.1).
 
     Args:
-        model: Scalar model written with arithmetic operators and
-            :class:`uncertis.numerics.admath` functions.
+        model: Scalar model written with arithmetic operators and functions of
+            ``math`` or :class:`uncertis.numerics.admath`.
         x: Input estimates.
         standard_uncertainties: Standard uncertainties of all inputs.
         index: Input to vary.
@@ -1601,7 +1605,8 @@ def linearization_table(
     n = len(point)
     if len(u) != n or not 0 <= index < n:
         raise ValueError("shapes disagree or index is out of range")
-    jac = jacobian(lambda z: _as_vector(model(z)), point)
+    exact_model = Differentiated(model)
+    jac = jacobian(lambda z: _as_vector(exact_model(z)), point)
     if len(jac) != 1:
         raise ValueError("the linearization table needs a scalar model")
     base = float(_as_vector(model(point))[0])

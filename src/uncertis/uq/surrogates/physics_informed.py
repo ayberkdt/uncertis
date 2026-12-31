@@ -86,6 +86,7 @@ from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics import MLP, admath, integrate_fixed_step
 from uncertis.numerics import reverse_value_and_gradient as _reverse_value_and_gradient
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import householder_qr
 from uncertis.numerics.optimize import adam_minimize, minimize_bfgs
 from uncertis.uq.surrogates.ensemble import DeepEnsemble, fit_deep_ensemble
@@ -784,6 +785,7 @@ def fit_pinn_1d(
     network = MLP((1, *_hidden_widths(hidden, "hidden"), 1))
     grid = tuple(low + (high - low) * i / (points - 1) for i in range(points))
     count = network.parameter_count
+    known = Differentiated(residual)
 
     def terms(x: Sequence[Any]) -> tuple[Any, Any, Any]:
         """Return the unweighted residual, condition and data loss terms.
@@ -797,7 +799,7 @@ def fit_pinn_1d(
         residual_sum: Any = 0.0
         for t in grid:
             u, du, d2u = network_jet(network, weights_x, t)
-            r = residual(t, u, du, d2u, theta)
+            r = known(t, u, du, d2u, theta)
             residual_sum = residual_sum + r * r
         condition_sum: Any = 0.0
         for condition in conds:
@@ -1148,6 +1150,7 @@ def fit_hybrid_ode(
     count = network.parameter_count
     step = spacing / inner
     intervals = len(grid) - 1
+    known = Differentiated(physics)
 
     def loss(x: Sequence[Any]) -> Any:
         """Return the RK4 multiple-shooting loss [EQ-SUR-PIML-004].
@@ -1166,7 +1169,7 @@ def fit_hybrid_ode(
                 [EQ-SUR-PIML-004].
 
             """
-            return _hybrid_rhs(physics, network, components, weights_x, theta, t, y)
+            return _hybrid_rhs(known, network, components, weights_x, theta, t, y)
 
         total: Any = 0.0
         compared = 0

@@ -70,7 +70,7 @@ from opcode import opmap
 from pathlib import Path
 from threading import Lock
 from types import FrameType
-from typing import Any, Final, cast
+from typing import Any, ClassVar, Final, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
@@ -81,6 +81,7 @@ from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled_function, compiled_module, confirm
 from uncertis.numerics.autodiff import forward, reverse
 from uncertis.numerics.autodiff._kink_policy import strict_kinks_active
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     _TapeOperand,
@@ -1261,8 +1262,6 @@ class _Paths:
         records: The paths, the newest in front.
         quick: The same paths as an object of the compiled module, or ``None``.
         called: How often the function itself was called.
-        copied: Whether the function has to be copied to take other numbers than floats;
-            ``None`` if this is not known.
         refusals: Why points were not recorded, and how often.
         width: Number of results; zero as long as it is not known.
         scalar: Whether the function returns one number and not a sequence.
@@ -1278,7 +1277,9 @@ class _Paths:
         "_closed",
         "_count",
         "_crowded",
+        "_copied",
         "_derivatives",
+        "_differentiated",
         "_function",
         "_next_check",
         "_patience",
@@ -1286,7 +1287,6 @@ class _Paths:
         "_shorter",
         "_uses",
         "called",
-        "copied",
         "quick",
         "records",
         "refusals",
@@ -1317,7 +1317,8 @@ class _Paths:
 
         """
         self._function = function
-        self.copied: bool | None = None
+        self._differentiated = Differentiated(function)
+        self._copied: bool | None = None
         self._shape = shape
         self._derivatives = derivatives
         self._patience = patience
@@ -1503,7 +1504,7 @@ class _Paths:
 
         """
         if self._derivatives:
-            found = _plain_derivatives(self.for_all_numbers(), point)
+            found = _plain_derivatives(self._differentiated, point)
         else:
             found = _plain_values(self._function, point)
         results, scalar, count = found
@@ -1511,19 +1512,20 @@ class _Paths:
         return results
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
-    def for_all_numbers(self) -> Callable[[tuple[Any, ...]], Any]:
+    def _to_follow(self) -> Callable[[tuple[Any, ...]], Any]:
         """Return the function, or a new copy of it if it uses ``math``.
 
-        A copy knows the global names as they are now, so it is made for every use.
+        Followed numbers go to the copy at once: a refusal would end the record. A copy
+        knows the global names as they are now, so it is made for every use.
 
         References:
             [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
 
         """
-        if self.copied is False:
+        if self._copied is False:
             return self._function
         found = with_admath(self._function)
-        self.copied = found is not self._function
+        self._copied = found is not self._function
         return found
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
@@ -1565,7 +1567,7 @@ class _Paths:
 
         """
         follow = _follow_derivatives if self._derivatives else _follow_values
-        return follow(self.for_all_numbers(), point, log)
+        return follow(self._to_follow(), point, log)
 
     @_equation("EQ-AD-REPLAY-001")
     def _followed(self, point: Results) -> Results:
@@ -1779,7 +1781,7 @@ class RecordedFunction:
 
     __slots__ = (
         "_derivatives",
-        "_floats_only",
+        "_differentiated",
         "_one_vector",
         "_strict",
         "_values",
@@ -1789,6 +1791,8 @@ class RecordedFunction:
         "kept",
         "shape",
     )
+    #: See :class:`~uncertis.numerics.autodiff.differentiated.Differentiated`.
+    compares_itself: ClassVar = True
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def __init__(
@@ -1841,8 +1845,8 @@ class RecordedFunction:
         for paths in (self._values, self._derivatives, self._strict):
             paths.warn = warn
         self.kept: dict[Hashable, Any] = {}
-        #: Whether the function is known to need a copy for other numbers than floats
-        self._floats_only = False
+        #: The function for other numbers than floats, or its copy
+        self._differentiated = Differentiated(function)
 
     @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
     def __reduce__(self) -> tuple[Any, ...]:
@@ -1918,34 +1922,12 @@ class RecordedFunction:
             results = cast(Results, self._step(self._values, operands))
         elif ReverseVariable in kinds and kinds <= _VARIABLE_OR_PLAIN:
             nodes = self._in_reverse(operands)
-            return self._called(arguments) if nodes is None else nodes
+            return self._differentiated(*arguments) if nodes is None else nodes
         elif all(isinstance(v, float | int) for v in operands):
             results = self._values.run(tuple(map(float, operands)))
         else:
-            return self._called(arguments)
+            return self._differentiated(*arguments)
         return results[0] if self._values.scalar else tuple(results)
-
-    @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
-    def _called(self, arguments: Sequence[Any]) -> Any:
-        """Call the function itself, for numbers that have no record.
-
-        The functions of ``math`` refuse them. Then a copy is called that uses
-        :class:`~uncertis.numerics.admath`.
-
-        References:
-            [REF-GRIEWANK-WALTHER-2008]. No mathematical equation is evaluated.
-
-        """
-        if not self._floats_only:
-            try:
-                return self.function(*arguments)
-            except TypeError:
-                self._values.for_all_numbers()
-                if not self._values.copied:
-                    raise
-        found = self._values.for_all_numbers()(self._flat(arguments))
-        self._floats_only = True
-        return found
 
     @_equation("EQ-AD-REPLAY-001")
     def _step(

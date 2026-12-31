@@ -27,7 +27,9 @@ Main entry points:
         its operations, with the same bits: values, gradients, and right-hand sides
         for the integrators with fixed steps (ADR-0715).
     ``with_admath``: a copy of a function that is written with ``math``, for numbers
-        with derivatives (ADR-0721).
+        with derivatives (ADR-0721). Methods that differentiate a function of the user
+        make it themselves, and raise ``LostDerivativeError`` if the function contains
+        a search whose result has no derivative (ADR-0766).
     ``GradientProvider``: one typed protocol for a value and gradient with
         the method that ran, its exactness and counts, with adapters for the
         evaluator, the derivative products and the RK4 adjoint sweeps, an
@@ -189,6 +191,7 @@ if TYPE_CHECKING:
     from uncertis.numerics.autodiff.forward import (
         AutodiffUnsupportedError,
         Dual,
+        LostDerivativeError,
         admath,
         derivative,
         gradient,
@@ -481,6 +484,7 @@ __all__ = [
     "residual_implicit_adjoint",
     "residual_implicit_tangent",
     "AutodiffUnsupportedError",
+    "LostDerivativeError",
     "DEQuadrature",
     "DerivativeProduct",
     "EULER_GAMMA",

@@ -32,11 +32,13 @@ import hashlib
 import json
 import math
 import unittest
+from array import array
 from collections.abc import Callable, Sequence
 from types import SimpleNamespace
 from typing import Any
 
 from uncertis.numerics import (
+    AutodiffUnsupportedError,
     EventResetAdjointGradient,
     EventResetError,
     EventResetSensitivity,
@@ -1464,22 +1466,29 @@ class TestRefusals(unittest.TestCase):
             with self.assertRaises(ValueError):
                 thunk()
 
-    def test_math_functions_on_a_dual_time_are_refused_after_the_reset(self) -> None:
-        """A ``math`` call on the time of the post-reset run is not traceable."""
+    def test_a_dual_time_after_the_reset(self) -> None:
+        """The time has derivatives there; ``math`` is copied and an array refuses."""
         model = hybrid_model(admath)
-        broken = SimpleNamespace(
-            **{
-                **vars(model),
-                "rhs": lambda t, x, th: [x[1], -th[0] * x[0] + th[2] * math.cos(t)],
-            }
-        )
-        for thunk in self.both(broken, HYBRID_THETA, 2.0):
-            with self.assertRaises(Exception) as context:
-                thunk()
-            self.assertIn(
-                type(context.exception).__name__,
-                ("AutodiffUnsupportedError", "TypeError"),
+
+        def forced(wave: Callable[[Any], Any]) -> SimpleNamespace:
+            """Return the model with a force that depends on the time."""
+            return SimpleNamespace(
+                **{
+                    **vars(model),
+                    "rhs": lambda t, x, th: [x[1], -th[0] * x[0] + th[2] * wave(t)],
+                }
             )
+
+        one, two = (
+            self.both(forced(f), HYBRID_THETA, 2.0) for f in (math.cos, admath.cos)
+        )
+        for with_math, with_admath in zip(one, two, strict=True):
+            self.assertEqual(with_math(), with_admath())
+        for thunk in self.both(
+            forced(lambda t: math.cos(array("d", [t])[0])), HYBRID_THETA, 2.0
+        ):
+            with self.assertRaises(AutodiffUnsupportedError):
+                thunk()
 
 
 class TestProvider(unittest.TestCase):

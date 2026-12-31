@@ -83,6 +83,7 @@ from uncertis.core._checks import value_or_none
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import euclidean_norm as _norm
 from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.products import (
     jacobian_vector_product,
     value_and_vjp,
@@ -391,7 +392,7 @@ def derivative_product_callbacks(
             [EQ-AD-PROD-001].
 
         """
-        return jacobian_vector_product(function, x, v).product  # type: ignore[arg-type]
+        return jacobian_vector_product(known, x, v).product
 
     def vjp(x: Vector, w: Vector) -> Sequence[float]:
         """Reverse-mode product ``J(x)' w``.
@@ -400,8 +401,9 @@ def derivative_product_callbacks(
             [EQ-AD-REVERSE-001].
 
         """
-        return value_and_vjp(function, x, w).product
+        return value_and_vjp(known, x, w).product
 
+    known = Differentiated(function)
     return residual, jvp, vjp
 
 

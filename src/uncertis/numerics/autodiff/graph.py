@@ -32,7 +32,9 @@ Common pitfalls:
       arithmetic. Use :meth:`uncertis.numerics.verified.Interval.parse` for
       the decimal number.
     - ``math.sin`` of a recorded variable raises, because it would call
-      ``float``. Use :class:`~uncertis.numerics.admath`.
+      ``float``. :func:`trace_program` then records a copy of the function with
+      :class:`~uncertis.numerics.admath`. The copy does not reach methods of objects
+      that use ``math``.
     - A value computed from constants alone before the recording starts, such
       as ``math.log(2)``, is a rounded double and enters as such.
 
@@ -58,6 +60,7 @@ from uncertis.numerics.autodiff.forward import (
     Dual,
     _TapeOperand,
 )
+from uncertis.numerics.autodiff.substitution import with_admath
 
 __all__ = ["Expression", "ExpressionGraph", "Program", "trace_program"]
 
@@ -1153,6 +1156,28 @@ class Program:
 
 
 @_equation("EQ-AD-GRAPH-001")
+def _recording_of(
+    function: Callable[[tuple[Any, ...]], Any], size: int
+) -> tuple[ExpressionGraph, Any]:
+    """Call a function once with recorded variables.
+
+    Args:
+        function: The function, or its copy with ``admath``.
+        size: Number of variables.
+
+    Returns:
+        The recording and what the function returned.
+
+    References:
+        [EQ-AD-GRAPH-001].
+
+    """
+    graph = ExpressionGraph()
+    variables = tuple(Expression(graph, graph.variable(i)) for i in range(size))
+    return graph, function(variables)
+
+
+@_equation("EQ-AD-GRAPH-001")
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
 def trace_program(
     function: Callable[[tuple[Any, ...]], Any], dimension: int
@@ -1162,8 +1187,9 @@ def trace_program(
     Args:
         function: Called once with a tuple of recorded variables. It returns
             one value or a sequence of values and is written with the
-            arithmetic operators, ``abs`` and
-            :class:`~uncertis.numerics.admath`.
+            arithmetic operators, ``abs`` and functions of
+            :class:`~uncertis.numerics.admath`. If it is written with ``math``, a copy
+            is recorded (:func:`~uncertis.numerics.with_admath`).
         dimension: Number of variables, at least one.
 
     Returns:
@@ -1182,9 +1208,13 @@ def trace_program(
 
     """
     size = integer_at_least(dimension, "dimension")
-    graph = ExpressionGraph()
-    variables = tuple(Expression(graph, graph.variable(i)) for i in range(size))
-    result = function(variables)
+    try:
+        graph, result = _recording_of(function, size)
+    except AutodiffUnsupportedError:
+        copy = with_admath(function)
+        if copy is function:
+            raise
+        graph, result = _recording_of(copy, size)
     scalar = not isinstance(result, Sequence)
     outputs = []
     for value in (result,) if scalar else result:

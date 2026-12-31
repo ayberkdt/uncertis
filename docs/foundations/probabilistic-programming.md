@@ -150,8 +150,10 @@ differences (200 model executions); at `d = 10` the three were 56-57, 80-87
 and 50-55 (ADR-0069, Verification). The saving that does not depend on the
 machine is the number of model executions: one instead of `2 d + 1`.
 
-*Traceable programs.* Model code and distribution objects must use
-operators and `admath` rather than `math` or `float()`. The library laws
+*Traceable programs.* Model code and distribution objects may use operators,
+`admath`, `math` and `float()`. Where they use the last two, the numbers with
+derivatives go to a copy of the function that has `admath` in the place of
+`math` ([ADR-0766](../adr/ADR-0766-functions-that-are-differentiated.md)). The library laws
 qualify (ADR-0090): every family of `uncertis.stats.distributions` with real
 parameters, `stats.multivariate.Multinomial` and the mean of
 `stats.multivariate.MultivariateNormal` accept dual numbers and tape variables,
@@ -163,11 +165,13 @@ family keeps a float-only kernel for accuracy (large gamma, beta, F and
 Student-t shapes, the truncated-normal mass), the value comes from that
 kernel and the derivatives from the closed form ([EQ-DIST-AD-001]); float
 results are bit-identical to the float-only code. Duck-typed distributions
-whose `log_pdf` uses `admath` are traceable as well. Programs fall back to
-central differences when a support bound depends on a latent value
+whose `log_pdf` uses `math` or `admath` are traceable as well. Programs fall
+back to central differences when a support bound depends on a latent value
 (`Uniform(0, t)` with a latent `t`: reason "upper must be a real number"),
 when a law takes float parameters only (a latent Dirichlet concentration, a
-latent covariance), or when the model calls `math`. Leapfrog stays
+latent covariance), or when the model calls a method of an object, and this
+method uses `math`: only functions that are called by their names are copied,
+not what belongs to an object. Leapfrog stays
 volume-preserving and reversible with an approximate force, so a fallback
 costs efficiency, not correctness. Before ADR-0090 the eight-schools
 program fell back to central differences. Forced back onto them
@@ -742,8 +746,10 @@ suits the gradient-based engines [REF-GODSILL-2001].
   mode (ADR-0090), and the section-1 run reports `"reverse"`. A program
   still falls back to central differences, at `2d + 1` model executions per
   gradient, when a support bound depends on a latent value
-  (`Uniform(0.0, t)`) or a law takes floats only (integer parameters,
-  `Empirical`, the composite laws, a latent `Dirichlet` concentration).
+  (`Uniform(0.0, t)`), a law takes floats only (integer parameters,
+  `Empirical`, the composite laws, a latent `Dirichlet` concentration), a
+  method of an object of yours uses `math`, or the model finds a number by a
+  search that is steered by comparisons, such as a bisection.
   Check `posterior.gradient_method` and `posterior.gradient_fallback_reason`.
 - **Read the convergence warnings.** NUTS, HMC, and Metropolis runs emit
   `ConvergenceWarning` when the rank-normalized R-hat exceeds 1.01 or the

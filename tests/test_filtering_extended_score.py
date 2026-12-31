@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from array import array
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 
@@ -954,7 +955,7 @@ class Refusals(unittest.TestCase):
         self.assertEqual(lower, ((2.0, 0.0), (1.0, 2.0)))
 
     def test_function_that_rejects_dual_numbers_is_named(self) -> None:
-        """``math.cos`` on a dual in a Jacobian raises with the function name.
+        """A dual in an array of C in a Jacobian raises with the function name.
 
         The float route still works, which shows the model itself is valid.
 
@@ -966,13 +967,13 @@ class Refusals(unittest.TestCase):
         def bad_hx(
             x: Sequence[float], th: Sequence[float]
         ) -> Sequence[Sequence[float]]:
-            """Return a Jacobian that calls ``math.cos`` on a possible dual.
+            """Return a Jacobian that puts a possible dual into an array.
 
             References:
                 [EQ-FILT-EKF-001]. A test model.
 
             """
-            return ((math.cos(x[0]) * 0.0 + 1.0,),)
+            return ((math.cos(array("d", x)[0]) * 0.0 + 1.0,),)
 
         model = ExtendedKalmanObjective(
             lambda x, th: (x[0] + th[0],),
@@ -1091,15 +1092,15 @@ class Refusals(unittest.TestCase):
             args.update(over)
             return ExtendedKalmanObjective(**args)  # type: ignore[arg-type]
 
-        math_in_fx = make(
-            transition_jacobian=lambda x, th: ((math.cos(th[0]) * 0.0 + 1.0,),)
+        floats_in_fx = make(
+            transition_jacobian=lambda x, th: ((array("d", th)[0] * 0.0 + 1.0,),)
         )
-        self.assertTrue(math.isfinite(math_in_fx.log_likelihood((0.1,), data)))
+        self.assertTrue(math.isfinite(floats_in_fx.log_likelihood((0.1,), data)))
         with self.assertRaisesRegex(AutodiffUnsupportedError, "transition_jacobian"):
-            math_in_fx.score((0.1,), data)
-        math_in_q = make(process_covariance=lambda th: ((math.exp(th[0]),),))
+            floats_in_fx.score((0.1,), data)
+        floats_in_q = make(process_covariance=lambda th: ((abs(array("d", th)[0]),),))
         with self.assertRaises(AutodiffUnsupportedError) as caught:
-            math_in_q.score((0.1,), data)
+            floats_in_q.score((0.1,), data)
         self.assertIn("process_covariance", str(caught.exception))
         self.assertIn("admath", str(caught.exception))
         self.assertNotIn("gradient=", str(caught.exception))

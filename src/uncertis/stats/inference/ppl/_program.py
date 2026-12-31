@@ -61,11 +61,12 @@ backward sweep ([EQ-AD-REVERSE-001], ADR-0069). The distribution classes of
 ``multivariate.MultivariateNormal`` (mean and point) accept variables in
 their parameters and log-densities (ADR-0090), so a site such as
 ``Normal(mu, tau)`` with a latent ``mu`` is traceable; so are duck-typed
-distributions whose ``log_pdf`` uses ``admath``. A program that is not
-traceable (a support bound that depends on a latent value, a law that
-takes float parameters only, ``math`` in the model code) falls back to
-finite differences, and the entry points record why
-(``gradient_method``, ``gradient_fallback_reason``).
+distributions. A model and the ``log_pdf`` of such a distribution may use
+``math`` or ``admath``: numbers with derivatives go to a copy with ``admath``
+(ADR-0766). A program that is not traceable (a support bound that depends on
+a latent value, a law of another package that takes floats only, a model that
+needs an integer) falls back to finite differences, and the entry points
+record why (``gradient_method``, ``gradient_fallback_reason``).
 
 Floating-point limit: on an interval ``(a, b)`` the map
 ``x = a + (b - a) sigmoid(u)`` rounds to exactly ``b`` once ``u`` exceeds
@@ -83,6 +84,7 @@ import math
 import random
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Literal, cast
 
 from uncertis._scimeta import equation as _equation
@@ -96,6 +98,7 @@ from uncertis.numerics import (
     RecordedFunction,
     ReverseVariable,
     admath,
+    with_admath,
 )
 from uncertis.numerics.linalg import Vector, as_vector
 from uncertis.numerics.optimize import settled_gradient
@@ -508,8 +511,14 @@ def _site_bijection(distribution: object, site: str) -> Bijection:
     relation="background",
     note="Locator read in the archived open-access copy (sites.stat.columbia.edu).",
 )
-def _log_density(distribution: Any, value: Any) -> float:
+def _log_density(distribution: Any, value: Any, *, tracked: bool = False) -> float:
     """Return ``log_pdf`` (continuous) or ``log_pmf`` (discrete) at ``value``.
+
+    Args:
+        distribution: The law of an element.
+        value: Its value.
+        tracked: Whether there are numbers with derivatives. The function of a law that
+            does not belong to this library is replaced by its copy with ``admath``.
 
     References:
         [REF-GELMAN-ETAL-2013, Chapter 1]. Equation [EQ-DIST-NORM-001] for the
@@ -530,10 +539,16 @@ def _log_density(distribution: Any, value: Any) -> float:
             f"distribution {type(distribution).__name__} has neither log_pdf "
             "nor log_pmf"
         )
+    if tracked and not type(distribution).__module__.startswith("uncertis."):
+        method = with_admath(method)
     result = method(value)
     if isinstance(result, _CARRIERS):
         return result  # type: ignore[return-value]
     return float(result)
+
+
+#: The same for numbers with derivatives
+_tracked_log_density = partial(_log_density, tracked=True)
 
 
 @_source("REF-DEVROYE-1986", where="Chapter I", relation="background")
@@ -1007,6 +1022,7 @@ class ModelHandle:
         "_global_position",
         "_global_seen",
         "_layout",
+        "_log_density",
         "_log_stack",
         "_mode",
         "_name_log",
@@ -1029,6 +1045,7 @@ class ModelHandle:
         "log_prior",
         "records",
         "site_terms",
+        "tracked",
         "union_records",
         "values",
     )
@@ -1067,6 +1084,10 @@ class ModelHandle:
         self.branch_layouts: dict[BranchPath, tuple[SiteInfo, ...]] = {}
         self.enumerated: list[str] = []
         self._mode = mode
+        #: Whether the vector holds numbers with derivatives. Then functions of the user
+        #: are replaced by copies with admath if they need one.
+        self.tracked = any([isinstance(v, _CARRIERS) for v in unconstrained])
+        self._log_density = _tracked_log_density if self.tracked else _log_density
         self._unconstrained = unconstrained
         self._layout = layout
         self._fixed = dict(fixed or {})
@@ -1665,7 +1686,7 @@ class ModelHandle:
             value = bijection.forward(u)
             if density:
                 jacobian += bijection.log_abs_det_jacobian(u)
-                prior += _log_density(part, value)
+                prior += self._log_density(part, value)
             values.append(value)
         if density and self._branch_frame() is not None:
             self._add_prior_terms(site, prior, jacobian)
@@ -1736,7 +1757,9 @@ class ModelHandle:
                 )
             point = structure.forward(self._unconstrained[start:stop])
             self._offset = stop
-            prior = structured_log_density(distribution, structure, point, _log_density)
+            prior = structured_log_density(
+                distribution, structure, point, self._log_density
+            )
             if self._branch_frame() is not None:
                 self._add_prior_terms(site, prior, point.log_jacobian)
             else:
@@ -1873,11 +1896,11 @@ class ModelHandle:
                 self._global_position += 1
             value = values[index]
             if parts is None:
-                term = _log_density(distribution, value)
+                term = self._log_density(distribution, value)
             else:
-                term = _log_density(parts[0], value[0])
+                term = self._log_density(parts[0], value[0])
                 for part, element in zip(parts[1:], value[1:], strict=True):
-                    term = term + _log_density(part, element)
+                    term = term + self._log_density(part, element)
             if frame is not None:
                 frame.seen = True
                 frame.sink = term if frame.sink is None else frame.sink + term
@@ -2579,7 +2602,7 @@ class ModelHandle:
             result = None
         else:
             if self._mode == "density":
-                self._add_likelihood(_log_density(distribution, data))
+                self._add_likelihood(self._log_density(distribution, data))
                 return data
             result = data
         self._record(
@@ -2701,7 +2724,7 @@ class ModelHandle:
             if self._mode == "density":
                 total = 0.0
                 for part, element in zip(parts, elements, strict=True):
-                    total += _log_density(part, element)
+                    total += self._log_density(part, element)
                 self._add_likelihood(total)
                 return data
             result = data
@@ -2810,20 +2833,24 @@ def condition(model: Model, data: Mapping[str, object]) -> Model:
     """
     if not callable(model):
         raise TypeError("model must be callable")
-    values = dict(data)
-
-    def conditioned(m: ModelHandle) -> object:
-        """Register the conditions and run the wrapped model.
-
-        References:
-            [REF-BINGHAM-ETAL-2019]. No equation is evaluated.
-
-        """
-        m.add_conditions(values)
-        return model(m)
-
+    # The model is an argument, so that a copy with admath can take its place.
+    conditioned: Any = partial(_conditioned, dict(data), model)
     conditioned.__name__ = getattr(model, "__name__", "model")
-    return conditioned
+    return cast(Model, conditioned)
+
+
+@_source("REF-BINGHAM-ETAL-2019", where=None, relation="background")
+def _conditioned(
+    values: Mapping[str, object], model: Model, handle: ModelHandle
+) -> object:
+    """Register the conditions and run a model.
+
+    References:
+        [REF-BINGHAM-ETAL-2019]. No equation is evaluated.
+
+    """
+    handle.add_conditions(values)
+    return model(handle)
 
 
 # ---------------------------------------------------------------------------
@@ -3406,9 +3433,22 @@ class ModelIR:
 
         """
         handle = self._density_handle(u, configuration, record=record)
-        self.model(handle)
-        handle.finish()
+        self._execute(handle)
         return handle
+
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def _execute(self, handle: ModelHandle) -> None:
+        """Run the model, or its copy with ``admath`` for numbers with derivatives.
+
+        The copy is made for every run and sees the global names as they are now.
+
+        References:
+            Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
+
+        """
+        model = with_admath(self.model) if handle.tracked else self.model
+        model(handle)
+        handle.finish()
 
     @_equation("EQ-PPL-ENUM-001")
     @_source(
@@ -3464,8 +3504,7 @@ class ModelIR:
         for configuration in range(len(self.structures)):
             handle = self._density_handle(u, configuration, record=record)
             try:
-                self.model(handle)
-                handle.finish()
+                self._execute(handle)
             except ModelSpecificationError:
                 raise
             except _NUMERIC_ERRORS:

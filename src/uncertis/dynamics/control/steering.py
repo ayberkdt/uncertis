@@ -49,6 +49,7 @@ from uncertis.core._checks import (
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.dynamics.control.structure import ControlAffineSystem, accessibility
 from uncertis.numerics import admath
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -165,11 +166,12 @@ def _rates(
         [EQ-CTRL-STEER-001]. No other equation is evaluated.
 
     """
-    total: list[Any] = (
-        [0.0] * system.dimension if system.drift is None else list(system.drift(state))
-    )
-    for u, g in zip(inputs, system.inputs, strict=True):
-        total = [a + u * b for a, b in zip(total, g(state), strict=True)]
+    total: list[Any] = [0.0] * system.dimension
+    if system.drift is not None:
+        total = list(Differentiated(system.drift)(state))
+    for u, given in zip(inputs, system.inputs, strict=True):
+        way = Differentiated(given)(state)
+        total = [a + u * b for a, b in zip(total, way, strict=True)]
     return total
 
 

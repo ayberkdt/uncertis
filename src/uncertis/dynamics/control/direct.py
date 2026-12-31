@@ -221,7 +221,7 @@ class _Transcription:
             [EQ-CTL-COL-001], [REF-KELLY-2017].
 
         """
-        self.problem = problem
+        self.problem = problem = problem.recordable()
         self.n, self.m = len(problem.initial), problem.controls
         self.width = 2 * self.n + 3 * self.m + 1
         self.paths = 0

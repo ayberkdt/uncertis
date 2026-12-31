@@ -45279,6 +45279,15 @@ Central differences need `f` at `x + h_i e_i` and `x - h_i e_i`, `i = 1, ..., n`
 - Code: `numerics.autodiff.recording.RecordedFunction._central_differences`.
 - Source: derived here (ADR-0727): by induction over the operations, an operation on the same operands has the same result. The sets `S` are the patterns of sparse derivatives, see [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked with random functions against the quotients of single calls.
 
+### EQ-AD-CONFIRM-001 — A slope that the values of the function contradict
+
+Let `s` be the automatic derivative of `f` at `x` along a direction `d`, and over a distance `h` let `q_+ = [f(x + h d) - f(x)] / h`, `q_- = [f(x) - f(x - h d)] / h` and `q_0 = (q_+ + q_-) / 2`. The quotients say something if `r = 1e-14 |f(x)| / h` is at most `0.01 m` with `m = max(|s|, |q_0|, |q_+|, |q_-|)`. They contradict `s` if all three differ from it by more than `0.01 m + r`. The slope is contradicted at `x` if this holds for `h = 2^-10` and for `h = 2^-7`, and if `q_0` agrees within ten percent over two neighbouring distances of `2^-17`, `2^-10`, `2^-7` that both contradict it. It is refuted if the derivatives at `x + 2^-7 d` and `x - 2^-7 d` are contradicted as well.
+
+- Domain: `f` depends on its argument alone and has relative errors of about `1e-14`. The direction moves one input by its own size, or by one if it is zero. With more than 64 inputs, those whose numbers differ by a multiple of 64 move together. If no quotient says anything, inputs smaller than one move by one.
+- Meaning: an estimate and no proof. The derivative of the operations is not that of the function if a result comes from a search that is steered by comparisons, such as a bisection: the numbers on the way are constants. Over distances below the tolerance of the search its result stays the same, so these say nothing. A function that is rough over the distances has quotients that do not agree with each other, and one with a narrow peak at `x` has the right slopes on both sides of it. Both are accepted.
+- Code: `numerics.autodiff._contradictions.refuse_lost_derivatives`, `numerics.autodiff.differentiated.Differentiated`.
+- Source: derived here (ADR-0766); the quotients are [EQ-OPT-FD-001]. Checked with random functions of 1 to 70 inputs in units from `1e-8` to `1e8`: of 10,000 exact gradients 55 are refused, all of them for inputs that are zero and measured in tiny units, and of 4,639 functions that lack more than 1.5 percent of a slope 4,417 are found.
+
 ### EQ-AD-TAYLOR-001 — Taylor coefficients of a program along a curve
 
 With `u(t) = sum_k u_k t^k`: `(u v)_k = sum_(i=0..k) u_i v_(k-i)`, `(u / v)_k = (u_k - sum_(i=1..k) v_i w_(k-i)) / v_0` for `w = u/v`, and for `w = g(u)` with the slope `s = g'(u)`: `k w_k = sum_(i=1..k) i u_i s_(k-i)`. Special cases are `exp` (`s = w`), `log`, `sqrt` and a real power, whose recurrence contains `w` itself. For `y' = f(t, y)`: `(k + 1) y_(k+1) = f(t, y)_k`.

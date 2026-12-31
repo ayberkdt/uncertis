@@ -87,15 +87,16 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from functools import cache
-from typing import Any
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError
 from uncertis.numerics.autodiff.reverse import (
     vector_jacobian_product,
@@ -1323,7 +1324,7 @@ class _Vjp:
         """
         if (vjp_y is None) != (vjp_theta is None):
             raise ValueError("supply both vjp_y and vjp_theta, or neither")
-        self.rhs = rhs
+        self.rhs = Differentiated(rhs)
         self.theta = theta
         self.vjp_y = vjp_y
         self.vjp_theta = vjp_theta
@@ -1359,7 +1360,7 @@ class _Vjp:
                 [EQ-NUM-ODE-007]. The right-hand side is evaluated.
 
             """
-            return rhs(t, tuple(v[:n]), tuple(v[n:]))
+            return cast(Sequence[Any], rhs(t, tuple(v[:n]), tuple(v[n:])))
 
         try:
             both = vector_jacobian_product(slope, [*y, *self.theta], w)
@@ -1598,7 +1599,11 @@ def frozen_mesh_adjoint(
     work = _Work()
     vjp = _Vjp(rhs, th, vjp_y, vjp_theta)
     counters = {"cost": 0, "cost_gradient": 0}
-    psi = objective.terminal_cost
+    psi, predicted = [
+        function if function is None else Differentiated(function)
+        for function in (objective.terminal_cost, objective.observation_map)
+    ]
+    objective = replace(objective, observation_map=predicted)
 
     def node_value(index: int, x: list[float]) -> float:
         """Return the observation misfit at a node (zero if none).

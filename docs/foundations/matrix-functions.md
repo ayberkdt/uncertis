@@ -41,8 +41,8 @@ print([[round(v, 6) for v in row] for row in matrix_function(admath.sin, block)]
 ```
 
 The corner of `exp` is `exp(2)`, not `exp(1)`: it is the **derivative** of the function at the
-double eigenvalue. The function is written with operators and `admath`, and the program finds
-the derivatives itself. Any analytic function will do:
+double eigenvalue. The function is written with operators and functions of `math` or `admath`,
+and the program finds the derivatives itself. Any analytic function will do:
 
 ```python
 from uncertis.numerics.spectral import matrix_function_with_error

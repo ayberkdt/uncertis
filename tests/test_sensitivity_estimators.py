@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import random
 import unittest
+from array import array
 
 from uncertis.engineering.reliability import ModelLimitState, form_hlrf
 from uncertis.numerics import AutodiffUnsupportedError, admath
@@ -171,8 +172,12 @@ class DerivativeBasedTests(unittest.TestCase):
             auto.total_index_upper_bounds, ISHIGAMI_TOTAL, strict=True
         ):
             self.assertGreater(bound, total)
-        with self.assertRaises(AutodiffUnsupportedError):
-            dgsm(ishigami(False), "y", 16, seed=3, gradient="autodiff")
+        # If it is asked for, a copy with admath is differentiated.
+        copied, twin = (
+            dgsm(ishigami(kind), "y", 16, seed=3, gradient="autodiff")
+            for kind in (False, True)
+        )
+        self.assertEqual(copied.nu, twin.nu)
 
     def test_bound_is_attained_for_its_extremal_functions(self) -> None:
         """cos(pi x) on U(0, 1) and a linear map of normals give equality."""
@@ -310,13 +315,22 @@ class FormAutodiffTests(unittest.TestCase):
                 self.assertGreater(auto.gradient_evaluations, 0)
 
     def test_fallback_and_strict_modes(self) -> None:
-        """math-based models fall back under auto and raise under autodiff."""
+        """Models with math fall back under auto and are copied under autodiff."""
         state = ModelLimitState(self._model(False), "g", 0.0, "below")
         auto = form_hlrf(state, gradient="auto")
         self.assertEqual(auto.gradient_method, "finite-difference")
         self.assertIn("AutodiffUnsupportedError", auto.gradient_fallback_reason)
+        exact = form_hlrf(state, gradient="autodiff")
+        twin = ModelLimitState(self._model(True), "g", 0.0, "below")
+        other = form_hlrf(twin, gradient="autodiff")
+        self.assertEqual(exact.design_point_u, other.design_point_u)
+        in_c = ProbabilisticModel(
+            state.model.inputs,
+            lambda p: {"g": array("d", [p["r"]])[0] - p["s"]},
+            state.model.quantities,
+        )
         with self.assertRaises(AutodiffUnsupportedError):
-            form_hlrf(state, gradient="autodiff")
+            form_hlrf(ModelLimitState(in_c, "g", 0.0, "below"), gradient="autodiff")
         with self.assertRaises(ValueError):
             form_hlrf(state, gradient="magic")
 

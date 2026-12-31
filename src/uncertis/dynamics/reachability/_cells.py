@@ -828,10 +828,10 @@ class HeldFlow:
             [EQ-REACH-CELL-001]. The bends are bounds of ``h^2 |J f| / 8``.
 
         """
-        n = len(widths)
+        n, field = len(widths), self._field
         try:
             flow = verified_flow_map(
-                lambda _t, x: self._field(x),
+                lambda _t, x: field(x),
                 start,
                 step,
                 degree=_DEGREE,

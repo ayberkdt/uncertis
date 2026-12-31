@@ -50,13 +50,23 @@
         "relation": "uses_result"
       }
     ],
-    "EQ-AD-FOR-001": [
+    "EQ-AD-CONFIRM-001": [
       {
         "certain": true,
+        "equation": "EQ-OPT-FD-001",
+        "register": [
+          "Source"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-AD-FOR-001": [
+      {
+        "certain": false,
         "code": [
           {
             "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "numerics.autodiff.forward.value_and_gradient"
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
           }
         ],
         "code_witnesses": 1,
@@ -65,30 +75,11 @@
       },
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.curvature"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-HESSIAN-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_tape"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-AD-REVERSE-001",
         "register": [
           "formula"
         ],
-        "relation": "uses_result"
+        "relation": "registry_reference"
       },
       {
         "certain": true,
@@ -111,6 +102,32 @@
           "Source"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-AD-HESSIAN-001": [
+      {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-AD-DUAL-001",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "numerics.optimize.unconstrained.bfgs.minimize_bfgs"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-BFGS-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-AD-PROD-001": [
@@ -187,51 +204,27 @@
     ],
     "EQ-AD-REVERSE-001": [
       {
-        "certain": true,
+        "certain": false,
         "code": [
           {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior"
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-CAL-CORR-002",
+        "equation": "EQ-AD-DUAL-001",
         "relation": "uses_result"
       },
       {
         "certain": true,
         "code": [
           {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.log_posterior"
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "numerics.optimize.unconstrained.bfgs.minimize_bfgs"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-CAL-POST-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-CAL-STD-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-MOD-NATAF-001",
+        "equation": "EQ-OPT-BFGS-001",
         "relation": "uses_result"
       }
     ],
@@ -9505,39 +9498,15 @@
     ],
     "EQ-LAPLACE-001": [
       {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "numerics.autodiff.forward.value_and_gradient"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-DUAL-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.curvature"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-HESSIAN-001",
-        "relation": "uses_result"
-      },
-      {
         "certain": false,
         "code": [
           {
             "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_tape"
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-AD-REVERSE-001",
+        "equation": "EQ-AD-DUAL-001",
         "relation": "uses_result"
       },
       {
@@ -25424,6 +25393,22 @@
       }
     ],
     "EQ-NUM-ODE-009": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.ode.event_adjoint._cost_data.<locals>.scalar",
+            "via": "numerics.autodiff.differentiated.Differentiated.__call__"
+          },
+          {
+            "symbol": "numerics.ode.event_adjoint._event_data.<locals>.scalar",
+            "via": "numerics.autodiff.differentiated.Differentiated.__call__"
+          }
+        ],
+        "code_witnesses": 2,
+        "equation": "EQ-AD-CONFIRM-001",
+        "relation": "uses_result"
+      },
       {
         "certain": true,
         "code": [

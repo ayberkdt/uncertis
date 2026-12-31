@@ -65,6 +65,7 @@ from uncertis.numerics import (
     reverse_value_and_gradient,
     vector_jacobian_product,
 )
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -328,8 +329,8 @@ class FourDimensionalVariationalCost:
         self._background = background
         self._background_factor = background_factor
         self._observations = observations
-        self._transition = transition
-        self._observation_function = observation_function
+        self._transition = Differentiated(transition)
+        self._observation_function = Differentiated(observation_function)
         self._observation_factor = observation_factor
         self._model_factor = model_factor
         self._observation_jacobian = observation_jacobian

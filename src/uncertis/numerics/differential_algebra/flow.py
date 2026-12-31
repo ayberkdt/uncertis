@@ -68,6 +68,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra.maps import TaylorMap, taylor_expand
 from uncertis.numerics.differential_algebra.monomials import (
     DEFAULT_MAX_COEFFICIENTS,
@@ -530,7 +531,8 @@ def flow_expansion(
             side divides by zero; the message names the step.
         SeriesSizeError: If the series would exceed ``max_coefficients``.
         AutodiffUnsupportedError: If ``rhs`` converts a series to ``float``
-            or uses a function without a series rule.
+            or uses a function without a series rule. Functions of ``math`` in it
+            are no reason: a copy with ``admath`` takes its place.
 
     Equation:
         [EQ-DA-FLOW-001].
@@ -558,7 +560,7 @@ def flow_expansion(
     with_parameters = parameters is not None
     use_exact = bool(exact)
     mesh = _mesh(times, t0, step, steps, use_exact)
-    evaluations = 0
+    known, evaluations = Differentiated(rhs), 0
 
     def slope(t: Coefficient, y: Sequence[Any], p: tuple[Any, ...]) -> Sequence[Any]:
         """Evaluate the right-hand side and check its shape.
@@ -568,7 +570,7 @@ def flow_expansion(
 
         """
         nonlocal evaluations
-        value = rhs(t, tuple(y), p) if with_parameters else rhs(t, tuple(y))
+        value = known(t, tuple(y), p) if with_parameters else known(t, tuple(y))
         evaluations += 1
         value = plain(value)
         if isinstance(value, str | bytes) or not isinstance(value, Sequence):

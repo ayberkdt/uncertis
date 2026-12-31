@@ -77,8 +77,10 @@ Common pitfalls:
     - A scalar system ``theta u - 4 = 0`` at ``theta = 0`` has no regular
       solution; the pivot test refuses it.
     - Automatic differentiation of the residual or goal needs code written
-      with operators and :class:`~uncertis.numerics.admath` functions; give
-      ``jacobian_u`` and ``jacobian_theta`` otherwise.
+      with operators and functions of ``math`` or
+      :class:`~uncertis.numerics.admath`; give ``jacobian_u`` and
+      ``jacobian_theta`` otherwise, also for the result of a search that is
+      steered by comparisons, which has no derivative.
 
 References:
     [REF-GRIEWANK-WALTHER-2008] (implicit and adjoint differentiation,
@@ -101,6 +103,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._dense import infinity_norm as _norm_vector
 from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import gradient as _ad_gradient
 from uncertis.numerics.autodiff.forward import jacobian as _ad_jacobian
 from uncertis.numerics.implicit._shared import scaled as _scaled
@@ -800,8 +803,9 @@ def _goal_gradients(
             [EQ-AD-DUAL-001].
 
         """
-        return goal(tuple(x[:n]), tuple(x[n:]))
+        return known(tuple(x[:n]), tuple(x[n:]))
 
+    known = Differentiated(goal)
     both = _vector("goal gradient", _ad_gradient(joined, u + theta), n + len(theta))
     return value, both[:n], both[n:]
 
@@ -1018,8 +1022,9 @@ def _residual_state(
                 [EQ-AD-DUAL-001].
 
             """
-            return residual(tuple(x[:n]), tuple(x[n:]))
+            return known(tuple(x[:n]), tuple(x[n:]))
 
+        known = Differentiated(residual)
         full = _matrix(
             "automatic Jacobian", _ad_jacobian(joined, solution + theta), n, n + p
         )
