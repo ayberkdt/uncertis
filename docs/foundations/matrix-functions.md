@@ -191,13 +191,13 @@ def chain(count, gain):
 for gain in (0.0, 1.8):
     growth = transient_growth(chain(8, gain))
     margin = distance_to_instability(chain(8, gain))
-    print(gain, f"growth {growth.lower:.2f} to {growth.upper:.2f}", end=", ")
+    print(gain, f"growth {growth.lower:.3f} to {growth.upper:.3f}", end=", ")
     print(f"margin {margin.lower:.4f} to {margin.upper:.4f}")
 ```
 
 ```text
-0.0 growth 1.00 to 1.00, margin 0.9990 to 1.0000
-1.8 growth 12.95 to 12.96, margin 0.0113 to 0.0113
+0.0 growth 1.000 to 1.000, margin 0.9990 to 1.0000
+1.8 growth 12.945 to 12.949, margin 0.0113 to 0.0113
 ```
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/same-eigenvalues-dark.png"><img alt="Norm of the exponential against time for two matrices with the same eigenvalues: one falls from one, the other rises far above it before it decays, below an upper bound for all times" src="../images/guides/same-eigenvalues.png"></picture>
@@ -205,7 +205,7 @@ for gain in (0.0, 1.8):
 *Largest growth of a state after the time `t` for two matrices whose eigenvalues are all equal to
 minus one. Without coupling every state falls. In the chain the largest one grows to 12.9 times
 its size at the time 6.2. The dashed line is the upper bound for all times. It is
-0.1 percent above the largest value.*
+0.03 percent above the largest value that was computed.*
 
 A disturbance of the second system grows thirteenfold before it decays. In a nonlinear system
 this can be enough to leave the region in which the linear equation holds. The second number
@@ -214,7 +214,8 @@ although its eigenvalues have the distance one from the axis.
 
 Both numbers are suprema over infinitely many points, and a search can miss a peak. Here the
 upper bounds hold for **all** times and for **all** frequencies. The line of all points is
-covered with discs on which the bound is proved up to rounding errors.
+covered with intervals or discs on which the bound is proved up to rounding errors. The errors
+themselves are estimated, and they are part of the bounds.
 
 The largest gain of a system with inputs and outputs is of the same kind:
 

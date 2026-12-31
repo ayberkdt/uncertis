@@ -348,10 +348,17 @@ meet the line and all eigenvalues are to its left, no part of the set is to its 
 the first formula with `B`. Rounding errors `E` of `A` add `C R E R B/(1 - |R E|)`, at most `|C R| |E| |R B|/(1 - |R| |E|)`. The norms of `C R` and `R B` are often far smaller than `|C| |R|` and `|R| |B|`.
 The transfer function does not depend on the units of the states, so they are chosen such that `|A|` is small.
 
-**Growth in time.** For `a <= t <= b` both `|exp(t A)| <= |exp(a A)| exp(m (t - a))` and
-`|exp(t A)| <= |exp(b A)| exp(m' (b - t))` hold, with the growth rates of `A` and `-A`. The smaller one is
-largest where they are equal, at `s = (log(q/p) + m' h)/(m + m')` after `a`. If `|exp(T A)| < 1`, then
-`|exp((T + s) A)| < |exp(s A)|`, so the supremum is not beyond `T`.
+**Growth in time.** Let `Y(t) = exp(t A)`, `h = b - a` and `G` a bound of `|Y(s)|` for `s <= h`. For `a <= t <= b`
+the norm of `Y(t) = Y(a) Y(t - a)` is at most `|Y(a)| G`. The line between `Y(a)` and `Y(b)` has a norm of at most
+`max(|Y(a)|, |Y(b)|)`, and `Y` differs from it by at most `h^2/8` times the largest norm of `Y'' = A^2 Y`. This norm is
+at most `|A^2 Y(a)| G`, and by the same rule at most `max(|A^2 Y(a)|, |A^2 Y(b)|) + h^2/8 |A^4 Y(a)| G`. For
+powers the second differences `A^k (A - 1)^2` take the place of `Y''`, with the same factor `h^2/8`. At first
+`G = exp(m h)` with the growth rate `m` of `A`; afterwards the bounds for all times up to `h` are known. If
+`|Y(T)| < 1`, then `|Y(T + s)| < |Y(s)|`, so the supremum is not beyond `T`.
+
+A computed matrix `Z(t)` belongs to some `A + E`. The difference to `Y(t)` is the integral of `Y(t - s) E Z(s)` over `s`.
+If `|E|` times the integral of `|Y|` is `q < 1`, the largest norms of `Z` and `Y` differ at most by the factor `1/(1 - q)`,
+and one is finite if the other one is. The size of `E` is an estimate, `8 n u |A|` for `n` rows.
 
 ## 16. An operator on a few functions (EQ-OPER-GAL-001, EQ-OPER-RES-001)
 

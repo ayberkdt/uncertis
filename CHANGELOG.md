@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0754)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0755)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,12 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (growth of exponentials and powers, ADR-0755)
+
+- The bounds of `power_growth` and `transient_growth` **did not always contain the largest norm** for matrices far from normal, because their allowance for rounding errors was too small. For 13 of 299 matrices the
+  largest power was outside, by up to 2 parts in 100,000. The errors are estimated from the norms now. If rounding errors hide whether a matrix is stable, the functions raise `ArithmeticError`.
+- `transient_growth` no longer refuses matrices with a fast start and a slow decay, as it did for 28 of 300. It takes 1.9 seconds instead of 90 for these 300 matrices.
 
 ### Fixed (steady state of a Kalman filter, ADR-0754)
 

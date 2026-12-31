@@ -30755,6 +30755,20 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-SPEC-PSEUDO-004": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.spectral._growth.largest_exponential.<locals>.flow",
+            "via": "numerics.linalg._exponential.exponential"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-LTI-001",
+        "relation": "uses_result"
+      }
+    ],
     "EQ-SPEC-SCHUR-001": [
       {
         "certain": true,

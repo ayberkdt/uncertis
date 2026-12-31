@@ -47722,10 +47722,11 @@ With `J = f'(u)` and `D(v) = f(v) - f(u) - J (v - u)`: `U_2 = u + (h/2) phi_1(h 
 
 ### EQ-SPEC-PSEUDO-004 — Growth of exponentials and powers
 
-Between the times `a` and `b`: `|exp(t A)| <= min(|exp(a A)| exp(m (t - a)), |exp(b A)| exp(m' (b - t)))` with the growth rates `m` of `A` and `m'` of `-A`. If `|exp(T A)| < 1`, the supremum is reached before `T`. `K <= sup |exp(t A)| <= e n K` for `K = sup_(Re z > 0) Re(z) |(z - A)^(-1)|`.
+With `Y(t) = exp(t A)`, `h = b - a` and `G(h) = sup_(s <= h) |Y(s)|` for `a <= t <= b`: `|Y(t)| <= |Y(a)| G(h)`, `|Y(t)| <= (|Y(a)| + |Y(b)| + h |A Y(a)| G(h)) / 2` and `|Y(t)| <= max(|Y(a)|, |Y(b)|) + h^2/8 sup |A^2 Y|`, where the last supremum obeys the same rule with `A^4`. `G(h) <= exp(m h)` with the growth rate `m` of `A` at the start. For powers `A - 1` takes the place of `A`. If `|Y(T)| < 1`, the supremum is reached before `T`. `K <= sup |Y(t)| <= e n K` for `K = sup_(Re z > 0) Re(z) |(z - A)^(-1)|`.
 
 - Domain: eigenvalues with negative real parts; for powers inside the unit circle.
-- Meaning: intervals are halved until the largest bound is near the largest value.
+- Meaning: intervals are halved until the largest bound is near the largest value. Short times come first, so that `G` is known for longer ones.
+- Rounding: a computed matrix belongs to some `A + E` with `|E| <= 8 n u |A|`, and the difference is `int Y(t - s) E Y(s) ds`. This is an estimate, not a proof. It is part of both bounds, and there is no result if `|E| int |Y|` is above one half.
 - Code: `numerics.spectral.transient_growth`, `.power_growth`, `.kreiss_constant`.
 - Source: [REF-TREFETHEN-EMBREE-2005].
 

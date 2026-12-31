@@ -8,9 +8,9 @@ norm is ``1/s``, where ``s`` is the size of the smallest change of ``A`` that ma
 
 All quantities here are suprema over a line. They are returned with a lower and an upper
 bound. The lower bound is a value at a point. For the upper bound the whole line is
-covered with discs on which the norm cannot become larger than the bound
-([EQ-SPEC-PSEUDO-002]). So the bounds hold without any assumption about the sampling, up
-to an allowance for rounding errors.
+covered with discs, or the time with intervals, on which the norm cannot become larger
+than the bound ([EQ-SPEC-PSEUDO-002], [EQ-SPEC-PSEUDO-004]). So the bounds hold without
+any assumption about the sampling, up to an allowance for rounding errors.
 
 Main entry points:
     ``resolvent_norm``: the norm of ``(z - A)^(-1)``.
@@ -41,7 +41,6 @@ References:
 from __future__ import annotations
 
 import cmath
-import heapq
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -50,10 +49,10 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
-from uncertis.numerics.autodiff.forward import admath
 from uncertis.numerics.linalg import balance
 from uncertis.numerics.spectral import _matrices as m
-from uncertis.numerics.spectral.functions import matrix_function
+from uncertis.numerics.spectral._growth import largest_exponential, largest_power
+from uncertis.numerics.spectral._norms import largest_eigenvalue, norm_bounds
 from uncertis.numerics.spectral.schur import triangularized
 
 __all__ = [
@@ -73,6 +72,8 @@ Rows = list[list[complex]]
 Matrix = Sequence[Sequence[Any]]
 
 _MOST = 20_000
+#: Relative distance of the bounds for powers
+_CLOSE = 1e-10
 _POWERS = 6
 
 
@@ -235,97 +236,24 @@ def transient_growth(matrix: Matrix, *, tolerance: float = 1e-3) -> SpectralBoun
 
     Args:
         matrix: A matrix whose eigenvalues have negative real parts.
-        tolerance: Relative distance of the bounds.
+        tolerance: Relative distance of the bounds. They are farther apart if rounding
+            errors do not allow it.
 
     Returns:
         Bounds and the time of the largest norm that was found.
 
     Raises:
         ValueError: If the matrix is not stable.
+        ArithmeticError: If a change of the matrix by rounding errors may make it
+            unstable, or if too many times are needed.
 
     References:
         [EQ-SPEC-PSEUDO-004], [REF-TREFETHEN-EMBREE-2005].
 
     """
     _check_tolerance(tolerance)
-    rows = m.checked(matrix)
-    n = len(rows)
-    t, _ = triangularized(rows)
-    slowest = max(t[i][i].real for i in range(n))
-    if slowest >= 0.0:
-        raise ValueError("the matrix has an eigenvalue that is not stable")
-    forward = _growth_rate(t)
-    backward = _growth_rate(m.scaled(t, -1.0))
-    if forward <= 0.0:
-        return SpectralBounds(1.0, 1.0, 0.0, 0)
-    # Double the time until the norm is below one half.
-    step = min(1.0 / abs(slowest), 1.0 / max(forward, 1e-300))
-    known: dict[float, Rows] = {0.0: m.unit(n)}
-    norms = {0.0: 1.0}
-    exponentials: dict[float, Rows] = {}
-
-    @_equation("EQ-SPEC-PSEUDO-004")
-    def advance(size: float) -> Rows:
-        """Return ``exp(h A)``, computed once for every ``h``.
-
-        References:
-            [EQ-SPEC-PSEUDO-004]. No other equation is evaluated.
-
-        """
-        if size not in exponentials:
-            value = matrix_function(admath.exp, m.scaled(t, size))
-            exponentials[size] = [[complex(v) for v in row] for row in value]
-        return exponentials[size]
-
-    times = [0.0]
-    while True:
-        last = times[-1]
-        times.append(last + step)
-        known[times[-1]] = m.product(known[last], advance(step))
-        norms[times[-1]] = _norm(known[times[-1]])[1]
-        if norms[times[-1]] <= 0.5:
-            break
-        if len(times) > _MOST:
-            raise ArithmeticError("the decay is too slow for a bound")
-    allowance = 1.0 + 1e-12 * n
-    best = max(times, key=norms.__getitem__)
-    queue: list[tuple[float, float, float]] = []
-
-    @_equation("EQ-SPEC-PSEUDO-004")
-    def push(a: float, b: float) -> None:
-        """Store an interval with the bound of the norm inside.
-
-        References:
-            [EQ-SPEC-PSEUDO-004]. No other equation is evaluated.
-
-        """
-        h = b - a
-        p, q = norms[a], norms[b]
-        rate, back = forward, max(backward, 0.0)
-        # The smaller one of p exp(rate s) and q exp(back (h - s)) is largest where both
-        # are equal.
-        cross = (math.log(q / p) + back * h) / (rate + back)
-        if cross < 0.0:
-            bound = q * math.exp(back * h)
-        else:
-            bound = p * math.exp(rate * min(h, cross))
-        heapq.heappush(queue, (-bound * allowance, a, b))
-
-    for a, b in zip(times[:-1], times[1:], strict=True):
-        push(a, b)
-    while -queue[0][0] > norms[best] * (1.0 + tolerance):
-        _, a, b = heapq.heappop(queue)
-        middle = 0.5 * (a + b)
-        known[middle] = m.product(known[a], advance(middle - a))
-        norms[middle] = _norm(known[middle])[1]
-        if norms[middle] > norms[best]:
-            best = middle
-        push(a, middle)
-        push(middle, b)
-        if len(norms) > _MOST:
-            raise ArithmeticError("the tolerance is too small")
-    lower = _norm(known[best])[0] / allowance
-    return SpectralBounds(lower, max(-queue[0][0], lower), best, len(norms))
+    found = largest_exponential(m.checked(matrix), tolerance)
+    return SpectralBounds(found.lower, found.upper, found.time, found.evaluations)
 
 
 @_equation("EQ-SPEC-PSEUDO-004")
@@ -333,31 +261,20 @@ def transient_growth(matrix: Matrix, *, tolerance: float = 1e-3) -> SpectralBoun
 def power_growth(matrix: Matrix) -> SpectralBounds:
     """Return the largest norm of the powers ``A^k`` for ``k = 0, 1, 2, ...``.
 
+    The relative distance of the bounds is ``1e-10``, or as small as rounding errors
+    allow.
+
     Raises:
         ValueError: If an eigenvalue has a modulus of one or more.
+        ArithmeticError: If a change of the matrix by rounding errors may let the powers
+            grow, or if too many of them are needed.
 
     References:
         [EQ-SPEC-PSEUDO-004], [REF-TREFETHEN-EMBREE-2005].
 
     """
-    t, _ = triangularized(m.checked(matrix))
-    n = len(t)
-    if max(abs(t[i][i]) for i in range(n)) >= 1.0:
-        raise ValueError("an eigenvalue does not lie inside the unit circle")
-    power = m.unit(n)
-    low = high = 1.0
-    place = 0
-    for k in range(1, _MOST):
-        power = m.product(power, t)
-        a, b = _norm(power)
-        high = max(high, b)
-        if a > low:
-            low, place = a, k
-        if b < 1.0:
-            # All later powers are products of this one with earlier ones.
-            allowance = 1.0 + 1e-14 * n * k
-            return SpectralBounds(low / allowance, high * allowance, float(place), k)
-    raise ArithmeticError("the powers decay too slowly for a bound")
+    found = largest_power(m.checked(matrix), _CLOSE)
+    return SpectralBounds(found.lower, found.upper, found.time, found.evaluations)
 
 
 @_equation("EQ-SPEC-PSEUDO-004")
@@ -440,7 +357,7 @@ def numerical_range(matrix: Matrix, *, directions: int = 64) -> NumericalRange:
     for k in range(directions):
         turn = cmath.exp(-2j * math.pi * k / directions)
         half = m.scaled(rows, 0.5 * turn)
-        value, vector, error = _largest_eigenvalue(m.combined(half, m.adjoint(half)))
+        value, vector, error = largest_eigenvalue(m.combined(half, m.adjoint(half)))
         support.append((turn, value + error))
         inner.append(m.inner(vector, m.image(rows, vector)) / m.inner(vector, vector))
     outer = []
@@ -542,60 +459,6 @@ def _check_tolerance(tolerance: float) -> None:
         raise ValueError("tolerance must be between 1e-10 and one")
 
 
-@_equation("EQ-SPEC-PSEUDO-005")
-def _largest_eigenvalue(h: Rows) -> tuple[float, list[complex], float]:
-    """Return the largest eigenvalue of a Hermitian matrix, its vector, and an error.
-
-    References:
-        [EQ-SPEC-PSEUDO-005]. No other equation is evaluated.
-
-    """
-    t, q = triangularized(h)
-    n = len(t)
-    top = max(range(n), key=lambda i: t[i][i].real)
-    rest = math.hypot(
-        *(abs(v) for i, row in enumerate(t) for v in row[i + 1 :]),
-        *(row[i].imag for i, row in enumerate(t)),
-        0.0,
-    )
-    error = rest + 16.0 * n * m.UNIT * m.size(h)
-    return t[top][top].real, [row[top] for row in q], error
-
-
-@_equation("EQ-SPEC-PSEUDO-001")
-def _norm(a: Rows) -> tuple[float, float]:
-    """Return a lower and an upper bound of the norm of a matrix.
-
-    References:
-        [EQ-SPEC-PSEUDO-001]. No other equation is evaluated.
-
-    """
-    size = m.size(a)
-    if size == 0.0:
-        return 0.0, 0.0
-    scaled = m.scaled(a, 1.0 / size)
-    columns = m.product(m.adjoint(scaled), scaled)
-    _, vector, error = _largest_eigenvalue(columns)
-    low = m.length(m.image(scaled, vector)) / m.length(vector)
-    n = len(a)
-    allowance = 8.0 * n * m.UNIT
-    high = math.sqrt(low * low + 2.0 * error) + allowance
-    return size * max(0.0, low - allowance), size * min(1.0 + allowance, high)
-
-
-@_equation("EQ-SPEC-PSEUDO-004")
-def _growth_rate(t: Rows) -> float:
-    """Return an upper bound of the largest eigenvalue of ``(A + A*) / 2``.
-
-    References:
-        [EQ-SPEC-PSEUDO-004]. No other equation is evaluated.
-
-    """
-    half = m.scaled(t, 0.5)
-    value, _, error = _largest_eigenvalue(m.combined(half, m.adjoint(half)))
-    return value + error
-
-
 @_equation("EQ-SPEC-PSEUDO-001")
 def _inverse(t: Rows, z: complex) -> Rows | None:
     """Return ``(z - T)^(-1)``, or nothing if ``z`` is an eigenvalue.
@@ -629,7 +492,7 @@ def _resolvent(t: Rows, z: complex) -> tuple[float, float]:
     inverse = _inverse(t, z)
     if inverse is None:
         return math.inf, math.inf
-    low, high = _norm(inverse)
+    low, high = norm_bounds(inverse)
     share = _noise(t, z, high)
     if share >= 0.5:
         return low / (1.0 + share), math.inf
@@ -681,7 +544,7 @@ def _free_distance(t: Rows, z: complex, limit: float) -> float:
     inverse = _inverse(t, z)
     if inverse is None:
         return 0.0
-    high = _norm(inverse)[1]
+    high = norm_bounds(inverse)[1]
     share = _noise(t, z, high)
     if share >= 0.1 or high * (1.0 + 2.0 * share) >= limit:
         return 0.0
@@ -903,8 +766,8 @@ class _Transfer:
 
         """
         self.t, self.b, self.c, self.d = t, b, c, d
-        self.direct = _norm(d)
-        self.far = _norm(b)[1] * _norm(c)[1]
+        self.direct = norm_bounds(d)
+        self.far = norm_bounds(b)[1] * norm_bounds(c)[1]
         self.scale = m.size(t)
 
     @_equation("EQ-SPEC-PSEUDO-002")
@@ -918,7 +781,7 @@ class _Transfer:
         inverse = _inverse(self.t, 1j * w)
         assert inverse is not None
         left, right = m.product(self.c, inverse), m.product(inverse, self.b)
-        low, high = _norm(m.combined(m.product(left, self.b), self.d))
+        low, high = norm_bounds(m.combined(m.product(left, self.b), self.d))
         # A change E of T changes the gain by C R E R B, and products with R have errors
         # of their own.
         size = m.size(inverse)

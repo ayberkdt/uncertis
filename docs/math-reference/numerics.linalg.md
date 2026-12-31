@@ -1139,6 +1139,7 @@ spectral norm of `A`.
   - [EQ-LINALG-LTI-002](numerics.linalg.md#eq-linalg-lti-002--discretization-of-a-linear-stochastic-differential-equation) Discretization of a linear stochastic differential equation (register formula)
   - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register Domain; code `numerics.linalg.lyapunov.matrix_exponential` via `numerics.linalg._exponential.exponential`)
   - [EQ-MEAS-SIG-017](measurement.md#eq-meas-sig-017--exact-zero-order-hold-discretization-of-the-second-order-sensor) Exact zero-order-hold discretization of the second-order sensor (register Domain)
+  - [EQ-SPEC-PSEUDO-004](numerics.spectral.md#eq-spec-pseudo-004--growth-of-exponentials-and-powers) Growth of exponentials and powers (code `numerics.spectral._growth.largest_exponential.<locals>.flow` via `numerics.linalg._exponential.exponential`)
   - [EQ-SUR-SSGP-002](uq.surrogates.md#eq-sur-ssgp-002--matern-kernel-with-half-integer-smoothness-as-a-state-space-model) Matern kernel with half-integer smoothness as a state-space model (register Source)
 - See also:
   - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register Meaning)
