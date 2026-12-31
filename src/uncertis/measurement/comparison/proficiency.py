@@ -40,7 +40,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
-from uncertis.core._checks import known_labels
+from uncertis.core._checks import is_symmetric, known_labels
 from uncertis.stats.distributions import StudentT
 
 __all__ = [
@@ -811,10 +811,10 @@ def mcdonald_omega(
         ]
         if len(cov) != k or any(len(row) != k for row in cov):
             raise ValueError("the error covariance matrix must be k x k")
+        if not is_symmetric(cov):
+            raise ValueError("the error covariance matrix must be symmetric")
         for i in range(k):
             for j in range(i + 1, k):
-                if abs(cov[i][j] - cov[j][i]) > 1e-12 * (1.0 + abs(cov[i][j])):
-                    raise ValueError("the error covariance matrix must be symmetric")
                 off += 2.0 * cov[i][j]
     common = math.fsum(lam) ** 2
     error = math.fsum(psi) + off

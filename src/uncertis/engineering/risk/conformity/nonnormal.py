@@ -51,6 +51,7 @@ from uncertis.core._checks import (
     finite_entries,
     integer_at_least,
     integer_seed,
+    is_symmetric,
     known_number,
     seeded_generator,
 )
@@ -646,13 +647,11 @@ def _cholesky(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
     n = len(matrix)
     if any(len(row) != n for row in matrix):
         raise ValueError("the matrix must be square")
+    if not is_symmetric(matrix):
+        raise ValueError("the matrix must be symmetric")
     lower = [[0.0] * n for _ in range(n)]
     for i in range(n):
         for j in range(i + 1):
-            if not abs(matrix[i][j] - matrix[j][i]) <= 1e-9 * (
-                1.0 + abs(matrix[i][j]) + abs(matrix[j][i])
-            ):
-                raise ValueError("the matrix must be symmetric")
             acc = matrix[i][j] - sum(lower[i][t] * lower[j][t] for t in range(j))
             if i == j:
                 if not acc > 0.0:

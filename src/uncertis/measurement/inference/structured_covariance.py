@@ -68,6 +68,7 @@ from typing import Protocol
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics.linalg import (
     CallbackOperator,
@@ -286,12 +287,7 @@ class BlockDiagonalMatrix:
                 raise ValueError("every block must be square and non-empty")
             if not all(math.isfinite(x) for row in block for x in row):
                 raise ValueError("block entries must be finite")
-            scale = max(abs(x) for row in block for x in row)
-            if any(
-                abs(block[i][j] - block[j][i]) > 1e-12 * max(scale, 1.0)
-                for i in range(m)
-                for j in range(i)
-            ):
+            if not is_symmetric(block):
                 raise ValueError("every block must be symmetric")
             lowers.append(cholesky(block))
             offsets.append(offsets[-1] + m)

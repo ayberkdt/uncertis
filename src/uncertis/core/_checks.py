@@ -313,6 +313,43 @@ def interval_ends(interval: Sequence[object], name: str) -> tuple[float, float]:
     where="docs/references.md#ref-uncertis-validation",
     relation="background",
 )
+def is_symmetric(
+    rows: Sequence[Sequence[float]], *, relative_tolerance: float = 1e-9
+) -> bool:
+    """Return whether a square matrix equals its transpose up to rounding errors.
+
+    Two entries that should be equal may differ by a share of the larger one of them, or
+    of the root of the product of their diagonal entries, which bounds a covariance. All
+    of these have the unit of the entry. So the answer is the same in every unit, also
+    if the rows have different ones, such as metres and radians.
+
+    Args:
+        rows: Square matrix.
+        relative_tolerance: The share. Rounding errors of a covariance that was formed
+            by subtraction are often larger than ``1e-12`` of its entries.
+
+    Returns:
+        ``False`` as well if an entry is no number.
+
+    References:
+        Project validation policy [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
+
+    """
+    sizes = [math.sqrt(abs(row[i])) for i, row in enumerate(rows)]
+    for i, row in enumerate(rows):
+        for j in range(i):
+            one, two = row[j], rows[j][i]
+            size = max(abs(one), abs(two), sizes[i] * sizes[j])
+            if one != two and not abs(one - two) <= relative_tolerance * size:
+                return False
+    return True
+
+
+@_source(
+    "REF-UNCERTIS-VALIDATION",
+    where="docs/references.md#ref-uncertis-validation",
+    relation="background",
+)
 def known_labels(labels: Iterable[object] | None, name: str) -> None:
     """Refuse a missing label in a list of groups, categories or symbols.
 

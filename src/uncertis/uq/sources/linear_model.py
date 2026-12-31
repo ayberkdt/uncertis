@@ -58,6 +58,7 @@ from typing import Literal, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
+from uncertis.core._checks import is_symmetric
 from uncertis.core._dense import dot as _dot
 from uncertis.numerics.autodiff.reverse import ReverseVariable, reverse_gradient
 from uncertis.numerics.linalg import (
@@ -94,7 +95,6 @@ __all__ = [
 
 _LOG_TWO_PI = math.log(2.0 * math.pi)
 _FD_STEP = 1e-5
-_SYMMETRY_TOLERANCE = 1e-12
 # Smallest accepted ratio of an independent variance d_i to the total variance
 # R_ii. The Woodbury solve loses about eps / ratio of relative accuracy; one
 # refinement step with the stable product R x restores the solves (posterior
@@ -431,11 +431,8 @@ class LinearSourceModel:
         s0 = tuple(_vector(row, "prior_covariance row") for row in prior_covariance)
         if len(s0) != p or any(len(row) != p for row in s0):
             raise ValueError(f"prior_covariance must be {p} x {p}")
-        for i in range(p):
-            for j in range(i):
-                scale = max(1.0, abs(s0[i][j]), abs(s0[j][i]))
-                if abs(s0[i][j] - s0[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                    raise ValueError("prior_covariance must be symmetric")
+        if not is_symmetric(s0):
+            raise ValueError("prior_covariance must be symmetric")
         s0 = tuple(
             tuple(0.5 * (s0[i][j] + s0[j][i]) for j in range(p)) for i in range(p)
         )

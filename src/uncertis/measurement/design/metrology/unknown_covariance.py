@@ -84,6 +84,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
@@ -158,11 +159,8 @@ def _spd(values: Sequence[Sequence[float]], name: str) -> Matrix:
     size = len(matrix)
     if any(len(row) != size for row in matrix):
         raise ValueError(f"{name} must be square")
-    for i in range(size):
-        for j in range(i):
-            tolerance = 1e-12 * (1.0 + abs(matrix[i][j]) + abs(matrix[j][i]))
-            if abs(matrix[i][j] - matrix[j][i]) > tolerance:
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(matrix):
+        raise ValueError(f"{name} must be symmetric")
     cholesky(matrix)
     return matrix
 

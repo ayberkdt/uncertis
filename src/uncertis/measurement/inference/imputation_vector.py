@@ -41,6 +41,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.numerics.linalg import inverse_spd
 from uncertis.stats.inference.testing.sampling_distributions import chi_square_sf, f_sf
 
@@ -53,8 +54,6 @@ __all__ = [
     "pool_chi_square_d2",
     "rubin_pool_vector",
 ]
-
-_SYMMETRY_TOLERANCE = 1e-10
 
 
 @dataclass(frozen=True)
@@ -139,13 +138,10 @@ def _symmetric_matrix(
     if len(rows) != p or any(len(r) != p for r in rows):
         raise ValueError(f"{name} must be {p} x {p}")
     matrix = [[require_finite_real(x, name=name) for x in r] for r in rows]
-    scale = max((abs(x) for r in matrix for x in r), default=0.0)
-    for i in range(p):
-        if matrix[i][i] < 0.0:
-            raise ValueError(f"{name} must have a nonnegative diagonal")
-        for j in range(i):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * max(scale, 1.0):
-                raise ValueError(f"{name} must be symmetric")
+    if any(matrix[i][i] < 0.0 for i in range(p)):
+        raise ValueError(f"{name} must have a nonnegative diagonal")
+    if not is_symmetric(matrix):
+        raise ValueError(f"{name} must be symmetric")
     return matrix
 
 

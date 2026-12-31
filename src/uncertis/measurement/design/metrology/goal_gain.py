@@ -71,7 +71,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import integer_at_least
+from uncertis.core._checks import integer_at_least, is_symmetric
 from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
@@ -180,11 +180,8 @@ def _model(
         raise ValueError("prior_mean and prior_covariance must match the basis length")
     if any(len(row) != width for row in prior):
         raise ValueError("prior_covariance must be square")
-    for i in range(width):
-        for j in range(i):
-            tolerance = 1e-12 * (1.0 + abs(prior[i][j]) + abs(prior[j][i]))
-            if abs(prior[i][j] - prior[j][i]) > tolerance:
-                raise ValueError("prior_covariance must be symmetric")
+    if not is_symmetric(prior):
+        raise ValueError("prior_covariance must be symmetric")
     cholesky(prior)
     return _Model(rows, variances, mean, prior)
 

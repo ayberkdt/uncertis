@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0759)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0760)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,12 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (symmetry of a covariance in any unit, ADR-0760)
+
+- 25 functions, among them `MultivariateNormal`, `BlockDiagonalMatrix`, `gls_line` and `mahalanobis_metric`, **accepted a covariance whose entries do not agree** if its numbers were small, such as variances of nanometres in square metres. They
+  raise `ValueError` now in every unit.
+- `gaussian_wasserstein`, `method_of_moments_total` and the chance constraints accepted negative eigenvalues or variances below `1e-9` without regard to the unit.
 
 ### Fixed (arrays of NumPy at every public function, ADR-0759)
 

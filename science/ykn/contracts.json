@@ -21363,7 +21363,7 @@
         "C.centre_finite": "c0 = require_finite_real(centre, name=\"centre\")",
         "C.coefficient_terms_resolvable": "if not remaining > _CANCELLATION_FLOOR:",
         "C.covariance_semidefinite": "if vab * vab > vaa * vbb * (1.0 + 1e-12):",
-        "C.covariance_symmetric_non_negative": "if abs(vab - vba) > 1e-12 * max(1.0, abs(vab)) or vaa < 0.0 or vbb < 0.0:",
+        "C.covariance_symmetric_non_negative": "if not is_symmetric(rows) or vaa < 0.0 or vbb < 0.0:",
         "C.covariance_two_by_two": "if len(rows) != 2 or any(len(row) != 2 for row in rows):",
         "C.intercept_finite": "b = require_finite_real(intercept, name=\"intercept\")",
         "C.monte_carlo_draws_integer": "if isinstance(monte_carlo_draws, bool) or not isinstance(monte_carlo_draws, int):",
@@ -107937,7 +107937,7 @@
         "C.inflation_finite": "alpha = require_finite_real(inflation",
         "C.inflation_positive": "if alpha <= 0.0:",
         "C.localization_distances_given": "if parameter_observation_distances is None or observation_distances is None:",
-        "C.observation_distances_symmetric": "abs(d_gg[i][k] - d_gg[k][i]) > 1e-12 * scale_d",
+        "C.observation_distances_symmetric": "if not is_symmetric(d_gg):",
         "C.observation_distances_valid": "d_gg = _distance_matrix(observation_distances",
         "C.parameter_observation_distances_valid": "d_xg = _distance_matrix(",
         "C.tapered_system_spd": "lower = cholesky(system)"
@@ -111308,7 +111308,7 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The covariance is symmetric to a relative tolerance of 1e-12.",
+          "description": "The covariance is symmetric to a relative tolerance of 1e-9.",
           "id": "C.covariance_symmetric",
           "kind": "executable"
         },
@@ -111359,7 +111359,7 @@
         "C.correlated_covariance_factorizes": "whitened = solve_lower(cholesky(matrix), residuals)",
         "C.covariance_finite_entries": "tuple(require_finite_real(v, name=\"covariance\") for v in row)",
         "C.covariance_square": "if len(matrix) != size or any(len(row) != size for row in matrix):",
-        "C.covariance_symmetric": "if abs(matrix[i][j] - matrix[j][i]) > 1.0e-12 * scale:",
+        "C.covariance_symmetric": "if not is_symmetric(matrix):",
         "C.diagonal_covariance_positive": "if any(matrix[i][i] <= 0.0 for i in range(size)):",
         "C.means_finite_sample": "means = coerce_finite_sample(predictive_means, name=\"predictive_means\")",
         "C.means_match_observations": "if len(means) != size:",
@@ -112685,7 +112685,7 @@
       "x_condition_basis": {
         "C.at_least_two_items": "raise ValueError(\"at least two items are required\")",
         "C.error_covariance_square": "if len(cov) != k or any(len(row) != k for row in cov):",
-        "C.error_covariance_symmetric": "if abs(cov[i][j] - cov[j][i]) > 1e-12 * (1.0 + abs(cov[i][j])):",
+        "C.error_covariance_symmetric": "if not is_symmetric(cov):",
         "C.loadings_finite": "lam = [require_finite_real(v, name=\"loading\") for v in loadings]",
         "C.one_uniqueness_per_item": "if len(uniquenesses) != k:",
         "C.standardized_loadings_below_one": "if any(abs(v) >= 1.0 for v in lam):",
@@ -241901,7 +241901,7 @@
         {
           "id": "C.reference_covariance_symmetric",
           "kind": "executable",
-          "description": "reference_covariance is symmetric to a relative tolerance of 1e-12.",
+          "description": "reference_covariance is symmetric to a relative tolerance of 1e-9.",
           "checker": "summary.constraint"
         }
       ],
@@ -241946,7 +241946,7 @@
         "C.one_reference_uncertainty_form": "if u_reference is not None and reference_covariance is not None:",
         "C.u_reference_valid": "if len(ur) != m or any(v < 0.0 for v in ur):",
         "C.reference_covariance_square": "if len(sx) != m or any(len(row) != m for row in sx):",
-        "C.reference_covariance_symmetric": "abs(sx[i][j] - sx[j][i]) > 1e-12 * (1.0 + abs(sx[i][j]))"
+        "C.reference_covariance_symmetric": "if not is_symmetric(sx):"
       },
       "x_review": "model_reviewed"
     }

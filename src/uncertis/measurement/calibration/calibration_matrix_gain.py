@@ -45,6 +45,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
+from uncertis.core._checks import is_symmetric
 from uncertis.core._plain import plain
 from uncertis.numerics.linalg import (
     cholesky_semidefinite,
@@ -138,13 +139,10 @@ def _covariance(values: Sequence[Sequence[float]], size: int, name: str) -> Matr
     rows = _rows(values, name)
     if len(rows) != size or len(rows[0]) != size:
         raise ValueError(f"{name} must be {size} by {size}")
-    for i in range(size):
-        if rows[i][i] < 0.0:
-            raise ValueError(f"{name} must have non-negative variances")
-        for j in range(i):
-            scale = max(1.0, abs(rows[i][j]), abs(rows[j][i]))
-            if abs(rows[i][j] - rows[j][i]) > 1e-12 * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if any(rows[i][i] < 0.0 for i in range(size)):
+        raise ValueError(f"{name} must have non-negative variances")
+    if not is_symmetric(rows):
+        raise ValueError(f"{name} must be symmetric")
     return rows
 
 

@@ -118,7 +118,12 @@ from itertools import combinations
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import non_negative_real as _non_negative
+from uncertis.core._checks import (
+    is_symmetric,
+)
+from uncertis.core._checks import (
+    non_negative_real as _non_negative,
+)
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -1207,11 +1212,7 @@ class LinearStateSpaceModel:
             q = as_matrix(self.process_covariance, name="process_covariance")
             if len(q) != len(a) or any(len(row) != len(a) for row in q):
                 raise ValueError("process_covariance must match the state size")
-            if any(
-                abs(q[i][j] - q[j][i]) > 1e-12 * (1.0 + abs(q[i][j]))
-                for i in range(len(a))
-                for j in range(i)
-            ) or any(q[i][i] < 0.0 for i in range(len(a))):
+            if not is_symmetric(q) or any(q[i][i] < 0.0 for i in range(len(a))):
                 raise ValueError("process_covariance must be symmetric and PSD")
             object.__setattr__(self, "process_covariance", q)
         count = len(a) if self.estimated_states is None else self.estimated_states

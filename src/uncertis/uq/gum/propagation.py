@@ -45,7 +45,11 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
-from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._checks import (
+    integer_at_least,
+    is_symmetric,
+    known_number,
+)
 from uncertis.core._plain import plain
 from uncertis.numerics import admath, hessian, jacobian
 from uncertis.numerics.linalg import (
@@ -1470,11 +1474,8 @@ def matrix_definiteness(
     """
     n = len(matrix)
     m = _square(matrix, n, "matrix")
-    scale = max(1.0, max(abs(v) for row in m for v in row)) if n else 1.0
-    for i in range(n):
-        for j in range(i):
-            if abs(m[i][j] - m[j][i]) > 1e-12 * scale:
-                raise ValueError("matrix must be symmetric")
+    if not is_symmetric(m):
+        raise ValueError("matrix must be symmetric")
     values, _ = symmetric_eigen(tuple(tuple(row) for row in m))
     low, high = float(values[0]), float(values[-1])
     tol = relative_tolerance * abs(high)

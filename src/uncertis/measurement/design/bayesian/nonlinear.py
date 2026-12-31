@@ -52,7 +52,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import integer_at_least
+from uncertis.core._checks import integer_at_least, is_symmetric
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -122,12 +122,8 @@ class NonlinearExperimentModel:
         cov = as_matrix(self.prior_covariance, name="prior_covariance")
         if len(cov) != len(mean) or any(len(row) != len(mean) for row in cov):
             raise ValueError("prior_covariance must be square of size len(prior_mean)")
-        for i in range(len(mean)):
-            for j in range(i):
-                if abs(cov[i][j] - cov[j][i]) > 1e-12 * (
-                    1.0 + abs(cov[i][j]) + abs(cov[j][i])
-                ):
-                    raise ValueError("prior_covariance must be symmetric")
+        if not is_symmetric(cov):
+            raise ValueError("prior_covariance must be symmetric")
         cholesky(cov)
         if not callable(self.noise_std):
             sd = require_finite_real(self.noise_std, name="noise_std")

@@ -43,7 +43,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
-from uncertis.core._checks import seeded_generator
+from uncertis.core._checks import is_symmetric, seeded_generator
 from uncertis.measurement.comparison.proficiency import Decision, classify_score
 from uncertis.numerics.linalg import cholesky, solve_spd
 
@@ -93,10 +93,10 @@ def _matrix(covariance: Sequence[Sequence[float]]) -> list[list[float]]:
     for i in range(n):
         if not rows[i][i] > 0.0:
             raise ValueError("the variances on the diagonal must be positive")
+    if not is_symmetric(rows):
+        raise ValueError("the covariance must be symmetric")
+    for i in range(n):
         for j in range(i):
-            scale = 1.0 + abs(rows[i][j]) + abs(rows[j][i])
-            if abs(rows[i][j] - rows[j][i]) > _SYMMETRY * scale:
-                raise ValueError("the covariance must be symmetric")
             rows[i][j] = rows[j][i] = 0.5 * (rows[i][j] + rows[j][i])
     return rows
 
