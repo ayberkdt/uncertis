@@ -23424,6 +23424,15 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="too many exchanges between the temperatures",
     ),
     Mutant(
+        name="equilibrium_stable_by_a_rounding_error",
+        path="uncertis/dynamics/equilibria.py",
+        old="        return self.margins or (0.0,) * len(self.eigenvalues)\n",
+        new="        return (0.0,) * len(self.eigenvalues)\n",
+        tests=("test_functions_without_digits.Sides.test_equilibria",),
+        origin="negative control of ADR-0763",
+        meaning="a body that nothing holds is stable",
+    ),
+    Mutant(
         name="group_taken_for_zero",
         path="uncertis/numerics/spectral/_small.py",
         old=(
@@ -23465,7 +23474,7 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="side_decided_by_a_rounding_error",
         path="uncertis/numerics/spectral/_digits.py",
-        old="    reach = _wandering(t, i, change)\n",
+        old="    reach = wandering(t, i, change)\n",
         new="    reach = change\n",
         tests=("test_functions_without_digits.Sides",),
         origin="negative control of ADR-0762",

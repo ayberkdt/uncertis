@@ -166,7 +166,7 @@
    "Curve": {"kind": "class", "signature": "(points, events, message)", "stability": "experimental"},
    "CurveEvent": {"kind": "class", "signature": "(kind, location, value, other_direction=None)", "stability": "experimental"},
    "CurvePoint": {"kind": "class", "signature": "(point, tangent, arc_length, iterations, jacobian)", "stability": "experimental"},
-   "Equilibrium": {"kind": "class", "signature": "(state, parameter, eigenvalues)", "stability": "experimental"},
+   "Equilibrium": {"kind": "class", "signature": "(state, parameter, eigenvalues, margins=())", "stability": "experimental"},
    "EquilibriumBranch": {"kind": "class", "signature": "(equilibria, bifurcations, message)", "stability": "experimental"},
    "FtleField": {"kind": "class", "signature": "(x, y, values, angles, duration)", "stability": "experimental"},
    "LyapunovCertificate": {"kind": "class", "signature": "(function, rates, region, positive, decreasing)", "stability": "experimental"},
@@ -5595,6 +5595,7 @@
    "SchurForm": {"kind": "class", "signature": "(unitary, triangular)", "stability": "experimental"},
    "SpectralBounds": {"kind": "class", "signature": "(lower, upper, point, evaluations)", "stability": "experimental"},
    "distance_to_instability": {"kind": "function", "signature": "(matrix, *, tolerance=0.001)", "stability": "experimental"},
+   "eigenvalues_with_errors": {"kind": "function", "signature": "(matrix, change=None)", "stability": "experimental"},
    "exponential_action": {"kind": "function", "signature": "(matrix, vector, time=1.0, *, tolerance=1e-10, growth=None, space=30)", "stability": "experimental"},
    "exponential_rosenbrock": {"kind": "function", "signature": "(function, start, times, *, jacobian=None, tolerance=1e-06, first_step=None, space=30)", "stability": "experimental"},
    "function_condition": {"kind": "function", "signature": "(function, matrix, *, steps=12)", "stability": "experimental"},
@@ -8041,6 +8042,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7908,
+ "public_names": 7909,
  "schema": 1
 }

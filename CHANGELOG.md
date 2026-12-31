@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0762)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0763)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,11 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Added (how far eigenvalues move, ADR-0763)
+
+- `eigenvalues_with_errors(matrix, change)` returns every eigenvalue with an estimate of how far a change of the matrix can move it, or rounding errors if no change is given.
+- `Equilibrium` has `margins`, and `stable` and `unstable` leave out eigenvalues that rounding errors can move to the imaginary axis. A body with a position and a speed that nothing holds was called stable in 48 of 300 turned systems.
 
 ### Fixed (rounding errors that decide a function of a matrix, ADR-0762)
 

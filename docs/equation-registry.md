@@ -45543,7 +45543,7 @@ A test function `g` with different signs at two neighbouring points has a zero b
 `f(x, p) = 0` is traced in `(x, p)` by [EQ-DYN-CONT-001]. A fold is a zero of the last component of the tangent. With the eigenvalues `lambda_i` of `f_x`, `prod_(i<j) (lambda_i + lambda_j)` vanishes at a Hopf point `+- i w` and at a neutral saddle `+- a`; the critical pair tells them apart.
 
 - Domain: `f` twice differentiable for the location, three times for the coefficients.
-- Meaning: an equilibrium is stable when all eigenvalues have a negative real part; the count of unstable ones changes only at the points found.
+- Meaning: an equilibrium is stable when all eigenvalues have a negative real part; the count of unstable ones changes only at the points found. Eigenvalues that rounding errors can move to the axis count as neither ([EQ-SPEC-DIG-002]).
 - Code: `dynamics.continue_equilibria`, `dynamics.find_equilibrium`.
 - Source: [REF-KUZNETSOV-2004].
 
@@ -47655,7 +47655,7 @@ A change of a triangle by a matrix of the size `e` moves the eigenvalue `t_ii` b
 
 - Domain: `e = 4 n u |T|` for questions about the side of a border.
 - Meaning: `d` is `e` times the condition number for a simple eigenvalue, and the root of the order `k` of a multiple of `e` for a chain of `k` vectors. If the border is nearer than `d`, the second rule decides at the border. If it does not exclude the change, the question has no answer.
-- Code: `numerics.spectral._digits.is_inside`, used by `matrix_sign`, `spectral_projector` and the functions with a branch cut.
+- Code: `numerics.spectral.eigenvalues_with_errors`, and `numerics.spectral._digits.is_inside`, used by `matrix_sign`, `spectral_projector` and the functions with a branch cut. An equilibrium counts an eigenvalue as stable or unstable only if its distance from the axis is larger than `d`.
 - Source: [REF-KATO-1995]; section 50 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-SPEC-FUN-001 — Function of a triangular matrix by blocks

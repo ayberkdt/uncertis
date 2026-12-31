@@ -4524,6 +4524,21 @@
           "formula"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "dynamics.equilibria._Family.equilibrium",
+            "via": "numerics.spectral.schur.eigenvalues_with_errors"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-DIG-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-DYN-ORB-001": [

@@ -37,9 +37,14 @@ from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.spectral import _matrices as m
-from uncertis.numerics.spectral._digits import is_inside
+from uncertis.numerics.spectral._digits import is_inside, rounding, wandering
 
-__all__ = ["SchurForm", "schur_form", "spectral_projector"]
+__all__ = [
+    "SchurForm",
+    "eigenvalues_with_errors",
+    "schur_form",
+    "spectral_projector",
+]
 
 Rows = list[list[complex]]
 
@@ -119,6 +124,41 @@ def schur_form(
     if first is not None:
         ordered(t, q, [0 if first(t[i][i]) else 1 for i in range(len(t))])
     return SchurForm(tuple(map(tuple, q)), tuple(map(tuple, t)))
+
+
+@_equation("EQ-SPEC-DIG-002")
+@_source("REF-KATO-1995", where=None, relation="background")
+def eigenvalues_with_errors(
+    matrix: Sequence[Sequence[Any]], change: float | None = None
+) -> tuple[tuple[complex, float], ...]:
+    """Return every eigenvalue and about how far a change of the matrix can move it.
+
+    The distance is an estimate and can be much too large for groups of eigenvalues. It
+    is a multiple of the change for a simple eigenvalue. If ``k`` vectors belong to one
+    chain, as for a position and a speed, it is a root of the order ``k`` of the change.
+
+    Args:
+        matrix: A square matrix.
+        change: Size of the change in the norm of Frobenius, for example the error of a
+            measured matrix. Four rounding errors of the balanced matrix by default.
+
+    Raises:
+        ValueError: If the change is negative or not finite.
+
+    References:
+        [EQ-SPEC-DIG-002], [REF-KATO-1995].
+
+    """
+    rows = m.checked(matrix)
+    if change is None:
+        t, _ = triangularized(m.balanced(rows)[0])
+        change = 4.0 * rounding(t)
+    else:
+        if not (math.isfinite(change) and change >= 0.0):
+            raise ValueError("the change must be finite and not negative")
+        t, _ = triangularized(rows)
+        change = max(change, rounding(t))
+    return tuple((row[i], wandering(t, i, change)) for i, row in enumerate(t))
 
 
 @_equation("EQ-SPEC-SCHUR-002")

@@ -43,6 +43,7 @@ __all__ = [
     "residual",
     "rounding",
     "stays_away",
+    "wandering",
 ]
 
 Rows = list[list[complex]]
@@ -154,7 +155,7 @@ def condition(t: Rows, i: int, least: float) -> float:
 
 
 @_equation("EQ-SPEC-DIG-002")
-def _wandering(t: Rows, i: int, change: float) -> float:
+def wandering(t: Rows, i: int, change: float) -> float:
     """Return how far a change of a given size may move an eigenvalue of a triangle.
 
     For a chain of ``k`` vectors the condition number is proportional to ``d^(1-k)``.
@@ -164,9 +165,11 @@ def _wandering(t: Rows, i: int, change: float) -> float:
         [EQ-SPEC-DIG-002]. No other equation is evaluated.
 
     """
+    if change == 0.0:
+        return 0.0
     pole = t[i][i]
     gap = min([abs(pole - row[k]) for k, row in enumerate(t) if k != i], default=1.0)
-    d, most = change, 2.0 * m.size(t)
+    d, most = change, 2.0 * m.size(t) + change
     excess = condition(t, i, d)
     if d * excess <= max(gap, d):
         return d * excess
@@ -212,7 +215,7 @@ def is_inside(t: Rows, i: int, inside: Callable[[complex], bool]) -> bool:
     value = t[i][i]
     found = bool(inside(value))
     change = 4.0 * rounding(t)
-    reach = _wandering(t, i, change)
+    reach = wandering(t, i, change)
     for way in (1.0, -1.0, 1j, -1j):
         if value.imag == 0.0 and isinstance(way, complex) and reach <= 2.0 * change:
             continue  # A real eigenvalue of a real matrix stays real.

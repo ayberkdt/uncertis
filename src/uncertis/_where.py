@@ -3273,7 +3273,9 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "kreiss_constant numerical_range power_growth pseudospectral_abscissa "
             "resolvent_norm transient_growth"
         ),
-        "uncertis.numerics.spectral.schur": "SchurForm schur_form spectral_projector",
+        "uncertis.numerics.spectral.schur": (
+            "SchurForm eigenvalues_with_errors schur_form spectral_projector"
+        ),
     },
     "uncertis.numerics.surfaces": {
         "uncertis.numerics.surfaces.distances": "SurfaceDistances surface_distances",

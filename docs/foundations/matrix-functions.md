@@ -121,6 +121,31 @@ print([[round(v, 6) for v in row] for row in matrix_sign(saddle)])
 [[1.0, 2.0], [-0.0, -1.0]]
 ```
 
+A rounding error must not decide which side an eigenvalue belongs to. The position and the
+speed of a body that nothing holds have an eigenvalue zero with a chain of two vectors, and it
+moves by the root of a change of the matrix. Here they are written in turned coordinates:
+
+```python
+from uncertis.numerics.spectral import eigenvalues_with_errors
+
+body = ((0.36, 0.48), (-0.27, -0.36))
+for value, error in eigenvalues_with_errors(body):
+    print(f"{abs(value):.0e} moves by about {error:.0e}")
+try:
+    matrix_sign(body)
+except BranchCutError as reason:
+    print(reason)
+```
+
+```text
+5e-09 moves by about 5e-08
+5e-09 moves by about 5e-08
+an eigenvalue is on the imaginary axis, or a rounding error of the matrix can move it there
+```
+
+`eigenvalues_with_errors(matrix, change)` answers the same question for a matrix that was
+measured. The distances are estimates.
+
 ## 3. Large matrices
 
 For a grid with many points `exp(t A)` cannot be stored. Its product with one vector
@@ -242,8 +267,7 @@ print(f"{gain.lower:.2f} to {gain.upper:.2f} at the frequency {abs(gain.point):.
   `function_condition` shows it.
 - **Bounds and estimates.** `bound`, `lower` and `upper` are bounds with an allowance for rounding
   errors. `error` and `relative` are estimates.
-- **A position and a speed.** They belong to an eigenvalue zero with a chain of two vectors. Rounding
-  errors move it by `1e-8` to one side or the other, so the sign of such a matrix and a projection
-  for `z.real < 0` raise an error. Ask for `z.real < -1e-3`.
+- **A position and a speed.** The sign of such a system and a projection for `z.real < 0` raise an
+  error, see section 2. Ask for `z.real < -1e-3`.
 - **Size.** Everything except `exponential_action` works with full matrices and is meant for some
   dozens of rows.

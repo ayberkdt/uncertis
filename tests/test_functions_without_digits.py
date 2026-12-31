@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import operator
 import random
 import unittest
 from fractions import Fraction
@@ -10,10 +11,12 @@ from typing import Any
 
 from test_matrix_functions import minus, size, times, unit, whole_pair
 
+from uncertis.dynamics.equilibria import find_equilibrium
 from uncertis.numerics import admath
 from uncertis.numerics.spectral import (
     BranchCutError,
     _digits,
+    eigenvalues_with_errors,
     function_derivative,
     functions,
     matrix_function,
@@ -227,6 +230,42 @@ class Sides(unittest.TestCase):
                 self.assertAlmostEqual(trace, n - 2, places=9)
         self.assertGreater(far, 20)
 
+    def test_eigenvalues_with_errors(self) -> None:
+        """The errors reach the exact values, and those of single ones are small."""
+        stream, close = random.Random(12), 0
+        for turn in range(40):
+            rows, _ = self.system(stream)
+            with self.subTest(turn=turn):
+                pairs = sorted(eigenvalues_with_errors(rows), key=lambda p: abs(p[0]))
+                for value, error in pairs[:2]:
+                    self.assertLessEqual(abs(value), error)
+                    close += abs(value) > 1e-3 * error
+                self.assertLess(max((error for _, error in pairs[2:]), default=0), 1e-9)
+        self.assertGreater(close, 40)
+        for _, error in eigenvalues_with_errors(((1.0, 0.0), (0.0, 3.0)), 1e-3):
+            self.assertAlmostEqual(error, 1e-3)
+        for change in (-1.0, math.nan):
+            with self.assertRaisesRegex(ValueError, "finite and not negative"):
+                eigenvalues_with_errors(((1.0,),), change)
+        self.assertEqual(eigenvalues_with_errors(((0.0,),)), ((0.0, 0.0),))
+
+    def test_equilibria(self) -> None:
+        """A body that nothing holds is neither stable nor unstable."""
+        stream, below = random.Random(13), 0
+        for turn in range(40):
+            rows, n = self.system(stream)
+
+            def field(x: Any, _: Any, a: Any = rows) -> Any:
+                return [sum(map(operator.mul, row, x)) for row in a]
+
+            found = find_equilibrium(field, (0.0,) * n, 0.0)
+            below += all(v.real < 0.0 for v in found.eigenvalues)
+            with self.subTest(turn=turn):
+                self.assertFalse(found.stable)
+                self.assertEqual(found.unstable, 0)
+                self.assertEqual(len(found.margins), n)
+        self.assertGreater(below, 3)
+
     def test_a_long_chain_beside_nothing(self) -> None:
         """Eight equal eigenvalues move by 0.01, and the border is far away."""
         stream = random.Random(10)
@@ -251,7 +290,7 @@ class Sides(unittest.TestCase):
         ]
         t, _ = triangularized([[complex(v) for v in row] for row in rows])
         change = 4.0 * _digits.rounding(t)
-        reach = [_digits._wandering(t, i, change) for i in range(4)]
+        reach = [_digits.wandering(t, i, change) for i in range(4)]
         self.assertGreater(max(reach), 2.0)
         self.assertEqual(floats(matrix_sign(rows)), [[-v for v in r] for r in unit(4)])
 
@@ -265,7 +304,7 @@ class Sides(unittest.TestCase):
                 ]
                 expected = (1e-15 * coupling ** (k - 1)) ** (1.0 / k)
                 for i in range(k):
-                    found = _digits._wandering(chain, i, 1e-15)
+                    found = _digits.wandering(chain, i, 1e-15)
                     self.assertGreater(found, 0.9 * expected)
                     self.assertLess(found, 3.0 * expected)
 
