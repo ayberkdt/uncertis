@@ -47,6 +47,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
 from uncertis.core._checks import known_number
+from uncertis.core._plain import floats_by_the_first
 from uncertis.core.random_streams import check_seed
 from uncertis.measurement.calibration.calibration import (
     InversePrediction,
@@ -855,6 +856,7 @@ def _as_covariance(
 
     """
     rows: list[tuple[float, ...]] = []
+    value = floats_by_the_first(value)
     first = value[0] if len(value) else None
     if first is not None and isinstance(first, Sequence):
         for r in value:

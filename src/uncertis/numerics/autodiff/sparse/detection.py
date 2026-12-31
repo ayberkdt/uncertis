@@ -50,6 +50,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     Dual,
@@ -695,6 +696,7 @@ def _outputs(result: object, name: str) -> tuple[object, ...]:
         evaluated.
 
     """
+    result = plain(result)
     if isinstance(result, str | bytes) or not isinstance(result, Sequence):
         raise TypeError(f"{name} must return a sequence")
     return tuple(result)
@@ -907,7 +909,7 @@ def hessian_sparsity(
     inputs = tuple(
         DependencyTracer(value, 1 << j, trace, ()) for j, value in enumerate(point)
     )
-    result = function(inputs)
+    result = plain(function(inputs))
     items = (
         tuple(result)
         if isinstance(result, Sequence) and not isinstance(result, str | bytes)

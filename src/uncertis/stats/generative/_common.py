@@ -18,6 +18,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import floats_by_the_first, plain
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics import Dual, ReverseVariable
 
@@ -73,10 +74,12 @@ def as_points(data: object, *, name: str = "data", minimum: int = 1) -> list[Poi
         No equation is evaluated.
 
     """
+    data = floats_by_the_first(data)
     if isinstance(data, str | bytes) or not isinstance(data, Sequence):
         raise TypeError(f"{name} must be a sequence of points")
     points: list[Point] = []
     for index, item in enumerate(data):
+        item = plain(item)
         if isinstance(item, Sequence) and not isinstance(item, str | bytes):
             coordinates = tuple(_finite(value, name) for value in item)
         else:

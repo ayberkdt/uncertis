@@ -72,6 +72,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -127,10 +128,11 @@ def _run_points(design: Sequence[object] | ExactDesign) -> tuple[Vector, ...]:
         return design.runs()
     points = []
     for value in design:
+        value = plain(value)
         if isinstance(value, Sequence) and not isinstance(value, str):
             points.append(tuple(float(x) for x in value))
         else:
-            points.append((float(value),))  # type: ignore[arg-type]
+            points.append((float(value),))
     return tuple(points)
 
 
@@ -210,6 +212,7 @@ def _values(target: Target, theta: Vector) -> Vector:
 
     """
     value = target(theta)
+    value = plain(value)
     if isinstance(value, Sequence) and not isinstance(value, str):
         return as_vector(value, name="target value")
     return (require_finite_real(value, name="target value"),)
@@ -822,6 +825,7 @@ def rank_goal_designs(
     check_seed(seed)
     if method not in ("linearized", "nested"):
         raise ValueError("method must be 'linearized' or 'nested'")
+    designs = plain(designs)
     if not designs:
         raise ValueError("designs must not be empty")
     ranked = []

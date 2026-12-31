@@ -30,6 +30,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import known_number
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg import householder_qr
 
 Row = tuple[float, ...]
@@ -174,6 +175,7 @@ def check_mixture(rows: Sequence[Sequence[float]], *, tolerance: float = 1e-12) 
 
     """
     known_number(tolerance, "tolerance")
+    rows = plain(rows)
     if not rows:
         raise ValueError("a mixture design needs at least one row")
     width = len(rows[0])

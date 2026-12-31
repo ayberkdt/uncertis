@@ -52,6 +52,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import open_level as _level
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import nested
 from uncertis.measurement.quality_control._shared import wald as _wald
 from uncertis.measurement.quality_control.msa_unbalanced_nested import _check_variances
 from uncertis.numerics.linalg import cholesky, inverse_spd
@@ -200,6 +201,7 @@ def _layout(y: Any) -> tuple[list[_Group], int]:
         [EQ-MEAS-MSA-073]. No mathematical equation is evaluated.
 
     """
+    y = nested(y)
     if not _is_list(y) or len(y) < 2:
         raise ValueError("a nested study needs at least two groups")
     stages = _depth(y)

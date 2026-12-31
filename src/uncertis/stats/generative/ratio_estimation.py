@@ -44,6 +44,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_integer
+from uncertis.core._plain import plain
 from uncertis.core._scalar import softplus as _softplus
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics import MLP
@@ -107,6 +108,8 @@ def ratio_loss_and_gradient(
         [REF-HERMANS-BEGY-LOUPPE-2020, arXiv:1903.04057, Section 3.1, Algorithm 1].
 
     """
+    joint = plain(joint)
+    product = plain(product)
     if not joint or not product:
         raise ValueError("joint and product batches must not be empty")
     first = len(joint)
@@ -125,7 +128,7 @@ def ratio_loss_and_gradient(
         return _softplus(logit), [probability]
 
     return _backprop.batch_loss_and_gradient(
-        network.layer_sizes, parameters, [*joint, *product], cross_entropy
+        network.layer_sizes, plain(parameters), [*joint, *product], cross_entropy
     )
 
 
@@ -447,6 +450,7 @@ class RatioEstimator:
         if not callable(log_prior):
             raise TypeError("log_prior must be callable")
         start = finite_vector(initial, "initial", self.dimension)
+        proposal_scale = plain(proposal_scale)
         if isinstance(proposal_scale, Sequence):
             scales = [positive_real(s, name="proposal_scale") for s in proposal_scale]
         else:

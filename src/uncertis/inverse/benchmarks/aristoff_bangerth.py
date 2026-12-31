@@ -79,6 +79,7 @@ from functools import lru_cache
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics.linalg import Vector
 
@@ -466,6 +467,7 @@ def _as_theta(theta: object, name: str = "theta") -> Vector:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    theta = plain(theta)
     if isinstance(theta, (str, bytes)) or not isinstance(theta, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out = []
@@ -504,6 +506,7 @@ def _as_real_vector(values: object, size: int, name: str) -> Vector:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out = []

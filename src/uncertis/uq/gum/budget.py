@@ -71,6 +71,7 @@ from typing import Protocol
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core._scalar import normal_cdf as _standard_normal_cdf
 from uncertis.core.batch import (
     EvaluationRequest,
@@ -795,6 +796,7 @@ class BudgetEntry:
             [REF-JCGM-100-2008, Sections 4.2.1-4.2.3 and 4.2.6].
 
         """
+        observations = plain(observations)
         if isinstance(observations, (str, bytes)) or not isinstance(
             observations, Sequence
         ):

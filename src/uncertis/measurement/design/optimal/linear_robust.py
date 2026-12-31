@@ -57,6 +57,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._dense import dot as _dot
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_non_negative_integer
 from uncertis.measurement.design.optimal.linear import (
@@ -1019,6 +1020,7 @@ def jacobian_scenarios(
         [REF-CHALONER-VERDINELLI-1995].
 
     """
+    theta_samples = plain(theta_samples)
     if not callable(jacobian):
         raise TypeError("jacobian must be callable")
     if not theta_samples:

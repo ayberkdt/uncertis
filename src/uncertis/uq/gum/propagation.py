@@ -46,6 +46,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._plain import plain
 from uncertis.numerics import admath, hessian, jacobian
 from uncertis.numerics.linalg import (
     cholesky_semidefinite,
@@ -344,6 +345,7 @@ def welch_satterthwaite(
         [EQ-MEAS-GUM-002], [REF-JCGM-100-2008, Annex G.4].
 
     """
+    contributions = plain(contributions)
     if len(contributions) != len(dofs) or not contributions:
         raise ValueError("one degree of freedom per contribution is required")
     u = [abs(require_finite_real(v, name="contribution")) for v in contributions]
@@ -641,6 +643,7 @@ def _as_vector(output: object) -> tuple[Any, ...]:
         [EQ-MEAS-GUM-003]. No mathematical equation is evaluated.
 
     """
+    output = plain(output)
     if isinstance(output, Sequence) and not isinstance(output, str | bytes):
         return tuple(output)
     return (output,)

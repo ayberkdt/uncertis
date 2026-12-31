@@ -12,6 +12,7 @@ import random
 import unittest
 from array import array
 from collections.abc import Callable
+from fractions import Fraction
 from functools import partial
 from typing import Any
 
@@ -19,7 +20,7 @@ import test_kernels as cases
 from test_kernels import MODULE, needs_kernels, outcome
 
 from uncertis.core import use_kernels, validation
-from uncertis.core._plain import floats_by_the_first, floats_of, plain
+from uncertis.core._plain import floats_by_the_first, floats_of, nested, plain
 from uncertis.numerics.linalg import dense
 from uncertis.numerics.transforms import fft, irfft, rfft
 from uncertis.stats import descriptive
@@ -421,8 +422,7 @@ class Refusals(unittest.TestCase):
             right(bad)
         with self.assertRaises(TypeError):
             MODULE.wrap("cholesky", function, "no factor")
-        for _ in range(4):
-            MODULE.wrappers.pop()
+        del MODULE.wrappers[-5:]
 
     def test_the_cause_of_an_error(self) -> None:
         """An error that has a cause in the function has it in the kernel."""
@@ -470,6 +470,35 @@ class Reading(unittest.TestCase):
             floats_by_the_first([[1, 2], (3.5, 4)]), ((1.0, 2.0), (3.5, 4.0))
         )
         self.assertEqual(floats_by_the_first([["1"], ["2"]]), (("1",), ("2",)))
+
+    @needs_numpy
+    def test_arrays(self) -> None:
+        """Numbers become numbers of Python, truth values and masks stay."""
+        read = (
+            (np.array([[1.5, 2.0]]), [[1.5, 2.0]]),
+            (np.array([1, 2], np.int32), [1.0, 2.0]),
+            (np.array([1.5], np.float32), [1.5]),
+            (np.array([1.0 + 2.0j]), [1.0 + 2.0j]),
+            (np.array([Fraction(1, 3), None]), [Fraction(1, 3), None]),
+        )
+        for value, expected in read:
+            with self.subTest(kind=value.dtype):
+                self.assertEqual(plain(value), expected)
+                self.assertEqual(
+                    [type(v) for v in plain(value)], [type(v) for v in expected]
+                )
+        groups = [np.array([1.0, 2.0]), (np.array([3.0]), [4.0, np.array([5.0])])]
+        self.assertEqual(nested(groups), [[1.0, 2.0], [[3.0], [4.0, [5.0]]]])
+        row = (1.0, 2.0)
+        self.assertIs(nested(row), row)
+        for value in (
+            np.array([True]),
+            np.array(["1"]),
+            np.array([1.0], np.longdouble),
+            np.ma.masked_array([1.0, 2.0], [False, True]),
+        ):
+            with self.subTest(kind=value.dtype):
+                self.assertIs(plain(value), value)
 
 
 if __name__ == "__main__":

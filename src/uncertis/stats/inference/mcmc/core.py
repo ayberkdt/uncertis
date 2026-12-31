@@ -53,6 +53,7 @@ from uncertis.core._checks import known_number
 from uncertis.core._dense import sorted_floats
 from uncertis.core._dense import symmetric_part as _average_transpose
 from uncertis.core._draws import drawn_by
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
@@ -771,7 +772,7 @@ def _initial_points(
         [REF-GELMAN-RUBIN-1992]. No equation is evaluated.
 
     """
-    items: list[object] = list(initial)
+    items: list[object] = list(map(plain, plain(initial)))
     if not items:
         raise ValueError("initial must be non-empty")
     nested = [

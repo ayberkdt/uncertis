@@ -255394,7 +255394,7 @@
       "x_condition_basis": {
         "C.sufficient_inputs": "stats = _sufficient(x, replicates)",
         "C.design_spans": "c_inv = inverse_spd(stats.gram)",
-        "C.stated_covariance_valid": "sigma = _covariance(covariance or (), p, \"covariance\")"
+        "C.stated_covariance_valid": "sigma = _covariance(plain(covariance) or (), p, \"covariance\")"
       },
       "x_review": "model_reviewed"
     }

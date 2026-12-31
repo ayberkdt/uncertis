@@ -84,6 +84,7 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics import admath, value_and_gradient
 from uncertis.numerics.linalg import cholesky, cholesky_solve_many
 from uncertis.numerics.linalg.semiseparable import SymmetricSemiseparable
@@ -180,6 +181,7 @@ class StateSpaceKernel:
             is evaluated.
 
         """
+        parameters = plain(parameters)
         if isinstance(parameters, str | bytes) or not isinstance(parameters, Sequence):
             raise TypeError("parameters must be a sequence of real numbers")
         if len(parameters) != len(self.parameter_names):
@@ -867,6 +869,7 @@ def _timeline(
         evaluated.
 
     """
+    times = plain(times)
     if isinstance(times, str | bytes) or not isinstance(times, Sequence):
         raise TypeError("times must be a sequence of real numbers")
     stamps: list[float] = []
@@ -880,6 +883,7 @@ def _timeline(
     if values is None:
         data: list[float | None] = [None] * len(stamps)
     else:
+        values = plain(values)
         if isinstance(values, str | bytes) or not isinstance(values, Sequence):
             raise TypeError("values must be a sequence of real numbers or None")
         if len(values) != len(stamps):
@@ -1219,6 +1223,7 @@ def state_space_gp_log_likelihood_gradient(
     """
     if not isinstance(kernel, StateSpaceKernel):
         raise TypeError("kernel must be a StateSpaceKernel")
+    log_parameters = plain(log_parameters)
     if isinstance(log_parameters, str | bytes) or not isinstance(
         log_parameters, Sequence
     ):

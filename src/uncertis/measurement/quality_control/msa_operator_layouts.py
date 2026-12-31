@@ -45,6 +45,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import open_level as _level
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import nested
 from uncertis.measurement.quality_control._shared import wald as _wald
 from uncertis.measurement.quality_control.msa_intervals import ComponentInterval
 from uncertis.measurement.quality_control.msa_nested_destructive import (
@@ -1680,6 +1681,7 @@ def multistage_nested_study(
 
     """
     sizes: list[int] = []
+    y = nested(y)
     node: Any = y
     while isinstance(node, (list, tuple)):
         if len(node) == 0:

@@ -77,6 +77,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _positive_int
 from uncertis.core._checks import finite_real as _finite_real
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.inverse.benchmarks.imaging_pde import NonlinearBenchmark
 from uncertis.inverse.nonlinear.gauss_newton import ModelCounts
@@ -107,6 +108,7 @@ def _real_sequence(values: object, name: str) -> tuple[float, ...]:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of reals")
     return tuple(_finite_real(v, name) for v in values)
@@ -205,6 +207,7 @@ class TwoBodyRangeModel:
             raise ValueError("times must be non-empty and positive")
         if any(b <= a for a, b in zip(grid, grid[1:], strict=False)):
             raise ValueError("times must be strictly increasing")
+        stations = plain(stations)
         if isinstance(stations, (str, bytes)) or not isinstance(stations, Sequence):
             raise TypeError("stations must be a sequence of positions")
         pos = tuple(_real_sequence(s, "station") for s in stations)
@@ -1263,6 +1266,7 @@ def correlation_calibration_study(
         [EQ-INV-APP-ORBIT-004], [REF-TAPLEY-SCHUTZ-BORN-2004].
 
     """
+    seeds = plain(seeds)
     if isinstance(seeds, (str, bytes)) or not isinstance(seeds, Sequence):
         raise TypeError("seeds must be a sequence of integers")
     seed_list = tuple(seeds)

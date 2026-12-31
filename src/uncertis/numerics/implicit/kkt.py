@@ -124,6 +124,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number, seeded_generator
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import infinity_norm as _norm_inf
+from uncertis.core._plain import plain
 from uncertis.numerics._shared import matrix_norm_inf as _matrix_norm_inf
 from uncertis.numerics.implicit._shared import is_sequence as _is_sequence
 from uncertis.numerics.implicit._shared import scaled as _scaled
@@ -367,6 +368,7 @@ def _input_vector(name: str, values: object, size: int | None = None) -> Vector:
         No mathematical equation is evaluated. [REF-PYTHON-DATAMODEL].
 
     """
+    values = plain(values)
     if not _is_sequence(values):
         raise SolutionDerivativeInputError(f"{name} must be a sequence of numbers")
     assert isinstance(values, Sequence)
@@ -429,10 +431,11 @@ def _callback_vector(name: str, values: object, size: int) -> Vector:
         [EQ-IMPL-KKT-003].
 
     """
-    if not _is_sequence(values) or len(values) != size:  # type: ignore[arg-type]
+    values = plain(values)
+    if not _is_sequence(values) or len(values) != size:
         raise _Refusal("invalid_structure", f"{name} must return {size} numbers")
     out: list[float] = []
-    for item in values:  # type: ignore[attr-defined]
+    for item in values:
         if isinstance(item, bool) or not isinstance(item, int | float):
             raise _Refusal("invalid_structure", f"{name} must return real numbers")
         value = float(item)
@@ -462,11 +465,12 @@ def _callback_matrix(name: str, values: object, rows: int, cols: int) -> Matrix:
         [EQ-IMPL-KKT-003].
 
     """
-    if not _is_sequence(values) or len(values) != rows:  # type: ignore[arg-type]
+    values = plain(values)
+    if not _is_sequence(values) or len(values) != rows:
         raise _Refusal("invalid_structure", f"{name} must return {rows} rows")
     return tuple(
         _callback_vector(name, row, cols)
-        for row in values  # type: ignore[attr-defined]
+        for row in values
     )
 
 
@@ -1220,7 +1224,8 @@ def _input_matrix(name: str, values: object, *, rows: int | None = None) -> Matr
         No mathematical equation is evaluated. [REF-PYTHON-DATAMODEL].
 
     """
-    if not _is_sequence(values) or len(values) == 0:  # type: ignore[arg-type]
+    values = plain(values)
+    if not _is_sequence(values) or len(values) == 0:
         raise SolutionDerivativeInputError(
             f"{name} must be a non-empty sequence of rows"
         )
@@ -1683,11 +1688,12 @@ def _has_nonfinite(values: object) -> bool:
         No mathematical equation is evaluated. [EQ-IMPL-KKT-003].
 
     """
+    values = plain(values)
     if not _is_sequence(values):
         return False
     return any(
         isinstance(v, int | float) and not isinstance(v, bool) and not math.isfinite(v)
-        for v in values  # type: ignore[attr-defined]
+        for v in values
     )
 
 

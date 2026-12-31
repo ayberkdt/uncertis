@@ -45,6 +45,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg import (
     cholesky_semidefinite,
     inverse_spd,
@@ -102,6 +103,7 @@ def _rows(values: Sequence[object], name: str) -> Matrix:
     """
     rows: list[Vector] = []
     for item in values:
+        item = plain(item)
         if isinstance(item, Sequence) and not isinstance(item, str):
             rows.append(_vector(item, name))
         else:

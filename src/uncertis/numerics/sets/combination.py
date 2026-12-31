@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 
 from uncertis._scimeta import equation as _equation
+from uncertis.core._plain import plain
 from uncertis.numerics.sets.constrained import ConstrainedZonotope
 from uncertis.numerics.sets.convex import ConvexSet, checked
 from uncertis.numerics.sets.relations import Relation
@@ -65,7 +66,7 @@ class SumOfImages(ConvexSet):
         if len(sizes) != 1 or not fits:
             raise ValueError("the matrices do not fit the sets")
         n = sizes.pop()
-        shift = tuple(map(float, self.shift or (0.0,) * n))
+        shift = tuple(map(float, plain(self.shift) or (0.0,) * n))
         if len(shift) != n:
             raise ValueError("the shift does not fit the sets")
         relation = Relation.EXACT

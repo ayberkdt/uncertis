@@ -72,6 +72,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.autodiff._kink_policy import kink_refusal, strict_kinks_active
 from uncertis.numerics.special.polygamma import digamma as _float_digamma
@@ -1947,6 +1948,7 @@ def _point(x: Sequence[float], name: str = "x") -> tuple[float, ...]:
         Project validation policy [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
 
     """
+    x = plain(x)
     if isinstance(x, str | bytes) or not isinstance(x, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     point = tuple(_coordinate(v, f"{name}[{i}]") for i, v in enumerate(x))
@@ -2299,6 +2301,7 @@ def jacobian(
     seeds = _seeds(point)
     with _differentiation(seeds[0].order):
         outputs = function(seeds)
+    outputs = plain(outputs)
     if isinstance(outputs, str | bytes) or not isinstance(outputs, Sequence):
         raise TypeError("function must return a sequence")
     return tuple(_first_order(item, len(point), seeds[0].order)[1] for item in outputs)

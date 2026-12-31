@@ -81,6 +81,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -958,6 +959,7 @@ class ModalUpdatingProblem:
                 [EQ-INV-MODAL-006]. No new equation is introduced.
 
             """
+            value = plain(value)
             if isinstance(value, Sequence):
                 values = tuple(_positive(v, name) for v in value)
                 if len(values) != count:

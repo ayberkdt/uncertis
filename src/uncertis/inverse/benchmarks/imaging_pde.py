@@ -57,6 +57,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _positive_int
 from uncertis.core._checks import finite_real as _finite_real
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.inverse.benchmarks.catalog import (
     BenchmarkCase,
@@ -602,6 +603,7 @@ def parallel_beam_rays(
             raise ValueError("angle_span must not exceed pi")
         values = [a * span / number for a in range(number)]
     else:
+        angles = plain(angles)
         if isinstance(angles, (str, bytes)) or not isinstance(angles, Sequence):
             raise TypeError("angles must be an integer or a sequence of reals")
         values = [_finite_real(a, "angle") for a in angles]
@@ -652,6 +654,7 @@ class RayTransformOperator(OperatorBase):
 
         """
         n = _positive_int(size, "size", 2)
+        rays = plain(rays)
         if isinstance(rays, (str, bytes)) or not isinstance(rays, Sequence):
             raise TypeError("rays must be a sequence of (angle, offset) pairs")
         if not rays:
@@ -938,6 +941,7 @@ def exponential_decay_benchmark(
         lo, hi = (0.0, 3.0 / r) if design == "identifiable" else (5.0 / r, 6.0 / r)
         grid = [lo + (hi - lo) * i / (k - 1) for i in range(k)]
     else:
+        times = plain(times)
         if isinstance(times, (str, bytes)) or not isinstance(times, Sequence):
             raise TypeError("times must be a sequence of reals")
         grid = [_finite_real(t, "time") for t in times]
@@ -1216,6 +1220,7 @@ def elliptic_benchmark(
         count = _positive_int(sensors, "sensors", 1)
         positions = [(j + 1) / (count + 1) for j in range(count)]
     else:
+        sensors = plain(sensors)
         if isinstance(sensors, (str, bytes)) or not isinstance(sensors, Sequence):
             raise TypeError("sensors must be an integer or a sequence of reals")
         positions = [_finite_real(s, "sensor") for s in sensors]

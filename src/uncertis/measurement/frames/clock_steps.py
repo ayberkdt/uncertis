@@ -34,6 +34,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
 from uncertis.core._checks import finite_entries, finite_real
+from uncertis.core._plain import plain
 from uncertis.core.timescales import TimeScale, TimeStamp
 from uncertis.numerics.linalg import inverse_spd, matmul, transpose
 
@@ -364,6 +365,7 @@ def fit_stepped_clock_model(
         [EQ-MEAS-TIME-062], [EQ-MEAS-TIME-043].
 
     """
+    covariance = plain(covariance)
     finite_entries(covariance or (), "covariance")
     if degree not in (1, 2):
         raise ValueError("degree must be 1 or 2")

@@ -25,6 +25,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._plain import plain
 from uncertis.numerics import digamma
 from uncertis.stats.information._units import InformationUnit, unit_factor
 
@@ -58,6 +59,7 @@ def _points(samples: Iterable[object], *, name: str) -> Points:
     """
     points: list[tuple[float, ...]] = []
     for index, item in enumerate(samples):
+        item = plain(item)
         if isinstance(item, Sequence) and not isinstance(item, str):
             point = tuple(
                 require_finite_real(value, name=f"{name}[{index}]") for value in item

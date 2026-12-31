@@ -78,6 +78,7 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector
@@ -172,6 +173,7 @@ def _positive_steps(step: float | Sequence[float], dimension: int) -> tuple[floa
         [EQ-INF-DA-001].
 
     """
+    step = plain(step)
     if isinstance(step, Sequence):
         values = tuple(require_finite_real(s, name="step") for s in step)
         if len(values) != dimension:
@@ -274,6 +276,7 @@ def delayed_acceptance_metropolis(
                 "pcn requires log_prior='standard_normal' (standard-normal prior "
                 "and log-likelihood callables)"
             )
+        step = plain(step)
         if isinstance(step, Sequence):
             raise ValueError("pcn step must be a scalar beta")
         beta = require_finite_real(step, name="step")

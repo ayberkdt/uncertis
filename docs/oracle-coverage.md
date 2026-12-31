@@ -201,6 +201,7 @@ Stored JSON files that are not registered as oracles:
 - `benchmarks/results/tensor_uncertainty.json`: benchmark record (ADR-0634); a test compares the report with it.
 - `benchmarks/results/velocity_hold.json`: study record; no test uses it as an expected value.
 - `benchmarks/results/velocity_targeting.json`: study record; no test uses it as an expected value.
+- `tests/data/calls_with_arrays.json`: arguments of public functions without results (ADR-0759); the test compares each function with itself.
 
 ## Mutation checks
 

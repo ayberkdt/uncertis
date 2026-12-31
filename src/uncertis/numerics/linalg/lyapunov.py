@@ -72,6 +72,7 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg._complex_rows import product, triangular_sylvester
 from uncertis.numerics.linalg._exponential import (
     exponential,
@@ -139,6 +140,7 @@ def _square(matrix: Any, exact: bool, name: str) -> _Table:
         # Ordinary matrices are checked at once. For the others the reason follows.
         with suppress(TypeError, ValueError):
             return as_matrix(matrix, name=name, square=True)
+    matrix = plain(matrix)
     if isinstance(matrix, str | bytes) or not isinstance(matrix, Sequence):
         raise TypeError(f"{name} must be a sequence of rows")
     size = len(matrix)
@@ -146,6 +148,7 @@ def _square(matrix: Any, exact: bool, name: str) -> _Table:
         raise ValueError(f"{name} must not be empty")
     rows: _Rows = []
     for i, row in enumerate(matrix):
+        row = plain(row)
         if isinstance(row, str | bytes) or not isinstance(row, Sequence):
             raise TypeError(f"{name}[{i}] must be a sequence of real numbers")
         if len(row) != size:

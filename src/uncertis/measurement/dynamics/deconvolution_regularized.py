@@ -57,6 +57,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
+from uncertis.core._plain import plain
 from uncertis.measurement.dynamics.dynamic_calibration import (
     Deconvolution,
     convolution_matrix,
@@ -348,6 +349,7 @@ def _spectrum(value: float | Sequence[float], size: int, name: str) -> Vector:
         [EQ-MEAS-SIG-061].
 
     """
+    value = plain(value)
     if isinstance(value, Sequence):
         values = as_vector(value, name=name)
         if len(values) != size:

@@ -42,6 +42,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.graph import trace_program
 from uncertis.numerics.ode.ensemble import integrate_ensemble
 from uncertis.numerics.ode.taylor_series import SectionCrossing, TaylorFlow
@@ -192,6 +193,7 @@ def ftle_field(
         [EQ-DYN-FTLE-001], [REF-SHADDEN-LEKIEN-MARSDEN-2005].
 
     """
+    parameters = plain(parameters)
     if duration == 0.0:
         raise ValueError("duration must not be zero")
     n = flow.dimension

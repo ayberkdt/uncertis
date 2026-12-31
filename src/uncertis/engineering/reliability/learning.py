@@ -29,6 +29,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.uq.modeling import standard_normal_cdf
 
@@ -411,6 +412,7 @@ def probability_bounds(
     """
     finite_entries(means, "means")
     finite_entries(variances, "variances")
+    means, variances = plain(means), plain(variances)
     k = require_finite_real(quantile, name="quantile")
     if k <= 0.0:
         raise ValueError("quantile must be positive")

@@ -79,6 +79,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
 from uncertis.core._checks import value_or_none
+from uncertis.core._plain import plain
 from uncertis.inverse.nonlinear._fitting_units import (
     Measure,
     measured_sizes,
@@ -226,6 +227,7 @@ def _vector(values: object, size: int, name: str) -> Vector:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []

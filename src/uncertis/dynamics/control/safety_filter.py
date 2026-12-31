@@ -19,6 +19,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core._plain import plain
 from uncertis.dynamics.control.structure import ControlAffineSystem
 from uncertis.numerics.autodiff.forward import admath, value_and_gradient
 from uncertis.numerics.optimize.convex.inequality_qp import solve_convex_qp
@@ -93,6 +94,7 @@ class SafetyFilter:
         if not limits or not system.inputs:
             raise ValueError("a filter needs an input and a limit")
         self.uncertainty: float | tuple[float, ...]
+        uncertainty = plain(uncertainty)
         if isinstance(uncertainty, Sequence):
             sizes = self.uncertainty = tuple(map(float, uncertainty))
             if len(sizes) != system.dimension:

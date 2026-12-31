@@ -40,6 +40,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.stats.distributions import Binomial, FisherF, StudentT
 from uncertis.stats.inference import t_test_power
@@ -457,6 +458,7 @@ def sequential_crossing_probability(
         [EQ-MEAS-PLAN-005].
 
     """
+    boundaries = plain(boundaries)
     if len(boundaries) != len(information_fractions) or not boundaries:
         raise ValueError("one boundary per look is required")
     c = [_positive(v, "boundary") for v in boundaries]

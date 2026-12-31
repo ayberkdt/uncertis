@@ -2104,6 +2104,7 @@
   "unregistered_data_files": {
     "benchmarks/results/case_b2_elastic_bar.json": "study record; the test recomputes it from its own rows and uses exact rational oracles, not this file, as expected values",
     "benchmarks/results/special_function_errors.json": "measurement record (ADR-0724) with the hardest points and their exact values from ball arithmetic; the test evaluates the functions there again",
+    "tests/data/calls_with_arrays.json": "arguments of public functions without results (ADR-0759); the test compares each function with itself",
     "benchmarks/results/batch_gaussian.json": "performance record; no test uses it as an expected value",
     "benchmarks/results/case_b1_inverse_diffusion.json": "benchmark record (ADR-0433); the test checks its structure and internal consistency, not values as expected results",
     "benchmarks/results/computing_core_before_py311.json": "performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value",

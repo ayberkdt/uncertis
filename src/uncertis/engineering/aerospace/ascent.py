@@ -76,6 +76,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real
 from uncertis.core._checks import non_negative_real as _non_negative
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.aerospace.liquid_engine import EnginePerformance
@@ -345,6 +346,8 @@ class DragModel:
             [EQ-AERO-ASC-004]. No equation is evaluated.
 
         """
+        object.__setattr__(self, "mach", tuple(plain(self.mach)))
+        object.__setattr__(self, "coefficients", tuple(plain(self.coefficients)))
         if not self.coefficients:
             raise ValueError("coefficients must not be empty")
         if self.mach:

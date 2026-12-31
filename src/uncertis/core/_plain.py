@@ -8,7 +8,8 @@ without a word. So the methods read them first, with the functions of this modul
 itself is not needed and not loaded.
 
 Main entry points:
-    ``plain``: an array as nested lists of floats.
+    ``plain``: an array as nested lists.
+    ``nested``: arrays at any level of nested lists.
     ``floats_of``: a tuple of numbers of several types as floats.
     ``floats_by_the_first``: a vector or matrix whose first number is no float.
 
@@ -28,18 +29,20 @@ from typing import Any
 
 from uncertis._scimeta import source as _source
 
-__all__ = ["floats_by_the_first", "floats_of", "plain"]
+__all__ = ["floats_by_the_first", "floats_of", "nested", "plain"]
 
 _ROWS = frozenset({tuple, list})
 
 
 @_source("REF-UNCERTIS-API", where=None, relation="background")
 def plain(values: Any) -> Any:
-    """Return an array of NumPy as nested lists of floats, everything else as it is.
+    """Return an array of NumPy as nested lists, everything else as it is.
 
     Args:
         values: Any object. Arrays of floats with up to 64 bits or of whole numbers are
-            read.
+            read as floats. Complex numbers and arrays of objects are read as they are:
+            a function with arrays of NumPy inside returns such an array if it is called
+            with the numbers of an automatic derivative.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
@@ -48,10 +51,28 @@ def plain(values: Any) -> Any:
     kind = type(values)
     if kind.__name__ != "ndarray" or kind.__module__ != "numpy":
         return values
-    entries = values.dtype
-    if entries.kind == "f" and entries.itemsize <= 8:
-        return values.tolist()
-    return values.astype(float).tolist() if entries.kind in "iu" else values
+    kind, size = values.dtype.kind, values.dtype.itemsize
+    if kind in "iu":
+        return values.astype(float).tolist()
+    read = kind == "O" or (kind == "f" and size <= 8) or (kind == "c" and size <= 16)
+    return values.tolist() if read else values
+
+
+@_source("REF-UNCERTIS-API", where=None, relation="background")
+def nested(values: Any) -> Any:
+    """Return nested lists in which arrays of NumPy at any level are lists as well.
+
+    Args:
+        values: Numbers in lists of any depth, such as groups of different sizes.
+
+    References:
+        [REF-UNCERTIS-API]. No mathematical equation is evaluated.
+
+    """
+    values = plain(values)
+    if type(values) not in _ROWS or all(type(v) is float for v in values):
+        return values
+    return [nested(v) for v in values]
 
 
 @_source("REF-UNCERTIS-API", where=None, relation="background")

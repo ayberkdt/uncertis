@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.tensor._kernels import active_kernels
 from uncertis.numerics.tensor.matrix import TensorMatrix
 from uncertis.numerics.tensor.train import TensorTrain
@@ -413,6 +414,7 @@ def invert_kronecker_sum(
         [EQ-TEN-EXP-002], [EQ-TEN-EXP-001], [REF-GRASEDYCK-2004].
 
     """
+    matrices = plain(matrices)
     if not matrices or (masses is not None and len(masses) != len(matrices)):
         raise ValueError("one matrix per index is needed")
     bases, eigenvalues = [], []

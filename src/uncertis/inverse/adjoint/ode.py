@@ -74,6 +74,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least as _int_at_least
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.inverse._shared import is_finite as _is_finite
 from uncertis.inverse.benchmarks.imaging_pde import NonlinearBenchmark
@@ -131,6 +132,7 @@ def _vector(values: object, size: int, name: str, *, finite: bool = True) -> Vec
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     if len(values) != size:
@@ -181,6 +183,7 @@ def _matrix(values: object, rows: int, cols: int, name: str) -> list[list[float]
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a matrix (sequence of rows)")
     if len(values) != rows:
@@ -549,6 +552,7 @@ class ODEForwardModel:
         if p >= 1 and not callable(system.parameter_jacobian):
             raise ValueError("parameter_jacobian is required when p >= 1")
         start = _real(t0, "t0")
+        times = plain(times)
         if isinstance(times, (str, bytes)) or not isinstance(times, Sequence):
             raise TypeError("times must be a sequence of real numbers")
         stamps = _vector(times, len(times), "times")
@@ -559,6 +563,7 @@ class ODEForwardModel:
             if stamp < previous or (index > 0 and stamp == previous):
                 raise ValueError("times must be strictly increasing and >= t0")
             previous = stamp
+        observation_matrix = plain(observation_matrix)
         if isinstance(observation_matrix, (str, bytes)) or not isinstance(
             observation_matrix, Sequence
         ):
@@ -1433,6 +1438,7 @@ class SimulatorAdapter:
                 )
             ) from error
         self._elapsed += time.perf_counter() - started
+        raw = plain(raw)
         if isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence):
             raise SimulatorFailureError(
                 self._fail(
@@ -1835,6 +1841,7 @@ class HeatCoefficientModel:
             _real(initial_condition((i + 1) * self._h), "initial_condition value")
             for i in range(self._n)
         )
+        sensors = plain(sensors)
         if isinstance(sensors, (str, bytes)) or not isinstance(sensors, Sequence):
             raise TypeError("sensors must be a sequence of real numbers")
         pos = _vector(sensors, len(sensors), "sensors")

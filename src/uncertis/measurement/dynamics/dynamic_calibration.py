@@ -61,6 +61,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._plain import plain
 from uncertis.inverse.linear.regularization import (
     discrepancy_principle,
     generalized_cross_validation,
@@ -982,6 +983,7 @@ def _per_point(value: float | Sequence[float], count: int, name: str) -> Vector:
         [EQ-MEAS-SIG-023]. No mathematical equation is evaluated.
 
     """
+    value = plain(value)
     if isinstance(value, Sequence):
         out = as_vector(value, name=name)
     else:

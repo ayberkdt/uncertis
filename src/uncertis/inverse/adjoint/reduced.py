@@ -85,6 +85,7 @@ from typing import Any, Protocol
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.inverse.forward.elliptic import adjoint_gradient
 from uncertis.numerics import rk4_adjoint_gradient
 
@@ -490,6 +491,7 @@ def _check_vector(name: str, values: Sequence[Number], size: int) -> Vec:
         [EQ-INV-REDUCED-002]. No mathematical equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     if len(values) != size:
@@ -1718,6 +1720,7 @@ class ForwardMapFunctional:
         k = int(model.output_dimension)
         self.model = model
         self.data = _check_vector("data", data, k)
+        noise = plain(noise)
         if isinstance(noise, Sequence):
             sigma = _check_vector("noise", noise, k)
         else:

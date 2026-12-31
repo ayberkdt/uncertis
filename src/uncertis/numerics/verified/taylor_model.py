@@ -49,6 +49,7 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError, _TapeOperand
 from uncertis.numerics.autodiff.graph import UNARY_FUNCTIONS, Program
 from uncertis.numerics.autodiff.recurrences import univariate_coefficients
@@ -710,5 +711,5 @@ def taylor_model(
         [EQ-VER-TM-001], [REF-MAKINO-BERZ-1999].
 
     """
-    result = function(taylor_model_variables(box, order))
+    result = plain(function(taylor_model_variables(box, order)))
     return tuple(result) if isinstance(result, Sequence) else result

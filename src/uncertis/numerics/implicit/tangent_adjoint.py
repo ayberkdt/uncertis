@@ -99,6 +99,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import infinity_norm as _norm_vector
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.autodiff.forward import gradient as _ad_gradient
 from uncertis.numerics.autodiff.forward import jacobian as _ad_jacobian
@@ -269,6 +270,7 @@ def _vector(name: str, values: Sequence[float], size: int | None = None) -> Vect
         No mathematical equation is evaluated. [REF-PYTHON-DATAMODEL].
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise ImplicitDerivativeError(f"{name} must be a sequence of numbers")
     if not values or (size is not None and len(values) != size):
@@ -302,6 +304,7 @@ def _matrix(
         No mathematical equation is evaluated. [REF-PYTHON-DATAMODEL].
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise ImplicitDerivativeError(f"{name} must be a sequence of rows")
     if len(values) != rows:
@@ -487,6 +490,7 @@ def _derivative_list(
             return tuple(((0.0,) * shape[1],) * shape[0] for _ in range(p))
         return tuple((0.0,) * shape for _ in range(p))
     items = _resolve(spec, theta)
+    items = plain(items)
     if isinstance(items, str | bytes) or not isinstance(items, Sequence):
         raise ImplicitDerivativeError(f"{name} must be a sequence of derivatives")
     if len(items) != p:
@@ -535,6 +539,7 @@ def _linear_data(
             "a callable rhs needs rhs_derivatives (None would mean zero)"
         )
     raw_matrix = _resolve(matrix, theta)
+    raw_matrix = plain(raw_matrix)
     if isinstance(raw_matrix, str | bytes) or not isinstance(raw_matrix, Sequence):
         raise ImplicitDerivativeError("matrix must be a sequence of rows")
     n = len(raw_matrix)
@@ -767,6 +772,7 @@ def _goal_gradients(
         raise ImplicitDerivativeError(f"goal value is not usable: {error}") from error
     if goal_gradient is not None:
         raw = goal_gradient(u, theta)
+        raw = plain(raw)
         if (
             isinstance(raw, str | bytes)
             or not isinstance(raw, Sequence)

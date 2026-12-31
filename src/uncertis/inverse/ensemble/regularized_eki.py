@@ -47,6 +47,7 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -586,6 +587,7 @@ def _vector(values: object, name: str) -> Vector:
         [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     if not values:
@@ -627,8 +629,10 @@ def _validate_update_inputs(
         [REF-UNCERTIS-VALIDATION], [EQ-INV-TEKI-001].
 
     """
+    ensemble = plain(ensemble)
     if isinstance(ensemble, (str, bytes)) or not isinstance(ensemble, Sequence):
         raise TypeError("ensemble must be a sequence of vectors")
+    predictions = plain(predictions)
     if isinstance(predictions, (str, bytes)) or not isinstance(predictions, Sequence):
         raise TypeError("predictions must be a sequence of vectors")
     members = [_vector(row, f"ensemble[{j}]") for j, row in enumerate(ensemble)]

@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
@@ -658,7 +659,7 @@ def factor_analysis(
     else:
         matrix = tuple(
             tuple(require_finite_real(v, name="covariance") for v in row)
-            for row in covariance or ()
+            for row in plain(covariance) or ()
         )
         n_obs = None if observations is None else int(observations)
     correlation = _to_correlation(symmetrize(matrix, relative_tolerance=1e-9))

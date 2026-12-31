@@ -49,6 +49,7 @@ from uncertis.core import (
 )
 from uncertis.core._checks import known_number
 from uncertis.core._checks import positive_integer as _positive_integer
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.numerics import integrate
 from uncertis.numerics.linalg import (
@@ -808,9 +809,10 @@ def _as_floats(output: object) -> tuple[float, ...]:
         [EQ-MEAS-GUM-007]. No mathematical equation is evaluated.
 
     """
+    output = plain(output)
     if isinstance(output, Sequence) and not isinstance(output, str | bytes):
         return tuple(float(v) for v in output)
-    return (float(output),)  # type: ignore[arg-type]
+    return (float(output),)
 
 
 @_equation("EQ-MEAS-GUM-007")

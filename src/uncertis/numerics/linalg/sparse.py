@@ -77,6 +77,7 @@ from typing import Any, Literal, Self, SupportsIndex, TypeAlias, TypeVar
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled
 from uncertis.numerics.linalg.dense import Matrix, Vector
 from uncertis.numerics.linalg.operators import Parts, _vector
@@ -1892,6 +1893,7 @@ def to_csr(source: object) -> CSRMatrix:
         return source.to_csr()
     if isinstance(source, COOBuilder):
         return source.to_csr()
+    source = plain(source)
     if isinstance(source, (tuple, list)):
         converted = from_dense(source, format="csr")
         assert isinstance(converted, CSRMatrix)
@@ -1926,6 +1928,7 @@ def to_csc(source: object) -> CSCMatrix:
         return source.to_csc()
     if isinstance(source, COOBuilder):
         return source.to_csc()
+    source = plain(source)
     if isinstance(source, (tuple, list)):
         converted = from_dense(source, format="csc")
         assert isinstance(converted, CSCMatrix)

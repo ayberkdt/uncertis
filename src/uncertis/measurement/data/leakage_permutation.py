@@ -46,6 +46,7 @@ from uncertis.core._checks import (
     positive_int,
     seeded_generator,
 )
+from uncertis.core._plain import plain
 
 __all__ = ["LeakagePermutationResult", "leakage_permutation_test"]
 
@@ -104,6 +105,7 @@ def _group_means(
         [EQ-MEAS-INT-063].
 
     """
+    errors = plain(errors)
     if len(errors) != len(groups):
         raise ValueError("errors and groups must have the same length")
     if not errors:

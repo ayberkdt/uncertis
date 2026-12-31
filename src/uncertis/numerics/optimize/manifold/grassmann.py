@@ -35,6 +35,7 @@ from collections.abc import Sequence
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -401,6 +402,7 @@ class Grassmann(_EmbeddedBase):
             [EQ-OPT-GRASS-003]. The mean of the logarithms is zero.
 
         """
+        points = plain(points)
         shares = [1.0] * len(points) if weights is None else [float(w) for w in weights]
         finite_entries(shares, "weights")
         total = math.fsum(shares)

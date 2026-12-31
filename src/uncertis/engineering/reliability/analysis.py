@@ -11,6 +11,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import seeded_generator
 from uncertis.core._draws import normal_rows
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.validation import (
     require_finite_real,
@@ -91,6 +92,7 @@ class LimitState:
             [EQ-REL-LIMIT-001], [REF-MELCHERS-BECK-2018, Chapter 3].
 
         """
+        sample = plain(sample)
         if not isinstance(sample, Sequence):
             raise TypeError("sample must be a sequence")
         vector = tuple(
@@ -288,11 +290,12 @@ class LinearNormalFORMResult:
         residual = require_finite_real(
             self.boundary_residual, name="boundary_residual"
         )
-        if not self.design_point or len(self.design_point) != len(self.unit_normal):
+        given = plain(self.design_point)
+        if not given or len(given) != len(self.unit_normal):
             raise ValueError("FORM vectors must be non-empty and equally sized")
         point = tuple(
             require_finite_real(value, name=f"design_point[{index}]")
-            for index, value in enumerate(self.design_point)
+            for index, value in enumerate(given)
         )
         normal = tuple(
             require_finite_real(value, name=f"unit_normal[{index}]")

@@ -54,6 +54,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.inverse.ensemble.regularized_eki import (
@@ -308,6 +309,7 @@ def _distance_matrix(values: object, rows: int, cols: int, name: str) -> Matrix:
         [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a nested sequence of real numbers")
     matrix = tuple(_vector(row, f"{name}[{i}]") for i, row in enumerate(values))

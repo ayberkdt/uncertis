@@ -56,6 +56,7 @@ from operator import add
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.inverse._shared import int_at_least as _positive_int
 from uncertis.inverse.forward._shared import positive as _positive_real
 from uncertis.inverse.forward.elliptic import TridiagonalFactorization
@@ -128,6 +129,7 @@ def _real_list(name: str, values: Sequence[float]) -> list[float]:
         [EQ-INV-HEAT-004]. Input validation only.
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []

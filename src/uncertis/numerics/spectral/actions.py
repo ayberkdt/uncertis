@@ -42,6 +42,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.linalg import CSRMatrix, LinearOperator, symmetric_eigen
 
@@ -224,6 +225,7 @@ def phi_action(
 
     """
     integer_at_least(space, "space")
+    vectors = plain(vectors)
     if not vectors:
         raise ValueError("at least one vector is needed")
     finite_entries(vectors, "vectors")

@@ -57,6 +57,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_int as _positive_int
 from uncertis.core._dense import euclidean_norm as _euclidean_norm
 from uncertis.core._dense import symmetric_part as _symmetric
+from uncertis.core._plain import plain
 from uncertis.numerics import (
     AutodiffUnsupportedError,
     admath,
@@ -933,6 +934,7 @@ def four_dimensional_variational_cost(
     if len(b_matrix) != len(x_b):
         raise ValueError("background_covariance must match the state dimension")
     r_matrix = symmetrize(observation_covariance, name="observation_covariance")
+    observations = plain(observations)
     if isinstance(observations, str | bytes) or not isinstance(observations, Sequence):
         raise TypeError("observations must be a sequence of vectors or None")
     if not observations:

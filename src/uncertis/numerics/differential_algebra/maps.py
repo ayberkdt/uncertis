@@ -58,6 +58,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.differential_algebra.monomials import (
     DEFAULT_MAX_COEFFICIENTS,
     MonomialBasis,
@@ -132,6 +133,7 @@ class TaylorMap:
                 )
             if part.exact != first.exact:
                 raise TypeError("exact and float components cannot be mixed")
+        center = plain(center)
         if isinstance(center, str | bytes) or not isinstance(center, Sequence):
             raise TypeError("center must be a sequence of real numbers")
         point = tuple(
@@ -336,6 +338,7 @@ class TaylorMap:
             [REF-BERZ-1999].
 
         """
+        point = plain(point)
         if isinstance(point, str | bytes) or not isinstance(point, Sequence):
             raise TypeError("point must be a sequence of real numbers")
         if len(point) != len(self._center):
@@ -582,6 +585,7 @@ def taylor_expand(
     )
     basis = variables[0].basis
     output = function(variables)
+    output = plain(output)
     if isinstance(output, TruncatedSeries) or _is_scalar(output):
         items: Sequence[object] = (output,)
     elif isinstance(output, Sequence) and not isinstance(output, str | bytes):

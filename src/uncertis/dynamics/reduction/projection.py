@@ -15,6 +15,7 @@ from operator import mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.core._plain import nested
 from uncertis.dynamics.reduction.systems import LinearSystem
 from uncertis.numerics.linalg import cholesky
 from uncertis.numerics.matrix_equations import ShiftedSystem, StableForm, decay_rate
@@ -83,6 +84,7 @@ def project(
     """
     shifted = solver or ShiftedSystem(system.state, system.mass)
     n = system.size
+    space = nested(space)
     if any(len(c) != n for c in space):
         raise ValueError("the columns of the space must have one entry per state")
     finite_entries(space, "the space")

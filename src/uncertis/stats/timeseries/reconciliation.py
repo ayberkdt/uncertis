@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import (
     Matrix,
@@ -625,6 +626,7 @@ def reconcile_forecasts(
         [REF-WICKRAMASURIYA-ATHANASOPOULOS-HYNDMAN-2019].
 
     """
+    covariance = plain(covariance)
     if method not in _METHODS:
         raise ValueError(f"method must be one of {_METHODS}")
     matrix = (

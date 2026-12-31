@@ -22,6 +22,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core._plain import plain
 from uncertis.dynamics._certificates import centred, optimized, rate_of
 from uncertis.numerics.linalg._subspaces import fraction_of
 from uncertis.numerics.optimize.polynomial.algebra import Polynomial, monomials
@@ -669,7 +670,7 @@ def _spread(diffusion: Field, n: int) -> list[list[Polynomial]]:
     """
     names = [Polynomial.variable(n, i) for i in range(n)]
     rows = []
-    for row in diffusion(names):
+    for row in map(plain, plain(diffusion(names))):
         entries = row if isinstance(row, Sequence) else (row,)
         rows.append(
             [

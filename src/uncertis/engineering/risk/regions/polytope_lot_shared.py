@@ -125,6 +125,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.engineering.risk.regions.polyhedron import (
     Polyhedron,
     polyhedron_global_risks,
@@ -237,6 +238,7 @@ def _factor(matrix: Sequence[Sequence[float]], size: int) -> list[list[float]]:
         evaluated.
 
     """
+    matrix = plain(matrix)
     if (
         not isinstance(matrix, Sequence)
         or isinstance(matrix, (str, bytes))

@@ -141,6 +141,7 @@ from typing import Any, Protocol, cast, runtime_checkable
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.autodiff.oracle import (
     FiniteDifference,
@@ -308,6 +309,9 @@ class GradientResult:
             raise ValueError("step must be finite and positive")
         if self.function_evaluations < 0 or self.backward_sweeps < 0:
             raise ValueError("counts must be non-negative")
+        read = plain(self.gradient)
+        if read is not self.gradient:
+            object.__setattr__(self, "gradient", tuple(read))
         if self.gradient is not None and not isinstance(self.gradient, tuple):
             raise TypeError("gradient must be a tuple or None")
 
@@ -1357,6 +1361,7 @@ def compare_gradients(
     for provider in (first, second):
         if not isinstance(provider, GradientProvider):
             raise TypeError("both arguments must satisfy GradientProvider")
+    points = plain(points)
     if isinstance(points, str | bytes) or not isinstance(points, Sequence):
         raise TypeError("points must be a sequence of points")
     lower = _scalar(floor, "floor")

@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core._plain import plain
 from uncertis.numerics.tensor._kernels import active_kernels
 from uncertis.numerics.tensor._sweeps import Working
 from uncertis.numerics.tensor.cross import CrossResult, interpolate_tensor
@@ -213,6 +214,7 @@ class QuanticsGrid:
             zero to one, so that the entries stay moderate.
 
         """
+        coefficients = plain(coefficients)
         if not coefficients:
             raise ValueError("a polynomial needs a coefficient")
         count = len(coefficients)

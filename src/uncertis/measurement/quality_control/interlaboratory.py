@@ -52,6 +52,7 @@ from uncertis.core import (
     resolve_stream,
 )
 from uncertis.core._checks import known_number
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg import (
     inverse_spd,
     log_det_spd,
@@ -1236,6 +1237,7 @@ def consensus_monte_carlo(
     if replicates < 100:
         raise ValueError("at least 100 replicates are required")
     p = require_probability(level, name="level")
+    dof = plain(dof)
     if dof is None:
         nus = [uncertainty_degrees_of_freedom(fit.u)] * fit.size
     elif isinstance(dof, Sequence):

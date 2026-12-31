@@ -38,6 +38,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import count_at_least as _count
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import plain
 from uncertis.measurement.design.blocking.protocols import (
     ExperimentProtocol,
     _canonical_json,
@@ -148,6 +149,12 @@ class BettingPlan:
             raise ValueError("regularised must be a bool")
         _count(self.grid_size, "grid_size", 2)
         _checked_seed(self.seed)
+        for name in (
+            "information_fractions",
+            "efficacy_boundaries",
+            "futility_boundaries",
+        ):
+            object.__setattr__(self, name, tuple(plain(getattr(self, name))))
         if not self.reproduces_boundaries():
             raise ValueError("declared futility boundaries do not reproduce")
 

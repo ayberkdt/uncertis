@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0758)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0759)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,12 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Fixed (arrays of NumPy at every public function, ADR-0759)
+
+- 236 of 2,567 public functions with vectors or matrices refused an array of NumPy, among them `matrix_exponential`, `conjugate_gradient`, `gmres`, `gradient`, `jacobian` and `random_walk_metropolis`. They read it now, also as a list of
+  arrays. A model that returns an array works with `jacobian`, `propagate_gum`, `propagate_samples` and the other functions that call it, also if it multiplies arrays with numbers that carry a derivative.
+- `tools/array_screen.py` runs test files, calls the public functions a second time with arrays, and reports refusals and results that differ in any bit.
 
 ### Fixed (exponentials and powers without a digit, ADR-0758)
 

@@ -97,6 +97,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
+from uncertis.core._plain import plain
 from uncertis.numerics.implicit._shared import is_sequence as _is_sequence
 from uncertis.numerics.implicit.kkt import (
     FINITE_DIFFERENCE_STEPS,
@@ -916,10 +917,11 @@ def _vector(what: str, values: object, size: int, *, finite: bool = True) -> Vec
         No mathematical equation is evaluated. [REF-PYTHON-DATAMODEL].
 
     """
-    if not _is_sequence(values) or len(values) != size:  # type: ignore[arg-type]
+    values = plain(values)
+    if not _is_sequence(values) or len(values) != size:
         raise _Gate("invalid_structure", "invalid_shape", f"{what} must have {size}")
     out: list[float] = []
-    for item in values:  # type: ignore[attr-defined]
+    for item in values:
         if isinstance(item, bool) or not isinstance(item, int | float):
             raise _Gate("invalid_structure", "invalid_shape", f"{what} is not real")
         value = float(item)
@@ -951,11 +953,12 @@ def _matrix(what: str, rows: object, n_rows: int, n_cols: int) -> Matrix:
         No mathematical equation is evaluated. [REF-PYTHON-DATAMODEL].
 
     """
-    if not _is_sequence(rows) or len(rows) != n_rows:  # type: ignore[arg-type]
+    rows = plain(rows)
+    if not _is_sequence(rows) or len(rows) != n_rows:
         raise _Gate(
             "invalid_structure", "invalid_shape", f"{what} must have {n_rows} rows"
         )
-    return tuple(_vector(what, row, n_cols) for row in rows)  # type: ignore[attr-defined]
+    return tuple(_vector(what, row, n_cols) for row in rows)
 
 
 @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")

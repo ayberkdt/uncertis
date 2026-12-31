@@ -20,6 +20,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.core._checks import finite_value as _finite_value
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled
 from uncertis.core.many_points import (
     Ahead,
@@ -66,6 +67,7 @@ def _per_coordinate(
     """
     if value is None:
         return (default,) * size
+    value = plain(value)
     if isinstance(value, Sequence) and not isinstance(value, str):
         values = tuple(require_finite_real(v, name=name) for v in value)
         if len(values) != size:

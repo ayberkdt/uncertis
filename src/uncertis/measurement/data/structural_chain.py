@@ -60,6 +60,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._plain import plain
 from uncertis.inverse.identification.modal import generalized_eigen
 from uncertis.measurement.data.laboratories import TwoDofChain
 from uncertis.numerics.linalg import (
@@ -378,6 +379,7 @@ def _three(value: float | Sequence[float], name: str) -> tuple[float, float, flo
         [EQ-MEAS-LAB-121]. No mathematical equation is evaluated.
 
     """
+    value = plain(value)
     if isinstance(value, Sequence):
         if len(value) != 3:
             raise ValueError(f"{name} needs one number or three")
@@ -634,6 +636,7 @@ def _positive_vector(
         [EQ-MEAS-LAB-124]. No mathematical equation is evaluated.
 
     """
+    value = plain(value)
     if isinstance(value, Sequence):
         out = tuple(require_finite_real(v, name=name) for v in value)
         if len(out) != size:

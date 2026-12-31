@@ -54,6 +54,7 @@ from uncertis.core._checks import (
     known_number,
     seeded_generator,
 )
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.reliability import bivariate_normal_cdf
 from uncertis.engineering.risk.conformity._shared import after_sd as _after_sd
@@ -1235,6 +1236,8 @@ class VectorSpec:
             [EQ-MEAS-CONF-023]. No mathematical equation is evaluated.
 
         """
+        object.__setattr__(self, "lower", tuple(plain(self.lower)))
+        object.__setattr__(self, "upper", tuple(plain(self.upper)))
         if not self.lower or len(self.lower) != len(self.upper):
             raise ValueError("lower and upper must have the same positive length")
         for v in (*self.lower, *self.upper):

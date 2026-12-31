@@ -36,6 +36,7 @@ from typing import Protocol
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import plain
 from uncertis.numerics.tensor.cross import interpolate_tensor
 from uncertis.numerics.tensor.densities import (
     TensorDensity,
@@ -517,6 +518,7 @@ def approximate_density(
         [REF-CUI-DOLGOV-2022].
 
     """
+    ranges = plain(ranges)
     if (ranges is None) == (base is None):
         raise ValueError("either ranges or base is needed")
     if not 0.0 < tolerance < 1.0 or samples < 10 or refinements < 0:

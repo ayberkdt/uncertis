@@ -59,6 +59,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.autodiff._kink_policy import (
     NonDifferentiableError as NonDifferentiableError,
@@ -1846,6 +1847,7 @@ def _vector_outputs(
 
     """
     tape, outputs = _record(function, point)
+    outputs = plain(outputs)
     if isinstance(outputs, str | bytes) or not isinstance(outputs, Sequence):
         raise TypeError("function must return a sequence")
     return tape, [_output(item, tape) for item in outputs]
@@ -1897,6 +1899,7 @@ def vector_jacobian_product(
 
     """
     point = _point(x)
+    cotangent = plain(cotangent)
     if isinstance(cotangent, str | bytes) or not isinstance(cotangent, Sequence):
         raise TypeError("cotangent must be a sequence of real numbers")
     weights = tuple(

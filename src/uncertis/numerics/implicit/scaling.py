@@ -49,6 +49,7 @@ from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 
 __all__ = ["ConstraintScaling", "VariableScaling"]
@@ -68,6 +69,7 @@ def _positive_scales(values: Sequence[float], name: str) -> tuple[float, ...]:
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     checked = tuple(
@@ -93,6 +95,7 @@ def _vector(values: Sequence[float], length: int, name: str) -> tuple[float, ...
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     checked = tuple(
@@ -117,6 +120,7 @@ def _matrix(
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    rows = plain(rows)
     if isinstance(rows, str | bytes) or not isinstance(rows, Sequence):
         raise TypeError(f"{name} must be a sequence of rows")
     if len(rows) != height:
@@ -590,6 +594,7 @@ def _rows(
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    rows = plain(rows)
     if isinstance(rows, str | bytes) or not isinstance(rows, Sequence):
         raise TypeError(f"{name} must be a sequence of rows")
     if not rows:
@@ -723,6 +728,7 @@ class ConstraintScaling:
             [EQ-NUM-SCALE-001], [EQ-NUM-SCALE-002].
 
         """
+        jacobian = plain(jacobian)
         if isinstance(jacobian, str | bytes) or not isinstance(jacobian, Sequence):
             raise TypeError("jacobian must be a sequence of rows")
         if variables is not None:

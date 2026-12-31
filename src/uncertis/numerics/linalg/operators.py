@@ -61,6 +61,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real as _real
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled
 from uncertis.numerics.linalg.dense import Matrix, Vector, matvec
 
@@ -492,6 +493,7 @@ def require_operator(operator: object, *, name: str = "operator") -> LinearOpera
         _require_dimension(rows, f"{name} rows", allow_zero=True)
         _require_dimension(columns, f"{name} columns", allow_zero=True)
         return operator
+    operator = plain(operator)
     if isinstance(operator, (tuple, list)):
         dense: LinearOperator = DenseOperator(operator, name=name)
         return dense

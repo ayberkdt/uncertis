@@ -37,6 +37,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core._dense import symmetric_part as _sym
+from uncertis.core._plain import plain
 from uncertis.measurement.estimation._shared import vec as _vec
 from uncertis.numerics.linalg import (
     as_covariance_like,
@@ -659,6 +660,7 @@ def _quadratic_statistics(
         [EQ-MEAS-FUS-009]. Computed by a Cholesky solve.
 
     """
+    vectors = plain(vectors)
     if len(vectors) != len(covariances) or not vectors:
         raise ValueError("need one covariance per vector, at least one pair")
     stats: list[float] = []

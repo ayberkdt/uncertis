@@ -34,6 +34,7 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import floats_by_the_first
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -67,7 +68,7 @@ def _as_points(data: Iterable[object]) -> tuple[Vector, ...]:
 
     """
     points: list[Vector] = []
-    for item in data:
+    for item in floats_by_the_first(data):
         if isinstance(item, int | float) and not isinstance(item, bool):
             vector: Vector = (float(item),)
         elif isinstance(item, Sequence) and not isinstance(item, str | bytes):

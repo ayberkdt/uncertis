@@ -49,6 +49,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
@@ -181,6 +182,7 @@ def _goal_matrix(goal: Iterable[object] | None, dimension: int) -> Matrix | None
     if not items:
         raise ValueError("goal must not be empty")
     first = items[0]
+    first = plain(first)
     if isinstance(first, Sequence):
         q = as_matrix(cast("Sequence[Sequence[object]]", items), name="goal")
     else:

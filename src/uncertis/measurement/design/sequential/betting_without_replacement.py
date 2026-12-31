@@ -50,6 +50,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import count_at_least as _count
+from uncertis.core._plain import plain
 from uncertis.measurement.design.sequential._shared import raw_moments as _raw_moments
 from uncertis.measurement.design.sequential.betting import (
     BettingSequence,
@@ -481,6 +482,7 @@ def _checked_previous(previous: Sequence[float]) -> tuple[float, ...]:
         evaluated.
 
     """
+    previous = plain(previous)
     if not previous:
         return ()
     return _unit_sample(previous)

@@ -82,6 +82,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.core._checks import non_negative_real as _non_negative
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.aerospace.ascent import (
@@ -560,6 +561,7 @@ def wind_load_history(
         [REF-CURTIS-2014], [REF-US-STANDARD-ATMOSPHERE-1976].
 
     """
+    trajectory = plain(trajectory)
     finite_entries(trajectory, "trajectory")
     finite_entries(coordinates, "coordinates")
     if not isinstance(field, SyntheticWindField):

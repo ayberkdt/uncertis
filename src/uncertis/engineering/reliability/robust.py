@@ -67,6 +67,7 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.engineering.reliability.design_optimization import (
@@ -848,6 +849,7 @@ def minimize_scenario_maximum(
     # the feasibility test of the solver is dominated by the size of the
     # starting value of the maximum. The multipliers are unchanged by this.
     t_scale = max(abs(t0), min(1.0, max(map(abs, first))) or 1.0)
+    typical_scale = plain(typical_scale)
     if typical_scale is None:
         design_scale: Vector = tuple(max(abs(v), 1.0) for v in start)
     elif isinstance(typical_scale, Sequence):

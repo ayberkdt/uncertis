@@ -95,6 +95,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError
 from uncertis.numerics.autodiff.reverse import (
     vector_jacobian_product,
@@ -503,6 +504,7 @@ def _finite_vector(values: object, size: int | None, name: str) -> list[float]:
         [REF-UNCERTIS-VALIDATION]. No mathematical equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []
@@ -611,6 +613,7 @@ def _check_rhs_length(raw: object, size: int) -> None:
         [EQ-NUM-ODE-001]. No mathematical equation is evaluated.
 
     """
+    raw = plain(raw)
     if (
         isinstance(raw, Sequence)
         and not isinstance(raw, (str, bytes))

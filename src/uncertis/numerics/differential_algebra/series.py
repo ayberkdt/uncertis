@@ -77,6 +77,7 @@ from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.kernels import kernel_answers
 from uncertis.numerics.autodiff._kink_policy import NonDifferentiableError
@@ -713,6 +714,7 @@ class TruncatedSeries(_TapeOperand):
             evaluated.
 
         """
+        values = plain(values)
         if isinstance(values, str | bytes) or not isinstance(values, Sequence):
             raise TypeError(f"{name} must be a sequence of real numbers")
         point = tuple(
@@ -2925,6 +2927,7 @@ def series_variables(
         [REF-BERZ-1999], [REF-GRIEWANK-WALTHER-2008, Section 13.2, Eq. (13.4)].
 
     """
+    center = plain(center)
     if isinstance(center, str | bytes) or not isinstance(center, Sequence):
         raise TypeError("center must be a sequence of real numbers")
     point = [

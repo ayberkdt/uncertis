@@ -45,6 +45,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core._keeping import kept
+from uncertis.core._plain import plain
 from uncertis.dynamics.reduction.affine import FamilyTables, SystemFamily
 from uncertis.dynamics.reduction.balancing import (
     ReducedModel,
@@ -124,7 +125,7 @@ class SpaceFamily:
         """
         given = [
             tuple(map(float, p)) if isinstance(p, Sequence) else (float(p),)
-            for p in parameters
+            for p in map(plain, parameters)
         ]
         if len(given) < 2 or len(set(given)) != len(given) or len(spaces) != len(given):
             raise ValueError("two or more different parameters need one space each")
@@ -193,6 +194,7 @@ class SpaceFamily:
             [EQ-REDUCE-PARAM-001]. Cubes of distances and a linear function.
 
         """
+        parameters = plain(parameters)
         at = (
             tuple(map(float, parameters))
             if isinstance(parameters, Sequence)
@@ -287,6 +289,7 @@ class SpaceFamily:
             [EQ-REDUCE-PARAM-001]. No other equation is evaluated.
 
         """
+        parameters = plain(parameters)
         at = (
             tuple(map(float, parameters))
             if isinstance(parameters, Sequence)
@@ -455,6 +458,7 @@ def reduce_family(
         [EQ-REDUCE-PARAM-002], [REF-HAASDONK-OHLBERGER-2011].
 
     """
+    candidates = plain(candidates)
     if not candidates:
         raise ValueError("at least one set of parameters is needed")
     goal = positive_real(tolerance, "tolerance")

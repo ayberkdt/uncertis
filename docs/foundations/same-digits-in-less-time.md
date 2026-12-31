@@ -196,7 +196,7 @@ UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayb
 
 Work that is spread over many small Python functions gains little, unless these functions are recorded (section 1).
 
-Your numbers may come in tuples, in lists or in arrays of NumPy, and whole numbers are fine as well: a kernel reads all of them. The results are floats of Python in tuples. If you need an array, make one of the result. Masked arrays and the class `numpy.matrix` are left to the Python functions, because a loop over them gives something else than numbers.
+Your numbers may come in tuples, in lists or in arrays of NumPy, and whole numbers are fine as well: a kernel reads all of them, and so do the functions without one. A model of yours may return an array. The results are floats of Python in tuples. If you need an array, make one of the result. Masked arrays and the class `numpy.matrix` are left to the Python functions, because a loop over them gives something else than numbers.
 
 A kernel is not a second version of the method. It returns what the Python function returns, in every bit, or it steps aside and the Python function runs. How is that possible for a sum, which depends on the order of its terms? Most inner products of the library are formed with `math.fsum`: the exact sum, rounded once. That number does not depend on the order, so a kernel may add eight terms at a time, as long as it knows that the last digit is right [EQ-LINALG-EXACT-001].
 

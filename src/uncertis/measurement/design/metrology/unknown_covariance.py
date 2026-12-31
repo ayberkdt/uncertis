@@ -84,6 +84,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -137,10 +138,11 @@ def _run_points(design: Sequence[object] | ExactDesign) -> tuple[Vector, ...]:
         return design.runs()
     points = []
     for value in design:
+        value = plain(value)
         if isinstance(value, Sequence) and not isinstance(value, str):
             points.append(tuple(float(x) for x in value))
         else:
-            points.append((float(value),))  # type: ignore[arg-type]
+            points.append((float(value),))
     return tuple(points)
 
 

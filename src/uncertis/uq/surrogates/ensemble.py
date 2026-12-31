@@ -43,6 +43,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_integer as _positive_int
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics import ACTIVATIONS, MLP
 from uncertis.numerics.optimize import adam_minimize
@@ -858,12 +859,15 @@ def _validated_data(
         No equation is evaluated.
 
     """
+    points = plain(points)
     if not isinstance(points, Sequence) or isinstance(points, str):
         raise ValueError("points must be a sequence of input vectors")
+    values = plain(values)
     if not isinstance(values, Sequence) or isinstance(values, str):
         raise ValueError("values must be a sequence of numbers")
     rows: list[tuple[float, ...]] = []
     for point in points:
+        point = plain(point)
         if not isinstance(point, Sequence) or isinstance(point, str):
             raise ValueError("each point must be a sequence of numbers")
         rows.append(tuple(float(value) for value in point))

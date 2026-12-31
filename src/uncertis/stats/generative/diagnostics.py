@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics import integrate
 from uncertis.stats.generative._common import Point, as_points, mean_and_standard_error
 
@@ -137,6 +138,7 @@ def _limits(value: object, name: str) -> Point:
         No equation is evaluated.
 
     """
+    value = plain(value)
     items = value if isinstance(value, Sequence) else (value,)
     result: list[float] = []
     for item in items:

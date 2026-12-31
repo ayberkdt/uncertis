@@ -62,6 +62,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import confidence_level as _confidence_level
+from uncertis.core._plain import plain
 from uncertis.inverse.filtering.kalman import KalmanFilterResult
 from uncertis.numerics.linalg import (
     Matrix,
@@ -319,6 +320,7 @@ def nees_series(
         [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001].
 
     """
+    errors = plain(errors)
     if len(errors) != len(covariances):
         raise ValueError("errors and covariances must have the same length")
     if not errors:
@@ -609,7 +611,8 @@ def nis_test(
     used = [(i, v) for i, v in enumerate(per_step) if v is not None]
     if not used:
         raise ValueError("at least one step with an observation is required")
-    dof = sum(len(as_vector(innovations[i] or (), name="innovation")) for i, _ in used)
+    rows = [plain(innovations[i]) or () for i, _ in used]
+    dof = sum(len(as_vector(row, name="innovation")) for row in rows)
     steps = len(used)
     law = ChiSquare(float(dof))
     tail = 0.5 * (1.0 - level)

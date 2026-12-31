@@ -48,6 +48,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core._plain import plain
 from uncertis.stats.distributions._interval_mass import log_interval_mass_value
 
 __all__ = [
@@ -1281,6 +1282,7 @@ class ExposureOperator:
         """
         for name in ("n_input", "stride", "delay"):
             _require_integer(getattr(self, name), name)
+        object.__setattr__(self, "weights", tuple(plain(self.weights)))
         for w in self.weights:
             require_finite_real(w, name="weights")
         if not self.weights or any(w < 0.0 for w in self.weights):

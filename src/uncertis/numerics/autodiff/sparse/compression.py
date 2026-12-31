@@ -45,6 +45,7 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import (
     Dual,
     _differentiation,
@@ -841,6 +842,7 @@ def _sequence(result: object, expected: int) -> tuple[object, ...]:
         evaluated.
 
     """
+    result = plain(result)
     if isinstance(result, str | bytes) or not isinstance(result, Sequence):
         raise TypeError("function must return a sequence")
     if len(result) != expected:

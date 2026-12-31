@@ -43,6 +43,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number, positive_integer
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics import MLP, integrate_fixed_step
 from uncertis.numerics.autodiff.forward import _differentiation, _first_order, _seeds
@@ -820,6 +821,7 @@ def flow_matching_loss_and_gradient(
         [REF-LIPMAN-ETAL-2023, arXiv:2210.02747, Eq. (9)].
 
     """
+    cases = plain(cases)
     if not cases:
         raise ValueError("cases must not be empty")
     batch = [network.inputs(t, x, c) for t, x, _, c in cases]
@@ -835,7 +837,7 @@ def flow_matching_loss_and_gradient(
         return sum(r * r for r in residual), [2.0 * r for r in residual]
 
     return _backprop.batch_loss_and_gradient(
-        network.network.layer_sizes, parameters, batch, squared_error
+        network.network.layer_sizes, plain(parameters), batch, squared_error
     )
 
 

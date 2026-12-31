@@ -40,6 +40,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import confidence_probability as _require_confidence
 from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core._plain import plain
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_finite_real,
@@ -521,6 +522,7 @@ def _coerce_point(value: object, index: int) -> Vector:
     """
     if isinstance(value, Real) and not isinstance(value, bool):
         return (require_finite_real(value, name=f"samples[{index}]"),)
+    value = plain(value)
     if isinstance(value, str) or not isinstance(value, Sequence):
         raise TypeError(f"samples[{index}] must be a real number or a sequence")
     if not value:
@@ -559,6 +561,7 @@ def _coerce_vector(value: object, dimension: int, *, name: str) -> Vector:
         if dimension != 1:
             raise ValueError(f"{name} must have length {dimension}")
         return (require_finite_real(value, name=name),)
+    value = plain(value)
     if isinstance(value, str) or not isinstance(value, Sequence):
         raise TypeError(f"{name} must be a real number or a sequence")
     if len(value) != dimension:

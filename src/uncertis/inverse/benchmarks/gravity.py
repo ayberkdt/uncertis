@@ -61,6 +61,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _positive_int
 from uncertis.core._checks import finite_real as _finite_real
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.inverse.benchmarks.catalog import BenchmarkCase, _noise
 from uncertis.inverse.linear.regularization import tikhonov
@@ -90,6 +91,7 @@ def _real_sequence(values: object, name: str) -> tuple[float, ...]:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of reals")
     out = tuple(_finite_real(v, name) for v in values)
@@ -326,6 +328,7 @@ def sensitivity_depth_exponent(matrix: Matrix, depth_centers: Sequence[float]) -
         [EQ-INV-APP-GRAV-003].
 
     """
+    matrix = plain(matrix)
     zs = _real_sequence(depth_centers, "depth_centers")
     if not matrix or len(matrix[0]) != len(zs):
         raise ValueError("depth_centers must have one entry per column of A")
@@ -378,6 +381,7 @@ def depth_weighted_tikhonov(
         [EQ-INV-APP-GRAV-003], [REF-TIKHONOV-1963].
 
     """
+    matrix = plain(matrix)
     w = _real_sequence(weights, "weights")
     if not matrix or len(w) != len(matrix[0]) or any(v <= 0.0 for v in w):
         raise ValueError("weights must be positive, one per column of A")
@@ -496,6 +500,7 @@ def gravity_spectrum(
         [EQ-INV-APP-GRAV-004].
 
     """
+    matrix = plain(matrix)
     if not matrix or not matrix[0]:
         raise ValueError("matrix must not be empty")
     sigma = _positive(noise_sd, "noise_sd")
@@ -543,6 +548,7 @@ def null_space_element(
         [EQ-INV-APP-GRAV-004].
 
     """
+    matrix = plain(matrix)
     v = _real_sequence(vector, "vector")
     if not matrix or len(matrix[0]) != len(v):
         raise ValueError("vector must have one entry per column of A")
@@ -591,6 +597,7 @@ def distinguishability(
         [EQ-INV-APP-GRAV-004].
 
     """
+    matrix = plain(matrix)
     a = _real_sequence(first, "first")
     b = _real_sequence(second, "second")
     if not matrix or len(matrix[0]) != len(a) or len(a) != len(b):
@@ -639,6 +646,7 @@ def single_layer_fit(
         [EQ-INV-APP-GRAV-005], [REF-BLAKELY-1995].
 
     """
+    matrix = plain(matrix)
     nx = _positive_int(x_cells, "x_cells")
     if not matrix or len(matrix[0]) % nx != 0:
         raise ValueError("the number of columns must be a multiple of x_cells")

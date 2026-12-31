@@ -116,6 +116,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import infinity_norm as _inf
+from uncertis.core._plain import plain
 from uncertis.numerics._shared import matrix_norm_inf as _row_norm
 from uncertis.numerics.linalg._rational import project_on_null_space, rational_rows
 from uncertis.numerics.linalg.dense import (
@@ -305,6 +306,8 @@ def verify_infeasibility_certificate(
         [EQ-OPT-QP-002].
 
     """
+    equality_rhs = plain(equality_rhs)
+    inequality_rhs = plain(inequality_rhs)
     ae = _exact_rows(equality_jacobian, 0)
     ai = _exact_rows(inequality_jacobian, 0)
     be = [Fraction(v) for v in (equality_rhs or ())]

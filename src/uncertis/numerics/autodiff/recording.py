@@ -77,6 +77,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._counting import AT_THE_SAME_TIME
 from uncertis.core._followed import Followed, UnfaithfulFunctionError
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled_function, compiled_module, confirm
 from uncertis.numerics.autodiff import forward, reverse
 from uncertis.numerics.autodiff._kink_policy import strict_kinks_active
@@ -1187,6 +1188,7 @@ def _plain_values(
 
     """
     result = function(point)
+    result = plain(result)
     if isinstance(result, Sequence):
         return tuple([float(v) for v in result]), False, len(result)
     return (float(result),), True, 1

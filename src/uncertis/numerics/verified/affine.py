@@ -52,6 +52,7 @@ from typing import Any, Final
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core._plain import plain
 from uncertis.core.arithmetic import require_arithmetic
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
@@ -877,6 +878,7 @@ def linear_reachable_sets(
         [EQ-VER-ZON-001], [EQ-VER-ZON-002], [REF-GIRARD-2005].
 
     """
+    disturbance = plain(disturbance)
     require_arithmetic()
     a = interval_matrix(matrix, "matrix")
     n = len(a)

@@ -34,6 +34,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis.core._plain import plain
 from uncertis.numerics import admath
 from uncertis.numerics.differential_algebra import TruncatedSeries
 
@@ -162,6 +163,7 @@ def flattened(values: Any, dimension: int, rank: int) -> list[Entry]:
     for _ in range(rank):
         fresh: list[Any] = []
         for row in rows:
+            row = plain(row)
             if isinstance(row, str) or not isinstance(row, Sequence):
                 raise TypeError(f"components need {rank} levels of sequences")
             if len(row) != dimension:

@@ -41,6 +41,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._plain import plain
 from uncertis.measurement.comparison.agreement import _correlation
 from uncertis.numerics.linalg import symmetric_eigen
 
@@ -532,6 +533,7 @@ def pairwise_correlation(rows: Sequence[Sequence[float | None]]) -> PairwiseCorr
         [EQ-MEAS-QC-005].
 
     """
+    rows = plain(rows)
     if not rows:
         raise ValueError("rows must not be empty")
     p = len(rows[0])
@@ -542,7 +544,7 @@ def pairwise_correlation(rows: Sequence[Sequence[float | None]]) -> PairwiseCorr
     for a in range(p):
         for b in range(p):
             pairs = [
-                (float(r[a]), float(r[b]))  # type: ignore[arg-type]
+                (float(r[a]), float(r[b]))
                 for r in rows
                 if r[a] is not None and r[b] is not None
             ]

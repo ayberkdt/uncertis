@@ -42,6 +42,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core._keeping import kept
+from uncertis.core._plain import plain
 from uncertis.dynamics.geometric.hamiltonian import SYMPLECTIC_METHODS
 from uncertis.numerics.linalg import matrix_exponential
 
@@ -259,14 +260,14 @@ def integrate_on_group(
     times, values = [start], [y]
     for k in range(1, integer_at_least(count, "count") + 1):
         t = start + (k - 1) * step
-        k1 = _blend((step, generator(t, y)))
+        k1 = _blend((step, plain(generator(t, y))))
         at = _product(_exponential(_blend((0.5, k1))), y)
-        k2 = _blend((step, generator(t + 0.5 * step, at)))
+        k2 = _blend((step, plain(generator(t + 0.5 * step, at))))
         inner = _blend((0.5, k2), (-0.125, _commutator(k1, k2)))
         at = _product(_exponential(inner), y)
-        k3 = _blend((step, generator(t + 0.5 * step, at)))
+        k3 = _blend((step, plain(generator(t + 0.5 * step, at))))
         at = _product(_exponential(k3), y)
-        k4 = _blend((step, generator(t + step, at)))
+        k4 = _blend((step, plain(generator(t + step, at))))
         sixth = 1.0 / 6.0
         exponent = _blend(
             (sixth, k1),

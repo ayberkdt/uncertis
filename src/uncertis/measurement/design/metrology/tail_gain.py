@@ -71,6 +71,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -636,7 +637,7 @@ class NonlinearForwardProblem:
             tuple(float(x) for x in c)
             if isinstance(c, Sequence) and not isinstance(c, str)
             else (float(c),)
-            for c in self.candidates
+            for c in map(plain, self.candidates)
         )
         if not points:
             raise ValueError("candidates must not be empty")
@@ -794,7 +795,7 @@ def _indices(problem: NonlinearForwardProblem, design: object) -> list[int]:
     else:
         points = tuple(
             tuple(float(x) for x in p) if isinstance(p, Sequence) else (float(p),)
-            for p in design  # type: ignore[attr-defined]
+            for p in map(plain, design)  # type: ignore[call-overload]
         )
     if not points:
         raise ValueError("design must contain at least one run")

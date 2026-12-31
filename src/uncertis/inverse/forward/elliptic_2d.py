@@ -88,6 +88,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import euclidean_norm as _norm
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import resolve_stream
 from uncertis.inverse._shared import int_at_least as _int_at_least
 from uncertis.inverse.forward._shared import positive as _positive
@@ -209,6 +210,7 @@ def _vector(name: str, values: Sequence[float], length: int | None) -> list[floa
         [EQ-INV-PDE2-001]. Input validation only.
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []
@@ -333,6 +335,7 @@ class EllipticDiffusion2D:
         )
         self._source_spec = source
         centres = self.cell_centres
+        source = plain(source)
         if callable(source):
             q = [float(source(cx, cy)) for cx, cy in centres]
             if not all(math.isfinite(v) for v in q):
@@ -347,6 +350,7 @@ class EllipticDiffusion2D:
             raise TypeError("source must be a number, a callable, or a sequence")
         self._rhs = [self._hx * self._hy * v for v in q]
         self._q = q
+        sensors = plain(sensors)
         if isinstance(sensors, (str, bytes)) or not isinstance(sensors, Sequence):
             raise TypeError("sensors must be a sequence of (x, y) pairs")
         if len(sensors) == 0:

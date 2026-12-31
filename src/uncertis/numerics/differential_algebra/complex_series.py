@@ -35,6 +35,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import _TapeOperand, _unsupported
 
 __all__ = ["ComplexSeries", "complex_expansion"]
@@ -70,6 +71,7 @@ class ComplexSeries(_TapeOperand):
             [EQ-DA-COMPLEX-001]. No other equation is evaluated.
 
         """
+        coefficients = plain(coefficients)
         if not coefficients:
             raise ValueError("a series needs at least one coefficient")
         self.coefficients = tuple(map(complex, coefficients))

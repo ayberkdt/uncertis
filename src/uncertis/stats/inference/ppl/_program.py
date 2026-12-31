@@ -88,6 +88,7 @@ from typing import Any, Literal, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import Followed
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream
 from uncertis.numerics import (
     Dual,
@@ -659,6 +660,7 @@ def elementwise(factory: Callable[..., object], *arguments: object) -> tuple[Any
         [REF-BINGHAM-ETAL-2019]. No equation is evaluated.
 
     """
+    arguments = tuple(map(plain, arguments))
     columns: list[Sequence[object] | None] = [
         a
         if isinstance(a, list | tuple)
@@ -2545,12 +2547,13 @@ class ModelHandle:
         data: Any = None
         flat: tuple[object, ...] = ()
         if value is not None:
+            value = plain(value)
             if isinstance(value, str) or not isinstance(value, Sequence):
                 raise ModelSpecificationError(
                     f"observed site {site!r}: data of a joint law must be a "
                     "vector or a matrix"
                 )
-            rows = tuple(value)
+            rows = tuple(map(plain, value))
             if rows and all(
                 isinstance(r, Sequence) and not isinstance(r, str) for r in rows
             ):
@@ -2652,6 +2655,7 @@ class ModelHandle:
         ):
             return self._observe_joint(site, distribution, value, shape)
         checked_shape = _checked_shape(shape, site)
+        value = plain(value)
         data: Any = value
         if value is not None:
             if isinstance(value, str) or not (
@@ -2737,6 +2741,7 @@ class ModelHandle:
         self._check_order(site, "deterministic")
         size: int | None
         density = self._mode == "density"
+        value = plain(value)
         if isinstance(value, Sequence) and not isinstance(value, str):
             try:
                 elements = tuple(
@@ -2758,7 +2763,7 @@ class ModelHandle:
             size = None
         else:
             try:
-                packed = float(value)  # type: ignore[arg-type]
+                packed = float(value)
             except (TypeError, ValueError):
                 raise ModelSpecificationError(
                     f"deterministic site {site!r} must hold real numbers"
