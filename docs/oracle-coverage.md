@@ -135,6 +135,7 @@ Stored JSON files that are not registered as oracles:
 - `benchmarks/results/fourier_structured_crossovers.json`: performance record (ADR-0511 to ADR-0513); no test uses it as an expected value.
 - `benchmarks/results/groups_and_operators.json`: benchmark record (ADR-0637 to ADR-0669); a test compares the report with it.
 - `benchmarks/results/halo_correction_interval.json`: study record; no test uses it as an expected value.
+- `benchmarks/results/matrix_errors.json`: measurement record (ADR-0765) with the hardest matrices and their exact results from ball arithmetic; the test evaluates the functions there again.
 - `benchmarks/results/measurement-full-newer.json`: benchmark record; no test uses it as an expected value.
 - `benchmarks/results/measurement-full.json`: benchmark record; no test uses it as an expected value.
 - `benchmarks/results/measurement-quick.json`: benchmark record; no test uses it as an expected value.

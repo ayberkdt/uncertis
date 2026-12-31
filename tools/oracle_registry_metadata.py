@@ -50,6 +50,10 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
         "measurement record (ADR-0724) with the hardest points and their exact values "
         "from ball arithmetic; the test evaluates the functions there again"
     ),
+    "benchmarks/results/matrix_errors.json": (
+        "measurement record (ADR-0765) with the hardest matrices and their exact "
+        "results from ball arithmetic; the test evaluates the functions there again"
+    ),
     "tests/data/calls_with_arrays.json": (
         "arguments of public functions without results (ADR-0759); the test compares "
         "each function with itself"

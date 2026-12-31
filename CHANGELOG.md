@@ -27,7 +27,7 @@ the mathematics re-derived.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
 
-### Changed (computing core, sixth part, ADR-0730 to ADR-0764)
+### Changed (computing core, sixth part, ADR-0730 to ADR-0765)
 
 - The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
   with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
@@ -72,6 +72,11 @@ the mathematics re-derived.
 - Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
 - A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
   as long as the function itself (ADR-0741).
+
+### Added (errors of general matrices, ADR-0765)
+
+- `tools/matrix_errors.py` compares triangular forms, eigenvalues, exponentials, roots, logarithms, powers, signs, equations and the noise of a step for 100,000 matrices of ten kinds
+  with ball arithmetic. `docs/research/computing-core/matrices.md` has the largest and the mean errors and says what stands behind them, and a test repeats the hardest matrices.
 
 ### Fixed (kernels near the ends of the range, ADR-0764)
 
