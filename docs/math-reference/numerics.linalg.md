@@ -1197,6 +1197,8 @@ For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x
   - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register formula)
   - [EQ-LINALG-LTI-001](numerics.linalg.md#eq-linalg-lti-001--matrix-exponential-by-scaling-taylor-polynomial-and-squaring) Matrix exponential by scaling, Taylor polynomial and squaring (register Domain; code `numerics.linalg.lyapunov.matrix_exponential` via `numerics.linalg._exponential.exponential`)
   - [EQ-SPEC-SCHUR-001](numerics.spectral.md#eq-spec-schur-001--triangular-form-of-a-matrix) Triangular form of a matrix (register formula)
+- Used by:
+  - [EQ-SPEC-FUN-003](numerics.spectral.md#eq-spec-fun-003--principal-square-root-and-powers) Principal square root and powers (register formula)
 - See also:
   - [EQ-LINALG-LTI-001](numerics.linalg.md#eq-linalg-lti-001--matrix-exponential-by-scaling-taylor-polynomial-and-squaring) Matrix exponential by scaling, Taylor polynomial and squaring (register Meaning)
 - Registry: [EQ-LINALG-LTI-004](../equation-registry.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form)
@@ -1387,6 +1389,7 @@ balanced first ([EQ-LINALG-BAL-001]).
   - [EQ-LINALG-LTI-001](numerics.linalg.md#eq-linalg-lti-001--matrix-exponential-by-scaling-taylor-polynomial-and-squaring) Matrix exponential by scaling, Taylor polynomial and squaring (register formula)
   - [EQ-LINALG-LTI-003](numerics.linalg.md#eq-linalg-lti-003--continuous-lyapunov-equation-and-stationary-covariance) Continuous Lyapunov equation and stationary covariance (register formula; code `numerics.linalg.lyapunov._by_triangles` via `numerics.linalg.nonsymmetric._prepared`)
   - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register formula)
+  - [EQ-SPEC-FUN-003](numerics.spectral.md#eq-spec-fun-003--principal-square-root-and-powers) Principal square root and powers (register formula)
   - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula; code `numerics.linalg.nonsymmetric.eigen_nonsymmetric` via `numerics.linalg._real_schur.schur_vectors`)
 - Registry: [EQ-LINALG-BAL-001](../equation-registry.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two)
 

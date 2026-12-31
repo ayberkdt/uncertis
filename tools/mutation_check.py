@@ -22885,15 +22885,6 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="Close eigenvalues are kept apart although the program has no cut.",
     ),
     Mutant(
-        name="powers_whose_errors_nobody_reads",
-        path="uncertis/numerics/spectral/functions.py",
-        old="    value, _ = _with_digits(lambda x: x**exponent, t, q)\n",
-        new="    value, _, _ = _triangular_function(lambda x: x**exponent, t, q)\n",
-        tests=("test_matrix_functions.BranchCutTests",),
-        origin="negative control of ADR-0746",
-        meaning="A power without a correct digit is returned.",
-    ),
-    Mutant(
         name="real_matrices_with_complex_roots",
         path="uncertis/numerics/spectral/functions.py",
         old="        if not real and function is None:\n",
@@ -23120,8 +23111,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="exponential_never_from_the_triangle",
         path="uncertis/numerics/linalg/_exponential.py",
-        old="_MOST_LOST = 2.0**10\n",
-        new="_MOST_LOST = math.inf\n",
+        old="MOST_LOST = 2.0**10\n",
+        new="MOST_LOST = math.inf\n",
         tests=("test_matrix_exponential.ExponentialTests.test_a_double_eigenvalue",),
         origin="negative control of ADR-0750",
         meaning="squares that have lost all digits are returned",
@@ -23195,8 +23186,8 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="exponential_triangle_without_its_diagonal",
         path="uncertis/numerics/linalg/_exponential.py",
-        old="        row[i] = cmath.exp(times * small[i][i])\n",
-        new="        row[i] = row[i] + 0.0 * times\n",
+        old="            row[i] = cmath.exp(2.0**turn * small[i][i])\n",
+        new="            row[i] = row[i] + 0.0 * turn\n",
         tests=("test_matrix_exponential.StiffTests.test_a_slow_state_beside_a_lossy_block",),
         origin="negative control of ADR-0751",
         meaning="a slow state loses digits in the triangular form",
@@ -23236,6 +23227,45 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         tests=("test_matrix_exponential.StiffTests.test_two_forms_of_the_diagonal",),
         origin="negative control of ADR-0751",
         meaning="the two forms of the diagonal belong to different matrices",
+    ),
+    Mutant(
+        name="powers_from_groups_of_eigenvalues",
+        path="uncertis/numerics/spectral/functions.py",
+        old="    power = m.scaled(_triangular_logarithm(t), exponent)\n",
+        new=(
+            "    power = _triangular_function(lambda x: x**exponent, t, q)[0]\n"
+            "    power = _triangular_logarithm(power)\n"
+        ),
+        tests=("test_matrix_functions.PowerTests.test_a_third_power",),
+        origin="negative control of ADR-0752",
+        meaning="a power loses two more digits if ten eigenvalues lie close together",
+    ),
+    Mutant(
+        name="whole_powers_that_have_lost_their_digits",
+        path="uncertis/numerics/spectral/functions.py",
+        old="    if lost > MOST_LOST:\n",
+        new="    if lost > MOST_LOST and exponent == 0:\n",
+        tests=("test_matrix_functions.PowerTests.test_whole_powers_of_a_double_eigenvalue",),
+        origin="negative control of ADR-0752",
+        meaning="a power from products that have lost all digits is returned",
+    ),
+    Mutant(
+        name="losses_of_the_squares_forgotten",
+        path="uncertis/numerics/spectral/functions.py",
+        old="            lost = max(lost, worn)\n",
+        new="            lost = max(lost, 0.0 * worn)\n",
+        tests=("test_matrix_functions.PowerTests.test_whole_powers_of_a_double_eigenvalue",),
+        origin="negative control of ADR-0752",
+        meaning="a power does not know what the squares behind it have lost",
+    ),
+    Mutant(
+        name="whole_powers_with_units_upside_down",
+        path="uncertis/numerics/spectral/functions.py",
+        old="        [v * x / y for v, y in zip(row, units, strict=True)]\n",
+        new="        [v * y / x for v, y in zip(row, units, strict=True)]\n",
+        tests=("test_matrix_functions.PowerTests.test_whole_powers_with_units",),
+        origin="negative control of ADR-0752",
+        meaning="the units of a balanced matrix are put back upside down",
     ),
 )
 

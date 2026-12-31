@@ -47641,12 +47641,12 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 
 ### EQ-SPEC-FUN-003 — Principal square root and powers
 
-`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. Powers with whole exponents are products; others use EQ-SPEC-FUN-001 with `x^p`.
+`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. For other exponents `A^p = Q exp(p log(T)) Q*` with the logarithm of [EQ-SPEC-FUN-002] and the exponential of [EQ-LINALG-LTI-004]. Powers with whole exponents are squares and products. A product `X Y` multiplies relative rounding errors by at most a constant times `r(X) r(Y) / r(X Y)`, `r(X) = ||X||_F / n^(1/2)`. If these quotients multiply to more than `2^10`, also after balancing ([EQ-LINALG-BAL-001]), the products are formed with `T`.
 
-- Domain: no eigenvalue on the negative real axis; zero at most once for the root.
-- Meaning: the computed root is the exact one of a matrix near `A`.
+- Domain: no eigenvalue on the negative real axis; zero at most once for the root. Whole exponents allow every matrix, negative ones every matrix with an inverse.
+- Meaning: the computed root is the exact one of a matrix near `A`. Whole powers of matrices of whole numbers are exact as long as all numbers are below `2^53`.
 - Code: `numerics.spectral.matrix_square_root`, `.matrix_power`.
-- Source: [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008].
+- Source: [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008]. The loss of products is derived in section 47 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-SPEC-FUN-004 — Derivative and condition of a function of a matrix
 

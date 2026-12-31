@@ -1337,6 +1337,9 @@ The product is no bound, because the constants `n^(1/2)` are left out and errors
 **Why a triangular form helps.** For an upper triangular `X` the diagonal of `X^2` is the square of the diagonal, so nothing cancels there. An entry `x_ij` above it gets `x_ij (x_ii + x_jj)` and products of entries that lie between `i` and `j`. If all
 `|x_ii|` are below one, an error of `x_ij` is multiplied by a number that falls from 2 to 0 as the time grows, and in the same way as the entry itself. In the full matrix the same errors stand beside large numbers whose sum is small.
 
+**Powers.** For a product `X Y` of two powers of one matrix the same estimate gives `q = r(X) r(Y)/r(X Y)`. If `X` and `Y` have the relative errors `a e` and `b e` for the exponents `a` and `b`, the product has at most `(a + b) q e`, again to first order and
+without the factor `n^(1/2)`. So the larger one of both losses is multiplied by `q`.
+
 **Units.** The norm depends on the units of the states. A position in metres beside a speed in millimetres per second makes `q` large although nothing is lost. The matrix is balanced before, so that only what no units can remove counts.
 
 ## 48. Fast and slow states over one step (EQ-LINALG-LTI-001, EQ-LINALG-LTI-002)

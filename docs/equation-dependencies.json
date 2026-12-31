@@ -30712,7 +30712,23 @@
     "EQ-SPEC-FUN-003": [
       {
         "certain": true,
-        "equation": "EQ-SPEC-FUN-001",
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-004",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-FUN-002",
         "register": [
           "formula"
         ],

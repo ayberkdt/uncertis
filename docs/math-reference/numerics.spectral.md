@@ -61,8 +61,6 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 - Source: [REF-DAVIES-HIGHAM-2003], [REF-HIGHAM-2008]; the choice by the estimate in section 13 of `docs/research/groups-and-operators/derivations.md`.
   - [REF-DAVIES-HIGHAM-2003](../references.md#ref-davies-higham-2003): Philip I. Davies and Nicholas J. Higham. "A Schur-Parlett Algorithm for Computing Matrix Functions." *SIAM Journal on Matrix Analysis and Applications* 25(2), 464-485, 2003. DOI: [10.1137/S0895479802410815](https://doi.org/10.1137/S0895479802410815).
   - [REF-HIGHAM-2008](../references.md#ref-higham-2008): Nicholas J. Higham. *Functions of Matrices: Theory and Computation*. Society for Industrial and Applied Mathematics, 2008. DOI: [10.1137/1.9780898717778](https://doi.org/10.1137/1.9780898717778).
-- Used by:
-  - [EQ-SPEC-FUN-003](numerics.spectral.md#eq-spec-fun-003--principal-square-root-and-powers) Principal square root and powers (register formula)
 - Registry: [EQ-SPEC-FUN-001](../equation-registry.md#eq-spec-fun-001--function-of-a-triangular-matrix-by-blocks)
 
 ### EQ-SPEC-FUN-002 — Principal logarithm
@@ -75,20 +73,24 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 - Source: [REF-AL-MOHY-HIGHAM-2012], [REF-HIGHAM-2008].
   - [REF-AL-MOHY-HIGHAM-2012](../references.md#ref-al-mohy-higham-2012): Awad H. Al-Mohy and Nicholas J. Higham. "Improved Inverse Scaling and Squaring Algorithms for the Matrix Logarithm." *SIAM Journal on Scientific Computing* 34(4), C153-C169, 2012. DOI: [10.1137/110852553](https://doi.org/10.1137/110852553).
   - [REF-HIGHAM-2008](../references.md#ref-higham-2008): Nicholas J. Higham. *Functions of Matrices: Theory and Computation*. Society for Industrial and Applied Mathematics, 2008. DOI: [10.1137/1.9780898717778](https://doi.org/10.1137/1.9780898717778).
+- Used by:
+  - [EQ-SPEC-FUN-003](numerics.spectral.md#eq-spec-fun-003--principal-square-root-and-powers) Principal square root and powers (register formula)
 - Registry: [EQ-SPEC-FUN-002](../equation-registry.md#eq-spec-fun-002--principal-logarithm)
 
 ### EQ-SPEC-FUN-003 — Principal square root and powers
 
-`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. Powers with whole exponents are products; others use EQ-SPEC-FUN-001 with `x^p`.
+`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. For other exponents `A^p = Q exp(p log(T)) Q*` with the logarithm of [EQ-SPEC-FUN-002] and the exponential of [EQ-LINALG-LTI-004]. Powers with whole exponents are squares and products. A product `X Y` multiplies relative rounding errors by at most a constant times `r(X) r(Y) / r(X Y)`, `r(X) = ||X||_F / n^(1/2)`. If these quotients multiply to more than `2^10`, also after balancing ([EQ-LINALG-BAL-001]), the products are formed with `T`.
 
-- Domain: no eigenvalue on the negative real axis; zero at most once for the root.
-- Meaning: the computed root is the exact one of a matrix near `A`.
+- Domain: no eigenvalue on the negative real axis; zero at most once for the root. Whole exponents allow every matrix, negative ones every matrix with an inverse.
+- Meaning: the computed root is the exact one of a matrix near `A`. Whole powers of matrices of whole numbers are exact as long as all numbers are below `2^53`.
 - Code: `numerics.spectral.matrix_square_root`, `.matrix_power`.
-- Source: [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008].
+- Source: [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008]. The loss of products is derived in section 47 of `docs/research/groups-and-operators/derivations.md`.
   - [REF-BJORCK-HAMMARLING-1983](../references.md#ref-bjorck-hammarling-1983): Åke Björck and Sven Hammarling. "A Schur method for the square root of a matrix." *Linear Algebra and its Applications* 52-53, 127-140, 1983. DOI: [10.1016/0024-3795(83)80010-X](https://doi.org/10.1016/0024-3795(83)80010-X).
   - [REF-HIGHAM-2008](../references.md#ref-higham-2008): Nicholas J. Higham. *Functions of Matrices: Theory and Computation*. Society for Industrial and Applied Mathematics, 2008. DOI: [10.1137/1.9780898717778](https://doi.org/10.1137/1.9780898717778).
 - Builds on:
-  - [EQ-SPEC-FUN-001](numerics.spectral.md#eq-spec-fun-001--function-of-a-triangular-matrix-by-blocks) Function of a triangular matrix by blocks (register formula)
+  - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register formula)
+  - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register formula)
+  - [EQ-SPEC-FUN-002](numerics.spectral.md#eq-spec-fun-002--principal-logarithm) Principal logarithm (register formula)
 - Registry: [EQ-SPEC-FUN-003](../equation-registry.md#eq-spec-fun-003--principal-square-root-and-powers)
 
 ### EQ-SPEC-FUN-004 — Derivative and condition of a function of a matrix

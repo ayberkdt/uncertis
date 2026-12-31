@@ -11,6 +11,7 @@ from fractions import Fraction
 from typing import Any
 from unittest import mock
 
+from uncertis.core.kernels import use_kernels
 from uncertis.numerics import AutodiffUnsupportedError, admath
 from uncertis.numerics.differential_algebra import ComplexSeries, complex_expansion
 from uncertis.numerics.linalg import singular_value_decomposition
@@ -526,10 +527,89 @@ class BranchCutTests(unittest.TestCase):
         self.assertEqual(_realized([[1.0 + 1e-9j]], ((1.0,),), None), ((1.0,),))
         # The value of another function may be complex.
         self.assertEqual(_realized([[1j]], ((1.0,),), admath.sqrt), ((1j,),))
-        with mock.patch.object(functions, "_triangular_function") as method:
-            method.return_value = ([[1.0 + 0j]], 0.5, (0,))
+        with mock.patch.object(functions, "exponential_of_triangle") as method:
+            method.return_value = [[1.0 + 0.5j]]
             with self.assertRaisesRegex(ArithmeticError, "too close"):
                 matrix_power(((2.0,),), 0.5)
+
+
+class PowerTests(unittest.TestCase):
+    """Powers of matrices that are far from normal, in rational arithmetic."""
+
+    def test_a_third_power(self) -> None:
+        """The cube of the root is the matrix, up to a few rounding errors.
+
+        Ten eigenvalues lie close together here. Sums over groups of them lost two more
+        digits than the exponential of the logarithm.
+        """
+        first = [-0.286198, -1.26649, -1.10946, -0.793396, -0.38708, -0.144788]
+        first += [-0.0474296, -0.0118509, -0.00166272, -8.50668e-05]
+        matrix = [first] + [
+            [1.0 if j == i else 1.09915 if j == i + 1 else 0.0 for j in range(10)]
+            for i in range(9)
+        ]
+        for mode in ("on", "off"):
+            with use_kernels(mode), self.subTest(mode=mode):
+                root = matrix_power(matrix, 1.0 / 3.0)
+                exact = [[Fraction(v) for v in row] for row in root]
+                cube = times(times(exact, exact), exact)
+                rest = math.hypot(
+                    *(
+                        float(v - Fraction(w))
+                        for rows in zip(cube, matrix, strict=True)
+                        for v, w in zip(*rows, strict=True)
+                    )
+                )
+                size = math.hypot(*(v for row in root for v in row))
+                self.assertLess(rest, 5.0 * 10 * 2.0**-53 * size**3)
+
+    def test_whole_powers_of_a_double_eigenvalue(self) -> None:
+        """``(q I + d N)^k = q^k I + k d q^(k - 1) N`` for ``N^2 = 0``.
+
+        The square of ``d N`` cancels in every product, and with it all digits.
+        """
+        q, d = 1.0 - 2.0**-6, 2.0**10
+        matrix = ((q + d, d), (-d, q - d))
+        for k in (100, 1024, -100):
+            expected = [
+                [q**k * (i == j) + k * d * q ** (k - 1) * v for j, v in enumerate(row)]
+                for i, row in enumerate(((1.0, 1.0), (-1.0, -1.0)))
+            ]
+            for mode in ("on", "off"):
+                with use_kernels(mode), self.subTest(k=k, mode=mode):
+                    found = matrix_power(matrix, k)
+                    for row, other in zip(found, expected, strict=True):
+                        for v, w in zip(row, other, strict=True):
+                            self.assertAlmostEqual(v / w, 1.0, delta=1e-3)
+
+    def test_whole_powers_of_whole_numbers(self) -> None:
+        """Results below ``2^53`` are exact, whatever cancels on the way."""
+        stream = random.Random(752)
+        for turn in range(60):
+            size = stream.randint(1, 5)
+            matrix = [[stream.randint(-3, 3) for _ in range(size)] for _ in range(size)]
+            k = stream.randint(1, 12)
+            exact = [[Fraction(i == j) for j in range(size)] for i in range(size)]
+            for _ in range(k):
+                exact = times(exact, matrix)
+            if max(abs(v) for row in exact for v in row) >= 2**40:
+                continue
+            with self.subTest(turn=turn):
+                found = matrix_power([[float(v) for v in row] for row in matrix], k)
+                self.assertEqual(found, tuple(tuple(map(float, r)) for r in exact))
+
+    def test_whole_powers_with_units(self) -> None:
+        """Units that differ by powers of ten change no digit relative to them."""
+        rows = ((0.9, 0.3), (-0.2, 0.8))
+        plain = matrix_power(rows, 200)
+        for unit in (1e-9, 1e12):
+            scaled = ((rows[0][0], rows[0][1] * unit), (rows[1][0] / unit, rows[1][1]))
+            found = matrix_power(scaled, 200)
+            for i in range(2):
+                for j in range(2):
+                    self.assertAlmostEqual(
+                        found[i][j] / unit ** (j - i) / plain[i][j], 1.0, delta=1e-12
+                    )
 
 
 class ChangeTests(unittest.TestCase):

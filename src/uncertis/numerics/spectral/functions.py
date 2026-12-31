@@ -51,7 +51,9 @@ from uncertis.numerics.differential_algebra.complex_series import (
     expansion_beside_cuts,
     on_two_sides,
 )
+from uncertis.numerics.linalg import balance
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
+from uncertis.numerics.linalg._exponential import MOST_LOST, exponential_of_triangle
 from uncertis.numerics.spectral import _matrices as m
 from uncertis.numerics.spectral.schur import ordered, triangularized
 
@@ -179,6 +181,20 @@ def matrix_logarithm(matrix: Sequence[Sequence[Any]]) -> Result:
     """
     t, q = triangularized(m.checked(matrix))
     _off_the_cut(t, "logarithm")
+    return _realized(_back(q, _triangular_logarithm(t)), matrix, None)
+
+
+@_equation("EQ-SPEC-FUN-002")
+def _triangular_logarithm(t: Rows) -> Rows:
+    """Return the logarithm of an upper triangular matrix.
+
+    Raises:
+        ArithmeticError: If the roots do not approach the unit matrix.
+
+    References:
+        [EQ-SPEC-FUN-002]. No other equation is evaluated.
+
+    """
     n = len(t)
     start = t
     count = 0
@@ -197,7 +213,7 @@ def matrix_logarithm(matrix: Sequence[Sequence[Any]]) -> Result:
     total = m.scaled(total, 2.0**count)
     for i in range(n):
         total[i][i] = cmath.log(start[i][i])
-    return _realized(_back(q, total), matrix, None)
+    return total
 
 
 @_equation("EQ-SPEC-FUN-003")
@@ -224,13 +240,16 @@ def matrix_square_root(matrix: Sequence[Sequence[Any]]) -> Result:
 def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
     """Return ``A^p = exp(p log(A))`` on the principal branch.
 
-    Whole exponents use repeated products and allow every matrix with an inverse, and
-    every matrix if ``p >= 0``.
+    Whole exponents use squares and products and allow every matrix with an inverse,
+    and every matrix if ``p >= 0``. If large numbers cancel in them, as for matrices far
+    from normal ones, the products are formed with the triangular form.
 
     Raises:
         BranchCutError: If the exponent is not whole and an eigenvalue is zero or on the
             negative real axis.
-        ArithmeticError: If the rounding errors would leave no digit.
+        ArithmeticError: If the power of a real matrix gets large imaginary parts.
+        OverflowError: If a power of an eigenvalue leaves the range of floating point.
+        ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
 
     References:
         [EQ-SPEC-FUN-003], [REF-HIGHAM-2008].
@@ -240,24 +259,99 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
     if not math.isfinite(exponent):
         raise ValueError("the exponent must be finite")
     if float(exponent).is_integer():
-        steps = abs(int(exponent))
-        found, base = m.unit(len(rows)), rows
-        if exponent < 0:
-            t, q = triangularized(rows)
-            if any(t[i][i] == 0.0 for i in range(len(t))):
-                raise ZeroDivisionError("the matrix has no inverse")
-            base = _back(q, _upper_solved(t, m.unit(len(t))))
-        while steps:
-            if steps & 1:
-                found = m.product(found, base)
-            steps >>= 1
-            if steps:
-                base = m.product(base, base)
-        return m.as_result(found, m.is_real(matrix))
+        return m.as_result(_whole_power(rows, int(exponent)), m.is_real(matrix))
     t, q = triangularized(rows)
     _off_the_cut(t, "power")
-    value, _ = _with_digits(lambda x: x**exponent, t, q)
-    return _realized(_back(q, value), matrix, None)
+    power = m.scaled(_triangular_logarithm(t), exponent)
+    return _realized(_back(q, exponential_of_triangle(power)), matrix, None)
+
+
+@_equation("EQ-SPEC-FUN-003")
+def _whole_power(rows: Rows, exponent: int) -> Rows:
+    """Return a whole power by squares and products.
+
+    If they lose digits, the matrix is balanced, and if this does not help, its
+    triangular form is multiplied.
+
+    Raises:
+        ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
+    steps = abs(exponent)
+    base = rows
+    if exponent < 0:
+        t, q = _inverse(rows)
+        base = _back(q, t)
+    found, lost = _products(base, steps)
+    if lost <= MOST_LOST:
+        return found
+    units = balance([[abs(v) for v in row] for row in rows])[1]
+    balanced = [
+        [v * y / x for v, y in zip(row, units, strict=True)]
+        for row, x in zip(rows, units, strict=True)
+    ]
+    t, q = _inverse(balanced) if exponent < 0 else triangularized(balanced)
+    base = _back(q, t) if exponent < 0 else balanced
+    found, lost = _products(base, steps)
+    if lost > MOST_LOST:
+        found = _back(q, _products(t, steps)[0])
+    return [
+        [v * x / y for v, y in zip(row, units, strict=True)]
+        for row, x in zip(found, units, strict=True)
+    ]
+
+
+@_equation("EQ-SPEC-FUN-003")
+def _inverse(rows: Rows) -> tuple[Rows, Rows]:
+    """Return the triangle ``T^(-1)`` and ``Q`` of the inverse ``Q T^(-1) Q*``.
+
+    Raises:
+        ZeroDivisionError: If an eigenvalue is zero.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
+    t, q = triangularized(rows)
+    if any(t[i][i] == 0.0 for i in range(len(t))):
+        raise ZeroDivisionError("the matrix has no inverse")
+    return _upper_solved(t, m.unit(len(t))), q
+
+
+@_equation("EQ-SPEC-FUN-003")
+def _products(base: Rows, steps: int) -> tuple[Rows, float]:
+    """Return a power from squares and products, and how many digits they lose.
+
+    A product ``X Y`` multiplies relative errors by ``r(X) r(Y) / r(X Y)`` with the root
+    mean square ``r`` of the singular values. Without negative or complex entries
+    nothing can cancel.
+
+    References:
+        [EQ-SPEC-FUN-003], [EQ-LINALG-LTI-001]. No other equation is evaluated.
+
+    """
+    signed = any(v.imag != 0.0 or v.real < 0.0 for row in base for v in row)
+    root = math.sqrt(len(base))
+    found = m.unit(len(base))
+    size, strength = root, m.size(base)  # of the result and of the squares
+    lost, worn = 1.0, 1.0  # by them
+    while steps:
+        if steps & 1:
+            found = m.product(found, base)
+            before, size = size, m.size(found) if signed else 0.0
+            lost = max(lost, worn)
+            if size > 0.0:
+                lost *= max(before / size * strength / root, 1.0)
+        steps >>= 1
+        if steps:
+            base = m.product(base, base)
+            before, strength = strength, m.size(base) if signed else 0.0
+            if strength > 0.0:
+                worn *= max(before / strength * before / root, 1.0)
+    return found, lost
 
 
 @_equation("EQ-SPEC-SCHUR-002")

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import cmath
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from itertools import chain
 from operator import mul
 from typing import TypeVar, cast
@@ -23,7 +23,7 @@ from typing import TypeVar, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core.kernels import compiled as _compiled
-from uncertis.numerics.linalg._complex_rows import product
+from uncertis.numerics.linalg._complex_rows import Rows, product
 from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.linalg.nonsymmetric import _prepared
 
@@ -33,7 +33,7 @@ _N = TypeVar("_N", float, complex)
 
 _TERMS = 19
 # The triangular form is used if the squares make relative errors larger than this.
-_MOST_LOST = 2.0**10
+MOST_LOST = 2.0**10
 _TOO_LARGE = "the matrix exponential leaves the range of floating point"
 
 
@@ -49,8 +49,8 @@ def exponential(matrix: Matrix) -> Matrix:
 
     """
     parts = _prepared(matrix)
-    found, _, lost = squared_series(*parts, None, _TERMS, _MOST_LOST)
-    if not lost <= _MOST_LOST:
+    found, _, lost = squared_series(*parts, None, _TERMS, MOST_LOST)
+    if not lost <= MOST_LOST:
         found = squared_triangle(*parts, None)[0]
     return _in_range(found)
 
@@ -67,8 +67,8 @@ def exponential_and_integral(matrix: Matrix, load: Matrix) -> tuple[Matrix, Matr
 
     """
     parts = _prepared(matrix)
-    found, noise, lost = squared_series(*parts, load, _TERMS, _MOST_LOST)
-    if not lost <= _MOST_LOST:
+    found, noise, lost = squared_series(*parts, load, _TERMS, MOST_LOST)
+    if not lost <= MOST_LOST:
         found, noise = squared_triangle(*parts, load)
     return _in_range(found), _in_range(cast(Matrix, noise))
 
@@ -418,19 +418,18 @@ def squared_triangle(
     squarings = _squarings(t, size)
     factor = math.ldexp(1.0, size - squarings)
     small = [[factor * v for v in row] for row in t]
-    found = _polynomial(small, _TERMS, product, 1.0 + 0j)
-    _known_diagonal(found, small, 1.0)
+    flows = _flows(small, squarings)
+    found = next(flows)
     noise: list[list[complex]] = []
     top = 0
     if load is not None:
         rows, top = _load_in_units(load, units, squarings)
         start = product(product(back, [[complex(v) for v in row] for row in rows]), q)
         noise = _first_integral(small, start, _TERMS, product)
-    for turn in range(squarings):
+    for later in flows:
         if noise:
             noise = _for_twice_the_time(noise, found, product)
-        found = product(found, found)
-        _known_diagonal(found, small, 2.0 ** (turn + 1))
+        found = later
     rows = [[v.real for v in row] for row in product(product(q, found), back)]
     flow = _with_units(rows, units, [-u for u in units], 0)
     if not noise:
@@ -444,14 +443,37 @@ def squared_triangle(
 
 
 @_equation("EQ-LINALG-LTI-004")
-def _known_diagonal(
-    rows: list[list[complex]], small: list[list[complex]], times: float
-) -> None:
-    """Put ``exp(k x_ii)`` on the diagonal of ``exp(k X)`` for a triangle ``X``.
+def exponential_of_triangle(t: Rows) -> Rows:
+    """Return ``exp(T)`` for an upper triangular matrix.
+
+    Raises:
+        OverflowError: If a number on the diagonal leaves the range of floating point.
 
     References:
         [EQ-LINALG-LTI-004]. No other equation is evaluated.
 
     """
-    for i, row in enumerate(rows):
-        row[i] = cmath.exp(times * small[i][i])
+    squarings = _squarings(t, 0)
+    factor = math.ldexp(1.0, -squarings)
+    *_, found = _flows([[factor * v for v in row] for row in t], squarings)
+    return found
+
+
+@_equation("EQ-LINALG-LTI-004")
+def _flows(small: Rows, squarings: int) -> Iterator[Rows]:
+    """Yield ``exp(X)`` for a small upper triangle, and as many squares as wanted.
+
+    Every square doubles relative errors on the diagonal, which is known. So the
+    exponentials of the numbers on the diagonal of ``X`` replace it.
+
+    References:
+        [EQ-LINALG-LTI-004]. No other equation is evaluated.
+
+    """
+    found = _polynomial(small, _TERMS, product, 1.0 + 0j)
+    for turn in range(squarings + 1):
+        if turn:
+            found = product(found, found)
+        for i, row in enumerate(found):
+            row[i] = cmath.exp(2.0**turn * small[i][i])
+        yield found
