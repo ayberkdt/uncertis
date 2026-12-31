@@ -311,6 +311,8 @@ def matrix_exponential(
         ValueError: If it is not square, holds a nonfinite entry, or
             ``exact`` is set for a matrix that is not nilpotent.
         OverflowError: If the result leaves the range of floating point.
+        ArithmeticError: If the matrix is so far from normal that its rounding errors
+            leave no digit of a result that is not nearly zero.
 
     Equation:
         [EQ-LINALG-LTI-001], [EQ-LINALG-LTI-004].
@@ -390,6 +392,8 @@ def discretize_linear_sde(
             symmetric, ``step`` is not positive and finite, or ``exact`` is
             set for a drift that is not nilpotent.
         OverflowError: If a result leaves the range of floating point.
+        ArithmeticError: If the drift is so far from normal that its rounding errors
+            leave no digit of the transition matrix.
 
     Equation:
         [EQ-LINALG-LTI-002].

@@ -112,6 +112,8 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
   - [EQ-LINALG-BAL-001](numerics.linalg.md#eq-linalg-bal-001--balancing-a-matrix-by-powers-of-two) Balancing a matrix by powers of two (register formula)
   - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register formula)
   - [EQ-SPEC-FUN-002](numerics.spectral.md#eq-spec-fun-002--principal-logarithm) Principal logarithm (register formula)
+- See also:
+  - [EQ-LINALG-LTI-004](numerics.linalg.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form) Exponential from squares of a triangular form (register Check)
 - Registry: [EQ-SPEC-FUN-003](../equation-registry.md#eq-spec-fun-003--principal-square-root-and-powers)
 
 ### EQ-SPEC-FUN-004 — Derivative and condition of a function of a matrix

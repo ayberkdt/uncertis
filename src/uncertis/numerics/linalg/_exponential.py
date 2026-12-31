@@ -6,6 +6,10 @@ matrices far from normal ones, large numbers cancel in the squares and their dig
 lost. The sizes of the squares show this. Then a triangular form is squared, where the
 diagonal shows how everything falls and nothing cancels.
 
+If the matrix is so far from normal that its own rounding errors change the result by
+more than a part of it, there is no result. This is found with a second matrix, which
+differs from the first one by some of these errors.
+
 References:
     [EQ-LINALG-LTI-001], [EQ-LINALG-LTI-004], [REF-MOLER-VAN-LOAN-2003].
 
@@ -35,14 +39,27 @@ _TERMS = 19
 # The triangular form is used if the squares make relative errors larger than this.
 MOST_LOST = 2.0**10
 _TOO_LARGE = "the matrix exponential leaves the range of floating point"
+#: The second matrix differs by this multiple of the rounding errors. One of them alone
+#: could leave the triangular form as it is.
+_DISTURBED = 16.0
+#: Largest share of a result that rounding errors of the matrix may change
+_CHANGED = 0.25
+#: Results and changes of this size are nothing beside the unit matrix.
+_NOTHING = 2.0**-26
 
 
 @_equation("EQ-LINALG-LTI-001")
-def exponential(matrix: Matrix) -> Matrix:
+def exponential(matrix: Matrix, *, checked: bool = True) -> Matrix:
     """Return ``exp(M)``.
+
+    Args:
+        matrix: ``M``.
+        checked: Whether a result without a digit is an error. A caller that estimates
+            the effect of rounding errors itself does not need this.
 
     Raises:
         OverflowError: If it leaves the range of floating point.
+        ArithmeticError: If rounding errors of the matrix leave no digit.
 
     References:
         [EQ-LINALG-LTI-001]. No other equation is evaluated.
@@ -51,7 +68,8 @@ def exponential(matrix: Matrix) -> Matrix:
     parts = _prepared(matrix)
     found, _, lost = squared_series(*parts, None, _TERMS, MOST_LOST)
     if not lost <= MOST_LOST:
-        found = squared_triangle(*parts, None)[0]
+        method = _from_triangle if checked else squared_triangle
+        found = method(*parts, None)[0]
     return _in_range(found)
 
 
@@ -61,6 +79,7 @@ def exponential_and_integral(matrix: Matrix, load: Matrix) -> tuple[Matrix, Matr
 
     Raises:
         OverflowError: If one of them leaves the range of floating point.
+        ArithmeticError: If rounding errors of the matrix leave no digit.
 
     References:
         [EQ-LINALG-LTI-002]. No other equation is evaluated.
@@ -69,7 +88,7 @@ def exponential_and_integral(matrix: Matrix, load: Matrix) -> tuple[Matrix, Matr
     parts = _prepared(matrix)
     found, noise, lost = squared_series(*parts, load, _TERMS, MOST_LOST)
     if not lost <= MOST_LOST:
-        found, noise = squared_triangle(*parts, load)
+        found, noise = _from_triangle(*parts, load)
     return _in_range(found), _in_range(cast(Matrix, noise))
 
 
@@ -440,6 +459,76 @@ def squared_triangle(
         for pair in zip(moved, _turned(moved), strict=True)
     ]
     return flow, _with_units(rows, units, units, top)
+
+
+@_equation("EQ-LINALG-LTI-004")
+def _from_triangle(
+    balanced: Matrix, units: Sequence[int], size: int, load: Matrix | None
+) -> tuple[Matrix, Matrix | None]:
+    """Return the matrices from the triangular form, if they have a digit.
+
+    Raises:
+        OverflowError: If they leave the range of floating point.
+        ArithmeticError: If a matrix that differs by rounding errors has another
+            exponential.
+
+    References:
+        [EQ-LINALG-LTI-002], [EQ-LINALG-LTI-004]. No other equation is evaluated.
+
+    """
+    found, noise = squared_triangle(balanced, units, size, load)
+    other = squared_triangle(disturbed(balanced), (0,) * len(units), size, None)[0]
+    if not have_digits(_with_units(found, [-u for u in units], units, 0), other):
+        raise ArithmeticError(
+            "rounding errors of the matrix leave no digit of its exponential"
+        )
+    return found, noise
+
+
+@_equation("EQ-LINALG-LTI-004")
+def disturbed(rows: Sequence[Sequence[_N]]) -> tuple[tuple[_N, ...], ...]:
+    """Return ``A + E`` for a fixed matrix ``E`` with the size of some rounding errors.
+
+    The error of the triangular form has the size ``n u |A|`` for ``n`` rows, and ``E``
+    is 16 times as large.
+
+    References:
+        [EQ-LINALG-LTI-004]. No other equation is evaluated.
+
+    """
+    n = len(rows)
+    pattern = [[math.cos(1.0 + 3.0 * i + 7.0 * j) for j in range(n)] for i in range(n)]
+    whole = math.hypot(*map(abs, chain.from_iterable(rows)))
+    share = _DISTURBED * n * 2.0**-53 * whole
+    share /= math.hypot(*chain.from_iterable(pattern))
+    return tuple(
+        tuple([v + share * w for v, w in zip(row, line, strict=True)])
+        for row, line in zip(rows, pattern, strict=True)
+    )
+
+
+@_equation("EQ-LINALG-LTI-004")
+def have_digits(
+    found: Sequence[Sequence[complex]], other: Sequence[Sequence[complex]]
+) -> bool:
+    """Return whether a result has a digit, or is as good as zero.
+
+    The change by a single rounding error is estimated from the second result. If this
+    one is much smaller, the first one has no digit either. The unit matrix is the
+    measure for zero, because it is the power and the exponential for the time zero.
+
+    Args:
+        found: The result.
+        other: The result for the disturbed matrix.
+
+    References:
+        [EQ-LINALG-LTI-004]. No other equation is evaluated.
+
+    """
+    pairs = zip(chain.from_iterable(found), chain.from_iterable(other), strict=True)
+    change = math.hypot(*[abs(v - w) for v, w in pairs])
+    sizes = [math.hypot(*map(abs, chain.from_iterable(x))) for x in (found, other)]
+    return change <= max(_DISTURBED * _CHANGED * min(sizes), _NOTHING)
 
 
 @_equation("EQ-LINALG-LTI-004")

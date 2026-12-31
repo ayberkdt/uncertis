@@ -23309,15 +23309,51 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
     Mutant(
         name="whole_powers_with_units_upside_down",
         path="uncertis/numerics/spectral/functions.py",
-        old="        found = m.in_units(_whole_power(level, int(exponent)), units)\n",
+        old="        found = m.in_units(whole_power(level, int(exponent)), units)\n",
         new=(
             "        found = m.in_units(\n"
-            "            _whole_power(level, int(exponent)), [1.0 / u for u in units]\n"
+            "            whole_power(level, int(exponent)), [1.0 / u for u in units]\n"
             "        )\n"
         ),
         tests=("test_matrix_functions.PowerTests.test_whole_powers_with_units",),
         origin="negative control of ADR-0752",
         meaning="the units of a balanced matrix are put back upside down",
+    ),
+    Mutant(
+        name="exponentials_without_a_digit",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="_CHANGED = 0.25\n",
+        new="_CHANGED = 1e300\n",
+        tests=("test_matrix_exponential.ExponentialTests",),
+        origin="negative control of ADR-0758",
+        meaning="numbers that belong to the rounding errors are returned",
+    ),
+    Mutant(
+        name="powers_without_a_digit",
+        path="uncertis/numerics/spectral/functions.py",
+        old="    if checked:\n",
+        new="    if checked and exponent == 0:\n",
+        tests=("test_matrix_functions.PowerTests",),
+        origin="negative control of ADR-0758",
+        meaning="powers that belong to the rounding errors are returned",
+    ),
+    Mutant(
+        name="digits_wanted_of_nearly_zero",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="_NOTHING = 2.0**-26\n",
+        new="_NOTHING = 0.0\n",
+        tests=("test_matrix_exponential.ExponentialTests",),
+        origin="negative control of ADR-0758",
+        meaning="a stable state has no exponential after a long time",
+    ),
+    Mutant(
+        name="digits_judged_by_one_rounding_error",
+        path="uncertis/numerics/linalg/_exponential.py",
+        old="_DISTURBED = 16.0\n",
+        new="_DISTURBED = 1.0\n",
+        tests=("test_matrix_functions.PowerTests", "test_matrix_exponential"),
+        origin="negative control of ADR-0758",
+        meaning="the second result has the same rounding errors as the first one",
     ),
     Mutant(
         name="small_eigenvalues_as_computed",

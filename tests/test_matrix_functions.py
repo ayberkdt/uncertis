@@ -596,6 +596,19 @@ class PowerTests(unittest.TestCase):
                         for v, w in zip(row, other, strict=True):
                             self.assertAlmostEqual(v / w, 1.0, delta=1e-3)
 
+    def test_whole_powers_without_a_digit(self) -> None:
+        """A rounding error of the matrix changes the power by more than itself."""
+        for q, d, k in ((0.5, 2.0**27, 100), (0.875, 1e9, 60), (2.0, 1e9, -40)):
+            matrix = ((q + d, d), (-d, q - d))
+            for mode in ("on", "off"):
+                with use_kernels(mode), self.subTest(q=q, k=k, mode=mode):
+                    with self.assertRaises(ArithmeticError):
+                        matrix_power(matrix, k)
+        # What is nearly zero beside the matrix to the power zero is a result.
+        d = 2.0**20
+        found = matrix_power(((0.5 + d, d), (-d, 0.5 - d)), 900)
+        self.assertLess(size(found), 1e-200)
+
     def test_whole_powers_of_whole_numbers(self) -> None:
         """Results below ``2^53`` are exact, whatever cancels on the way."""
         stream = random.Random(752)

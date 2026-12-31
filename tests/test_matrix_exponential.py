@@ -100,6 +100,11 @@ def difference(
     )
 
 
+def scaled(rows: Sequence[Sequence[float]], share: float) -> list[list[float]]:
+    """Return a multiple of a matrix."""
+    return [[share * v for v in row] for row in rows]
+
+
 def far_from_normal(stream: random.Random, size: int) -> list[list[float]]:
     """Return a stable matrix whose powers are much smaller than those of its norm."""
     strong = 10.0 ** stream.uniform(1.0, 4.5)
@@ -172,7 +177,7 @@ class ExponentialTests(unittest.TestCase):
     def test_matrices_far_from_normal(self) -> None:
         """Errors are not much larger than what rounding the matrix changes."""
         stream = random.Random(750)
-        lossy = 0
+        lossy = refused = 0
         for turn in range(40):
             matrix = far_from_normal(stream, stream.randint(2, 6))
             answer = exact(matrix)
@@ -180,10 +185,42 @@ class ExponentialTests(unittest.TestCase):
             units = balance(matrix)[1]
             for mode in MODES:
                 with use_kernels(mode), self.subTest(turn=turn, mode=mode):
-                    found = matrix_exponential(matrix)
+                    try:
+                        found = matrix_exponential(matrix)
+                    except ArithmeticError:  # Rounding errors change all digits.
+                        whole = difference(answer, scaled(answer, 0.0), units)
+                        self.assertGreater(allowed, whole)
+                        refused += 1
+                        continue
                     self.assertLessEqual(difference(found, answer, units), allowed)
             lossy += loss(matrix) > 2.0**10
         self.assertGreater(lossy, 15)
+        self.assertLess(refused, 8)
+
+    def test_no_digit_is_left(self) -> None:
+        """A rounding error of the matrix moves both eigenvalues by more than one.
+
+        ``exp(-I + d N) = exp(-1) (I + d N)`` for ``N^2 = 0``.
+        """
+        load = ((1.0, 0.0), (0.0, 1.0))
+        for gain in (2.0**27, 1e9):
+            matrix = ((gain - 1.0, gain), (-gain, -gain - 1.0))
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(gain=gain, mode=mode):
+                    with self.assertRaisesRegex(ArithmeticError, "no digit"):
+                        matrix_exponential(matrix)
+                    with self.assertRaisesRegex(ArithmeticError, "no digit"):
+                        discretize_linear_sde(matrix, load, 1.0)
+
+    def test_results_without_digits_that_are_nearly_zero(self) -> None:
+        """After a long time nothing is left of a stable state, and this is known."""
+        gain = 2.0**20
+        matrix = scaled(((gain - 1.0, gain), (-gain, -gain - 1.0)), 300.0)
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(mode=mode):
+                found = matrix_exponential(matrix)
+                self.assertLess(length(found), 1e-100)
+                self.assertGreater(length(found), 0.0)
 
     def test_ordinary_matrices_with_units(self) -> None:
         """Units that differ by many powers of ten cost nothing."""

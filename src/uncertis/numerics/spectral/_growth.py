@@ -49,7 +49,7 @@ from uncertis.numerics.linalg import balance, eigenvalues_nonsymmetric, matmul
 from uncertis.numerics.linalg._exponential import exponential
 from uncertis.numerics.spectral._matrices import UNIT
 from uncertis.numerics.spectral._norms import growth_rate, norm_bounds
-from uncertis.numerics.spectral.functions import matrix_power
+from uncertis.numerics.spectral.functions import whole_power
 
 __all__ = ["Growth", "largest_exponential", "largest_power"]
 
@@ -130,7 +130,8 @@ def largest_exponential(rows: Sequence[Sequence[complex]], tolerance: float) -> 
             [EQ-SPEC-PSEUDO-004]. No other equation is evaluated.
 
         """
-        return exponential(tuple([tuple([time * v for v in row]) for row in level]))
+        rows = tuple([tuple([time * v for v in row]) for row in level])
+        return exponential(rows, checked=False)
 
     # The norm grows by at most a factor of e over the first step.
     first = -math.frexp(rate)[1]
@@ -153,6 +154,7 @@ def largest_power(rows: Sequence[Sequence[complex]], tolerance: float) -> Growth
     level, units = balance(_as_real(rows))
     if max(map(abs, eigenvalues_nonsymmetric(level))) >= 1.0:
         raise ValueError("an eigenvalue does not lie inside the unit circle")
+    given = [[complex(v) for v in row] for row in level]
 
     @_equation("EQ-SPEC-PSEUDO-004")
     def flow(time: float) -> Matrix:
@@ -162,7 +164,7 @@ def largest_power(rows: Sequence[Sequence[complex]], tolerance: float) -> Growth
             [EQ-SPEC-PSEUDO-004]. No other equation is evaluated.
 
         """
-        found = matrix_power(level, time)
+        found = whole_power(given, int(time), checked=False)
         return tuple([tuple(map(_real_part, row)) for row in found])
 
     return _Search(flow, level, units, None, tolerance).over_all_times(0)

@@ -10014,6 +10014,14 @@
         "relation": "uses_result"
       },
       {
+        "certain": false,
+        "equation": "EQ-SPEC-FUN-003",
+        "register": [
+          "Check"
+        ],
+        "relation": "registry_mention"
+      },
+      {
         "certain": true,
         "equation": "EQ-SPEC-SCHUR-001",
         "register": [

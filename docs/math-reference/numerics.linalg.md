@@ -1192,6 +1192,7 @@ For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x
 
 - Domain: a square real matrix. The function uses it where the squares of `B` itself lose digits, see [EQ-LINALG-LTI-001].
 - Meaning: the exponential of a stable matrix far from normal ones is small, but the numbers on the way are large and cancel each other. In the triangular form nothing cancels on the diagonal, so the errors fall as fast as the exponential does. This is an observation, not a theorem.
+- Check: the exponential of a second matrix, which differs by `16 n u |B|`, must not differ by more than four times the smaller one of both. Then a change by `n u |B|` leaves a digit. A difference below `2^-26` is nothing beside the unit matrix. Whole powers of matrices have the same check ([EQ-SPEC-FUN-003]).
 - Code: `numerics.linalg.matrix_exponential`.
 - Source: derived in section 47 of `docs/research/groups-and-operators/derivations.md`. Checked against ball arithmetic and against whole numbers with 500 digits.
 - Builds on:
@@ -1202,6 +1203,7 @@ For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x
   - [EQ-SPEC-FUN-003](numerics.spectral.md#eq-spec-fun-003--principal-square-root-and-powers) Principal square root and powers (register formula)
 - See also:
   - [EQ-LINALG-LTI-001](numerics.linalg.md#eq-linalg-lti-001--matrix-exponential-by-scaling-taylor-polynomial-and-squaring) Matrix exponential by scaling, Taylor polynomial and squaring (register Meaning)
+  - [EQ-SPEC-FUN-003](numerics.spectral.md#eq-spec-fun-003--principal-square-root-and-powers) Principal square root and powers (register Check)
 - Registry: [EQ-LINALG-LTI-004](../equation-registry.md#eq-linalg-lti-004--exponential-from-squares-of-a-triangular-form)
 
 ## `uncertis.numerics.linalg.minres`

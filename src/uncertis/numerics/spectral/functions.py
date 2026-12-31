@@ -54,7 +54,12 @@ from uncertis.numerics.differential_algebra.complex_series import (
     on_two_sides,
 )
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
-from uncertis.numerics.linalg._exponential import MOST_LOST, exponential_of_triangle
+from uncertis.numerics.linalg._exponential import (
+    MOST_LOST,
+    disturbed,
+    exponential_of_triangle,
+    have_digits,
+)
 from uncertis.numerics.spectral import _matrices as m
 from uncertis.numerics.spectral._small import settle_small_eigenvalues
 from uncertis.numerics.spectral.schur import ordered, triangularized
@@ -254,7 +259,8 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
     Raises:
         BranchCutError: If the exponent is not whole and an eigenvalue is zero or on the
             negative real axis.
-        ArithmeticError: If the power of a real matrix gets large imaginary parts.
+        ArithmeticError: If the power of a real matrix gets large imaginary parts, or if
+            rounding errors of the matrix leave no digit.
         OverflowError: If a power of an eigenvalue leaves the range of floating point.
         ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
 
@@ -267,7 +273,7 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
         raise ValueError("the exponent must be finite")
     if float(exponent).is_integer():
         level, units = m.balanced(rows)
-        found = m.in_units(_whole_power(level, int(exponent)), units)
+        found = m.in_units(whole_power(level, int(exponent)), units)
         return m.as_result(found, m.is_real(matrix))
     t, q, units, zeros = _form(rows)
     _off_the_cut(t, zeros, "power")
@@ -276,13 +282,20 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
 
 
 @_equation("EQ-SPEC-FUN-003")
-def _whole_power(rows: Rows, exponent: int) -> Rows:
-    """Return a whole power by squares and products.
+def whole_power(rows: Rows, exponent: int, *, checked: bool = True) -> Rows:
+    """Return a whole power of a balanced matrix by squares and products.
 
     If they lose digits, the triangular form of the matrix is multiplied.
 
+    Args:
+        rows: The matrix.
+        exponent: The exponent.
+        checked: Whether a result without a digit is an error. A caller that estimates
+            the effect of rounding errors itself does not need this.
+
     Raises:
         ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
+        ArithmeticError: If rounding errors of the matrix leave no digit of the power.
 
     References:
         [EQ-SPEC-FUN-003]. No other equation is evaluated.
@@ -295,8 +308,29 @@ def _whole_power(rows: Rows, exponent: int) -> Rows:
     found, lost = _products(base, abs(exponent))
     if lost <= MOST_LOST:
         return found
-    if exponent > 0:
-        t, q = triangularized(rows)
+    found = _power_of_triangle(rows, exponent)
+    if checked:
+        other = _power_of_triangle(disturbed(rows), exponent)
+        if not have_digits(found, other):
+            raise ArithmeticError(
+                "rounding errors of the matrix leave no digit of its power"
+            )
+    return found
+
+
+@_equation("EQ-SPEC-FUN-003")
+def _power_of_triangle(rows: Sequence[Sequence[complex]], exponent: int) -> Rows:
+    """Return a whole power by squares and products of the triangular form.
+
+    Raises:
+        ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
+    level = [list(row) for row in rows]
+    t, q = triangularized(level) if exponent > 0 else _inverse(level)
     return _back(q, _products(t, abs(exponent))[0])
 
 
