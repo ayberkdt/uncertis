@@ -6306,6 +6306,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.aged_checked_cost_rate#cycle_integrated_check_by_check",
+          "proposition": "The cost rate agrees to 1e-7 with the length and the cost of a cycle integrated over the failure time, check by check.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -10445,6 +10452,13 @@
         {
           "claim_id": "uncertis.ar1_observed_information#second_differences_of_the_likelihood",
           "proposition": "For eight readings all entries agree with second differences of a product of normal densities.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.ar1_observed_information#second_differences_with_fifty_digits",
+          "proposition": "All entries agree to 2e-7 with second differences of the log-likelihood computed with fifty digits.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -15307,6 +15321,13 @@
           "proposition": "An area_ratio of 0.99 raises ValueError with a message containing \"at least 1\".",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.bartz_base_coefficient#all_factors_written_out",
+          "proposition": "With curvature and area ratio the coefficient agrees to 1e-10 with the formula, the heat capacity of a perfect gas and Eucken's Prandtl number.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -22557,6 +22578,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.boundary_lr_p_value#tail_of_a_normal_value_at_the_root",
+          "proposition": "At three statistics the p-value agrees to 1e-14 with the normal tail at the square root, the normal law summed as a series.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -24561,6 +24589,13 @@
           "proposition": "The central-difference derivative in drift at the fitted drift and sigma, with step 1e-6, has absolute value below 1e-5 for the shared fixture histories.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.brownian_loglikelihood#sum_over_three_steps",
+          "proposition": "For two histories the value agrees to 1e-13 with the sum of the log densities of three normal steps.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -36544,6 +36579,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.cluster_summary_power#wald_power_from_lognormal_moments",
+          "proposition": "For counts the Wald power agrees to 1e-9 with the normal tails at the moments of a Poisson count with a lognormal rate.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -36794,6 +36836,13 @@
           "proposition": "Passing one cluster per arm raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.cluster_treatment_power#integrated_over_the_variance",
+          "proposition": "For two clusters per arm the power agrees to 1e-9 with an integral over the chi-square law of the variance with two degrees of freedom.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -45965,6 +46014,13 @@
         {
           "claim_id": "uncertis.cooke_decision_maker_law#wide_bins_mean_relative_error",
           "proposition": "With log-uniform background, weights (2.0, 1.0), bounds (1.0, 100.0) and the wide-bin expert rows, the relative error of the mean against the mpmath exact mixture mean is below 1e-13.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.cooke_decision_maker_law#lines_between_the_quantiles",
+          "proposition": "At four points the distribution function agrees to 1e-14 with the weighted mean of two functions that are straight between the quantiles.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -70273,6 +70329,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.equivalence_from_summary#margins_that_are_not_symmetric",
+          "proposition": "For two different margins the p-value of both one-sided tests agrees to 1e-14 with the larger of two normal tails summed as a series.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -76635,6 +76698,13 @@
           "proposition": "For x equal to one half and shapes 10 and 10, the result equals one half exactly.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.exact_regularized_beta#density_integrated_term_by_term",
+          "proposition": "For three pairs of shapes the value equals the density integrated term by term in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -96637,6 +96707,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.functional_sample_covariance#rows_times_weights_written_out",
+          "proposition": "For five samples the result agrees to 1e-16 with the products of the rows and the weights.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -97204,6 +97281,13 @@
           "proposition": "The maximum-entropy law with mean k theta and E[log X] = psi(k) + log theta, for k 2.5 and theta 1.5, has entropy equal to gamma_entropy(2.5, 1/1.5) to 9 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.gamma_entropy#whole_shapes",
+          "proposition": "For three whole shapes the entropy agrees to 1e-12 with sums of logarithms and reciprocals and Euler's constant.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -131442,6 +131526,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.linear_output_independent#variances_of_two_t_laws",
+          "proposition": "For two t laws the variance agrees to 1e-13 with the sum of the scaled variances written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -140531,6 +140622,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.mean_residual_life#excesses_in_fractions",
+          "proposition": "At two thresholds the upper limit agrees to 1e-12 with the mean and the variance of the excesses in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -144871,6 +144969,13 @@
           "proposition": "Refused arguments, including a Student-t prior given to this function, raise ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.mixture_assurance#weighted_mean_of_two_averages",
+          "proposition": "For a prior of two parts the assurance agrees to 1e-10 with the weighted mean of two averaged powers.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -154156,6 +154261,13 @@
         {
           "claim_id": "uncertis.normal_assurance#matches_closed_form_formula",
           "proposition": "For prior mean 0.4, prior sd 0.3, sigma 1.0 and n 25, the assurance equals the normal cdf of the stated closed-form argument to relative 1e-12.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.normal_assurance#mean_power_over_the_prior",
+          "proposition": "The assurance agrees to 1e-10 with the power averaged over the prior by Simpson's rule.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -167149,6 +167261,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.peak_functional_covariance#vertex_differentiated_by_hand",
+          "proposition": "Both covariances agree to 1e-15 with the derivatives of the vertex of a parabola, found by hand, times the covariance with the integral.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -174869,6 +174988,13 @@
         {
           "claim_id": "uncertis.power_budget#recharge_energy_hand_sum",
           "proposition": "At 0 years with charge efficiency 0.8 and discharge efficiency 0.9, required_wh equals 200 W times the sunlit seconds over 3600 plus the eclipse energy divided by 0.9 times 0.8, to absolute tolerance 1e-9.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.power_budget#shadow_from_the_geometry",
+          "proposition": "The energy needed in one orbit agrees to 1e-9 Wh with the loads times the times in sunlight and in a cylindrical shadow.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -185074,6 +185200,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.quantized_code_law#two_components_over_six_codes",
+          "proposition": "For noise of two components the probabilities of six codes agree to 1e-13 with differences of a normal law summed as a series.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -186240,6 +186373,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.random_slope_information#dense_covariances_in_fractions",
+          "proposition": "For five clusters with random slopes the information agrees to 1e-12 with the dense covariances inverted in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -186368,6 +186508,13 @@
           "proposition": "With zero slope variance, the power at effect 0.8 and alpha 0.1 equals unbalanced_known_variance_power to the default close tolerance, for the variance pairs tested with rho 0.0 and 0.6.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.random_slope_known_variance_power#tails_at_the_exact_variance",
+          "proposition": "The power agrees to 1e-12 with two normal tails at the contrast variance from fractions, the normal law summed as a series.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -202387,6 +202534,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.second_order_probabilities#both_formulas_with_a_series",
+          "proposition": "For two curvatures both probabilities agree to 1e-12 with their formulas, the normal law summed as a series.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -208353,6 +208507,13 @@
           "proposition": "For shift 1.0, alpha 0.05, beta 0.1 and a one-sided test, the exact power at the final size equals the stored value 0.9245.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.shift_sample_size#smallest_size_of_the_t_formula",
+          "proposition": "In five cases, four of which alternate between two sizes, the size is the smallest that meets the t formula with Student quantiles from quadrature.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -223429,6 +223590,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.split_plot_information#dense_covariance_in_fractions",
+          "proposition": "For six runs in three whole plots the information agrees to 1e-13 with the dense covariance inverted in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -226285,6 +226453,13 @@
         {
           "claim_id": "uncertis.static_lifetime#layered_activity_matches_simpson",
           "proposition": "For activity 0.6, 1.0 and 1.8 on the three-layer activity-dependent atmosphere the quadrature lifetime matches a Simpson integral to relative 1e-7.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.static_lifetime#density_of_two_layers_written_out",
+          "proposition": "For two layers the lifetime agrees to 1e-10 with Simpson's rule on the separated equation and a density written out.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -236208,6 +236383,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.tost_power#area_between_shrunken_margins",
+          "proposition": "The power agrees to 1e-12 with the area of the law of the estimate between margins moved in by the quantile times the standard error.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -244465,6 +244647,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.variance_component_power#tail_with_two_degrees_of_freedom",
+          "proposition": "For three clusters the power agrees to 1e-12 with the F tail for two degrees of freedom, which is a power.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -246702,6 +246891,13 @@
           "proposition": "A target of 1.0 and a confidence of 1.0 each raise ValueError, and a negative maximum interval raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.weibull_interval#delta_method_written_out",
+          "proposition": "The lower limit agrees to 1e-12 with the inverse survival function and the delta method written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -254847,6 +255043,13 @@
         {
           "claim_id": "uncertis.battery_capacity#both_laws_written_out",
           "proposition": "After three years the capacity agrees with both laws of the count of orbits written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.battery_capacity#orbits_from_keplers_third_law",
+          "proposition": "After two years the capacity agrees to 1e-9 Wh with the number of orbits from Kepler's third law.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -283298,6 +283501,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gamma_poisson_prior.log_marginal_likelihood#evidence_as_a_fraction",
+          "proposition": "For four counts and a whole prior shape the value agrees to 1e-12 with the logarithm of a fraction.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -294450,6 +294660,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.lkj_cholesky.log_pdf#constant_as_an_integral",
+          "proposition": "In two dimensions the log-density agrees to 1e-12 with a power of the determinant over its integral by Simpson's rule.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -304840,6 +305057,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.normal_inverse_gamma_prior.log_marginal_likelihood#product_of_two_student_densities",
+          "proposition": "For two readings the value agrees to 1e-13 with Student densities with two and three degrees of freedom written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -305679,6 +305903,13 @@
           "proposition": "For the four prior mean, prior variance, noise variance and break-even tuples in the test the EVSI from quadrature is within relative 1e-8 of the EVSI from this function.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.normal_value_of_information#integral_over_the_posterior_mean",
+          "proposition": "EVSI and EVPI agree to 1e-10 with the gain of the better action integrated over the law of the posterior mean.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -307356,6 +307587,13 @@
           "proposition": "With initial altitude 500 km, ballistic 45.0 and eccentricity 1.0e-6, the lifetime is within a relative 5.0e-4 of the circular lifetime.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.orbital_decay#density_of_two_layers_written_out",
+          "proposition": "For two layers and a circular orbit the lifetime agrees to 5e-5 with Simpson's rule on the separated equation and a density written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -316179,6 +316417,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.quantizer.reading_moments#sum_over_six_codes",
+          "proposition": "With two saturated codes the variance agrees to 1e-13 with a sum over six codes, the normal law summed as a series.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -323354,6 +323599,20 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.sensitivity_summary#series_for_an_insulated_slab",
+          "proposition": "At two depths the response at the end agrees to 0.2 % with the series for a slab with an insulated back.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.sensitivity_summary#peak_of_a_pulse_from_the_series",
+          "proposition": "At two depths the peak of the response to one interval agrees to 3 % with the series for a slab with an insulated back.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -324618,6 +324877,13 @@
           "proposition": "At the nominal point the knockdown output equals koiter_knockdown at imperfection ratio 0.1 with the same coefficient to 14 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.shell_buckling_model#load_from_the_smaller_root",
+          "proposition": "The margin agrees to 1e-10 with the smaller root of Koiter's equation times the load of a perfect shell.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -328685,6 +328951,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.solve_tridiagonal#dense_inverse_in_fractions",
+          "proposition": "For four unknowns the solution agrees to 1e-15 with the dense inverse in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -328748,6 +329021,13 @@
         {
           "claim_id": "uncertis.solve_tridiagonal_transpose#transpose_matches_dense_lu_solve",
           "proposition": "For the same random diagonally dominant 30-by-30 system, the transpose solution matches a dense LU solve of the transposed matrix to an absolute tolerance of 1e-13.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.solve_tridiagonal_transpose#dense_inverse_in_fractions",
+          "proposition": "For four unknowns the solution agrees to 1e-15 with the transposed dense inverse in fractions.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -342547,6 +342827,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.wiener_first_passage_quantile#integrated_density",
+          "proposition": "At three levels the inverse Gaussian density, integrated up to the returned time, gives the level to 1e-9.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -349479,6 +349766,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.ar1_precision#product_with_the_covariance",
+          "proposition": "At four unequal times the product with the covariance is the identity to 1e-14.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -349803,6 +350097,13 @@
           "proposition": "For power 3.0 with ar (-0.4, 0.1) and ma (0.5,), the lag-zero autocovariance of the input equals 3.0 to absolute 1e-12.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.arma_input#variance_as_a_geometric_series",
+          "proposition": "For an ARMA(1, 1) input the variance of the innovations agrees to 1e-13 with the power divided by the sum of the squared weights.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -400772,6 +401073,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.fitted_drift_risks#tails_at_the_variance_of_a_line",
+          "proposition": "At two times the risk agrees to 1e-13 with two normal tails at the variance of the fitted line, the normal law summed as a series.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -411998,6 +412306,13 @@
         {
           "claim_id": "uncertis.ibd_reml_objective#objective_equals_dense_gls",
           "proposition": "For three designs and block variance ratios 0.0, 0.37 and 4.0, the objective divided by the dense GLS objective equals 1 to delta 1e-10.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.ibd_reml_objective#dense_covariance_in_fractions",
+          "proposition": "For four blocks of two the objective agrees to 1e-11 with the dense covariance of all runs inverted in fractions.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -451344,6 +451659,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.posterior_probability_assurance#area_beyond_the_cut_of_the_mean",
+          "proposition": "The assurance agrees to 1e-10 with the area of the law of the sample mean beyond the value from which the posterior passes the level.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -457892,6 +458214,13 @@
           "proposition": "With ArmVariance(0.8, 1.0, ss, 0.0) for the control arm and ss equal to 0.0, 0.2, 0.5 and 1.0 in increasing order, the contrast variance strictly increases.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.random_slope_contrast_variance#dense_covariances_in_fractions",
+          "proposition": "For five clusters with random slopes the variance of the contrast agrees to 1e-12 with the inverse of the dense information in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -464454,6 +464783,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.repeats_for_information_fraction#counted_up_with_the_gain_written_out",
+          "proposition": "In three cases the number of repeats is the first one, counted up from one, whose gain reaches the share of the limit.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -466746,6 +467082,13 @@
         {
           "claim_id": "uncertis.reversion_log_likelihood#matches_dense_gaussian_density",
           "proposition": "With the irregular times and a reference record, the log-likelihood equals the dense Gaussian log density for the parameter sets (0.4, 3.5, 1.2), (-1.0, 0.3, 0.5) and (2.0, 40.0, 3.0) within the close helper at tolerance 1e-12.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.reversion_log_likelihood#two_readings_in_the_plane",
+          "proposition": "For two readings the value agrees to 1e-13 with the normal density in the plane written out.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -492647,6 +492990,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.state_space_prediction_errors#errors_that_made_the_record",
+          "proposition": "The errors agree to 1e-13 with those from which the record was computed in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -492904,6 +493254,13 @@
         {
           "claim_id": "uncertis.state_space_to_armax#errors_match_state_space_errors",
           "proposition": "For orders 1, 2 and 3 with and without feedthrough on 150 seeded samples, the ARMAX recursion built from the returned parameters gives prediction errors matching the state-space errors to relative 1e-12 of the largest reference value.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.state_space_to_armax#record_meets_the_difference_equation",
+          "proposition": "A record computed from the states in fractions meets the returned difference equation exactly.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -501917,6 +502274,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.unbalanced_known_variance_power#dense_covariances_in_fractions",
+          "proposition": "For five clusters of unequal size the power agrees to 1e-12 with the normal tails at the contrast variance of the dense covariances in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -505728,6 +506092,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.width_sample_size#counted_up_with_a_bisected_quantile",
+          "proposition": "The size is the first one, counted up from one, for which twice the normal quantile times the posterior spread is below the width.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -508538,6 +508909,13 @@
         {
           "claim_id": "uncertis.z_test_power#two_sided_default_closed_form",
           "proposition": "For effect size 0.4 and sample size 30 with default arguments the power equals the closed-form sum of normal CDFs at delta minus and minus delta minus the critical value 1.959963984540054, with delta 0.4 times the square root of 30, to 9 places.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.z_test_power#area_outside_the_limits",
+          "proposition": "For two designs the power agrees to 1e-12 with one minus the area of the shifted normal law between the limits.",
           "requirement": {
             "kind": "independent_numerical_test"
           }
@@ -517040,6 +517418,13 @@
           "proposition": "For dimensions 1, 2, 3, 5 and 8 and harmonics 2, 4 and 6 at the minimum sample size, M times the largest complementary frequency is at most omega // 2.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.fast_frequencies#whole_numbers_placed_evenly",
+          "proposition": "For three curves the frequencies equal whole numbers placed evenly between one and the bound.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -557851,6 +558236,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.continuous_rate#series_in_fractions",
+          "proposition": "For three rates the result agrees to 1e-15 with the series of the inverse hyperbolic tangent in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -579406,6 +579798,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.sparse_poisson_2d#entries_from_the_neighbours",
+          "proposition": "On a grid of 4 by 3 points every row holds four on the diagonal and minus one for every neighbour.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -584340,6 +584739,13 @@
           "requirement": {
             "kind": "independent_numerical_test"
           }
+        },
+        {
+          "claim_id": "uncertis.interval_mesh#lengths_of_the_cells",
+          "proposition": "The eight cells of an interval of length two have the length 0.25 to 1e-15.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -584417,6 +584823,13 @@
         {
           "claim_id": "uncertis.rectangle_mesh#estimate_on_this_mesh",
           "proposition": "For a harmonic function the estimated error of its mean agrees with the true one within 5 percent.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.rectangle_mesh#areas_from_the_corners",
+          "proposition": "The 24 triangles of a rectangle have equal areas to 1e-14, computed from their corners.",
           "requirement": {
             "kind": "independent_numerical_test"
           }

@@ -235521,5 +235521,1248 @@
     },
     "basis": "self.assertAlmostEqual( evaluate_goal(solution, form, goal), want, delta=1e-13 )",
     "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.z_test_power#area_outside_the_limits",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_power_of_the_z_test_as_an_area"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "power_of_the_z_test_as_an_area"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_power_of_the_z_test_as_an_area",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, 1.0 - inside, delta=1e-12)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.tost_power#area_between_shrunken_margins",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_power_of_an_equivalence_test"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "power_of_an_equivalence_test"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_power_of_an_equivalence_test",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(tost_power(1.0, 0.3, 0.2), area, delta=1e-12)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.normal_assurance#mean_power_over_the_prior",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_assurance_is_the_mean_power"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "assurance_is_the_mean_power"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_assurance_is_the_mean_power",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(normal_assurance(0.7, 0.4, 2.0, 16), mean, delta=1e-10)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.mixture_assurance#weighted_mean_of_two_averages",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_assurance_is_the_mean_power"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "assurance_is_the_mean_power"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_assurance_is_the_mean_power",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual( mixture_assurance(prior, 2.0, 16), 0.3 * mean + 0.7 * other, delta=1e-10 )",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.posterior_probability_assurance#area_beyond_the_cut_of_the_mean",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_assurance_of_a_posterior_probability"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "assurance_of_a_posterior_probability"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_assurance_of_a_posterior_probability",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, tail, delta=1e-10)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.width_sample_size#counted_up_with_a_bisected_quantile",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_first_size_with_a_narrow_interval"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "first_size_with_a_narrow_interval"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_first_size_with_a_narrow_interval",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertEqual(found.n, size)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.shift_sample_size#smallest_size_of_the_t_formula",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_size_for_a_shift"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "size_for_a_shift"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_size_for_a_shift",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertEqual(found.n, size)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.variance_component_power#tail_with_two_degrees_of_freedom",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_f_test_with_two_degrees_of_freedom"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "f_test_with_two_degrees_of_freedom"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_f_test_with_two_degrees_of_freedom",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual( variance_component_power(3, m, 0.8, 1.1), exact, delta=1e-12 )",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.cluster_treatment_power#integrated_over_the_variance",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_t_test_on_the_means_of_clusters"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "t_test_on_the_means_of_clusters"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_t_test_on_the_means_of_clusters",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, power, delta=1e-9)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.random_slope_information#dense_covariances_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_clusters_with_their_own_slopes"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "clusters_with_their_own_slopes"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_clusters_with_their_own_slopes",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(x, float(y), delta=1e-12 * abs(float(y)) + 1e-14)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.random_slope_contrast_variance#dense_covariances_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_clusters_with_their_own_slopes"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "clusters_with_their_own_slopes"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_clusters_with_their_own_slopes",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual( random_slope_contrast_variance(*sizes, variance), contrast, delta=1e-12 )",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.random_slope_known_variance_power#tails_at_the_exact_variance",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_clusters_with_their_own_slopes"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "clusters_with_their_own_slopes"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_clusters_with_their_own_slopes",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual( random_slope_known_variance_power(*sizes, variance, None, 2.0), power, delta=1e-12, )",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.unbalanced_known_variance_power#dense_covariances_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_known_variances_of_unequal_clusters"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "known_variances_of_unequal_clusters"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_known_variances_of_unequal_clusters",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, exact, delta=1e-12)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.cluster_summary_power#wald_power_from_lognormal_moments",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.PlanningTests::test_wald_test_on_counts"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "wald_test_on_counts"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.PlanningTests::test_wald_test_on_counts",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, exact, delta=1e-9)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.continuous_rate#series_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_rate_from_its_series"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "rate_from_its_series"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_rate_from_its_series",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, float(exact), delta=1e-15)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.normal_value_of_information#integral_over_the_posterior_mean",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_value_of_an_observation_as_an_integral"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "value_of_an_observation_as_an_integral"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_value_of_an_observation_as_an_integral",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(getattr(found, name), gain, delta=1e-10)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.boundary_lr_p_value#tail_of_a_normal_value_at_the_root",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_half_of_a_squared_normal_value"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "half_of_a_squared_normal_value"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_half_of_a_squared_normal_value",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(boundary_lr_p_value(t), exact, delta=1e-14)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.second_order_probabilities#both_formulas_with_a_series",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_curved_limit_state"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "curved_limit_state"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_curved_limit_state",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found / exact, 1.0, delta=1e-12)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.equivalence_from_summary#margins_that_are_not_symmetric",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_difference_against_two_margins"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "difference_against_two_margins"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_difference_against_two_margins",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found.p_tost, max(lower, upper), delta=1e-14)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.mean_residual_life#excesses_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_mean_excess_over_a_threshold"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "mean_excess_over_a_threshold"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_mean_excess_over_a_threshold",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(point.upper, float(mean) + half, delta=1e-12)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.wiener_first_passage_quantile#integrated_density",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_first_passage_time_from_its_density"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "first_passage_time_from_its_density"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_first_passage_time_from_its_density",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(area, p, delta=1e-9)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.fitted_drift_risks#tails_at_the_variance_of_a_line",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_drift_with_uncertain_parameters"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "drift_with_uncertain_parameters"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_drift_with_uncertain_parameters",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, exact, delta=1e-13)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.weibull_interval#delta_method_written_out",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_interval_of_a_weibull_life"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "interval_of_a_weibull_life"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_interval_of_a_weibull_life",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found.lower_limit, lower, delta=1e-12)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.aged_checked_cost_rate#cycle_integrated_check_by_check",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.DecisionTests::test_policy_with_checks_that_miss_failures"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "policy_with_checks_that_miss_failures"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.DecisionTests::test_policy_with_checks_that_miss_failures",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found / (totals[1] / totals[0]), 1.0, delta=1e-7)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.battery_capacity#orbits_from_keplers_third_law",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_battery_and_energy_of_one_orbit"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "battery_and_energy_of_one_orbit"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_battery_and_energy_of_one_orbit",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, capacity, delta=1e-9)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.power_budget#shadow_from_the_geometry",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_battery_and_energy_of_one_orbit"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "battery_and_energy_of_one_orbit"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_battery_and_energy_of_one_orbit",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(state.required_wh, needed, delta=1e-9)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.bartz_base_coefficient#all_factors_written_out",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_heat_transfer_of_a_nozzle"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "heat_transfer_of_a_nozzle"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_heat_transfer_of_a_nozzle",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found / exact, 1.0, delta=1e-10)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.static_lifetime#density_of_two_layers_written_out",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_life_of_a_circular_orbit"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "life_of_a_circular_orbit"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_life_of_a_circular_orbit",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual( static_lifetime(420e3, 60.0, air) / years, 1.0, delta=1e-10 )",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.orbital_decay#density_of_two_layers_written_out",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_life_of_a_circular_orbit"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "life_of_a_circular_orbit"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_life_of_a_circular_orbit",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(run.lifetime_years / years, 1.0, delta=5e-5)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.shell_buckling_model#load_from_the_smaller_root",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_load_of_an_imperfect_cylinder"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "load_of_an_imperfect_cylinder"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_load_of_an_imperfect_cylinder",
+      "shared_dependencies": [
+        "uncertis.engineering.aerospace.shell_buckling._poisson"
+      ]
+    },
+    "basis": "self.assertAlmostEqual( found[\"margin\"] / (knockdown * perfect - 5e5), 1.0, delta=1e-10 )",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.sensitivity_summary#series_for_an_insulated_slab",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_slab_with_an_insulated_back"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "slab_with_an_insulated_back"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_slab_with_an_insulated_back",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(row.step_at_end / step(x, 20.0), 1.0, delta=2e-3)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.sensitivity_summary#peak_of_a_pulse_from_the_series",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.VehicleTests::test_slab_with_an_insulated_back"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "slab_with_an_insulated_back"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.VehicleTests::test_slab_with_an_insulated_back",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(row.peak_coefficient / max(pulses), 1.0, delta=3e-2)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.ibd_reml_objective#dense_covariance_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_objective_of_an_incomplete_block_design"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "objective_of_an_incomplete_block_design"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_objective_of_an_incomplete_block_design",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, exact, delta=1e-11)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.split_plot_information#dense_covariance_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_information_of_a_split_plot_design"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "information_of_a_split_plot_design"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_information_of_a_split_plot_design",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(x, float(y), delta=1e-13)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.state_space_to_armax#record_meets_the_difference_equation",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_difference_equation_of_a_state_space_model"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "difference_equation_of_a_state_space_model"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_difference_equation_of_a_state_space_model",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertEqual(left, right)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.state_space_prediction_errors#errors_that_made_the_record",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_difference_equation_of_a_state_space_model"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "difference_equation_of_a_state_space_model"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_difference_equation_of_a_state_space_model",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(error, float(exact), delta=1e-13)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.arma_input#variance_as_a_geometric_series",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_input_of_a_given_power"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "input_of_a_given_power"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_input_of_a_given_power",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(spectrum.noise.variance, exact, delta=1e-13)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.ar1_precision#product_with_the_covariance",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_precision_times_covariance"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "precision_times_covariance"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_precision_times_covariance",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(entry, float(i == j), delta=1e-14)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.brownian_loglikelihood#sum_over_three_steps",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_likelihood_of_two_histories"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "likelihood_of_two_histories"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_likelihood_of_two_histories",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, exact, delta=1e-13)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.reversion_log_likelihood#two_readings_in_the_plane",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_likelihood_of_a_bias_that_returns"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "likelihood_of_a_bias_that_returns"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_likelihood_of_a_bias_that_returns",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, exact, delta=1e-13)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.ar1_observed_information#second_differences_with_fifty_digits",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_information_of_an_autoregressive_record"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "information_of_an_autoregressive_record"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "symbolic_or_high_precision",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_information_of_an_autoregressive_record",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(p, q, delta=2e-7 * max(1.0, abs(q)))",
+    "x_oracle": "high_precision"
+  },
+  {
+    "claim_id": "uncertis.quantizer.reading_moments#sum_over_six_codes",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_readings_of_a_quantizer"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "readings_of_a_quantizer"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_readings_of_a_quantizer",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(moments.variance, square, delta=1e-13)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.quantized_code_law#two_components_over_six_codes",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_codes_of_noise_with_two_parts"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "codes_of_noise_with_two_parts"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_codes_of_noise_with_two_parts",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(p, 0.75 * one[k] + 0.25 * two[k], delta=1e-13)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.repeats_for_information_fraction#counted_up_with_the_gain_written_out",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.MetrologyTests::test_repeats_for_a_share_of_the_information"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "repeats_for_a_share_of_the_information"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.MetrologyTests::test_repeats_for_a_share_of_the_information",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertEqual(found.repeats, count)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.gamma_entropy#whole_shapes",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_entropy_of_a_sum_of_waiting_times"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "entropy_of_a_sum_of_waiting_times"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.LawTests::test_entropy_of_a_sum_of_waiting_times",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(gamma_entropy(k, 2.5), exact, delta=1e-12)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.gamma_poisson_prior.log_marginal_likelihood#evidence_as_a_fraction",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_evidence_of_counts_as_a_fraction"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "evidence_of_counts_as_a_fraction"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.LawTests::test_evidence_of_counts_as_a_fraction",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, math.log(exact), delta=1e-12)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.normal_inverse_gamma_prior.log_marginal_likelihood#product_of_two_student_densities",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_evidence_of_two_readings"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "evidence_of_two_readings"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.LawTests::test_evidence_of_two_readings",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, math.log(first * second), delta=1e-13)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.lkj_cholesky.log_pdf#constant_as_an_integral",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_factor_of_a_correlation"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "factor_of_a_correlation"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "independent_implementation",
+      "revision": "tests.test_references_of_their_own.LawTests::test_factor_of_a_correlation",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found, exact, delta=1e-12)",
+    "x_oracle": "independent_implementation"
+  },
+  {
+    "claim_id": "uncertis.exact_regularized_beta#density_integrated_term_by_term",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_tail_of_the_beta_law_as_a_polynomial"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "tail_of_the_beta_law_as_a_polynomial"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.LawTests::test_tail_of_the_beta_law_as_a_polynomial",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertEqual(exact_regularized_beta(0.375, a, b), constant * area)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.cooke_decision_maker_law#lines_between_the_quantiles",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_decision_maker_between_the_quantiles"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "decision_maker_between_the_quantiles"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.LawTests::test_decision_maker_between_the_quantiles",
+      "shared_dependencies": [
+        "uncertis.stats.distributions.bounded.uniform.Uniform.width"
+      ]
+    },
+    "basis": "self.assertAlmostEqual(law.cdf(x), exact, delta=1e-14)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.linear_output_independent#variances_of_two_t_laws",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_sum_of_two_t_variables"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "sum_of_two_t_variables"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.LawTests::test_sum_of_two_t_variables",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual( found.variance, 4.0 * 0.04 * 1.5 + 9.0 * 0.25 * 1.2, delta=1e-13 )",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.functional_sample_covariance#rows_times_weights_written_out",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_peak_of_a_parabola_and_an_integral"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "peak_of_a_parabola_and_an_integral"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.LawTests::test_peak_of_a_parabola_and_an_integral",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(x, y, delta=1e-16)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.peak_functional_covariance#vertex_differentiated_by_hand",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.LawTests::test_peak_of_a_parabola_and_an_integral"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "peak_of_a_parabola_and_an_integral"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.LawTests::test_peak_of_a_parabola_and_an_integral",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(z, exact, delta=1e-15)",
+    "x_oracle": "hand_derivation"
+  },
+  {
+    "claim_id": "uncertis.solve_tridiagonal#dense_inverse_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.StructureTests::test_tridiagonal_system_in_fractions"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "tridiagonal_system_in_fractions"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.StructureTests::test_tridiagonal_system_in_fractions",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found[i], float(exact), delta=1e-15)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.solve_tridiagonal_transpose#dense_inverse_in_fractions",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.StructureTests::test_transposed_tridiagonal_system_in_fractions"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "transposed_tridiagonal_system_in_fractions"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "exact_solution",
+      "revision": "tests.test_references_of_their_own.StructureTests::test_transposed_tridiagonal_system_in_fractions",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(found[i], float(exact), delta=1e-15)",
+    "x_oracle": "exact_solution"
+  },
+  {
+    "claim_id": "uncertis.sparse_poisson_2d#entries_from_the_neighbours",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.StructureTests::test_laplacian_from_the_neighbours"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "laplacian_from_the_neighbours"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.StructureTests::test_laplacian_from_the_neighbours",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertEqual(entries, exact)",
+    "x_oracle": "hand_derivation"
+  },
+  {
+    "claim_id": "uncertis.interval_mesh#lengths_of_the_cells",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.StructureTests::test_cells_of_an_interval"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "cells_of_an_interval"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.StructureTests::test_cells_of_an_interval",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(ends[1] - ends[0], 0.25, delta=1e-15)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.rectangle_mesh#areas_from_the_corners",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.StructureTests::test_cells_of_a_rectangle"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "cells_of_a_rectangle"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.StructureTests::test_cells_of_a_rectangle",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(area, 0.25, delta=1e-14)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.fast_frequencies#whole_numbers_placed_evenly",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_references_of_their_own.StructureTests::test_frequencies_of_a_curve"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "frequencies_of_a_curve"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_references_of_their_own.StructureTests::test_frequencies_of_a_curve",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertEqual(fast_frequencies(dimension, samples), (top, others))",
+    "x_oracle": "hand_derivation"
   }
 ]

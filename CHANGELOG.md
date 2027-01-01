@@ -39,6 +39,12 @@ the mathematics re-derived.
 - Five docstrings gave a narrower range than the function needs and give the real one: `mode_cumulative_incidence`, `sampled_derivative`,
   `pcn_chain`, `compare_knockdowns` and `kolmogorov_exact_sf`.
 
+### Tests (references without common code, ADR-0768)
+
+- 58 methods had only claims whose reference runs a function that the method runs too, such as the period of an orbit or the covariance of a
+  cluster. `tests/test_references_of_their_own.py` writes the value of each one out. One did not agree and was corrected: the size of a
+  sample for a shift (see above).
+
 ### Added (code shared by a method and its reference, ADR-0768)
 
 - `science/ykn/shared_code.py` runs the cited tests and finds the functions that an independent test runs on both sides of its comparison. 5,807

@@ -276,14 +276,17 @@ later and about 45 minutes with two workers for all claims. The result of Januar
 
 | Independent claims | Number |
 |---|---|
-| the reference shares no code with the method | 4,928 |
-| the reference shares functions, which the claim names | 879 |
+| the reference shares no code with the method | 4,985 |
+| the reference shares functions, which the claim names | 881 |
 | claims on station keeping that do not say it yet | 58 |
 
 The shared functions are mostly the Cholesky factorization (98 claims), the error
-function of Python and the quantile of its normal law. 456 of 3,761 contracts have only
-claims that share code, and 192 of these share a function of their own module. A
-reference without common code is missing there.
+function of Python and the quantile of its normal law. 400 of 3,761 contracts have only
+claims that share code, and 147 of these share a function of their own module. A
+reference without common code is missing there. There were 456 and 192 before
+`tests/test_references_of_their_own.py` gave 58 methods a reference that is written out
+in the test. One of the 58 did not agree: `shift_sample_size` refused 478 of 790 ordinary
+shifts, and its old tests had used the one shift of the published example.
 
 23 claims rest on no call of the method in the test, for example on a counter or a file,
 and were filled in by hand. An input of the method that the reference uses too counts
