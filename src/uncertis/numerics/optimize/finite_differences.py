@@ -1254,7 +1254,7 @@ def central_hessian(
         minus = after()
         hessian[i][i] = (plus - 2.0 * center + minus) / (steps[i] ** 2)
         for j in range(i + 1, size):
-            value = (after() - after() - after() + after()) / (
+            value = (after() - after() - after() + after()) / (  # ykn: meant
                 4.0 * steps[i] * steps[j]
             )
             hessian[i][j] = hessian[j][i] = value

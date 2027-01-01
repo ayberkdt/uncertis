@@ -362,8 +362,8 @@ def solve_parametric_system(
 
     Args:
         system: The equation.
-        tolerance: Largest bound of the error relative to the norm of the solution. It
-            of the mean value of a quantity is about its square.
+        tolerance: Largest bound of the error relative to the norm of the solution.
+            That of the mean value of a quantity is about its square.
         degree: Degree of the polynomials in every parameter at first.
         max_degree: Largest degree.
         max_rank: Largest rank of the solution, or ``None``.

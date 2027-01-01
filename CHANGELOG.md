@@ -33,6 +33,11 @@ the mathematics re-derived.
 - Five docstrings gave a narrower range than the function needs and give the real one: `mode_cumulative_incidence`, `sampled_derivative`,
   `pcn_chain`, `compare_knockdowns` and `kolmogorov_exact_sf`.
 
+### Changed (YKN 3e4a728, ADR-0768)
+
+- CI checks the registers with YKN `3e4a7281` instead of `b19c44a4`: no error in 4,560 contracts. Its command `ykn slips` asks about places where
+  code contradicts itself; it found two. One is meant so and ends with `# ykn: meant`, the other is written more clearly.
+
 ### Changed (bounds that a called function checks, ADR-0768)
 
 - `science/ykn/bounds.py` follows an input that a method hands on unchanged to the function or class that checks it. 1,591 conditions are new:

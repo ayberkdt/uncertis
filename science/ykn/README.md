@@ -11,7 +11,7 @@ does not import it.
 ## Setup
 
 - Python 3.12, run from the Uncertis checkout.
-- YKN revision `b19c44a47b2f1d49196a88f35f77980b3e53ba6d`, without patches. The
+- YKN revision `3e4a72816fee47b3458de456dca9790657d9d127`, without patches. The
   blind evaluation below was run with an older, patched revision and was not
   repeated.
 - `PYTHONPATH` holding the YKN checkout, Uncertis and its `src` directory:
@@ -378,6 +378,12 @@ cases and are not sent to a reviewer; the rule is named for that part only.
 The register was seeded from history. Each contract is stamped as of the
 commit that applied its review. The pilot is stamped as of `6ddbe96d`, the
 last commit before drafting began. On this seed the queue is empty.
+
+In January 2027 the source of 711 functions had changed since their last review,
+mostly by the added checks. For 559 of them, with at most eight changed lines, the
+change was read and nothing else, because it only adds a check or writes the same
+formula in another way; where it touches the text of the contract, the text was read
+too. Their stamps have the round `change-2027-01`.
 
 A new contract enters the register with a stamp, which
 `tests/test_ykn_contracts.py` requires. After a review round, stamp the

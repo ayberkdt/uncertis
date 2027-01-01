@@ -254,7 +254,8 @@ class CoordinateMap:
         """
         if self.inverse is None:
             raise ValueError("this map was made without its inverse function")
-        return CoordinateMap(self.target, self.source, self.inverse, self.function)
+        back, forth = self.inverse, self.function
+        return CoordinateMap(self.target, self.source, back, forth)
 
     @_equation("EQ-GEO-TENSOR-001")
     def then(self, other: CoordinateMap) -> CoordinateMap:
