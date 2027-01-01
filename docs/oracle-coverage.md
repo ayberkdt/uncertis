@@ -376,7 +376,7 @@ Stored data files of the catalogue:
 | FX-14-EVPI-EVSI | `closed_form` | - | 4 | 11 | `literal_match` |
 | FX-14-CAL-VS-REPEATS | `closed_form` | - | 6 | 11 | `stored_file` |
 | FX-14-JCGM106 | `published_example` | REF-JCGM-106-2012, worked examples (not named in the entry) | 4 | 12 | `literal_match` |
-| FX-14-GUM5-EX10 | `published_example` | REF-JCGM-GUM-5-2026, Example 10 (not named in the entry) | 1 | 7 | `stored_file` |
+| FX-14-GUM5-EX10 | `published_example` | REF-JCGM-GUM-5-2026, Example 10 (not named in the entry) | 1 | 8 | `stored_file` |
 | FX-15-DRIFT-OOT | `closed_form` | - | 3 | 8 | `stored_file` |
 | FX-05-STRD-NORRIS | `published_example` | REF-NIST-STRD-LLS, Norris.dat | 3 | 5 | `literal_match` |
 | FX-05-STRD-PONTIUS | `published_example` | REF-NIST-STRD-LLS, Pontius.dat | 3 | 4 | `stored_file` |

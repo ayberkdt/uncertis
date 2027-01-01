@@ -6622,6 +6622,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.alpha_divergence#orders_two_and_one_half",
+          "proposition": "For three outcomes the values of order 2 and 1/2 agree with sums worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -8380,6 +8387,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.ar1_observed_information#second_differences_of_the_likelihood",
+          "proposition": "For eight readings all entries agree with second differences of a product of normal densities.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -8513,6 +8527,13 @@
           "proposition": "At the fitted estimate of the long baseline, each score component is below 1e-8 times its scale, where the scales are n over variance, n over variance squared and n over one minus phi squared.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.ar1_score#differences_of_the_likelihood",
+          "proposition": "For eight readings the three slopes agree with differences of a product of normal densities.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -13805,6 +13826,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.bellman_residual#two_states_by_hand",
+          "proposition": "The largest change of a value is 1.3, as worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -15771,6 +15799,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.betting_mean_test#products_of_a_fixed_bet",
+          "proposition": "For a fixed bet the capital after each of four readings agrees with the product written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -15837,6 +15872,13 @@
           "proposition": "For the three-point PMFs P and Q, the square of hellinger_distance equals one minus this function's value to 14 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.bhattacharyya_coefficient#three_outcomes",
+          "proposition": "For three outcomes the value agrees with the sum of roots written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -21095,6 +21137,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.burn_rate#power_of_seven",
+          "proposition": "At seven times the reference pressure the rate is 7^n times the coefficient.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -23467,6 +23516,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.capital_recovery_factor#five_payments_in_fractions",
+          "proposition": "Five payments of the factor are worth one today, in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -23811,6 +23867,13 @@
           "proposition": "For p=(0.2, 0.3, 0.1, 0.4), the product of the returned matrix with diag(p) minus p p' over the first three coordinates is the identity to 7 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.categorical_fisher_information#sums_over_three_classes",
+          "proposition": "For three classes all entries agree with sums of products of scores in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -33930,6 +33993,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.conditional_entropy#one_open_row",
+          "proposition": "Only one row of weight 1/4 leaves the column open, so the value is 1/4 bit.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -34180,6 +34250,13 @@
           "proposition": "conditional_power raises ValueError for t 1.0 with score 0.0, final_critical 2.0 and drift 3.0.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.conditional_power#rest_of_a_brownian_path",
+          "proposition": "The value is the tail of a normal law with mean and variance of the rest of the path.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -37852,6 +37929,13 @@
           "proposition": "For probabilities (0.1, 0.4, 0.9) the bin probabilities sum to 1.0 to 15 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.cooke_bin_probabilities#three_quantiles",
+          "proposition": "For the levels 0.1, 0.5 and 0.9 the bins hold 0.1, 0.4, 0.4 and 0.1.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -41614,6 +41698,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.cross_entropy#powers_of_two",
+          "proposition": "For probabilities that are powers of two the value is 1.75 bits.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -42359,6 +42450,13 @@
           "proposition": "A layout with one operator per part raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.crossed_layout#levels_by_hand",
+          "proposition": "For two parts and two operators the levels of all eight readings agree with those written by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -43109,6 +43207,13 @@
           "proposition": "For observation -1.0 with mu 0.0 and sigma 1.0, the CRPS of the log-normal forecast is greater than 1.0.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.crps_lognormal#integral_of_the_squared_gap",
+          "proposition": "At two observations the value agrees with the integral of the squared difference from a step.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -47340,6 +47445,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.delay_phase_uncertainty#frequency_times_deviation",
+          "proposition": "For 40 rad/s and 1 ms the value is 0.04 rad.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -48061,6 +48173,13 @@
           "proposition": "For mean 0.0 and standard deviation 1.0 the ratio of exact to delta-method variance at n 500 lies within 0.02 of one.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.delta_method_normal_exp#quadrature_of_the_lognormal_law",
+          "proposition": "The exact variance agrees with quadratures over the normal mean.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -53880,6 +53999,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.dither_moments#shares_of_a_step",
+          "proposition": "For a rectangular and a triangular dither mean and variance agree with their closed forms at two readings.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -57744,6 +57870,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.energy_score#three_members_by_hand",
+          "proposition": "For three members of the plane both forms agree with distances worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -59087,6 +59220,13 @@
           "proposition": "The kernel name gaussian raises ValueError at scaled distance 0.7.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.error_correlation_kernel#three_kernels_written_out",
+          "proposition": "At one distance three kernels agree with their formulas.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -61895,6 +62035,13 @@
           "proposition": "For yaw 0.4 and pitch 0.3, each column matches the finite-difference derivative of the rotation with respect to that angle, skew-symmetrized, to 1e-9.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.euler_rate_matrix#differences_of_the_rotation",
+          "proposition": "All columns agree with the axial vectors of differences of the rotation written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -65344,6 +65491,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.explain_away_curve#pairs_that_explain_the_ratio",
+          "proposition": "For two strengths the pairs give the observed ratio back in the bounding formula.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -68487,6 +68641,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.find_design_points#two_planes_at_a_right_angle",
+          "proposition": "For two planes the distances 2.5 and 3 are found to 1e-4.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -69714,6 +69875,13 @@
           "proposition": "For the two test frequencies, the gains from fit_first_order_calibration on noiseless data match the gain ratio of first_order_response to an absolute tolerance of 1e-12.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.first_order_response#complex_quotient",
+          "proposition": "Size and phase agree with those of the complex quotient g / (1 + j w tau).",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -72446,6 +72614,13 @@
           "proposition": "A fit at penalty 0.01 stopped after one sweep is reported as not converged.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.fit_elastic_net#slopes_balance_the_penalty",
+          "proposition": "For 30 rows and four columns the slopes of the fit, formed in the test, balance the penalty to 1e-7.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -76382,6 +76557,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.fit_ridge#normal_equations_in_fractions",
+          "proposition": "For five points and two centred columns the coefficients agree with elimination in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -79496,6 +79678,13 @@
           "proposition": "A covariance of 1e-4 times the identity with radius 1 and max_nodes 32 returns converged set to false.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.foster_probability#centred_and_offset_discs",
+          "proposition": "Without a miss distance the value has a closed form, and for an offset it agrees with a sum over strips.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -83735,6 +83924,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gaussian_log_likelihood#product_of_normal_densities",
+          "proposition": "For three readings the value agrees with the logarithms of normal densities.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -85566,6 +85762,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gev_return_level_gradient#differences_of_the_level",
+          "proposition": "The three slopes agree with differences of the return level written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -85982,6 +86185,13 @@
           "proposition": "Inside test_fx_14_gum5_ex10_rejects_invalid_arguments, global_conformity_risks_relative_noise with relative sd 0.2 raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.global_conformity_risks_relative_noise#flat_prior_with_exact_columns",
+          "proposition": "For a flat prior on [0, 2] both risks agree with one integral over the reading, which has no upper limit.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -88973,6 +89183,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.grid_convergence_index#power_law_of_the_spacing",
+          "proposition": "For values 3 + 2 h^1.5 order, limit and index agree with the closed form.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -89622,6 +89839,13 @@
           "proposition": "For a random 8 by 5 operator with a first-difference penalty and lambda 1e-4, 1e-2, 1.0 and 1e2, the GSVD solution matches the direct tikhonov solution to a maximum difference of 1e-10.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.gsvd_tikhonov#normal_equations_in_fractions",
+          "proposition": "For three unknowns and a penalty of differences the solution agrees with exact normal equations.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -90360,6 +90584,13 @@
           "proposition": "An infinite statistic with 7 tapers gives a p-value of exactly 0.0.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.harmonic_f_pvalue#tail_with_two_degrees",
+          "proposition": "For seven tapers the value is the closed tail of F with 2 and 12 degrees of freedom.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -92132,6 +92363,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.heteroscedastic_log_density#product_of_normal_densities",
+          "proposition": "For three readings the value agrees with normal densities written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -92209,6 +92447,13 @@
           "proposition": "Over 6000 simulated records of the three-parameter model with design (0, 0.5, 1, 2.5) and seed 20261203, the sample mean of each score component is within four standard errors of zero.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.heteroscedastic_score#differences_of_the_density",
+          "proposition": "Both slopes agree with differences of the density written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -94235,6 +94480,13 @@
           "proposition": "With chamber_pressure set to 1.2e7, the vacuum thrust ratio to the base case equals 2.0 to 12 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.ideal_rocket_performance#momentum_and_pressure_at_the_exit",
+          "proposition": "For an area ratio formed from Mach 3.2 flow, thrust and impulse agree with momentum and pressure at the exit.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -98455,6 +98707,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.interpolate_with_covariance#two_times_in_fractions",
+          "proposition": "For two new times values and covariance agree with exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -99543,6 +99802,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.inverse_gaussian_frailty_density#formula_and_moments",
+          "proposition": "At three values the density agrees with its formula, and its moments with mean 1 and variance 1/2.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -99949,6 +100215,13 @@
           "proposition": "For the 2 by 2 matrix [[1, 2], [1, -1]], is_hadamard returns False.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.is_hadamard#order_four_by_hand",
+          "proposition": "The sign table of two factors passes, and a matrix of ones does not.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -100700,6 +100973,13 @@
           "proposition": "Repeated column indices (1, 1) raise ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.j_characteristic#half_fraction_by_hand",
+          "proposition": "For four runs whose third column is a product the values of three and two columns are 4 and 0.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -101729,6 +102009,13 @@
           "proposition": "For the test joint table, the joint entropy equals entropy of the row marginal plus conditional_entropy of the table to 14 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.joint_entropy#powers_of_two",
+          "proposition": "For a table of halves, quarters and eighths the value agrees in bits with the sum worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -102926,6 +103213,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.kaula_prior_sd#three_coefficients_by_hand",
+          "proposition": "For the degrees 2, 3 and 5 the values are the scale over the squared degree.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -103348,6 +103642,13 @@
           "proposition": "A length scale of minus 1 raises ValueError for the Gaussian and uniform measures in the test.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.kernel_double_integral#rule_in_each_variable",
+          "proposition": "For a normal and a uniform law the values agree with a double quadrature.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -103777,6 +104078,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.kernel_stein_discrepancy#three_points_by_hand",
+          "proposition": "For a Gaussian kernel and a normal score the sum over three points agrees with derivatives written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -104189,6 +104497,13 @@
           "proposition": "On 300 held-out banana draws the KL estimate of the fitted flow is more than 0.5 below that of the fitted Gaussian.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.kl_divergence_estimate#linear_terms_by_hand",
+          "proposition": "For two normal laws the terms are 1/2 - x, so the estimate is known.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -104851,6 +105166,13 @@
           "proposition": "For imperfection ratios 1e-4, 0.1 and 3, the inverse of the knockdown returns the ratio to 9 decimal places in the ratio of values.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.koiter_imperfection_for_knockdown#quadratic_of_koiter",
+          "proposition": "The imperfection solves (1 - k)^2 = c d k.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -105531,6 +105853,13 @@
           "proposition": "An empty first sample raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.ks_gap#two_samples_by_hand",
+          "proposition": "For samples of four and two the place and the size of the gap agree with those found by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -112967,6 +113296,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.local_sidereal_time#fifteen_degrees_are_one_hour",
+          "proposition": "Fifteen degrees east add one hour, and the day wraps.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -117299,6 +117635,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.matern_state_space#covariance_after_a_time",
+          "proposition": "For 3/2 and 5/2 the matrices solve their balance, and the covariance after a time is the kernel.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -117645,6 +117988,13 @@
           "proposition": "The criterion of the 3000-iteration maximin design of 40 points in 3 dimensions with seed 7 is less than that of the plain Latin hypercube with seed 7.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.maximin_criterion#sum_over_all_pairs",
+          "proposition": "For six points the value agrees with the sum over all pairs written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -122666,6 +123016,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.mjd_of_utc#days_counted_by_python",
+          "proposition": "For two dates the day number agrees with the days since 17 November 1858 counted by datetime.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -124244,6 +124601,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.month_interval#calendar_of_python",
+          "proposition": "The ends of all months of 2023 agree with datetime.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -125501,6 +125865,13 @@
           "proposition": "A mean of length one for rows of width two raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.multivariate_normal_loglik#three_pairs_written_out",
+          "proposition": "For three pairs the value agrees with the bivariate density written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -126780,6 +127151,13 @@
           "proposition": "Fits with different responses, or a reduced model whose columns are not in the full model, raise ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.nested_f_test#line_against_a_constant",
+          "proposition": "For five points the statistic agrees with exact fractions and the p-value with the closed tail of t with three degrees.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -128144,6 +128522,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.node_energy_balance#heat_that_went_in",
+          "proposition": "Stored and lost energy agree with a quadrature of the temperature and add up to 15 kJ.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -128737,6 +129122,13 @@
           "proposition": "For the real rate computed from 0.08 and inflation 0.03, the nominal rate with inflation 0.03 returns 0.08 to 15 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.nominal_rate#product_of_both_growths",
+          "proposition": "The value is the product of both growth factors less one.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -133009,6 +133401,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.npsh_required_from_suction_specific_speed#head_comes_back",
+          "proposition": "The head comes back from the speed formed by its definition.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -134405,6 +134804,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.offset_marginal_covariance#entries_by_hand",
+          "proposition": "For three readings all entries agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -134497,6 +134903,13 @@
           "proposition": "For six data with sigma 0.1 and offset_sd 0.5 the log density equals the linear Gaussian log evidence to delta 1e-10.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.offset_marginal_log_likelihood#offset_integrated_out",
+          "proposition": "For four readings the value agrees with a quadrature over the offset.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -134646,6 +135059,13 @@
           "proposition": "The omission variance for solver degree 4, truth degree 10 at radius 1.1 lies within four standard errors of the mean squared omission rms over 20 seeds.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.omission_variance#four_degrees_summed",
+          "proposition": "For the degrees 5 to 8 the value agrees with the sum written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -136074,6 +136494,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.optimal_level_probabilities#roots_of_two_by_hand",
+          "proposition": "For three levels the probabilities are 16/21, 4/21 and 1/21.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -137291,6 +137718,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.orbital_period#law_of_kepler",
+          "proposition": "At 600 km the period agrees with Kepler's law written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -137923,6 +138357,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.order_statistic_band#smallest_and_largest_of_eight",
+          "proposition": "For the smallest and the largest of eight values the ends have closed forms.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -138289,6 +138730,13 @@
           "proposition": "The levels values 1, 0, True and 2.0 raise ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.orthonormal_contrasts#four_levels",
+          "proposition": "For four levels three contrasts have sums of zero and products of one and zero.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -139243,6 +139691,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.paley_conference_matrix#product_of_order_six",
+          "proposition": "For order 6 the columns are orthogonal with squares of 5, and only the diagonal is zero.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -140009,6 +140464,13 @@
           "proposition": "Asking for the partial dependence of a column name that is not in the data raises KeyError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.partial_dependence#three_rows_by_hand",
+          "proposition": "For a function of two columns the mean over three rows agrees with the one worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -143014,6 +143476,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.pinball_loss#both_sides_by_hand",
+          "proposition": "On both sides of the quantile the values agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -143110,6 +143579,13 @@
           "proposition": "For PIT values from normal forecasts with standard deviation 0.5 against the outcomes, the observed rate is below the nominal level at every default level.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.pit_coverage#eight_values_counted",
+          "proposition": "Four of eight values lie in the central half.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -143217,6 +143693,13 @@
           "proposition": "For PIT values from 1000 normal forecasts with standard deviation 0.5, the 10-bin chi-square goodness-of-fit p-value is below 1e-12 and the edge ratio is greater than 2.0.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.pit_histogram#eight_values_counted",
+          "proposition": "For eight values the counts and the statistic agree with those counted by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -143942,6 +144425,13 @@
           "proposition": "For the three-parameter model at theta (1.0, 0.6, -1.2), the total information for design (0.5, 0.5, 2.0) equals twice the point information at 0.5 plus the point information at 2.0, summing mean and variance parts, to within 1e-12 times one plus the magnitude.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.point_information#slopes_by_hand",
+          "proposition": "Both parts agree at one point with slopes of mean and deviation worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -151357,6 +151847,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.probability_bounds#five_predictions_counted",
+          "proposition": "For five predictions the three shares agree with those counted by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -157442,6 +157939,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.random_walk_riccati#two_hundred_steps",
+          "proposition": "The variance and the gain agree with 200 steps of the recursion written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -159339,6 +159843,13 @@
           "proposition": "A numerator with a zero on a grid frequency, with denominator (1.0,) on 32 grid points, raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.rational_sensor_response#quotient_of_polynomials",
+          "proposition": "At three frequencies the response agrees with the quotient of polynomials written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -162321,6 +162832,13 @@
           "proposition": "With bins [0.0, 0.5, 1.0], the diagram has two bins.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.reliability_diagram#two_bins_by_hand",
+          "proposition": "For four forecasts both bins agree with the counts and means worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -166323,6 +166841,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.robust_loss#huber_and_cauchy_by_hand",
+          "proposition": "Four values of both losses agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -167163,6 +167688,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.rotation_to_quaternion#half_angles_about_each_axis",
+          "proposition": "For three axes and two angles the quaternion agrees with the half-angle formulas.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -167363,6 +167895,13 @@
           "proposition": "A rate whose first component is the string a is refused with a TypeError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.rotational_energy#energy_by_hand",
+          "proposition": "For one matrix and one rate the energy is 1/4, as worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -169605,6 +170144,13 @@
           "proposition": "Two degrees of freedom raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.scaled_student_t#variance_of_five_thirds",
+          "proposition": "For five degrees of freedom the scale gives the deviation asked for.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -174291,6 +174837,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.shapiro_wilk_coefficients#table_of_ten_values",
+          "proposition": "For three values the weight is 1/sqrt(2), and for ten the weights agree with the table of Shapiro and Wilk to 5e-4.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -174884,6 +175437,13 @@
           "proposition": "The gain from the joint computation with this covariance and ones as the Jacobian, for prior variance 4.0, noise variance 1.0 and offset variance 0.5, equals shared_offset_information_gain to relative 1e-10 for n in 1, 2, 5 and 20.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.shared_offset_covariance#entries_by_hand",
+          "proposition": "For three readings all entries agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -176344,6 +176904,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.signed_rank_distribution#all_patterns_of_signs",
+          "proposition": "For eight differences the counts agree with a list of all 256 patterns of signs.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -176734,6 +177301,13 @@
           "proposition": "For q from two to six the design contains the overall centroid row with every proportion equal to 1/q.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.simplex_centroid#seven_points_listed",
+          "proposition": "For three components the points are the seven centroids listed in the test.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -181899,6 +182473,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.sine_tapers#sines_of_unit_length",
+          "proposition": "For nine values and three tapers all entries agree with the sines, and the tapers are orthonormal.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -182950,6 +183531,13 @@
           "proposition": "For n = 700 and d = 0.1, the two-sided exact tail is at least twice this one-sided tail minus its square minus 1e-11 absolute.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.smirnov_one_sided_sf#two_values_as_an_area",
+          "proposition": "For two uniform values the tail agrees at three distances with an area of the unit square.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -185430,6 +186018,13 @@
           "proposition": "At the SP-8007 design thickness for a 0.6 MN load with safety factor 1.25, the design buckling load divided by the factored load equals 1 to 9 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.sp8007_buckling_load#formula_written_out",
+          "proposition": "The load agrees with the factor of SP-8007 times the classical load, both written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -193789,6 +194384,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.subtractive_density#quadrature_over_the_dither",
+          "proposition": "The density and its slopes agree with a quadrature over the uniform error.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -194150,6 +194752,13 @@
           "proposition": "Applied to the rpm value derived from s_star 3.0 at speed 600 rad/s and volumetric_flow 0.1 m3/s, this function returns 3.0 to 12 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.suction_specific_speed_from_dimensional#turns_per_minute",
+          "proposition": "The value formed in turns per minute and metres converts to the dimensionless speed.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -195142,6 +195751,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.systematic_resample#cumulated_weights_in_fractions",
+          "proposition": "For three offsets the ancestors agree with the cumulated weights compared in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -195523,6 +196139,13 @@
           "proposition": "A stamp with UTC scale raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.tai_to_utc_calendar#way_back_and_a_leap_second",
+          "proposition": "A time comes back from its seconds, and the last second of 2016 is written as 60.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -197321,6 +197944,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.theo1_tau#three_quarters_of_the_stride",
+          "proposition": "For 20 intervals of 0.5 s the time is 7.5 s.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -199017,6 +199647,13 @@
           "proposition": "With alpha 0.5 the call on samples 1.0, 2.0, 3.0 with bounds -1.0 and 1.0 raises ValueError with the message that alpha must be below one half.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.tost_equivalence_test#two_degrees_of_freedom",
+          "proposition": "For three values both p-values agree with the elementary tail of t with two degrees of freedom.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -201908,6 +202545,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.two_sided_decision#both_losses_written_out",
+          "proposition": "At three means the loss and the action agree with both expected losses written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -203571,6 +204215,13 @@
           "proposition": "Undifferencing the second difference of (1, 4, 9, 16, 25, 36) with initial values 1 and 4 restores each value of the series to 12 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.undifference#squares_come_back",
+          "proposition": "The squares come back from their constant second differences.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -205254,6 +205905,13 @@
           "proposition": "The series at T = 0.3 and at T = 2026.3 differs by less than 1e-9 s.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.ut2_minus_ut1#four_terms_written_out",
+          "proposition": "At two dates the value agrees with the four terms written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -207700,6 +208358,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.weibull_demonstration_units#units_counted_up",
+          "proposition": "For twice the time and the shape 1.5 the number is the first whose chance of no failure is at most 10 %.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -207833,6 +208498,13 @@
           "proposition": "For mean 2 and cov 0.4, the standard deviation of the returned Weibull law divided by 2 equals 0.4 to 8 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.weibull_from_mean_cov#moments_by_gamma_functions",
+          "proposition": "Shape and scale give back the mean and the coefficient of variation by gamma functions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -211303,6 +211975,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.acceptance_limit_for_producer_risk#limit_comes_back",
+          "proposition": "The limit for the producer's risk of a given limit is this limit.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -211492,6 +212171,13 @@
           "proposition": "For a seeded random MDP with three states and two actions (seed 3) and the stochastic policy with rows (0.3, 0.7), (1.0, 0.0) and (0.5, 0.5), each state value from policy_evaluation equals the policy-weighted sum of its action values from action_values to 12 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.action_values#two_states_by_hand",
+          "proposition": "For two states and two actions all values agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -214291,6 +214977,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.bartz_heat_transfer_coefficient#correlation_written_out",
+          "proposition": "At one station the value agrees with the correlation written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -214401,6 +215094,13 @@
           "proposition": "For the test DESIGN at 0.0 years with fade_rate 1.0e-3, the capacity equals 500.0 exactly.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.battery_capacity#both_laws_written_out",
+          "proposition": "After three years the capacity agrees with both laws of the count of orbits written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -215567,6 +216267,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.beta_binomial_optimal_sample_size#flat_prior_in_fractions",
+          "proposition": "For a flat prior and twelve sizes the best size and its value agree with sums in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -216102,6 +216809,13 @@
           "proposition": "For a constant conditional probability 0.5, 20 strings, failure_probability 0.1 and tail 1e-3, the mixture probability plus 0.5 times the neglected mass equals 0.5 to within 0.5e-3.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.binomial_mixture_probability#six_strings_in_fractions",
+          "proposition": "For six strings the value agrees with the sum over their failures in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -218321,6 +219035,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.classical_buckling_load#formula_written_out",
+          "proposition": "The load agrees with the classical formula written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -218974,6 +219695,13 @@
           "proposition": "A zero max_energy_drift raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.coast_arc#equations_of_motion_in_the_plane",
+          "proposition": "After 300 s height and speed agree with a symplectic solution of the equations of motion.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -222036,6 +222764,13 @@
           "proposition": "Over 500 seeded replications with two channels and the test's stated error covariance, the largest standardised covariance discrepancy of the coefficients is below 4.5.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.cubic_gain_fit#cubic_without_noise",
+          "proposition": "A cubic on seven points returns its four coefficients to 1e-12.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -227284,6 +228019,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.eclipse_duration#points_of_the_orbit_in_shadow",
+          "proposition": "The share of the period agrees with a count of 200,000 points of the orbit in the shadow.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -227390,6 +228132,13 @@
           "proposition": "A singular nuisance block raises ValueError with a message containing 'not estimable'.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.efficient_information#corner_of_the_inverse",
+          "proposition": "For one of three parameters the value is the inverse of the corner of the inverse in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -228135,6 +228884,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.eiv_gain_gradient#differences_of_the_sum",
+          "proposition": "For one channel both slopes agree with differences of the sum written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -228325,6 +229081,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.eiv_gain_negative_log_likelihood#one_channel_without_the_references",
+          "proposition": "For one channel the value agrees with the sum in which the true references are removed.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -228430,6 +229193,13 @@
           "proposition": "For draw_standards(6, n=9) with sigma_x and sigma_e from the test and the nine coefficients (2.1, 0.4, 0.25, -0.5, 1.4, -0.15, 0.6, 1.0, 0.05), the Hessian agrees with a finite-difference Hessian of the profile objective with step 1e-3 to a maximum relative error below 1e-5.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.eiv_gain_observed_information#second_differences_of_the_sum",
+          "proposition": "For one channel all entries agree with second differences of the sum written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -231898,6 +232668,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.exceedance_counter.wilson_interval#roots_of_its_quadratic",
+          "proposition": "Both ends solve n (p - q)^2 = z^2 q (1 - q) for three of eight values.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -232923,6 +233700,13 @@
           "proposition": "For the same step in one dimension, the maximum amplification is at most 1.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.explicit_stability#growth_of_sine_waves",
+          "proposition": "For nine cells the factors agree with one step applied to three sine waves, and the limit is found.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -239327,6 +240111,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.global_risks_nonnormal#normal_error_by_quadrature",
+          "proposition": "For normal errors both risks agree with quadratures over the true value.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -240525,6 +241316,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gravity_kernel_matrix#lines_of_mass_integrated",
+          "proposition": "For two stations and two blocks the entries agree with an integral over lines of mass.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -240578,6 +241376,13 @@
           "proposition": "For twelve seeded random MDPs (seed 20261121), the greedy policy of the brute-force optimal values equals the policy returned by policy iteration.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.greedy_policy#two_states_by_hand",
+          "proposition": "In both states the first action is the better one, as worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -244652,6 +245457,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.kl_dual_objective#two_losses_by_hand",
+          "proposition": "For two losses the value agrees with the tilted mean written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -245781,6 +246593,13 @@
           "proposition": "For a unit-theory curve with first unit cost 1000 and ratio 0.85, the absolute relative error of the approximation for lot 11 to 30 is below 1e-3.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.learning_curve.lot_midpoint_approximation#units_eleven_to_thirty",
+          "proposition": "For units 11 to 30 the integral, the exact sum and the midpoint agree with those formed in the test.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -248612,6 +249431,13 @@
           "proposition": "Repeated observed components 0 and 0 raise ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.lorenz63#runge_kutta_step_written_out",
+          "proposition": "One step of the transition agrees with the classical Runge-Kutta step written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -252818,6 +253644,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.model_monte_carlo#two_planes_within_four_errors",
+          "proposition": "For two planes the share of 20,000 draws lies within four standard errors of the closed form.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -254507,6 +255340,13 @@
           "proposition": "Mismatched errors and covariances lengths and empty sequences raise ValueError in the validation test.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.nees_series#two_forms_by_hand",
+          "proposition": "Two quadratic forms of order two agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -257788,6 +258628,13 @@
           "proposition": "For the intensity (t/100)^2.5 with overhaul cost 5000, repair cost 800 and upper 1000, the numeric optimal cost rate agrees with the minimal_repair_overhaul cost rate to 9 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.optimize_periodic_overhaul#power_law_in_closed_form",
+          "proposition": "For a power law of shape 2.4 interval and rate agree with their closed forms.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -261491,6 +262338,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.poisson_process.mean_count#sum_over_the_counts",
+          "proposition": "The value agrees with a sum over the counts of their probabilities.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -261554,6 +262408,13 @@
           "proposition": "For PoissonProcess(3.0) at time 2.0, the variance count equals the mean count exactly.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.poisson_process.variance_count#sum_over_the_counts",
+          "proposition": "The value agrees with sums over the counts of their probabilities.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -262878,6 +263739,13 @@
           "proposition": "For one pump with a pressure rise of 1e9 and an engine mass flow of 10.0 kg/s, the feasible flag is false.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.power_balance#two_pumps_written_out",
+          "proposition": "Pump power and turbine flow of two pumps agree with the sums written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -274650,6 +275518,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.smallest_plan_for_producer_risk#plans_listed_in_fractions",
+          "proposition": "The plan is the first, by the number of failures, that meets both risks in exact binomial sums.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -276334,6 +277209,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.sp8007_design_thickness#load_of_the_wall_found",
+          "proposition": "The wall found carries the load asked for by the formula written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -276682,6 +277564,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.specific_conformity_risks_relative_noise#flat_prior_by_quadrature",
+          "proposition": "For a flat prior on [0, 2] the risk agrees with quadratures over the true value.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -276733,6 +277622,13 @@
           "proposition": "For a spectral prior built with arguments 1.0, 1.0, 0.5, 2.0 and 8 modes, the trace beyond n retained modes, estimated as the trace at 20000 minus the trace at n, is at most the bound for n equal to 4, 8, 16 and 32.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.spectral_gaussian_prior.remaining_trace_bound#sum_of_the_rest",
+          "proposition": "The bound lies above the sum of 20,000 further terms by less than 6 %.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -277554,6 +278450,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.steady_state_attitude_riccati#four_thousand_steps_of_the_recursion",
+          "proposition": "The covariance agrees with that after 4,000 steps of the recursion written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -277799,6 +278702,13 @@
           "proposition": "For Stiefel(4, 2) with x and v drawn from random.Random(6), polar_retract equals PolarStiefel(4, 2).retract(x, v) under assertEqual.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.stiefel.polar_retract#one_and_two_columns",
+          "proposition": "For one column the value is the vector over its length, and for two it is orthogonal with a symmetric product.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -281032,6 +281942,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.theta_from_inertia#factor_by_hand",
+          "proposition": "The logarithms and entries of the factor agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -281328,6 +282245,13 @@
           "proposition": "For ThreeDofChain(1.0, 1.3, 0.4, 2.0, 0.9, k3) with k3 of 1e2, 1e3 and 1e4, the error against this limit chain falls by a factor of 10 per step, to within 0.2.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.three_dof_chain.two_mass_limit#masses_added_by_hand",
+          "proposition": "With a rigid third spring the last two masses add up.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -286293,6 +287217,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.wasserstein_dual_bound#three_points_by_hand",
+          "proposition": "For three points the bound agrees with the largest entries of each row worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -286993,6 +287924,13 @@
           "proposition": "For distance 0.06, drift 3e-4 and volatility 5e-4, the cdf at the returned quantile equals the probability to 9 decimal places for probabilities 0.05, 0.5 and 0.95.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.wiener_first_passage_quantile#law_at_the_quantile",
+          "proposition": "At three levels the first-passage law written out gives the level back.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -288687,6 +289625,13 @@
           "proposition": "acv_design with three costs and sample counts (5, 20) raises ValueError with a message matching one entry per model.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.acv_design#one_cheap_model",
+          "proposition": "For one cheap model with ten times the runs the variance has its closed form.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -292426,6 +293371,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.ar1_index_covariance#entries_written_out",
+          "proposition": "For indices 0, 1 and 4 all entries agree with the powers written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -294984,6 +295936,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.batch_log_pdf#four_points_written_out",
+          "proposition": "For order 2 and four points the values agree with the density written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -296820,6 +297779,13 @@
           "proposition": "For PMFs with disjoint supports, the distance is infinite.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.bhattacharyya_distance#three_outcomes",
+          "proposition": "For three outcomes the value is minus the logarithm of the sum of roots.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -305666,6 +306632,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.conformal_outlier_detection#three_scores_counted",
+          "proposition": "For four calibration and three test scores p-values and adjusted p-values agree with those counted by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -310998,6 +311971,13 @@
           "proposition": "On the generated sample of 120 times with ties and censoring, the cause-2 overall survival equals the Kaplan-Meier survival to 13 decimal places at every event time.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.cumulative_incidence_curves#two_causes_by_hand",
+          "proposition": "For six times the last values of both causes agree with those worked out in fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -319098,6 +320078,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.estimate_mean_streaming#stream_in_fractions",
+          "proposition": "For 150 values mean, variance and error agree with exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -322523,6 +323510,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.exponential_decay_covariance#entries_written_out",
+          "proposition": "For three positions all entries agree with the exponentials written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -322606,6 +323600,13 @@
           "proposition": "With null_rate 1.0 and alternative greater, the process log e-values equal those of the exponential log e-process on the same waiting times.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.exponential_e_process#mixture_by_quadrature",
+          "proposition": "For three waiting times and the mixture numerator the value agrees with a quadrature over the prior.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -327914,6 +328915,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.fit_negative_binomial_counts#search_over_the_size",
+          "proposition": "For twelve counts mean, size and likelihood agree with a search over the profile likelihood.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -330327,6 +331335,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.fit_weibull_mle#search_over_the_shape",
+          "proposition": "For 40 values the shape agrees with a search over the profile likelihood.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -331570,6 +332585,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.format_reduced_date#twelve_months",
+          "proposition": "The twelve months of 2023 are written as year and month.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -332252,6 +333274,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.frailty_weibull_scores#quadrature_over_the_factor",
+          "proposition": "For two groups the three slopes agree with differences of a quadrature over the hidden factor.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -332396,6 +333425,13 @@
           "proposition": "Mapping the pseudo-components of twenty seeded rows back with the lower bounds of the test recovers the original rows to within 1e-14.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.from_pseudo_components#lower_bounds_by_hand",
+          "proposition": "For one row and lower bounds 0.1, 0.2 and 0 the proportions agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -332592,6 +333628,13 @@
           "proposition": "A covariance that is indefinite, or weight vectors of unequal length, raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.functional_cross_covariance#two_weights_by_hand",
+          "proposition": "For two weights of order two the value agrees with the product worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -332989,6 +334032,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gamma_frailty_covariate_loglikelihood#quadrature_over_the_factor",
+          "proposition": "For two groups with a covariate the value agrees with a quadrature over the hidden factor.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -333120,6 +334170,13 @@
           "proposition": "At eta 2.1, beta 1.7, a equal to the log of 0.4 and b 0.6, each of the four scores agrees with a central difference of the log-likelihood in the log parameters, with step 1e-4, to within 2e-6 times one plus the difference.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.gamma_frailty_covariate_scores#quadrature_over_the_factor",
+          "proposition": "For two groups with a covariate the four slopes agree with differences of a quadrature over the hidden factor.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -333425,6 +334482,13 @@
           "proposition": "For readings 0.2, 0.2, 5.0 and their reverse with shape 2.0, the mixture numerator at the last reading is the same for both orders.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.gamma_rate_log_numerator#mixture_by_quadrature",
+          "proposition": "For three gamma times the mixture numerator agrees with a quadrature over the prior.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -334491,6 +335555,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gaussian_kde_multivariate#four_points_of_the_plane",
+          "proposition": "For four points the factor of Silverman and the density agree with the sum written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -334911,6 +335982,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gaussian_wasserstein#diagonal_covariances",
+          "proposition": "For diagonal covariances the value agrees with the closed form on both axes.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -335147,6 +336225,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.gibbs_covariance#entries_written_out",
+          "proposition": "For a length that grows with the position all entries agree with the formula of Gibbs written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -335222,6 +336307,13 @@
           "proposition": "Two readings at one position with no independent variance are refused with ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.gibbs_matern_covariance#entries_written_out",
+          "proposition": "For the smoothness 3/2 and a length that grows all entries agree with the formula written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -337591,6 +338683,13 @@
           "proposition": "For the schools data, a half-Cauchy prior with scale 5.0 gives a posterior tau mean below that of the uniform prior.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.half_cauchy_log_prior#difference_of_two_values",
+          "proposition": "The difference between two arguments agrees with the density written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -342983,6 +344082,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.inverse_gaussian_frailty_scores#quadrature_over_the_factor",
+          "proposition": "For two groups the three slopes agree with differences of a quadrature over the hidden factor.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -343232,6 +344338,13 @@
           "proposition": "For sparse patterns of shape 8 by 10 from seeds 0 to 9, the colors from column_coloring under every ordering are accepted, so is_column_partition returns True.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.is_column_partition#all_colourings_of_four_columns",
+          "proposition": "For all 81 colourings of four columns the answer agrees with the rows compared in the test.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -343570,6 +344683,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.is_invertible#triangle_of_order_two",
+          "proposition": "On 135 pairs of coefficients the answer agrees with the triangle of order two.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -343692,6 +344812,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.is_stationary#triangle_of_order_two",
+          "proposition": "On 135 pairs of coefficients the answer agrees with the triangle of order two.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -343749,6 +344876,13 @@
           "proposition": "ishigami_model called with a equal to infinity raises ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.ishigami_model#formula_written_out",
+          "proposition": "At one point the output agrees with the formula written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -347088,6 +348222,13 @@
           "proposition": "The 5% level of the level regression gives a rejection rate within three standard errors of 0.05 on 300 simulated white-noise series of 250 observations.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.kpss_critical_values#published_table",
+          "proposition": "For a level and a trend the limits agree with the table of Kwiatkowski et al. to 5e-3.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -350614,6 +351755,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.location_posterior#two_error_laws_by_quadrature",
+          "proposition": "For four readings with Student-t and Laplace errors mean and deviation agree with quadratures to 1e-5.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -351576,6 +352724,13 @@
           "proposition": "A proposal of a different length from the current state raises ValueError whose message contains 'same length'.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.mala_log_acceptance_ratio#densities_of_both_moves",
+          "proposition": "For two variables the value agrees with the densities of both moves as products of normal densities.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -353184,6 +354339,13 @@
           "proposition": "On held-out banana points, the normalized neural energy model's mean log-likelihood exceeds the Gaussian mean log-likelihood from this function by more than 0.3.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.mean_log_likelihood#mean_and_error_by_hand",
+          "proposition": "For three values estimate and error agree with those formed in the test.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -356251,6 +357413,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.moments_exist#two_degrees_of_freedom",
+          "proposition": "The variance exists above two degrees of freedom, not at two.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -358134,6 +359303,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.multivariate_kde_loo_log_likelihood#four_points_of_the_plane",
+          "proposition": "For four points the value agrees with the sums over the other three written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -358280,6 +359456,13 @@
           "proposition": "For the two-by-two covariance in the test, the product of the returned matrix and the covariance has entry (0,0) equal to 1 to the default 7 decimal places of assertAlmostEqual.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.multivariate_normal_mean_fisher_information#inverse_of_order_two",
+          "proposition": "For two variables the entries agree with the inverse worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -358957,6 +360140,13 @@
           "proposition": "The negative binomial process on those counts rejects the null at alpha 0.05.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.negative_binomial_e_process#mixture_by_quadrature",
+          "proposition": "For three counts of size 2 the mixture agrees with a quadrature over a flat prior of the share.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -362647,6 +363837,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.normal_mean_e_process#average_over_the_tilt",
+          "proposition": "After each of three readings the value agrees with a quadrature over the normal law of the tilt.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -363359,6 +364556,13 @@
           "proposition": "A local second 60 that is not 23:59:60 UTC on a leap day is refused with ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.offset_text_to_tai#offset_of_half_an_hour",
+          "proposition": "A time with the offset 5:30 agrees with the seconds counted by datetime plus 37 s.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -365593,6 +366797,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.pacf#two_lags_in_fractions",
+          "proposition": "For six values the first two partial autocorrelations agree with exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -366258,6 +367469,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.parse_iso8601_date#calendar_of_python",
+          "proposition": "Two dates come back from the week date and the basic form written by datetime.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -366321,6 +367539,13 @@
           "proposition": "parse_ordinal_date raises ValueError for each listed text that is malformed or names a day that does not exist.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.parse_ordinal_date#calendar_of_python",
+          "proposition": "Two dates come back from the day of the year given by datetime.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -368410,6 +369635,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.pit_uniformity#four_values_by_hand",
+          "proposition": "For four values the largest gap to the uniform law is 1/2.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -369655,6 +370887,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.poisson_e_process#mixture_by_quadrature",
+          "proposition": "For three counts and the mixture numerator the value agrees with a quadrature over the prior.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -370123,6 +371362,13 @@
           "proposition": "With xp and yp both zero, longitude 12.5 degrees at latitude 40.0 degrees is returned unchanged.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.polar_motion_longitude_degrees#latitude_of_forty_five_degrees",
+          "proposition": "At 45 degrees north and 90 degrees east the change is the first pole coordinate.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -371221,6 +372467,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.preconditioned_cg#order_four_in_fractions",
+          "proposition": "For order 4 the solution agrees with elimination in exact fractions to 1e-8.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -371485,6 +372738,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.preconditioned_gmres#order_four_in_fractions",
+          "proposition": "For order 4 without symmetry the solution agrees with elimination in exact fractions to 1e-8.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -371565,6 +372825,13 @@
           "proposition": "preconditioned_minres refuses an ILU(0) preconditioner of sparse_poisson_2d(4) with a ValueError whose message mentions declared SPD.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.preconditioned_minres#order_four_in_fractions",
+          "proposition": "For order 4 the solution agrees with elimination in exact fractions to 1e-8.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -373651,6 +374918,13 @@
           "proposition": "Lower bounds that sum to one raise ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.pseudo_components#lower_bounds_by_hand",
+          "proposition": "For one row and lower bounds 0.1, 0.2 and 0 the proportions agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -378381,6 +379655,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.readings_for_information_fraction#first_number_that_reaches_it",
+          "proposition": "The number is the first whose gain, written out, reaches 90 % of the limit.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -380380,6 +381661,13 @@
           "proposition": "For the one-dimensional pair in the test, the divergence at order one minus delta is within 10 times delta of the KL divergence, for the delta values in the test.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.renyi_divergence_gaussian#quadrature_on_two_axes",
+          "proposition": "For diagonal covariances and order 0.6 the value agrees with quadratures over both axes.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -389159,6 +390447,13 @@
           "proposition": "A standard error of 0.0 is refused with ValueError.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.sensitivity_statistics#equation_of_the_robustness_value",
+          "proposition": "The partial R^2 is 1/6, and the robustness value solves r^2 / (1 - r) = t^2 / df.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -400094,6 +401389,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.squared_exponential_correlation#entries_written_out",
+          "proposition": "For three positions all entries agree with the exponentials written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -402506,6 +403808,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.step_response_sensitivities#differences_of_a_first_order_step",
+          "proposition": "At two times values and slopes agree with differences of the step written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -404222,6 +405531,13 @@
           "proposition": "A bandwidth of 0.0 raises ValueError with a message matching bandwidth must be positive.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.svgd_direction#three_particles_by_hand",
+          "proposition": "For three particles the directions agree with sums written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -408216,6 +409532,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.tv_objective#three_values_by_hand",
+          "proposition": "For three values the objective agrees with the one worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -409285,6 +410608,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.uniform_component_objective#mean_of_three_slopes",
+          "proposition": "The mean of 3,000 drawn slopes lies within four standard errors of the mean of the three.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -409697,6 +411027,13 @@
           "proposition": "unix_seconds_from_civil raises ValueError for hour 24 on 2023-01-01 and for second 60 at 2016-12-31 23:59:60.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.unix_seconds_from_civil#timestamps_of_python",
+          "proposition": "Two times agree with the timestamps of datetime.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -410921,6 +412258,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.warped_covariance#entries_written_out",
+          "proposition": "For a logarithmic warp all entries agree with the kernel of the warped positions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -411284,6 +412628,13 @@
           "proposition": "A domain metric of dimension 3 with a 2 by 2 operator raises ValueError with a message matching 'metric dimensions must match'.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.weighted_adjoint#both_products_formed_here",
+          "proposition": "For two weights both inner products, formed in the test, agree.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -419939,6 +421290,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.energy_distance#all_pairs_in_fractions",
+          "proposition": "For three and two values the distance agrees with sums over all pairs in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -426069,6 +427427,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.korobov_generating_vector#all_multipliers_in_fractions",
+          "proposition": "For 13 points and three dimensions no other multiplier has a smaller error in exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -427521,6 +428886,13 @@
           "proposition": "For two-dimensional samples of 40 points each, with the second sample drawn with standard deviation 3 and the default bandwidth, the unbiased squared MMD is greater than 0.0.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.mmd_squared#all_pairs_with_a_given_bandwidth",
+          "proposition": "For three and two values the value agrees with sums over all pairs of the kernel written out.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -429231,6 +430603,13 @@
           "proposition": "For target 2.0 at coverage 0.95 and confidence 0.95, the one-sided factor at one less than the returned size exceeds the target.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.normal_tolerance_sample_size#handbook_of_nist",
+          "proposition": "For 95 % content and confidence the sizes 10 and 11 agree with the factors of the NIST handbook.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -432307,6 +433686,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.rbd_fast_indices#shares_of_a_linear_function",
+          "proposition": "For weights 1, 2 and 3 the indices lie within 0.02 of 1/14, 4/14 and 9/14.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -435070,6 +436456,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.star_discrepancy_bound#sixty_four_boxes",
+          "proposition": "For ten points the value agrees with the largest gap over 64 boxes counted in the test.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -436533,6 +437926,13 @@
           "proposition": "For 50 random normalized level laws over the six levels drawn with random.Random seed 0, the product is at least the lower bound minus 1e-12.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.truncation_design#product_of_moment_and_cost",
+          "proposition": "For the best probabilities the product is 36, and for given ones both factors agree with sums by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -445777,6 +447177,13 @@
           "proposition": "With scaled units of length, time and cost the optimization over this map converges.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.runge_kutta_step#taylor_polynomial_of_order_four",
+          "proposition": "For a linear equation one step is the Taylor polynomial of order four.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -458743,6 +460150,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.centroid_depth#two_layers_by_hand",
+          "proposition": "For densities 1 and 3 at the depths 2 and 4 the centroid lies at 3.5.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -460692,6 +462106,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.inertia_entries#six_entries_by_hand",
+          "proposition": "The order is xx, yy, zz, xy, xz and yz.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -461184,6 +462605,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.expected_noise_norm#root_of_the_count",
+          "proposition": "For 49 readings the value is 7.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -461272,6 +462700,13 @@
           "proposition": "A study on a grid of 9 points selects the same regularization as a direct path on this grid.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.logarithmic_grid#five_powers_of_ten",
+          "proposition": "Five points from 1e-3 to 10 are powers of ten.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -462599,6 +464034,13 @@
           "proposition": "Reference values of 1e-310 raise ValueError that mentions the floating-point range.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.origin_line_fit#three_points_in_fractions",
+          "proposition": "Slope, uncertainty and degrees of freedom agree with exact fractions.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -464640,6 +466082,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.butterworth_lowpass#third_order",
+          "proposition": "For the order 3 the values agree with 1 / sqrt(1 + (w / 2)^6).",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -465151,6 +466600,13 @@
           "proposition": "The predicted UT1 - UTC at the reference day is the constant minus UT2 - UT1 at this year, to 15 decimal places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.besselian_year#tropical_years_from_the_epoch",
+          "proposition": "At two days the value agrees with the years of 365.2422 days from the published epoch.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -465998,6 +467454,13 @@
           "proposition": "For simulated data the interval of the variance within groups covers the true value about as often as stated.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.one_way_layout#levels_by_hand",
+          "proposition": "For three groups of two the values and their groups agree with those written by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -479263,6 +480726,13 @@
           "proposition": "For a matrix with the eigenvalues -1, -2 and -0.5 and large couplings the distance is below 0.05.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.distance_to_instability#singular_values_on_a_fine_grid",
+          "proposition": "For order 2 the bounds enclose the smallest singular value along the imaginary axis on 8,000 points.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],
@@ -497124,6 +498594,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.batch_standard_deviations#three_batches_by_hand",
+          "proposition": "For three batches of two the deviations agree with those worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -500306,6 +501783,13 @@
           "proposition": "The Bayes factor reports this width to 14 places.",
           "requirement": {
             "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.silverman_bandwidth#numbers_one_to_nine",
+          "proposition": "For the numbers 1 to 9 the value agrees with the rule worked out by hand.",
+          "requirement": {
+            "kind": "independent_numerical_test"
           }
         }
       ],

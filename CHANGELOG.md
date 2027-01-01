@@ -20,11 +20,11 @@ the mathematics re-derived.
   ends near this bound the risks were off by some percent: a flat prior on `[0, 2]` with an error of 8 % gave a consumer's risk of 0.002496
   instead of 0.002408. Every reading counts now. `acceptance_limit_for_producer_risk` uses the same risks.
 
-### Tests (references written out for 299 functions, ADR-0768)
+### Tests (references written out for 511 functions, ADR-0768)
 
-- 299 functions had no test against a reference that uses nothing of the library: 120 only checked messages or stored values, 75 used other
-  functions of the library as reference, and 104 of the most used ones checked a property. `tests/test_references_*.py` compares them with exact
-  fractions, lists of all outcomes, closed forms and quadrature. No error was found in a result.
+- 511 functions had no test against a reference that uses nothing of the library: some only checked messages or stored values, some used other
+  functions of the library as reference, and the most used ones checked a property. `tests/test_references_*.py` compares them with exact
+  fractions, lists of all outcomes, closed forms and quadrature. One did not agree and was corrected (see above).
 
 ### Changed (assumptions and limits of the older contracts, ADR-0768)
 

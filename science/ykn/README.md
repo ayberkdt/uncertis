@@ -93,7 +93,7 @@ the source attaches it to its function. The operation names the shared
 task, so `ykn method find --operation` returns every method that performs
 it.
 
-`contracts.json` holds 4,560 contracts and `cases.json` the 11,112 claims they
+`contracts.json` holds 4,560 contracts and `cases.json` the 11,324 claims they
 require:
 
 | Source | Contracts | `x_review` | Reviewed by |
@@ -102,7 +102,7 @@ require:
 | drafted | 3,948 | `model_reviewed` | a second model, against the source and the tests |
 | drafted | 605 | `model_drafted` | nobody but the model that wrote them; programs compared the quotes |
 
-Every drafted contract has `lifecycle: experimental`. Of the claims, 5,662
+Every drafted contract has `lifecycle: experimental`. Of the claims, 5,874
 are `independent_numerical_test`, 5,423 `code_test`, 4
 `convergence_study` and 23 `formal_proof`. The audit does not count a passing Lean test until
 a person has confirmed that the theorem says what the claim says; none of the 23 has that yet.
@@ -219,17 +219,19 @@ reading has not been made.
 `depth.py` found 1,198 older contracts without an independent test. They were
 not weak for one reason:
 
-| Evidence they had | Contracts | What was done |
+| Evidence they had | Contracts | With a reference now |
 |---|---|---|
-| only messages of errors or stored values | 216 | 120 have a reference now; the rest build or check objects |
-| a reference computed with another Uncertis function that the method calls | 130 | 75 have a reference that uses nothing of the library |
-| a property, such as a symmetry or a bound | 852 | the 104 that other modules call most have a reference |
+| only messages of errors or stored values | 199 | 114; most others build, check or store objects |
+| a reference computed with another Uncertis function that the method calls | 130 | 80 |
+| a property, such as a symmetry or a bound | 869 | 294, beginning with the functions that others call most |
 
-The references are in `tests/test_references_*.py`. Each test writes its
-reference out: exact fractions, a list of all outcomes, a closed form, or
-quadrature with its own rule. Its claim names the functions of the library that
-the reference uses, and most use none (`shared_dependencies: []`). All 299 agreed
-with the library.
+The references are in `tests/test_references_*.py`, with 23 more for contracts of
+January 2027. Each test writes its reference out: exact fractions, a list of all
+outcomes, a closed form, or quadrature with its own rule. Its claim names the
+functions of the library that the reference uses, and nearly all use none
+(`shared_dependencies: []`). One of the 511 functions did not agree: the risks
+with an error relative to the reading lost the readings above the largest true
+value. The others did.
 
 ### Assumptions
 

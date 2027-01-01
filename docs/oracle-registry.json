@@ -12930,7 +12930,8 @@
               "AirQualityConformityTests.test_fx_14_gum5_ex10_global_risks_against_the_stored_grid_values",
               "AirQualityConformityTests.test_fx_14_gum5_ex10_normalizing_constant_is_not_one",
               "AirQualityConformityTests.test_fx_14_gum5_ex10_rejects_invalid_arguments",
-              "AirQualityConformityTests.test_fx_14_gum5_ex10_specific_risks"
+              "AirQualityConformityTests.test_fx_14_gum5_ex10_specific_risks",
+              "AirQualityConformityTests.test_readings_above_the_largest_true_value_count"
             ],
             "named_in_body": [],
             "scopes": [
@@ -12956,6 +12957,7 @@
               "delta=1e-12",
               "delta=1e-6",
               "delta=1e-9",
+              "places=8",
               "rel_tol=1e-7",
               "rel_tol=1e-8",
               "via assertStored: abs(actual - float(text)) <= half_unit(text) * (1.0 + 1e-9)"
