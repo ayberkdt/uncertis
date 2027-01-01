@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Fixed (risks with an error relative to the reading, ADR-0768)
+
+- `engineering.risk.global_conformity_risks_relative_noise` cut off readings above `support_upper`, the largest true value. For a prior that
+  ends near this bound the risks were off by some percent: a flat prior on `[0, 2]` with an error of 8 % gave a consumer's risk of 0.002496
+  instead of 0.002408. Every reading counts now. `acceptance_limit_for_producer_risk` uses the same risks.
+
 ### Tests (references written out for 299 functions, ADR-0768)
 
 - 299 functions had no test against a reference that uses nothing of the library: 120 only checked messages or stored values, 75 used other

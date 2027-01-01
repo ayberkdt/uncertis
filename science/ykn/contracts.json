@@ -85988,13 +85988,13 @@
       "lifecycle": "experimental",
       "capabilities": {},
       "limitations": [
-        "Largest true and measured value considered; the prior mass above it is neglected and must be negligible."
+        "Largest true value considered; the prior mass above it is neglected and must be negligible."
       ],
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
         "A.population_density_on_positive_axis": "The population of true values has density ``f`` on ``(0, inf)``; a",
-        "A.support_mass_negligible": "support_upper: Largest true and measured value considered; the prior",
+        "A.support_mass_negligible": "support_upper: Largest true value considered; the prior mass above it is",
         "C.acceptance_upper_finite": "a_u = require_finite_real(acceptance_upper, name=\"acceptance_upper\")",
         "C.parameter_ranges": "if not 0.0 < k <= 0.08 or t_u <= 0.0 or a_u <= 0.0 or top <= max(t_u, a_u):",
         "C.relative_sd_finite": "k = require_finite_real(relative_sd, name=\"relative_sd\")",

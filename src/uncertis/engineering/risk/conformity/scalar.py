@@ -1142,8 +1142,8 @@ def global_conformity_risks_relative_noise(
         relative_sd: Relative standard deviation ``k`` of the measurement.
         tolerance_upper: Upper tolerance limit ``T_U > 0``.
         acceptance_upper: Upper acceptance limit ``A_U > 0``.
-        support_upper: Largest true and measured value considered; the prior
-            mass above it is neglected and must be negligible.
+        support_upper: Largest true value considered; the prior mass above it is
+            neglected and must be negligible. Measured values have no limit.
 
     Returns:
         The two joint risks and the normalizing constant.
@@ -1187,9 +1187,9 @@ def global_conformity_risks_relative_noise(
 
         return integrate(inner, q_lo, q_hi, abs_tol=1e-16, rel_tol=1e-10).value
 
-    c = mass(0.0, top, 0.0, top)
+    c = mass(0.0, top, 0.0, math.inf)
     consumer = mass(t_u, top, 0.0, a_u) / c
-    producer = mass(0.0, t_u, a_u, top) / c
+    producer = mass(0.0, t_u, a_u, math.inf) / c
     return PriorConformityRisks(consumer, producer, c)
 
 
@@ -1327,7 +1327,7 @@ def acceptance_limit_for_producer_risk(
         tolerance_upper: Upper tolerance limit ``T_U``.
         target: Target producer risk in ``(0, 1)``.
         bracket: ``(low, high)`` acceptance limits whose risks straddle it.
-        support_upper: Largest true and measured value considered.
+        support_upper: Largest true value considered.
 
     Returns:
         The acceptance limit.
