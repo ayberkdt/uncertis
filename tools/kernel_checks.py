@@ -137,6 +137,8 @@ for wrapper in cases.MODULE.wrappers:
 listed = {kernel for kernel, used in kernels._WITH_FUNCTIONS.items() if name in used}
 if name == "pow":
     listed = kernels._WITH_POWERS | kernels._WITH_SQUARES
+if name == "fma":
+    listed = kernels._WITH_RESTS
 if changed - listed:
     sys.exit("missing in the table: " + ", ".join(sorted(changed - listed)))
 print(len(changed), "kernels use it, and all of them would be left out")
@@ -1299,6 +1301,14 @@ ERRORS: tuple[PlantedError, ...] = (
         "-units[i] - units[j] - top",
         ORDINARY,
         "the load of a step is not divided with the time",
+    ),
+    PlantedError(
+        "products_that_are_rounded_twice",
+        "exact.c",
+        "fma(a, b, -p) == rest_by_halves(p, a, b)",
+        "(double)((long double)a * b - p) == rest_by_halves(p, a, b)",
+        ORDINARY,
+        "the function fma works like that of MinGW",
     ),
     PlantedError(
         "products_without_their_errors",
@@ -2496,6 +2506,12 @@ class Workshop:
         """Return a module in which functions of the C library return other numbers."""
         lines = ['#include "native/kernels.h"']
         for name in names:
+            if name == "fma":  # As in the library of MinGW, which rounds twice
+                lines.append(
+                    "static inline double other_fma(double a, double b, double c) "
+                    "{ return (double)((long double)a * b + c); }"
+                )
+                continue
             two = name in ("pow", "atan2")
             taken, given = ("double a, double b", "a, b") if two else ("double a", "a")
             lines.append(
@@ -2755,7 +2771,7 @@ def search(name: str, sources: tuple[str, ...], *options: float) -> int:
 def functions(samples: int, timeout: float) -> int:
     """Return 1 if kernels would return other bits than Python on another system."""
     text = (NATIVE / "powers.c").read_text(encoding="utf-8")
-    names = re.findall(r"\(\*volatile const library_(\w+)\)", text)
+    names = [*re.findall(r"\(\*volatile const library_(\w+)\)", text), "fma"]
     failed = 0
     with tempfile.TemporaryDirectory(prefix="kernels_") as folder:
         workshop = Workshop(Path(folder))

@@ -76,6 +76,12 @@ the mathematics re-derived.
   take 0.018 s instead of 9.3 for 1,200 iterations. Samplers for a plain density still take differences unless `"recorded"`, `"auto-recorded"` or `"reverse"` is chosen. The Hessian of
   `laplace_approximation` is exact for such densities (ADR-0766).
 
+### Fixed (kernels with another C library, ADR-0717)
+
+- The function `fma` of MinGW rounds twice, and one rest of a product in ten is wrong in the last digits. A module of MinGW for Windows formed residuals and lengths with them that differed from
+  Python. The module tests its rests when it is loaded, and leaves the kernels out that need them. Two kernels for fits and three for Taylor models were missing in the tables that say what a kernel
+  uses. A test reads the C files and compares.
+
 ### Fixed (numbers with derivatives in caches, ADR-0767)
 
 - A function with `functools.lru_cache` **returned the derivatives of an earlier call** if its argument had the same value, and afterwards a dual number for plain floats. `hash()` of dual numbers, variables

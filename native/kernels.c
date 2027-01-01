@@ -651,6 +651,16 @@ static PyObject *arithmetic(PyObject *module, PyObject *unused)
     Py_RETURN_NONE;
 }
 
+/* Whether the C library rounds fma once. The start is volatile, so that the compiler cannot find
+ * the answer itself. */
+static PyObject *exact_rests(PyObject *module, PyObject *unused)
+{
+    volatile unsigned long long start = 1;
+    (void)module;
+    (void)unused;
+    return PyBool_FromLong(rests_are_exact(start));
+}
+
 /* Options such as -Ofast can add code to a module that lets the processor replace small
  * numbers by zero, in the whole thread and as soon as the module is loaded. This takes it
  * back. Return whether that is possible here. */
@@ -780,6 +790,8 @@ static PyMethodDef functions_of_module[] = {
     {"python_sum", python_sum, METH_VARARGS,
      "python_sum(x, y)\n--\n\nReturn a sum of products as the interpreter forms it."},
     {"square", square_of, METH_O, "square(x)\n--\n\nReturn x ** 2 as the kernels form it."},
+    {"exact_rests", exact_rests, METH_NOARGS,
+     "exact_rests()\n--\n\nReturn whether fma gives the rest of a rounded product."},
     {"arithmetic", arithmetic, METH_NOARGS,
      "arithmetic()\n--\n\nReturn the first violated assumption about arithmetic, or None."},
     {"keep_small_numbers", keep_small_numbers, METH_NOARGS,

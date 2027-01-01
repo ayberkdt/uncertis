@@ -1,5 +1,6 @@
 /* Long sums of rounded products, rounded once, and lengths of vectors; see exact.h. */
 #include "exact.h"
+#include "powers.h"
 
 FOR_THIS_PROCESSOR
 static Parts add_in_lanes(const double *restrict x, const double *restrict y, ptrdiff_t n)
@@ -275,6 +276,22 @@ int quick_length(const double *x, ptrdiff_t step, ptrdiff_t size, double scale, 
 {
     return step == 1 ? length_in_lanes(x, 1, size, scale, value)
                      : length_in_lanes(x, step, size, scale, value);
+}
+
+WITH_FMA
+int rests_are_exact(unsigned long long state)
+{
+    int fine = 1;
+    for (int k = 0; k < 64; k++) {
+        double pair[2];
+        for (int i = 0; i < 2; i++) {
+            state = state * 6364136223846793005ULL + 1442695040888963407ULL;
+            pair[i] = 1.0 + (double)(state >> 12) * 0x1p-52;
+        }
+        const double a = pair[0], b = pair[1], p = a * b;
+        fine &= fma(a, b, -p) == rest_by_halves(p, a, b);
+    }
+    return fine;
 }
 
 /* One term of the sum, and the error of the addition */

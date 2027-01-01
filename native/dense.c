@@ -665,7 +665,7 @@ static int load_exponent(PyObject *object, int *value)
     return PyLong_CheckExact(object) && beyond == 0 && number >= -3000 && number <= 3000;
 }
 
-/* x[i][j] 2^(units[i] + sign units[j] + common) for all entries; 0 if one gets too large */
+/* x[i][j] 2^(units[i] + sign units[j] + common) for all entries; 0 if one leaves the range */
 static int with_units(double *x, const int *units, Py_ssize_t n, int sign, int common)
 {
     int fine = 1;
@@ -673,8 +673,7 @@ static int with_units(double *x, const int *units, Py_ssize_t n, int sign, int c
         for (Py_ssize_t j = 0; j < n; j++) {
             double *entry = x + i * n + j;
             const int power = units[i] + sign * units[j] + common;
-            *entry = power == 0 ? *entry : ldexp(*entry, power);
-            fine = fine && isfinite(*entry);
+            fine = fine && (power == 0 || shifted(*entry, power, entry)) && isfinite(*entry);
         }
     return fine;
 }
@@ -788,11 +787,11 @@ static int integral_for_twice_the_time(Squares *s)
     return fine;
 }
 
-/* The load in the units of the states and for the first small time, with entries below one; the
- * exponent of the common factor that is taken out */
-static int load_in_units(double *load, const int *units, Py_ssize_t n, int squarings)
+/* The load in the units of the states and for the first small time, with entries below one, and the
+ * exponent of the common factor that is taken out; 0 if an entry gets too small */
+static int load_in_units(double *load, const int *units, Py_ssize_t n, int squarings, int *common)
 {
-    int top = 0, found = 0, exponent;
+    int top = 0, found = 0, exponent, fine = 1;
     for (Py_ssize_t i = 0; i < n; i++)
         for (Py_ssize_t j = 0; j < n; j++)
             if (load[i * n + j] != 0.0) {
@@ -803,8 +802,10 @@ static int load_in_units(double *load, const int *units, Py_ssize_t n, int squar
             }
     for (Py_ssize_t i = 0; i < n; i++)
         for (Py_ssize_t j = 0; j < n; j++)
-            load[i * n + j] = ldexp(load[i * n + j], -units[i] - units[j] - top - squarings);
-    return top;
+            fine &= shifted(load[i * n + j], -units[i] - units[j] - top - squarings,
+                            load + i * n + j);
+    *common = top;
+    return fine;
 }
 
 /* (A, units, size, W, terms, most): exp(M) for M = 2^size D A D^(-1) from squares of a Taylor
@@ -844,8 +845,9 @@ static PyObject *run_exponential(PyObject *const *args, Py_ssize_t count, PyObje
         const double factor = ldexp(1.0, size - squarings);
         for (Py_ssize_t k = 0; k < cells; k++)
             m.at[k] = factor * m.at[k];
-        const int top = with_load ? load_in_units(load.at, units, n, squarings) : 0;
-        fine = polynomial(&s, terms) && (!with_load || first_integral(&s, terms));
+        int top = 0;
+        fine = !with_load || load_in_units(load.at, units, n, squarings, &top);
+        fine = fine && polynomial(&s, terms) && (!with_load || first_integral(&s, terms));
         int exponent = 0, later = 0, going = 1, has_sign = 0;
         double lost = 1.0, before = fine ? square_sum(s.total, cells, &exponent) : 0.0;
         for (Py_ssize_t k = 0; k < cells; k++)

@@ -219,6 +219,9 @@ double length_as_python(const double *x, ptrdiff_t step, ptrdiff_t size, int hal
 
 /* The two ways, for the numbers times ``scale``. The largest has to be in [0.5, 1) then. */
 int quick_length(const double *x, ptrdiff_t step, ptrdiff_t size, double scale, double *value);
+/* Whether fma(a, b, -p) is the rest of the rounded product p, for 64 pairs of numbers with random
+ * digits. If the function rounds twice, as that of MinGW does, one rest in ten is wrong. */
+int rests_are_exact(unsigned long long state);
 double slow_length(const double *x, ptrdiff_t step, ptrdiff_t size, double scale, int halves);
 
 /* The errors of both ways, as a share of the length */

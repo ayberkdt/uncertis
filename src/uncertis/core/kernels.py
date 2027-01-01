@@ -84,8 +84,9 @@ _OUTDATED: Final = "it was built from other files than those in native/; build i
 _WITH_LENGTHS: Final = frozenset(
     {
         *("arnoldi_steps", "balanced", "complex_size", "complex_triangle"),
-        *("conjugate_steps", "norm", "real_schur"),
+        *("conjugate_steps", "fit_system", "norm", "real_schur"),
         *("reduced_system", "reflected_columns", "rotated_columns", "schur_vectors"),
+        "trial_step",
     }
 )
 #: Kernels that form sums as the built-in ``sum`` does.
@@ -94,6 +95,9 @@ _WITH_SUMS: Final = frozenset(
         "affine_cloud",
         "eliminated_solution",
         "geyer_size",
+        "model_product",
+        "model_scaled",
+        "model_sum",
         "permuted_products",
         "positive_sequence",
         "series",
@@ -139,6 +143,8 @@ _WITH_SQUARES: Final = frozenset(
 _WITH_PRODUCTS: Final = frozenset(
     {"gp_condition", "gp_inverse_columns", "gp_likelihood", "permuted_inners"}
 )
+#: Kernels that take the rest of a rounded product from the function ``fma``.
+_WITH_RESTS: Final = _WITH_LENGTHS | _WITH_PRODUCTS | {"rounded_products"}
 #: Kernels that draw random numbers as ``random.Random`` does.
 _WITH_DRAWS: Final = frozenset(
     {
@@ -182,8 +188,8 @@ _WITH_FUNCTIONS: Final = {
     "normal_tail": {"erfc", "exp"},
     "paired_rows": {"cos", "log", "sin"},
     "physical_points": _OF_TAILS | {"tan"},
-    "regularized_beta": {"exp", "expm1", "log", "log1p"},
-    "regularized_gamma_p": {"erfc", "exp"},
+    "regularized_beta": {"erfc", "exp", "expm1", "log", "log1p"},
+    "regularized_gamma_p": {"erfc", "exp", "expm1", "log", "log1p"},
     "regularized_gamma_q": {"erfc", "exp", "expm1", "log", "log1p"},
     "slice_sweeps": {"log"},
     "stretch_moves": {"log"},
@@ -259,6 +265,8 @@ class _Layer:
             self.excluded |= _WITH_SUMS
         if not _same_products(module):
             self.excluded |= _WITH_PRODUCTS
+        if not module.exact_rests():  # The library of MinGW rounds fma twice.
+            self.excluded |= _WITH_RESTS
         if not _same_complex(module):
             self.excluded |= _WITH_COMPLEX
         if own or not _same_powers(module, (2.0, 3.0)):

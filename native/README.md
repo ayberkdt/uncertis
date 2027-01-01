@@ -205,9 +205,11 @@ They build in a temporary folder and write nothing into the repository.
    One of them has to fail.
 9. If the kernel uses a function of the C library, it calls the pointer to it that `powers.c`
    holds, and its entry in `_WITH_FUNCTIONS` of `src/uncertis/core/kernels.py` names the function.
-   Where Python has another one, the kernel is left out then. `python tools/kernel_checks.py
-   functions` finds an entry that is missing. A function that runs several kernels at once asks
-   `kernel_answers` for each of them.
+   Where Python has another one, the kernel is left out then. The same holds for lengths, sums as
+   the built-in `sum` forms them, squares, random numbers and the rests of products by `fma`; the
+   tables are beside that one. `tests/test_kernels.py` reads the C files and finds an entry that is
+   missing, and so does `python tools/kernel_checks.py functions`. A function that runs several
+   kernels at once asks `kernel_answers` for each of them.
 10. Ask for an attribute or a method with `attribute` or `call_method` of `kernels.c`. They take the
     one string that Python has for a name. With a new string at every call the cache of Python for the
     attributes of types fills up with entries that nobody finds again.

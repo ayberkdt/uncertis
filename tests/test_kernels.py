@@ -41,6 +41,7 @@ import matrix_helpers
 import series_helpers
 import solver_helpers
 import sparse_helpers
+from native_calls import Calls
 
 from uncertis.core import kernels
 from uncertis.core.kernels import (
@@ -881,6 +882,11 @@ def beside_a_tie(stream: random.Random) -> list[float]:
 class LengthsOfPython(unittest.TestCase):
     """The length of a vector in lanes, and the test of its last digit."""
 
+    def setUp(self) -> None:
+        """Without an exact ``fma`` no kernel forms a length."""
+        if not kernels.kernel_answers("norm"):
+            self.skipTest("lengths are left to Python here")
+
     def test_against_hypot(self) -> None:
         """All numbers of terms and all sizes of the terms."""
         stream, sure = random.Random(31), 0
@@ -1213,6 +1219,36 @@ class Sources(unittest.TestCase):
             with self.subTest(file=path.name):
                 self.assertIsNone(made_anew.search(path.read_text(encoding="utf-8")))
 
+    @needs_kernels
+    def test_the_tables_name_every_user(self) -> None:
+        """A kernel is left out if something that it uses differs on a machine.
+
+        The tables of the layer say what a kernel uses. Recorded functions are no
+        kernels of this kind: they ask for every function when they are recorded.
+        """
+        calls = Calls(set(MODULE.kernel_names()))
+        self.assertEqual(set(calls.entries), set(MODULE.kernel_names()))
+        records = frozenset({"one_by_one", "run_listed", "summed_in_turn"})
+        groups = [
+            (r"\b(length_as_python|python_length)\(", kernels._WITH_LENGTHS),
+            (r"\b(PLUS_TERM|WITH_REST)\(", kernels._WITH_SUMS),
+            (r"\bADD_PRODUCT\(", kernels._WITH_PRODUCTS),
+            (r"\bfma\([^;]*, -p_?\)", kernels._WITH_RESTS),
+            (r"\bfused_products\b", kernels._WITH_COMPLEX),
+            (r"\bsquare\(", kernels._WITH_SQUARES),
+            (r"\bnext_word\(", kernels._WITH_DRAWS),
+        ]
+        functions = set().union(*kernels._WITH_FUNCTIONS.values())
+        self.assertGreater(len(functions), 8)
+        for name in functions:
+            users = {k for k, used in kernels._WITH_FUNCTIONS.items() if name in used}
+            groups.append((rf"\blibrary_{name}\b", users))
+        for pattern, table in groups:
+            with self.subTest(pattern):
+                found = calls.users(pattern, without=records)
+                self.assertGreater(len(found), 0)
+                self.assertEqual(found - table, set())
+
 
 class PlantedErrors(unittest.TestCase):
     """The errors that ``tools/kernel_checks.py`` plants into the C files."""
@@ -1418,6 +1454,33 @@ class Layer(unittest.TestCase):
                 self.assertEqual("normal_tail" in layer.excluded, own)
                 self.assertEqual({"flow", "pow", "steps"} <= layer.excluded, own)
                 self.assertNotIn("sqrt", layer.different)
+
+    @needs_kernels
+    def test_an_operation_that_rounds_twice(self) -> None:
+        """What needs the exact rest of a product is left to Python, and no more."""
+
+        class Twice:
+            """The module with the function ``fma`` of MinGW."""
+
+            def __getattr__(self, name: str) -> Any:
+                """Pass everything else on."""
+                return getattr(MODULE, name)
+
+            def exact_rests(self) -> bool:
+                """Return that one of the rests was wrong."""
+                return False
+
+        mode = MODULE.set_mode(1)
+        try:
+            layer = self.layer(Twice())
+        finally:
+            MODULE.set_mode(mode)
+        more = {"fit_system", "gp_likelihood", "norm", "rounded_products"}
+        self.assertLessEqual(more, layer.excluded)
+        self.assertEqual(
+            layer.excluded - kernels._layer.excluded,
+            kernels._WITH_RESTS - kernels._layer.excluded,
+        )
 
     def test_modes(self) -> None:
         """The mode of the block ends with the block, also after an error."""

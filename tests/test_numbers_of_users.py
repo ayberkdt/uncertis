@@ -426,9 +426,11 @@ class Refusals(unittest.TestCase):
 
     def test_the_cause_of_an_error(self) -> None:
         """An error that has a cause in the function has it in the kernel."""
-        from uncertis.core.kernels import KernelMismatchError
+        from uncertis.core.kernels import KernelMismatchError, kernel_answers
         from uncertis.uq.surrogates import gaussian_process
 
+        if not kernel_answers("gp_likelihood"):
+            self.skipTest("there is no such kernel")
         likelihood = gaussian_process._likelihood_parts
         points = ((0.0,), (0.0,))
         arguments = (points, (1.0, 2.0), (1.0,), 1.0, 0.0, "squared_exponential")

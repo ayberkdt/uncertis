@@ -17,6 +17,7 @@ import matrix_helpers
 from test_kernels import MODULE
 
 from uncertis.core import kernel_report, use_kernels
+from uncertis.core.kernels import kernel_answers
 from uncertis.numerics.linalg import (
     balance,
     eigen_nonsymmetric,
@@ -262,7 +263,7 @@ class Eigenvectors(unittest.TestCase):
                     for x in vectors:
                         self.assertAlmostEqual(abs(x[0]), 1.0, delta=1e-12)
 
-    @unittest.skipIf(MODULE is None, "the compiled kernels are not built")
+    @unittest.skipUnless(kernel_answers("schur_vectors"), "there is no such kernel")
     def test_vectors_that_grow_stay_in_the_kernel(self) -> None:
         """Between equal eigenvalues a vector grows 52 binary digits for each of them.
 
