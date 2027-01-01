@@ -237583,5 +237583,46 @@
     },
     "basis": "self.assertAlmostEqual(rate, 2.0**exact, delta=1e-14)",
     "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.simulate_fragment#foil_at_its_radiation_temperature",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_aerospace_reentry_casualty.DemiseTests::test_foil_is_as_hot_as_its_radiation_allows"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "foil_is_as_hot_as_its_radiation_allows"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_aerospace_reentry_casualty.DemiseTests::test_foil_is_as_hot_as_its_radiation_allows",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(fate.peak_temperature / hottest, 1.0, delta=1e-4)",
+    "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.simulate_fragment#fate_independent_of_the_step",
+    "kind": "code_test",
+    "cases": [
+      "tests.test_aerospace_reentry_casualty.DemiseTests::test_fate_of_a_thin_plate_does_not_depend_on_the_step"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "fate_of_a_thin_plate_does_not_depend_on_the_step"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "none",
+      "revision": "tests.test_aerospace_reentry_casualty.DemiseTests::test_fate_of_a_thin_plate_does_not_depend_on_the_step"
+    },
+    "basis": "self.assertLess(max(margins) - min(margins), 1e-3)",
+    "x_oracle": "mathematical_property"
   }
 ]

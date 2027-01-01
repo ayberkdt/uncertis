@@ -454,7 +454,7 @@ perturbation:
 margin = ModelLimitState(casualty, "demise_margin_panel", 0.0, "above")
 form = form_hlrf(margin, relative_step=1.0e-4, tolerance=1.0e-3)
 (round(form.probability, 3), form.converged)  # (0.095,True)
-{k: round(v, 2) for k, v in form.importance_factors.items()}  # {'breakup_altitude':0.17,'heating_scale':0.72,'melt_temperature_scale_aluminium_like':0.01,'ballistic_scale_panel':0.1}
+{k: round(v, 2) for k, v in form.importance_factors.items()}  # {'breakup_altitude':0.16,'heating_scale':0.72,'melt_temperature_scale_aluminium_like':0.01,'ballistic_scale_panel':0.1}
 ```
 
 FORM on the margin reads 0.095 against the 0.073 of the 150 draws and the 0.085

@@ -397,6 +397,52 @@ class DemiseTests(unittest.TestCase):
         self.assertGreater(heavy_fate.demise_margin, 0.5)
         self.assertTrue(math.isnan(heavy_fate.demise_altitude))
 
+    def test_fate_of_a_thin_plate_does_not_depend_on_the_step(self) -> None:
+        """The plate of 0.1 mm melts in about two seconds, whatever step is allowed.
+
+        With a fixed step of 4 s it was reported to survive.
+        """
+        thin = plate_fragment("thin", _MATS["aluminium_like"], 0.4, 1.0, 1.0, 1e-4)
+        margins = []
+        for step in (0.05, 1.0, 2.0, 4.0, 8.0):
+            fate = simulate_fragment(
+                thin, breakup_altitude=78e3, flight_path_angle=-0.01, max_step=step
+            )
+            assert isinstance(fate, FragmentFate)
+            self.assertTrue(fate.demised)
+            margins.append(fate.demise_margin)
+        self.assertLess(max(margins) - min(margins), 1e-3)
+
+    def test_foil_is_as_hot_as_its_radiation_allows(self) -> None:
+        """A foil of 0.02 mm reaches the temperature at which it radiates the heat.
+
+        It settles within a tenth of a second, so its highest temperature is that of
+        the largest flux on its path: ``4 epsilon sigma T^4 = q``, with the flux of
+        the source written out. The remaining lag is below one part in ten thousand.
+        """
+        foil = plate_fragment("foil", _MATS["steel_like"], 0.158, 1.0, 1.0, 2e-5)
+        radius = math.sqrt(foil.surface_area / (4.0 * math.pi))
+        for angle in (-0.03, -0.05, -0.1):
+            found = simulate_fragment(
+                foil,
+                breakup_altitude=130e3,
+                flight_path_angle=angle,
+                atmosphere=ExponentialAtmosphere(),
+                max_time=900.0,
+                record=True,
+            )
+            assert isinstance(found, tuple)
+            fate, grid = found
+            flux = max(
+                1.7483e-4
+                * math.sqrt(1.225 * math.exp(-height / 7200.0) / radius)
+                * speed**3
+                for _, _, height, speed, *_ in grid
+            )
+            hottest = (flux / (4.0 * 0.6 * 5.670374419e-8)) ** 0.25
+            self.assertLessEqual(fate.peak_temperature, hottest)
+            self.assertAlmostEqual(fate.peak_temperature / hottest, 1.0, delta=1e-4)
+
     def test_demise_altitude_lies_in_the_flight_band(self) -> None:
         """A demised fragment reports a first-crossing altitude below break-up."""
         fates = _fates()

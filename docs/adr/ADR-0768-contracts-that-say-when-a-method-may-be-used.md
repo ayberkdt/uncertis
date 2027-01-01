@@ -68,7 +68,7 @@ Measured on 1 January 2027 with `depth.py`, `bounds.py`, `shared_code.py`, `cite
 | exported functions that no test calls by name | 47 | 0 | 0 |
 | contracts that name no assumption | 3,576 | at most 2,500 | 2,479 |
 | contracts that name no limitation | 3,595 | at most 2,500 | **2,780, missed** |
-| older contracts without an independent test | 1,198 | at most 1,000 | 677 |
+| older contracts without an independent test | 1,198 | at most 1,000 | 676 |
 | names with two kinds | 3 | 0 | 0 |
 | independent claims without a statement about shared code | 4,320 | 0 | **58, all of them on station keeping** |
 | cited tests that do not run the function of their contract | not known | 0, or named | 3, named in the README |
@@ -85,6 +85,7 @@ The work found errors in the library, and each one is corrected and has a test:
 - The global risks with an error relative to the reading ignored readings above the largest true value (0.002408 instead of 0.002496 in one case).
 - 23 functions returned a number or divided by zero outside of their documented range, and five docstrings gave too narrow a range.
 - `shift_sample_size` raised an error for 478 of 790 ordinary shifts, because its iteration can alternate between two sizes.
+- `simulate_fragment` did not resolve the heating of thin plates. With the largest step set to 4 s it let a plate of 0.1 mm survive that melts in about two seconds, and with the default step a foil of 0.05 mm ended with an overflow.
 
 ## Consequences
 

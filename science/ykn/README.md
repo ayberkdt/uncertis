@@ -238,7 +238,7 @@ with an error relative to the reading lost the readings above the largest true
 value. The others did.
 
 35 more numeric functions have a reference in `tests/test_references_of_the_rest.py`,
-and all of them agreed. 733 contracts are left without an independent test; about 150
+and all of them agreed. 732 contracts are left without an independent test; about 150
 of them return numbers, the others build, check or store objects.
 
 ### Running the cited tests
@@ -280,12 +280,12 @@ later and about 45 minutes with two workers for all claims. The result of Januar
 
 | Independent claims | Number |
 |---|---|
-| the reference shares no code with the method | 5,024 |
+| the reference shares no code with the method | 5,025 |
 | the reference shares functions, which the claim names | 881 |
 | claims on station keeping that do not say it yet | 58 |
 
 The shared functions are mostly the Cholesky factorization (98 claims), the error
-function of Python and the quantile of its normal law. 400 of 3,796 contracts have only
+function of Python and the quantile of its normal law. 400 of 3,797 contracts have only
 claims that share code, and 147 of these share a function of their own module. A
 reference without common code is missing there. There were 456 and 192 before
 `tests/test_references_of_their_own.py` gave 58 methods a reference that is written out

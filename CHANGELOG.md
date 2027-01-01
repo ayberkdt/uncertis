@@ -14,6 +14,13 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Fixed (thin plates in a re-entry, ADR-0768)
+
+- `engineering.aerospace.simulate_fragment` chose its step from the path alone. A plate of 0.1 mm melts in about two seconds: with `max_step=4`
+  it was reported to survive, and with the default step the demise margin was -0.14 instead of -0.29. Foils of 0.05 mm ended with an
+  `OverflowError`. The step resolves the heating and the radiation now. The fate no longer depends on `max_step`, and for 90 plates and foils
+  the margin agrees with that of much finer steps to 4e-4. A number that leaves the range is reported as `numerical_failure`, as documented.
+
 ### Changed (functions that changed after their contract was read, ADR-0768)
 
 - 151 functions whose code had changed since their contract was last read were read again next to its summary. Five summaries described an

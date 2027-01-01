@@ -212161,6 +212161,20 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.simulate_fragment#foil_at_its_radiation_temperature",
+          "proposition": "For a foil of 0.02 mm on three paths the highest temperature agrees to 1e-4 with the one at which the foil radiates the largest heat flux on its path.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.simulate_fragment#fate_independent_of_the_step",
+          "proposition": "A plate of 0.1 mm demises with each of five largest steps from 0.05 s to 8 s, and the margins agree to 1e-3.",
+          "requirement": {
+            "kind": "code_test"
+          }
         }
       ],
       "lifecycle": "experimental",
