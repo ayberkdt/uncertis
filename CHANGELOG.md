@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Changed (functions that changed after their contract was read, ADR-0768)
+
+- 151 functions whose code had changed since their contract was last read were read again next to its summary. Five summaries described an
+  earlier way of computing and were corrected: `noncentral_chi_square_cdf`, `gaussian_ball_probability`, `eigen_general`,
+  `steady_state_attitude_riccati` and `profile_likelihood_sbc.numerical_hessian`. Two functions of station keeping still wait for a reader.
+
 ### Fixed (size of a sample for a shift, ADR-0768)
 
 - `measurement.design.shift_sample_size` raised "the t iteration did not settle" for 478 of 790 shifts between 0.05 and 4, for example for

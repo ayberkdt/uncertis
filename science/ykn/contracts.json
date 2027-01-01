@@ -98679,7 +98679,7 @@
     "dependency_files": [],
     "spec": {
       "revision": 1,
-      "summary": "Returns P(||X|| <= R) for a multivariate normal X by a non-negative Ruben series, with a truncation error bound and a convergence flag.",
+      "summary": "Returns P(||X|| <= R) for a multivariate normal X by a non-negative Ruben series with a bound of its truncation error, or by a contour integral when the series is too long.",
       "inputs": [
         {
           "name": "mean",
@@ -180885,7 +180885,7 @@
     "dependency_files": [],
     "spec": {
       "revision": 1,
-      "summary": "Returns the symmetric n by n Hessian of a scalar function at a point by central differences, with coordinate steps relative_step times (1 + |x_i|).",
+      "summary": "Returns the symmetric n by n Hessian of a scalar function at a point by central differences, whose steps start at relative_step times max(1, |x_i|) and are then adapted.",
       "inputs": [
         {
           "name": "function",
@@ -331342,7 +331342,7 @@
     "dependency_files": [],
     "spec": {
       "revision": 1,
-      "summary": "Returns the steady-state predicted and filtered covariances, gain and attitude standard deviation of the gyro and star-tracker filter, by doubling or plain Riccati iteration.",
+      "summary": "Returns the steady-state predicted and filtered covariances, gain and attitude standard deviation of the gyro and star-tracker filter, by a doubling iteration or the library's Riccati recursion.",
       "inputs": [
         {
           "name": "model",
@@ -440051,7 +440051,7 @@
     "dependency_files": [],
     "spec": {
       "revision": 1,
-      "summary": "Return P(sum of squared shifted standard normals <= x), the noncentral chi-square distribution function, as a Poisson mixture of central chi-square terms.",
+      "summary": "Return P(sum of squared shifted standard normals <= x), the noncentral chi-square distribution function, from the law of a quadratic form of normal variables.",
       "inputs": [
         {
           "name": "x",
@@ -516748,7 +516748,7 @@
     "dependency_files": [],
     "spec": {
       "revision": 1,
-      "summary": "Returns the eigenvalues and unit eigenvectors of a real square matrix, computed by Hessenberg reduction and shifted complex QR iteration.",
+      "summary": "Returns the eigenvalues and unit eigenvectors of a real square matrix, computed from the real Schur form of the balanced matrix.",
       "inputs": [
         {
           "name": "matrix",

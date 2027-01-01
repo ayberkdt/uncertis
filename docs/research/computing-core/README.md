@@ -60,7 +60,7 @@ operation. Written out as one Python function it needs 20 ns.
    what the Python source returns, or it steps aside and the Python source runs: for
    integers, infinities, missing numbers, numbers near the end of the range, wrong shapes and
    everything that raises an error.
-4. **Station keeping** gets a repository of its own. Its files are not touched.
+4. The files of **station keeping** are not touched.
 
 ## 3. Order of work
 

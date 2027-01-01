@@ -428,11 +428,14 @@ The register was seeded from history. Each contract is stamped as of the
 commit that applied its review. The pilot is stamped as of `6ddbe96d`, the
 last commit before drafting began. On this seed the queue is empty.
 
-In January 2027 the source of 711 functions had changed since their last review,
+In January 2027 the source of 712 functions had changed since their last review,
 mostly by the added checks. For 559 of them, with at most eight changed lines, the
 change was read and nothing else, because it only adds a check or writes the same
 formula in another way; where it touches the text of the contract, the text was read
-too. Their stamps have the round `change-2027-01`.
+too. For 151 others the code was read next to the summary. Five summaries described an
+earlier way of computing, such as the Hessenberg iteration that `eigen_general` no
+longer uses, and were corrected. The stamps have the round `change-2027-01`. The reader
+was a model each time. Two functions of station keeping still wait.
 
 A new contract enters the register with a stamp, which
 `tests/test_ykn_contracts.py` requires. After a review round, stamp the

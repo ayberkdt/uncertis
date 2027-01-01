@@ -72,13 +72,13 @@ Measured on 1 January 2027 with `depth.py`, `bounds.py`, `shared_code.py`, `cite
 | names with two kinds | 3 | 0 | 0 |
 | independent claims without a statement about shared code | 4,320 | 0 | **58, all of them on station keeping** |
 | cited tests that do not run the function of their contract | not known | 0, or named | 3, named in the README |
-| contracts that wait for a reader | 727 | 0 | **153, missed** |
+| contracts that wait for a reader | 727 | 0 | **2, both on station keeping** |
 | executable conditions with a bound in numbers | 1,968 | at least 4,000 | 6,921 |
 | stated bounds that the quoted line does not show | 47 | 0, or named | 2, named in the README; the lines of 27 others cannot be read |
 | bounds that every call checks and no condition names | 616 | 0 | 0 |
 | sentences that leave out the bound of the check | about 390 | 0 | 0 |
 
-The limitations were missed because neither the docstrings nor the registry state one for the other functions. Nothing was written only to reach the number. The contracts of the station-keeping functions were left as they were, because that part moves to a repository of its own.
+The limitations were missed because neither the docstrings nor the registry state one for the other functions. Nothing was written only to reach the number. The contracts of the station-keeping functions were left as they were.
 
 The work found errors in the library, and each one is corrected and has a test:
 
