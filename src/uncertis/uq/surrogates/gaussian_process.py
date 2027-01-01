@@ -42,6 +42,7 @@ from operator import add, mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import non_negative_real
 from uncertis.core._elementwise import Elementwise
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -355,8 +356,9 @@ def kernel_value(
         Covariance ``k(x, x')``.
 
     Raises:
-        ValueError: If the kernel name is unknown, or the points and the length
-            scales do not have the same length.
+        ValueError: If the kernel name is unknown, the points and the length
+            scales do not have the same length, or a length scale or the signal
+            variance is not positive.
 
     Equation:
         [EQ-SUR-GP-001], [EQ-SUR-GP-002], [EQ-SUR-GP-008].
@@ -367,6 +369,11 @@ def kernel_value(
     """
     if not len(left) == len(right) == len(length_scales):
         raise ValueError("both points and length_scales must have the same length")
+    for ell in length_scales:
+        if not ell > 0.0:
+            raise ValueError("length_scales must be positive")
+    if not signal_variance > 0.0:
+        raise ValueError("signal_variance must be positive")
     squares = _SQUARES.of(len(left))(left, right, length_scales)
     return signal_variance * _correlation(kernel, math.fsum(squares))
 
@@ -1146,7 +1153,8 @@ def gaussian_process_log_marginal_likelihood(
         targets: Training targets.
         log_parameters: Log hyperparameter vector ``theta``.
         kernel: Kernel name.
-        nugget: Fixed positive diagonal variance.
+        nugget: Fixed diagonal variance, not negative. With zero the kernel
+            matrix itself must be positive definite in floating point.
         estimate_noise: Whether ``theta`` ends with ``log sigma_n^2``.
         relative_nugget: Diagonal floor ``tau >= 0`` as a fraction of the
             signal variance (see :class:`GaussianProcessRegularization`).
@@ -1155,8 +1163,8 @@ def gaussian_process_log_marginal_likelihood(
         Log marginal likelihood and gradient with respect to ``theta``.
 
     Raises:
-        ValueError: If the kernel matrix is not positive definite or the
-            parameters leave the documented box.
+        ValueError: If the kernel matrix is not positive definite, the nugget is
+            negative or the parameters leave the documented box.
 
     Equation:
         [EQ-SUR-GP-004], [EQ-SUR-GP-007].
@@ -1174,7 +1182,7 @@ def gaussian_process_log_marginal_likelihood(
         raise ValueError("relative_nugget must be non-negative")
     if kernel not in KERNELS:
         raise ValueError(f"kernel must be one of {KERNELS}")
-    noise = nugget + extra
+    noise = non_negative_real(nugget, "nugget") + extra
     if tau > 0.0:
         noise += tau * signal
     backend = _accelerated_backend()

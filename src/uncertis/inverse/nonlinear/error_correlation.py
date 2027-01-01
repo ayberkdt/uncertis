@@ -81,7 +81,7 @@ def error_correlation_kernel(kernel: str, scaled_distance: float) -> float:
         Correlation in ``(0, 1]``.
 
     Raises:
-        ValueError: For an unknown kernel name.
+        ValueError: For an unknown kernel name or a negative distance.
 
     Equation:
         [EQ-CAL-CORR-001].
@@ -91,6 +91,8 @@ def error_correlation_kernel(kernel: str, scaled_distance: float) -> float:
 
     """
     h = scaled_distance
+    if not h >= 0.0:
+        raise ValueError("scaled_distance must not be negative")
     if kernel == "exponential":
         return admath.exp(-h)
     if kernel == "matern32":

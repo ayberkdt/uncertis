@@ -60,7 +60,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
-from uncertis.core._checks import is_symmetric
+from uncertis.core._checks import is_symmetric, non_negative_real
 from uncertis.core._plain import plain
 from uncertis.inverse.identification.modal import generalized_eigen
 from uncertis.measurement.data.laboratories import TwoDofChain
@@ -487,7 +487,8 @@ def rayleigh_coefficients(
         that is acceptable.
 
     Raises:
-        ValueError: If the frequencies are not positive and distinct.
+        ValueError: If the frequencies are not positive and distinct, or a
+            damping ratio is negative.
 
     References:
         [EQ-MEAS-LAB-123].
@@ -495,8 +496,8 @@ def rayleigh_coefficients(
     """
     wa = require_finite_real(omega_a, name="omega_a")
     wb = require_finite_real(omega_b, name="omega_b")
-    za = require_finite_real(zeta_a, name="zeta_a")
-    zb = require_finite_real(zeta_b, name="zeta_b")
+    za = non_negative_real(zeta_a, "zeta_a")
+    zb = non_negative_real(zeta_b, "zeta_b")
     if wa <= 0.0 or wb <= 0.0 or wa == wb:
         raise ValueError("frequencies must be positive and distinct")
     gap = wb * wb - wa * wa

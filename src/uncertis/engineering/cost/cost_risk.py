@@ -40,6 +40,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, require_probability
+from uncertis.core._checks import open_level
 from uncertis.engineering.cost.life_cycle import LifeCycleCostModel
 from uncertis.engineering.cost.moments import (
     MomentTotal,
@@ -642,6 +643,10 @@ def cost_for_joint_confidence(
         The cost target, or ``None`` when even an unlimited budget cannot
         reach ``level`` because ``P(schedule <= S) < level``.
 
+    Raises:
+        ValueError: If the samples do not pair or ``level`` is not strictly
+            between zero and one.
+
     Equation:
         [EQ-COST-JCL-001].
 
@@ -651,7 +656,7 @@ def cost_for_joint_confidence(
     """
     c, s = _paired(costs, schedules)
     cap_s = require_finite_real(schedule_target, name="schedule_target")
-    q = require_probability(level, name="level")
+    q = open_level(level)
     needed = math.ceil(q * len(c) - 1e-10)
     feasible = sorted(x for x, y in zip(c, s, strict=True) if y <= cap_s)
     if needed > len(feasible):

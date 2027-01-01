@@ -19,6 +19,7 @@ from types import MappingProxyType
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import positive_real
 from uncertis.core.validation import require_finite_real
 from uncertis.uq.verification.solution import (
     DEFAULT_SAFETY_FACTOR,
@@ -303,8 +304,9 @@ def refinement_study(
 
     Raises:
         TypeError: If an argument has the wrong type.
-        ValueError: If ``spacing_name`` collides with another setting or a
-            parameter, or the refinement data are degenerate or divergent.
+        ValueError: If a spacing is not positive, before any run of the model; if
+            ``spacing_name`` collides with another setting or a parameter; or if
+            the refinement data are degenerate or divergent.
 
     Equation:
         [EQ-UQ-001], [EQ-VV-GCI-004], [EQ-VV-LSQ-002].
@@ -321,12 +323,11 @@ def refinement_study(
     fixed_settings = dict(_freeze(settings or {}, name="settings"))
     if spacing_name in fixed_settings:
         raise ValueError("spacing_name must not also appear in settings")
+    steps = [positive_real(h, f"spacings[{i}]") for i, h in enumerate(spacings)]
     runs: list[ComputationalExperiment] = []
-    for index, spacing in enumerate(spacings):
+    for spacing in steps:
         run_settings = dict(fixed_settings)
-        run_settings[spacing_name] = require_finite_real(
-            spacing, name=f"spacings[{index}]"
-        )
+        run_settings[spacing_name] = spacing
         runs.append(
             run_computational_experiment(
                 model,

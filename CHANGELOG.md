@@ -20,6 +20,19 @@ the mathematics re-derived.
   ends near this bound the risks were off by some percent: a flat prior on `[0, 2]` with an error of 8 % gave a consumer's risk of 0.002496
   instead of 0.002408. Every reading counts now. `acceptance_limit_for_producer_risk` uses the same risks.
 
+### Fixed (numbers outside of the documented range, ADR-0768)
+
+- 23 functions gave a number, or ended with a division by zero, for an argument outside of the range in their docstring. They raise
+  `ValueError` now. Among them: a negative age in `AgeDetection.probability` gave a probability below zero; a negative variance in
+  `discrepancy_kernel`, `kernel_value` and `derivative_kernel_blocks` a negative variance of the process; a negative distance in
+  `error_correlation_kernel` a correlation above one; a probability of zero in `summarize_draws` a quantile with the standard error zero; and
+  the number zero in `prime_factors` no factors. The others are `archimedean_theta_from_tau`, `rayleigh_coefficients`,
+  `cost_for_joint_confidence`, `deming_slope`, `operator_covariances`, `gaussian_process_log_marginal_likelihood`,
+  `simulation_based_calibration`, `sbc_from_ranks`, `vector_sbc`, `simultaneous_band`, `gaussian_band`, `smirnov_one_sided_sf`,
+  `round_to_uncertainty`, `four_branch`, `bulge_value` and `refinement_study`.
+- Five docstrings gave a narrower range than the function needs and give the real one: `mode_cumulative_incidence`, `sampled_derivative`,
+  `pcn_chain`, `compare_knockdowns` and `kolmogorov_exact_sf`.
+
 ### Changed (bounds of the method contracts in numbers, ADR-0768)
 
 - `science/ykn/bounds.py` reads the numeric bound of a condition from the line of code that the condition quotes. 5,310 of 16,197 executable

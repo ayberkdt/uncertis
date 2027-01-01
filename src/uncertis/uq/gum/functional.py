@@ -40,8 +40,8 @@ from uncertis._scimeta import source as _source
 from uncertis.core import (
     RandomStream,
     require_finite_real,
-    require_probability,
 )
+from uncertis.core._checks import open_level
 from uncertis.numerics.linalg.dense import Matrix
 from uncertis.uq.gum.monte_carlo import draw_multivariate_normal
 from uncertis.uq.gum.propagation import propagate_gum
@@ -465,8 +465,8 @@ def simultaneous_band(
         The band, both factors and the excluded points.
 
     Raises:
-        ValueError: If the draws are ragged or fewer than 2, or if every
-            scale is zero.
+        ValueError: If the draws are ragged or fewer than 2, every scale is
+            zero or the probability is not strictly between zero and one.
 
     Equation:
         [EQ-MEAS-GUM-024].
@@ -476,7 +476,7 @@ def simultaneous_band(
         quantile and the standard error is distribution free.
 
     """
-    p = require_probability(probability, name="probability")
+    p = open_level(probability, "probability")
     rows = [tuple(float(v) for v in row) for row in draws]
     n = len(rows)
     if n < 2:
@@ -565,7 +565,8 @@ def gaussian_band(
         The simultaneous band.
 
     Raises:
-        ValueError: If ``size`` is below 2.
+        ValueError: If ``size`` is below 2 or the probability is not strictly
+            between zero and one.
 
     Equation:
         [EQ-MEAS-GUM-024].

@@ -160,7 +160,7 @@ def sampled_derivative(
     Args:
         samples: The values, the first one at the time at which the memory begins.
         step: The time between two samples.
-        order: The number ``a`` below one.
+        order: The number ``a``, at most one.
         kind: ``"caputo"`` or ``"riemann-liouville"``; see ``fractional_derivative``.
 
     Raises:

@@ -10429,8 +10429,8 @@
           "kind": "executable"
         },
         {
-          "id": "C.dimension_not_negative",
-          "description": "dimension is a non-negative integer.",
+          "id": "C.dimension_at_least_two",
+          "description": "dimension is an integer of at least 2.",
           "kind": "executable",
           "checker": "summary.constraint",
           "constraints": [
@@ -10439,7 +10439,7 @@
               "terms": {
                 "dimension": 1
               },
-              "value": 0
+              "value": 2
             }
           ],
           "variables": {
@@ -10490,7 +10490,7 @@
         "C.known_family": "raise ValueError(\"family must be 'clayton', 'gumbel', or 'frank'\")",
         "C.real_tau": "if isinstance(tau, bool) or not isinstance(tau, int | float):",
         "C.tau_strictly_inside_unit_interval": "if not math.isfinite(value) or not -1.0 < value < 1.0:",
-        "C.dimension_not_negative": "integer_at_least(dimension, \"dimension\", 0)"
+        "C.dimension_at_least_two": "integer_at_least(dimension, \"dimension\", 2)"
       },
       "x_review": "model_reviewed"
     }
@@ -24075,7 +24075,14 @@
           "shape": []
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "C.radii_heights_in_range",
+          "description": "Every radius is positive and no height is negative.",
+          "kind": "executable",
+          "checker": "summary.constraint"
+        }
+      ],
       "required_claims": [
         {
           "claim_id": "uncertis.bulge_value#quartic_profile_at_half_radius",
@@ -24099,7 +24106,9 @@
       "limitations": [],
       "x_notes": [],
       "x_research": [],
-      "x_condition_basis": {},
+      "x_condition_basis": {
+        "C.radii_heights_in_range": "if not (radius > 0.0 and height >= 0.0):"
+      },
       "x_review": "model_reviewed"
     }
   },
@@ -45848,19 +45857,19 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The required joint confidence level is a probability.",
+          "description": "The required joint confidence level lies strictly between 0 and 1.",
           "id": "C.probability_level",
           "kind": "executable",
           "constraints": [
             {
-              "op": ">=",
+              "op": ">",
               "terms": {
                 "level": 1
               },
               "value": 0
             },
             {
-              "op": "<=",
+              "op": "<",
               "terms": {
                 "level": 1
               },
@@ -45894,7 +45903,7 @@
       "x_research": [],
       "x_condition_basis": {
         "C.finite_schedule_target": "cap_s = require_finite_real(schedule_target, name=\"schedule_target\")",
-        "C.probability_level": "q = require_probability(level, name=\"level\")"
+        "C.probability_level": "q = open_level(level)"
       },
       "x_review": "model_reviewed"
     }
@@ -55110,6 +55119,38 @@
           "description": "The cross-product sxz is non-zero, so that the slope is identified.",
           "id": "C.cross_product_non_zero",
           "kind": "executable"
+        },
+        {
+          "id": "C.sums_of_squares_in_range",
+          "description": "sxx is positive and szz is not negative.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">",
+              "terms": {
+                "sxx": 1
+              },
+              "value": 0
+            },
+            {
+              "op": ">=",
+              "terms": {
+                "szz": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "sxx": {
+              "quantity": "stats.sums.reference_squares",
+              "domain": "real"
+            },
+            "szz": {
+              "quantity": "stats.sums.indication_squares",
+              "domain": "real"
+            }
+          }
         }
       ],
       "required_claims": [
@@ -55130,7 +55171,8 @@
       "x_research": [],
       "x_condition_basis": {
         "C.cross_product_non_zero": "if sxz == 0.0:",
-        "C.variance_ratio_positive": "if math.isnan(lam) or lam <= 0.0:"
+        "C.variance_ratio_positive": "if math.isnan(lam) or lam <= 0.0:",
+        "C.sums_of_squares_in_range": "if sxx <= 0.0 or szz < 0.0:"
       },
       "x_review": "model_reviewed"
     }
@@ -59862,6 +59904,33 @@
           "description": "The two input vectors and the length-scale vector have equal lengths.",
           "id": "C.equal_lengths",
           "kind": "executable"
+        },
+        {
+          "id": "C.length_scales_positive",
+          "description": "Every length scale is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint"
+        },
+        {
+          "id": "C.variance_not_negative",
+          "description": "variance is not negative.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "variance": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "variance": {
+              "quantity": "inverse.discrepancy.variance",
+              "domain": "real"
+            }
+          }
         }
       ],
       "required_claims": [
@@ -59888,7 +59957,9 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.equal_lengths": "if not (len(left) == len(right) == len(length_scales)):"
+        "C.equal_lengths": "if not (len(left) == len(right) == len(length_scales)):",
+        "C.length_scales_positive": "if not ell > 0.0:",
+        "C.variance_not_negative": "if not variance >= 0.0:"
       },
       "x_review": "model_reviewed"
     }
@@ -66710,7 +66781,36 @@
           "unit": "1"
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "C.known_kernel",
+          "description": "The kernel is one of the kernels in ERROR_CORRELATION_KERNELS.",
+          "kind": "executable",
+          "checker": "summary.constraint"
+        },
+        {
+          "id": "C.scaled_distance_not_negative",
+          "description": "scaled_distance is not negative.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "scaled_distance": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "scaled_distance": {
+              "quantity": "inverse.error_correlation.scaled_distance",
+              "domain": "real",
+              "unit": "1"
+            }
+          }
+        }
+      ],
       "required_claims": [
         {
           "claim_id": "uncertis.error_correlation_kernel#zero_distance_correlation_is_one",
@@ -66741,7 +66841,10 @@
       "limitations": [],
       "x_notes": [],
       "x_research": [],
-      "x_condition_basis": {},
+      "x_condition_basis": {
+        "C.known_kernel": "raise ValueError(f\"kernel must be one of {ERROR_CORRELATION_KERNELS}\")",
+        "C.scaled_distance_not_negative": "if not h >= 0.0:"
+      },
       "x_review": "model_reviewed"
     }
   },
@@ -90064,7 +90167,30 @@
           "unit": "1"
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "C.k_positive",
+          "description": "k is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">",
+              "terms": {
+                "k": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "k": {
+              "quantity": "uq.reliability.branch_offset",
+              "domain": "real",
+              "unit": "1"
+            }
+          }
+        }
+      ],
       "required_claims": [
         {
           "claim_id": "uncertis.four_branch#origin_value",
@@ -90088,7 +90214,9 @@
       "limitations": [],
       "x_notes": [],
       "x_research": [],
-      "x_condition_basis": {},
+      "x_condition_basis": {
+        "C.k_positive": "positive_real(k, \"k\")"
+      },
       "x_review": "model_reviewed"
     }
   },
@@ -95404,6 +95532,27 @@
           "description": "The targets are standardized by the caller.",
           "id": "A.standardized_targets",
           "kind": "intended_use"
+        },
+        {
+          "id": "C.nugget_not_negative",
+          "description": "nugget is not negative.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "nugget": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "nugget": {
+              "quantity": "uq.surrogates.diagonal_nugget",
+              "domain": "real"
+            }
+          }
         }
       ],
       "required_claims": [
@@ -95441,7 +95590,8 @@
         "C.finite_relative_nugget": "tau = require_finite_real(relative_nugget, name=\"relative_nugget\")",
         "C.known_kernel": "if kernel not in KERNELS:",
         "C.nonnegative_relative_nugget": "if tau < 0.0:",
-        "C.positive_definite_kernel_matrix": "raise ValueError(_NO_LIKELIHOOD)"
+        "C.positive_definite_kernel_matrix": "raise ValueError(_NO_LIKELIHOOD)",
+        "C.nugget_not_negative": "noise = non_negative_real(nugget, \"nugget\") + extra"
       },
       "x_review": "model_reviewed"
     }
@@ -156742,6 +156892,12 @@
           "description": "At least two draws are given.",
           "id": "C.at_least_two_draws",
           "kind": "executable"
+        },
+        {
+          "id": "C.probabilities_inside",
+          "description": "Every probability lies strictly between 0 and 1.",
+          "kind": "executable",
+          "checker": "summary.constraint"
         }
       ],
       "required_claims": [
@@ -156771,7 +156927,8 @@
       "x_research": [],
       "x_condition_basis": {
         "C.at_least_two_draws": "raise ValueError(\"at least two draws are required\")",
-        "C.draws_real_finite": "ordered = sorted(require_finite_real(v, name=\"values\") for v in values)"
+        "C.draws_real_finite": "ordered = sorted(require_finite_real(v, name=\"values\") for v in values)",
+        "C.probabilities_inside": "ps = tuple(open_level(p, \"probability\") for p in probabilities)"
       },
       "x_review": "model_reviewed",
       "x_limitation_basis": {
@@ -172589,19 +172746,19 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The significance level alpha is a probability strictly between 0 and 1.",
+          "description": "The significance level alpha lies strictly between 0 and 1.",
           "id": "C.alpha_probability",
           "kind": "executable",
           "constraints": [
             {
-              "op": ">=",
+              "op": ">",
               "terms": {
                 "alpha": 1
               },
               "value": 0
             },
             {
-              "op": "<=",
+              "op": "<",
               "terms": {
                 "alpha": 1
               },
@@ -172656,7 +172813,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.alpha_probability": "a = require_probability(alpha, name=\"alpha\")",
+        "C.alpha_probability": "a = open_level(alpha, \"alpha\")",
         "C.bins_divide_draws_plus_one": "raise ValueError(\"bins must be at least 2 and divide draws + 1\")",
         "C.sampler_returns_draws": "raise ValueError(\"the posterior sampler must return `draws` values\")",
         "C.sizes_positive_integers": "raise ValueError(f\"{name} must be a positive integer\")"
@@ -180386,15 +180543,47 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "zeta_a is a finite real number.",
+          "description": "zeta_a is a finite real number and not negative.",
           "id": "C.finite_zeta_a",
-          "kind": "executable"
+          "kind": "executable",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "zeta_a": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "zeta_a": {
+              "quantity": "measurement.structural.damping_ratio.zeta_a",
+              "domain": "real",
+              "unit": "1"
+            }
+          }
         },
         {
           "checker": "summary.constraint",
-          "description": "zeta_b is a finite real number.",
+          "description": "zeta_b is a finite real number and not negative.",
           "id": "C.finite_zeta_b",
-          "kind": "executable"
+          "kind": "executable",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "zeta_b": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "zeta_b": {
+              "quantity": "measurement.structural.damping_ratio.zeta_b",
+              "domain": "real",
+              "unit": "1"
+            }
+          }
         },
         {
           "checker": "summary.constraint",
@@ -180466,8 +180655,8 @@
       "x_condition_basis": {
         "C.finite_omega_a": "wa = require_finite_real(omega_a, name=\"omega_a\")",
         "C.finite_omega_b": "wb = require_finite_real(omega_b, name=\"omega_b\")",
-        "C.finite_zeta_a": "za = require_finite_real(zeta_a, name=\"zeta_a\")",
-        "C.finite_zeta_b": "zb = require_finite_real(zeta_b, name=\"zeta_b\")",
+        "C.finite_zeta_a": "za = non_negative_real(zeta_a, \"zeta_a\")",
+        "C.finite_zeta_b": "zb = non_negative_real(zeta_b, \"zeta_b\")",
         "C.positive_distinct_frequencies": "if wa <= 0.0 or wb <= 0.0 or wa == wb:"
       },
       "x_review": "model_reviewed",
@@ -191572,19 +191761,19 @@
         },
         {
           "id": "C.alpha_in_range",
-          "description": "alpha is between 0 and 1, both included.",
+          "description": "alpha is strictly between 0 and 1.",
           "kind": "executable",
           "checker": "summary.constraint",
           "constraints": [
             {
-              "op": ">=",
+              "op": ">",
               "terms": {
                 "alpha": 1
               },
               "value": 0
             },
             {
-              "op": "<=",
+              "op": "<",
               "terms": {
                 "alpha": 1
               },
@@ -191633,7 +191822,7 @@
       "x_condition_basis": {
         "C.bins_and_draws_valid": "raise ValueError(\"bins must be at least 2 and divide draws + 1\")",
         "C.ranks_in_range": "raise ValueError(\"ranks must be a non-empty sequence in 0 .. draws\")",
-        "C.alpha_in_range": "require_probability(alpha, name=\"alpha\")"
+        "C.alpha_in_range": "a = open_level(alpha, \"alpha\")"
       },
       "x_review": "model_reviewed"
     }
@@ -205328,19 +205517,19 @@
       "conditions": [
         {
           "checker": "summary.constraint",
-          "description": "The coverage probability is a valid probability.",
+          "description": "The coverage probability lies strictly between 0 and 1.",
           "id": "C.probability_valid",
           "kind": "executable",
           "constraints": [
             {
-              "op": ">=",
+              "op": ">",
               "terms": {
                 "probability": 1
               },
               "value": 0
             },
             {
-              "op": "<=",
+              "op": "<",
               "terms": {
                 "probability": 1
               },
@@ -205430,7 +205619,7 @@
         "C.at_least_two_draws": "raise ValueError(\"at least two draws are required\")",
         "C.centre_finite": "mid = tuple(require_finite_real(c, name=\"centre\") for c in centre)",
         "C.centre_matches_grid": "raise ValueError(\"centre must match the number of grid points\")",
-        "C.probability_valid": "p = require_probability(probability, name=\"probability\")",
+        "C.probability_valid": "p = open_level(probability, \"probability\")",
         "C.rectangular_draws": "raise ValueError(\"draws must be a rectangular N x m array\")",
         "C.scale_finite": "spread = tuple(require_finite_real(s, name=\"scale\") for s in scale)",
         "C.scale_non_negative_and_matching": "raise ValueError(\"scale must be non-negative and match the grid\")",
@@ -207346,10 +207535,32 @@
       ],
       "conditions": [
         {
-          "checker": null,
-          "description": "The count is the positive sample size n.",
-          "id": "A.positive_sample_size",
-          "kind": "intended_use"
+          "id": "C.count_positive",
+          "description": "count is a positive integer.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "count": 1
+              },
+              "value": 1
+            }
+          ],
+          "variables": {
+            "count": {
+              "quantity": "stats.sample.size",
+              "domain": "integer",
+              "unit": "1"
+            }
+          }
+        },
+        {
+          "id": "C.statistic_not_nan",
+          "description": "statistic is not NaN.",
+          "kind": "executable",
+          "checker": "summary.constraint"
         }
       ],
       "required_claims": [
@@ -207383,7 +207594,8 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "A.positive_sample_size": "Positive sample size ``n``."
+        "C.count_positive": "n = integer_at_least(count, \"count\")",
+        "C.statistic_not_nan": "if statistic != statistic:"
       },
       "x_review": "model_reviewed"
     }
@@ -234091,19 +234303,19 @@
         },
         {
           "checker": "summary.constraint",
-          "description": "The family-wise level alpha is a probability.",
+          "description": "The family-wise level alpha lies strictly between 0 and 1.",
           "id": "C.alpha_is_probability",
           "kind": "executable",
           "constraints": [
             {
-              "op": ">=",
+              "op": ">",
               "terms": {
                 "alpha": 1
               },
               "value": 0
             },
             {
-              "op": "<=",
+              "op": "<",
               "terms": {
                 "alpha": 1
               },
@@ -234162,7 +234374,7 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.alpha_is_probability": "a = require_probability(alpha, name=\"alpha\")",
+        "C.alpha_is_probability": "a = open_level(alpha, \"alpha\")",
         "C.bins_divide_draws_plus_one": "if bins < 2 or (draws + 1) % bins != 0:",
         "C.counts_positive_integers": "if isinstance(value, bool) or not isinstance(value, int) or value < 1:",
         "C.parameter_dimension_fixed": "elif d != len(comp_ranks):",
@@ -240958,7 +241170,30 @@
           "unit": "1"
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "C.age_not_negative",
+          "description": "age is not negative.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "age": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "age": {
+              "quantity": "measurement.traceability.failure_age",
+              "domain": "real",
+              "unit": "s"
+            }
+          }
+        }
+      ],
       "required_claims": [
         {
           "claim_id": "uncertis.age_detection.probability#value_at_unit_age",
@@ -240975,7 +241210,9 @@
       "limitations": [],
       "x_notes": [],
       "x_research": [],
-      "x_condition_basis": {},
+      "x_condition_basis": {
+        "C.age_not_negative": "since = non_negative_real(age, \"age\")"
+      },
       "x_review": "model_reviewed"
     }
   },
@@ -423548,7 +423785,30 @@
           "unit": "1"
         }
       ],
-      "conditions": [],
+      "conditions": [
+        {
+          "id": "C.n_positive",
+          "description": "n is a positive integer.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "n": 1
+              },
+              "value": 1
+            }
+          ],
+          "variables": {
+            "n": {
+              "quantity": "numerics.transform.integer_to_factor",
+              "domain": "integer",
+              "unit": "1"
+            }
+          }
+        }
+      ],
       "required_claims": [
         {
           "claim_id": "uncertis.prime_factors#factorization_of_listed_integers",
@@ -423565,7 +423825,9 @@
       "limitations": [],
       "x_notes": [],
       "x_research": [],
-      "x_condition_basis": {},
+      "x_condition_basis": {
+        "C.n_positive": "rest = integer_at_least(n, \"n\")"
+      },
       "x_review": "model_reviewed"
     }
   },
@@ -479223,6 +479485,33 @@
           "kind": "executable",
           "description": "kernel is a supported kernel name.",
           "checker": "summary.constraint"
+        },
+        {
+          "id": "C.length_scales_positive",
+          "description": "Every length scale is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint"
+        },
+        {
+          "id": "C.signal_variance_positive",
+          "description": "signal_variance is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">",
+              "terms": {
+                "signal_variance": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "signal_variance": {
+              "quantity": "uq.surrogates.kernel_signal_variance",
+              "domain": "real"
+            }
+          }
         }
       ],
       "required_claims": [
@@ -479257,7 +479546,9 @@
       "x_research": [],
       "x_condition_basis": {
         "C.inputs_match_length_scales": "if len(x) != len(scales) or len(y) != len(scales):",
-        "C.kernel_supported": "phi, first, second = _phi_derivatives(kernel, squared)"
+        "C.kernel_supported": "phi, first, second = _phi_derivatives(kernel, squared)",
+        "C.length_scales_positive": "if not ell > 0.0:",
+        "C.signal_variance_positive": "s2 = _require_positive(signal_variance, \"signal_variance\")"
       },
       "x_review": "model_reviewed"
     }
@@ -491068,6 +491359,48 @@
           "id": "A.constant_coefficients",
           "kind": "analytic",
           "description": "The coefficients do not change with time."
+        },
+        {
+          "id": "C.length_scale_positive",
+          "description": "length_scale is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">",
+              "terms": {
+                "length_scale": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "length_scale": {
+              "quantity": "uq.surrogate.length_scale",
+              "domain": "real"
+            }
+          }
+        },
+        {
+          "id": "C.signal_variance_positive",
+          "description": "signal_variance is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">",
+              "terms": {
+                "signal_variance": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "signal_variance": {
+              "quantity": "uq.surrogate.signal_variance",
+              "domain": "real"
+            }
+          }
         }
       ],
       "required_claims": [
@@ -491100,7 +491433,10 @@
       "limitations": [],
       "x_notes": [],
       "x_research": [],
-      "x_condition_basis": {},
+      "x_condition_basis": {
+        "C.length_scale_positive": "scale = _require_positive(length_scale, \"length_scale\")",
+        "C.signal_variance_positive": "signal = _require_positive(signal_variance, \"signal_variance\")"
+      },
       "x_review": "model_reviewed",
       "x_assumption_basis": {
         "A.constant_coefficients": {
@@ -494244,9 +494580,9 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "C.spacings_finite_real",
+          "id": "C.spacings_positive",
           "kind": "executable",
-          "description": "each spacing is a finite real number.",
+          "description": "Every spacing is a finite positive number.",
           "checker": "summary.constraint"
         }
       ],
@@ -494286,7 +494622,7 @@
         "C.quantity_is_qoi": "raise TypeError(\"quantity must be a QuantityOfInterest\")",
         "C.spacing_name_nonempty": "raise ValueError(\"spacing_name must be a non-empty string\")",
         "C.spacing_name_not_in_settings": "raise ValueError(\"spacing_name must not also appear in settings\")",
-        "C.spacings_finite_real": "run_settings[spacing_name] = require_finite_real("
+        "C.spacings_positive": "steps = [positive_real(h, f\"spacings[{i}]\") for i, h in enumerate(spacings)]"
       },
       "x_review": "model_reviewed",
       "x_limitation_basis": {
@@ -494583,6 +494919,27 @@
           "kind": "executable",
           "description": "mode is nearest or up.",
           "checker": "summary.constraint"
+        },
+        {
+          "id": "C.uncertainty_not_negative",
+          "description": "uncertainty is not negative.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">=",
+              "terms": {
+                "uncertainty": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "uncertainty": {
+              "quantity": "measurement.standard_uncertainty",
+              "domain": "real"
+            }
+          }
         }
       ],
       "required_claims": [
@@ -494616,7 +494973,8 @@
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
-        "C.mode_nearest_or_up": "if mode not in (\"nearest\", \"up\"):"
+        "C.mode_nearest_or_up": "if mode not in (\"nearest\", \"up\"):",
+        "C.uncertainty_not_negative": "if uncertainty < 0.0:"
       },
       "x_review": "model_reviewed"
     }
@@ -570391,6 +570749,33 @@
           "kind": "empirical",
           "description": "The function is a stationary process with this kernel.",
           "checker": null
+        },
+        {
+          "id": "C.length_scales_positive",
+          "description": "Every length scale is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint"
+        },
+        {
+          "id": "C.signal_variance_positive",
+          "description": "signal_variance is positive.",
+          "kind": "executable",
+          "checker": "summary.constraint",
+          "constraints": [
+            {
+              "op": ">",
+              "terms": {
+                "signal_variance": 1
+              },
+              "value": 0
+            }
+          ],
+          "variables": {
+            "signal_variance": {
+              "quantity": "uq.surrogates.signal_variance",
+              "domain": "real"
+            }
+          }
         }
       ],
       "required_claims": [
@@ -570422,7 +570807,9 @@
       "x_research": [],
       "x_condition_basis": {
         "C.both_points_lengths_dimension": "if not len(left) == len(right) == len(length_scales):",
-        "C.kernel_squared_exponential_matern52_matern32": "kernel must be one of {KERNELS}"
+        "C.kernel_squared_exponential_matern52_matern32": "kernel must be one of {KERNELS}",
+        "C.length_scales_positive": "if not ell > 0.0:",
+        "C.signal_variance_positive": "if not signal_variance > 0.0:"
       },
       "x_assumption_basis": {
         "A.correct_model": {

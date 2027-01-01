@@ -614,7 +614,7 @@ def deming_slope(sxx: float, szz: float, sxz: float, variance_ratio: float) -> f
 
     Args:
         sxx: Centred sum of squares of the references (positive).
-        szz: Centred sum of squares of the indications.
+        szz: Centred sum of squares of the indications (not negative).
         sxz: Centred cross-product (non-zero).
         variance_ratio: ``lam = sigma_z^2 / sigma_x^2``, positive or
             ``math.inf``.
@@ -623,14 +623,16 @@ def deming_slope(sxx: float, szz: float, sxz: float, variance_ratio: float) -> f
         The slope.
 
     Raises:
-        ValueError: If ``sxz`` is zero (the slope is not identified) or the
-            ratio is not positive.
+        ValueError: If ``sxz`` is zero (the slope is not identified), the ratio
+            or ``sxx`` is not positive, or ``szz`` is negative.
 
     References:
         [EQ-MEAS-CAL-002], [REF-CANTRELL-2008].
 
     """
     finite_entries((sxx, szz, sxz), "the sums of squares and products")
+    if sxx <= 0.0 or szz < 0.0:
+        raise ValueError("sxx must be positive and szz must not be negative")
     lam = float(variance_ratio)
     if math.isnan(lam) or lam <= 0.0:
         raise ValueError("variance_ratio must be positive")

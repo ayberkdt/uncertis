@@ -84,8 +84,8 @@ from functools import cache
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
+from uncertis.core._checks import non_negative_real, seeded_generator
 from uncertis.core._checks import positive_real as _positive
-from uncertis.core._checks import seeded_generator
 from uncertis.core._dense import relative_step
 from uncertis.measurement.traceability.drift_nonlinear import DriftHistory
 from uncertis.measurement.traceability.oot_cure_checked import (
@@ -232,12 +232,17 @@ class AgeDetection:
         Returns:
             ``limit - (limit - initial) exp(-age / time_constant)``.
 
+        Raises:
+            ValueError: If the age is negative; the formula gives a negative
+                probability there.
+
         References:
             [EQ-MEAS-TRC-090].
 
         """
+        since = non_negative_real(age, "age")
         return self.limit - (self.limit - self.initial) * math.exp(
-            -age / self.time_constant
+            -since / self.time_constant
         )
 
 

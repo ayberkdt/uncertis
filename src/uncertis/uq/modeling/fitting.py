@@ -742,14 +742,15 @@ def archimedean_theta_from_tau(family: str, tau: float, dimension: int = 2) -> f
     Args:
         family: ``"clayton"``, ``"gumbel"``, or ``"frank"``.
         tau: Kendall's tau.
-        dimension: Copula dimension (negative Frank dependence needs ``d = 2``).
+        dimension: Copula dimension, at least two (negative Frank dependence
+            needs ``d = 2``).
 
     Returns:
         Dependence parameter.
 
     Raises:
-        ValueError: If the family is unknown or ``tau`` is outside the range
-            the family can attain.
+        ValueError: If the family is unknown, the dimension is below two or
+            ``tau`` is outside the range the family can attain.
 
     Equation:
         [EQ-MOD-COPULA-FIT-004], [EQ-MOD-COP-FRANK-001].
@@ -758,7 +759,7 @@ def archimedean_theta_from_tau(family: str, tau: float, dimension: int = 2) -> f
         [REF-GENEST-RIVEST-1993], [REF-NELSEN-2006, Chapter 5].
 
     """
-    integer_at_least(dimension, "dimension", 0)
+    integer_at_least(dimension, "dimension", 2)
     if isinstance(tau, bool) or not isinstance(tau, int | float):
         raise TypeError("tau must be a real number")
     value = float(tau)

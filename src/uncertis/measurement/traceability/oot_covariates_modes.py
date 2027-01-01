@@ -1162,7 +1162,7 @@ def mode_cumulative_incidence(
 
     Args:
         mode: Index of the mode.
-        time: Positive time.
+        time: Time, not negative.
         etas: Scale of each mode (``inf`` for zero hazard).
         betas: Shape of each mode.
 
