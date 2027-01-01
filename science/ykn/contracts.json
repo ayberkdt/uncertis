@@ -332057,7 +332057,9 @@
       "capabilities": {
         "random_numbers": "none"
       },
-      "limitations": [],
+      "limitations": [
+        "A decision jumps where the posterior probability crosses a bound, so the results are accurate to first order in the node spacing."
+      ],
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
@@ -332078,6 +332080,9 @@
           "from": "docstring",
           "quote": "the readings are independent draws of ``q + e``, integrated with the nodes ``y = q + sd tan(theta)`` [EQ-MEAS-CONF-093]."
         }
+      },
+      "x_limitation_basis": {
+        "0": "docstring"
       }
     }
   },
@@ -332373,6 +332378,13 @@
         {
           "claim_id": "uncertis.stopping_rule_risks#student_t_limit_is_normal",
           "proposition": "As the Student-t degrees of freedom grow to 8000, the largest gap in acceptance probability, consumer risk and expected readings from the normal error result is below 1e-5, with reject_bound 0.1, max_readings 2 and reading_panels 12.",
+          "requirement": {
+            "kind": "code_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.stopping_rule_risks#error_of_the_default_nodes",
+          "proposition": "For three error laws and two readings the default 36 nodes give the acceptance within 4e-3, the risks within 2e-3 and the distribution of the count within 0.03 of the results with 288 nodes.",
           "requirement": {
             "kind": "code_test"
           }

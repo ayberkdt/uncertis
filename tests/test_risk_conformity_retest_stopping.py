@@ -533,6 +533,37 @@ class TestStoppingRule(unittest.TestCase):
                 self, sim.expected_readings, sim.readings_se, out.expected_readings
             )
 
+    def test_error_of_the_default_nodes(self) -> None:
+        """The default 36 nodes stay within the errors that the docstring states."""
+        for law in (
+            normal_reading_error(1.0),
+            student_t_reading_error(1.0, 5.0),
+            laplace_reading_error(1.0),
+        ):
+            few, many = (
+                stopping_rule_risks(
+                    0.0,
+                    1.0,
+                    law,
+                    -1.0,
+                    1.5,
+                    accept_bound=0.9,
+                    reject_bound=0.1,
+                    max_readings=2,
+                    reading_panels=panels,
+                )
+                for panels in (6, 48)
+            )
+            self.assertAlmostEqual(
+                few.probability_accept, many.probability_accept, delta=4e-3
+            )
+            self.assertAlmostEqual(few.consumer_risk, many.consumer_risk, delta=2e-3)
+            self.assertAlmostEqual(few.producer_risk, many.producer_risk, delta=2e-3)
+            for a, b in zip(
+                few.readings_distribution, many.readings_distribution, strict=True
+            ):
+                self.assertAlmostEqual(a, b, delta=0.03)
+
     def test_operating_characteristic_prior_average_and_simulation(self) -> None:
         """The prior average of the operating characteristic is the acceptance."""
         law = student_t_reading_error(1.0, 5.0)

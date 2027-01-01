@@ -165,9 +165,9 @@ assumption is a shared one, and claims and records match. It then adds the
 declarations to the source.
 
 The older contracts were read again with the same rule: 1,195 took 1,465
-assumptions from the sentences of the registry and of their docstrings, and 814
-took 868 limitations. 2,479 older contracts are still without an assumption and
-2,780 without a limitation, because neither their docstring nor their registry entry
+assumptions from the sentences of the registry and of their docstrings, and 815
+took 869 limitations. 2,479 older contracts are still without an assumption and
+2,779 without a limitation, because neither their docstring nor their registry entry
 states one. That is right for a Latin square, and a gap in the text for others;
 `depth.py` cannot tell the two apart.
 

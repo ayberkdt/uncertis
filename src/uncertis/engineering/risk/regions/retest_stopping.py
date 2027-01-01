@@ -1120,6 +1120,12 @@ def stopping_rule_risks(
     [EQ-MEAS-CONF-092]. The work grows like
     ``(reading_panels * reading_order)^max_readings``.
 
+    A decision jumps where ``p_k`` crosses a bound, so the results are accurate to
+    first order in the node spacing. For three error laws with the default 36 nodes
+    and two readings the acceptance was off by up to 0.004, the risks by up to 0.002
+    and the distribution of the count by up to 0.03. A run with twice the
+    ``reading_panels`` shows the error.
+
     Args:
         prior_mean: Mean ``m0`` of the true value.
         prior_sd: Standard deviation ``s0`` of the true value.
@@ -1203,6 +1209,10 @@ def stopping_operating_characteristic(
     The decisions are those of :func:`stopping_rule_risks` (the prior only
     enters the posterior); the readings are independent draws of ``q + e``,
     integrated with the nodes ``y = q + sd tan(theta)`` [EQ-MEAS-CONF-093].
+
+    A decision jumps where the posterior probability crosses a bound, so the results
+    are accurate to first order in the node spacing. A run with twice the
+    ``reading_panels`` shows the error.
 
     Args:
         true_value: The true value ``q``.

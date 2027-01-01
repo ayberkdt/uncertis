@@ -21,6 +21,12 @@ the mathematics re-derived.
   `OverflowError`. The step resolves the heating and the radiation now. The fate no longer depends on `max_step`, and for 90 plates and foils
   the margin agrees with that of much finer steps to 4e-4. A number that leaves the range is reported as `numerical_failure`, as documented.
 
+### Changed (accuracy of the stopping rule for retests, ADR-0768)
+
+- `engineering.risk.stopping_rule_risks` and `stopping_operating_characteristic` say how accurate they are. A decision jumps, so the error falls only
+  with the node spacing: with the default 36 nodes the acceptance was off by up to 0.004, the risks by up to 0.002 and the distribution of the
+  number of readings by up to 0.03 in three examples, which a test compares with 288 nodes.
+
 ### Changed (functions that changed after their contract was read, ADR-0768)
 
 - 151 functions whose code had changed since their contract was last read were read again next to its summary. Five summaries described an
@@ -102,8 +108,8 @@ the mathematics re-derived.
 
 ### Changed (assumptions and limits of the older contracts, ADR-0768)
 
-- 1,195 older contracts name 1,465 assumptions that no code checks, each with the sentence of the registry or docstring it rests on, and 814
-  state 868 further limits of their result.
+- 1,195 older contracts name 1,465 assumptions that no code checks, each with the sentence of the registry or docstring it rests on, and 815
+  state 869 further limits of their result.
 
 ### Added (605 method contracts, ADR-0768)
 

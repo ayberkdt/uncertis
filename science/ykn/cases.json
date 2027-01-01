@@ -237624,5 +237624,25 @@
     },
     "basis": "self.assertLess(max(margins) - min(margins), 1e-3)",
     "x_oracle": "mathematical_property"
+  },
+  {
+    "claim_id": "uncertis.stopping_rule_risks#error_of_the_default_nodes",
+    "kind": "code_test",
+    "cases": [
+      "tests.test_risk_conformity_retest_stopping.TestStoppingRule::test_error_of_the_default_nodes"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "error_of_the_default_nodes"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "none",
+      "revision": "tests.test_risk_conformity_retest_stopping.TestStoppingRule::test_error_of_the_default_nodes"
+    },
+    "basis": "self.assertAlmostEqual(a, b, delta=0.03)",
+    "x_oracle": "mathematical_property"
   }
 ]
