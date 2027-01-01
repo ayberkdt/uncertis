@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Fixed (size of a sample for a shift, ADR-0768)
+
+- `measurement.design.shift_sample_size` raised "the t iteration did not settle" for 478 of 790 shifts between 0.05 and 4, for example for
+  half a standard deviation with a two-sided test. The iteration alternates there between a size that is too small and one that is large
+  enough. The function returns the smallest size that its formula accepts now.
+
 ### Fixed (risks with an error relative to the reading, ADR-0768)
 
 - `engineering.risk.global_conformity_risks_relative_noise` cut off readings above `support_upper`, the largest true value. For a prior that

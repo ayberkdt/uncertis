@@ -39429,10 +39429,10 @@ For distinct rows `a, b, c` and distinct columns `p, q, r`: `y_aq = y_bp` and `y
 
 ### EQ-MEAS-PLAN-006 — Sample sizes for a mean shift and a proportion
 
-Mean: `n_z = ((z_(1-alpha) + z_(1-beta)) / delta)^2`, iterated `n_(i+1) = ceil(((t_(1-alpha, n_i - 1) + t_(1-beta, n_i - 1)) / delta)^2)` from `ceil(n_z)`. Proportion: `n = ((z_(1-alpha) sqrt(p0 (1 - p0)) + z_(1-beta) sqrt(p1 (1 - p1))) / (p1 - p0))^2`, continuity correction `n_cc = ceil(n'/4 (1 + sqrt(1 + 2 / (n' (p1 - p0))))^2)` with `n' = ceil(n)`; exact binomial power `P(X >= c | p1)`, `c = min {c : P(X >= c | p0) <= alpha}`.
+Mean: `n_z = ((z_(1-alpha) + z_(1-beta)) / delta)^2`, iterated `n_(i+1) = ceil(((t_(1-alpha, n_i - 1) + t_(1-beta, n_i - 1)) / delta)^2)` from `ceil(n_z)` to the smallest `n` with `((t_(1-alpha, n - 1) + t_(1-beta, n - 1)) / delta)^2 <= n`. Proportion: `n = ((z_(1-alpha) sqrt(p0 (1 - p0)) + z_(1-beta) sqrt(p1 (1 - p1))) / (p1 - p0))^2`, continuity correction `n_cc = ceil(n'/4 (1 + sqrt(1 + 2 / (n' (p1 - p0))))^2)` with `n' = ceil(n)`; exact binomial power `P(X >= c | p1)`, `c = min {c : P(X >= c | p0) <= alpha}`.
 
 - Domain: one-sided tests unless stated; `0 < p0 < p1 < 1`.
-- Meaning: the formulas are approximations; the exact noncentral-t or binomial power at the chosen `n` is reported beside them. Exact binomial power is not monotone in `n`.
+- Meaning: the formulas are approximations; the exact noncentral-t or binomial power at the chosen `n` is reported beside them. The iteration for the mean alternates between two sizes when its right side jumps over the answer, because the quantiles fall with `n`; the sizes between the two are then tried in order. Exact binomial power is not monotone in `n`.
 - Code: `measurement.design.power.sample_size.shift_sample_size`, `measurement.design.power.sample_size.proportion_sample_size`, `measurement.design.power.sample_size.exact_binomial_power`.
 - Source: [REF-NIST-SEMATECH-SAMPLE-SIZE].
 

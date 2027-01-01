@@ -34,6 +34,7 @@ from uncertis.measurement.design import (
     tost_power,
 )
 from uncertis.numerics import integrate
+from uncertis.stats.distributions import StudentT
 
 N01 = NormalDist()
 LOOKS = [0.2, 0.4, 0.6, 0.8, 1.0]
@@ -206,6 +207,25 @@ class SampleSizeTests(StoredMixin):
         self.assertStored(r.n_t_first_iteration, "10.6")
         self.assertEqual(r.t_history, (9, 11, 11))
         self.assertStored(r.exact_power, "0.9245")
+
+    def test_size_when_the_iteration_alternates(self) -> None:
+        """The smallest size that the t formula accepts, also without a fixed point."""
+        alternating = 0
+        for shift in (0.5, 0.8, 0.9, 1.0, 1.5, 2.0, 2.7):
+            for sided, tail in (("one", 0.95), ("two", 0.975)):
+                r = shift_sample_size(shift, sided=sided)
+
+                def needed(n: int, p: float = tail, d: float = shift) -> float:
+                    law = StudentT(n - 1)
+                    return ((law.quantile(p) + law.quantile(0.9)) / d) ** 2
+
+                with self.subTest(shift=shift, sided=sided):
+                    self.assertLessEqual(needed(r.n), r.n)
+                    if r.n > 2:
+                        self.assertGreater(needed(r.n - 1), r.n - 1)
+                    self.assertEqual(r.t_history[-1], r.n)
+                    alternating += r.t_history[-2] != r.n
+        self.assertGreater(alternating, 3)
 
     def test_fx_08_nist_samplesize_proportion(self) -> None:
         """FX-08-NIST-SAMPLESIZE: 101.22 -> 102, 112 corrected; exact 0.8901, 0.8785."""

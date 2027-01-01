@@ -208331,12 +208331,6 @@
           "description": "sided is one or two.",
           "id": "C.sided_one_or_two",
           "kind": "executable"
-        },
-        {
-          "checker": "summary.constraint",
-          "description": "The t iteration settles within 50 steps.",
-          "id": "C.t_iteration_settles",
-          "kind": "executable"
         }
       ],
       "required_claims": [
@@ -208366,17 +208360,21 @@
       "capabilities": {
         "random_numbers": "none"
       },
-      "limitations": [],
+      "limitations": [
+        "The formula is an approximation: for shifts from 0.05 to 4 and errors from 0.001 to 0.3 the exact power was below ``1 - beta`` by up to 0.11 for six readings and 0.01 from thirty readings on."
+      ],
       "x_notes": [],
       "x_research": [],
       "x_condition_basis": {
         "C.alpha_probability": "a = require_probability(alpha, name=\"alpha\")",
         "C.beta_probability": "b = require_probability(beta, name=\"beta\")",
         "C.shift_positive": "delta = _positive(shift_in_sd, \"shift_in_sd\")",
-        "C.sided_one_or_two": "if sided not in (\"one\", \"two\"):",
-        "C.t_iteration_settles": "raise ValueError(\"the t iteration did not settle\")"
+        "C.sided_one_or_two": "if sided not in (\"one\", \"two\"):"
       },
-      "x_review": "model_reviewed"
+      "x_review": "model_reviewed",
+      "x_limitation_basis": {
+        "0": "docstring"
+      }
     }
   },
   "uncertis.shrink_covariance": {
