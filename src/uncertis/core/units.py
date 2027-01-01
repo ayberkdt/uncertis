@@ -601,6 +601,7 @@ def conversion_map(source: Unit | str, target: Unit | str) -> tuple[float, float
 
     Raises:
         ValueError: If the units are not compatible.
+        KeyError: If a symbol is not registered.
 
     References:
         [EQ-MEAS-UNIT-001], [REF-BIPM-SI-2019].

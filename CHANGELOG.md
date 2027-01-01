@@ -14,6 +14,11 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Tests (functions that no test called, ADR-0768)
+
+- 47 exported functions were only called by other functions. Each has a test of its own now, against a closed form, a sum over all outcomes, a
+  published number or quadrature. No error was found in their results; the docstring of `core.units.conversion_map` names a further exception.
+
 ### Added (Python 3.15, ADR-0728)
 
 - Python 3.15 is supported and tested. Functions that use `fmax`, `fmin`, `isnormal`, `issubnormal` or `signbit`, which are new in its module `math`,
