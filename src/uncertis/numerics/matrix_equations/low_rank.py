@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.numerics.linalg import cholesky, symmetric_eigen
@@ -143,6 +144,10 @@ class LowRankSolution:
 @_equation("EQ-MATEQ-ADI-003")
 @_source("REF-LI-WHITE-2002", where=None, relation="background")
 @_source("REF-BENNER-KURSCHNER-SAAK-2013", where=None, relation="background")
+@_scientific_method(
+    "uncertis.low_rank_lyapunov",
+    operation="numerics.matrix_equations.low_rank_lyapunov",
+)
 def low_rank_lyapunov(
     state: Rows | Sparse | ShiftedSystem,
     inputs: Rows,
@@ -199,6 +204,9 @@ def low_rank_lyapunov(
 @_equation("EQ-MATEQ-ADI-003")
 @_source("REF-BENNER-ETAL-2018", where=None, relation="background")
 @_source("REF-BENNER-LI-PENZL-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.low_rank_riccati", operation="numerics.matrix_equations.low_rank_riccati"
+)
 def low_rank_riccati(
     state: Rows | Sparse | ShiftedSystem,
     inputs: Rows,

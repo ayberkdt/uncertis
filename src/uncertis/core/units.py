@@ -589,6 +589,7 @@ def check_compatible(source: Unit | str, target: Unit | str) -> tuple[Unit, Unit
     review="locator_checked",
     relation="background",
 )
+@_scientific_method("uncertis.conversion_map", operation="core.units.conversion")
 def conversion_map(source: Unit | str, target: Unit | str) -> tuple[float, float]:
     """Return ``(a, b)`` such that a value converts as ``x_target = a x + b``.
 

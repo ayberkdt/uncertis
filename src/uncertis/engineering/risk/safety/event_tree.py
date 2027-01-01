@@ -165,6 +165,9 @@ class Heading:
     review="locator_checked",
     relation="background",
 )
+@_scientific_method(
+    "uncertis.binary_heading", operation="engineering.risk.event_tree_node"
+)
 def binary_heading(
     name: str,
     failure_probability: float,

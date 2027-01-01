@@ -336,6 +336,9 @@ class ODEWorkCounts:
 
 @_equation("EQ-INV-ODE-001")
 @_source("REF-HAIRER-NORSETT-WANNER-1993", where=None, relation="background")
+@_scientific_method(
+    "uncertis.exponential_decay_system", operation="inverse.forward.test_system"
+)
 def exponential_decay_system() -> ODESystem:
     """Return ``x' = -theta x`` (``d = 1``, ``p = 1``), the analytic test system.
 
@@ -382,6 +385,9 @@ def exponential_decay_system() -> ODESystem:
 
 
 @_equation("EQ-INV-ODE-008")
+@_scientific_method(
+    "uncertis.damped_oscillator_system", operation="inverse.forward.test_system"
+)
 def damped_oscillator_system(
     omega: float, zeta: float, *, pieces: int, intervals_per_piece: int
 ) -> ODESystem:

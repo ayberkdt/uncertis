@@ -564,6 +564,9 @@ def sp8007_design_thickness(
 
 @_equation("EQ-AERO-BUCK-006")
 @_source("REF-MELCHERS-BECK-2018", where=None, relation="background")
+@_scientific_method(
+    "uncertis.lognormal_from_mean_cov", operation="stats.distribution.from_moments"
+)
 def lognormal_from_mean_cov(mean: float, cov: float) -> LogNormal:
     """Return the lognormal law with the given mean and coefficient of variation.
 

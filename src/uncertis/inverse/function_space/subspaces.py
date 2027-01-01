@@ -1156,6 +1156,9 @@ def resolution_operator(
 
 
 @_equation("EQ-INV-LIS-006")
+@_scientific_method(
+    "uncertis.point_functional", operation="inverse.function_space.functional"
+)
 def point_functional(basis: _IntervalBasis, point: float) -> Vector:
     """Return the coefficient vector of the point functional ``f -> f(s0)``.
 

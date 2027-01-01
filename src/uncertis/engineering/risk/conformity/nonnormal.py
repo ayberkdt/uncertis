@@ -286,6 +286,9 @@ class MeasurementErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-020")
+@_scientific_method(
+    "uncertis.normal_error", operation="engineering.conformity.error_law_construction"
+)
 def normal_error(sd: float) -> MeasurementErrorLaw:
     """Return the normal error law with standard deviation ``sd``.
 
@@ -304,6 +307,10 @@ def normal_error(sd: float) -> MeasurementErrorLaw:
 
 @_equation("EQ-MEAS-CONF-020")
 @_source("REF-JKB-1995", where="Chapter 28", relation="background")
+@_scientific_method(
+    "uncertis.student_t_error",
+    operation="engineering.conformity.error_law_construction",
+)
 def student_t_error(sd: float, dof: float) -> MeasurementErrorLaw:
     """Return the Student-t error law with standard deviation ``sd``.
 
@@ -325,6 +332,9 @@ def student_t_error(sd: float, dof: float) -> MeasurementErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-020")
+@_scientific_method(
+    "uncertis.uniform_error", operation="engineering.conformity.error_law_construction"
+)
 def uniform_error(sd: float) -> MeasurementErrorLaw:
     """Return the rectangular error law on ``[-u sqrt(3), u sqrt(3)]``.
 
@@ -343,6 +353,10 @@ def uniform_error(sd: float) -> MeasurementErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-020")
+@_scientific_method(
+    "uncertis.scale_mixture_error",
+    operation="engineering.conformity.error_law_construction",
+)
 def scale_mixture_error(
     sd: float, weights: Sequence[float], relative_sds: Sequence[float]
 ) -> MeasurementErrorLaw:

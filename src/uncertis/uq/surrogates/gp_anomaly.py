@@ -409,6 +409,9 @@ def simulate_telemetry(
 
 
 @_source("REF-LANGE-LITTLE-TAYLOR-1989", where=None, relation="background")
+@_scientific_method(
+    "uncertis.contaminate_values", operation="uq.surrogates.contaminated_series"
+)
 def contaminate_values(
     values: Sequence[float],
     fraction: float,
@@ -625,6 +628,9 @@ def _split_fitted(kernel: Kernel) -> tuple[Kernel, float, float]:
         "Gives the training objective and an example of a composite periodic "
         "covariance. The orbital channel model is an application choice."
     ),
+)
+@_scientific_method(
+    "uncertis.fit_nominal_model", operation="uq.surrogates.nominal_model"
 )
 def fit_nominal_model(
     times: Sequence[float],

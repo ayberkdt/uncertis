@@ -329,6 +329,7 @@ class GaussianProcessHyperparameters:
     relation="background",
     note="Squared-exponential and Matern covariance families.",
 )
+@_scientific_method("uncertis.kernel_value", operation="uq.surrogates.kernel_value")
 def kernel_value(
     kernel: str,
     left: Sequence[float],

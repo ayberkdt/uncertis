@@ -49,6 +49,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, is_symmetric
 from uncertis.numerics.lie.groups import SO3, GroupElement
@@ -528,6 +529,9 @@ class RotationFunction:
 
 @_equation("EQ-LIE-HARM-001")
 @_source("REF-KOSTELEC-ROCKMORE-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.rotation_representation", operation="numerics.lie.representation_matrices"
+)
 def rotation_representation(rotation: GroupElement, degree: int) -> tuple[Matrix, ...]:
     """Return the orthogonal matrices ``D_0(g), ..., D_degree(g)`` of one rotation.
 
@@ -570,6 +574,10 @@ def rotation_representation(rotation: GroupElement, degree: int) -> tuple[Matrix
 @lru_cache(maxsize=2 * _LARGEST_DEGREE)
 @_equation("EQ-LIE-HARM-001")
 @_source("REF-CHIRIKJIAN-KYATKIN-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.representation_generators",
+    operation="numerics.lie.representation_generators",
+)
 def representation_generators(degree: int) -> tuple[Matrix, Matrix, Matrix]:
     """Return ``U_x, U_y, U_z`` with ``D_l(exp(v)) = exp(v_x U_x + v_y U_y + v_z U_z)``.
 

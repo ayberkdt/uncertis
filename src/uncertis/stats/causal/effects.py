@@ -197,6 +197,9 @@ class PropensityModel:
 @_equation("EQ-GLM-IRLS-001")
 @_source("REF-MCCULLAGH-NELDER-1989", where="Chapter 4", relation="background")
 @_source("REF-ROSENBAUM-RUBIN-1983", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_propensity_scores", operation="stats.causal.propensity_model"
+)
 def fit_propensity_scores(
     covariates: Iterable[Iterable[object]], treatment: Iterable[object]
 ) -> PropensityModel:

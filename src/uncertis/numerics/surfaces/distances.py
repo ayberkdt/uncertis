@@ -34,6 +34,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.surfaces.mesh import Point3, TriangleSurface
 
@@ -195,6 +196,9 @@ def _entry(surface: TriangleSurface, window: _Window, at: float) -> float:
 @_equation("EQ-NUM-SURFDIST-001")
 @_source("REF-MITCHELL-MOUNT-PAPADIMITRIOU-1987", where=None, relation="background")
 @_source("REF-XIN-WANG-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.surface_distances", operation="numerics.surfaces.distances"
+)
 def surface_distances(
     surface: TriangleSurface, sources: int | Sequence[int]
 ) -> SurfaceDistances:

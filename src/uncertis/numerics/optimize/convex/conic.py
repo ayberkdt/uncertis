@@ -34,6 +34,7 @@ from dataclasses import dataclass, field, replace
 from operator import add, mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.numerics.optimize.convex.cones import (
@@ -469,6 +470,7 @@ class _Newton:
 @_source("REF-NESTEROV-TODD-1998", where=None, relation="background")
 @_source("REF-MEHROTRA-1992", where=None, relation="background")
 @_source("REF-VANDENBERGHE-BOYD-1996", where=None, relation="background")
+@_scientific_method("uncertis.solve_conic", operation="numerics.optimize.conic_program")
 def solve_conic(
     cost: Sequence[float],
     matrix: Rows,
@@ -998,6 +1000,9 @@ def _certificate(
 
 @_equation("EQ-OPT-CONIC-001")
 @_source("REF-BOYD-VANDENBERGHE-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_linear_program", operation="numerics.optimize.linear_program"
+)
 def solve_linear_program(
     cost: Sequence[float],
     *,
@@ -1063,6 +1068,10 @@ def solve_linear_program(
 
 @_equation("EQ-OPT-CONIC-001")
 @_source("REF-VANDENBERGHE-BOYD-1996", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_semidefinite_program",
+    operation="numerics.optimize.semidefinite_program",
+)
 def solve_semidefinite_program(
     cost: Sequence[float],
     blocks: Sequence[Sequence[Rows]],

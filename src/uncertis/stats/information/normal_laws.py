@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real
 from uncertis.numerics.linalg import (
@@ -287,6 +288,9 @@ def _changes(
 @_equation("EQ-INFO-NORMAL-002")
 @_source("REF-KOBAYASHI-2023", where=None, relation="background")
 @_source("REF-CALVO-OLLER-1990", where=None, relation="background")
+@_scientific_method(
+    "uncertis.normal_geodesic", operation="stats.information.normal_geodesic"
+)
 def normal_geodesic(
     first_mean: Sequence[float],
     first_covariance: Rows,

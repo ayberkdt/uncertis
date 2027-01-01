@@ -42,6 +42,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, positive_real
 from uncertis.numerics import admath
@@ -92,6 +93,7 @@ class ModelLimit:
 
 @_equation("EQ-LM-LIMIT-001")
 @_source("REF-TRANSTRUM-QIU-2014", where=None, relation="background")
+@_scientific_method("uncertis.model_limits", operation="stats.regression.model_limits")
 def model_limits(
     model: Callable[[Sequence[Any]], Sequence[Any]],
     estimates: Sequence[float],

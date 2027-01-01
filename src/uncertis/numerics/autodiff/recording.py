@@ -73,6 +73,7 @@ from types import FrameType
 from typing import Any, ClassVar, Final, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._counting import AT_THE_SAME_TIME
@@ -2327,6 +2328,9 @@ _VARIABLE_OR_PLAIN: Final = frozenset({ReverseVariable, FollowedNumber, float, i
 
 @_equation("EQ-AD-REPLAY-001")
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.recorded", operation="numerics.autodiff.recorded_function"
+)
 def recorded(
     function: Callable[..., Any], shape: int | Sequence[int | None]
 ) -> RecordedFunction:

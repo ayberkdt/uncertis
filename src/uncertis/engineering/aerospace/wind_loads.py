@@ -894,6 +894,10 @@ def wind_loads_model(
 
 @_equation("EQ-AERO-WIND-005")
 @_source("REF-MELCHERS-BECK-2018", where="Chapter 3", relation="background")
+@_scientific_method(
+    "uncertis.wind_load_limit_state",
+    operation="engineering.reliability.limit_state_construction",
+)
 def wind_load_limit_state(model: ProbabilisticModel) -> ModelLimitState:
     """Limit state ``q_alpha_margin <= 0`` of a :func:`wind_loads_model`.
 

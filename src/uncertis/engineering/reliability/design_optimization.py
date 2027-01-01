@@ -716,6 +716,9 @@ def rbdo_sora(
 @_source("REF-AOUES-CHATEAUNEUF-2010", where=None, relation="background")
 @_source("REF-HASOFER-LIND-1974", where=None, relation="background")
 @_source("REF-TU-CHOI-PARK-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.rbdo_double_loop", operation="engineering.reliability.design_optimization"
+)
 def rbdo_double_loop(
     cost: Callable[[Vector], float],
     limit_states: Sequence[LimitStateFactory],

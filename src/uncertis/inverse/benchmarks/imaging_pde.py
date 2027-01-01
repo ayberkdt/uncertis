@@ -560,6 +560,9 @@ def ray_pixel_intersections(
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method(
+    "uncertis.parallel_beam_rays", operation="inverse.benchmark.acquisition_geometry"
+)
 def parallel_beam_rays(
     size: int,
     angles: int | Sequence[float],

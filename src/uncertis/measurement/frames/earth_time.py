@@ -488,6 +488,9 @@ BULLETIN_A_PREDICTION: Final[BulletinAPrediction] = BulletinAPrediction()
 
 @_equation("EQ-MEAS-TIME-022")
 @_source("REF-IERS-BULLETIN-A-2026-11-26", where=None, relation="background")
+@_scientific_method(
+    "uncertis.besselian_year", operation="measurement.time.year_conversion"
+)
 def besselian_year(mjd: float) -> float:
     """Return the Besselian year of a modified Julian date.
 

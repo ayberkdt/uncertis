@@ -582,6 +582,10 @@ def linear_normal_form(
 
 @_equation("EQ-REL-DIR-001")
 @_source("REF-MELCHERS-BECK-2018", where="Chapter 6", relation="background")
+@_scientific_method(
+    "uncertis.estimate_directional_failure_probability",
+    operation="engineering.reliability.failure_probability_estimate",
+)
 def estimate_directional_failure_probability(
     radial_boundary: Callable[[tuple[float, ...]], float | None],
     *,

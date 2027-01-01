@@ -36,6 +36,7 @@ from itertools import chain
 from typing import Final, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import symmetric_part
 from uncertis.numerics.linalg._rounded_products import rounded_products
@@ -445,6 +446,10 @@ def _summed(a: Matrix, start: Matrix) -> Matrix:
 @_equation("EQ-CTL-LQR-001")
 @_source("REF-LAUB-1979", where=None, relation="background")
 @_source("REF-CHU-FAN-LIN-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_discrete_riccati",
+    operation="dynamics.control.linear_quadratic_regulator",
+)
 def solve_discrete_riccati(
     transition: Rows,
     control: Rows,
@@ -521,6 +526,10 @@ def solve_discrete_riccati(
 @_equation("EQ-CTL-LQR-002")
 @_source("REF-LAUB-1979", where=None, relation="background")
 @_source("REF-CHU-FAN-LIN-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_continuous_riccati",
+    operation="dynamics.control.linear_quadratic_regulator",
+)
 def solve_continuous_riccati(
     drift: Rows,
     control: Rows,

@@ -3872,6 +3872,10 @@ class OperatorKKTProblem:
 
 
 @_equation("EQ-IMPL-KKT-009")
+@_scientific_method(
+    "uncertis.operator_problem_from_dense",
+    operation="numerics.implicit.operator_problem",
+)
 def operator_problem_from_dense(problem: ParametricKKTProblem) -> OperatorKKTProblem:
     """Wrap a dense problem as an operator problem (small cases, comparisons).
 

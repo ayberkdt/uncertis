@@ -132,6 +132,9 @@ class Gate:
 
 @_equation("EQ-RISK-FT-GATE-001")
 @_source("REF-VESELY-ETAL-1981", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fault_tree_and_gate", operation="engineering.risk.fault_tree_gate"
+)
 def and_gate(name: str, *inputs: BasicEvent | Gate) -> Gate:
     """Return a gate that fails when every input fails.
 
@@ -154,6 +157,9 @@ def and_gate(name: str, *inputs: BasicEvent | Gate) -> Gate:
 
 @_equation("EQ-RISK-FT-GATE-001")
 @_source("REF-VESELY-ETAL-1981", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fault_tree_or_gate", operation="engineering.risk.fault_tree_gate"
+)
 def or_gate(name: str, *inputs: BasicEvent | Gate) -> Gate:
     """Return a gate that fails when at least one input fails.
 
@@ -180,6 +186,9 @@ def or_gate(name: str, *inputs: BasicEvent | Gate) -> Gate:
     where="Section 3.10.7, Eq. (3.5)",
     review="locator_checked",
     relation="background",
+)
+@_scientific_method(
+    "uncertis.k_of_n_gate", operation="engineering.risk.fault_tree_gate"
 )
 def k_of_n_gate(name: str, k: int, *inputs: BasicEvent | Gate) -> Gate:
     """Return a voting gate that fails when at least ``k`` inputs fail.

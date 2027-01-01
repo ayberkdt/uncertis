@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.numerics.linalg import (
@@ -75,6 +76,9 @@ class InvariantSet:
 
 @_equation("EQ-REACH-INV-001")
 @_source("REF-RAKOVIC-ETAL-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.smallest_invariant_set", operation="dynamics.reachability.invariant_set"
+)
 def smallest_invariant_set(
     matrix: Rows,
     disturbance: ConvexSet,
@@ -351,6 +355,9 @@ class InvariantRegion:
 
 @_equation("EQ-REACH-INV-002")
 @_source("REF-KOLMANOVSKY-GILBERT-1998", where=None, relation="background")
+@_scientific_method(
+    "uncertis.largest_invariant_region", operation="dynamics.reachability.invariant_set"
+)
 def largest_invariant_region(
     matrix: Rows,
     box: Sequence[tuple[float, float]],

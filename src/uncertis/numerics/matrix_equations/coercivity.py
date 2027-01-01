@@ -8,6 +8,7 @@ References:
 from __future__ import annotations
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg import CSRMatrix, sparse_add
 from uncertis.numerics.matrix_equations._definite import smallest_ratio
@@ -16,6 +17,9 @@ from uncertis.numerics.matrix_equations.shifted import Rows, ShiftedSystem, Spar
 
 @_equation("EQ-MATEQ-DECAY-001")
 @_source("REF-RUMP-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.decay_rate", operation="numerics.matrix_equations.decay_rate"
+)
 def decay_rate(
     state: Rows | Sparse | ShiftedSystem, mass: Rows | Sparse | None = None
 ) -> float:

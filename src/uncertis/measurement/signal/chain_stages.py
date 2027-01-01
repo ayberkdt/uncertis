@@ -1209,6 +1209,9 @@ class ExtendedMeasurementChain(MeasurementChain):
 
 
 @_equation("EQ-MEAS-INST-009")
+@_scientific_method(
+    "uncertis.as_extended", operation="measurement.signal.chain_conversion"
+)
 def as_extended(chain: MeasurementChain) -> ExtendedMeasurementChain:
     """Return an :class:`ExtendedMeasurementChain` with the stages of ``chain``.
 

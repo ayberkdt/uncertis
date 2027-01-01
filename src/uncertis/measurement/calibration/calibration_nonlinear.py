@@ -235,6 +235,10 @@ def _logistic_start(x: Sequence[float], z: Sequence[float]) -> tuple[float, ...]
 
 @_equation("EQ-MEAS-CAL-015")
 @_source("REF-OSBORNE-1991", where=None, relation="background")
+@_scientific_method(
+    "uncertis.four_parameter_logistic",
+    operation="measurement.calibration.response_model",
+)
 def four_parameter_logistic() -> ResponseModel:
     """Return the four-parameter logistic calibration curve.
 
@@ -373,6 +377,9 @@ def _exponential_start(x: Sequence[float], z: Sequence[float]) -> tuple[float, .
 
 
 @_equation("EQ-MEAS-CAL-015")
+@_scientific_method(
+    "uncertis.exponential_response", operation="measurement.calibration.response_model"
+)
 def exponential_response() -> ResponseModel:
     """Return the exponential calibration curve ``a + b exp(c x)``.
 

@@ -46,6 +46,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.numerics.linalg import _subspaces as exact
@@ -877,6 +878,9 @@ class LieAlgebra:
 
 @_equation("EQ-LIE-ALG-001")
 @_source("REF-DE-GRAAF-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.generated_algebra", operation="numerics.lie.generated_algebra"
+)
 def generated_algebra(
     matrices: Sequence[Sequence[Sequence[Any]]], *, largest: int | None = None
 ) -> LieAlgebra:

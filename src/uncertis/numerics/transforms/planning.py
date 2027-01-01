@@ -1347,6 +1347,9 @@ def cached_real_plan(n: int, method: str, backend: str) -> RealTransformPlan:
 
 
 @_equation("EQ-NUM-FFT-009")
+@_scientific_method(
+    "uncertis.clear_plan_cache", operation="numerics.transforms.cache_reset"
+)
 def clear_plan_cache() -> None:
     """Drop the plans kept by :func:`fft`, :func:`ifft`, :func:`rfft`, :func:`irfft`.
 

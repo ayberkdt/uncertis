@@ -43,6 +43,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, positive_real
 from uncertis.numerics.linalg import cholesky, cholesky_of_covariance
@@ -219,6 +220,9 @@ def _margin(
 
 
 @_equation("EQ-INFO-MULTI-001")
+@_scientific_method(
+    "uncertis.finite_information", operation="stats.information.joint_information"
+)
 def finite_information(
     table: Mapping[tuple[Hashable, ...], float], *, unit: InformationUnit = "nats"
 ) -> JointInformation:
@@ -256,6 +260,9 @@ def finite_information(
 
 
 @_equation("EQ-INFO-MULTI-001")
+@_scientific_method(
+    "uncertis.normal_information", operation="stats.information.joint_information"
+)
 def normal_information(
     covariance: Sequence[Sequence[float]], *, unit: InformationUnit = "nats"
 ) -> JointInformation:
@@ -493,6 +500,9 @@ def _cost_of_prices(
 @_equation("EQ-INFO-MULTI-002")
 @_equation("EQ-INFO-MULTI-003")
 @_source("REF-BERTSCHINGER-ETAL-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.information_parts", operation="stats.information.information_parts"
+)
 def information_parts(
     table: Mapping[tuple[Hashable, ...], float],
     *,

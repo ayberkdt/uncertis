@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -1054,6 +1055,7 @@ class StateSpaceSimulation:
         "conditional Gaussian draws."
     ),
 )
+@_scientific_method("uncertis.simulate", operation="inverse.filtering.simulation")
 def simulate(
     model: StateSpaceModel,
     steps: int,

@@ -37,6 +37,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.numerics.autodiff.graph import Program, trace_program
@@ -309,6 +310,7 @@ def _spilled(
 
 
 @_equation("EQ-PDE-GOAL-001")
+@_scientific_method("uncertis.evaluate_goal", operation="numerics.pde.goal_value")
 def evaluate_goal(solution: FiniteElementSolution, form: WeakForm, goal: Goal) -> float:
     """Return a goal for a given solution.
 
@@ -340,6 +342,9 @@ def evaluate_goal(solution: FiniteElementSolution, form: WeakForm, goal: Goal) -
 @_source("REF-BECKER-RANNACHER-2001", where=None, relation="background")
 @_source("REF-DORFLER-1996", where=None, relation="background")
 @_source("REF-HINZE-ETAL-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_for_goal", operation="numerics.pde.goal_oriented_solution"
+)
 def solve_for_goal(
     form: WeakForm,
     mesh: SimplexMesh,

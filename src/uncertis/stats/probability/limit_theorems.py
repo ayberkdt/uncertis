@@ -1275,6 +1275,9 @@ def compare_tail_bounds(summand: SummandLaw, n: int, t: float) -> TailBoundCompa
         "specialized to the independent sample mean."
     ),
 )
+@_scientific_method(
+    "uncertis.delta_method_variance", operation="stats.probability.delta_method"
+)
 def delta_method_variance(derivative: float, variance: float, n: int) -> float:
     """Return the delta-method variance ``g'(mu)^2 sigma^2 / n`` of ``g(Xbar)``.
 

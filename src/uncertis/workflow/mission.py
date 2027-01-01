@@ -684,6 +684,9 @@ def _fmt(value: float | None, digits: int = 6) -> str:
         "used here."
     ),
 )
+@_scientific_method(
+    "uncertis.render_mission_report", operation="workflow.mission.report"
+)
 def render_mission_report(result: MissionAssessmentResult) -> str:
     """Render a :class:`MissionAssessmentResult` as Markdown.
 

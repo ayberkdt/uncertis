@@ -265,6 +265,7 @@ def crps_lognormal(observation: float, mu: float = 0.0, sigma: float = 1.0) -> f
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method("uncertis.crps_logistic", operation="uq.validation.logistic_score")
 def crps_logistic(observation: float, mu: float = 0.0, s: float = 1.0) -> float:
     """Return the closed-form CRPS of ``Logistic(mu, s)``.
 
@@ -1139,6 +1140,7 @@ def _probability_forecasts(
     ),
 )
 @_source("REF-MURPHY-1973", where=None, relation="background")
+@_scientific_method("uncertis.brier_score", operation="uq.validation.brier_score")
 def brier_score(probabilities: Sequence[float], outcomes: Sequence[object]) -> float:
     """Return the mean Brier score ``(1/N) sum (f_i - o_i)^2``.
 
@@ -1336,6 +1338,9 @@ def brier_decomposition(
 
 
 @_source("REF-BROCKER-SMITH-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.reliability_bin_edges", operation="uq.validation.class_edges"
+)
 def reliability_bin_edges(bins: int | Sequence[float]) -> tuple[float, ...]:
     """Return validated probability-bin edges spanning ``[0, 1]``.
 

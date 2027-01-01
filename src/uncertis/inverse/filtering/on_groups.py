@@ -53,6 +53,7 @@ from functools import partial
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -257,6 +258,9 @@ class GroupFilterResult:
 @_equation("EQ-FILT-GROUP-001")
 @_equation("EQ-FILT-GROUP-002")
 @_source("REF-BARRAU-BONNABEL-2017", where=None, relation="background")
+@_scientific_method(
+    "uncertis.group_kalman_filter", operation="inverse.filtering.state_estimation"
+)
 def group_kalman_filter(
     model: GroupModel,
     observations: Observations,
@@ -320,6 +324,9 @@ def group_kalman_filter(
 @_equation("EQ-FILT-GROUP-003")
 @_source("REF-BROSSARD-ETAL-2020", where=None, relation="background")
 @_source("REF-CRASSIDIS-MARKLEY-2003", where=None, relation="background")
+@_scientific_method(
+    "uncertis.group_unscented_filter", operation="inverse.filtering.state_estimation"
+)
 def group_unscented_filter(
     model: GroupModel,
     observations: Observations,
@@ -392,6 +399,7 @@ def group_unscented_filter(
 
 @_equation("EQ-FILT-GROUP-006")
 @_source("REF-RAUCH-TUNG-STRIEBEL-1965", where=None, relation="background")
+@_scientific_method("uncertis.group_smoother", operation="inverse.filtering.smoothing")
 def group_smoother(
     result: GroupFilterResult, *, frame: str = "base"
 ) -> tuple[GroupNormal, ...]:
@@ -439,6 +447,9 @@ def group_smoother(
 
 @_equation("EQ-FILT-GROUP-005")
 @_source("REF-CHIRIKJIAN-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.group_particle_filter", operation="inverse.filtering.state_estimation"
+)
 def group_particle_filter(
     model: GroupModel,
     observations: Observations,

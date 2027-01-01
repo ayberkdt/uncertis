@@ -30,6 +30,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.numerics.surfaces.mesh import Point3, TriangleSurface
 
 __all__ = ["read_surface", "write_surface"]
@@ -38,6 +39,7 @@ _RECORD = struct.Struct("<12fH")
 
 
 @_equation("EQ-NUM-SURFACE-001")
+@_scientific_method("uncertis.read_surface", operation="numerics.surfaces.read_file")
 def read_surface(path: str | Path) -> TriangleSurface:
     """Return the surface in a file that ends with ``.stl`` or ``.obj``.
 
@@ -182,6 +184,7 @@ def _from_obj(text: str) -> TriangleSurface:
 
 
 @_equation("EQ-NUM-SURFACE-001")
+@_scientific_method("uncertis.write_surface", operation="numerics.surfaces.write_file")
 def write_surface(
     path: str | Path, surface: TriangleSurface, *, text: bool = False
 ) -> None:

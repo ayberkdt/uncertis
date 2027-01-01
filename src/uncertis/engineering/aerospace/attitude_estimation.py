@@ -1331,6 +1331,9 @@ def _correlation_matrix(
 
 @_equation("EQ-AERO-ATT-007")
 @_equation("EQ-AERO-ATT-008")
+@_scientific_method(
+    "uncertis.pointing_budget", operation="engineering.aerospace.pointing_error_budget"
+)
 def pointing_budget(
     model: GyroStarTrackerModel,
     *,

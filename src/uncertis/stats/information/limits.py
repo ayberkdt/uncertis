@@ -42,6 +42,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -67,6 +68,9 @@ __all__ = [
 
 @_equation("EQ-INFO-LIMIT-001")
 @_source("REF-CHERNOFF-1952", where=None, relation="background")
+@_scientific_method(
+    "uncertis.chernoff_information", operation="stats.information.chernoff_information"
+)
 def chernoff_information(p: Sequence[float], q: Sequence[float]) -> tuple[float, float]:
     """Return the rate at which the best test error falls, and where it is found.
 
@@ -142,6 +146,9 @@ class ErrorLimits:
 
 @_equation("EQ-INFO-LIMIT-001")
 @_source("REF-TSYBAKOV-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.test_error_limits", operation="stats.information.test_error_limits"
+)
 def test_error_limits(
     affinity: float,
     observations: int = 1,
@@ -190,6 +197,9 @@ test_error_limits.__test__ = False  # type: ignore[attr-defined]
 
 
 @_equation("EQ-INFO-LIMIT-001")
+@_scientific_method(
+    "uncertis.observations_needed", operation="stats.information.observations_needed"
+)
 def observations_needed(
     affinity: float,
     error: float,
@@ -256,6 +266,7 @@ def observations_needed(
 
 @_equation("EQ-INFO-LIMIT-002")
 @_source("REF-COVER-THOMAS-2006", where=None, relation="background")
+@_scientific_method("uncertis.fano_bound", operation="stats.information.fano_bound")
 def fano_bound(information: float, hypotheses: int) -> float:
     """Return the smallest possible error when one of many hypotheses is chosen.
 
@@ -341,6 +352,9 @@ class EstimateBound:
 @_equation("EQ-INFO-LIMIT-003")
 @_source("REF-DONOHO-LIU-1991", where=None, relation="background")
 @_source("REF-TSYBAKOV-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.two_point_bound", operation="stats.information.two_point_bound"
+)
 def two_point_bound(
     affinity: Callable[[float], float],
     observations: int,
@@ -406,6 +420,9 @@ def two_point_bound(
 @_equation("EQ-INFO-LIMIT-004")
 @_source("REF-GILL-LEVIT-1995", where=None, relation="background")
 @_source("REF-TSYBAKOV-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.interval_risk_bound", operation="stats.information.interval_risk_bound"
+)
 def interval_risk_bound(
     information: Callable[[float], float] | float,
     low: float,

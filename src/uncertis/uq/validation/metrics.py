@@ -924,6 +924,9 @@ def interpret_log_bayes_factor(log_bayes_factor: float) -> str:
 
 @_equation("EQ-VAL-BF-001")
 @_source("REF-SILVERMAN-1986", where="Section 3.4.2", relation="background")
+@_scientific_method(
+    "uncertis.silverman_bandwidth", operation="uq.validation.silverman_bandwidth"
+)
 def silverman_bandwidth(samples: Sequence[float]) -> float:
     """Return Silverman's rule-of-thumb Gaussian kernel bandwidth.
 

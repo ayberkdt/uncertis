@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError, _TapeOperand
@@ -319,6 +320,7 @@ class EnsembleSolution:
 
 @_equation("EQ-ODE-TAYLOR-001")
 @_source("REF-JORBA-ZOU-2005", where=None, relation="background")
+@_scientific_method("uncertis.integrate_ensemble", operation="numerics.ode.ensemble")
 def integrate_ensemble(
     flow: TaylorFlow,
     initial: Any,

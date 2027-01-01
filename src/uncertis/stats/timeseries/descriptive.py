@@ -94,6 +94,9 @@ def _max_lag(max_lag: int | None, n: int) -> int:
 @_equation("EQ-TS-ACF-001")
 @_source("REF-BOX-JENKINS-2015", where="Chapter 2", relation="background")
 @_source("REF-BROCKWELL-DAVIS-2016", where="Chapter 1", relation="background")
+@_scientific_method(
+    "uncertis.series_autocovariance", operation="stats.timeseries.autocovariance"
+)
 def autocovariance(series: Iterable[float], max_lag: int | None = None) -> Vector:
     """Return the sample autocovariances ``gamma_hat(0..max_lag)``.
 
@@ -570,6 +573,9 @@ class ClassicalDecomposition:
 
 @_equation("EQ-TS-DECOMP-001")
 @_source("REF-BROCKWELL-DAVIS-2016", where="Chapter 1", relation="background")
+@_scientific_method(
+    "uncertis.centered_moving_average", operation="stats.timeseries.moving_average"
+)
 def centered_moving_average(
     series: Iterable[float], period: int
 ) -> tuple[float | None, ...]:

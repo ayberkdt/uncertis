@@ -35,6 +35,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core._checks import finite_entries, positive_real
 from uncertis.engineering.fatigue.cracks import Crack
 from uncertis.engineering.fatigue.cycles import LoadCycle
@@ -281,6 +282,9 @@ class _Clock:
 
 
 @_equation("EQ-FATIGUE-INSPECT-001")
+@_scientific_method(
+    "uncertis.inspection_risk", operation="engineering.fatigue.inspection_plan_risk"
+)
 def inspection_risk(
     crack: Crack,
     loads: LoadCycle | Sequence[LoadCycle],

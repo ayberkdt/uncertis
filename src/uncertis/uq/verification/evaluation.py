@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Literal, TypeVar
 
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._counting import AT_THE_SAME_TIME, COUNTING
 
@@ -644,6 +645,7 @@ def describe_error(error: BaseException) -> tuple[str, str]:
 
 
 @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+@_scientific_method("uncertis.json_safe", operation="uq.verification.json_value")
 def json_safe(value: object) -> object:
     """Convert a value to a JSON-safe structure.
 

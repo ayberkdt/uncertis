@@ -42,6 +42,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core._keeping import kept
@@ -424,6 +425,9 @@ class ModelFamily:
 
 @_equation("EQ-REDUCE-PARAM-002")
 @_source("REF-HAASDONK-OHLBERGER-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.reduce_family", operation="dynamics.reduction.parametric_model"
+)
 def reduce_family(
     build: Callable[[Parameters], LinearSystem],
     candidates: Sequence[Parameters],

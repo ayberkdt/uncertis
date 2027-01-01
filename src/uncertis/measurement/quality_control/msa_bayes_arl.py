@@ -196,6 +196,9 @@ class GaugeLayout:
 
 @_equation("EQ-MEAS-MSA-024")
 @_source("REF-SEARLE-CASELLA-MCCULLOCH-1992", where=None, relation="background")
+@_scientific_method(
+    "uncertis.one_way_layout", operation="measurement.quality_control.gauge_layout"
+)
 def one_way_layout(y: Sequence[Sequence[float]]) -> GaugeLayout:
     """Build the layout of the balanced one-way random model.
 
@@ -537,6 +540,10 @@ def log_joint_density(
 
 @_equation("EQ-MEAS-MSA-024")
 @_source("REF-GELMAN-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.full_conditional_laws",
+    operation="measurement.quality_control.conditional_laws",
+)
 def full_conditional_laws(
     layout: GaugeLayout,
     state: GibbsState,

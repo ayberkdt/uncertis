@@ -2947,6 +2947,10 @@ DEMO_PARAMETER_NAMES = ("G_box_bracket", "G_bracket_radiator", "G_panel_box", "e
 @_equation("EQ-INV-THERM-001")
 @_equation("EQ-INV-THERM-007")
 @_source("REF-BERGMAN-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demo_spacecraft_model",
+    operation="inverse.identification.demonstration_model",
+)
 def demo_spacecraft_model(extra_panel_radiator: float = 0.0) -> ThermalModel:
     """Return the bundled synthetic five-node spacecraft network.
 
@@ -3015,6 +3019,10 @@ DEMO_BASE_POWER = (40.0, 60.0, 0.0, 0.0, 20.0)
 
 
 @_equation("EQ-INV-THERM-002")
+@_scientific_method(
+    "uncertis.demo_calibration_tests",
+    operation="inverse.identification.demonstration_tests",
+)
 def demo_calibration_tests(
     scales: Sequence[float] = (0.6, 1.0, 1.4), shroud: float = 150.0
 ) -> tuple[SteadyTest, ...]:
@@ -3046,6 +3054,9 @@ def demo_calibration_tests(
 
 
 @_equation("EQ-INV-THERM-008")
+@_scientific_method(
+    "uncertis.demo_flight_case", operation="inverse.identification.demonstration_tests"
+)
 def demo_flight_case() -> SteadyTest:
     """Return the untested flight case of the demonstration network.
 
@@ -3064,6 +3075,10 @@ def demo_flight_case() -> SteadyTest:
 
 @_equation("EQ-INV-THERM-003")
 @_equation("EQ-INV-THERM-007")
+@_scientific_method(
+    "uncertis.demo_transient_test",
+    operation="inverse.identification.demonstration_tests",
+)
 def demo_transient_test(shroud: float = 150.0) -> TransientTest:
     """Return a power-step transient of the demonstration network.
 

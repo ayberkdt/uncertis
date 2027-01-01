@@ -36,6 +36,7 @@ _SINGULAR: Final = "matrix is singular to working precision"
     where="docs/references.md#ref-uncertis-validation",
     relation="background",
 )
+@_scientific_method("uncertis.as_vector", operation="numerics.linalg.vector_check")
 def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
     """Materialize and validate a finite real vector.
 
@@ -85,6 +86,7 @@ def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
         " algorithm."
     ),
 )
+@_scientific_method("uncertis.as_matrix", operation="numerics.linalg.matrix_check")
 def as_matrix(
     values: Iterable[Iterable[object]],
     *,
@@ -189,6 +191,7 @@ def symmetrize(
         "and size validation are local."
     ),
 )
+@_scientific_method("uncertis.identity", operation="numerics.linalg.identity_matrix")
 def identity(size: int) -> Matrix:
     """Return the ``size`` by ``size`` identity matrix.
 
@@ -222,6 +225,7 @@ def identity(size: int) -> Matrix:
         "rectangular materialization is local."
     ),
 )
+@_scientific_method("uncertis.transpose", operation="numerics.linalg.transpose")
 def transpose(matrix: Matrix) -> Matrix:
     """Return the transpose of a rectangular matrix.
 
@@ -452,6 +456,7 @@ def matmul(left: Matrix, right: Matrix) -> Matrix:
         "matrix multiplication."
     ),
 )
+@_scientific_method("uncertis.outer", operation="numerics.linalg.outer_product")
 def outer(left: Vector, right: Vector) -> Matrix:
     """Return the outer product ``x y'``.
 
@@ -479,6 +484,7 @@ def outer(left: Vector, right: Vector) -> Matrix:
         "entrywise over equal-shaped matrices."
     ),
 )
+@_scientific_method("uncertis.add", operation="numerics.linalg.matrix_sum")
 def add(left: Matrix, right: Matrix, *, scale: float = 1.0) -> Matrix:
     """Return ``left + scale * right`` for equally shaped matrices.
 
@@ -517,6 +523,7 @@ def add(left: Matrix, right: Matrix, *, scale: float = 1.0) -> Matrix:
         "arithmetic."
     ),
 )
+@_scientific_method("uncertis.scale_matrix", operation="numerics.linalg.scaled_matrix")
 def scale_matrix(matrix: Matrix, factor: float) -> Matrix:
     """Multiply every matrix entry by a finite scalar.
 
@@ -598,6 +605,9 @@ SYMMETRY_ASYMMETRIC_MESSAGE = (
         "Gives the symmetry identity that motivates checking paired entries. "
         "The floating tolerance policy is local."
     ),
+)
+@_scientific_method(
+    "uncertis.check_symmetric", operation="numerics.linalg.symmetry_check"
 )
 def check_symmetric(matrix: Matrix, tolerance: float) -> None:
     """Refuse a matrix whose mirror entries differ by more than a tolerance.
@@ -915,6 +925,9 @@ def cholesky(matrix: Matrix, *, symmetry_tolerance: float | None = None) -> Matr
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-FACT-003")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
+@_scientific_method(
+    "uncertis.cholesky_of_covariance", operation="numerics.linalg.cholesky"
+)
 def cholesky_of_covariance(matrix: Matrix, *, tolerance: float = 1e-9) -> Matrix:
     """Return the lower Cholesky factor of a covariance whose variables have own units.
 
@@ -1271,6 +1284,9 @@ def cholesky_solve(lower: Matrix, right_hand_side: Vector) -> Vector:
     relation="background",
     note="Gives row-oriented forward substitution for a lower triangular system.",
 )
+@_scientific_method(
+    "uncertis.solve_lower_many", operation="numerics.linalg.triangular_solve"
+)
 def solve_lower_many(
     lower: Matrix, right_hand_sides: Sequence[Vector]
 ) -> tuple[Vector, ...]:
@@ -1358,6 +1374,9 @@ def _row_after_row(
     relation="background",
     note="Gives row-oriented back substitution for an upper triangular system.",
 )
+@_scientific_method(
+    "uncertis.solve_upper_many", operation="numerics.linalg.triangular_solve"
+)
 def solve_upper_many(
     upper: Matrix, right_hand_sides: Sequence[Vector]
 ) -> tuple[Vector, ...]:
@@ -1397,6 +1416,9 @@ def solve_upper_many(
         "Gives factorization and substitution steps for solving via the lower "
         "factor and its transpose."
     ),
+)
+@_scientific_method(
+    "uncertis.cholesky_solve_many", operation="numerics.linalg.factored_solves"
 )
 def cholesky_solve_many(
     lower: Matrix, right_hand_sides: Sequence[Vector]
@@ -1711,6 +1733,7 @@ def lu_solve(matrix: Matrix, right_hand_side: Vector) -> Vector:
     where="Sections 3.2.1 and 3.4, Algorithm 3.4.1",
     relation="background",
 )
+@_scientific_method("uncertis.lu_solve_many", operation="numerics.linalg.linear_solve")
 def lu_solve_many(
     matrix: Matrix, right_hand_sides: Sequence[Vector]
 ) -> tuple[Vector, ...]:
@@ -2172,6 +2195,9 @@ def symmetric_eigen(
         "Combines a matrix-vector product with an inner product and matches the "
         "quadratic expression used to define positive definiteness."
     ),
+)
+@_scientific_method(
+    "uncertis.quadratic_form", operation="numerics.linalg.quadratic_form"
 )
 def quadratic_form(matrix: Matrix, vector: Vector) -> float:
     """Return ``x' A x``.

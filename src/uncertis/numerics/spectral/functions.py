@@ -45,6 +45,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.differential_algebra import complex_expansion
@@ -117,6 +118,9 @@ class FunctionCondition:
 @_equation("EQ-SPEC-FUN-001")
 @_source("REF-DAVIES-HIGHAM-2003", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_function", operation="numerics.spectral.matrix_function"
+)
 def matrix_function(function: Analytic, matrix: Sequence[Sequence[Any]]) -> Result:
     """Return ``f(A)`` for an analytic function.
 
@@ -142,6 +146,9 @@ def matrix_function(function: Analytic, matrix: Sequence[Sequence[Any]]) -> Resu
 @_equation("EQ-SPEC-FUN-001")
 @_source("REF-DAVIES-HIGHAM-2003", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_function_with_error", operation="numerics.spectral.matrix_function"
+)
 def matrix_function_with_error(
     function: Analytic, matrix: Sequence[Sequence[Any]]
 ) -> tuple[Result, float]:
@@ -179,6 +186,9 @@ def matrix_function_with_error(
 @_equation("EQ-SPEC-FUN-002")
 @_source("REF-AL-MOHY-HIGHAM-2012", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_logarithm", operation="numerics.spectral.matrix_logarithm"
+)
 def matrix_logarithm(matrix: Sequence[Sequence[Any]]) -> Result:
     """Return the principal logarithm, whose eigenvalues have angles below ``pi``.
 
@@ -275,6 +285,9 @@ def _triangular_logarithm(start: Rows, roots: Sequence[Rows]) -> Rows:
 @_equation("EQ-SPEC-FUN-003")
 @_source("REF-BJORCK-HAMMARLING-1983", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_square_root", operation="numerics.spectral.matrix_square_root"
+)
 def matrix_square_root(matrix: Sequence[Sequence[Any]]) -> Result:
     """Return the principal square root, whose eigenvalues have no negative real part.
 
@@ -299,6 +312,7 @@ def matrix_square_root(matrix: Sequence[Sequence[Any]]) -> Result:
 
 @_equation("EQ-SPEC-FUN-003")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method("uncertis.matrix_power", operation="numerics.spectral.matrix_power")
 def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
     """Return ``A^p = exp(p log(A))`` on the principal branch.
 
@@ -439,6 +453,7 @@ def _products(base: Rows, steps: int) -> tuple[Rows, float]:
 
 @_equation("EQ-SPEC-SCHUR-002")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method("uncertis.matrix_sign", operation="numerics.spectral.matrix_sign")
 def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
     """Return the matrix with ``+1`` and ``-1`` for the two halves of the plane.
 
@@ -487,6 +502,9 @@ def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
 
 @_equation("EQ-SPEC-FUN-004")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.function_derivative", operation="numerics.spectral.function_derivative"
+)
 def function_derivative(
     function: Analytic,
     matrix: Sequence[Sequence[Any]],
@@ -517,6 +535,9 @@ def function_derivative(
 
 @_equation("EQ-SPEC-FUN-004")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.function_condition", operation="numerics.spectral.function_condition"
+)
 def function_condition(
     function: Analytic, matrix: Sequence[Sequence[Any]], *, steps: int = 12
 ) -> FunctionCondition:

@@ -43,6 +43,7 @@ from operator import mul
 from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import confidence_probability, finite_entries, finite_real
 from uncertis.numerics.geometry.curves import Curve
@@ -130,6 +131,9 @@ def _scaled(half: Sequence[Sequence[float]], row: Sequence[float]) -> tuple[floa
 @_source("REF-NAIMAN-1986", where=None, relation="background")
 @_source("REF-JOHANSEN-JOHNSTONE-1990", where=None, relation="background")
 @_source("REF-SUN-LOADER-1994", where=None, relation="background")
+@_scientific_method(
+    "uncertis.regression_band", operation="stats.regression.simultaneous_band"
+)
 def regression_band(
     basis: Callable[[Any], Sequence[Any]],
     coefficients: Sequence[float],

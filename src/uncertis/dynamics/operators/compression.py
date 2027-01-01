@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core._keeping import kept
@@ -948,6 +949,9 @@ def _states(states: Sequence[Sequence[float]], name: str) -> list[Vector]:
 @_equation("EQ-OPER-GAL-001")
 @_source("REF-KOOPMAN-1931", where=None, relation="background")
 @_source("REF-COLBROOK-TOWNSEND-2024", where=None, relation="background")
+@_scientific_method(
+    "uncertis.koopman_operator", operation="dynamics.operators.galerkin_compression"
+)
 def koopman_operator(
     functions: Functions,
     current: Sequence[Sequence[float]],
@@ -996,6 +1000,9 @@ def koopman_operator(
 @_equation("EQ-OPER-GEN-001")
 @_equation("EQ-OPER-GAL-001")
 @_source("REF-KLUS-ETAL-2020", where=None, relation="background")
+@_scientific_method(
+    "uncertis.generator_operator", operation="dynamics.operators.galerkin_compression"
+)
 def generator_operator(
     functions: Functions,
     motion: DiffusionProcess | Callable[[Sequence[Any]], Sequence[Any]],
@@ -1063,6 +1070,7 @@ def generator_operator(
 
 
 @_equation("EQ-OPER-RES-002")
+@_scientific_method("uncertis.check_mode", operation="dynamics.operators.mode_residual")
 def check_mode(
     operator: CompressedOperator,
     mode: OperatorMode,
@@ -1117,6 +1125,9 @@ def check_mode(
 
 
 @_source("REF-TAKENS-1981", where=None, relation="background")
+@_scientific_method(
+    "uncertis.delay_vectors", operation="dynamics.operators.delay_embedding"
+)
 def delay_vectors(
     series: Sequence[float], count: int, *, spacing: int = 1
 ) -> tuple[list[Vector], list[Vector]]:

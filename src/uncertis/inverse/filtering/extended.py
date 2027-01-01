@@ -509,6 +509,9 @@ def unscented_kalman_filter(
         "conditioning update."
     ),
 )
+@_scientific_method(
+    "uncertis.unscented_update", operation="inverse.filtering.unscented_update"
+)
 def unscented_update(
     model: StateSpaceModel,
     predicted: GaussianState,

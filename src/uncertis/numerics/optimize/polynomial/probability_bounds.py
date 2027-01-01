@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.approximation import ChebyshevSeries
 from uncertis.numerics.linalg import cholesky, cholesky_solve, lu_solve
@@ -121,6 +122,9 @@ def _mean(polynomial: Polynomial, moments: Mapping[Index, Fraction]) -> Fraction
 @_equation("EQ-OPT-MOM-003")
 @_source("REF-BERTSIMAS-POPESCU-2005", where=None, relation="background")
 @_source("REF-LASSERRE-2001", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bound_probability", operation="numerics.optimize.probability_bound"
+)
 def bound_probability(
     moments: Mapping[Index, float | Fraction],
     event: Sequence[Given],
@@ -396,6 +400,9 @@ def _dual_polynomial(
 @_equation("EQ-OPT-MOM-004")
 @_source("REF-AKHIEZER-2020", where=None, relation="background")
 @_source("REF-BERTSIMAS-POPESCU-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bound_exceedance", operation="numerics.optimize.exceedance_bound"
+)
 def bound_exceedance(means: Sequence[Interval], level: float) -> float:
     """Return an upper bound of ``P(y >= level)`` for a quantity between -1 and 1.
 

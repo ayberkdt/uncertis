@@ -36,6 +36,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.core._plain import plain
@@ -293,6 +294,9 @@ def _closed(
 @_equation("EQ-TEN-QTT-001")
 @_equation("EQ-TEN-CROSS-001")
 @_source("REF-KHOROMSKIJ-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.interpolate_on_grid", operation="numerics.tensor.grid_interpolation"
+)
 def interpolate_on_grid(
     function: Callable[..., float],
     grids: QuanticsGrid | Sequence[QuanticsGrid],
@@ -353,6 +357,7 @@ def interpolate_on_grid(
 
 @_equation("EQ-TEN-QTT-002")
 @_source("REF-KAZEEV-KHOROMSKIJ-2012", where=None, relation="background")
+@_scientific_method("uncertis.quantics_shift", operation="numerics.tensor.shift")
 def quantics_shift(levels: int, periodic: bool = False) -> TensorMatrix:
     """Return the matrix ``(S u)[i] = u[i + 1]`` on ``2^levels`` points.
 
@@ -388,6 +393,9 @@ def quantics_shift(levels: int, periodic: bool = False) -> TensorMatrix:
 
 @_equation("EQ-TEN-QTT-002")
 @_source("REF-KAZEEV-KHOROMSKIJ-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.quantics_laplacian", operation="numerics.tensor.laplacian"
+)
 def quantics_laplacian(
     levels: int, step: float = 1.0, boundary: str = "dirichlet"
 ) -> TensorMatrix:
@@ -482,6 +490,7 @@ def _assembled(blocks: Sequence[Blocks]) -> TensorMatrix:
 @_equation("EQ-TEN-QTT-003")
 @_equation("EQ-TEN-TT-002")
 @_source("REF-OSELEDETS-2010", where=None, relation="background")
+@_scientific_method("uncertis.split_indices", operation="numerics.tensor.split_indices")
 def split_indices(
     train: TensorTrain,
     factors: Sequence[Sequence[int]],
@@ -535,6 +544,7 @@ def split_indices(
 
 
 @_equation("EQ-TEN-QTT-003")
+@_scientific_method("uncertis.join_indices", operation="numerics.tensor.join_indices")
 def join_indices(train: TensorTrain, groups: Sequence[int]) -> TensorTrain:
     """Return a table with neighbouring indices counted as one.
 

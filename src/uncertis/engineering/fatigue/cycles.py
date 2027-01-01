@@ -32,6 +32,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, non_negative_real
 
@@ -125,6 +126,9 @@ class CycleCount:
 
 
 @_equation("EQ-FATIGUE-CYCLE-001")
+@_scientific_method(
+    "uncertis.turning_points", operation="engineering.fatigue.cycle_counting"
+)
 def turning_points(signal: Sequence[float], *, gate: float = 0.0) -> tuple[int, ...]:
     """Return the positions at which a signal turns, with its begin and end.
 
@@ -183,6 +187,9 @@ def _closed(turns: Sequence[float]) -> tuple[list[LoadCycle], list[float]]:
 
 @_equation("EQ-FATIGUE-CYCLE-001")
 @_source("REF-DOWNING-SOCIE-1982", where=None, relation="background")
+@_scientific_method(
+    "uncertis.count_cycles", operation="engineering.fatigue.cycle_counting"
+)
 def count_cycles(
     signal: Sequence[float], *, rest: str = "halves", gate: float = 0.0
 ) -> CycleCount:

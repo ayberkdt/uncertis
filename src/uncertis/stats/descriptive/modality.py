@@ -41,6 +41,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -86,6 +87,7 @@ class ModeCount:
 @_source("REF-DONOHO-1988", where=None, relation="background")
 @_source("REF-HARTIGAN-HARTIGAN-1985", where=None, relation="background")
 @_source("REF-MASSART-1990", where=None, relation="background")
+@_scientific_method("uncertis.count_modes", operation="stats.descriptive.mode_count")
 def count_modes(
     sample: Sequence[float],
     confidence: float = 0.95,

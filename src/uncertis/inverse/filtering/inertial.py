@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.inverse.filtering.on_groups import GroupModel, GroupSensor
@@ -66,6 +67,9 @@ _FACTORIALS = tuple(float(math.factorial(k)) for k in range(32))
 
 @_equation("EQ-FILT-INS-001")
 @_source("REF-BARRAU-BONNABEL-2017", where=None, relation="background")
+@_scientific_method(
+    "uncertis.inertial_step", operation="dynamics.integration.inertial_step"
+)
 def inertial_step(
     state: GroupElement,
     rate: Sequence[Any],
@@ -242,6 +246,9 @@ class InertialIncrement:
 @_equation("EQ-FILT-INS-003")
 @_source("REF-BARRAU-BONNABEL-2018", where=None, relation="background")
 @_source("REF-FORSTER-ETAL-2017", where=None, relation="background")
+@_scientific_method(
+    "uncertis.inertial_model", operation="inverse.filtering.inertial_model"
+)
 def inertial_model(
     initial: GroupNormal,
     sensors: Mapping[str, GroupSensor],

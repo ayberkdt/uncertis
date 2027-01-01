@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.core._plain import nested
@@ -60,6 +61,7 @@ class Projection:
 @_equation("EQ-REDUCE-PROJ-002")
 @_source("REF-FENG-ANTOULAS-BENNER-2017", where=None, relation="background")
 @_source("REF-HAASDONK-OHLBERGER-2011", where=None, relation="background")
+@_scientific_method("uncertis.project", operation="dynamics.reduction.projection")
 def project(
     system: LinearSystem, space: Block, *, solver: ShiftedSystem | None = None
 ) -> Projection:

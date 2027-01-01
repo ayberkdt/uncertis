@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.numerics.differential_algebra import TruncatedSeries
@@ -341,6 +342,9 @@ def _in_basis(form: Sequence[Sequence[float]], shares: list[list[float]]) -> Mat
 
 
 @_equation("EQ-GEO-SHAPE-004")
+@_scientific_method(
+    "uncertis.level_set_shape", operation="numerics.geometry.level_set_curvature"
+)
 def level_set_shape(
     function: Callable[[Sequence[Any]], Any], point: Sequence[float]
 ) -> Shape:

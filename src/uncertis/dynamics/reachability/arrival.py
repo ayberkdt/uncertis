@@ -33,6 +33,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.dynamics.reachability._cells import Condition, Motion, Sides
 from uncertis.dynamics.reachability._decisions import Decisions, HeldInput, System
@@ -103,6 +104,9 @@ class ArrivalTimes:
 @_equation("EQ-REACH-TIME-001")
 @_source("REF-MITCHELL-BAYEN-TOMLIN-2005", where=None, relation="background")
 @_source("REF-SAINT-PIERRE-1994", where=None, relation="background")
+@_scientific_method(
+    "uncertis.arrival_times", operation="dynamics.reachability.least_time"
+)
 def arrival_times(
     system: System,
     limits: Sequence[tuple[float, float]],

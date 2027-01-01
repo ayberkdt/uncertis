@@ -172,6 +172,10 @@ def reference_prior() -> NormalInverseGamma:
 
 
 @_equation("EQ-MEAS-GUM-021")
+@_scientific_method(
+    "uncertis.normal_inverse_gamma_prior",
+    operation="uq.bayesian.normal_inverse_gamma_prior",
+)
 def normal_inverse_gamma_prior(
     mean: float, weight: float, prior_sd: float, prior_dof: float
 ) -> NormalInverseGamma:

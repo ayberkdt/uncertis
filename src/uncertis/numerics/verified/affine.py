@@ -50,6 +50,7 @@ from functools import lru_cache
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.core._plain import plain
@@ -843,6 +844,10 @@ def _exponential_enclosure(
 @_equation("EQ-VER-ZON-001")
 @_equation("EQ-VER-ZON-002")
 @_source("REF-GIRARD-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.linear_reachable_sets",
+    operation="numerics.verified.linear_reachable_sets",
+)
 def linear_reachable_sets(
     matrix: Sequence[Sequence[object]],
     initial: Zonotope,

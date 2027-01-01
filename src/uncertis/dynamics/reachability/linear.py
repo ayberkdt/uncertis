@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.sets import ConstrainedZonotope
@@ -19,6 +20,9 @@ Matrix = Sequence[Sequence[float]]
 
 
 @_equation("EQ-REACH-LIN-001")
+@_scientific_method(
+    "uncertis.forward_sets", operation="dynamics.reachability.forward_set"
+)
 def forward_sets(
     matrix: Matrix,
     initial: ConstrainedZonotope,
@@ -126,6 +130,9 @@ class ControllableSets:
 
 @_equation("EQ-REACH-LIN-002")
 @_source("REF-SCOTT-ETAL-2016", where=None, relation="background")
+@_scientific_method(
+    "uncertis.controllable_sets", operation="dynamics.reachability.controllable_set"
+)
 def controllable_sets(
     matrix: Matrix,
     effect: Matrix,

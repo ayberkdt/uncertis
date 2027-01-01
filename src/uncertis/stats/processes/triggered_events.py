@@ -40,6 +40,7 @@ from operator import mul
 from statistics import NormalDist
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -664,6 +665,9 @@ def _search(row: _Row, low: float, high: float) -> tuple[float, Vector, float]:
 
 @_equation("EQ-PROC-TRIGGER-005")
 @_source("REF-OGATA-1988", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_triggered_events", operation="stats.processes.triggered_events_fit"
+)
 def fit_triggered_events(
     times: Sequence[float],
     kinds: Sequence[int] | None = None,

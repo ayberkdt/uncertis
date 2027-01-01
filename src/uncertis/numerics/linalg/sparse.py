@@ -1788,6 +1788,7 @@ class COOBuilder:
 
 
 @_equation("EQ-LINALG-SPARSE-001")
+@_scientific_method("uncertis.from_triplets", operation="numerics.linalg.sparse_matrix")
 def from_triplets(
     shape: tuple[int, int],
     triplets: Iterable[tuple[int, int, float]],
@@ -1828,6 +1829,7 @@ def from_triplets(
 
 
 @_equation("EQ-LINALG-SPARSE-001")
+@_scientific_method("uncertis.from_dense", operation="numerics.linalg.sparse_matrix")
 def from_dense(
     rows: Sequence[Sequence[float]],
     *,
@@ -2152,6 +2154,9 @@ def sparse_kron(a: CSRMatrix | CSCMatrix, b: CSRMatrix | CSCMatrix) -> CSRMatrix
 
 
 @_equation("EQ-LINALG-SPARSE-004")
+@_scientific_method(
+    "uncertis.sparse_poisson_1d", operation="numerics.linalg.model_matrix"
+)
 def sparse_poisson_1d(size: int, *, scale: float = 1.0) -> CSRMatrix:
     """Return the Dirichlet Poisson stencil ``scale * tridiag(-1, 2, -1)``.
 
@@ -2199,6 +2204,9 @@ def sparse_poisson_1d(size: int, *, scale: float = 1.0) -> CSRMatrix:
 
 
 @_equation("EQ-LINALG-SPARSE-004")
+@_scientific_method(
+    "uncertis.sparse_poisson_2d", operation="numerics.linalg.model_matrix"
+)
 def sparse_poisson_2d(nx: int, ny: int | None = None) -> CSRMatrix:
     """Return the five-point Dirichlet Laplacian as a Kronecker sum.
 

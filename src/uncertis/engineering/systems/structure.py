@@ -235,6 +235,9 @@ def _items(raw: Sequence[object]) -> tuple[Expression, ...]:
 
 @_equation("EQ-SYS-STRUCT-001")
 @_source("REF-BARLOW-PROSCHAN-1975", where=None, relation="background")
+@_scientific_method(
+    "uncertis.series", operation="engineering.systems.structure_expression"
+)
 def series(*items: Expression | str) -> Series:
     """Return a series structure of the items.
 
@@ -256,6 +259,9 @@ def series(*items: Expression | str) -> Series:
 
 @_equation("EQ-SYS-STRUCT-001")
 @_source("REF-BARLOW-PROSCHAN-1975", where=None, relation="background")
+@_scientific_method(
+    "uncertis.parallel", operation="engineering.systems.structure_expression"
+)
 def parallel(*items: Expression | str) -> Parallel:
     """Return a parallel structure of the items.
 
@@ -429,6 +435,10 @@ def from_fault_tree(tree: FaultTree) -> Expression:
 
 @_source("REF-BRYANT-1986", where=None, relation="background")
 @_source("REF-RAUZY-1993", where=None, relation="background")
+@_scientific_method(
+    "uncertis.expression_components",
+    operation="engineering.systems.expression_components",
+)
 def expression_components(expression: Expression) -> tuple[str, ...]:
     """Return component names by first appearance in a left-to-right DFS.
 
@@ -466,6 +476,9 @@ def expression_components(expression: Expression) -> tuple[str, ...]:
     relation="background",
 )
 @_source("REF-RAUZY-1993", where=None, relation="background")
+@_scientific_method(
+    "uncertis.compile_expression", operation="engineering.systems.expression_diagram"
+)
 def compile_expression(
     expression: Expression,
     bdd: BDD,

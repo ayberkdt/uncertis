@@ -43,6 +43,7 @@ from functools import cached_property
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, largest_error, positive_real
 from uncertis.numerics import Dual
@@ -89,6 +90,7 @@ class CurvePoint:
 
 @_equation("EQ-LIE-CURVE-001")
 @_source("REF-SOMMER-ETAL-2020", where=None, relation="background")
+@_scientific_method("uncertis.interpolate", operation="numerics.lie.interpolation")
 def interpolate(start: GroupElement, end: GroupElement, share: Any) -> GroupElement:
     """Return the element that is reached after a share of a constant motion.
 
@@ -352,6 +354,9 @@ class HermiteSpline:
 
 @_equation("EQ-LIE-CURVE-003")
 @_source("REF-KANG-PARK-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.interpolating_spline", operation="numerics.lie.interpolating_spline"
+)
 def interpolating_spline(
     times: Sequence[float],
     elements: Sequence[GroupElement],

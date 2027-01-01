@@ -1717,6 +1717,9 @@ def frozen_mesh_adjoint(
 
 @_equation("EQ-NUM-ODE-001")
 @_equation("EQ-NUM-ODE-007")
+@_scientific_method(
+    "uncertis.frozen_mesh_objective", operation="inverse.adjoint.discrete_objective"
+)
 def frozen_mesh_objective(
     rhs: ParametricRhs,
     theta: Sequence[float],

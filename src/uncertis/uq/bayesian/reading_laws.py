@@ -106,6 +106,9 @@ class ReadingLaw:
 
 
 @_equation("EQ-MEAS-GUM-100")
+@_scientific_method(
+    "uncertis.triangular_reading_law", operation="uq.bayesian.reading_law"
+)
 def triangular_reading_law() -> ReadingLaw:
     """Return the symmetric triangular law ``1 - |e|`` on ``[-1, 1]``.
 
@@ -120,6 +123,7 @@ def triangular_reading_law() -> ReadingLaw:
 
 
 @_equation("EQ-MEAS-GUM-101")
+@_scientific_method("uncertis.arcsine_reading_law", operation="uq.bayesian.reading_law")
 def arcsine_reading_law() -> ReadingLaw:
     """Return the arcsine law ``1 / (pi sqrt(1 - e^2))`` on ``(-1, 1)``.
 
@@ -134,6 +138,9 @@ def arcsine_reading_law() -> ReadingLaw:
 
 
 @_equation("EQ-MEAS-GUM-102")
+@_scientific_method(
+    "uncertis.student_t_reading_law", operation="uq.bayesian.reading_law"
+)
 def student_t_reading_law(df: float) -> ReadingLaw:
     """Return the Student ``t`` reading law with ``df`` degrees of freedom.
 
@@ -151,6 +158,7 @@ def student_t_reading_law(df: float) -> ReadingLaw:
 
 
 @_equation("EQ-MEAS-GUM-102")
+@_scientific_method("uncertis.laplace_reading_law", operation="uq.bayesian.reading_law")
 def laplace_reading_law() -> ReadingLaw:
     """Return the Laplace reading law ``exp(-|e|) / 2``.
 
@@ -165,6 +173,9 @@ def laplace_reading_law() -> ReadingLaw:
 
 
 @_equation("EQ-MEAS-GUM-102")
+@_scientific_method(
+    "uncertis.rectangular_reading_law", operation="uq.bayesian.reading_law"
+)
 def rectangular_reading_law() -> ReadingLaw:
     """Return the rectangular reading law on ``[-1, 1]``.
 

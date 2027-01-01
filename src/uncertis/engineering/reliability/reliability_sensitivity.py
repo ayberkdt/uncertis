@@ -63,6 +63,10 @@ _INV_SQRT_TWO_PI = 1.0 / math.sqrt(2.0 * math.pi)
 
 @_equation("EQ-REL-RSENS-001")
 @_source("REF-DITLEVSEN-MADSEN-1996", where=None, relation="background")
+@_scientific_method(
+    "uncertis.normal_parameter_names",
+    operation="engineering.reliability.parameter_names",
+)
 def normal_parameter_names(inputs: int, design: int = 0) -> tuple[str, ...]:
     """Return the names of the parameter vector of a normal-input problem.
 
@@ -100,6 +104,10 @@ def normal_parameter_names(inputs: int, design: int = 0) -> tuple[str, ...]:
 @_equation("EQ-REL-RSENS-001")
 @_source("REF-DITLEVSEN-MADSEN-1996", where=None, relation="background")
 @_source("REF-HOHENBICHLER-RACKWITZ-1986", where=None, relation="background")
+@_scientific_method(
+    "uncertis.normal_input_limit_state",
+    operation="engineering.reliability.limit_state_construction",
+)
 def normal_input_limit_state(
     limit_state: Callable[..., float], inputs: int, design: int = 0
 ) -> ParametricLimitState:

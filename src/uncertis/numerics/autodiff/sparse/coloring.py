@@ -618,6 +618,9 @@ def _complete(graph: Graph, colors: Sequence[int]) -> bool:
     relation="background",
     note="Gives the adjacent-vertex color inequality checked by the function.",
 )
+@_scientific_method(
+    "uncertis.is_proper_coloring", operation="numerics.autodiff.coloring_check"
+)
 def is_proper_coloring(graph: Graph, colors: Sequence[int]) -> bool:
     """Tell whether adjacent vertices have different colors.
 
@@ -682,6 +685,9 @@ def is_column_partition(pattern: SparsityPattern, colors: Sequence[int]) -> bool
         "the function."
     ),
 )
+@_scientific_method(
+    "uncertis.is_star_coloring", operation="numerics.autodiff.coloring_check"
+)
 def is_star_coloring(graph: Graph, colors: Sequence[int]) -> bool:
     """Tell whether the coloring is proper and no path on four vertices has two colors.
 
@@ -717,6 +723,9 @@ def is_star_coloring(graph: Graph, colors: Sequence[int]) -> bool:
         "Defines acyclic coloring as proper coloring with every two-color "
         "induced subgraph a forest."
     ),
+)
+@_scientific_method(
+    "uncertis.is_acyclic_coloring", operation="numerics.autodiff.coloring_check"
 )
 def is_acyclic_coloring(graph: Graph, colors: Sequence[int]) -> bool:
     """Tell whether the coloring is proper and every two colors induce a forest.

@@ -764,6 +764,10 @@ class _LimitStateGradient:
 
 @_equation("EQ-REL-FORM-002")
 @_source("REF-DERKIUREGHIAN-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.correlated_importance",
+    operation="engineering.reliability.correlated_importance",
+)
 def correlated_importance(limit_state: ModelLimitState, alpha: Vector) -> Vector:
     """Return Der Kiureghian's importance vector for correlated Nataf inputs.
 

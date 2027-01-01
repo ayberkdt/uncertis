@@ -484,6 +484,10 @@ def plate_fragment(
 
 @_equation("EQ-AERO-CASUALTY-003")
 @_source("REF-SUTTON-GRAVES-1971", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demonstration_materials",
+    operation="engineering.aerospace.reentry_casualty.demonstration_materials",
+)
 def demonstration_materials() -> dict[str, Material]:
     """Return three SYNTHETIC materials of aluminium-, titanium- and steel-like order.
 
@@ -511,6 +515,10 @@ def demonstration_materials() -> dict[str, Material]:
 
 @_equation("EQ-AERO-CASUALTY-009")
 @_source("REF-SUTTON-GRAVES-1971", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demonstration_fragments",
+    operation="engineering.aerospace.demonstration_fragments",
+)
 def demonstration_fragments() -> tuple[Fragment, ...]:
     """Return a SYNTHETIC four-fragment set (tank, panel, shaft, box).
 

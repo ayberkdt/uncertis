@@ -43,6 +43,7 @@ from dataclasses import dataclass, field, replace
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.numerics.linalg import cholesky, cholesky_solve, cholesky_solve_many
@@ -508,6 +509,9 @@ def _on_the_equations(
 @_equation("EQ-OPT-GP-002")
 @_source("REF-BOYD-ETAL-2007", where=None, relation="background")
 @_source("REF-CHIANG-BOYD-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_geometric", operation="numerics.optimize.geometric_program"
+)
 def solve_geometric(
     cost: Sequence[float],
     limits: Sequence[Sequence[Term]],
@@ -809,6 +813,9 @@ class PosynomialLimit:
 
 
 @_equation("EQ-OPT-GP-001")
+@_scientific_method(
+    "uncertis.positive_variables", operation="numerics.optimize.design_variables"
+)
 def positive_variables(*names: str) -> tuple[Posynomial, ...]:
     """Return positive quantities for the formulas of a design.
 
@@ -855,6 +862,9 @@ class OptimalDesign:
 @_equation("EQ-OPT-GP-001")
 @_equation("EQ-OPT-GP-002")
 @_source("REF-BOYD-ETAL-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.minimize_posynomial", operation="numerics.optimize.geometric_program"
+)
 def minimize_posynomial(
     objective: Posynomial,
     limits: Sequence[PosynomialLimit],

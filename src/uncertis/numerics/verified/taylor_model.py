@@ -47,6 +47,7 @@ from functools import lru_cache
 from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._plain import plain
@@ -652,6 +653,9 @@ def _model(basis: MonomialBasis, found: Model) -> TaylorModel:
 
 @_equation("EQ-VER-TM-001")
 @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.taylor_model_variables", operation="numerics.verified.model_variables"
+)
 def taylor_model_variables(
     box: Sequence[object], order: int
 ) -> tuple[TaylorModel, ...]:
@@ -686,6 +690,7 @@ def taylor_model_variables(
 
 @_equation("EQ-VER-TM-001")
 @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+@_scientific_method("uncertis.taylor_model", operation="numerics.verified.taylor_model")
 def taylor_model(
     function: Callable[[tuple[Any, ...]], Any], box: Sequence[object], order: int
 ) -> Any:

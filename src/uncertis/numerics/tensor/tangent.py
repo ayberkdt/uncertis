@@ -35,6 +35,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_real
 from uncertis.numerics.tensor._kernels import Block, active_kernels
@@ -389,6 +390,9 @@ class TrainMinimum:
 @_equation("EQ-TEN-MAN-002")
 @_equation("EQ-TEN-MAN-001")
 @_source("REF-STEINLECHNER-2016", where=None, relation="background")
+@_scientific_method(
+    "uncertis.minimize_on_trains", operation="numerics.tensor.minimization"
+)
 def minimize_on_trains(
     value: Callable[[TensorTrain], float],
     gradient: Callable[[TensorTrain], TensorTrain],

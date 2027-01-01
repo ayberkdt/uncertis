@@ -47,6 +47,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.numerics.linalg import balance
@@ -131,6 +132,9 @@ class NumericalRange:
 
 @_equation("EQ-SPEC-PSEUDO-001")
 @_source("REF-TREFETHEN-EMBREE-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.resolvent_norm", operation="numerics.spectral.resolvent_norm"
+)
 def resolvent_norm(matrix: Matrix, point: complex) -> SpectralBounds:
     """Return the norm of ``(z - A)^(-1)`` with an allowance for rounding errors.
 
@@ -151,6 +155,10 @@ def resolvent_norm(matrix: Matrix, point: complex) -> SpectralBounds:
 @_equation("EQ-SPEC-PSEUDO-002")
 @_equation("EQ-SPEC-PSEUDO-003")
 @_source("REF-BURKE-LEWIS-OVERTON-2003", where=None, relation="background")
+@_scientific_method(
+    "uncertis.pseudospectral_abscissa",
+    operation="numerics.spectral.pseudospectral_abscissa",
+)
 def pseudospectral_abscissa(
     matrix: Matrix, size: float, *, tolerance: float = 1e-3
 ) -> SpectralBounds:
@@ -190,6 +198,10 @@ def pseudospectral_abscissa(
 
 @_equation("EQ-SPEC-PSEUDO-002")
 @_source("REF-BYERS-1988", where=None, relation="background")
+@_scientific_method(
+    "uncertis.distance_to_instability",
+    operation="numerics.spectral.distance_to_instability",
+)
 def distance_to_instability(
     matrix: Matrix, *, tolerance: float = 1e-3
 ) -> SpectralBounds:
@@ -231,6 +243,9 @@ def distance_to_instability(
 
 @_equation("EQ-SPEC-PSEUDO-004")
 @_source("REF-TREFETHEN-EMBREE-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.transient_growth", operation="numerics.spectral.transient_growth"
+)
 def transient_growth(matrix: Matrix, *, tolerance: float = 1e-3) -> SpectralBounds:
     """Return the largest norm of ``exp(t A)`` for all times ``t >= 0``.
 
@@ -258,6 +273,7 @@ def transient_growth(matrix: Matrix, *, tolerance: float = 1e-3) -> SpectralBoun
 
 @_equation("EQ-SPEC-PSEUDO-004")
 @_source("REF-TREFETHEN-EMBREE-2005", where=None, relation="background")
+@_scientific_method("uncertis.power_growth", operation="numerics.spectral.power_growth")
 def power_growth(matrix: Matrix) -> SpectralBounds:
     """Return the largest norm of the powers ``A^k`` for ``k = 0, 1, 2, ...``.
 
@@ -279,6 +295,9 @@ def power_growth(matrix: Matrix) -> SpectralBounds:
 
 @_equation("EQ-SPEC-PSEUDO-004")
 @_source("REF-TREFETHEN-EMBREE-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.kreiss_constant", operation="numerics.spectral.kreiss_constant"
+)
 def kreiss_constant(matrix: Matrix, *, tolerance: float = 1e-2) -> SpectralBounds:
     """Return bounds of ``sup Re(z) |(z - A)^(-1)|`` over the right half of the plane.
 
@@ -339,6 +358,9 @@ def kreiss_constant(matrix: Matrix, *, tolerance: float = 1e-2) -> SpectralBound
 
 @_equation("EQ-SPEC-PSEUDO-005")
 @_source("REF-JOHNSON-1978", where=None, relation="background")
+@_scientific_method(
+    "uncertis.numerical_range", operation="numerics.spectral.numerical_range"
+)
 def numerical_range(matrix: Matrix, *, directions: int = 64) -> NumericalRange:
     """Return the set of all ``x* A x`` between two polygons.
 
@@ -373,6 +395,9 @@ def numerical_range(matrix: Matrix, *, directions: int = 64) -> NumericalRange:
 @_equation("EQ-SPEC-PSEUDO-002")
 @_source("REF-BOYD-BALAKRISHNAN-KABAMBA-1989", where=None, relation="background")
 @_source("REF-BRUINSMA-STEINBUCH-1990", where=None, relation="background")
+@_scientific_method(
+    "uncertis.h_infinity_norm", operation="numerics.spectral.h_infinity_norm"
+)
 def h_infinity_norm(
     a: Matrix, b: Matrix, c: Matrix, d: Matrix | None = None, *, tolerance: float = 1e-3
 ) -> SpectralBounds:

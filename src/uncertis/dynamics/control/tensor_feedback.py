@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.numerics.quadrature.gauss import uniform_gauss_rule
@@ -498,6 +499,9 @@ class TensorFeedback:
 
 @_equation("EQ-CTL-TEN-001")
 @_source("REF-DOLGOV-KALISE-KUNISCH-2021", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_tensor_feedback", operation="dynamics.control.feedback_synthesis"
+)
 def solve_tensor_feedback(
     drift: Callable[[Vector], Sequence[float]],
     actuators: Callable[[Vector], Sequence[Sequence[float]]],

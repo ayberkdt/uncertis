@@ -286,6 +286,9 @@ class RandomStream:
 
 
 @_source("REF-STEELE-LEA-FLOOD-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.resolve_stream", operation="core.random_streams.normalize"
+)
 def resolve_stream(seed: int | RandomStream | None) -> RandomStream:
     """Normalize ``None``, an integer seed, or a stream into a stream.
 

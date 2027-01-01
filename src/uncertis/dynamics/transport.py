@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
 from uncertis.core._plain import plain
@@ -155,6 +156,9 @@ class FtleField:
 
 @_equation("EQ-DYN-FTLE-001")
 @_source("REF-SHADDEN-LEKIEN-MARSDEN-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.ftle_field", operation="dynamics.transport.stretching_field"
+)
 def ftle_field(
     flow: TaylorFlow,
     x: Sequence[float],

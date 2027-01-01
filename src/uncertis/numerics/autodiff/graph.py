@@ -52,6 +52,7 @@ from fractions import Fraction
 from typing import Any, Final, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.autodiff._straight import StraightRun, by_list
@@ -1179,6 +1180,9 @@ def _recording_of(
 
 @_equation("EQ-AD-GRAPH-001")
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.trace_program", operation="numerics.autodiff.recorded_program"
+)
 def trace_program(
     function: Callable[[tuple[Any, ...]], Any], dimension: int
 ) -> Program:

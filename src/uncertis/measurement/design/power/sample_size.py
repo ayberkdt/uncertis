@@ -70,6 +70,9 @@ _NORMAL = STANDARD_NORMAL
 
 
 @_equation("EQ-MEAS-PLAN-001")
+@_scientific_method(
+    "uncertis.noncentral_f_sf", operation="stats.distribution.survival_probability"
+)
 def noncentral_f_sf(x: float, df1: float, df2: float, noncentrality: float) -> float:
     """Return ``P(F' > x)`` for the noncentral F distribution.
 

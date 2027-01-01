@@ -39,6 +39,7 @@ from operator import mul
 from typing import cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core._keeping import kept
@@ -115,6 +116,9 @@ def _commutator(a: Rows, b: Rows) -> Matrix:
 
 @_equation("EQ-GEO-LIE-002")
 @_source("REF-ISERLES-ETAL-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.rotation_exponential", operation="numerics.lie.rotation_from_vector"
+)
 def rotation_exponential(vector: Sequence[float]) -> Matrix:
     """Return the rotation about a vector by its length in radians.
 
@@ -171,6 +175,9 @@ def _is_rotation(r: Rows) -> bool:
 
 @_equation("EQ-GEO-LIE-002")
 @_source("REF-ISERLES-ETAL-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.rotation_logarithm", operation="numerics.lie.vector_from_rotation"
+)
 def rotation_logarithm(rotation: Rows) -> tuple[float, float, float]:
     """Return the rotation vector of a rotation matrix.
 
@@ -220,6 +227,10 @@ def rotation_logarithm(rotation: Rows) -> tuple[float, float, float]:
 
 @_equation("EQ-GEO-LIE-001")
 @_source("REF-ISERLES-ETAL-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.integrate_on_group",
+    operation="dynamics.integration.matrix_group_trajectory",
+)
 def integrate_on_group(
     generator: Generator,
     initial: Rows,
@@ -287,6 +298,9 @@ def integrate_on_group(
 
 @_equation("EQ-GEO-MAG-001")
 @_source("REF-BLANES-ETAL-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.magnus_propagator", operation="dynamics.integration.linear_propagator"
+)
 def magnus_propagator(
     matrix: Callable[[float], Rows],
     start: float,

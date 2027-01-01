@@ -2014,6 +2014,9 @@ def _second_order(
     ),
 )
 @_source("REF-PEARLMUTTER-1994", where=None, relation="background")
+@_scientific_method(
+    "uncertis.reverse_value_gradient_and_hessian", operation="numerics.autodiff.hessian"
+)
 def reverse_value_gradient_and_hessian(
     function: ScalarFunction, x: Sequence[float]
 ) -> tuple[float, tuple[float, ...], tuple[tuple[float, ...], ...]]:

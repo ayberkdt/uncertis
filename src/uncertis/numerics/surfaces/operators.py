@@ -43,6 +43,7 @@ from dataclasses import dataclass
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -71,6 +72,7 @@ __all__ = [
 
 @_equation("EQ-NUM-SURFLAP-001")
 @_source("REF-DZIUK-1988", where=None, relation="background")
+@_scientific_method("uncertis.stiffness", operation="numerics.surfaces.stiffness")
 def stiffness(surface: TriangleSurface) -> CSRMatrix:
     """Return the matrix of the products of the gradients.
 
@@ -105,6 +107,7 @@ def stiffness(surface: TriangleSurface) -> CSRMatrix:
 
 @_equation("EQ-NUM-SURFLAP-001")
 @_source("REF-DZIUK-1988", where=None, relation="background")
+@_scientific_method("uncertis.masses", operation="numerics.surfaces.masses")
 def masses(surface: TriangleSurface) -> tuple[float, ...]:
     """Return a third of the area of the neighbouring triangles for every point.
 
@@ -123,6 +126,7 @@ def masses(surface: TriangleSurface) -> tuple[float, ...]:
 
 @_equation("EQ-NUM-SURFLAP-001")
 @_source("REF-DZIUK-1988", where=None, relation="background")
+@_scientific_method("uncertis.mass_matrix", operation="numerics.surfaces.mass_matrix")
 def mass_matrix(surface: TriangleSurface, spread: float = 0.5) -> CSRMatrix:
     """Return the matrix of the products of functions on the surface.
 
@@ -213,6 +217,7 @@ def _factored(matrix: CSRMatrix) -> SparseCholeskyFactorization:
 
 @_equation("EQ-NUM-SURFLAP-002")
 @_source("REF-DZIUK-1988", where=None, relation="background")
+@_scientific_method("uncertis.surface_spectrum", operation="numerics.surfaces.spectrum")
 def surface_spectrum(
     surface: TriangleSurface, count: int, *, tolerance: float = 1e-8
 ) -> SurfaceSpectrum:
@@ -332,6 +337,7 @@ def _orthonormal(
 
 @_equation("EQ-NUM-SURFLAP-003")
 @_source("REF-DZIUK-1988", where=None, relation="background")
+@_scientific_method("uncertis.balanced", operation="numerics.surfaces.balance")
 def balanced(surface: TriangleSurface, sources: Sequence[float]) -> tuple[float, ...]:
     """Return the state of balance for sources and sinks at the points.
 
@@ -380,6 +386,7 @@ def balanced(surface: TriangleSurface, sources: Sequence[float]) -> tuple[float,
 
 
 @_equation("EQ-NUM-SURFLAP-001")
+@_scientific_method("uncertis.surface_gradient", operation="numerics.surfaces.gradient")
 def surface_gradient(
     surface: TriangleSurface, values: Sequence[float]
 ) -> tuple[Point3, ...]:

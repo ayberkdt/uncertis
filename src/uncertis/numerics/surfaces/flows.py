@@ -40,6 +40,7 @@ from dataclasses import dataclass
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core._checks import finite_entries
 from uncertis.numerics.linalg.sparse import CSRMatrix
 from uncertis.numerics.surfaces.mesh import TriangleSurface, _dot, _minus
@@ -74,6 +75,7 @@ class FlowParts:
 
 
 @_equation("EQ-NUM-SURFHODGE-001")
+@_scientific_method("uncertis.edge_flow", operation="numerics.surfaces.edge_flow")
 def edge_flow(surface: TriangleSurface, field: Sequence[Sequence[float]]) -> Flow:
     """Return the work of a field of vectors along every edge.
 
@@ -160,6 +162,7 @@ def _potential(
 
 
 @_equation("EQ-NUM-SURFHODGE-002")
+@_scientific_method("uncertis.circulations", operation="numerics.surfaces.circulations")
 def circulations(surface: TriangleSurface) -> tuple[Flow, ...]:
     """Return a basis of the flows without sources and without whirls.
 
@@ -260,6 +263,7 @@ def circulations(surface: TriangleSurface) -> tuple[Flow, ...]:
 
 @_equation("EQ-NUM-SURFHODGE-002")
 @_equation("EQ-NUM-SURFHODGE-001")
+@_scientific_method("uncertis.flow_parts", operation="numerics.surfaces.flow_parts")
 def flow_parts(surface: TriangleSurface, flow: Sequence[float]) -> FlowParts:
     """Return the slope of a potential, the whirls and the circulation of a flow.
 

@@ -40,6 +40,7 @@ from operator import gt
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.dynamics.continuation import (
@@ -444,6 +445,9 @@ def turning(value: complex, values: Sequence[complex]) -> bool:
 
 @_equation("EQ-DYN-NF-001")
 @_source("REF-KUZNETSOV-2004", where="Section 5.4", relation="background")
+@_scientific_method(
+    "uncertis.fold_coefficient", operation="dynamics.equilibria.normal_form_coefficient"
+)
 def fold_coefficient(
     function: ParametricField, state: Sequence[float], parameter: float
 ) -> float:
@@ -487,6 +491,9 @@ def _fold(family: _Family, u: Sequence[float]) -> float:
 
 @_equation("EQ-DYN-NF-002")
 @_source("REF-KUZNETSOV-2004", where="Section 5.4, Eq. (5.62)", relation="background")
+@_scientific_method(
+    "uncertis.hopf_coefficient", operation="dynamics.equilibria.normal_form_coefficient"
+)
 def hopf_coefficient(
     function: ParametricField, state: Sequence[float], parameter: float
 ) -> tuple[float, float]:
@@ -585,6 +592,7 @@ def _pair_sums(values: Sequence[complex]) -> float:
 
 @_equation("EQ-DYN-EQ-001")
 @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+@_scientific_method("uncertis.find_equilibrium", operation="dynamics.equilibria.root")
 def find_equilibrium(
     function: ParametricField,
     guess: Sequence[float],
@@ -648,6 +656,9 @@ def _settled(family: _Family, state: list[float], parameter: float) -> list[floa
 @_equation("EQ-DYN-EQ-001")
 @_equation("EQ-DYN-CONT-001")
 @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.continue_equilibria", operation="dynamics.equilibria.branch_tracing"
+)
 def continue_equilibria(
     function: ParametricField,
     state: Sequence[float],

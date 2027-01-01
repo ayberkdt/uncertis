@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -399,6 +400,7 @@ def advance(
 @_equation("EQ-SDE-VEC-003")
 @_source("REF-KLOEDEN-PLATEN-1992", where=None, relation="background")
 @_source("REF-MILSTEIN-TRETYAKOV-2004", where=None, relation="background")
+@_scientific_method("uncertis.simulate_paths", operation="dynamics.stochastic.paths")
 def simulate_paths(
     process: DiffusionProcess,
     initial: Any,

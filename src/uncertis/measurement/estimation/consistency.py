@@ -676,6 +676,9 @@ def _quadratic_statistics(
 
 @_equation("EQ-MEAS-FUS-009")
 @_source("REF-BAR-SHALOM-LI-KIRUBARAJAN-2001", where=None, relation="background")
+@_scientific_method(
+    "uncertis.nis_statistics", operation="measurement.estimation.innovation_consistency"
+)
 def nis_statistics(
     innovations: Sequence[Sequence[float]],
     innovation_covariances: Sequence[Sequence[Sequence[float]]],

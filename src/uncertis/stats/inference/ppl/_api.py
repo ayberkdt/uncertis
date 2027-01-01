@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_non_negative_integer
@@ -833,6 +834,7 @@ def _independent_result(
 @_source("REF-HAARIO-SAKSMAN-TAMMINEN-2001", where=None, relation="background")
 @_source("REF-HOFFMAN-GELMAN-2014", where=None, relation="background")
 @_source("REF-NEAL-2011", where=None, relation="background")
+@_scientific_method("uncertis.sample", operation="stats.inference.posterior_sampling")
 def sample(
     model: Model,
     *,
@@ -991,6 +993,7 @@ def sample(
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method("uncertis.fit_advi", operation="stats.inference.variational_fit")
 def fit_advi(
     model: Model,
     *,
@@ -1083,6 +1086,9 @@ def fit_advi(
     ),
 )
 @_source("REF-TIERNEY-KADANE-1986", where=None, relation="background")
+@_scientific_method(
+    "uncertis.laplace", operation="stats.inference.laplace_approximation"
+)
 def laplace(
     model: Model,
     *,
@@ -1162,6 +1168,9 @@ def laplace(
 @_equation("EQ-PPL-PSEUDO-001")
 @_source("REF-CARLIN-CHIB-1995", where=None, relation="background")
 @_source("REF-GODSILL-2001", where=None, relation="background")
+@_scientific_method(
+    "uncertis.tune_pseudo_priors", operation="stats.inference.pseudo_priors"
+)
 def tune_pseudo_priors(
     posterior: PosteriorSamples, *, names: Sequence[str] | None = None
 ) -> dict[str, PseudoPrior]:
@@ -1345,6 +1354,9 @@ def _simulate(
         "local."
     ),
 )
+@_scientific_method(
+    "uncertis.prior_predictive", operation="stats.inference.prior_predictive"
+)
 def prior_predictive(
     model: Model, draws: int, *, seed: int | RandomStream | None = None
 ) -> PredictiveSamples:
@@ -1421,6 +1433,9 @@ def _posterior_draws(
     ),
 )
 @_source("REF-RUBIN-1984", where=None, relation="background")
+@_scientific_method(
+    "uncertis.posterior_predictive", operation="stats.inference.posterior_predictive"
+)
 def posterior_predictive(
     model: Model,
     posterior: PosteriorSamples | Sequence[Mapping[str, SiteValue]],
@@ -1472,6 +1487,10 @@ def posterior_predictive(
     ),
 )
 @_source("REF-GELMAN-MENG-STERN-1996", where=None, relation="background")
+@_scientific_method(
+    "uncertis.predictive_pvalues",
+    operation="stats.inference.posterior_predictive_check",
+)
 def predictive_pvalues(
     model: Model,
     posterior: PosteriorSamples,

@@ -58,6 +58,7 @@ which is gitignored.
 | `cases.json` | the claims the contracts require, with their test cases, scope and oracle |
 | `equation_roles.json` | reviewed equation roles of definitions |
 | `notes.json` | research notes for the memory query |
+| `add_contracts.py` | checks new contracts, adds them to the registers and declares them in the source |
 | `assumptions.json` | the shared assumptions: name, kind, statement and what fails without them |
 | `depth.py` | measures how much the contracts say and lists those that say little |
 | `prepare.py` | renders the registers into the generated files below |
@@ -92,16 +93,17 @@ the source attaches it to its function. The operation names the shared
 task, so `ykn method find --operation` returns every method that performs
 it.
 
-`contracts.json` holds 3,955 contracts and `cases.json` the 9,247 claims they
+`contracts.json` holds 4,560 contracts and `cases.json` the 10,810 claims they
 require:
 
 | Source | Contracts | `x_review` | Reviewed by |
 |---|---|---|---|
 | pilot | 7 | — | a person: conditions, claims and evidence |
 | drafted | 3,948 | `model_reviewed` | a second model, against the source and the tests |
+| drafted | 605 | `model_drafted` | nobody but the model that wrote them; programs compared the quotes |
 
-Every drafted contract has `lifecycle: experimental`. Of the claims, 4,321
-are `independent_numerical_test`, 4,899 `code_test`, 4
+Every drafted contract has `lifecycle: experimental`. Of the claims, 5,360
+are `independent_numerical_test`, 5,423 `code_test`, 4
 `convergence_study` and 23 `formal_proof`. The audit does not count a passing Lean test until
 a person has confirmed that the theorem says what the claim says; none of the 23 has that yet.
 
@@ -128,7 +130,7 @@ checks:
   private function of its module that it calls;
 - each claim quotes an assertion line of a cited test, with the numbers
   copied from that test;
-- each limitation is a whole docstring sentence;
+- each limitation is a whole sentence of the docstring or of the registry entry;
 - each constraint bound is an integer, because YKN refuses floats in hashed
   records. A decimal bound is scaled to integer coefficients, so `p < 0.5`
   becomes `2p < 1`. An irrational bound such as π/2 stays only in the
@@ -139,6 +141,28 @@ checks:
 `contracts.json` keeps each condition's quoted line in
 `x_condition_basis`. `cases.json` keeps each claim's assertion line in
 `basis`.
+
+### The contracts of January 2027
+
+The other 605 contracts are of the functions that the rounds left out: most are
+newer, some have no equation, and 47 had no test that called them. They state
+more than the older ones:
+
+| Field | What it holds |
+|---|---|
+| `x_assumption_basis` | for each assumption the place (`docstring` or an equation ID) and the sentence it rests on |
+| `x_limitation_basis` | the place of each limitation; one without a place is in the contract's own words |
+| `capabilities.accuracy` | what bounds the error: `exact`, `rounding`, `enclosure`, `bound`, `converged`, `limit`, `sampled`, `search` or `none` |
+| `capabilities.random_numbers` | `none`, `seeded` or `caller` (the caller hands over the stream) |
+
+```powershell
+python -X utf8 -B science/ykn/add_contracts.py <entries.json>
+```
+
+`add_contracts.py` writes nothing unless every entry passes its checks: the
+method ID is free, the function exists and declares no other method, each
+assumption is a shared one, and claims and records match. It then adds the
+declarations to the source.
 
 ### How they were reviewed
 
@@ -180,7 +204,9 @@ index into the tests:
   against an outside reference.
 
 Keep `x_review` at `model_reviewed` until a person has checked the
-contract.
+contract. A `model_drafted` contract had one reader fewer: the quotes, the
+tests and the numbers in the claims were compared by programs, and a second
+reading has not been made.
 
 ### Assumptions
 
@@ -275,6 +301,8 @@ apart:
 - every required claim has cases;
 - every claim's oracle is one of YKN's kinds, and an independent test has
   one;
+- every quoted sentence of an assumption or a limitation stands in the place the
+  contract names;
 - an assumption has one kind everywhere, and a shared one the kind in
   `assumptions.json`;
 - every contract has a review stamp, and every stamp a contract.

@@ -989,6 +989,9 @@ def _eiv_data(
 
 
 @_equation("EQ-MEAS-CAL-032")
+@_scientific_method(
+    "uncertis.eiv_log_joint", operation="measurement.calibration.log_density"
+)
 def eiv_log_joint(
     x: Sequence[float],
     z: Sequence[float],

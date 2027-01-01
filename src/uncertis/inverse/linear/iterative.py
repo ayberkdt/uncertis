@@ -75,6 +75,9 @@ _METHODS = ("cgls", "lsqr", "lsmr")
         "exact expected Euclidean norm."
     ),
 )
+@_scientific_method(
+    "uncertis.expected_noise_norm", operation="inverse.regularization.noise_level"
+)
 def expected_noise_norm(observations: int) -> float:
     """Return ``sqrt(m)``, the approximate norm of ``m`` whitened unit-variance errors.
 

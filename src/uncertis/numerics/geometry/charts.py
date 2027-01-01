@@ -37,6 +37,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.numerics import admath
 from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra import TruncatedSeries, series_variables
@@ -303,6 +304,7 @@ def substituted(entry: Entry, inner: Sequence[Entry]) -> Entry:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method("uncertis.cartesian", operation="numerics.geometry.chart")
 def cartesian(dimension: int, names: Sequence[str] | None = None) -> Chart:
     """Return a chart of Cartesian coordinates.
 
@@ -329,6 +331,7 @@ def cartesian(dimension: int, names: Sequence[str] | None = None) -> Chart:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method("uncertis.polar_map", operation="numerics.geometry.coordinate_map")
 def polar_map() -> CoordinateMap:
     """Return the map from polar coordinates ``r, phi`` to ``x, y``.
 
@@ -346,6 +349,9 @@ def polar_map() -> CoordinateMap:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method(
+    "uncertis.cylindrical_map", operation="numerics.geometry.coordinate_map"
+)
 def cylindrical_map() -> CoordinateMap:
     """Return the map from cylindrical coordinates ``r, phi, z`` to ``x, y, z``.
 
@@ -363,6 +369,9 @@ def cylindrical_map() -> CoordinateMap:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method(
+    "uncertis.spherical_map", operation="numerics.geometry.coordinate_map"
+)
 def spherical_map() -> CoordinateMap:
     """Return the map from spherical coordinates ``r, theta, phi`` to ``x, y, z``.
 

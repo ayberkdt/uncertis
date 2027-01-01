@@ -986,6 +986,10 @@ def _assemble(
 
 @_equation("EQ-MEAS-FUS-082")
 @_equation("EQ-MEAS-FUS-102")
+@_scientific_method(
+    "uncertis.simulate_bias_readings",
+    operation="measurement.estimation.simulated_record",
+)
 def simulate_bias_readings(
     times: Sequence[float],
     noise_variance: float,

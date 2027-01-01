@@ -11,6 +11,7 @@ import math
 from collections.abc import Callable
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -31,6 +32,9 @@ Function = Callable[[float], float]
 @_equation("EQ-INTEQ-VOLT-002")
 @_source("REF-BRUNNER-2004", where=None, relation="background")
 @_source("REF-CHEN-TANG-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_volterra", operation="numerics.integral_equations.volterra"
+)
 def solve_volterra(
     kernel: Kernel,
     right: Function,

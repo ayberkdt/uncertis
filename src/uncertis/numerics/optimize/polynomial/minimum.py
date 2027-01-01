@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.numerics.linalg import symmetric_eigen
@@ -103,6 +104,9 @@ class PolynomialMinimum:
 @_equation("EQ-OPT-MOM-002")
 @_source("REF-LASSERRE-2001", where=None, relation="background")
 @_source("REF-HENRION-LASSERRE-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.minimize_polynomial", operation="numerics.optimize.polynomial_minimum"
+)
 def minimize_polynomial(
     objective: Given,
     dimension: int,

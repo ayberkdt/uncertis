@@ -45,6 +45,7 @@ from itertools import combinations
 from typing import Any, Final, Protocol, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, integer_at_least, positive_real
 from uncertis.numerics import admath
@@ -939,6 +940,9 @@ def _probability(
 @_equation("EQ-CERT-PROB-002")
 @_source("REF-ENSZER-ETAL-2011", where=None, relation="background")
 @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.certify_probability", operation="uq.propagation.proved_probability"
+)
 def certify_probability(
     model: Model,
     inputs: Sequence[object],
@@ -989,6 +993,9 @@ def certify_probability(
 
 @_equation("EQ-CERT-PROB-001")
 @_source("REF-ENSZER-ETAL-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.certify_quantile", operation="uq.propagation.proved_quantile"
+)
 def certify_quantile(
     model: Model,
     inputs: Sequence[object],
@@ -1126,6 +1133,7 @@ def _moments(base: _Base, low: float, high: float, order: int) -> list[Interval]
 @_equation("EQ-CERT-MEAN-001")
 @_source("REF-ENSZER-ETAL-2011", where=None, relation="background")
 @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+@_scientific_method("uncertis.certify_mean", operation="uq.propagation.proved_mean")
 def certify_mean(
     model: Model,
     inputs: Sequence[object],

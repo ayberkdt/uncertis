@@ -1204,6 +1204,9 @@ def _numeric_lu(
 
 
 @_equation("EQ-LINALG-SPLU-003")
+@_scientific_method(
+    "uncertis.scipy_available", operation="numerics.linalg.package_check"
+)
 def scipy_available() -> bool:
     """Return whether SciPy can be imported (without importing it).
 

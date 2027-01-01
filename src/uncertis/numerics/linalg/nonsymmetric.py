@@ -40,6 +40,7 @@ import math
 from collections.abc import Sequence
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.linalg._real_schur import (
@@ -169,6 +170,7 @@ def _balancing_exponents(matrix: list[list[float]]) -> list[int]:
 @_equation("EQ-LINALG-BAL-001")
 @_source("REF-PARLETT-REINSCH-1969", where=None, relation="background")
 @_source("REF-JAMES-LANGOU-LOWERY-2014", where=None, relation="background")
+@_scientific_method("uncertis.balance", operation="numerics.linalg.balancing")
 def balance(
     matrix: Sequence[Sequence[float]],
 ) -> tuple[tuple[tuple[float, ...], ...], tuple[float, ...]]:
@@ -304,6 +306,7 @@ def _complex_solve(matrix: list[list[complex]], rhs: list[complex]) -> list[comp
     "REF-GOLUB-VANLOAN-2013", where="Sections 7.4-7.6", relation="background"
 )
 @_source("REF-PARLETT-REINSCH-1969", where=None, relation="background")
+@_scientific_method("uncertis.eigen_nonsymmetric", operation="numerics.linalg.eigen")
 def eigen_nonsymmetric(
     matrix: Sequence[Sequence[float]],
 ) -> tuple[ComplexVector, tuple[ComplexVector, ...]]:
@@ -355,6 +358,9 @@ def eigen_nonsymmetric(
 @_equation("EQ-SUR-ROM-012")
 @_equation("EQ-LINALG-BAL-001")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 7.5", relation="background")
+@_scientific_method(
+    "uncertis.eigenvalues_nonsymmetric", operation="numerics.linalg.eigenvalues"
+)
 def eigenvalues_nonsymmetric(matrix: Sequence[Sequence[float]]) -> ComplexVector:
     """Return the eigenvalues of a real square matrix.
 

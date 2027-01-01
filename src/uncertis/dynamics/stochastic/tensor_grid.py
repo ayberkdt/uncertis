@@ -41,6 +41,7 @@ from functools import partial
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.stochastic.grid import _axis_fields, _jump
@@ -981,6 +982,9 @@ def _assembled(terms: Sequence[_Term], shape: Sequence[int]) -> TensorMatrix:
 
 
 @_equation("EQ-SDE-TEN-001")
+@_scientific_method(
+    "uncertis.decorrelated", operation="dynamics.stochastic.change_of_coordinates"
+)
 def decorrelated(process: DiffusionProcess) -> tuple[DiffusionProcess, Matrix]:
     """Return a process in coordinates with independent unit noise, for constant noise.
 

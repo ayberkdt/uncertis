@@ -1030,6 +1030,7 @@ def interval_sqrt(x: Interval | float) -> Interval:
 
 
 @_equation("EQ-MEAS-GUM-041")
+@_scientific_method("uncertis.interval_exp", operation="numerics.interval.exponential")
 def interval_exp(x: Interval | float) -> Interval:
     """Return an enclosure of the exponential.
 
@@ -1790,6 +1791,7 @@ def pbox_from_quantile_bounds(
 
 
 @_equation("EQ-MEAS-GUM-043")
+@_scientific_method("uncertis.pbox_from_law", operation="uq.pbox.from_law")
 def pbox_from_law(law: Any, n: int) -> PBox:
     """Discretise a precisely known law (both bounds equal).
 

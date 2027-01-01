@@ -1021,6 +1021,9 @@ def _criteria(
 @_equation("EQ-TS-VAR-001")
 @_equation("EQ-TS-VAR-002")
 @_source("REF-LUTKEPOHL-2005", where="Chapter 3", relation="background")
+@_scientific_method(
+    "uncertis.fit_var", operation="stats.timeseries.vector_autoregression_fit"
+)
 def fit_var(
     data: Sequence[Sequence[float]],
     order: int,
@@ -1228,6 +1231,10 @@ def select_var_order(
 @_equation("EQ-TS-VAR-001")
 @_equation("EQ-TS-VAR-003")
 @_source("REF-LUTKEPOHL-2005", where="Chapter 2", relation="background")
+@_scientific_method(
+    "uncertis.simulate_var",
+    operation="stats.timeseries.vector_autoregression_simulation",
+)
 def simulate_var(
     coefficients: Sequence[Sequence[Sequence[float]]],
     covariance: Sequence[Sequence[float]],

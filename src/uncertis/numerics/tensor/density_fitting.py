@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import seeded_generator
 from uncertis.core._plain import plain
@@ -465,6 +466,7 @@ class DensityApproximation:
 @_equation("EQ-TEN-PDF-003")
 @_source("REF-DOLGOV-ETAL-2020", where=None, relation="background")
 @_source("REF-CUI-DOLGOV-2022", where=None, relation="background")
+@_scientific_method("uncertis.approximate_density", operation="numerics.tensor.density")
 def approximate_density(
     log_target: Callable[[Vector], float],
     ranges: Sequence[tuple[float, float]] | None = None,

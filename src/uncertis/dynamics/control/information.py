@@ -42,6 +42,7 @@ from operator import mul
 from typing import Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, positive_real
 from uncertis.dynamics.control.riccati import (
@@ -85,6 +86,9 @@ def _factor(unit: str) -> float:
 @_equation("EQ-CTL-INFO-001")
 @_source("REF-TATIKONDA-MITTER-2004", where=None, relation="background")
 @_source("REF-NAIR-EVANS-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.least_data_rate", operation="dynamics.control.information_limit"
+)
 def least_data_rate(transition: Rows, *, unit: Unit = "bits") -> float:
     """Return the information per step without which no controller is stable.
 
@@ -458,6 +462,9 @@ def _scaled(matrix: Rows, factor: float) -> Matrix:
 @_equation("EQ-CTL-INFO-003")
 @_source("REF-TANAKA-MOHAJERIN-ESFAHANI-MITTER-2018", where=None, relation="background")
 @_source("REF-KOSTINA-HASSIBI-2019", where=None, relation="background")
+@_scientific_method(
+    "uncertis.information_for_control", operation="dynamics.control.information_limit"
+)
 def information_for_control(
     transition: Rows,
     control: Rows,

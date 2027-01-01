@@ -499,6 +499,9 @@ def _vec3(values: Sequence[float], name: str) -> tuple[float, float, float]:
 
 
 @_equation("EQ-MEAS-TIME-016")
+@_scientific_method(
+    "uncertis.skew", operation="measurement.frames.cross_product_matrix"
+)
 def skew(vector: Sequence[float]) -> Matrix:
     """Return the matrix ``[v]x`` with ``[v]x u = v x u``.
 

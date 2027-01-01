@@ -993,6 +993,9 @@ class DitheredReading:
 
 
 @_equation("EQ-MEAS-NOISE-005")
+@_scientific_method(
+    "uncertis.dithered_reading", operation="measurement.signal.dithered_reading"
+)
 def dithered_reading(
     quantizer: Quantizer, x: float, dither: Dither, rng: random.Random
 ) -> DitheredReading:

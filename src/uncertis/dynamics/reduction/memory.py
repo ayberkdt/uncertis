@@ -34,6 +34,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, positive_real
 from uncertis.dynamics.reduction.systems import LinearSystem
@@ -86,6 +87,9 @@ class MemoryStates:
 
 @_equation("EQ-REDUCE-MEM-001")
 @_source("REF-BEYLKIN-MONZON-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.memory_states", operation="dynamics.reduction.memory_model"
+)
 def memory_states(
     order: float, band: tuple[float, float], accuracy: float = 1e-4
 ) -> MemoryStates:
@@ -249,6 +253,7 @@ def _step(b: float, goal: float) -> float:
 
 
 @_equation("EQ-REDUCE-MEM-002")
+@_scientific_method("uncertis.with_memory", operation="dynamics.reduction.memory_model")
 def with_memory(
     system: LinearSystem, memory: MemoryStates, into: Rows, seen: Rows
 ) -> LinearSystem:

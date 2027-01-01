@@ -859,6 +859,7 @@ def _score_in_log_space(mean: float, sd: float, k: int, step: float) -> bool:
 @_equation("EQ-MEAS-DES-134")
 @_equation("EQ-MEAS-DES-139")
 @_equation("EQ-MEAS-DES-142")
+@_scientific_method("uncertis.quantized_score", operation="measurement.design.score")
 def quantized_score(
     model: HeteroscedasticModel,
     theta: Sequence[float],

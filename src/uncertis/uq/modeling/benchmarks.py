@@ -409,6 +409,7 @@ def four_branch_model(k: float = 7.0) -> ProbabilisticModel:
 @_equation("EQ-LAB-ISHIGAMI-001")
 @_source("REF-ISHIGAMI-HOMMA-1990", where=None, relation="background")
 @_source("REF-SALTELLI-2008", where="Chapter 4", relation="background")
+@_scientific_method("uncertis.ishigami", operation="uq.modeling.ishigami")
 def ishigami(x1: float, x2: float, x3: float, a: float = 7.0, b: float = 0.1) -> float:
     """Return the Ishigami function ``sin x1 + a sin^2 x2 + b x3^4 sin x1``.
 

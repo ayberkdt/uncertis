@@ -713,6 +713,9 @@ def fit_ar1(x: Sequence[float], *, errors: bool = True) -> Ar1Fit:
 
 
 @_equation("EQ-MEAS-QC-073")
+@_scientific_method(
+    "uncertis.ar1_simulate", operation="measurement.quality_control.simulated_record"
+)
 def ar1_simulate(
     n: int, mean: float, variance: float, phi: float, rng: random.Random
 ) -> list[float]:

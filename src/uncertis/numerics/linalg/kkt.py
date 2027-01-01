@@ -996,6 +996,9 @@ class SchurComplementOperator(OperatorBase):
 
 
 @_equation("EQ-LINALG-KKT-002")
+@_scientific_method(
+    "uncertis.dense_schur_complement", operation="numerics.linalg.schur_complement"
+)
 def dense_schur_complement(
     h_solve: Callable[[Vector], Sequence[float]],
     jacobian: object,

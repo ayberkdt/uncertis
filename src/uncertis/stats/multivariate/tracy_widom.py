@@ -18,6 +18,7 @@ from functools import lru_cache
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, integer_at_least, positive_real
 from uncertis.numerics.quadrature.gauss import power_gauss_rule
@@ -207,6 +208,10 @@ class LargestEigenvalueTest:
 @_equation("EQ-MVA-TW-002")
 @_source("REF-JOHNSTONE-2001", where=None, relation="background")
 @_source("REF-MA-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.largest_eigenvalue_test",
+    operation="stats.multivariate.largest_eigenvalue_test",
+)
 def largest_eigenvalue_test(
     eigenvalue: float, samples: int, variables: int, *, noise_variance: float
 ) -> LargestEigenvalueTest:

@@ -89,6 +89,9 @@ class PlanningResult:
 
 
 @_equation("EQ-MEAS-PLAN-010")
+@_scientific_method(
+    "uncertis.result_from_simulation", operation="measurement.design.report_entry"
+)
 def result_from_simulation(sim: SimulatedPower, note: str = "") -> PlanningResult:
     """Convert a simulated power into a report entry.
 

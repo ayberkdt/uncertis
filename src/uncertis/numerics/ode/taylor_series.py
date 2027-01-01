@@ -47,6 +47,7 @@ from operator import mul
 from typing import Any, Final, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core.kernels import compiled_module, confirm
@@ -91,6 +92,9 @@ def _bernstein_weights(degree: int) -> tuple[tuple[float, ...], ...]:
 
 @_equation("EQ-ODE-TAYLOR-002")
 @_source("REF-FARIN-2002", where=None, relation="background")
+@_scientific_method(
+    "uncertis.polynomial_roots_on_unit", operation="numerics.polynomial.sign_changes"
+)
 def polynomial_roots_on_unit(coefficients: Sequence[float]) -> list[float]:
     """Return the zeros of a polynomial in ``(0, 1]`` where its sign changes.
 

@@ -45,6 +45,7 @@ from operator import mul
 from types import CellType, CodeType, FunctionType, MethodType, ModuleType
 from typing import Any, Final, TypeVar, cast
 
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import Followed, on_floats
 from uncertis.numerics.autodiff._watch import COPIES
@@ -915,6 +916,7 @@ class _Copies:
 @_source("REF-PYTHON-MATH", where=None, relation="background")
 @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+@_scientific_method("uncertis.with_admath", operation="numerics.autodiff.function_copy")
 def with_admath(function: F) -> F:
     """Return a copy of a function that uses ``admath`` in the place of ``math``.
 

@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real, positive_real
 from uncertis.numerics.fractional.mittag_leffler import reciprocal_gamma
@@ -30,6 +31,9 @@ Function = Callable[[float], float]
 
 @_equation("EQ-FRAC-DEF-001")
 @_source("REF-DIETHELM-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fractional_integral", operation="numerics.fractional.integral"
+)
 def fractional_integral(
     function: Function, order: float, at: float, *, start: float = 0.0, nodes: int = 40
 ) -> float:
@@ -67,6 +71,9 @@ def fractional_integral(
 @_equation("EQ-FRAC-DEF-001")
 @_equation("EQ-FRAC-DEF-002")
 @_source("REF-DIETHELM-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fractional_derivative", operation="numerics.fractional.derivative"
+)
 def fractional_derivative(
     function: Function,
     order: float,
@@ -140,6 +147,9 @@ class SampledDerivative:
 
 @_equation("EQ-FRAC-GL-001")
 @_source("REF-LUBICH-1986", where=None, relation="background")
+@_scientific_method(
+    "uncertis.sampled_derivative", operation="numerics.fractional.derivative_of_samples"
+)
 def sampled_derivative(
     samples: Sequence[float], step: float, order: float, *, kind: str = "caputo"
 ) -> SampledDerivative:

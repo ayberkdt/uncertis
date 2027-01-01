@@ -37,6 +37,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._plain import plain
 from uncertis.numerics.tensor._kernels import active_kernels
@@ -92,6 +93,9 @@ class ExponentialSum:
 @_equation("EQ-TEN-EXP-001")
 @_source("REF-GRASEDYCK-2004", where=None, relation="background")
 @_source("REF-BEYLKIN-MONZON-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.exponential_sum", operation="numerics.approximation.exponential_sum"
+)
 def exponential_sum(ratio: float, tolerance: float = 1e-8) -> ExponentialSum:
     """Approximate ``1/x`` on ``[1, ratio]`` by exponentials.
 
@@ -386,6 +390,9 @@ def _scaled_by(train: TensorTrain, vectors: Sequence[Sequence[float]]) -> Tensor
 @_equation("EQ-TEN-EXP-002")
 @_equation("EQ-TEN-EXP-001")
 @_source("REF-GRASEDYCK-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.invert_kronecker_sum", operation="numerics.tensor.kronecker_inverse"
+)
 def invert_kronecker_sum(
     matrices: Sequence[Rows],
     masses: Sequence[Rows] | None = None,

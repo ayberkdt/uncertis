@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from itertools import product
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -252,6 +253,9 @@ def _memberships(functions: Sequence[Sequence[float]], count: int) -> list[Vecto
 @_equation("EQ-OPER-SET-001")
 @_source("REF-DEUFLHARD-WEBER-2005", where=None, relation="background")
 @_source("REF-HUISINGA-SCHMIDT-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.metastable_sets", operation="dynamics.operators.slow_sets"
+)
 def metastable_sets(
     matrix: Matrix, count: int, *, stationary: Sequence[float] | None = None
 ) -> MetastableSets:
@@ -382,6 +386,7 @@ def _exchanged(
 
 @_equation("EQ-OPER-SET-002")
 @_source("REF-FROYLAND-ETAL-2010", where=None, relation="background")
+@_scientific_method("uncertis.coherent_sets", operation="dynamics.operators.slow_sets")
 def coherent_sets(
     matrix: Matrix, count: int = 2, *, masses: Sequence[float] | None = None
 ) -> CoherentSets:
@@ -533,6 +538,9 @@ def _paired(
 
 @_equation("EQ-OPER-SET-003")
 @_source("REF-DELLNITZ-JUNGE-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.box_transitions", operation="dynamics.operators.transition_shares"
+)
 def box_transitions(
     step: Callable[[Vector], Sequence[float]],
     lower: Sequence[float],

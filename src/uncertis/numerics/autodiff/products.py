@@ -403,6 +403,7 @@ def value_and_hvp(
     ),
 )
 @contextmanager
+@_scientific_method("uncertis.strict_kinks", operation="numerics.autodiff.kink_policy")
 def strict_kinks() -> Iterator[None]:
     """Make ``abs`` at 0 and ``hypot`` at the origin raise instead of return 0.
 

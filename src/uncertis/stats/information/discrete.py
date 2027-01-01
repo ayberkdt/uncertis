@@ -121,6 +121,7 @@ def _joint(table: Iterable[Iterable[object]]) -> Table:
 
 @_equation("EQ-INFO-H-002")
 @_source("REF-COVER-THOMAS-2006", where="Section 2.2", relation="background")
+@_scientific_method("uncertis.marginals", operation="stats.information.marginal_laws")
 def marginals(joint: Iterable[Iterable[object]]) -> tuple[tuple[float, ...], ...]:
     """Return the marginal PMFs ``(p_X, p_Y)`` of a joint table.
 

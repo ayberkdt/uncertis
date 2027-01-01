@@ -1159,6 +1159,9 @@ def difference_significance(
         "isotope-fraction weighted average of the two masses."
     ),
 )
+@_scientific_method(
+    "uncertis.isotope_atomic_weight", operation="measurement.data.atomic_weight"
+)
 def isotope_atomic_weight(
     delta: float, light_fraction_reference: float, light_mass: float, heavy_mass: float
 ) -> float:
@@ -1220,6 +1223,10 @@ def isotope_atomic_weight(
         "example uses Monte Carlo with uncertain isotope masses; the function "
         "uses a first-order approximation with fixed masses."
     ),
+)
+@_scientific_method(
+    "uncertis.isotope_atomic_weight_uncertainty",
+    operation="measurement.data.atomic_weight_uncertainty",
 )
 def isotope_atomic_weight_uncertainty(
     delta: float,

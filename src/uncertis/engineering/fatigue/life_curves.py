@@ -35,6 +35,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     confidence_probability,
@@ -56,6 +57,9 @@ __all__ = ["LifeCurve", "LifeCurveFit", "equivalent_range", "fit_life_curve"]
 
 
 @_equation("EQ-FATIGUE-LIFE-003")
+@_scientific_method(
+    "uncertis.equivalent_range", operation="engineering.fatigue.mean_load_correction"
+)
 def equivalent_range(cycle: LoadCycle, rule: str, value: float = 0.5) -> float:
     """Return the range with the mean zero that does the same damage.
 
@@ -315,6 +319,9 @@ def _upper_tail(z: float) -> tuple[float, float]:
 
 
 @_equation("EQ-FATIGUE-LIFE-005")
+@_scientific_method(
+    "uncertis.fit_life_curve", operation="engineering.fatigue.life_curve_fit"
+)
 def fit_life_curve(
     ranges: Sequence[float],
     lives: Sequence[float],

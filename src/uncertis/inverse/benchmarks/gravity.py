@@ -394,6 +394,9 @@ def depth_weighted_tikhonov(
 
 
 @_equation("EQ-INV-APP-GRAV-003")
+@_scientific_method(
+    "uncertis.centroid_depth", operation="inverse.benchmark.depth_statistic"
+)
 def centroid_depth(density: Sequence[float], depth_centers: Sequence[float]) -> float:
     """Return the ``|density|``-weighted mean depth of a density vector.
 

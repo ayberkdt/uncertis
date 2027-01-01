@@ -1436,6 +1436,9 @@ def preconditioned_gmres(
 
 
 @_equation("EQ-LINALG-SPARSE-004")
+@_scientific_method(
+    "uncertis.sparse_convection_diffusion_2d", operation="numerics.linalg.model_matrix"
+)
 def sparse_convection_diffusion_2d(
     nx: int, ny: int | None = None, *, convection: float = 0.0
 ) -> CSRMatrix:

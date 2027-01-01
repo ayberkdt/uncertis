@@ -708,6 +708,10 @@ def joint_eiv_observed_information(
 
 
 @_equation("EQ-MEAS-CAL-081")
+@_scientific_method(
+    "uncertis.joint_eiv_expected_information",
+    operation="measurement.calibration.information_matrix",
+)
 def joint_eiv_expected_information(
     gain: Sequence[Sequence[float]],
     offset: Sequence[float],

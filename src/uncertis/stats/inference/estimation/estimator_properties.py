@@ -683,6 +683,9 @@ def uniform_maximum_risks(theta: float, n: int) -> tuple[EstimatorRisk, ...]:
         "estimator."
     ),
 )
+@_scientific_method(
+    "uncertis.poisson_zero_indicator", operation="stats.estimate.probability"
+)
 def poisson_zero_indicator(sample: Sample) -> float:
     """Return the crude unbiased estimator ``1{X_1 = 0}`` of ``exp(-lambda)``.
 

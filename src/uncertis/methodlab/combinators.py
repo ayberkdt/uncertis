@@ -771,6 +771,9 @@ def _sample_covariance(rows: Sequence[Sequence[float]]) -> Matrix:
 
 @_equation("EQ-STAT-006")
 @_source("REF-GLASSERMAN-2003", where="Section 4.1", relation="background")
+@_scientific_method(
+    "uncertis.pilot_covariance", operation="methodlab.estimator_covariance"
+)
 def pilot_covariance(
     estimators: Sequence[Estimator],
     pilot_size: int,

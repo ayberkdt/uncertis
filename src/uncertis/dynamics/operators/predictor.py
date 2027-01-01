@@ -44,6 +44,7 @@ from operator import mul
 from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.control import ControlAffineSystem
@@ -543,6 +544,9 @@ def _gathered(
 
 @_equation("EQ-OPER-LIFT-001")
 @_source("REF-KORDA-MEZIC-2018B", where=None, relation="background")
+@_scientific_method(
+    "uncertis.lifted_predictor", operation="dynamics.operators.lifted_model"
+)
 def lifted_predictor(
     system: ControlAffineSystem,
     region: Sequence[tuple[float, float]],

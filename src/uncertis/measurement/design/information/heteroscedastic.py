@@ -591,6 +591,9 @@ def heteroscedastic_score(
 
 
 @_equation("EQ-MEAS-DES-106")
+@_scientific_method(
+    "uncertis.simulate_readings", operation="measurement.design.simulated_readings"
+)
 def simulate_readings(
     model: HeteroscedasticModel,
     theta: Sequence[float],

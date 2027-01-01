@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, integer_at_least, positive_real
 from uncertis.numerics.topology import SetPart, set_parts
@@ -136,6 +137,9 @@ class EventRegions:
 
 @_equation("EQ-CERT-REGION-001")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.certify_regions", operation="uq.propagation.proved_regions"
+)
 def certify_regions(
     model: Model,
     inputs: Sequence[object],

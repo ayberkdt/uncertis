@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -321,6 +322,7 @@ class FusedNormal:
 
 @_equation("EQ-DIR-NORMAL-004")
 @_source("REF-BARFOOT-FURGALE-2014", where=None, relation="background")
+@_scientific_method("uncertis.fuse", operation="stats.directional.fusion")
 def fuse(
     estimates: Sequence[GroupNormal],
     *,

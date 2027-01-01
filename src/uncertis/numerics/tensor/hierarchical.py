@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.tensor._kernels import Block, active_kernels
 from uncertis.numerics.tensor._sweeps import balanced, split
@@ -200,6 +201,9 @@ class HierarchicalForm:
 
 @_equation("EQ-TEN-HT-001")
 @_source("REF-GRASEDYCK-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.hierarchical_decomposition", operation="numerics.tensor.hierarchical_form"
+)
 def hierarchical_decomposition(
     array: Any, *, tolerance: float | None = 1e-12, max_rank: int | None = None
 ) -> HierarchicalForm:

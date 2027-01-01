@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics.lie import SE3, SO3, GroupElement
@@ -185,6 +186,9 @@ class SynchronizedPoses:
 @_equation("EQ-POSE-SYNC-003")
 @_source("REF-ROSEN-ETAL-2019", where=None, relation="background")
 @_source("REF-ERIKSSON-ETAL-2018", where=None, relation="background")
+@_scientific_method(
+    "uncertis.synchronize", operation="inverse.estimation.pose_synchronization"
+)
 def synchronize(
     measurements: Sequence[RelativePose],
     *,

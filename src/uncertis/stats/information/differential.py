@@ -375,6 +375,9 @@ def lognormal_entropy(
 @_equation("EQ-INFO-DH-005")
 @_source("REF-COLES-2001", where="Section 3.1", relation="background")
 @_source("REF-COVER-THOMAS-2006", where="Chapter 8", relation="background")
+@_scientific_method(
+    "uncertis.gev_entropy", operation="stats.information.extreme_value_entropy"
+)
 def gev_entropy(sigma: float, xi: float, *, unit: InformationUnit = "nats") -> float:
     """Return ``h = log sigma + gamma_E (1 + xi) + 1`` for the GEV law.
 

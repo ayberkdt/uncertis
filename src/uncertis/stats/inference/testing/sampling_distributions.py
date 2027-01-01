@@ -126,6 +126,10 @@ def _adaptive_integral(
         "normal cumulative probability follow after rescaling."
     ),
 )
+@_scientific_method(
+    "uncertis.testing_standard_normal_cdf",
+    operation="stats.distribution.cumulative_probability",
+)
 def standard_normal_cdf(value: float) -> float:
     """Return the standard normal distribution function ``Phi(z)``.
 

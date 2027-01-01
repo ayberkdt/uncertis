@@ -41,6 +41,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number, positive_real
 from uncertis.stats.information._units import InformationUnit, unit_factor
@@ -105,6 +106,9 @@ def _regrets(observations: int, classes: int) -> list[float]:
 
 @_equation("EQ-INFO-NML-001")
 @_source("REF-KONTKANEN-MYLLYMAKI-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.multinomial_regret", operation="stats.information.multinomial_regret"
+)
 def multinomial_regret(
     observations: int, classes: int, *, unit: InformationUnit = "nats"
 ) -> float:
@@ -135,6 +139,9 @@ def multinomial_regret(
 
 @_equation("EQ-INFO-NML-001")
 @_source("REF-KONTKANEN-MYLLYMAKI-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.description_length", operation="stats.information.description_length"
+)
 def description_length(
     counts: Sequence[int], *, unit: InformationUnit = "nats"
 ) -> float:
@@ -167,6 +174,10 @@ def description_length(
 
 @_equation("EQ-INFO-NML-003")
 @_source("REF-RISSANEN-1996", where=None, relation="background")
+@_scientific_method(
+    "uncertis.parametric_complexity",
+    operation="stats.information.parametric_complexity",
+)
 def parametric_complexity(
     observations: int,
     parameters: int,
@@ -246,6 +257,9 @@ class ShortestHistogram:
 
 @_equation("EQ-INFO-NML-002")
 @_source("REF-KONTKANEN-MYLLYMAKI-2007B", where=None, relation="background")
+@_scientific_method(
+    "uncertis.shortest_histogram", operation="stats.information.shortest_histogram"
+)
 def shortest_histogram(
     sample: Sequence[float],
     *,

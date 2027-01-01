@@ -38,6 +38,7 @@ from dataclasses import dataclass, replace
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, integer_at_least, positive_real
 from uncertis.numerics.linalg import singular_value_decomposition
@@ -335,6 +336,9 @@ def _branch_test(point: CurvePoint, scale: Sequence[float]) -> float:
 @_equation("EQ-DYN-CONT-002")
 @_source("REF-ALLGOWER-GEORG-2003", where=None, relation="background")
 @_source("REF-DOEDEL-KELLER-KERNEVEZ-1991", where=None, relation="background")
+@_scientific_method(
+    "uncertis.trace_curve", operation="dynamics.continuation.curve_tracing"
+)
 def trace_curve(
     problem: Problem,
     start: Sequence[float],

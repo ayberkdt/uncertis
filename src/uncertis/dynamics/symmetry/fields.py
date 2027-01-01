@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.symmetry._polynomials import combined, derived
@@ -112,6 +113,9 @@ class SymmetryAlgebra:
 @_equation("EQ-SYM-FIELD-001")
 @_source("REF-LEE-2012", where=None, relation="background")
 @_source("REF-MARSDEN-RATIU-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.symmetries", operation="dynamics.symmetry.continuous_symmetries"
+)
 def symmetries(
     system: PolynomialSystem, degree: int = 1, *, time_scaling: bool = True
 ) -> SymmetryAlgebra:
@@ -255,6 +259,9 @@ class SignSymmetry:
 
 
 @_equation("EQ-SYM-FIELD-002")
+@_scientific_method(
+    "uncertis.sign_symmetries", operation="dynamics.symmetry.discrete_symmetries"
+)
 def sign_symmetries(system: PolynomialSystem) -> tuple[SignSymmetry, ...]:
     """Return independent changes of signs that keep or reverse a system.
 

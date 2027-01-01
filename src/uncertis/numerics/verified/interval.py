@@ -48,6 +48,7 @@ from math import nextafter
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core._plain import plain
@@ -1261,6 +1262,9 @@ def extended_quotient(numerator: Interval, denominator: Interval) -> list[Interv
 
 @_equation("EQ-VER-INT-001")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.evaluate_enclosure", operation="numerics.verified.function_range"
+)
 def evaluate_enclosure(
     function: Callable[[tuple[Any, ...]], Any], box: Sequence[object]
 ) -> Any:

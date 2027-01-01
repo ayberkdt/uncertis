@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -769,6 +770,9 @@ class ReactionPaths:
 
 @_equation("EQ-SPDE-EXP-001")
 @_source("REF-JENTZEN-KLOEDEN-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.simulate_reaction", operation="dynamics.stochastic.field_paths"
+)
 def simulate_reaction(
     equation: StochasticField,
     reaction: Callable[[Any], Any],

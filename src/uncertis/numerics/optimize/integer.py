@@ -38,6 +38,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, non_negative_real
 
@@ -743,6 +744,9 @@ class _Search:
 @_equation("EQ-OPT-INT-001")
 @_equation("EQ-OPT-INT-002")
 @_source("REF-LAND-DOIG-1960", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_integer_program", operation="numerics.optimize.integer_program"
+)
 def solve_integer_program(
     cost: Sequence[float],
     *,

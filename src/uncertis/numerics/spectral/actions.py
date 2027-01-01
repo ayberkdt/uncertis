@@ -40,6 +40,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.core._plain import plain
@@ -90,6 +91,9 @@ class ExponentialAction:
 
 @_equation("EQ-SPEC-ACT-001")
 @_source("REF-SODERLIND-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.growth_rate_bound", operation="numerics.spectral.growth_rate_bound"
+)
 def growth_rate_bound(matrix: Dense | CSRMatrix) -> float:
     """Return an upper bound of the largest eigenvalue of ``(A + A') / 2``.
 
@@ -149,6 +153,9 @@ def growth_rate_bound(matrix: Dense | CSRMatrix) -> float:
 @_equation("EQ-SPEC-ACT-001")
 @_source("REF-SAAD-1992", where=None, relation="background")
 @_source("REF-BOTCHEV-GRIMM-HOCHBRUCK-2013", where=None, relation="background")
+@_scientific_method(
+    "uncertis.exponential_action", operation="numerics.spectral.exponential_action"
+)
 def exponential_action(
     matrix: Dense | CSRMatrix | LinearOperator,
     vector: Sequence[float],
@@ -195,6 +202,7 @@ def exponential_action(
 @_equation("EQ-SPEC-ACT-002")
 @_source("REF-AL-MOHY-HIGHAM-2011", where=None, relation="background")
 @_source("REF-NIESEN-WRIGHT-2012", where=None, relation="background")
+@_scientific_method("uncertis.phi_action", operation="numerics.spectral.phi_action")
 def phi_action(
     matrix: Dense | CSRMatrix | LinearOperator,
     vectors: Sequence[Sequence[float]],
@@ -307,6 +315,9 @@ class RosenbrockSolution:
 
 @_equation("EQ-SPEC-ACT-003")
 @_source("REF-HOCHBRUCK-OSTERMANN-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.exponential_rosenbrock", operation="numerics.ode.exponential_integration"
+)
 def exponential_rosenbrock(
     function: Callable[[Sequence[Any]], Sequence[Any]],
     start: Sequence[float],

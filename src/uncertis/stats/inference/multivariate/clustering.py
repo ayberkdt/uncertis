@@ -309,6 +309,9 @@ def silhouette_samples(data: Iterable[object], labels: Iterable[int]) -> Vector:
 
 @_equation("EQ-MVA-009")
 @_source("REF-ROUSSEEUW-1987", where=None, relation="background")
+@_scientific_method(
+    "uncertis.silhouette_score", operation="stats.multivariate.silhouette_score"
+)
 def silhouette_score(data: Iterable[object], labels: Iterable[int]) -> float:
     """Return the average silhouette width of a partition.
 

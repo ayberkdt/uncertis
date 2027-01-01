@@ -35,6 +35,7 @@ import math
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
 from uncertis.dynamics.operators._columns import image, inner, length, triangular_factor
@@ -70,6 +71,7 @@ class RateBound:
 @_equation("EQ-OPER-RATE-001")
 @_source("REF-KATO-1949", where=None, relation="background")
 @_source("REF-KLUS-ETAL-2020", where=None, relation="background")
+@_scientific_method("uncertis.rate_bounds", operation="dynamics.operators.rate_bounds")
 def rate_bounds(
     operator: CompressedOperator,
     *,

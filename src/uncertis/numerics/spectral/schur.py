@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
@@ -109,6 +110,7 @@ class SchurForm:
 
 @_equation("EQ-SPEC-SCHUR-001")
 @_source("REF-GOLUB-VANLOAN-2013", where=None, relation="background")
+@_scientific_method("uncertis.schur_form", operation="numerics.spectral.schur_form")
 def schur_form(
     matrix: Sequence[Sequence[Any]],
     *,
@@ -135,6 +137,9 @@ def schur_form(
 
 @_equation("EQ-SPEC-DIG-002")
 @_source("REF-KATO-1995", where=None, relation="background")
+@_scientific_method(
+    "uncertis.eigenvalues_with_errors", operation="numerics.spectral.eigenvalue_errors"
+)
 def eigenvalues_with_errors(
     matrix: Sequence[Sequence[Any]], change: float | None = None
 ) -> tuple[tuple[complex, float], ...]:
@@ -171,6 +176,9 @@ def eigenvalues_with_errors(
 @_equation("EQ-SPEC-SCHUR-002")
 @_source("REF-KATO-1995", where=None, relation="background")
 @_source("REF-BARTELS-STEWART-1972", where=None, relation="background")
+@_scientific_method(
+    "uncertis.spectral_projector", operation="numerics.spectral.projector"
+)
 def spectral_projector(
     matrix: Sequence[Sequence[Any]], inside: Callable[[complex], bool]
 ) -> tuple[tuple[Any, ...], ...]:

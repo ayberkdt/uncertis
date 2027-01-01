@@ -33,6 +33,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.core._plain import plain
@@ -306,6 +307,9 @@ class ComplexSeries(_TapeOperand):
 
 @_equation("EQ-DA-COMPLEX-001")
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.complex_expansion", operation="numerics.approximation.taylor_coefficients"
+)
 def complex_expansion(
     function: Callable[[Any], Any], center: complex, order: int
 ) -> Terms:

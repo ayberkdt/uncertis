@@ -33,6 +33,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.geometric.hamiltonian import HamiltonianSystem
@@ -250,6 +251,9 @@ class BirkhoffNormalForm:
 
 @_equation("EQ-GEO-NF-001")
 @_source("REF-HAIRER-LUBICH-WANNER-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.birkhoff_normal_form", operation="dynamics.geometric.normal_form"
+)
 def birkhoff_normal_form(
     system: HamiltonianSystem,
     center: Sequence[float],

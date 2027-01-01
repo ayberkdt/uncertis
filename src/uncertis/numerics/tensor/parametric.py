@@ -45,6 +45,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.linalg import cholesky
@@ -345,6 +346,9 @@ class ParametricSolution:
 @_equation("EQ-TEN-PAR-002")
 @_source("REF-GHANEM-SPANOS-1991", where=None, relation="background")
 @_source("REF-KHOROMSKIJ-SCHWAB-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_parametric_system", operation="numerics.tensor.parametric_system"
+)
 def solve_parametric_system(
     system: ParametricSystem,
     *,

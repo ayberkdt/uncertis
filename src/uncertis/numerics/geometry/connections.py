@@ -42,6 +42,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real
 from uncertis.numerics import admath
@@ -470,6 +471,7 @@ class Connection:
 
 @_equation("EQ-GEO-CONNECT-003")
 @_source("REF-LEE-2018", where=None, relation="background")
+@_scientific_method("uncertis.holonomy_angles", operation="numerics.geometry.holonomy")
 def holonomy_angles(
     metric: Metric,
     loop: Callable[[Any], Sequence[Any]],

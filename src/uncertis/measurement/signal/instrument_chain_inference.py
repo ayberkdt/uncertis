@@ -694,6 +694,10 @@ def profile_slope_interval(
 
 
 @_equation("EQ-MEAS-INST-020")
+@_scientific_method(
+    "uncertis.simulate_level_readings",
+    operation="measurement.signal.simulated_readings",
+)
 def simulate_level_readings(
     levels: Sequence[float],
     counts: Sequence[int],

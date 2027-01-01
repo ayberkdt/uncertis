@@ -245,6 +245,9 @@ class DynamicGate:
 
 
 @_source("REF-NASA-FTH-2002", where="Chapter 8", relation="background")
+@_scientific_method(
+    "uncertis.dynamic_and_gate", operation="engineering.systems.dynamic_gate"
+)
 def and_gate(name: str, *inputs: str) -> DynamicGate:
     """Return an AND gate: fails when every input has failed.
 
@@ -263,6 +266,9 @@ def and_gate(name: str, *inputs: str) -> DynamicGate:
 
 
 @_source("REF-NASA-FTH-2002", where="Chapter 8", relation="background")
+@_scientific_method(
+    "uncertis.dynamic_or_gate", operation="engineering.systems.dynamic_gate"
+)
 def or_gate(name: str, *inputs: str) -> DynamicGate:
     """Return an OR gate: fails when any input has failed.
 
@@ -281,6 +287,7 @@ def or_gate(name: str, *inputs: str) -> DynamicGate:
 
 
 @_source("REF-NASA-FTH-2002", where="Chapter 8", relation="background")
+@_scientific_method("uncertis.vote_gate", operation="engineering.systems.dynamic_gate")
 def vote_gate(name: str, k: int, *inputs: str) -> DynamicGate:
     """Return a voting gate: fails when at least ``k`` inputs have failed.
 
@@ -301,6 +308,7 @@ def vote_gate(name: str, k: int, *inputs: str) -> DynamicGate:
 
 @_source("REF-DUGAN-BAVUSO-BOYD-1992", where=None, relation="background")
 @_source("REF-NASA-FTH-2002", where="Chapter 8", relation="background")
+@_scientific_method("uncertis.pand_gate", operation="engineering.systems.dynamic_gate")
 def pand_gate(name: str, *inputs: str) -> DynamicGate:
     """Return a priority-AND gate: all inputs fail, left to right.
 
@@ -321,6 +329,7 @@ def pand_gate(name: str, *inputs: str) -> DynamicGate:
 
 @_source("REF-DUGAN-BAVUSO-BOYD-1992", where=None, relation="background")
 @_source("REF-NASA-FTH-2002", where="Chapter 8", relation="background")
+@_scientific_method("uncertis.spare_gate", operation="engineering.systems.dynamic_gate")
 def spare_gate(name: str, primary: str, *spares: str) -> DynamicGate:
     """Return a spare gate with a primary unit and spares in order of use.
 
@@ -343,6 +352,7 @@ def spare_gate(name: str, primary: str, *spares: str) -> DynamicGate:
 
 @_source("REF-DUGAN-BAVUSO-BOYD-1992", where=None, relation="background")
 @_source("REF-NASA-FTH-2002", where="Chapter 8", relation="background")
+@_scientific_method("uncertis.fdep_gate", operation="engineering.systems.dynamic_gate")
 def fdep_gate(name: str, trigger: str, *dependents: str) -> DynamicGate:
     """Return a functional dependency: the trigger fails the dependents.
 
@@ -363,6 +373,7 @@ def fdep_gate(name: str, trigger: str, *dependents: str) -> DynamicGate:
 
 
 @_source("REF-NASA-FTH-2002", where="Chapter 8", relation="background")
+@_scientific_method("uncertis.seq_gate", operation="engineering.systems.dynamic_gate")
 def seq_gate(name: str, *inputs: str) -> DynamicGate:
     """Return a sequence-enforcing gate.
 

@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.reduction._followers import Followed, Late, settled
@@ -96,6 +97,9 @@ class ReducedModel:
 @_source("REF-ENNS-1984", where=None, relation="background")
 @_source("REF-LIU-ANDERSON-1989", where=None, relation="background")
 @_source("REF-GUGERCIN-ANTOULAS-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.balanced_truncation", operation="dynamics.reduction.reduced_model"
+)
 def balanced_truncation(
     system: LinearSystem,
     *,

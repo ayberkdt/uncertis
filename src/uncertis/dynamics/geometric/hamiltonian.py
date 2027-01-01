@@ -43,6 +43,7 @@ from operator import mul
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, known_number
 from uncertis.numerics.autodiff.graph import Program, trace_program
@@ -345,6 +346,10 @@ def joined_kicks(weights: Sequence[float]) -> list[float]:
 @_equation("EQ-GEO-SYM-001")
 @_source("REF-HAIRER-LUBICH-WANNER-2006", where="Section V.3", relation="background")
 @_source("REF-YOSHIDA-1990", where=None, relation="background")
+@_scientific_method(
+    "uncertis.integrate_symplectic",
+    operation="dynamics.integration.hamiltonian_trajectory",
+)
 def integrate_symplectic(
     system: HamiltonianSystem,
     coordinates: Sequence[float],
@@ -458,6 +463,9 @@ def _gauss_tableau(
 
 @_equation("EQ-GEO-SYM-002")
 @_source("REF-HAIRER-LUBICH-WANNER-2006", where="Section VIII.6", relation="background")
+@_scientific_method(
+    "uncertis.integrate_gauss", operation="dynamics.integration.initial_value_problem"
+)
 def integrate_gauss(
     rhs: Callable[[float, Sequence[float]], Sequence[float]],
     initial: Sequence[float],

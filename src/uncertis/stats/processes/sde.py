@@ -327,6 +327,9 @@ def _integrate(
 @_equation("EQ-PROC-SDE-002")
 @_source("REF-HIGHAM-2001", where=None, relation="background")
 @_source("REF-KLOEDEN-PLATEN-1992", where="Sections 10.2-10.3", relation="background")
+@_scientific_method(
+    "uncertis.solve_sde", operation="stats.processes.stochastic_equation"
+)
 def solve_sde(
     sde: ScalarSDE,
     initial: float,

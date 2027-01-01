@@ -653,6 +653,9 @@ def theta_from_inertia(
 
 @_equation("EQ-INV-INERTIA-003")
 @_source("REF-MARKLEY-CRASSIDIS-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.inertia_entries", operation="inverse.identification.inertia_vector"
+)
 def inertia_entries(inertia: Sequence[Sequence[float]]) -> Vector:
     """Return ``(J_xx, J_yy, J_zz, J_xy, J_xz, J_yz)``.
 
@@ -1887,6 +1890,9 @@ class ExcitationAssessment:
     ),
 )
 @_source("REF-TARANTOLA-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.assess_excitation", operation="inverse.identification.excitation_design"
+)
 def assess_excitation(
     kind: str,
     inertia: Sequence[Sequence[float]],

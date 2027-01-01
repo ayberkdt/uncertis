@@ -1962,6 +1962,7 @@ def set_backend(backend: str | DenseBackend) -> DenseBackend:
     relation="background",
 )
 @contextmanager
+@_scientific_method("uncertis.use_backend", operation="numerics.linalg.backend_choice")
 def use_backend(backend: str | DenseBackend) -> Iterator[DenseBackend]:
     """Activate a dense backend for the duration of a ``with`` block.
 

@@ -39,6 +39,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real, integer_at_least
 from uncertis.numerics.linalg import DominantFactor
@@ -151,6 +152,9 @@ def _rates(drift: float, noise: float, h: float) -> tuple[float, float]:
 @_equation("EQ-CTL-HJB-002")
 @_source("REF-KUSHNER-DUPUIS-2001", where=None, relation="background")
 @_source("REF-BARLES-SOUGANIDIS-1991", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_hjb", operation="dynamics.control.feedback_synthesis"
+)
 def solve_hjb(
     drift: Callable[[Vector, Vector], Sequence[float]],
     running_cost: Callable[[Vector, Vector], float],

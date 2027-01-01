@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -378,6 +379,7 @@ def _easier(
 @_equation("EQ-CTRL-STEER-002")
 @_source("REF-MURRAY-SASTRY-1993", where=None, relation="background")
 @_source("REF-LEWIS-MURRAY-1997", where=None, relation="background")
+@_scientific_method("uncertis.steer", operation="dynamics.control.steering")
 def steer(
     system: ControlAffineSystem,
     start: Sequence[float],

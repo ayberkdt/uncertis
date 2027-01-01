@@ -20,6 +20,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.core._plain import plain
@@ -132,6 +133,9 @@ class BarrierCertificate:
 @_equation("EQ-DYN-BARRIER-001")
 @_equation("EQ-DYN-BARRIER-003")
 @_source("REF-PRAJNA-JADBABAIE-PAPPAS-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.find_barrier", operation="dynamics.barrier.certificate_search"
+)
 def find_barrier(
     rhs: Field,
     dimension: int,
@@ -312,6 +316,9 @@ class ReachProbabilityBound:
 @_equation("EQ-DYN-BARRIER-002")
 @_equation("EQ-DYN-BARRIER-003")
 @_source("REF-PRAJNA-JADBABAIE-PAPPAS-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bound_reach_probability", operation="dynamics.barrier.reach_probability"
+)
 def bound_reach_probability(
     drift: Field,
     diffusion: Field,

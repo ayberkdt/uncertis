@@ -76,6 +76,7 @@ from numbers import Real
 from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled as _compiled
@@ -2901,6 +2902,9 @@ _UNARY_RULES: dict[str, Callable[[TruncatedSeries], TruncatedSeries]] = {
         "truncation convention for independent expansion variables. Locator read in "
         "the archived copy saved by hand."
     ),
+)
+@_scientific_method(
+    "uncertis.series_variables", operation="numerics.differential_algebra.variables"
 )
 def series_variables(
     center: Sequence[float | Fraction],

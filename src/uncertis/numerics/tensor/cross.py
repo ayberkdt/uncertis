@@ -30,6 +30,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real, seeded_generator
 from uncertis.numerics.tensor.train import TensorTrain
@@ -374,6 +375,9 @@ def _divided(row: Sequence[float], factor: _Factor) -> list[float]:
 @_source("REF-OSELEDETS-TYRTYSHNIKOV-2010", where=None, relation="background")
 @_source("REF-GOREINOV-ETAL-2010", where=None, relation="background")
 @_source("REF-DOLGOV-SAVOSTYANOV-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.interpolate_tensor", operation="numerics.tensor.cross_interpolation"
+)
 def interpolate_tensor(
     function: Callable[[Index], float],
     shape: Sequence[int],

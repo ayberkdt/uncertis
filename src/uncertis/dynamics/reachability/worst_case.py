@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.dynamics.reachability._norms import WeightedNorm
@@ -83,6 +84,9 @@ class WorstCaseOutput:
 
 @_equation("EQ-REACH-WORST-001")
 @_source("REF-LE-GUERNIC-GIRARD-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.worst_case_output", operation="dynamics.reachability.worst_case_output"
+)
 def worst_case_output(
     matrix: Rows,
     effect: Rows,

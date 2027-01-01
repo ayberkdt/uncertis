@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_real
 from uncertis.inverse.pose_graphs.certified import RelativePose, spectral_guess
@@ -204,6 +205,9 @@ class AdjustedPoses:
 @_equation("EQ-POSE-ADJ-002")
 @_source("REF-BARFOOT-2024", where=None, relation="background")
 @_source("REF-SOLA-ETAL-2018", where=None, relation="background")
+@_scientific_method(
+    "uncertis.adjust_poses", operation="inverse.estimation.pose_adjustment"
+)
 def adjust_poses(
     links: Sequence[GroupLink],
     *,

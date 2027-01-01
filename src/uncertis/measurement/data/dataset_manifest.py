@@ -235,6 +235,7 @@ def _safe_relative_path(path: object) -> str:
     review="locator_checked",
     relation="background",
 )
+@_scientific_method("uncertis.sha256_file", operation="measurement.data.file_digest")
 def sha256_file(path: str | Path, *, chunk_size: int = 1 << 20) -> tuple[int, str]:
     """Return the byte size and SHA-256 hex digest of a file, read in chunks.
 

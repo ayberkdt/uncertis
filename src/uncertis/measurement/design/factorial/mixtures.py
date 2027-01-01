@@ -234,6 +234,9 @@ def pseudo_components(
 
 @_equation("EQ-MEAS-DOE-009")
 @_source("REF-SCHEFFE-1958", where=None, relation="background")
+@_scientific_method(
+    "uncertis.scheffe_terms", operation="measurement.design.model_terms"
+)
 def scheffe_terms(components: int, model: str) -> tuple[str, ...]:
     """Return the term names of a Scheffe model.
 
@@ -280,6 +283,9 @@ def scheffe_terms(components: int, model: str) -> tuple[str, ...]:
 
 @_equation("EQ-MEAS-DOE-009")
 @_source("REF-SCHEFFE-1958", where=None, relation="background")
+@_scientific_method(
+    "uncertis.scheffe_matrix", operation="measurement.design.model_matrix"
+)
 def scheffe_matrix(rows: Sequence[Sequence[float]], model: str) -> tuple[Row, ...]:
     """Return the model matrix of a Scheffe polynomial.
 

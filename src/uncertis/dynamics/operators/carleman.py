@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, known_number
 from uncertis.dynamics.operators._columns import image, inner, length
@@ -515,6 +516,9 @@ class CarlemanSystem:
 
 @_equation("EQ-CARL-001")
 @_source("REF-LIU-ETAL-2021", where=None, relation="background")
+@_scientific_method(
+    "uncertis.carleman_system", operation="dynamics.operators.linear_embedding"
+)
 def carleman_system(
     vector_field: Callable[[Sequence[Any]], Sequence[Any]],
     center: Sequence[float],

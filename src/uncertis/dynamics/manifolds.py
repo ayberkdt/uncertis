@@ -40,6 +40,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number, positive_real
 from uncertis.dynamics.continuation import ContinuationError, _eliminate
@@ -154,6 +155,10 @@ class ManifoldChart:
 @_equation("EQ-DYN-MAN-001")
 @_source("REF-CABRE-FONTICH-DELALLAVE-2005", where=None, relation="background")
 @_source("REF-HARO-ETAL-2016", where="Chapter 2", relation="background")
+@_scientific_method(
+    "uncertis.parameterize_manifold",
+    operation="dynamics.manifolds.equilibrium_manifold",
+)
 def parameterize_manifold(
     function: Callable[[Sequence[Any]], Sequence[Any]],
     equilibrium: Sequence[float],
@@ -393,6 +398,9 @@ def _homological(
 
 @_equation("EQ-DYN-MAN-002")
 @_source("REF-KOON-ETAL-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.orbit_manifold_seeds", operation="dynamics.manifolds.orbit_manifold"
+)
 def orbit_manifold_seeds(
     flow: TaylorFlow,
     orbit: PeriodicOrbit,

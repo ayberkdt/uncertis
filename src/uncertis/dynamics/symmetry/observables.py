@@ -46,6 +46,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.symmetry._exponential import exact_action
@@ -507,6 +508,9 @@ def _rounded(value: Fraction, error: Fraction) -> ExactValue:
 
 @_equation("EQ-SYM-OBS-001")
 @_source("REF-KOOPMAN-1931", where=None, relation="background")
+@_scientific_method(
+    "uncertis.closed_observables", operation="dynamics.symmetry.closed_observables"
+)
 def closed_observables(system: PolynomialSystem, degree: int) -> ClosedObservables:
     """Return the largest set of polynomials of a degree that a system maps into itself.
 
@@ -667,6 +671,7 @@ def _tame(system: PolynomialSystem) -> bool:
 
 @_equation("EQ-SYM-OBS-002")
 @_source("REF-ISSERLIS-1918", where=None, relation="background")
+@_scientific_method("uncertis.normal_start", operation="stats.moments.normal_law")
 def normal_start(
     mean: Sequence[float | Fraction], covariance: Sequence[Sequence[float | Fraction]]
 ) -> Moments:
@@ -725,6 +730,7 @@ def normal_start(
 
 
 @_equation("EQ-SYM-OBS-002")
+@_scientific_method("uncertis.independent_start", operation="stats.moments.product_law")
 def independent_start(moments: Sequence[Callable[[int], Any]]) -> Moments:
     """Return the moments of independent states as a random start.
 

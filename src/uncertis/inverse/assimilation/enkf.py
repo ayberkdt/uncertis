@@ -378,6 +378,9 @@ def _gaussian_noise(gauss: Callable[[], float], lower: Matrix) -> Vector:
 
 @_equation("EQ-DA-ENKF-002")
 @_source("REF-EVENSEN-2003", where=None, relation="background")
+@_scientific_method(
+    "uncertis.initial_ensemble", operation="inverse.assimilation.initial_ensemble"
+)
 def initial_ensemble(
     model: AdditiveGaussianModel,
     size: int,
@@ -463,6 +466,9 @@ def inflate(ensemble: Ensemble, factor: float) -> Ensemble:
 @_equation("EQ-DA-ENKF-001")
 @_equation("EQ-FILT-SSM-002")
 @_source("REF-EVENSEN-1994", where=None, relation="background")
+@_scientific_method(
+    "uncertis.ensemble_forecast", operation="inverse.assimilation.ensemble_forecast"
+)
 def ensemble_forecast(
     model: AdditiveGaussianModel,
     ensemble: Ensemble,

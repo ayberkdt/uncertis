@@ -49,6 +49,7 @@ from functools import partial
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -254,6 +255,9 @@ def _thresholds(absolute: float | Sequence[float], size: int) -> Vector:
 
 @_equation("EQ-ODE-DAE-002")
 @_source("REF-HAIRER-WANNER-1996", where="Section VI.1", relation="background")
+@_scientific_method(
+    "uncertis.consistent_start", operation="numerics.ode.consistent_start"
+)
 def consistent_start(
     rhs: Callable[..., Sequence[Any]],
     guess: Sequence[float],
@@ -1124,6 +1128,9 @@ def _size(values: Sequence[float], widths: Sequence[float]) -> float:
 @_equation("EQ-ODE-DAE-001")
 @_source("REF-HAIRER-WANNER-1996", where="Section IV.8", relation="background")
 @_source("REF-HAIRER-WANNER-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.integrate_stiff", operation="numerics.ode.stiff_integration"
+)
 def integrate_stiff(
     rhs: Callable[..., Sequence[Any]],
     initial: Sequence[float],

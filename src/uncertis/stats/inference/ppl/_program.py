@@ -88,6 +88,7 @@ from functools import partial
 from typing import Any, Literal, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import Followed
 from uncertis.core._plain import plain
@@ -404,6 +405,9 @@ _CACHE_LIMIT = 4096
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method(
+    "uncertis.bijection_for", operation="stats.inference.support_bijection"
+)
 def bijection_for(support: object, *, site: str = "site") -> Bijection:
     """Choose the bijection to unconstrained space for an interval support.
 
@@ -653,6 +657,9 @@ def _step_value(values: Sequence[Any]) -> Any:
 
 
 @_source("REF-BINGHAM-ETAL-2019", where=None, relation="background")
+@_scientific_method(
+    "uncertis.elementwise", operation="stats.inference.elementwise_laws"
+)
 def elementwise(factory: Callable[..., object], *arguments: object) -> tuple[Any, ...]:
     """Build one distribution per element by broadcasting arguments.
 
@@ -2809,6 +2816,7 @@ class ModelHandle:
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method("uncertis.condition", operation="stats.inference.conditioned_model")
 def condition(model: Model, data: Mapping[str, object]) -> Model:
     """Return a model in which the named sites are observed with ``data``.
 
@@ -4323,6 +4331,7 @@ def _next_prefix(choices: Sequence[tuple[str, tuple[Any, ...], int]]) -> tuple[
 )
 @_source("REF-CARLIN-CHIB-1995", where=None, relation="background")
 @_source("REF-CARPENTER-ETAL-2017", where=None, relation="background")
+@_scientific_method("uncertis.trace", operation="stats.inference.model_trace")
 def trace(model: Model) -> ModelIR:
     """Execute a model and return its intermediate representation.
 

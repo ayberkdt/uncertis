@@ -43,6 +43,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -418,6 +419,10 @@ class ShapedCurve:
 
 @_equation("EQ-GEO-CURVE-002")
 @_source("REF-LEE-2018", where=None, relation="background")
+@_scientific_method(
+    "uncertis.curve_from_curvatures",
+    operation="numerics.geometry.curve_from_curvatures",
+)
 def curve_from_curvatures(
     curvatures: Sequence[Callable[[Any], Any] | float],
     length: float,

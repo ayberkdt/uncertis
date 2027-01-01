@@ -525,6 +525,9 @@ def _matern_builder(order: int) -> _Builder:
         "representations."
     ),
 )
+@_scientific_method(
+    "uncertis.matern_kernel", operation="uq.surrogates.state_space_kernel"
+)
 def matern_kernel(nu: float | Fraction) -> StateSpaceKernel:
     """Return the Matern kernel of half-integer smoothness in state-space form.
 

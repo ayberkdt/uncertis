@@ -887,6 +887,10 @@ def degrees_of_equivalence(fit: ConsensusFit) -> tuple[DegreeOfEquivalence, ...]
 
 @_equation("EQ-MEAS-ILC-004")
 @_source("REF-COX-2002", where=None, relation="background")
+@_scientific_method(
+    "uncertis.participant_covariance",
+    operation="measurement.comparison.consensus_covariance",
+)
 def participant_covariance(fit: ConsensusFit, index: int) -> float:
     """Return ``cov(x_i, mu)`` of a participant with a consensus it helped form.
 

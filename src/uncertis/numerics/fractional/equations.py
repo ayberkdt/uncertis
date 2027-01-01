@@ -15,6 +15,7 @@ from itertools import pairwise
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_real,
@@ -85,6 +86,9 @@ class FractionalSolution:
 @_equation("EQ-FRAC-IVP-002")
 @_source("REF-DIETHELM-2010", where=None, relation="background")
 @_source("REF-BRUNNER-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_fractional", operation="numerics.ode.fractional_initial_value"
+)
 def solve_fractional(
     right: RightHandSide,
     orders: float | Sequence[float],

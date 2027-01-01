@@ -43,6 +43,7 @@ from statistics import NormalDist
 from typing import Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.control.riccati import even, plus, times, transposed
@@ -672,6 +673,9 @@ class _Layout:
 @_source("REF-OKAMOTO-GOLDSHTEIN-TSIOTRAS-2018", where=None, relation="background")
 @_source("REF-BLACKMORE-ONO-WILLIAMS-2011", where=None, relation="background")
 @_source("REF-CALAFIORE-ELGHAOUI-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.steer_distribution", operation="dynamics.control.covariance_steering"
+)
 def steer_distribution(
     system: LinearStochasticSystem,
     state_cost: Rows,

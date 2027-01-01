@@ -41,6 +41,7 @@ from dataclasses import dataclass, replace
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -661,6 +662,9 @@ def _tables(
 @_equation("EQ-SUR-NEAR-001")
 @_source("REF-VECCHIA-1988", where=None, relation="background")
 @_source("REF-DATTA-ETAL-2016", where=None, relation="background")
+@_scientific_method(
+    "uncertis.neighbour_process", operation="uq.surrogates.neighbour_process"
+)
 def neighbour_process(
     points: Sequence[Sequence[float]],
     values: Sequence[float],
@@ -771,6 +775,9 @@ def _step(
 
 @_equation("EQ-SUR-NEAR-003")
 @_source("REF-GUINNESS-2021", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_neighbour_process", operation="uq.surrogates.neighbour_process_fit"
+)
 def fit_neighbour_process(
     points: Sequence[Sequence[float]],
     values: Sequence[float],

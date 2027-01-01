@@ -143,6 +143,10 @@ def normal_fisher_information(sigma: float) -> Matrix:
     relation="background",
     note="Locator read in the archived arXiv copy. Earlier locator: Section 4.1.",
 )
+@_scientific_method(
+    "uncertis.exponential_fisher_information",
+    operation="stats.information.fisher_information",
+)
 def exponential_fisher_information(rate: float) -> Matrix:
     """Return ``I(lambda) = 1/lambda^2`` for ``Exponential(lambda)``.
 
@@ -187,6 +191,10 @@ def exponential_fisher_information(rate: float) -> Matrix:
         "Gives the trigamma function used by the shape curvature. The "
         "shape-rate information matrix is a statistical derivation."
     ),
+)
+@_scientific_method(
+    "uncertis.gamma_fisher_information",
+    operation="stats.information.fisher_information",
 )
 def gamma_fisher_information(shape: float, rate: float = 1.0) -> Matrix:
     """Return the ``Gamma(k, lambda)`` information in ``(k, lambda)``.
@@ -238,6 +246,9 @@ def gamma_fisher_information(shape: float, rate: float = 1.0) -> Matrix:
         "Gives trigamma and beta normalization. The Fisher matrix entries arise "
         "by differentiating that normalization."
     ),
+)
+@_scientific_method(
+    "uncertis.beta_fisher_information", operation="stats.information.fisher_information"
 )
 def beta_fisher_information(alpha: float, beta: float) -> Matrix:
     """Return the ``Beta(a, b)`` information in ``(a, b)``.
@@ -317,6 +328,10 @@ _BERNOULLI = (
     relation="background",
     note="Locator read in the archived arXiv copy. Earlier locator: Section 3.1.",
 )
+@_scientific_method(
+    "uncertis.bernoulli_fisher_information",
+    operation="stats.information.fisher_information",
+)
 def bernoulli_fisher_information(p: float) -> Matrix:
     """Return ``I(p) = 1/(p (1 - p))`` for ``Bernoulli(p)``.
 
@@ -347,6 +362,10 @@ def bernoulli_fisher_information(p: float) -> Matrix:
     review="locator_checked",
     relation="background",
     note="Locator read in the archived arXiv copy. Earlier locator: Section 3.1.",
+)
+@_scientific_method(
+    "uncertis.binomial_fisher_information",
+    operation="stats.information.fisher_information",
 )
 def binomial_fisher_information(n: int, p: float) -> Matrix:
     """Return ``I(p) = n/(p (1 - p))`` for ``Binomial(n, p)`` with ``n`` known.
@@ -381,6 +400,10 @@ def binomial_fisher_information(n: int, p: float) -> Matrix:
     review="locator_checked",
     relation="background",
     note="Locator read in the archived arXiv copy. Earlier locator: Section 3.2.",
+)
+@_scientific_method(
+    "uncertis.poisson_fisher_information",
+    operation="stats.information.fisher_information",
 )
 def poisson_fisher_information(lam: float) -> Matrix:
     """Return ``I(lambda) = 1/lambda`` for ``Poisson(lambda)``.
@@ -935,6 +958,9 @@ def fisher_rao_bernoulli(p0: float, p1: float) -> float:
     relation="background",
     note="Locator read in the archived arXiv copy. Earlier locator: Section 3.1.",
 )
+@_scientific_method(
+    "uncertis.fisher_rao_binomial", operation="stats.information.fisher_rao_distance"
+)
 def fisher_rao_binomial(n: int, p0: float, p1: float) -> float:
     """Return ``2 sqrt(n) |asin sqrt(p0) - asin sqrt(p1)|`` (``n`` known).
 
@@ -977,6 +1003,9 @@ def fisher_rao_binomial(n: int, p0: float, p1: float) -> float:
     relation="background",
     note="Locator read in the archived arXiv copy. Earlier locator: Section 3.2.",
 )
+@_scientific_method(
+    "uncertis.fisher_rao_poisson", operation="stats.information.fisher_rao_distance"
+)
 def fisher_rao_poisson(lam0: float, lam1: float) -> float:
     """Return ``2 |sqrt(lambda0) - sqrt(lambda1)|`` between Poisson laws.
 
@@ -1011,6 +1040,9 @@ def fisher_rao_poisson(lam0: float, lam1: float) -> float:
     review="locator_checked",
     relation="background",
     note="Locator read in the archived arXiv copy. Earlier locator: Section 4.1.",
+)
+@_scientific_method(
+    "uncertis.fisher_rao_exponential", operation="stats.information.fisher_rao_distance"
 )
 def fisher_rao_exponential(rate0: float, rate1: float) -> float:
     """Return ``|log(lambda0/lambda1)|`` between exponential laws.
@@ -1053,6 +1085,9 @@ def fisher_rao_exponential(rate0: float, rate1: float) -> float:
     ),
 )
 @_source("REF-MIYAMOTO-ETAL-2024", where="Section 1", relation="background")
+@_scientific_method(
+    "uncertis.fisher_rao_normal_mean", operation="stats.information.fisher_rao_distance"
+)
 def fisher_rao_normal_mean(
     mean0: Iterable[object],
     mean1: Iterable[object],

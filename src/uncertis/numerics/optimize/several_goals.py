@@ -39,6 +39,7 @@ from random import Random
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, known_labels
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -61,6 +62,7 @@ def _beats(a: Sequence[Any], b: Sequence[Any]) -> bool:
 
 @_equation("EQ-OPT-GOALS-001")
 @_source("REF-DEB-ETAL-2002", where=None, relation="background")
+@_scientific_method("uncertis.front", operation="numerics.optimize.front")
 def front(points: Sequence[Sequence[Any]]) -> tuple[int, ...]:
     """Return the positions of the points that no other point beats.
 
@@ -111,6 +113,9 @@ def front(points: Sequence[Sequence[Any]]) -> tuple[int, ...]:
 
 
 @_equation("EQ-OPT-GOALS-002")
+@_scientific_method(
+    "uncertis.dominated_volume", operation="numerics.optimize.dominated_volume"
+)
 def dominated_volume(points: Sequence[Sequence[Any]], reference: Sequence[Any]) -> Any:
     """Return the volume between a set of points and a reference point.
 
@@ -335,6 +340,9 @@ def _descendant(
 
 @_equation("EQ-OPT-GOALS-003")
 @_source("REF-BEUME-NAUJOKS-EMMERICH-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.minimize_goals", operation="numerics.optimize.several_goals"
+)
 def minimize_goals(
     goals: Callable[[Vector], Sequence[float]],
     bounds: Sequence[tuple[float, float]],

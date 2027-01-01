@@ -406,6 +406,9 @@ def _observation_vector(observation: Sequence[float], size: int) -> Vector:
         "Gaussian innovation log density."
     ),
 )
+@_scientific_method(
+    "uncertis.gaussian_log_density", operation="inverse.filtering.log_density"
+)
 def gaussian_log_density(residual: Vector, covariance: Matrix) -> float:
     """Return ``log N(residual; 0, covariance)`` through a Cholesky factor.
 
@@ -498,6 +501,9 @@ def _spread(design: Matrix, covariance: Matrix) -> tuple[Matrix, Matrix]:
         "covariance. The implementation obtains it through Cholesky solves."
     ),
 )
+@_scientific_method(
+    "uncertis.gain_from_cross_covariance", operation="inverse.filtering.gain"
+)
 def gain_from_cross_covariance(cross: Matrix, innovation_covariance: Matrix) -> Matrix:
     """Return ``K = C S^-1`` by Cholesky solves, never by explicit inversion.
 
@@ -536,6 +542,9 @@ def gain_from_cross_covariance(cross: Matrix, innovation_covariance: Matrix) -> 
     ),
 )
 @_source("REF-SIMON-2006", where="Chapter 5", relation="background")
+@_scientific_method(
+    "uncertis.linear_gaussian_update", operation="inverse.filtering.measurement_update"
+)
 def linear_gaussian_update(
     predicted: GaussianState,
     observation: Sequence[float],

@@ -220,6 +220,9 @@ def _codes(
 
 @_equation("EQ-MEAS-DOE-100")
 @_equation("EQ-MEAS-DOE-101")
+@_scientific_method(
+    "uncertis.mixed_exact_pattern", operation="measurement.design.word_length_pattern"
+)
 def mixed_exact_pattern(
     design: Sequence[Sequence[int]], levels: Sequence[int] | None = None
 ) -> tuple[Fraction, ...]:

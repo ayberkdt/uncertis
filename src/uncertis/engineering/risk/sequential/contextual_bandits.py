@@ -763,6 +763,9 @@ def _unit_contexts(n_arms: int, dimension: int) -> ContextSampler:
 @_equation("EQ-RISK-LINUCB-003")
 @_source("REF-AGRAWAL-GOYAL-2013", where=None, relation="background")
 @_source("REF-LI-ETAL-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.simulate_linear_bandit", operation="engineering.risk.bandit_learning"
+)
 def simulate_linear_bandit(
     policy: LinUCB | LinearThompsonSampling | str,
     parameters: Sequence[float] | Sequence[Sequence[float]],

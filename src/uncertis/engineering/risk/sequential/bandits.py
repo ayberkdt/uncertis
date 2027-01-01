@@ -199,6 +199,9 @@ def _priors(
     note="Locator read in the archived arXiv copy.",
 )
 @_source("REF-THOMPSON-1933", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bernoulli_bandit", operation="engineering.risk.bandit_learning"
+)
 def bernoulli_bandit(
     environment: Sequence[float] | RewardFunction,
     horizon: int,

@@ -1434,6 +1434,9 @@ def _expand(
     note="Locator read in the archived arXiv copy.",
 )
 @_source("REF-GILES-2015", where=None, relation="background")
+@_scientific_method(
+    "uncertis.multilevel_mcmc", operation="inverse.sampling.multilevel_expectation"
+)
 def multilevel_mcmc(
     log_densities: Sequence[LogFunction],
     quantity: Quantity | Sequence[Quantity],

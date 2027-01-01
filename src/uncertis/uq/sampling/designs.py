@@ -263,6 +263,7 @@ def latin_hypercube(
         "Section 15.4 concerns the Koksma-Hlawka inequality."
     ),
 )
+@_scientific_method("uncertis.radical_inverse", operation="uq.sampling.radical_inverse")
 def radical_inverse(
     index: int, base: int, permutation: tuple[int, ...] | None = None
 ) -> float:

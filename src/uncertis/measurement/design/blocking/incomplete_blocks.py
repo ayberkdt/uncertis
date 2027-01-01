@@ -1726,6 +1726,10 @@ _SHEET_TAIL = ("actual_setting", "response", "notes")
 @_equation("EQ-MEAS-DOE-016")
 @_equation("EQ-MEAS-DOE-018")
 @_equation("EQ-MEAS-DOE-022")
+@_scientific_method(
+    "uncertis.reproduce_blocks_ext_randomization",
+    operation="measurement.design.replayed_randomization",
+)
 def reproduce_blocks_ext_randomization(
     record: RandomizationRecord,
 ) -> RandomizationRecord:

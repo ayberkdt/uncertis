@@ -48,6 +48,7 @@ from functools import cache, lru_cache
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.numerics.lie.algebra import LieAlgebra, form_signature
@@ -386,6 +387,9 @@ def _in_brackets(
 
 @_equation("EQ-LIE-BCH-001")
 @_source("REF-CASAS-MURUA-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.product_series", operation="numerics.lie.product_logarithm_series"
+)
 def product_series(factors: Sequence[tuple[str, Any]], order: int) -> LieSeries:
     """Return ``log(exp(c_1 L_1) exp(c_2 L_2) ...)`` as a series of brackets.
 
@@ -428,6 +432,10 @@ def product_series(factors: Sequence[tuple[str, Any]], order: int) -> LieSeries:
 @lru_cache(maxsize=_LARGEST_ORDER)
 @_equation("EQ-LIE-BCH-001")
 @_source("REF-CASAS-MURUA-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.baker_campbell_hausdorff",
+    operation="numerics.lie.product_logarithm_series",
+)
 def baker_campbell_hausdorff(order: int) -> LieSeries:
     """Return ``log(exp(X) exp(Y))`` as a series of brackets of ``X`` and ``Y``.
 
@@ -443,6 +451,7 @@ def baker_campbell_hausdorff(order: int) -> LieSeries:
 
 @_equation("EQ-LIE-BCH-003")
 @_source("REF-CASAS-MURUA-NADINIC-2012", where=None, relation="background")
+@_scientific_method("uncertis.zassenhaus", operation="numerics.lie.product_formula")
 def zassenhaus(order: int) -> tuple[LieSeries, ...]:
     """Return the exponents of ``exp(X + Y) = exp(X) exp(Y) exp(C_2) exp(C_3) ...``.
 
@@ -486,6 +495,9 @@ def zassenhaus(order: int) -> tuple[LieSeries, ...]:
 
 @_equation("EQ-LIE-BCH-004")
 @_source("REF-HAIRER-LUBICH-WANNER-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.splitting_error", operation="numerics.lie.splitting_error"
+)
 def splitting_error(steps: Sequence[tuple[str, Any]], order: int = 6) -> SplittingError:
     """Return the order and the leading error of a product of flows.
 
@@ -587,6 +599,7 @@ def _absolute_bernoulli(count: int) -> list[Fraction]:
 
 
 @_equation("EQ-LIE-BCH-002")
+@_scientific_method("uncertis.bracket_bound", operation="numerics.lie.bracket_bound")
 def bracket_bound(algebra: LieAlgebra) -> float:
     """Return a proved ``m`` with ``|[x, y]| <= m |x| |y|`` for Euclidean norms.
 
@@ -688,6 +701,9 @@ def _length_up(vector: Sequence[Any]) -> Fraction:
 @_equation("EQ-LIE-BCH-001")
 @_equation("EQ-LIE-BCH-002")
 @_source("REF-BLANES-CASAS-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.logarithm_of_product", operation="numerics.lie.product_logarithm"
+)
 def logarithm_of_product(
     x: Sequence[Any],
     y: Sequence[Any],
@@ -751,6 +767,7 @@ def _float_up(value: Fraction) -> float:
 
 @_equation("EQ-LIE-BCH-001")
 @_source("REF-REUTENAUER-1993", where=None, relation="background")
+@_scientific_method("uncertis.group_law", operation="numerics.lie.group_law")
 def group_law(
     algebra: LieAlgebra, x: Sequence[Any], y: Sequence[Any]
 ) -> tuple[Any, ...]:

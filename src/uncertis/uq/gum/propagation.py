@@ -1703,6 +1703,9 @@ def flag_repeated_inputs(
         "the archived open-access copy (www.bipm.org)."
     ),
 )
+@_scientific_method(
+    "uncertis.polar_to_rectangular", operation="uq.gum.polar_to_rectangular"
+)
 def polar_to_rectangular(modulus: Any, argument: Any) -> tuple[Any, Any]:
     """Return the real and imaginary parts of ``modulus * exp(i argument)``.
 
@@ -1731,6 +1734,7 @@ def polar_to_rectangular(modulus: Any, argument: Any) -> tuple[Any, Any]:
         "matching complex-product propagation was not located."
     ),
 )
+@_scientific_method("uncertis.complex_product", operation="uq.gum.complex_product")
 def complex_product(a: tuple[Any, Any], b: tuple[Any, Any]) -> tuple[Any, Any]:
     """Return the product of two complex numbers given as real pairs.
 
@@ -1759,6 +1763,7 @@ def complex_product(a: tuple[Any, Any], b: tuple[Any, Any]) -> tuple[Any, Any]:
         "complex-quotient propagation was not located."
     ),
 )
+@_scientific_method("uncertis.complex_quotient", operation="uq.gum.complex_quotient")
 def complex_quotient(a: tuple[Any, Any], b: tuple[Any, Any]) -> tuple[Any, Any]:
     """Return the quotient of two complex numbers given as real pairs.
 

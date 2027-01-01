@@ -14,6 +14,7 @@ from operator import mul, truediv
 from typing import Any, TypeVar
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._complex_rows import triangular_sylvester
 from uncertis.numerics.linalg.nonsymmetric import balance
@@ -51,6 +52,9 @@ class MatrixSolution:
 
 @_equation("EQ-MATEQ-SYL-001")
 @_source("REF-GOLUB-NASH-VAN-LOAN-1979", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_sylvester", operation="numerics.matrix_equations.sylvester"
+)
 def solve_sylvester(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
     """Solve ``A X + X B = C``.
 
@@ -120,6 +124,7 @@ def solve_sylvester(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
 
 @_equation("EQ-MATEQ-SYL-001")
 @_source("REF-SIMONCINI-2016", where=None, relation="background")
+@_scientific_method("uncertis.solve_stein", operation="numerics.matrix_equations.stein")
 def solve_stein(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
     """Solve ``X - A X B = C``.
 
@@ -189,6 +194,9 @@ def solve_stein(a: Matrix, b: Matrix, c: Matrix) -> MatrixSolution:
 
 @_equation("EQ-MATEQ-LYAP-001")
 @_source("REF-HAMMARLING-1982", where=None, relation="background")
+@_scientific_method(
+    "uncertis.lyapunov_factor", operation="numerics.matrix_equations.lyapunov_factor"
+)
 def lyapunov_factor(
     state: Matrix, inputs: Matrix, *, mass: Matrix | None = None
 ) -> tuple[tuple[float, ...], ...]:

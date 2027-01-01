@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Added (605 method contracts, ADR-0768)
+
+- Every exported function that does not draw has a method contract in `science/ykn/contracts.json`: 605 are new, with 1,563 claims. They name
+  assumptions and limitations together with the sentence and the place they rest on, and say what bounds the error of the result. Only the model
+  that wrote them has read them (`x_review: model_drafted`).
+
 ### Changed (method contracts, ADR-0768)
 
 - Methods with the same assumption name it alike: `science/ykn/assumptions.json` holds 96 shared assumptions with a sentence on what fails

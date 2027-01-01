@@ -34,6 +34,7 @@ from operator import mul
 from typing import Final, Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.numerics.linalg import symmetric_eigen
@@ -47,6 +48,9 @@ _ROOT: Final = math.sqrt(2.0)
 
 
 @_equation("EQ-OPT-CONE-001")
+@_scientific_method(
+    "uncertis.matrix_to_vector", operation="numerics.optimize.symmetric_vector"
+)
 def matrix_to_vector(matrix: Sequence[Sequence[float]]) -> Vector:
     """Return a symmetric matrix as a vector with the same scalar product.
 
@@ -63,6 +67,9 @@ def matrix_to_vector(matrix: Sequence[Sequence[float]]) -> Vector:
 
 
 @_equation("EQ-OPT-CONE-001")
+@_scientific_method(
+    "uncertis.vector_to_matrix", operation="numerics.optimize.symmetric_matrix"
+)
 def vector_to_matrix(vector: Sequence[float]) -> Table:
     """Return the symmetric matrix of a vector.
 

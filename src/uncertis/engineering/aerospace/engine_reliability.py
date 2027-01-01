@@ -2033,6 +2033,10 @@ def _empirical_quantile(sorted_values: Sequence[float], level: float) -> float:
         "separate."
     ),
 )
+@_scientific_method(
+    "uncertis.propagate_reliability",
+    operation="engineering.aerospace.engine_reliability.propagation",
+)
 def propagate_reliability(
     model: Callable[[Mapping[str, float]], float],
     inputs: Mapping[str, Law],

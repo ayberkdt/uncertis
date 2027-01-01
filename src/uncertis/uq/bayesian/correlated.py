@@ -94,6 +94,7 @@ def _orthonormal(order: int, x: float) -> tuple[float, float]:
 
 @_equation("EQ-MEAS-GUM-074")
 @cache
+@_scientific_method("uncertis.gauss_hermite_rule", operation="uq.bayesian.hermite_rule")
 def gauss_hermite_rule(order: int) -> tuple[tuple[float, ...], tuple[float, ...]]:
     """Return the Gauss-Hermite rule for the standard normal weight.
 

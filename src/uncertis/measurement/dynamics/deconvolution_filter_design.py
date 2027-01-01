@@ -383,6 +383,9 @@ def _frequencies(values: Sequence[float]) -> Vector:
 
 
 @_equation("EQ-MEAS-SIG-160")
+@_scientific_method(
+    "uncertis.frequency_grid", operation="measurement.signal.frequency_grid"
+)
 def frequency_grid(count: int) -> Vector:
     """Return ``count`` equally spaced midpoints of ``(0, pi)``.
 
@@ -410,6 +413,9 @@ def frequency_grid(count: int) -> Vector:
 
 
 @_equation("EQ-MEAS-SIG-160")
+@_scientific_method(
+    "uncertis.butterworth_lowpass", operation="measurement.signal.filter_magnitude"
+)
 def butterworth_lowpass(
     frequencies: Sequence[float], cutoff: float, order: int
 ) -> Vector:
@@ -861,6 +867,9 @@ def filter_coefficient_uncertainty(
 
 
 @_equation("EQ-MEAS-SIG-162")
+@_scientific_method(
+    "uncertis.aligned_reference", operation="measurement.dynamics.aligned_record"
+)
 def aligned_reference(
     design: DeconvolutionFilterDesign, true_input: Sequence[float]
 ) -> Vector:

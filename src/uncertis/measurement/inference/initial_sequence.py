@@ -434,6 +434,10 @@ def initial_sequence_thinning_rule(
         "The Geyer initial sequence estimator and cap on stride are separate."
     ),
 )
+@_scientific_method(
+    "uncertis.initial_sequence_thinned_sampler",
+    operation="stats.simulation.thinned_sampler",
+)
 def initial_sequence_thinned_sampler(
     chain_sampler: Callable[[object, RandomStream, int], Sequence[Sequence[float]]],
     draws: int,

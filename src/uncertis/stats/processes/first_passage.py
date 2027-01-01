@@ -18,6 +18,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real, positive_real
 from uncertis.numerics.autodiff.differentiated import Differentiated
@@ -112,6 +113,7 @@ class FirstPassage:
 
 @_equation("EQ-PROC-PASSAGE-001")
 @_source("REF-BUONOCORE-NOBILE-RICCIARDI-1987", where=None, relation="background")
+@_scientific_method("uncertis.first_passage", operation="stats.processes.first_passage")
 def first_passage(
     process: BrownianMotion | OrnsteinUhlenbeck,
     boundary: Boundary,

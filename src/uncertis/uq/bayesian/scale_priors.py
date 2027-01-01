@@ -67,6 +67,9 @@ _SAMPLE_STEP = 0.01
 @_equation("EQ-MEAS-GUM-061")
 @_source("REF-DAVIS-RABINOWITZ-1984", where=None, relation="background")
 @cache
+@_scientific_method(
+    "uncertis.gauss_legendre_rule", operation="uq.bayesian.legendre_rule"
+)
 def gauss_legendre_rule(order: int) -> tuple[tuple[float, ...], tuple[float, ...]]:
     """Return Gauss-Legendre nodes and weights on ``[-1, 1]``.
 
@@ -213,6 +216,7 @@ class ScalePrior:
 
 
 @_equation("EQ-MEAS-GUM-060")
+@_scientific_method("uncertis.half_normal_prior", operation="uq.bayesian.scale_prior")
 def half_normal_prior(
     scale: float, lower: float = 0.0, upper: float = math.inf
 ) -> ScalePrior:

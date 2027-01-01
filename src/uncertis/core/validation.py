@@ -56,6 +56,9 @@ def require_non_negative_integer(value: object, *, name: str) -> int:
 
 @_equation("EQ-PROB-001")
 @_source("REF-KOLMOGOROV-1956", where="Chapter I, Section 2", relation="background")
+@_scientific_method(
+    "uncertis.require_probability", operation="core.validation.probability"
+)
 def require_probability(value: object, *, name: str = "p") -> float:
     """Validate and return a finite probability in the closed unit interval.
 
@@ -143,6 +146,9 @@ def require_finite_real(value: object, *, name: str) -> float:
     relation="background",
     note="Locator read in the archived open-access copy (docs.python.org).",
 )
+@_scientific_method(
+    "uncertis.require_finite_complex", operation="core.validation.complex_number"
+)
 def require_finite_complex(value: object, *, name: str) -> complex:
     """Validate and return a finite complex number.
 
@@ -175,6 +181,10 @@ def require_finite_complex(value: object, *, name: str) -> complex:
     where="Python 3.12 math: math.isfinite",
     review="locator_checked",
     relation="background",
+)
+@_scientific_method(
+    "uncertis.require_non_negative_finite_real",
+    operation="core.validation.non_negative_number",
 )
 def require_non_negative_finite_real(value: object, *, name: str) -> float:
     """Validate and return a finite non-negative real number.
@@ -213,6 +223,7 @@ def require_non_negative_finite_real(value: object, *, name: str) -> float:
         "input contract."
     ),
 )
+@_scientific_method("uncertis.coerce_finite_sample", operation="core.validation.sample")
 def coerce_finite_sample(
     values: Iterable[object], *, name: str = "values"
 ) -> tuple[float, ...]:

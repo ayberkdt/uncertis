@@ -61,6 +61,7 @@ from pathlib import Path
 from typing import Any, Final, TypeVar, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.arithmetic import check_arithmetic
 
@@ -721,6 +722,7 @@ class KernelReport:
 
 
 @_equation("EQ-LINALG-EXACT-001")
+@_scientific_method("uncertis.kernel_report", operation="core.kernels.state_report")
 def kernel_report() -> KernelReport:
     """Return whether compiled kernels are used, why not, and how often.
 
@@ -752,6 +754,7 @@ def kernel_report() -> KernelReport:
 
 @contextmanager
 @_equation("EQ-LINALG-EXACT-001")
+@_scientific_method("uncertis.use_kernels", operation="core.kernels.mode_switch")
 def use_kernels(mode: str) -> Iterator[None]:
     """Use kernels, do without them, or check them, inside a ``with`` block.
 
