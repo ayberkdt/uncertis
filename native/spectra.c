@@ -733,7 +733,7 @@ static PyObject *run_schur_vectors(PyObject *const *args, Py_ssize_t count, PyOb
     if (load_square(args[0], &t) && load_square(args[1], &turned) &&
         load_vector(args[2], n, weights, 1))
         found = PyTuple_New(n);
-    for (Py_ssize_t i = 0; i < n; i++)
+    for (Py_ssize_t i = 0; found != NULL && i < n; i++)
         for (Py_ssize_t j = 0; j < n; j++) {
             small = fabs(row_of(&t, i)[j]) > small ? fabs(row_of(&t, i)[j]) : small;
             row_of(&lines, j)[i] = row_of(&turned, i)[j];

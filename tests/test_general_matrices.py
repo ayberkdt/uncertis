@@ -16,7 +16,7 @@ from typing import Any
 import matrix_helpers
 from test_kernels import MODULE
 
-from uncertis.core import use_kernels
+from uncertis.core import kernel_report, use_kernels
 from uncertis.numerics.linalg import (
     balance,
     eigen_nonsymmetric,
@@ -261,6 +261,31 @@ class Eigenvectors(unittest.TestCase):
                     self.assertEqual(set(values), {0j})
                     for x in vectors:
                         self.assertAlmostEqual(abs(x[0]), 1.0, delta=1e-12)
+
+    @unittest.skipIf(MODULE is None, "the compiled kernels are not built")
+    def test_vectors_that_grow_stay_in_the_kernel(self) -> None:
+        """Between equal eigenvalues a vector grows 52 binary digits for each of them.
+
+        The kernel divides in time, as the function does. If it did not, the numbers
+        would leave the range, and the function would have to do the work.
+        """
+        n = 48
+        real = [[float(j == i + 1) for j in range(n)] for i in range(n)]
+        turning = [[float(j == i + 2) for j in range(n)] for i in range(n)]
+        for i in range(0, n, 2):
+            turning[i][i + 1], turning[i + 1][i] = 1.0, -1.0
+        for name, a in (("real", real), ("complex", turning)):
+            with self.subTest(name):
+                with use_kernels("off"):
+                    expected = eigen_nonsymmetric(a)
+                with use_kernels("on"):
+                    before = kernel_report().calls
+                    found = eigen_nonsymmetric(a)
+                    after = kernel_report().calls
+                self.assertEqual(found, expected)
+                kernel = next(k for k in after if k.endswith("schur_vectors"))
+                taken, aside = before.get(kernel, (0, 0))
+                self.assertEqual(after[kernel], (taken + 1, aside))
 
     def test_units_of_the_states(self) -> None:
         """The vectors have the units of the states, and the values do not change."""

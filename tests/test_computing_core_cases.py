@@ -1,4 +1,4 @@
-"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0730).
+"""The benchmark cases of the computing core as tests (ADR-0699 to ADR-0767).
 
 Times depend on the machine, so ``benchmarks/computing_core.py`` measures them, and no
 test does. What can be tested is that a result does not depend on the kernels, and
@@ -189,11 +189,11 @@ class Cases(unittest.TestCase):
                     )
                     for kernel, counts in after.items()
                 }
-                aside = [kernel for kernel, (_, passed) in changed.items() if passed]
-                aside = [
-                    kernel for kernel in aside if kernel not in ASIDE.get(name, ())
-                ]
-                self.assertEqual(aside, [])
+                allowed = set(ASIDE.get(name, ()))
+                if excluded:  # A solver in Python hands dual numbers to a record.
+                    allowed.add("record")
+                aside = {kernel for kernel, (_, passed) in changed.items() if passed}
+                self.assertEqual(aside - allowed, set())
                 used = {
                     k.rsplit(".", 1)[-1] for k, (taken, _) in changed.items() if taken
                 }
