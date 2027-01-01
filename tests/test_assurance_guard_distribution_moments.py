@@ -34,7 +34,7 @@ import unittest
 from collections.abc import Callable
 from typing import Any
 
-import mpmath
+from arbitrary_precision import mpmath
 
 from uncertis.stats.distributions import (
     Affine,

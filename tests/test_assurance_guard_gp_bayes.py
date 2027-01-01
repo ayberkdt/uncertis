@@ -23,7 +23,7 @@ import types
 import unittest
 from unittest import mock
 
-import mpmath
+from arbitrary_precision import mpmath
 
 from uncertis.uq.surrogates.gaussian_process import fit_gaussian_process
 from uncertis.uq.surrogates.gp_bayes import (

@@ -12,7 +12,7 @@ import random
 import unittest
 from fractions import Fraction
 
-import mpmath
+from arbitrary_precision import mpmath
 
 from uncertis.numerics import admath
 from uncertis.numerics.differential_algebra import TruncatedSeries, monomial_basis

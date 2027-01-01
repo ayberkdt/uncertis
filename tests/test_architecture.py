@@ -7,6 +7,9 @@ import unittest
 from pathlib import Path
 
 SOURCE_ROOT = Path(__file__).parents[1] / "src" / "uncertis"
+TESTS = Path(__file__).parent
+#: Packages that the library and its tests can do without.
+OPTIONAL = {"flint", "matplotlib", "mpmath", "numpy", "scipy"}
 LAYER = {
     "uncertis": 0,
     "uncertis.core": 0,
@@ -220,6 +223,39 @@ def package_layer(module: str) -> int:
         if module == package or module.startswith(f"{package}."):
             return LAYER[package]
     raise KeyError(f"No architecture layer declared for {module}")
+
+
+def needed_without_a_word(path: Path) -> list[str]:
+    """Return the optional packages without which a test file cannot be loaded.
+
+    A file may import one of them at the top after it has raised ``SkipTest`` where the
+    package is missing, or within ``try``.
+    """
+    found: list[str] = []
+    for statement in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(statement, ast.Import):
+            names = [alias.name for alias in statement.names]
+        elif isinstance(statement, ast.ImportFrom) and not statement.level:
+            names = [statement.module or ""]
+        elif "SkipTest" in {
+            getattr(node, "attr", getattr(node, "id", ""))
+            for node in ast.walk(statement)
+        }:
+            break
+        else:
+            continue
+        found.extend(name for name in names if name.split(".")[0] in OPTIONAL)
+    return found
+
+
+class TestFiles(unittest.TestCase):
+    """The tests run where only Python is installed."""
+
+    def test_other_packages_are_optional(self) -> None:
+        """A file that needs one of them is skipped where it is missing."""
+        needed = {p.name: needed_without_a_word(p) for p in TESTS.glob("*.py")}
+        self.assertGreater(len(needed), 1000)
+        self.assertEqual({k: v for k, v in needed.items() if v}, {})
 
 
 class ArchitectureTests(unittest.TestCase):
