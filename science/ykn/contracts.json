@@ -43345,6 +43345,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.consensus_value#correlations_without_a_joint_law_refused",
+          "proposition": "For three laboratories a table with a correlation of -0.51 or -0.9 is refused, and -0.5 is accepted.",
+          "requirement": {
+            "kind": "code_test"
+          }
         }
       ],
       "lifecycle": "experimental",
@@ -106247,6 +106254,13 @@
           "proposition": "For three laboratories in two groups all entries agree with those worked out by hand.",
           "requirement": {
             "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.group_effect_covariance#correlations_without_a_joint_law_refused",
+          "proposition": "For a group of three a correlation of -0.51 or -0.9 is refused, and -0.5 is accepted.",
+          "requirement": {
+            "kind": "code_test"
           }
         }
       ],
@@ -368480,6 +368494,13 @@
           "proposition": "For five results of uncertainty 0.2 in one group with tau2 0.09 and rho 0.7, the squared uncertainty of the mean equals the closed-form variance to relative 1e-12.",
           "requirement": {
             "kind": "independent_numerical_test"
+          }
+        },
+        {
+          "claim_id": "uncertis.correlated_consensus#correlations_without_a_joint_law_refused",
+          "proposition": "For three laboratories a correlation of -0.51 or -0.9, given by groups or by a table, is refused, and -0.5 is accepted.",
+          "requirement": {
+            "kind": "code_test"
           }
         }
       ],

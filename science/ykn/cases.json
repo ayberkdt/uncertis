@@ -237665,5 +237665,65 @@
     },
     "basis": "self.assertAlmostEqual(out.speed / expected, 1.0, delta=1e-3)",
     "x_oracle": "closed_form"
+  },
+  {
+    "claim_id": "uncertis.group_effect_covariance#correlations_without_a_joint_law_refused",
+    "kind": "code_test",
+    "cases": [
+      "tests.test_measurement_msa_nested_consensus.CorrelatedConsensusTest::test_correlations_without_a_joint_law_are_refused"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "correlations_without_a_joint_law_are_refused"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "none",
+      "revision": "tests.test_measurement_msa_nested_consensus.CorrelatedConsensusTest::test_correlations_without_a_joint_law_are_refused"
+    },
+    "basis": "self.assertEqual(outcome, [refused] * len(calls))",
+    "x_oracle": "mathematical_property"
+  },
+  {
+    "claim_id": "uncertis.correlated_consensus#correlations_without_a_joint_law_refused",
+    "kind": "code_test",
+    "cases": [
+      "tests.test_measurement_msa_nested_consensus.CorrelatedConsensusTest::test_correlations_without_a_joint_law_are_refused"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "correlations_without_a_joint_law_are_refused"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "none",
+      "revision": "tests.test_measurement_msa_nested_consensus.CorrelatedConsensusTest::test_correlations_without_a_joint_law_are_refused"
+    },
+    "basis": "self.assertEqual(outcome, [refused] * len(calls))",
+    "x_oracle": "mathematical_property"
+  },
+  {
+    "claim_id": "uncertis.consensus_value#correlations_without_a_joint_law_refused",
+    "kind": "code_test",
+    "cases": [
+      "tests.test_measurement_msa_nested_consensus.CorrelatedConsensusTest::test_correlations_without_a_joint_law_are_refused"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "correlations_without_a_joint_law_are_refused"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "none",
+      "revision": "tests.test_measurement_msa_nested_consensus.CorrelatedConsensusTest::test_correlations_without_a_joint_law_are_refused"
+    },
+    "basis": "self.assertEqual(outcome, [refused] * len(calls))",
+    "x_oracle": "mathematical_property"
   }
 ]

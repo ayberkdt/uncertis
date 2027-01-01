@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Fixed (correlations that no joint law has, ADR-0768)
+
+- `measurement.correlated_consensus`, `group_effect_covariance` and `consensus_value` accepted correlations of the laboratory effects that cannot
+  occur together, such as -0.9 for three laboratories of one group, and returned a consensus with too small an uncertainty. They raise
+  `ValueError` now.
+
 ### Fixed (thin plates in a re-entry, ADR-0768)
 
 - `engineering.aerospace.simulate_fragment` chose its step from the path alone. A plate of 0.1 mm melts in about two seconds: with `max_step=4`

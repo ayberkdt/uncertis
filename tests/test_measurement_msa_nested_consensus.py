@@ -1032,7 +1032,7 @@ class CorrelatedConsensusTest(unittest.TestCase):
             [1.0, 1.1, 0.9],
             [0.05, 0.5, 0.05],
             tau2=1.0,
-            correlations={(0, 1): 0.9, (1, 2): 0.9, (0, 2): 0.5},
+            correlations={(0, 1): 0.9, (1, 2): 0.9, (0, 2): 0.7},
         )
         self.assertTrue(any(w < 0.0 for w in fit.weights))
         self.assertTrue(fit.notes)
@@ -1115,6 +1115,36 @@ class CorrelatedConsensusTest(unittest.TestCase):
             group_effect_covariance([0], 0.1, 0.1, [0.1, 0.1])
         with self.assertRaises(ValueError):
             correlated_consensus([1.0], [0.1], tau2=0.1)
+
+    def test_correlations_without_a_joint_law_are_refused(self) -> None:
+        """Three effects cannot all have a correlation below -1/2.
+
+        The variance of their sum is ``3 + 6 rho``, which is zero at -1/2. Below it
+        the functions returned a consensus with too small an uncertainty.
+        """
+        x, u = [10.0, 10.9, 9.1, 10.1], [0.5, 0.5, 0.5, 0.5]
+        groups = ("a", "a", "a", "b")
+        pairs = ((0, 1), (0, 2), (1, 2))
+        for rho, refused in ((-0.5, False), (-0.3, False), (-0.51, True), (-0.9, True)):
+            table = {pair: rho for pair in pairs}
+            calls = (
+                lambda r=rho: group_effect_covariance(groups, r, 0.1, [0.25] * 4),
+                lambda r=rho: correlated_consensus(
+                    x, u, tau2=0.1, groups=groups, rho=r
+                ),
+                lambda c=table: correlated_consensus(x, u, tau2=0.1, correlations=c),
+                lambda c=table: correlated_consensus(x, u, correlations=c),
+                lambda c=table: consensus_value(x, u, lab_effect_correlations=c),
+            )
+            outcome = []
+            for call in calls:
+                try:
+                    call()
+                except ValueError:
+                    outcome.append(True)
+                else:
+                    outcome.append(False)
+            self.assertEqual(outcome, [refused] * len(calls))
 
 
 if __name__ == "__main__":

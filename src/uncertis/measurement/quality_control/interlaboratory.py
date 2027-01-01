@@ -54,6 +54,7 @@ from uncertis.core import (
 from uncertis.core._checks import known_number
 from uncertis.core._plain import plain
 from uncertis.numerics.linalg import (
+    cholesky_semidefinite,
     inverse_spd,
     log_det_spd,
     solve_spd,
@@ -136,8 +137,9 @@ def _correlation_matrix(
         ``C`` with a unit diagonal, or ``None`` when ``C`` is the identity.
 
     Raises:
-        ValueError: If an index is out of range, a pair repeats a lab or a
-            correlation is outside ``(-1, 1)``.
+        ValueError: If an index is out of range, a pair repeats a lab, a
+            correlation is outside ``(-1, 1)`` or no joint law has these
+            correlations.
 
     References:
         [EQ-MEAS-ILC-001]. No mathematical equation is evaluated.
@@ -153,7 +155,15 @@ def _correlation_matrix(
         if not -1.0 < value < 1.0:
             raise ValueError("correlations must lie in (-1, 1)")
         c[i][j] = c[j][i] = value
-    return tuple(tuple(row) for row in c)
+    matrix = tuple(tuple(row) for row in c)
+    try:
+        cholesky_semidefinite(matrix)
+    except ValueError as error:
+        raise ValueError(
+            "no joint law has these correlations: their matrix is not positive "
+            "semidefinite"
+        ) from error
+    return matrix
 
 
 # --------------------------------------------------------------- the fit

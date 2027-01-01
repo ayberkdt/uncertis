@@ -87,6 +87,7 @@ The work found errors in the library, and each one is corrected and has a test:
 - `shift_sample_size` raised an error for 478 of 790 ordinary shifts, because its iteration can alternate between two sizes.
 - `simulate_fragment` did not resolve the heating of thin plates. With the largest step set to 4 s it let a plate of 0.1 mm survive that melts in about two seconds, and with the default step a foil of 0.05 mm ended with an overflow.
 - `simulate_entry` used one step for the whole flight. With the default step a vehicle of 0.3 kg/m^2 was 9 % too fast at 10 km.
+- `correlated_consensus` and `consensus_value` accepted correlations of three or more laboratories that no joint law has, and gave too small an uncertainty.
 
 ## Consequences
 
