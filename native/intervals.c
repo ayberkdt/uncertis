@@ -494,7 +494,7 @@ static PyObject *use_intervals(PyObject *module, PyObject *type)
         return NULL;
     }
     for (int j = 0; j < 2; j++) {
-        PyObject *slot = PyObject_GetAttrString(type, slots[j]);
+        PyObject *slot = attribute(type, slots[j]);
         if (slot == NULL)
             return NULL;
         if (Py_IS_TYPE(slot, &PyMemberDescr_Type)) {

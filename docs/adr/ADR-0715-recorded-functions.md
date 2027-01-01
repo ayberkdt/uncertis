@@ -39,7 +39,8 @@ branch, a law, or both.
    `RecordingError` says that the function depends on something else than its arguments. Uses inside of a
    compiled loop count. Whenever a record is compared, the records inside of it are compared as well. Until
    2026-12-30 this was missing in compiled code: in 4,096 uses of a record its own function was called 14 times and
-   a recorded function inside of it 6 times.
+   a recorded function inside of it 6 times. If memory is missing while the function runs for a comparison,
+   the `MemoryError` goes on to the caller. Until 2027-01-01 it was reported as another number.
 8. **The laws take part.** Their checks are comparisons of the record. Where a law computes its value with
    a formula for floats only, the call itself is written down (`core/_followed.py`).
 

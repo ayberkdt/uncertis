@@ -5,6 +5,9 @@ from __future__ import annotations
 import math
 import random
 from collections.abc import Callable
+from functools import partial
+from itertools import repeat
+from types import SimpleNamespace
 from typing import Any
 
 from loop_helpers import gaussian
@@ -178,6 +181,58 @@ def walkers(stream: random.Random) -> tuple[Any, ...]:
     draws, warmup, thin = plan(stream)
     lengths = (min(draws, 3), min(warmup, 5), thin)
     return state(stream), checked, states, values, stream.choice((2.0, 1.1)), lengths
+
+
+def constant(value: Any) -> Any:
+    """Return a callable in compiled code that gives one value for every argument."""
+    return partial({None: value}.get, None)
+
+
+def records(owner: Any) -> Any:
+    """Return a callable in compiled code that gives the records of a density.
+
+    They are not compared with the function any more.
+    """
+    paths = owner.record()
+    if paths is not None:
+        paths.check_at = 1 << 62
+    return repeat(paths).__next__
+
+
+def without_python(arguments: tuple[Any, ...]) -> tuple[Any, ...]:
+    """Return the arguments of a chain with other functions, none of them of Python.
+
+    Where there is no record, the density and its slope are the same everywhere. Every
+    other argument stays as it is, and so do the arguments of other kernels.
+    """
+    found = list(arguments)
+    for at, value in enumerate(arguments):
+        if isinstance(value, hamiltonian._Target):
+            point = arguments[2]
+            if isinstance(point, hamiltonian._Metric):
+                point = arguments[3][0]
+            evaluate = constant((-1.5, (0.25,) * len(point)))
+            names = (
+                "density_calls",
+                "gradient_calls",
+                "counts_records",
+                "counts_calls",
+            )
+            found[at] = SimpleNamespace(
+                **{name: getattr(value, name) for name in names},
+                **{"record": records(value), "evaluate": evaluate},
+                proposed=evaluate,
+            )
+        elif isinstance(value, core._CheckedDensity):
+            found[at] = constant(-1.5)
+            found[at].record = records(value)
+        elif value is cholesky:  # It adapts the steps of a random walk.
+            found[at] = constant(arguments[5])
+        elif value is matvec:
+            found[at] = {}.get  # The vector, for a matrix and a vector.
+        elif value is langevin._log_ratio:
+            found[at] = partial(max, key=constant(0))  # The first argument.
+    return tuple(found)
 
 
 #: The last arguments say how much is to be done. With 2**60 the function would not end.

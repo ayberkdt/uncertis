@@ -50,9 +50,9 @@ static void close_basis(Basis *basis)
 static int open_basis(PyObject *object, int wanted, Basis *basis)
 {
     memset(basis, 0, sizeof *basis);
-    basis->rows = PyObject_GetAttrString(object, "_packed");
+    basis->rows = attribute(object, "_packed");
     if (basis->rows != NULL && wanted)
-        basis->natures = PyObject_GetAttrString(object, "_natures");
+        basis->natures = attribute(object, "_natures");
     if (PyErr_Occurred()) {
         PyErr_Clear();
         return 0;

@@ -119,6 +119,10 @@ is the library before ADR-0699.
   kernels off, or a kernel would hide them. Errors in the C files are planted by
   `tools/kernel_checks.py`, which also runs the checks of addresses, undefined behaviour and
   compilers ([verification](../research/computing-core/verification.md)).
+- The tests refuse every request of a kernel for memory once, alone and together with all later
+  ones. No function of Python runs then, and the chains get densities in compiled code, because
+  an interpreter without memory has errors of its own: Python 3.11 can stay in a function with
+  `finally` for good, 3.12.3 can end with a fault, and so can 3.14 without the global lock.
 - The mathematical functions agree with those of Python because both call the same library of
   the system. This is tested with samples and not proven. A Python that was built with its own
   mathematical library loses these kernels, not its results.

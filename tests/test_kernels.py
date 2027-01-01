@@ -1203,6 +1203,16 @@ class Sources(unittest.TestCase):
         allowed = {"powers.c: atan2(", "programs.c: log1p(", "programs.c: atan2("}
         self.assertEqual({*found}, {*allowed, "replay.c: atan2("})
 
+    def test_names_of_attributes_stay(self) -> None:
+        """No attribute is looked up by a string that is made anew for every call.
+
+        The cache of Python for the attributes of types would keep all these strings.
+        """
+        made_anew = re.compile(r"\bPyObject_(?:\w*AttrString|CallMethod)\s*\(")
+        for path in sorted((ROOT / "native").glob("*.[ch]")):
+            with self.subTest(file=path.name):
+                self.assertIsNone(made_anew.search(path.read_text(encoding="utf-8")))
+
 
 class PlantedErrors(unittest.TestCase):
     """The errors that ``tools/kernel_checks.py`` plants into the C files."""

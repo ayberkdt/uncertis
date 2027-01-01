@@ -614,6 +614,25 @@ class Dishonest(Quiet):
                     for _ in range(12):
                         gradient.value_and_gradient((2.0,))
 
+    def test_missing_memory_is_no_other_number(self) -> None:
+        """The comparison has no result then, and the error says what is missing."""
+        for mode in MODES:
+            full = [False]
+
+            def function(x: Any, full: list[bool] = full) -> Any:
+                if full[0]:
+                    raise MemoryError("no room for the matrix")
+                return x[0] * 2.0
+
+            record = recorded(function, 1)
+            with use_kernels(mode), self.subTest(mode=mode):
+                for _ in range(21):  # 20 uses; the next comparison is due at 32
+                    record((2.0,))
+                full[0] = True
+                with self.assertRaisesRegex(MemoryError, "no room"):
+                    for _ in range(12):
+                        record((2.0,))
+
 
 class InsideOfOthers(Quiet):
     """Recorded functions in recorded functions, and in the modes of differentiation."""

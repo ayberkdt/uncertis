@@ -21358,6 +21358,18 @@ DEFAULT_MUTANTS: tuple[Mutant, ...] = (
         meaning="A recorded function inside of another one may change unnoticed.",
     ),
     Mutant(
+        name="missing_memory_that_counts_as_another_number",
+        path="uncertis/numerics/autodiff/recording.py",
+        old="        except (MemoryError, RecordingError):\n            raise\n",
+        new="        except RecordingError:\n            raise\n",
+        tests=(
+            "test_recorded_functions.Dishonest."
+            "test_missing_memory_is_no_other_number",
+        ),
+        origin="negative control of ADR-0715",
+        meaning="A comparison without memory says that a function is not repeatable.",
+    ),
+    Mutant(
         name="evaluations_by_a_record_that_nobody_counts",
         path="uncertis/stats/inference/mcmc/hamiltonian.py",
         old="            if self.counts_records:\n",

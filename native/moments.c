@@ -46,9 +46,11 @@ static PyObject *as_integer(int64_t *piece, int pieces)
         for (int b = 0; b < 4; b++)
             digits[4 * k + b] = (unsigned char)(value >> (8 * b) & 0xff);
     }
-    PyObject *found = PyObject_CallMethod((PyObject *)&PyLong_Type, "from_bytes", "y#s",
-                                          (const char *)digits, (Py_ssize_t)(4 * pieces),
-                                          "little");
+    PyObject *from_bytes = attribute((PyObject *)&PyLong_Type, "from_bytes"), *found = NULL;
+    if (from_bytes != NULL)
+        found = PyObject_CallFunction(from_bytes, "y#s", (const char *)digits,
+                                      (Py_ssize_t)(4 * pieces), "little");
+    Py_XDECREF(from_bytes);
     if (found != NULL && negative)
         Py_SETREF(found, PyNumber_Negative(found));
     return found;

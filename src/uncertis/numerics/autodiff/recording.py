@@ -1697,7 +1697,7 @@ class _Paths:
                 paths.compare_next()
         try:
             same = _bits(self._plain(point)) == _bits(found)
-        except RecordingError:
+        except (MemoryError, RecordingError):
             raise
         except Exception:
             same = False

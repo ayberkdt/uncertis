@@ -193,7 +193,9 @@ They build in a temporary folder and write nothing into the repository.
    happen in the order of the Python code.
 5. Add a maker of arguments to `ARGUMENTS` in `tests/test_kernels.py`. The tests call every
    kernel with ordinary and with spoiled arguments and compare with the Python function;
-   `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind.
+   `tests/test_kernel_memory.py` lets every allocation fail and counts what is left behind. No
+   function of Python may run there, because the interpreter does not always come back without
+   memory: `without_python` in `tests/chain_helpers.py` puts callables in compiled code in its place.
 6. Run the tests of the callers with `UNCERTIS_KERNELS=check`.
 7. A loop whose time grows faster than its input calls `go_on` with the number of its operations.
    It looks for signals now and then. If it returns 0, the user has pressed Ctrl-C, and the kernel
@@ -206,3 +208,6 @@ They build in a temporary folder and write nothing into the repository.
    Where Python has another one, the kernel is left out then. `python tools/kernel_checks.py
    functions` finds an entry that is missing. A function that runs several kernels at once asks
    `kernel_answers` for each of them.
+10. Ask for an attribute or a method with `attribute` or `call_method` of `kernels.c`. They take the
+    one string that Python has for a name. With a new string at every call the cache of Python for the
+    attributes of types fills up with entries that nobody finds again.
