@@ -484,9 +484,10 @@ covariance has to pass.
   arithmetic, and derivatives that are compared with the values of a function
   (ADR-0699 to ADR-0767); report in
   [research/computing-core](research/computing-core/verification.md).
+- [x] Contracts for every exported function in the YKN registry, with their assumptions, limits and
+  bounds in numbers, and with the code that a reference shares with its method (ADR-0768).
 - [ ] An independent review of the new areas, and promotion of the names that proved
   useful from experimental to provisional.
-- [ ] Contracts for the new public functions in the YKN registry.
 
 ## Beyond the current scope
 

@@ -55,3 +55,39 @@ Two programs came later on the same day, `bounds.py` and `shared_code.py`. What 
 4. **A contract says who has read it.** Contracts that one model wrote and nobody else has read have `x_review: model_drafted` and the reviewer `drafter` in their stamp. `review_queue.py --drafted` lists them.
 5. **A program runs the cited tests** and watches whether each one starts the function of its contract.
 6. **A bound is what the code refuses.** `bounds.py` reads the numeric bound of a condition from the line that the condition quotes: a test that raises from its syntax tree, a checking function by calling it with numbers on both sides of every boundary, and a call that hands an input on unchanged by reading the called function or class in the same way. The condition states this bound as `constraints`, which YKN compares when it joins two methods. A sentence that only says "is valid" names the bound instead, and a bound that every call checks has a condition.
+7. **A reference says what it shares with the method.** `shared_code.py` runs the cited tests and finds the functions that run on both sides of a comparison. The claim names them in `shared_dependencies`, which YKN asks for. A claim that compares a method only with itself is a code test.
+8. **A reference is written out where it can be.** The tests `tests/test_references_*.py` compute the value with fractions, a list of all outcomes, a closed form or a quadrature rule of their own.
+
+## Results
+
+Measured on 1 January 2027 with `depth.py`, `bounds.py`, `shared_code.py`, `cited_tests.py` and `review_queue.py`. The third and the fourth row count the 3,955 older contracts.
+
+| Measure | Before | Target | Result |
+|---|---|---|---|
+| exported functions without a contract | 605 | 0 | 0 |
+| exported functions that no test calls by name | 47 | 0 | 0 |
+| contracts that name no assumption | 3,576 | at most 2,500 | 2,479 |
+| contracts that name no limitation | 3,595 | at most 2,500 | **2,780, missed** |
+| older contracts without an independent test | 1,198 | at most 1,000 | 710 |
+| names with two kinds | 3 | 0 | 0 |
+| independent claims without a statement about shared code | 4,320 | 0 | **58, all of them on station keeping** |
+| cited tests that do not run the function of their contract | not known | 0, or named | 3, named in the README |
+| contracts that wait for a reader | 727 | 0 | **153, missed** |
+| executable conditions with a bound in numbers | 1,968 | at least 4,000 | 6,921 |
+| stated bounds that the quoted line does not show | 47 | 0, or named | 2, named in the README; the lines of 27 others cannot be read |
+| bounds that every call checks and no condition names | 616 | 0 | 0 |
+| sentences that leave out the bound of the check | about 390 | 0 | 0 |
+
+The limitations were missed because neither the docstrings nor the registry state one for the other functions. Nothing was written only to reach the number. The contracts of the station-keeping functions were left as they were, because that part moves to a repository of its own.
+
+The work found errors in the library, and each one is corrected and has a test:
+
+- The global risks with an error relative to the reading ignored readings above the largest true value (0.002408 instead of 0.002496 in one case).
+- 23 functions returned a number or divided by zero outside of their documented range, and five docstrings gave too narrow a range.
+- `shift_sample_size` raised an error for 478 of 790 ordinary shifts, because its iteration can alternate between two sizes.
+
+## Consequences
+
+- A contract takes longer to write: every claim names the code it shares, every assumption its place, and every bound the line that checks it. The programs check all of this, and `add_contracts.py` refuses an entry that does not pass.
+- Nobody but the model that wrote them has read the 605 new contracts and the additions to the older ones. Their stamps say so.
+- `shared_code.py` and `cited_tests.py` need Python 3.12 or later, because they watch the functions that start. They are not part of CI; their own tests are.

@@ -167,7 +167,7 @@ declarations to the source.
 The older contracts were read again with the same rule: 1,195 took 1,465
 assumptions from the sentences of the registry and of their docstrings, and 814
 took 868 limitations. 2,479 older contracts are still without an assumption and
-2,781 without a limitation, because neither their docstring nor their registry entry
+2,780 without a limitation, because neither their docstring nor their registry entry
 states one. That is right for a Latin square, and a gap in the text for others;
 `depth.py` cannot tell the two apart.
 
@@ -322,7 +322,7 @@ measures how much is said, not whether it is right.
 An executable condition can state a bound as `constraints`, such as
 `{"terms": {"n": 1}, "op": ">=", "value": 2}`. YKN compares them when it joins
 methods: `ykn method assumptions A B` reports a conflict if one input cannot meet
-both. Of 17,813 executable conditions 6,921 state one; before January 2027 there
+both. Of 17,812 executable conditions 6,921 state one; before January 2027 there
 were 1,968.
 
 ```powershell
