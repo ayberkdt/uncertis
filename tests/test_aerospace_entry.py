@@ -681,9 +681,9 @@ class SimulateEntryTests(unittest.TestCase):
             simulate_entry(_BALLISTIC, atmosphere="mars", **bad)  # type: ignore[arg-type]
 
     def test_numerical_failure_is_a_status(self) -> None:
-        """A step far too coarse for a very light vehicle fails numerically."""
+        """A step that crosses the dense air in one go fails numerically."""
         run = simulate_entry(
-            EntryVehicle(0.01, 4.7),
+            EntryVehicle(300.0, 4.7),
             altitude=120e3,
             speed=7800.0,
             flight_path_angle=math.radians(-30.0),
@@ -707,6 +707,26 @@ class SimulateEntryTests(unittest.TestCase):
         ranges = [r.downrange for r in results]
         self.assertTrue(all(a > b for a, b in zip(loads, loads[1:], strict=False)))
         self.assertTrue(all(a < b for a, b in zip(ranges, ranges[1:], strict=False)))
+
+    def test_light_vehicle_falls_at_its_terminal_speed(self) -> None:
+        """At 10 km drag carries the weight of a light vehicle.
+
+        So ``V^2 = 2 beta g / rho``, with the density of the table of the standard
+        atmosphere. With one step of 2 s for the whole flight the lightest vehicle
+        was 9 % too fast, and two flights ended as numerical failures.
+        """
+        gravity = 3.986004418e14 / (6378137.0 + 10000.0) ** 2
+        for beta in (0.3, 1.0, 3.0):
+            for angle in (-0.02, -0.3):
+                out = simulate_entry(
+                    EntryVehicle(beta, 0.5),
+                    altitude=120e3,
+                    speed=7.5e3,
+                    flight_path_angle=angle,
+                )
+                self.assertEqual(out.status, "landed")
+                expected = math.sqrt(2.0 * beta * gravity / 0.41351)
+                self.assertAlmostEqual(out.speed / expected, 1.0, delta=1e-3)
 
 
 class EntryModelTests(unittest.TestCase):

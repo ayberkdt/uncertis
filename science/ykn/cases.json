@@ -237644,5 +237644,26 @@
     },
     "basis": "self.assertAlmostEqual(a, b, delta=0.03)",
     "x_oracle": "mathematical_property"
+  },
+  {
+    "claim_id": "uncertis.simulate_entry#terminal_speed_of_light_vehicles",
+    "kind": "independent_numerical_test",
+    "cases": [
+      "tests.test_aerospace_entry.SimulateEntryTests::test_light_vehicle_falls_at_its_terminal_speed"
+    ],
+    "scope": {
+      "fixture": {
+        "set": [
+          "light_vehicle_falls_at_its_terminal_speed"
+        ]
+      }
+    },
+    "oracle": {
+      "kind": "hand_derivation",
+      "revision": "tests.test_aerospace_entry.SimulateEntryTests::test_light_vehicle_falls_at_its_terminal_speed",
+      "shared_dependencies": []
+    },
+    "basis": "self.assertAlmostEqual(out.speed / expected, 1.0, delta=1e-3)",
+    "x_oracle": "closed_form"
   }
 ]

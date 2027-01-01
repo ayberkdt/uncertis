@@ -129,6 +129,7 @@ which the ``heating_scale`` input of :func:`entry_model` carries.
 
 _H_REF = 7200.0  # m, reference scale height used only to size the time step
 _CHUNK = 32  # integration steps between event checks
+_RELAX = 2.0  # largest rate*step of the drag relaxation (RK4 stable below 2.78)
 _STATE_TH, _STATE_H, _STATE_V, _STATE_G, _STATE_Q = range(5)
 
 EntryStatus = Literal["landed", "skip_out", "timeout", "numerical_failure"]
@@ -1215,8 +1216,11 @@ def simulate_entry(
     ``status``, never raised; invalid arguments raise.
 
     The step is ``min(max_step, resolution * 7200 m / (V |sin gamma|))`` at the
-    entry state, so steep entries get a finer grid. RK4 gives a global error of
-    order ``step^4`` in smooth segments; the peak refinement is third order.
+    entry state, so steep entries get a finer grid. With gravity it is also at most
+    ``2 / lambda``, with the rate ``lambda = sqrt(2 g rho / beta)`` at which drag
+    settles the speed of fall at ``terminal_altitude``. With the default altitude and
+    step this matters for a ballistic coefficient below 8 kg/m^2. RK4 gives a global
+    error of order ``step^4`` in smooth segments; the peak refinement is third order.
 
     Args:
         vehicle: The capsule.
@@ -1306,6 +1310,11 @@ def simulate_entry(
         idealised=idealised,
     )
     dt = min(step_cap, res * _H_REF / (v0 * abs(math.sin(g0))))
+    if not idealised:
+        weight = 2.0 * STANDARD_GRAVITY * k_rho * base_density(h_end)
+        settling = math.sqrt(weight / vehicle.ballistic_coefficient)
+        if settling > 0.0:
+            dt = min(dt, _RELAX / settling)
     load_factor = math.sqrt(1.0 + vehicle.lift_to_drag**2) / (
         2.0 * vehicle.ballistic_coefficient * STANDARD_GRAVITY
     )
@@ -1343,7 +1352,7 @@ def simulate_entry(
             chunk = integrate_fixed_step(
                 rhs, (len(grid) - 1) * dt, grid[-1], step=dt, steps=_CHUNK
             )
-        except ValueError as error:
+        except (ValueError, OverflowError) as error:
             status, reason = "numerical_failure", str(error)
             final, final_time, running = grid[-1], (len(grid) - 1) * dt, False
             continue

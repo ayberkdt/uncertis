@@ -280,7 +280,7 @@ later and about 45 minutes with two workers for all claims. The result of Januar
 
 | Independent claims | Number |
 |---|---|
-| the reference shares no code with the method | 5,025 |
+| the reference shares no code with the method | 5,026 |
 | the reference shares functions, which the claim names | 881 |
 | claims on station keeping that do not say it yet | 58 |
 

@@ -20,6 +20,10 @@ the mathematics re-derived.
   it was reported to survive, and with the default step the demise margin was -0.14 instead of -0.29. Foils of 0.05 mm ended with an
   `OverflowError`. The step resolves the heating and the radiation now. The fate no longer depends on `max_step`, and for 90 plates and foils
   the margin agrees with that of much finer steps to 4e-4. A number that leaves the range is reported as `numerical_failure`, as documented.
+- `engineering.aerospace.simulate_entry` used one step for the whole flight, which is too long for the slow fall of a light vehicle. With the
+  default step a vehicle of 0.3 kg/m^2 was 9 % too fast at 10 km and one of 3 kg/m^2 3 %, and some flights ended as `numerical_failure`. The step
+  is at most `2 / lambda` now, with the rate at which drag settles the speed of fall. With the default altitude and step nothing changes above 8
+  kg/m^2.
 
 ### Changed (accuracy of the stopping rule for retests, ADR-0768)
 

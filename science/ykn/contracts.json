@@ -325706,6 +325706,13 @@
           "requirement": {
             "kind": "code_test"
           }
+        },
+        {
+          "claim_id": "uncertis.simulate_entry#terminal_speed_of_light_vehicles",
+          "proposition": "For three light vehicles on two paths the speed at 10 km agrees to 1e-3 with the one at which drag carries the weight, with the density of the table of the standard atmosphere.",
+          "requirement": {
+            "kind": "independent_numerical_test"
+          }
         }
       ],
       "lifecycle": "experimental",
