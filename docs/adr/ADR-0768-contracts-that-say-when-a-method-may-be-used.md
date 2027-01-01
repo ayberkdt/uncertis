@@ -38,6 +38,15 @@ They were written before the older contracts were changed. The contracts of the 
 | cited tests that do not run the function of their contract | not known | 0, or named with the reason |
 | contracts that wait for a reader | 727 | 0 |
 
+Two programs came later on the same day, `bounds.py` and `shared_code.py`. What they measured, and the targets set before any contract was changed for them:
+
+| Measure | Before | Target |
+|---|---|---|
+| executable conditions with a bound in numbers | 1,968 of 15,551 | at least 4,000 |
+| stated bounds that the quoted line does not show | 47 of 1,968 | 0, or named with the reason |
+| bounds that every call checks and no condition names | 616 | 0 |
+| sentences that call an input valid or accepted and leave out the bound of the check | about 390 | 0 |
+
 ## Decision
 
 1. **Assumptions have one register.** `science/ykn/assumptions.json` holds the name, the kind, the statement and what happens when it does not hold. A contract uses such a name whenever one fits, with a description of its own if that says more.
@@ -45,3 +54,4 @@ They were written before the older contracts were changed. The contracts of the 
 3. **Two facts of every new contract can be queried.** `accuracy` says what kind of number the result is, and `random_numbers` whether it depends on random numbers and who gives them.
 4. **A contract says who has read it.** Contracts that one model wrote and nobody else has read have `x_review: model_drafted` and the reviewer `drafter` in their stamp. `review_queue.py --drafted` lists them.
 5. **A program runs the cited tests** and watches whether each one starts the function of its contract.
+6. **A bound is what the code refuses.** `bounds.py` reads the numeric bound of a condition from the line that the condition quotes: a test that raises from its syntax tree, a checking function by calling it with numbers on both sides of every boundary. The condition states this bound as `constraints`, which YKN compares when it joins two methods. A sentence that only says "is valid" names the bound instead, and a bound that every call checks has a condition.

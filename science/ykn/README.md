@@ -272,6 +272,44 @@ python -X utf8 -B science/ykn/depth.py --list "without an independent test"
 without an independent test, and the exported functions without a contract. It
 measures how much is said, not whether it is right.
 
+### Bounds in numbers
+
+An executable condition can state a bound as `constraints`, such as
+`{"terms": {"n": 1}, "op": ">=", "value": 2}`. YKN compares them when it joins
+methods: `ykn method assumptions A B` reports a conflict if one input cannot meet
+both. Of 16,197 executable conditions 5,310 state one; before January 2027 there
+were 1,968.
+
+```powershell
+python -X utf8 -B science/ykn/bounds.py
+python -X utf8 -B science/ykn/bounds.py --words
+```
+
+`bounds.py` reads the bound from the line that the condition quotes. A test that
+raises is read from its syntax tree. A checking function such as `_positive(x, "x")`
+is called with numbers on both sides of every boundary. So a stated bound is what the
+code refuses, not what a reader took from the docstring. The program compares all
+stated bounds with the code:
+
+- 5,275 agree with the line that they quote;
+- 2 differ on purpose: the code takes a fraction one rounding error above 1 for 1;
+- the lines of the other 33 cannot be read, mostly because they check the entries of a
+  list, and the program says why.
+
+What the reading changed in the contracts:
+
+| Change | Conditions |
+|---|---|
+| bound added to a condition that said it in words only | 2,718 |
+| sentence rewritten, mostly because it said "is valid" or "passes the check" and the check has a bound | 353 |
+| condition added for a bound that every call checks and no condition named | 646 |
+| line quoted anew, because it stood beside the check | 13 |
+| two inputs of a contract that were one quantity to YKN | 21 contracts |
+
+A bound on the number of entries is written on the axis of the input (`n` of a list
+of shape `["n"]`). Comparisons of two inputs, such as `lower < upper`, stay in words:
+YKN cannot decide them without a solver. So do bounds with irrational numbers.
+
 ### Review queue
 
 ```powershell

@@ -20,6 +20,13 @@ the mathematics re-derived.
   ends near this bound the risks were off by some percent: a flat prior on `[0, 2]` with an error of 8 % gave a consumer's risk of 0.002496
   instead of 0.002408. Every reading counts now. `acceptance_limit_for_producer_risk` uses the same risks.
 
+### Changed (bounds of the method contracts in numbers, ADR-0768)
+
+- `science/ykn/bounds.py` reads the numeric bound of a condition from the line of code that the condition quotes. 5,310 of 16,197 executable
+  conditions state such a bound now, before 1,968, and a test compares them with the code.
+- 646 conditions are new: the code checks a bound on every call and no condition named it. 353 sentences changed; most said only that an
+  input "is valid" or "passes the check".
+
 ### Tests (a program that runs the cited tests, ADR-0768)
 
 - `science/ykn/cited_tests.py` runs the tests that the claims of the method contracts cite and watches whether each one starts the function of
