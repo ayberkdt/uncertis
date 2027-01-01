@@ -20,6 +20,11 @@ the mathematics re-derived.
   ends near this bound the risks were off by some percent: a flat prior on `[0, 2]` with an error of 8 % gave a consumer's risk of 0.002496
   instead of 0.002408. Every reading counts now. `acceptance_limit_for_producer_risk` uses the same risks.
 
+### Tests (a program that runs the cited tests, ADR-0768)
+
+- `science/ykn/cited_tests.py` runs the tests that the claims of the method contracts cite and watches whether each one starts the function of
+  its contract. Of 8,054 tests 8,021 passed, none failed, and three start another function; the README of the register names them.
+
 ### Tests (references written out for 511 functions, ADR-0768)
 
 - 511 functions had no test against a reference that uses nothing of the library: some only checked messages or stored values, some used other

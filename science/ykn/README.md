@@ -233,6 +233,25 @@ functions of the library that the reference uses, and nearly all use none
 with an error relative to the reading lost the readings above the largest true
 value. The others did.
 
+### Running the cited tests
+
+```powershell
+python -X utf8 -B -m science.ykn.cited_tests --workers 2
+python -X utf8 -B -m science.ykn.cited_tests --method uncertis.dft
+```
+
+`tests/test_ykn_contracts.py` compares the quotes. `cited_tests.py` runs the tests
+that the claims cite and watches whether each one starts the function of its
+contract. It needs Python 3.12 or later and about fifteen minutes with two workers.
+On 1 January 2027, 8,021 cited tests passed and none failed. 33 were skipped: they
+need the slow tier, SciPy, the compiled kernels, Windows or a file that is not in the
+repository. Three do not start the function of their contract; they check the formula
+behind its claim with other functions:
+
+- `test_residual_risk_does_not_depend_on_the_time` for `avoidance_decision_time`;
+- `test_displacement_rate_of_a_circular_orbit` for `avoidance_correction`;
+- `test_damping_alone_never_holds_a_vacuum_point` for `hover_gain_budget`.
+
 ### Assumptions
 
 An assumption is a condition that no code checks: the observations are
