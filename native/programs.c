@@ -20,15 +20,29 @@ static double log1p_of(double x)
     return x == 0.0 ? x : log1p(x);
 }
 
+/* For the compiler of Microsoft the address of a function of its library can be unknown until the
+ * program runs, and the table below needs constants. */
+#if defined(_MSC_VER)
+#define FROM_LIBRARY(name) static double name##_of(double x) { return name(x); }
+#define ENTRY(name) {#name, name##_of}
+FROM_LIBRARY(sqrt) FROM_LIBRARY(exp) FROM_LIBRARY(expm1) FROM_LIBRARY(log) FROM_LIBRARY(log2)
+FROM_LIBRARY(log10) FROM_LIBRARY(sin) FROM_LIBRARY(cos) FROM_LIBRARY(tan) FROM_LIBRARY(asin)
+FROM_LIBRARY(acos) FROM_LIBRARY(atan) FROM_LIBRARY(sinh) FROM_LIBRARY(cosh) FROM_LIBRARY(tanh)
+FROM_LIBRARY(erf) FROM_LIBRARY(erfc)
+#else
+#define ENTRY(name) {#name, name}
+#endif
+
 static const struct {
     const char *name;
     Function call;
 } functions[] = {
-    {"sqrt", sqrt},   {"exp", exp},     {"expm1", expm1}, {"log", log},   {"log1p", log1p_of},
-    {"log2", log2},   {"log10", log10}, {"sin", sin},     {"cos", cos},   {"tan", tan},
-    {"asin", asin},   {"acos", acos},   {"atan", atan},   {"sinh", sinh}, {"cosh", cosh},
-    {"tanh", tanh},   {"erf", erf},     {"erfc", erfc},
+    ENTRY(sqrt), ENTRY(exp),  ENTRY(expm1), ENTRY(log),  {"log1p", log1p_of},
+    ENTRY(log2), ENTRY(log10), ENTRY(sin),  ENTRY(cos),  ENTRY(tan),
+    ENTRY(asin), ENTRY(acos), ENTRY(atan),  ENTRY(sinh), ENTRY(cosh),
+    ENTRY(tanh), ENTRY(erf),  ENTRY(erfc),
 };
+#undef ENTRY
 #define FUNCTIONS ((int)(sizeof functions / sizeof functions[0]))
 
 int python_functions(void)

@@ -25,10 +25,10 @@ This needs a C11 compiler and the headers of Python.
 | macOS | The command line tools of Apple: `xcode-select --install` |
 | Windows | The C++ Build Tools of Microsoft. In PowerShell the variable is set with `$env:UNCERTIS_COMPILED = "1"`, in a command window with `set UNCERTIS_COMPILED=1` |
 
-The kernels were tested on Linux with processors of Intel, for ARM in an emulator, and for Windows
-in Wine with a module that MinGW had built. The continuous integration tests them on ARM, on
-macOS and with the compiler of Microsoft as well. Its first run was still to come when this was
-written, so the last two are not confirmed yet.
+The kernels were tested on Linux with processors of Intel and of ARM, on macOS with a processor of
+Apple, and for Windows in Wine with a module that MinGW had built. The compiler of Microsoft
+refused one of the files on 2026-12-31. The file is changed since, and the next run of the
+continuous integration will show whether that is enough.
 
 Without a compiler: the workflow [`wheels.yml`](../.github/workflows/wheels.yml) builds wheels
 with the kernels for these systems when somebody starts it. They are files of its run.

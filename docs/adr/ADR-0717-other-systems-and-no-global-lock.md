@@ -71,11 +71,23 @@ What was run here, and how:
 | Windows, Python 3.13 of python-build-standalone | in Wine; the module was built by MinGW, and uses the same C library as Python. This is the one of Wine, not the one of Microsoft | all tests of the kernels pass, nothing is left to Python |
 | the same with the functions of MinGW | in Wine | all pass; 69 kernels and functions are left to Python |
 | Linux, a Python 3.13 that Clang built for newer processors (x86-64-v3) | natively | all pass; four kernels for complex numbers are left to Python, which fuses products there |
-| macOS | compiled for both kinds of processors, not run | no warning |
-| the compiler of Microsoft | its choices of the preprocessor were read by Clang, not compiled by itself | no warning |
+| macOS on a processor of Apple, Clang 21, Python 3.11 and 3.15 | natively, in the continuous integration of 2026-12-31 | all tests of the kernels and 808 tests of the callers pass; with 3.15 four kernels for complex numbers are left to Python |
+| Linux on ARM, GCC 13.3, Python 3.11 and 3.15 | the same | all tests of the kernels pass, and nothing is left to Python |
+| the compiler of Microsoft, version 19.52 | the same | **the module was not built**; it is changed since and has not been built again |
 
-**The jobs of the continuous integration that decision 6 and 7 add have not run yet when this is written.**
-macOS and the compiler of Microsoft are tried there for the first time.
+**The first run of the continuous integration** was that of 2026-12-31. Eleven of twenty jobs passed. Nine failed for seven reasons,
+none of them a wrong number:
+
+- The compiler of Microsoft does not count the address of some functions of its library as a constant, so it refused the table of the
+  functions that programs may call. Each of them has a function of its own around it there now.
+- Python 3.15 can come without the compiled module `decimal`. The one in Python refuses integers with more than 4,300 digits, and a
+  test handed it larger ones.
+- Without the global lock objects are larger, and a test of the memory of a sparse matrix had a limit for the smaller ones. And such a
+  Python does not take its memory from the C library, as the check of addresses wanted.
+- From Python 3.14 on the kernel that factors the matrices of stiff steps divided by a pivot of zero before it left the matrix to Python.
+  The result was right; the sanitizer reported the division.
+- The table of the functions that a kernel calls lacked `erfc` for the incomplete beta function.
+- A test expected that nothing is left to Python on x86-64, also for modules that are changed on purpose.
 
 Two threads for one, each with data of its own, on two processor cores:
 

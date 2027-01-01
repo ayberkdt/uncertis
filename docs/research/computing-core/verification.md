@@ -715,10 +715,10 @@ tried at the end: the module was refused, but Clang had changed the arithmetic o
 
 ## What is not known
 
-- Only on x86-64 Linux were the kernels tested without an emulator. On Windows they ran in Wine with a module that MinGW had built, and
-  with the C library of Wine, whose functions are not those of Microsoft.
-  Nobody has built them with the compiler of Microsoft or run them on a Mac. The continuous integration will do both; its new jobs had not
-  run when this was written.
+- Nobody has built the kernels with the compiler of Microsoft. It refused one of the files on 2026-12-31, and the change has not been tried
+  since. On Windows they ran in Wine with a module that MinGW had built, and with the C library of Wine, whose functions are not those of
+  Microsoft. On a Mac and on Linux for ARM the continuous integration ran the kernels of the first five parts; those of the sixth ran on
+  ARM in an emulator only ([ADR-0717](../../adr/ADR-0717-other-systems-and-no-global-lock.md)).
 - `exp`, `log`, `sin` and the other functions of the C library agree with those of Python at 39 points each when the module is loaded.
   That they agree everywhere follows from the fact that both call the same library, and is not tested.
 - All times come from one virtual machine whose speed changes by a factor of up to 1.5 within minutes. Ratios of times that were measured
