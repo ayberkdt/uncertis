@@ -2619,8 +2619,9 @@ def memory(timeout: float) -> int:
     """Return 1 if the checks of the compiler report anything while the tests run.
 
     Python takes its memory from the C library here, so that every object has borders of
-    its own.
+    its own. Without the global lock it cannot, and only the other checks are left.
     """
+    without_lock = bool(sysconfig.get_config_var("Py_GIL_DISABLED"))
     checks = "address,undefined,float-cast-overflow,float-divide-by-zero"
     flags = ["-O1", "-g", "-fno-omit-frame-pointer", f"-fsanitize={checks}"]
     failed = 0
@@ -2635,7 +2636,7 @@ def memory(timeout: float) -> int:
                 ALL_TESTS,
                 timeout,
                 LD_PRELOAD=" ".join(libraries),
-                PYTHONMALLOC="malloc",
+                PYTHONMALLOC="default" if without_lock else "malloc",
                 # Python itself keeps some memory until the end.
                 ASAN_OPTIONS="detect_leaks=0",
             )

@@ -1159,10 +1159,14 @@ class NormalBandTests(unittest.TestCase):
                 math.comb(n, j) * exact**j * (1 - exact) ** (n - j)
                 for j in range(k + 1, min(n, k + 60) + 1)
             )
+            # Four hundred binary digits are enough. Some builds of Python 3.15 have the
+            # module ``decimal`` in Python, which refuses integers of over 4,300 digits.
+            parts = total.numerator, total.denominator
+            above, below = (max(0, v.bit_length() - 400) for v in parts)
             with localcontext() as context:
                 context.prec = 40
-                ratio = Decimal(total.numerator) / Decimal(total.denominator)
-                reference = float(ratio.ln())
+                ratio = Decimal(parts[0] >> above) / Decimal(parts[1] >> below)
+                reference = float((ratio * Decimal(2) ** (above - below)).ln())
             got = law.log_sf(k)
             self.assertLessEqual(abs(got - reference), 2 * math.ulp(reference), law)
 

@@ -504,7 +504,8 @@ class SameResults(unittest.TestCase):
         excluded = kernels._layer.excluded
         used = names - excluded
         self.assertEqual({w.kernel for w in MODULE.wrappers}, used)
-        if platform.machine() == "x86_64" and "GCC" in sys.version:
+        usual = platform.machine() == "x86_64" and "GCC" in sys.version
+        if usual and MODULE.SOURCES is not None:  # None: it was changed on purpose.
             self.assertEqual(excluded, set())  # Nothing differs from Python here.
         if not kernels._layer.different:  # The functions behind them are the same.
             self.assertFalse(excluded & kernels._WITH_DRAWS)
