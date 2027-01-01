@@ -164,11 +164,15 @@ method ID is free, the function exists and declares no other method, each
 assumption is a shared one, and claims and records match. It then adds the
 declarations to the source.
 
-The older contracts were read again with the same rule: 1,118 took 1,388
-assumptions from the sentences of the registry and of their docstrings, and 546
-took 594 limitations. A contract still without an assumption has none in its
-registry entry. That is right for a Latin square, and a gap in the registry for
-others; `depth.py` cannot tell the two apart.
+The older contracts were read again with the same rule: 1,195 took 1,465
+assumptions from the sentences of the registry and of their docstrings, and 814
+took 868 limitations. 2,479 older contracts are still without an assumption and
+2,781 without a limitation, because neither their docstring nor their registry entry
+states one. That is right for a Latin square, and a gap in the text for others;
+`depth.py` cannot tell the two apart.
+
+`random_numbers` is set for every contract outside of station keeping: 3,303 of the
+older functions draw nothing, 612 take a seed, and 8 get the stream from the caller.
 
 ### How they were reviewed
 

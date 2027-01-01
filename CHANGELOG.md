@@ -71,8 +71,8 @@ the mathematics re-derived.
 
 ### Changed (assumptions and limits of the older contracts, ADR-0768)
 
-- 1,118 older contracts name 1,388 assumptions that no code checks, each with the sentence of the registry or docstring it rests on, and 546
-  state a further limit of their result.
+- 1,195 older contracts name 1,465 assumptions that no code checks, each with the sentence of the registry or docstring it rests on, and 814
+  state 868 further limits of their result.
 
 ### Added (605 method contracts, ADR-0768)
 
@@ -82,7 +82,7 @@ the mathematics re-derived.
 
 ### Changed (method contracts, ADR-0768)
 
-- Methods with the same assumption name it alike: `science/ykn/assumptions.json` holds 105 shared assumptions with a sentence on what fails
+- Methods with the same assumption name it alike: `science/ykn/assumptions.json` holds 106 shared assumptions with a sentence on what fails
   without each. `science/ykn/depth.py` measures how much the contracts say. Review stamps can be renewed for one part of a contract.
 
 ### Tests (functions that no test called, ADR-0768)

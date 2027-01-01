@@ -523,5 +523,10 @@
     "kind": "analytic",
     "statement": "The orbit is circular.",
     "fails": "Height, speed and time in the shadow change along the orbit, and one value stands for all of it."
+  },
+  "small_overshoot": {
+    "kind": "empirical",
+    "statement": "The sum passes a limit only by a little.",
+    "fails": "The risks and the mean number of readings are off by the part that the sum jumps beyond the limit."
   }
 }
