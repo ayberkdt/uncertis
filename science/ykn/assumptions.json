@@ -478,5 +478,50 @@
     "kind": "intended_use",
     "statement": "The prior laws of the parameters are independent of each other.",
     "fails": "Prior knowledge about relations between parameters is lost."
+  },
+  "ideal_gas": {
+    "kind": "analytic",
+    "statement": "The gas is perfect, with constant heat capacities and a fixed composition.",
+    "fails": "Temperature, speed and thrust are wrong where the gas dissociates or its heat capacity changes."
+  },
+  "isentropic_flow": {
+    "kind": "analytic",
+    "statement": "The flow has no friction, heat loss, shocks or separation.",
+    "fails": "Real losses change speed and thrust, and the result does not show by how much."
+  },
+  "incompressible_flow": {
+    "kind": "analytic",
+    "statement": "The density of the liquid does not change.",
+    "fails": "Pressure losses are wrong where the liquid boils or is compressed."
+  },
+  "uniform_state": {
+    "kind": "analytic",
+    "statement": "Pressure and temperature are the same everywhere in the volume or body.",
+    "fails": "Differences inside of it, such as waves or hot spots, do not appear."
+  },
+  "constant_properties": {
+    "kind": "analytic",
+    "statement": "The properties of the material do not change with temperature or pressure.",
+    "fails": "Heat flows and temperatures drift away from the true ones as the range grows."
+  },
+  "thin_wall": {
+    "kind": "analytic",
+    "statement": "The wall is thin compared with the radius of the shell.",
+    "fails": "Bending and shear through the thickness are missing."
+  },
+  "small_amplitude": {
+    "kind": "analytic",
+    "statement": "The disturbance or imperfection is so small that its higher powers can be dropped.",
+    "fails": "Effects that grow with the square of the amplitude are missing."
+  },
+  "spherical_earth": {
+    "kind": "analytic",
+    "statement": "The Earth is a sphere that does not turn.",
+    "fails": "Altitudes, speeds in the air and the path over the ground are shifted."
+  },
+  "circular_orbit": {
+    "kind": "analytic",
+    "statement": "The orbit is circular.",
+    "fails": "Height, speed and time in the shadow change along the orbit, and one value stands for all of it."
   }
 }
