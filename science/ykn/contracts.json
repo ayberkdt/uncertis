@@ -867,9 +867,9 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.consistent_units_and_frame",
+          "id": "A.consistent_units",
           "description": "Use a common Cartesian frame and match position, velocity and gravitational parameter units. The default Earth gravitational parameter is in km³/s², so pair it with km and km/s. An explicitly provided gravitational parameter may use another consistent length and time system.",
-          "kind": "analytic",
+          "kind": "intended_use",
           "checker": null
         },
         {
@@ -1071,9 +1071,9 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.consistent_units_and_frame",
+          "id": "A.consistent_units",
           "description": "Use a common Cartesian frame and match position, velocity and gravitational parameter units. The default Earth gravitational parameter is in km³/s², so pair it with km and km/s. An explicitly provided gravitational parameter may use another consistent length and time system.",
-          "kind": "analytic",
+          "kind": "intended_use",
           "checker": null
         },
         {
@@ -7072,7 +7072,7 @@
         {
           "checker": null,
           "description": "The null is a fully specified continuous distribution, with no parameters estimated from the data.",
-          "id": "A.fully_specified_null",
+          "id": "A.continuous_distribution",
           "kind": "analytic"
         }
       ],
@@ -8357,7 +8357,7 @@
           "checker": null,
           "description": "Stationarity of the AR process is not checked by the function.",
           "id": "A.stationary_process",
-          "kind": "intended_use"
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -11101,8 +11101,8 @@
         {
           "checker": null,
           "description": "The formula gives the interventional law only when the adjustment set satisfies the backdoor criterion.",
-          "id": "A.backdoor_criterion",
-          "kind": "analytic"
+          "id": "A.no_unmeasured_confounding",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -11823,8 +11823,8 @@
         {
           "checker": null,
           "description": "The groups are normal.",
-          "id": "A.normal_groups",
-          "kind": "analytic"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -12864,8 +12864,8 @@
         {
           "checker": null,
           "description": "The band covers the true flux with probability level only if the prior and the noise model are right.",
-          "id": "A.prior_and_noise_model_right",
-          "kind": "analytic"
+          "id": "A.prior_is_meant",
+          "kind": "intended_use"
         }
       ],
       "required_claims": [
@@ -13031,13 +13031,13 @@
         {
           "checker": null,
           "description": "Observations are conditionally independent within a segment, and segments are independent given the change points.",
-          "id": "A.conditional_independence",
-          "kind": "analytic"
+          "id": "A.independent_observations",
+          "kind": "empirical"
         },
         {
           "checker": null,
           "description": "The hazard is known and constant.",
-          "id": "A.known_constant_hazard",
+          "id": "A.constant_rate",
           "kind": "analytic"
         }
       ],
@@ -21780,8 +21780,8 @@
         {
           "checker": null,
           "description": "The prior of theta and the prior of the offset are independent Gaussians.",
-          "id": "A.independent_gaussian_priors",
-          "kind": "analytic"
+          "id": "A.independent_priors",
+          "kind": "intended_use"
         }
       ],
       "required_claims": [
@@ -28758,8 +28758,8 @@
         {
           "checker": null,
           "description": "The cluster summaries are normal with the exact marginal means and variances.",
-          "id": "A.normal_summaries",
-          "kind": "analytic"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -31314,7 +31314,7 @@
         {
           "checker": null,
           "description": "The samples are independent draws of the performance.",
-          "id": "A.independent_samples",
+          "id": "A.independent_observations",
           "kind": "empirical"
         }
       ],
@@ -31486,8 +31486,8 @@
         {
           "checker": null,
           "description": "The integrand is a scalar function returning finite real values.",
-          "id": "A.integrand_finite",
-          "kind": "intended_use"
+          "id": "A.finite_entries",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -32246,13 +32246,13 @@
         {
           "checker": null,
           "description": "The prior is a positive-definite multivariate Gaussian.",
-          "id": "A.positive_definite_prior",
+          "id": "A.definite_operator",
           "kind": "analytic"
         },
         {
           "checker": null,
           "description": "The observation noise is independent with a known variance.",
-          "id": "A.known_independent_noise",
+          "id": "A.known_variances",
           "kind": "analytic"
         }
       ],
@@ -32360,8 +32360,8 @@
         {
           "checker": null,
           "description": "The prior is a proper Normal-inverse-gamma law.",
-          "id": "A.proper_prior",
-          "kind": "analytic"
+          "id": "A.prior_is_meant",
+          "kind": "intended_use"
         }
       ],
       "required_claims": [
@@ -33312,8 +33312,8 @@
         {
           "checker": null,
           "description": "If the calibration and test loss functions are exchangeable, the expected test loss at lambda_hat is at most alpha.",
-          "id": "A.exchangeable_losses",
-          "kind": "analytic"
+          "id": "A.exchangeable_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -33962,8 +33962,8 @@
         {
           "checker": null,
           "description": "The operator is intended to be symmetric positive definite; symmetry is not checked.",
-          "id": "A.symmetric_positive_definite_operator",
-          "kind": "intended_use"
+          "id": "A.definite_operator",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -35177,7 +35177,7 @@
         {
           "checker": null,
           "description": "The samples are independent draws of the performance.",
-          "id": "A.independent_draws",
+          "id": "A.independent_observations",
           "kind": "empirical"
         }
       ],
@@ -37383,7 +37383,7 @@
         {
           "checker": null,
           "description": "The linear model has a known joint error covariance.",
-          "id": "A.known_joint_covariance",
+          "id": "A.correct_covariance",
           "kind": "analytic"
         }
       ],
@@ -42051,8 +42051,8 @@
         {
           "checker": null,
           "description": "The observations are iid normal with unit variance and mean shift.",
-          "id": "A.iid_normal_unit_variance",
-          "kind": "analytic"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -42189,8 +42189,8 @@
         {
           "checker": null,
           "description": "The observations are iid normal with unit variance and mean shift.",
-          "id": "A.iid_normal_unit_variance",
-          "kind": "analytic"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -42832,8 +42832,8 @@
         {
           "checker": null,
           "description": "For exchangeable data and a symmetric fitting rule the marginal coverage is at least 1 - 2 alpha - sqrt(2/n) for every number of folds.",
-          "id": "A.exchangeable_symmetric_fitting",
-          "kind": "analytic"
+          "id": "A.exchangeable_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -44002,7 +44002,7 @@
         {
           "checker": null,
           "description": "The prior bound is a declared part of the model and is not chosen by the data.",
-          "id": "A.declared_bound",
+          "id": "A.prior_is_meant",
           "kind": "intended_use"
         }
       ],
@@ -46921,8 +46921,8 @@
         {
           "checker": null,
           "description": "The matrix is intended to be symmetric; symmetry is not checked.",
-          "id": "A.symmetric_input",
-          "kind": "intended_use"
+          "id": "A.symmetric_matrix",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -47049,7 +47049,7 @@
         {
           "checker": null,
           "description": "The function g is monotone and continuous, as the caller claims.",
-          "id": "A.monotone_continuous_function",
+          "id": "A.monotone_function",
           "kind": "analytic"
         }
       ],
@@ -49609,7 +49609,7 @@
         {
           "checker": null,
           "description": "The units are independent, so the standard error formula applies.",
-          "id": "A.independent_units",
+          "id": "A.independent_observations",
           "kind": "empirical"
         }
       ],
@@ -50843,8 +50843,8 @@
         {
           "checker": null,
           "description": "The ellipse is a bivariate-Gaussian fit to the paired samples.",
-          "id": "A.bivariate_gaussian_fit",
-          "kind": "intended_use"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -51914,8 +51914,8 @@
         {
           "checker": null,
           "description": "The estimate is consistent and the interval asymptotically valid under unconfoundedness and a linear effect.",
-          "id": "A.identification",
-          "kind": "analytic"
+          "id": "A.no_unmeasured_confounding",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -55471,7 +55471,7 @@
         {
           "checker": null,
           "description": "Landing is monotone in the flight-path angle magnitude for a vehicle flying a single pass.",
-          "id": "A.landing_monotone_in_angle",
+          "id": "A.monotone_function",
           "kind": "analytic"
         },
         {
@@ -56692,7 +56692,7 @@
         {
           "checker": null,
           "description": "The antithetic pairs are independent.",
-          "id": "A.independent_pairs",
+          "id": "A.independent_observations",
           "kind": "empirical"
         }
       ],
@@ -57396,8 +57396,8 @@
         {
           "checker": null,
           "description": "The model discrepancy is treated as zero-mean with a common variance.",
-          "id": "A.zero_mean_common_variance",
-          "kind": "analytic"
+          "id": "A.equal_variances",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -58173,8 +58173,8 @@
         {
           "checker": null,
           "description": "The estimate is consistent when the linear outcome models are correct and biased otherwise.",
-          "id": "A.linear_outcome_models",
-          "kind": "analytic"
+          "id": "A.correct_model",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -59392,8 +59392,8 @@
         {
           "checker": null,
           "description": "The standardized readings form a stationary Gaussian AR(1) sequence with unit variance.",
-          "id": "A.stationary_gaussian_ar1",
-          "kind": "analytic"
+          "id": "A.stationary_process",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -64060,8 +64060,8 @@
         {
           "checker": null,
           "description": "The samples are independent and identically distributed draws of the input law.",
-          "id": "A.iid_samples",
-          "kind": "analytic"
+          "id": "A.independent_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -65055,8 +65055,8 @@
         {
           "checker": null,
           "description": "The rule is intended for the standard normal distribution in n dimensions.",
-          "id": "A.standard_normal_intended",
-          "kind": "intended_use"
+          "id": "A.gaussian_law",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -66906,8 +66906,8 @@
         {
           "checker": null,
           "description": "The process innovations are standard normal random variables.",
-          "id": "A.standard_normal_innovations",
-          "kind": "analytic"
+          "id": "A.normal_errors",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -67713,8 +67713,8 @@
         {
           "checker": null,
           "description": "The error variance of a reading is known.",
-          "id": "A.known_noise_variance",
-          "kind": "intended_use"
+          "id": "A.known_variances",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -70153,7 +70153,7 @@
         {
           "checker": null,
           "description": "The reported values follow a normal model whose covariance is tau^2 C(rho) plus diag(u^2), with C of unit diagonal and entry rho within a group.",
-          "id": "A.gaussian_group_model",
+          "id": "A.gaussian_law",
           "kind": "analytic"
         }
       ],
@@ -70726,8 +70726,8 @@
         {
           "checker": null,
           "description": "The data are a multivariate normal sample with values missing at random.",
-          "id": "A.missing_at_random_normal",
-          "kind": "analytic"
+          "id": "A.random_missing",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -77456,7 +77456,7 @@
           "checker": null,
           "description": "The estimation errors of the estimates are independent.",
           "id": "A.independent_errors",
-          "kind": "analytic"
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -79522,8 +79522,8 @@
         {
           "checker": null,
           "description": "The observation vector is Gaussian with mean mu(theta) and covariance R(theta).",
-          "id": "A.gaussian_observations",
-          "kind": "analytic"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -79974,7 +79974,7 @@
         {
           "checker": null,
           "description": "The total error variance is known.",
-          "id": "A.known_total_variance",
+          "id": "A.known_variances",
           "kind": "analytic"
         }
       ],
@@ -80868,13 +80868,13 @@
         {
           "checker": null,
           "description": "The two models have equal priors and Gaussian predictive laws with one shared covariance.",
-          "id": "A.equal_priors_gaussian_laws",
+          "id": "A.gaussian_law",
           "kind": "analytic"
         },
         {
           "checker": null,
           "description": "The common covariance is symmetric and positive definite.",
-          "id": "A.covariance_spd",
+          "id": "A.definite_operator",
           "kind": "analytic"
         },
         {
@@ -82399,7 +82399,7 @@
         {
           "checker": null,
           "description": "The model is linear with known error covariance.",
-          "id": "A.known_covariance",
+          "id": "A.correct_covariance",
           "kind": "analytic"
         }
       ],
@@ -85935,8 +85935,8 @@
         {
           "checker": null,
           "description": "The inverse metric is symmetric and positive definite.",
-          "id": "A.positive_definite_metric",
-          "kind": "intended_use"
+          "id": "A.definite_operator",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -88620,8 +88620,8 @@
         {
           "checker": null,
           "description": "The summands are independent and take values in the support interval.",
-          "id": "A.independent_summands",
-          "kind": "analytic"
+          "id": "A.independent_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -90920,7 +90920,7 @@
         {
           "checker": null,
           "description": "The proposal density q is normalized.",
-          "id": "A.normalized_proposal",
+          "id": "A.normalized_likelihood",
           "kind": "analytic"
         }
       ],
@@ -91520,8 +91520,8 @@
         {
           "checker": null,
           "description": "The blocks are intended for independent laboratory estimates.",
-          "id": "A.independent_laboratory_intended",
-          "kind": "intended_use"
+          "id": "A.independent_groups",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -93601,8 +93601,8 @@
         {
           "checker": null,
           "description": "The integrand returns finite real values.",
-          "id": "A.integrand_finite",
-          "kind": "intended_use"
+          "id": "A.finite_entries",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -96697,8 +96697,8 @@
         {
           "checker": null,
           "description": "The timing error e is Gaussian.",
-          "id": "A.gaussian_timing_error",
-          "kind": "analytic"
+          "id": "A.normal_errors",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -97154,7 +97154,7 @@
         {
           "checker": null,
           "description": "The reported values are normal with mean mu times a vector of ones and covariance S equal to U plus tau2 times the identity.",
-          "id": "A.gaussian_joint_model",
+          "id": "A.gaussian_law",
           "kind": "analytic"
         }
       ],
@@ -99516,7 +99516,7 @@
         {
           "checker": null,
           "description": "Both densities are normalized.",
-          "id": "A.normalized_densities",
+          "id": "A.normalized_likelihood",
           "kind": "analytic"
         }
       ],
@@ -100454,7 +100454,7 @@
         {
           "checker": null,
           "description": "The null is a fully specified continuous distribution.",
-          "id": "A.fully_specified_null",
+          "id": "A.continuous_distribution",
           "kind": "analytic"
         }
       ],
@@ -100546,8 +100546,8 @@
         {
           "checker": null,
           "description": "Under the null the pooled observations are exchangeable, so every path is equally likely.",
-          "id": "A.exchangeable_under_null",
-          "kind": "analytic"
+          "id": "A.exchangeable_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -103030,7 +103030,7 @@
         {
           "checker": null,
           "description": "The optimality statement of the source holds asymptotically, with p/n bounded, finite fourth moments and independent observations.",
-          "id": "A.asymptotic_optimality",
+          "id": "A.large_sample",
           "kind": "analytic"
         }
       ],
@@ -109386,7 +109386,7 @@
         {
           "checker": null,
           "description": "The result is the large-n approximation for an ARMA process.",
-          "id": "A.large_n_arma",
+          "id": "A.large_sample",
           "kind": "analytic"
         }
       ],
@@ -117654,8 +117654,8 @@
         {
           "checker": null,
           "description": "Within each group the calibration and test points are exchangeable, giving group-conditional coverage at least 1 - alpha.",
-          "id": "A.exchangeable_within_group",
-          "kind": "analytic"
+          "id": "A.exchangeable_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -119721,13 +119721,13 @@
         {
           "checker": null,
           "description": "The rows are independent draws from the normal distribution with the given mean and covariance.",
-          "id": "A.independent_normal_rows",
-          "kind": "analytic"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         },
         {
           "checker": null,
           "description": "The covariance matrix is positive definite.",
-          "id": "A.covariance_positive_definite",
+          "id": "A.definite_operator",
           "kind": "analytic"
         }
       ],
@@ -124260,7 +124260,7 @@
         {
           "checker": null,
           "description": "The loss is Normal(mu, sigma^2).",
-          "id": "A.normal_loss",
+          "id": "A.gaussian_law",
           "kind": "analytic"
         }
       ],
@@ -124766,8 +124766,8 @@
         {
           "checker": null,
           "description": "The readings are independent normal readings of the measurand.",
-          "id": "A.independent_normal_readings",
-          "kind": "analytic"
+          "id": "A.normal_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -125690,7 +125690,7 @@
         {
           "checker": null,
           "description": "The loss is Normal(mu, sigma^2).",
-          "id": "A.normal_loss",
+          "id": "A.gaussian_law",
           "kind": "analytic"
         }
       ],
@@ -129975,8 +129975,8 @@
         {
           "checker": null,
           "description": "The state and observation noises are Gaussian.",
-          "id": "A.gaussian_noises",
-          "kind": "analytic"
+          "id": "A.normal_errors",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -131756,8 +131756,8 @@
         {
           "checker": null,
           "description": "The draws are independent draws of a continuous law, so the coverage is distribution-free.",
-          "id": "A.independent_continuous_draws",
-          "kind": "analytic"
+          "id": "A.independent_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -134045,7 +134045,7 @@
         {
           "checker": null,
           "description": "The function g is monotone over the support of X, as the caller claims.",
-          "id": "A.monotone_over_support",
+          "id": "A.monotone_function",
           "kind": "analytic"
         }
       ],
@@ -135858,7 +135858,7 @@
         {
           "checker": null,
           "description": "The failure events are linearised at their design points.",
-          "id": "A.linearised_failure_events",
+          "id": "A.small_uncertainty",
           "kind": "analytic"
         },
         {
@@ -137538,7 +137538,7 @@
         {
           "checker": null,
           "description": "Exceedances follow a homogeneous Poisson model.",
-          "id": "A.homogeneous_poisson",
+          "id": "A.constant_rate",
           "kind": "analytic"
         }
       ],
@@ -139472,7 +139472,7 @@
           "checker": null,
           "description": "Items are independent within each group and the groups are independent of one another.",
           "id": "A.independent_groups",
-          "kind": "analytic"
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -143706,7 +143706,7 @@
         {
           "checker": null,
           "description": "The Hessian is symmetric.",
-          "id": "A.symmetric_hessian",
+          "id": "A.symmetric_matrix",
           "kind": "analytic"
         }
       ],
@@ -146567,8 +146567,8 @@
         {
           "checker": null,
           "description": "The finite-difference options are used only when the model is close to linear over one standard uncertainty.",
-          "id": "A.close_to_linear_for_finite_differences",
-          "kind": "intended_use"
+          "id": "A.small_uncertainty",
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -146658,7 +146658,7 @@
           "checker": null,
           "description": "The input posteriors are independent.",
           "id": "A.independent_inputs",
-          "kind": "intended_use"
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -152922,7 +152922,7 @@
         {
           "checker": null,
           "description": "The unknowns have a Gaussian prior.",
-          "id": "A.gaussian_prior_on_unknowns",
+          "id": "A.gaussian_law",
           "kind": "analytic"
         }
       ],
@@ -156128,8 +156128,8 @@
         {
           "checker": null,
           "description": "The replicate estimates are independent, identically distributed and unbiased.",
-          "id": "A.iid_unbiased_replicates",
-          "kind": "analytic"
+          "id": "A.independent_observations",
+          "kind": "empirical"
         },
         {
           "checker": null,
@@ -157815,7 +157815,7 @@
         {
           "checker": null,
           "description": "The approximation RR of OR holds for a rare outcome, while a common outcome uses the square root of OR.",
-          "id": "A.rare_outcome_approximation",
+          "id": "A.rare_events",
           "kind": "analytic"
         }
       ],
@@ -162591,8 +162591,8 @@
         {
           "checker": null,
           "description": "The statistics are standard normal when the model, including the covariance, holds.",
-          "id": "A.model_holds_for_standard_normal",
-          "kind": "analytic"
+          "id": "A.correct_model",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -165135,7 +165135,7 @@
         {
           "checker": null,
           "description": "The draws are independent with a common mean.",
-          "id": "A.independent_common_mean",
+          "id": "A.independent_observations",
           "kind": "empirical"
         }
       ],
@@ -165843,14 +165843,14 @@
         {
           "checker": null,
           "description": "The prior for pcn mutation is exactly N(0, I).",
-          "id": "A.pcn_standard_normal_prior",
+          "id": "A.gaussian_law",
           "kind": "analytic"
         },
         {
           "checker": null,
           "description": "log_likelihood includes every normalizing constant of the data density when the evidence is wanted.",
           "id": "A.normalized_likelihood",
-          "kind": "intended_use"
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -173867,8 +173867,8 @@
         {
           "checker": null,
           "description": "The timing error is Gaussian with standard deviation sigma_t and the phase is uniform over a period.",
-          "id": "A.gaussian_phase_uniform",
-          "kind": "analytic"
+          "id": "A.normal_errors",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -176691,8 +176691,8 @@
         {
           "checker": null,
           "description": "The prior is independent Gaussian with the given means and standard deviations.",
-          "id": "A.independent_gaussian_prior",
-          "kind": "analytic"
+          "id": "A.independent_priors",
+          "kind": "intended_use"
         }
       ],
       "required_claims": [
@@ -176814,7 +176814,7 @@
         {
           "checker": null,
           "description": "The model is a mathematical illustration rather than data from an instrument.",
-          "id": "A.illustration_only",
+          "id": "A.demonstration_values",
           "kind": "intended_use"
         }
       ],
@@ -178766,8 +178766,8 @@
         {
           "checker": null,
           "description": "The calibration and test points are exchangeable, so the coverage probability is at least k/(n+1), which is at least 1 - alpha.",
-          "id": "A.exchangeable_points",
-          "kind": "analytic"
+          "id": "A.exchangeable_observations",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -184285,7 +184285,7 @@
         {
           "checker": null,
           "description": "Failures are unrelated to the output, so surviving runs give unbiased estimates.",
-          "id": "A.failures_unrelated_to_output",
+          "id": "A.random_missing",
           "kind": "empirical"
         }
       ],
@@ -185383,8 +185383,8 @@
         {
           "checker": null,
           "description": "The members are independent, so variances add.",
-          "id": "A.members_independent",
-          "kind": "analytic"
+          "id": "A.independent_groups",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -185897,7 +185897,7 @@
           "checker": null,
           "description": "The rank is a valid randomization p-value only under random assignment of the intervention among the J + 1 units.",
           "id": "A.random_assignment",
-          "kind": "analytic"
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -188606,7 +188606,7 @@
         {
           "checker": null,
           "description": "The uncertain parameters are independent normal variables with mean equal to the chamber value.",
-          "id": "A.independent_normal_inputs",
+          "id": "A.independent_inputs",
           "kind": "analytic"
         }
       ],
@@ -190229,8 +190229,8 @@
         {
           "checker": null,
           "description": "Errors in A and y are independent, zero-mean and of equal variance in the given units.",
-          "id": "A.independent_equal_variance_errors",
-          "kind": "analytic"
+          "id": "A.equal_variances",
+          "kind": "empirical"
         }
       ],
       "required_claims": [
@@ -191015,7 +191015,7 @@
           "checker": null,
           "description": "log_likelihood contains every normalizing constant of the data density, so that the log evidence is the marginal likelihood.",
           "id": "A.normalized_likelihood",
-          "kind": "intended_use"
+          "kind": "analytic"
         }
       ],
       "required_claims": [
@@ -195092,7 +195092,7 @@
         {
           "checker": null,
           "description": "The readings are linear in the parameters with noise whose covariance is the scale times a known diagonal matrix, with an inverse-gamma scale and a parameter prior conditionally normal given the scale.",
-          "id": "A.normal_scaled_inverse_gamma_model",
+          "id": "A.linear_model",
           "kind": "analytic"
         }
       ],
@@ -196309,7 +196309,7 @@
         {
           "checker": null,
           "description": "The scalar function is twice differentiable at the evaluation point.",
-          "id": "A.function_twice_differentiable",
+          "id": "A.smooth_function",
           "kind": "analytic"
         }
       ],
@@ -199165,7 +199165,7 @@
         {
           "checker": null,
           "description": "The contributions come from independent inputs.",
-          "id": "A.independent_contributions",
+          "id": "A.independent_inputs",
           "kind": "analytic"
         }
       ],
@@ -199650,7 +199650,7 @@
         {
           "checker": null,
           "description": "The noise is i.i.d. with finite variance.",
-          "id": "A.iid_noise",
+          "id": "A.white_noise",
           "kind": "analytic"
         }
       ],
@@ -203009,7 +203009,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.joint_normal",
+          "id": "A.gaussian_law",
           "kind": "analytic",
           "description": "The state of knowledge is a joint normal distribution.",
           "checker": null
@@ -205517,7 +205517,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.equal_uncorrelated_noise",
+          "id": "A.equal_variances",
           "kind": "empirical",
           "description": "The noise on all readings is equal and uncorrelated.",
           "checker": null
@@ -206401,7 +206401,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.standard_normal_marginals",
+          "id": "A.gaussian_law",
           "kind": "analytic",
           "description": "X and Y are standard normal variables with correlation rho.",
           "checker": null
@@ -209583,7 +209583,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normalized_proper_priors",
+          "id": "A.normalized_likelihood",
           "kind": "analytic",
           "description": "Models are compared on the same data with normalized proper priors.",
           "checker": null
@@ -210089,7 +210089,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_state_of_knowledge",
+          "id": "A.gaussian_law",
           "kind": "analytic",
           "description": "The state of knowledge of the measurand is normal.",
           "checker": null
@@ -210685,8 +210685,8 @@
           }
         },
         {
-          "id": "A.known_scale_gaussian_noise",
-          "kind": "intended_use",
+          "id": "A.normal_errors",
+          "kind": "empirical",
           "description": "The calibration problem has noise models that are all known-scale Gaussian.",
           "checker": null
         }
@@ -213907,7 +213907,7 @@
       ],
       "conditions": [
         {
-          "id": "A.synthetic_not_data",
+          "id": "A.demonstration_values",
           "kind": "intended_use",
           "description": "The activity is a synthetic model, not solar-cycle data.",
           "checker": null
@@ -220364,8 +220364,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_readings",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "The readings are normal.",
           "checker": null
         }
@@ -223244,8 +223244,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.stationary_gaussian",
-          "kind": "analytic",
+          "id": "A.stationary_process",
+          "kind": "empirical",
           "description": "The process is a stationary Gaussian process and the barriers are constant.",
           "checker": null
         }
@@ -228120,8 +228120,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_process",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "The item values are normal with mean process_mean and sd process_sd.",
           "checker": null
         }
@@ -231404,8 +231404,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.positive_logging_support",
-          "kind": "analytic",
+          "id": "A.overlap",
+          "kind": "empirical",
           "description": "The logged propensities are correct and the logging policy gives positive probability to every action the target policy can take.",
           "checker": null
         }
@@ -234466,7 +234466,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_predictive",
+          "id": "A.gaussian_law",
           "kind": "analytic",
           "description": "The limit state at the candidate is modelled as normal with the given mean and standard deviation.",
           "checker": null
@@ -240005,7 +240005,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.smooth_problem",
+          "id": "A.smooth_function",
           "kind": "analytic",
           "description": "The method assumes a smooth problem and finds a local solution of it.",
           "checker": null
@@ -241161,7 +241161,7 @@
           }
         },
         {
-          "id": "A.independent_draws",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The input draws are independent.",
           "checker": null
@@ -241403,7 +241403,7 @@
           }
         },
         {
-          "id": "A.declared_priors",
+          "id": "A.prior_is_meant",
           "kind": "intended_use",
           "description": "The priors are declared assumptions that the evidence depends on.",
           "checker": null
@@ -246581,8 +246581,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_indications",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "Each level has indications from a normal distribution with mean beta times x_i and variance sigma_i squared.",
           "checker": null
         }
@@ -255549,7 +255549,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.decreasing_criterion",
+          "id": "A.monotone_function",
           "kind": "analytic",
           "description": "The criterion decreases with thickness t, and the bracket encloses the root.",
           "checker": null
@@ -255913,7 +255913,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_first_posterior",
+          "id": "A.gaussian_law",
           "kind": "analytic",
           "description": "The first posterior is normal.",
           "checker": null
@@ -256249,8 +256249,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.stationary_gaussian",
-          "kind": "analytic",
+          "id": "A.stationary_process",
+          "kind": "empirical",
           "description": "The process is differentiable, stationary and Gaussian with mean m.",
           "checker": null
         },
@@ -257934,7 +257934,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.convex_unique_nondegenerate",
+          "id": "A.convex_problem",
           "kind": "analytic",
           "description": "The bound assumes a convex program with a unique solution and the non-degeneracy assumption of the paper.",
           "checker": null
@@ -260778,7 +260778,7 @@
           }
         },
         {
-          "id": "A.poisson_counts",
+          "id": "A.constant_rate",
           "kind": "analytic",
           "description": "The penetration counts are Poisson with mean N.",
           "checker": null
@@ -264232,8 +264232,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_ideal_draws",
-          "kind": "analytic",
+          "id": "A.independent_observations",
+          "kind": "empirical",
           "description": "Each level is estimated from independent ideal draws, with no Markov-chain correlation.",
           "checker": null
         }
@@ -270640,7 +270640,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.uncorrelated_inputs",
+          "id": "A.independent_inputs",
           "kind": "analytic",
           "description": "The formula assumes the inputs are uncorrelated.",
           "checker": null
@@ -272491,7 +272491,7 @@
         },
         {
           "id": "A.independent_priors",
-          "kind": "analytic",
+          "kind": "intended_use",
           "description": "Components have independent normal priors.",
           "checker": null
         }
@@ -276136,7 +276136,7 @@
       "conditions": [
         {
           "id": "A.independent_errors",
-          "kind": "analytic",
+          "kind": "empirical",
           "description": "Independent errors are assumed between the two vectors.",
           "checker": null
         }
@@ -279966,8 +279966,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.gaussian_noise_model",
-          "kind": "analytic",
+          "id": "A.normal_errors",
+          "kind": "empirical",
           "description": "The null model adds independent Gaussian noise of the declared standard deviation to the additive fit.",
           "checker": null
         }
@@ -280604,8 +280604,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.noise_independent_gaussian",
-          "kind": "analytic",
+          "id": "A.normal_errors",
+          "kind": "empirical",
           "description": "The noise z is Gaussian N(0, Q) and independent of the state x.",
           "checker": null
         }
@@ -280821,8 +280821,8 @@
       ],
       "conditions": [
         {
-          "id": "A.admath_function",
-          "kind": "intended_use",
+          "id": "A.enclosable_function",
+          "kind": "analytic",
           "description": "The wrapped function is written with operators and admath.",
           "checker": null
         }
@@ -286574,7 +286574,7 @@
         },
         {
           "id": "A.independent_observations",
-          "kind": "analytic",
+          "kind": "empirical",
           "description": "The observations are independent with variance at most v.",
           "checker": null
         }
@@ -288865,8 +288865,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_blocks",
-          "kind": "analytic",
+          "id": "A.independent_groups",
+          "kind": "empirical",
           "description": "The blocks are independent of one another.",
           "checker": null
         }
@@ -294871,7 +294871,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.continuous_fully_specified_null",
+          "id": "A.continuous_distribution",
           "kind": "analytic",
           "description": "The null distribution is fully specified and continuous.",
           "checker": null
@@ -295034,7 +295034,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.continuous_null_law",
+          "id": "A.continuous_distribution",
           "kind": "analytic",
           "description": "The null law is a continuous law exposing cdf.",
           "checker": null
@@ -295104,7 +295104,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.fully_specified_continuous_null",
+          "id": "A.continuous_distribution",
           "kind": "analytic",
           "description": "The null CDF is fully specified and continuous.",
           "checker": null
@@ -305610,8 +305610,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.zero_mean_ar1_noise",
-          "kind": "analytic",
+          "id": "A.stationary_process",
+          "kind": "empirical",
           "description": "The noise z_t is a stationary AR(1) process with unit variance.",
           "checker": null
         }
@@ -310911,8 +310911,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_pairing",
-          "kind": "intended_use",
+          "id": "A.paired_observations",
+          "kind": "empirical",
           "description": "Base points and data are paired independently, without minibatch optimal transport.",
           "checker": null
         }
@@ -311210,8 +311210,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.finite_covariates",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "Each covariate is finite.",
           "checker": null
         }
@@ -317535,8 +317535,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.finite_covariates",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "Each covariate is finite.",
           "checker": null
         }
@@ -317656,8 +317656,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.finite_covariates",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "Each covariate is finite.",
           "checker": null
         }
@@ -320520,8 +320520,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         }
@@ -322559,8 +322559,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         }
@@ -323109,8 +323109,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normalized_test_likelihoods",
-          "kind": "intended_use",
+          "id": "A.normalized_likelihood",
+          "kind": "analytic",
           "description": "Each test log-likelihood is fully normalized when the evidence of the hierarchical model is compared with another model.",
           "checker": null
         }
@@ -334320,7 +334320,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.iid_location_scale_model",
+          "id": "A.correct_model",
           "kind": "empirical",
           "description": "Each reading is the location plus the scale times an iid standardized error.",
           "checker": null
@@ -336777,8 +336777,8 @@
           "checker": null
         },
         {
-          "id": "A.normalized_log_density",
-          "kind": "intended_use",
+          "id": "A.normalized_likelihood",
+          "kind": "analytic",
           "description": "The log-density is normalized.",
           "checker": null
         }
@@ -338964,8 +338964,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.covariance_is_true_covariance",
-          "kind": "intended_use",
+          "id": "A.correct_covariance",
+          "kind": "analytic",
           "description": "The covariance is the true model covariance, so the value is exact.",
           "checker": null
         }
@@ -339857,7 +339857,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.monotone_in_each_input",
+          "id": "A.monotone_function",
           "kind": "analytic",
           "description": "f is monotone in each input in the direction given by increasing.",
           "checker": null
@@ -346428,8 +346428,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_normal_unknown_variance",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "The observations are independent draws from a normal law with unknown variance.",
           "checker": null
         }
@@ -348670,8 +348670,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_normal_differences",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "The differences are independent normal observations.",
           "checker": null
         }
@@ -349646,7 +349646,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.monotone_in_each_argument",
+          "id": "A.monotone_function",
           "kind": "analytic",
           "description": "func is monotone in each argument over the support.",
           "checker": null
@@ -350354,7 +350354,7 @@
         },
         {
           "id": "A.whole_cycles_no_nyquist",
-          "kind": "analytic",
+          "kind": "intended_use",
           "description": "The record holds a whole number of cycles with no content at the Nyquist bin, so the shifted samples equal the signal at the shifted times.",
           "checker": null
         }
@@ -353920,7 +353920,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.standard_normal_prior_coordinates",
+          "id": "A.gaussian_law",
           "kind": "analytic",
           "description": "The coordinates are ones in which the prior is exactly N(0, I).",
           "checker": null
@@ -363936,8 +363936,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         }
@@ -364001,8 +364001,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         }
@@ -364066,8 +364066,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         }
@@ -364197,8 +364197,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         }
@@ -367067,14 +367067,14 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.small_angle_error",
+          "id": "A.small_uncertainty",
           "kind": "analytic",
           "description": "The rotation error is a small angle, expanded to second order.",
           "checker": null
         },
         {
-          "id": "A.gaussian_angle_error",
-          "kind": "analytic",
+          "id": "A.normal_errors",
+          "kind": "empirical",
           "description": "The angle error t is zero-mean Gaussian with covariance S.",
           "checker": null
         }
@@ -367891,7 +367891,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.gap_nonnegative_for_convex",
+          "id": "A.convex_problem",
           "kind": "analytic",
           "description": "The gap is non-negative when f is convex.",
           "checker": null
@@ -368099,7 +368099,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.components_mu_strongly_convex",
+          "id": "A.convex_problem",
           "kind": "analytic",
           "description": "The theorem covers the case where each component is mu-strongly convex with an L-Lipschitz gradient.",
           "checker": null
@@ -368317,7 +368317,7 @@
       ],
       "conditions": [
         {
-          "id": "A.known_standard_errors",
+          "id": "A.known_variances",
           "kind": "analytic",
           "description": "The standard errors are known values.",
           "checker": null
@@ -372255,7 +372255,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.error_variance_known",
+          "id": "A.known_variances",
           "kind": "analytic",
           "description": "The measurement error variance of x is known.",
           "checker": null
@@ -379054,8 +379054,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         },
@@ -379442,7 +379442,7 @@
         },
         {
           "id": "A.whole_cycles_no_nyquist",
-          "kind": "analytic",
+          "kind": "intended_use",
           "description": "The record holds a whole number of cycles with no component at or above the Nyquist frequency.",
           "checker": null
         }
@@ -384292,8 +384292,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_blocks",
-          "kind": "analytic",
+          "id": "A.independent_groups",
+          "kind": "empirical",
           "description": "The blocks are independent of one another.",
           "checker": null
         }
@@ -384362,7 +384362,7 @@
       ],
       "conditions": [
         {
-          "id": "A.dof_above_two",
+          "id": "A.finite_moments",
           "kind": "analytic",
           "description": "Degrees of freedom are above 2 so that the standard deviation exists.",
           "checker": null
@@ -385039,7 +385039,7 @@
       "conditions": [
         {
           "id": "A.independent_errors",
-          "kind": "analytic",
+          "kind": "empirical",
           "description": "Independent errors are assumed between the two vectors.",
           "checker": null
         }
@@ -385426,7 +385426,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.components_convex_declared",
+          "id": "A.convex_problem",
           "kind": "analytic",
           "description": "The components are convex, as declared by the caller.",
           "checker": null
@@ -389447,8 +389447,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_normal_samples",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "The two samples are independent normal samples.",
           "checker": null
         }
@@ -390827,8 +390827,8 @@
       ],
       "conditions": [
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite.",
           "checker": null
         }
@@ -390971,8 +390971,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.finite_point",
-          "kind": "intended_use",
+          "id": "A.finite_entries",
+          "kind": "analytic",
           "description": "The evaluation point x is finite and of dimension d.",
           "checker": null
         }
@@ -396948,8 +396948,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_gaussian_prior",
-          "kind": "analytic",
+          "id": "A.independent_priors",
+          "kind": "intended_use",
           "description": "The prior is independent Gaussian with mean prior_mean and standard deviation prior_sd.",
           "checker": null
         }
@@ -398492,7 +398492,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_samples",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The samples are independent draws of the performance.",
           "checker": null
@@ -408637,7 +408637,7 @@
         },
         {
           "id": "A.independent_groups",
-          "kind": "analytic",
+          "kind": "empirical",
           "description": "The aleatory and epistemic inputs are independent.",
           "checker": null
         }
@@ -408752,7 +408752,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_sample",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The sample values are independent draws.",
           "checker": null
@@ -408870,8 +408870,8 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_law",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "The sampled law is normal.",
           "checker": null
         }
@@ -408969,13 +408969,13 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.normal_law",
-          "kind": "analytic",
+          "id": "A.normal_observations",
+          "kind": "empirical",
           "description": "The sampled law is normal.",
           "checker": null
         },
         {
-          "id": "A.independent_sample",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The sample values are independent draws.",
           "checker": null
@@ -409190,7 +409190,7 @@
       ],
       "conditions": [
         {
-          "id": "A.independent_sample",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The sample values are independent draws.",
           "checker": null
@@ -409957,7 +409957,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_operands",
+          "id": "A.independent_inputs",
           "kind": "analytic",
           "description": "The operands X and Y are independent.",
           "checker": null
@@ -410164,7 +410164,7 @@
       ],
       "conditions": [
         {
-          "id": "A.continuous_forecast_laws",
+          "id": "A.continuous_distribution",
           "kind": "analytic",
           "description": "The forecast laws are continuous.",
           "checker": null
@@ -411371,7 +411371,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_samples",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The samples are independent draws of the performance.",
           "checker": null
@@ -416556,7 +416556,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_sample",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The sample values are independent draws.",
           "checker": null
@@ -416657,7 +416657,7 @@
           "checker": "summary.constraint"
         },
         {
-          "id": "A.independent_sample",
+          "id": "A.independent_observations",
           "kind": "empirical",
           "description": "The sample values are independent draws.",
           "checker": null
@@ -419977,7 +419977,7 @@
         {
           "id": "A.independent_errors",
           "description": "The measurement errors are independent with one standard deviation, and the impulses are exact.",
-          "kind": "analytic",
+          "kind": "empirical",
           "checker": null
         },
         {

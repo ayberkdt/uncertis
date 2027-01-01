@@ -58,6 +58,8 @@ which is gitignored.
 | `cases.json` | the claims the contracts require, with their test cases, scope and oracle |
 | `equation_roles.json` | reviewed equation roles of definitions |
 | `notes.json` | research notes for the memory query |
+| `assumptions.json` | the shared assumptions: name, kind, statement and what fails without them |
+| `depth.py` | measures how much the contracts say and lists those that say little |
 | `prepare.py` | renders the registers into the generated files below |
 | `pytest_claims.py` | registers the existing tests with YKN's evidence recorder |
 | `equation_links.py` | queries attributions, equation roles, call chains and audits |
@@ -180,24 +182,52 @@ index into the tests:
 Keep `x_review` at `model_reviewed` until a person has checked the
 contract.
 
+### Assumptions
+
+An assumption is a condition that no code checks: the observations are
+independent, the model is correct, the chain has converged. Its id starts with
+`A.`, its kind is `analytic`, `empirical` or `intended_use`, and a name has one
+kind everywhere. `assumptions.json` holds the names that methods share, each with
+a sentence that states it and a sentence that says what fails when it does not
+hold. YKN compares conditions by name, so two methods with the same assumption
+are found together only when both use the shared name. A name of its own is for
+an assumption of one method.
+
+```powershell
+python -X utf8 -B science/ykn/depth.py
+python -X utf8 -B science/ykn/depth.py --list "without an independent test"
+```
+
+`depth.py` counts the contracts without an assumption, without a limitation and
+without an independent test, and the exported functions without a contract. It
+measures how much is said, not whether it is right.
+
 ### Review queue
 
 ```powershell
 python -X utf8 -B science/ykn/review_queue.py
 python -X utf8 -B science/ykn/review_queue.py --json
 python -X utf8 -B science/ykn/review_queue.py --stamp <method-id> ... --round <name>
+python -X utf8 -B science/ykn/review_queue.py --stamp <method-id> ... --part summary --round <name>
 python -X utf8 -B science/ykn/review_queue.py --accept-unflagged --round <name>
+python -X utf8 -B science/ykn/review_queue.py --drafted
 ```
 
 A review is never repeated on what it already covered. `review_stamps.json`
-records each review as a stamp: the reviewer (`person`, `model` or the risk
-rule), the round, the git revision and a fingerprint of what the reviewer
-read. The fingerprint has one digest each for the function's source, the
+records each review as a stamp: the reviewer (`person`, `model`, `drafter` or
+the risk rule), the round, the git revision and a fingerprint of what the
+reviewer read. `drafter` is the model that wrote the text: programs compared
+every quote with the code and the tests, and nobody else has read it.
+`--drafted` lists what has only this reader. The fingerprint has one digest each for the function's source, the
 summary with the limitations, the conditions, and every claim's wording and
 tests. Each digest is taken over the syntax tree. Layout, comments and
 citation decorators such as `@source(review=...)` therefore leave it
 unchanged. The digest does not use `ast.dump`, whose text depends on the
 Python version; stamps made on 3.12 hold on 3.11 and 3.13 (ADR-0614).
+
+With `--part` a stamp renews the fingerprint of one part (`source`, `summary`,
+`conditions` or `claims`) and names its reader under `parts`. The other parts
+keep their reader and stay in the queue if they changed.
 
 The queue lists a contract only for what is new since its stamp:
 
@@ -223,7 +253,7 @@ of three reasons:
 The flags mark 44% of the claims and held 78% of the changes. Unflagged
 claims changed in 1.6% of cases. They are accepted without a model review,
 and their stamp names the rule as reviewer. Conditions changed in 0.4% of
-cases and are not sent to a reviewer.
+cases and are not sent to a reviewer; the rule is named for that part only.
 
 The register was seeded from history. Each contract is stamped as of the
 commit that applied its review. The pilot is stamped as of `6ddbe96d`, the
@@ -245,6 +275,8 @@ apart:
 - every required claim has cases;
 - every claim's oracle is one of YKN's kinds, and an independent test has
   one;
+- an assumption has one kind everywhere, and a shared one the kind in
+  `assumptions.json`;
 - every contract has a review stamp, and every stamp a contract.
 
 `prepare.py` removes method and claim inputs that no register entry

@@ -14,6 +14,11 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Changed (method contracts, ADR-0768)
+
+- Methods with the same assumption name it alike: `science/ykn/assumptions.json` holds 96 shared assumptions with a sentence on what fails
+  without each. `science/ykn/depth.py` measures how much the contracts say. Review stamps can be renewed for one part of a contract.
+
 ### Tests (functions that no test called, ADR-0768)
 
 - 47 exported functions were only called by other functions. Each has a test of its own now, against a closed form, a sum over all outcomes, a

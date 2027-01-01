@@ -7,7 +7,8 @@ A review is recorded as a *stamp* in ``review_stamps.json``: the reviewer, the
 round, the git revision reviewed and a fingerprint of what was read, made
 separately for the function's source, the summary, the conditions and each
 claim's wording and tests. A fingerprint is the digest of the syntax tree, so
-layout and comments do not change it.
+layout and comments do not change it. ``--part`` renews the fingerprint of one
+part only and names its reader beside it; the other parts keep theirs.
 
 A contract enters the queue only for something not yet reviewed:
 
@@ -17,6 +18,7 @@ A contract enters the queue only for something not yet reviewed:
   is new.
 
 What already passed a review and did not change is never queued again.
+``--drafted`` lists what only the model that wrote it has read.
 
 Within a queued contract, only *risky* claims go to a reviewer. The rule
 (``RISK_RULE``) was measured on the three model review rounds of 2026-12
@@ -58,7 +60,11 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 STAMPS = HERE / "review_stamps.json"
 RISK_RULE = "risk-v1"
-REVIEWERS = ("person", "model", f"rule:{RISK_RULE}")
+#: ``drafter`` is the model that wrote the contract: programs compared every quote
+#: with code and tests, and nobody else has read it.
+REVIEWERS = ("person", "model", "drafter", f"rule:{RISK_RULE}")
+#: The parts of a contract that are read and stamped one by one.
+PARTS = ("source", "summary", "conditions", "claims")
 #: Drafting labels of a reference that comes from outside the code under test.
 EXTERNAL_ORACLES = frozenset({"independent_implementation", "published_value"})
 _QUANTIFIER = re.compile(r"\b(each|every|all|any)\b", re.IGNORECASE)
@@ -469,23 +475,39 @@ def stamp(
     revision: str,
     register: Register,
     read: Reader,
+    parts: Iterable[str] = (),
 ) -> list[str]:
-    """Stamp ``method_ids`` as reviewed at ``revision``; return the missing IDs."""
+    """Stamp ``method_ids`` as reviewed at ``revision``; return the missing IDs.
+
+    With ``parts`` only the fingerprints of these parts are renewed. The stamp
+    keeps its reviewer and names the reader of each of them under ``parts``.
+    """
     if reviewer not in REVIEWERS:
         raise ValueError(f"reviewer must be one of {REVIEWERS}")
+    chosen = tuple(parts)
+    if not set(chosen) <= set(PARTS):
+        raise ValueError(f"a part must be one of {PARTS}")
     missing = []
     for method_id in method_ids:
         prints = fingerprint(method_id, register, read)
         if prints is None:
             missing.append(method_id)
             continue
-        data["stamps"][method_id] = {
-            "reviewer": reviewer,
-            "round": round_name,
-            "revision": revision,
-            **prints,
-        }
+        reading = {"reviewer": reviewer, "round": round_name, "revision": revision}
+        old = data["stamps"].get(method_id)
+        if chosen and old is not None:
+            for part in chosen:
+                old[part] = prints[part]
+                old.setdefault("parts", {})[part] = reading
+            continue
+        data["stamps"][method_id] = {**reading, **prints}
     return missing
+
+
+def drafted_parts(stamp: Mapping[str, Any]) -> list[str]:
+    """Return the parts of a contract that only its drafter has read."""
+    later = stamp.get("parts", {})
+    return [part for part in PARTS if later.get(part, stamp)["reviewer"] == "drafter"]
 
 
 def _head() -> str:
@@ -510,6 +532,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="stamp queued contracts that have no risky claim, as the rule",
     )
+    parser.add_argument(
+        "--drafted",
+        action="store_true",
+        help="list the contracts and parts that nobody but their drafter has read",
+    )
+    parser.add_argument(
+        "--part",
+        action="append",
+        choices=PARTS,
+        default=[],
+        help="with --stamp: renew only this part, which the stamp then names",
+    )
     parser.add_argument("--reviewer", choices=REVIEWERS, default="model")
     parser.add_argument("--round", dest="round_name", default="")
     args = parser.parse_args(argv)
@@ -519,11 +553,18 @@ def main(argv: list[str] | None = None) -> int:
     read = worktree_reader()
     register = Register.read(read)
     data = load_stamps()
+    drafted = {name: drafted_parts(item) for name, item in data["stamps"].items()}
+    if args.drafted:
+        for name, parts in drafted.items():
+            if parts:
+                print(name, *parts)
+        return 0
     if args.stamp or args.accept_unflagged:
         ids = list(args.stamp or [])
-        reviewer = args.reviewer
+        reviewer, parts = args.reviewer, args.part
         if args.accept_unflagged:
-            reviewer = f"rule:{RISK_RULE}"
+            # Of a contract with a stamp only its conditions can wait here.
+            reviewer, parts = f"rule:{RISK_RULE}", ["conditions"]
             ids = [
                 item.method_id
                 for item in build_queue(register, data["stamps"], read)
@@ -537,6 +578,7 @@ def main(argv: list[str] | None = None) -> int:
             revision=_head(),
             register=register,
             read=read,
+            parts=parts,
         )
         save_stamps(data)
         print(f"stamped {len(ids) - len(missing)}; not in the register: {missing}")
@@ -552,6 +594,11 @@ def main(argv: list[str] | None = None) -> int:
         for reason in item.reasons:
             reasons[reason] = reasons.get(reason, 0) + 1
     print(f"contracts: {len(register.contracts)}, stamped: {len(data['stamps'])}")
+    whole = sum(parts == list(PARTS) for parts in drafted.values())
+    print(
+        f"read by their drafter only: {whole} contracts, and parts of "
+        f"{sum(bool(parts) for parts in drafted.values()) - whole} others"
+    )
     print(f"queued: {len(queue)} {reasons}")
     print(
         f"for a reviewer: {len(to_review)} contracts, {claims} claims, "
