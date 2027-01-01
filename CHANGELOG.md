@@ -14,6 +14,12 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Tests (references written out for 299 functions, ADR-0768)
+
+- 299 functions had no test against a reference that uses nothing of the library: 120 only checked messages or stored values, 75 used other
+  functions of the library as reference, and 104 of the most used ones checked a property. `tests/test_references_*.py` compares them with exact
+  fractions, lists of all outcomes, closed forms and quadrature. No error was found in a result.
+
 ### Changed (assumptions and limits of the older contracts, ADR-0768)
 
 - 1,118 older contracts name 1,388 assumptions that no code checks, each with the sentence of the registry or docstring it rests on, and 546
