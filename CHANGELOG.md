@@ -33,6 +33,13 @@ the mathematics re-derived.
 - Five docstrings gave a narrower range than the function needs and give the real one: `mode_cumulative_incidence`, `sampled_derivative`,
   `pcn_chain`, `compare_knockdowns` and `kolmogorov_exact_sf`.
 
+### Added (code shared by a method and its reference, ADR-0768)
+
+- `science/ykn/shared_code.py` runs the cited tests and finds the functions that an independent test runs on both sides of its comparison. 5,807
+  claims name them now: 4,928 share nothing and 879 share functions, mostly of linear algebra. 4,261 older claims had not said it.
+- 16 claims compared a method only with itself and are code tests now. Six functions that had no other reference have one in
+  `tests/test_references_written_out.py`; five claims quote a better assertion.
+
 ### Changed (YKN 3e4a728, ADR-0768)
 
 - CI checks the registers with YKN `3e4a7281` instead of `b19c44a4`: no error in 4,560 contracts. Its command `ykn slips` asks about places where

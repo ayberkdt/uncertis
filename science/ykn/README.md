@@ -252,6 +252,44 @@ behind its claim with other functions:
 - `test_displacement_rate_of_a_circular_orbit` for `avoidance_correction`;
 - `test_damping_alone_never_holds_a_vacuum_point` for `hover_gain_budget`.
 
+### Code shared by a method and its reference
+
+```powershell
+python -X utf8 -B -m science.ykn.shared_code --method uncertis.dft
+python -X utf8 -B -m science.ykn.shared_code --workers 2 --write
+```
+
+An independent test compares a method with a reference. When both run the same
+function, an error in it is on both sides and the test passes. YKN asks every such
+claim to name what is shared (`oracle.shared_dependencies`) and since `3e4a7281` does
+not count a claim for a release that leaves it out (SE4017). 4,261 older claims left
+it out.
+
+`shared_code.py` finds it by running the cited tests. Python reports every function of
+the library that starts, with the call in the test that led to it, and the text of the
+test says on which of these calls the quoted assertion rests. It needs Python 3.12 or
+later and about 45 minutes with two workers for all claims. The result of January 2027:
+
+| Independent claims | Number |
+|---|---|
+| the reference shares no code with the method | 4,928 |
+| the reference shares functions, which the claim names | 879 |
+| claims on station keeping that do not say it yet | 58 |
+
+The shared functions are mostly the Cholesky factorization (98 claims), the error
+function of Python and the quantile of its normal law. 456 of 3,761 contracts have only
+claims that share code, and 192 of these share a function of their own module. A
+reference without common code is missing there.
+
+23 claims rest on no call of the method in the test, for example on a counter or a file,
+and were filled in by hand. An input of the method that the reference uses too counts
+as shared, so a claim can name too much.
+
+The program also lists assertions that call the method more than once and nothing else
+of the library. 139 were read. 16 compared the method with itself, such as a value in
+bits with that in nats. They are code tests now, and the six functions that had no
+other reference have one in `tests/test_references_written_out.py`.
+
 ### Assumptions
 
 An assumption is a condition that no code checks: the observations are
