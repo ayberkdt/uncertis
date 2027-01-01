@@ -13,6 +13,7 @@ from uncertis.numerics.linalg import (
     stationary_covariance,
 )
 from uncertis.numerics.linalg._exponential import (
+    MOST_LOST,
     squared_series,
     squared_triangle,
 )
@@ -418,21 +419,36 @@ class StiffTests(unittest.TestCase):
     def test_two_forms_of_the_diagonal(self) -> None:
         """``x_ii`` and ``x_ii - 1`` must not get errors of their own.
 
-        The eigenvalue zero of this matrix belongs to no single state. The numbers on
-        the diagonal go far away from one and come back to it.
+        The eigenvalue zero of these matrices belongs to no single state. The numbers on
+        the diagonal go far away from one and come back to it. The first matrix is made
+        by squares. The second one loses more and goes through its triangular form.
         """
-        matrix = [
-            [-4636.69, -22863.0, -10179.4],
-            [-1104.83, -5561.61, -2485.17],
-            [3928.32, 19324.4, 8600.35],
-        ]
-        answer = exact(matrix)
-        units = balance(matrix)[1]
-        allowed = 10.0 * room(matrix, answer, 0)
-        for mode in MODES:
-            with use_kernels(mode), self.subTest(mode=mode):
-                found = matrix_exponential(matrix)
-                self.assertLessEqual(difference(found, answer, units), allowed)
+        for matrix, squares in (
+            (
+                [
+                    [-599.73, -1198.13, -1198.8],
+                    [599.73, 1198.13, 1198.8],
+                    [-799.87, -1599.07, -1599.4],
+                ],
+                True,
+            ),
+            (
+                [
+                    [-4636.69, -22863.0, -10179.4],
+                    [-1104.83, -5561.61, -2485.17],
+                    [3928.32, 19324.4, 8600.35],
+                ],
+                False,
+            ),
+        ):
+            self.assertEqual(loss(matrix) <= MOST_LOST, squares)
+            answer = exact(matrix)
+            units = balance(matrix)[1]
+            allowed = 10.0 * room(matrix, answer, 0)
+            for mode in MODES:
+                with use_kernels(mode), self.subTest(mode=mode, squares=squares):
+                    found = matrix_exponential(matrix)
+                    self.assertLessEqual(difference(found, answer, units), allowed)
 
     def test_a_slow_state_beside_a_lossy_block(self) -> None:
         """The triangular form keeps the digits of a slow state as well."""
