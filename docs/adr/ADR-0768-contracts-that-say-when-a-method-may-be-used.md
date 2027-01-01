@@ -68,7 +68,7 @@ Measured on 1 January 2027 with `depth.py`, `bounds.py`, `shared_code.py`, `cite
 | exported functions that no test calls by name | 47 | 0 | 0 |
 | contracts that name no assumption | 3,576 | at most 2,500 | 2,479 |
 | contracts that name no limitation | 3,595 | at most 2,500 | **2,780, missed** |
-| older contracts without an independent test | 1,198 | at most 1,000 | 710 |
+| older contracts without an independent test | 1,198 | at most 1,000 | 677 |
 | names with two kinds | 3 | 0 | 0 |
 | independent claims without a statement about shared code | 4,320 | 0 | **58, all of them on station keeping** |
 | cited tests that do not run the function of their contract | not known | 0, or named | 3, named in the README |

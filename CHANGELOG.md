@@ -45,6 +45,12 @@ the mathematics re-derived.
   cluster. `tests/test_references_of_their_own.py` writes the value of each one out. One did not agree and was corrected: the size of a
   sample for a shift (see above).
 
+### Tests (references for functions without any, ADR-0768)
+
+- 35 numeric functions had no test against an independent reference, among them the seven deviations of a clock, charts for autocorrelated
+  readings, betting processes and futility boundaries. `tests/test_references_of_the_rest.py` computes their values with fractions, sums over
+  all outcomes, fifty digits or quadrature. No error was found.
+
 ### Added (code shared by a method and its reference, ADR-0768)
 
 - `science/ykn/shared_code.py` runs the cited tests and finds the functions that an independent test runs on both sides of its comparison. 5,807
