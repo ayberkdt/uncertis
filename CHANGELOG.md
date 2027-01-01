@@ -33,6 +33,12 @@ the mathematics re-derived.
 - Five docstrings gave a narrower range than the function needs and give the real one: `mode_cumulative_incidence`, `sampled_derivative`,
   `pcn_chain`, `compare_knockdowns` and `kolmogorov_exact_sf`.
 
+### Changed (bounds that a called function checks, ADR-0768)
+
+- `science/ykn/bounds.py` follows an input that a method hands on unchanged to the function or class that checks it. 1,591 conditions are new:
+  6,921 of 17,813 executable conditions state a bound now. Replays of the cited tests with numbers just outside of 1,575 of these bounds were
+  all refused.
+
 ### Changed (bounds of the method contracts in numbers, ADR-0768)
 
 - `science/ykn/bounds.py` reads the numeric bound of a condition from the line of code that the condition quotes. 5,310 of 16,197 executable

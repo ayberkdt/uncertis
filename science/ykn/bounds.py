@@ -8,10 +8,12 @@ of two methods. This program reads the bounds from the code:
 - a test that raises is read from its syntax tree: ``if n < 2: raise ...`` gives
   ``n >= 2``;
 - a checking function such as ``_positive(x, "x")`` is called with numbers on both
-  sides of every boundary, which is found by bisection.
+  sides of every boundary, which is found by bisection;
+- a call that hands an input on unchanged, such as ``_solve(a, tolerance=tolerance)``,
+  has the bounds that the called function puts on it in every call.
 
     python science/ykn/bounds.py             # stated bounds against the code
-        python science/ykn/bounds.py --words     # also the bounds left in words
+    python science/ykn/bounds.py --words     # also the bounds left in words
 
 A name other than that of a parameter counts as the parameter only when it holds the
 parameter or what a checking function returned unchanged. Every other line is left
@@ -32,7 +34,8 @@ import unicodedata
 import warnings
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, fields, is_dataclass
 from fractions import Fraction
 from functools import cache
 from importlib import import_module
@@ -298,14 +301,14 @@ class Check:
         self.statement = statement
         self.globals = dict(vars(self.source.module))
         arguments = self.function.args
-        self.parameters = [
-            argument.arg
-            for argument in (
-                *arguments.posonlyargs,
-                *arguments.args,
-                *arguments.kwonlyargs,
-            )
-        ]
+        parameters = (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
+        #: Parameters that only hold a text, such as the name for a message.
+        self.texts = {
+            argument.arg: "x"
+            for argument in parameters
+            if argument.annotation and ast.unparse(argument.annotation) == "str"
+        }
+        self.parameters = [argument.arg for argument in parameters]
         self.names = {name: name for name in self.parameters}
         #: The last call that checked a parameter, with the name of its argument.
         self.checked: dict[str, tuple[ast.expr, str]] = {}
@@ -317,7 +320,7 @@ class Check:
         code = compile(ast.Expression(node), "<check>", "eval")
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            return eval(code, self.globals, dict(values))
+            return eval(code, self.globals, {**self.texts, **values})
 
     def _follow(self, block: Iterable[ast.stmt]) -> bool:
         """Follow a block up to the quoted statement, and say whether it was there.
@@ -412,6 +415,7 @@ class Check:
             part.id
             for part in ast.walk(node)
             if isinstance(part, ast.Name)
+            and part.id not in self.texts
             and (
                 part.id in self.names
                 or not (part.id in self.globals or hasattr(builtins, part.id))
@@ -450,8 +454,12 @@ class Check:
                 continue
         return bool(answers) and all(answer is None for answer in answers)
 
-    def bounds(self, quote: str) -> list[Bound]:
-        """Return the bounds that the statement puts on the parameters."""
+    def bounds(self, quote: str, *, computing: bool = False) -> list[Bound]:
+        """Return the bounds that the statement puts on the parameters.
+
+        With ``computing`` a quoted function that does more than to check its input
+        is called too.
+        """
         if isinstance(self.statement, ast.If):
             if not any(isinstance(node, ast.Raise) for node in self.statement.body):
                 raise NoBound("the test does not raise")
@@ -460,12 +468,78 @@ class Check:
             if not found:
                 raise NoBound("the test compares no input with a number")
             return found
-        calls = self._calls(quote)
-        if not calls:
-            raise NoBound(
-                f"no check of one input in the {type(self.statement).__name__}"
-            )
-        return [bound for call, name in calls for bound in self._probe(call, name)]
+        wanted = _letters(quote)
+        found: list[Bound] = []
+        reason = NoBound(
+            f"no check of one input in the {type(self.statement).__name__}"
+        )
+        for call, name in self._calls(quote):
+            # A function that computes with its input can need long for a large
+            # number, so it is called only when its source shows too little.
+            if computing or self._harmless(call, name):
+                try:
+                    found += self._probe(call, name)
+                except NoBound as error:
+                    reason = error
+        for call in _every_time(self.statement):
+            text = _letters(self.source.text(call))
+            if wanted in text or text in wanted:
+                for _, bounds in self.handed(call).values():
+                    found += bounds
+        if not found:
+            raise reason
+        return list({str(bound): bound for bound in reversed(found)}.values())[::-1]
+
+    def handed(
+        self, call: ast.Call, depth: int = 3
+    ) -> dict[str, tuple[ast.expr, list[Bound]]]:
+        """Return the bounds of a called function on the inputs it gets unchanged.
+
+        The keys are the names of its parameters that get them, and each entry holds
+        the argument of the call and the bounds on the input.
+        """
+        if not depth or any(isinstance(part, ast.Starred) for part in call.args):
+            return {}
+        try:
+            target = inspect.unwrap(self.evaluate(call.func, {}))
+        except Exception:  # a local name, or super() outside of its method
+            return {}
+        package = self.source.module.__name__.partition(".")[0]
+        if not (inspect.isfunction(target) or isinstance(target, type)):
+            return {}
+        if target.__module__.split(".")[0] != package:
+            return {}
+        words = {word.arg: word.value for word in call.keywords if word.arg}
+        try:
+            signature = inspect.signature(target)
+            given = signature.bind_partial(*call.args, **words).arguments
+        except (TypeError, ValueError):
+            return {}
+        names, fixed = {}, {}
+        for name, parameter in signature.parameters.items():
+            value = given.get(name, parameter.default)
+            if isinstance(value, ast.expr):
+                if mine := self._parameter(value):
+                    names |= {name: mine, f"len({name})": f"len({mine})"}
+                    continue
+                try:
+                    fixed[name] = self._constant(value)
+                except NoBound:
+                    continue
+            elif type(value) in (int, float) and math.isfinite(value):
+                fixed[name] = Fraction(str(value))
+        found: dict[str, tuple[ast.expr, list[Bound]]] = {}
+        for bound in _on_every_call(target, depth - 1) if names else ():
+            if not bound.names <= {*names, *fixed} or bound.names <= {*fixed}:
+                continue
+            rest = sum(w * fixed[name] for name, w in bound.terms if name in fixed)
+            weights = {names[name]: w for name, w in bound.terms if name in names}
+            mine = Bound.of(weights, bound.op, bound.value - rest, bound.whole)
+            for name in bound.names & {*names}:
+                known = found.setdefault(name, (given[_plain(name)], []))[1]
+                if str(mine) not in map(str, known):
+                    known.append(mine)
+        return found
 
     def _read(self, test: ast.expr, holds: bool, found: list[Bound]) -> None:
         """Collect the comparisons that are true when ``test`` is ``holds``."""
@@ -557,7 +631,10 @@ class Check:
         """Return the number that an expression without inputs stands for."""
         if self._locals(node) or any(isinstance(n, ast.Call) for n in ast.walk(node)):
             raise NoBound("a side of the comparison is not fixed")
-        value = self.evaluate(node, {})
+        try:
+            value = self.evaluate(node, {})
+        except Exception as error:
+            raise NoBound("a side of the comparison is not fixed") from error
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise NoBound("a side of the comparison is not a number")
         if not math.isfinite(value):
@@ -708,15 +785,17 @@ def _handed_on(places: tuple[Place, ...], function: ast.FunctionDef, name: str) 
     return calls > 0
 
 
-def bounds_of(symbol: str, quote: str) -> list[Bound]:
-    """Return the bounds that the quoted line of a method puts on its inputs."""
+def bounds_of(symbol: str, quote: str, *, computing: bool = False) -> list[Bound]:
+    """Return the bounds that the quoted line of a method puts on its inputs.
+
+    With ``computing`` a quoted function that does more than to check is called too.
+    """
     places = _places(resolve(symbol))
     place, statement = _quoted(places, quote)
-    found = Check(place, statement).bounds(quote)
-    for name in {part for bound in found for part in bound.names}:
-        plain = name[4:-1] if name.startswith("len(") else name
-        if not _handed_on(places, place[1], plain):
-            raise NoBound(f"{plain} may be another value in the helper")
+    found = Check(place, statement).bounds(quote, computing=computing)
+    for name in {_plain(part) for bound in found for part in bound.names}:
+        if not _handed_on(places, place[1], name):
+            raise NoBound(f"{name} may be another value in the helper")
     return found
 
 
@@ -729,27 +808,183 @@ def _always(block: Iterable[ast.stmt]) -> Iterable[ast.stmt]:
             yield node
 
 
+def _every_time(node: ast.AST) -> Iterable[ast.Call]:
+    """Yield the calls of a simple statement that run whenever the statement runs."""
+    if isinstance(node, ast.stmt) and not isinstance(
+        node, (ast.Assign, ast.AnnAssign, ast.Expr, ast.Return)
+    ):
+        return
+    if isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp)):
+        return
+    if isinstance(node, ast.GeneratorExp):
+        return
+    if isinstance(node, ast.Call):
+        yield node
+    parts: Iterable[ast.AST] = ast.iter_child_nodes(node)
+    if isinstance(node, ast.IfExp):
+        parts = [node.test]
+    elif isinstance(node, ast.BoolOp):
+        parts = node.values[:1]
+    for part in parts:
+        yield from _every_time(part)
+
+
+def _before_a_return(function: ast.FunctionDef) -> Iterable[ast.stmt]:
+    """Yield the statements that run on every call, up to a first way out."""
+    for node in _always(function.body):
+        yield node
+        if any(isinstance(part, (ast.Return, ast.Yield)) for part in ast.walk(node)):
+            return
+
+
+class _Fields(ast.NodeTransformer):
+    """Write ``__post_init__`` of a data class as a function of its fields."""
+
+    def __init__(self, fields: Iterable[str]) -> None:
+        """Keep the names of the fields."""
+        self.fields = {*fields}
+
+    def visit_Attribute(self, node: ast.Attribute) -> ast.AST:  # noqa: N802
+        """Write ``self.x`` as ``x``."""
+        self.generic_visit(node)
+        if isinstance(node.value, ast.Name) and node.value.id == "self":
+            if node.attr in self.fields:
+                return ast.copy_location(ast.Name(node.attr, node.ctx), node)
+        return node
+
+    def visit_Expr(self, node: ast.Expr) -> ast.AST:  # noqa: N802
+        """Write ``object.__setattr__(self, "x", value)`` as ``x = value``."""
+        self.generic_visit(node)
+        call = node.value
+        if (
+            isinstance(call, ast.Call)
+            and ast.unparse(call.func) == "object.__setattr__"
+            and len(call.args) == 3
+            and isinstance(call.args[1], ast.Constant)
+        ):
+            name = ast.copy_location(
+                ast.Name(str(call.args[1].value), ast.Store()), call.args[1]
+            )
+            return ast.copy_location(ast.Assign([name], call.args[2]), node)
+        return node
+
+
+def _place_of(target: Any) -> Place:
+    """Return the source of a function, or of what a class does with its arguments."""
+    if not isinstance(target, type):
+        return _places(target)[0]
+    if not is_dataclass(target):
+        return _places(inspect.unwrap(target.__init__))[0]
+    source, function = _places(inspect.unwrap(target.__post_init__))[0]
+    names = [field.name for field in fields(target) if field.init]
+    copy = _Fields(names).visit(deepcopy(function))
+    copy.args = ast.arguments(
+        [], [ast.arg(name) for name in names], None, [], [], None, []
+    )
+    return source, ast.fix_missing_locations(copy)
+
+
+@cache
+def _on_every_call(target: Any, depth: int) -> tuple[Bound, ...]:
+    """Return the bounds that every call of a function checks, in it or below it."""
+    try:
+        place = _place_of(target)
+    except (AttributeError, NoBound, OSError, TypeError):
+        return ()
+    source, function = place
+    ways = {id(node) for node in _before_a_return(function)}
+    found = [
+        bound
+        for node, _, bounds in _lines(place)
+        if id(node) in ways
+        for bound in bounds
+    ]
+    for node in _before_a_return(function):
+        check = Check(place, node)
+        for call in _every_time(node):
+            for _, bounds in check.handed(call, depth).values():
+                found += bounds
+    return tuple(dict.fromkeys(found))
+
+
+def handed_on(symbol: str) -> list[tuple[str, list[Bound]]]:
+    """Return the calls of a method that bound an input on every call.
+
+    Each entry holds the source of a call, or of a part of a long one that ends with
+    the input, and the bounds of the called function on this input.
+    """
+    place = _places(resolve(symbol))[0]
+    found = []
+    for node in _before_a_return(place[1]):
+        check = Check(place, node)
+        for call in _every_time(node):
+            for argument, bounds in check.handed(call).values():
+                found.append((_part(place[0], call, argument), bounds))
+    return found
+
+
+def _part(
+    source: Source, call: ast.Call, argument: ast.expr, longest: int = 120
+) -> str:
+    """Write a call on one line, or the arguments of a long one that lead to one."""
+    text = " ".join(source.text(call).split())
+    if len(text) <= longest:
+        return text
+    given: list[ast.expr | ast.keyword] = [*call.args, *call.keywords]
+    given.sort(key=lambda node: (node.lineno, node.col_offset))
+    last = next(
+        number
+        for number, node in enumerate(given)
+        if node is argument or isinstance(node, ast.keyword) and node.value is argument
+    )
+
+    def between(first: Any, end: Any) -> str:
+        """Return the source from one argument to another on one line."""
+        span = ast.Pass(
+            lineno=first.lineno,
+            col_offset=first.col_offset,
+            end_lineno=end.end_lineno,
+            end_col_offset=end.end_col_offset,
+        )
+        return " ".join(source.text(span).split())
+
+    parts = [between(node, given[last]) for node in (call, *given[:last])]
+    parts += [between(given[last], node) for node in reversed(given[last:])]
+    return next((part for part in parts if len(part) <= longest), text)
+
+
+def _plain(name: str) -> str:
+    """Return ``x`` of ``len(x)``, and any other name as it is."""
+    return name[4:-1] if name.startswith("len(") else name
+
+
 def checked_in(symbol: str) -> list[tuple[str, list[Bound]]]:
     """Return the lines of a method that bound an input on every call.
 
     Only tests that raise and calls that return their argument are read. Each entry
     holds the source of the line and its bounds.
     """
-    places = _places(resolve(symbol))
-    source, function = places[0]
+    rows = _lines(_places(resolve(symbol))[0])
+    return [(line, bounds) for _, line, bounds in rows]
+
+
+def _lines(place: Place) -> list[tuple[ast.stmt, str, list[Bound]]]:
+    """Return the statements of a function that bound an input, with the line."""
+    source, function = place
     found = []
     for node in _always(function.body):
-        check = Check(places[0], node)
+        check = Check(place, node)
         quote = source.text(node)
         try:
             if isinstance(node, ast.If):
-                found.append((f"if {source.text(node.test)}:", check.bounds(quote)))
+                line = f"if {source.text(node.test)}:"
+                found.append((node, line, check.bounds(quote)))
                 continue
             if not isinstance(node, (ast.Assign, ast.AnnAssign, ast.Expr)):
                 continue
             for call, name in check._calls(quote):
                 if check._harmless(call, name):
-                    found.append((source.text(call), check._probe(call, name)))
+                    found.append((node, source.text(call), check._probe(call, name)))
         except NoBound:
             continue
     return found
@@ -811,18 +1046,25 @@ def compare(
             label = f"{method} {condition['id']}"
             variables = condition.get("variables", {})
             whole = {n for n, v in variables.items() if v.get("domain") == "integer"}
-            try:
-                checked = bounds_of(entry["public_symbol"], quote)
-            except NoBound as reason:
+            inputs = entry["spec"]["inputs"]
+            code: set[Bound | None] = set()
+            failed: NoBound | None = None
+            for computing in (False, True):
+                try:
+                    read = bounds_of(entry["public_symbol"], quote, computing=computing)
+                except NoBound as error:
+                    failed = error
+                    continue
+                code |= {_named_as_stated(bound, inputs, whole) for bound in read}
+                if code.issuperset(claims):
+                    break
+            code.discard(None)
+            if not code and failed:
                 if claims:
                     found["stated, and the quoted line cannot be read"].append(
-                        f"{label}: {reason}"
+                        f"{label}: {failed}"
                     )
                 continue
-            inputs = entry["spec"]["inputs"]
-            code = {_named_as_stated(bound, inputs, whole) for bound in checked} - {
-                None
-            }
             if not claims:
                 if code:
                     found["checked, and left in words"].append(

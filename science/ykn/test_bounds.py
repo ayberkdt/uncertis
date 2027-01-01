@@ -16,6 +16,7 @@ _MODULE = '''
 """Functions with checks of several forms."""
 
 import math
+from dataclasses import dataclass
 
 _LIMIT = 50
 
@@ -74,6 +75,54 @@ def method(x, n, p, data, scale=None, kind="a", order=3, low=0.0, high=1.0):
     _rule(order)
     _other(size + 1)
     return size
+
+
+def solve(rate, depth, least, name: str, top=50, share=None):
+    _positive(rate, name)
+    if depth < least or depth > top:
+        raise ValueError("depth")
+    if share is not None and share >= 1.0:
+        raise ValueError("share")
+    return rate * depth
+
+
+def hands_on(speed, levels, rows, share=None, fast=False):
+    data = [0.0 for _ in range(levels)]
+    if fast:
+        _other(levels)
+    found = 2.0 * solve(speed, levels, 2, "speed", share=share)
+    return sum(data) + found if fast else solve(rows, 3, 1, "rows")
+
+
+def through_another(speed, levels):
+    return hands_on(speed, levels, rows=3)
+
+
+def with_a_way_out(speed, levels):
+    if speed == 1.0:
+        return 0.0
+    return hands_on(speed, levels, rows=3)
+
+
+@dataclass(frozen=True)
+class Law:
+    scale: float
+    count: int = 3
+
+    def __post_init__(self):
+        object.__setattr__(self, "scale", _positive(self.scale, "scale"))
+        if self.count < 2:
+            raise ValueError("count")
+
+
+class Grid:
+    def __init__(self, size):
+        _other(size)
+        self.size = size
+
+
+def builds(width, number, size):
+    return Law(width, count=number), Grid(size)
 '''
 
 
@@ -133,6 +182,42 @@ def test_lines_that_run_on_every_call(symbol: str) -> None:
     assert not any("square" in item or "factor" in item for item in found)
 
 
+def test_bounds_of_a_called_function(symbol: str) -> None:
+    """An input that is handed on unchanged has the bounds of the called function."""
+    module = symbol.rpartition(".")[0]
+    found = bounds.handed_on(f"{module}.hands_on")
+    call = 'solve(speed, levels, 2, "speed", share=share)'
+    assert [(line, [str(b) for b in lines]) for line, lines in found] == [
+        (call, ["speed > 0"]),
+        (call, ["levels >= 2", "levels <= 50"]),
+        (call, ["share < 1"]),
+    ]
+    read = bounds.bounds_of(f"{module}.hands_on", call)
+    assert read == [bound for _, lines in found for bound in lines]
+    further = bounds.handed_on(f"{module}.through_another")
+    assert [str(b) for _, lines in further for b in lines] == [
+        "speed > 0",
+        "levels >= 2",
+        "levels <= 50",
+    ]
+    assert bounds.handed_on(f"{module}.with_a_way_out") == []
+    built = bounds.handed_on(f"{module}.builds")
+    assert [(line, [str(b) for b in lines]) for line, lines in built] == [
+        ("Law(width, count=number)", ["width > 0"]),
+        ("Law(width, count=number)", ["number >= 2"]),
+        ("Grid(size)", ["size >= 4"]),
+    ]
+
+
+def test_a_long_call_is_quoted_in_part() -> None:
+    """The quote ends with the input and is found again in the code."""
+    chain = "uncertis.inverse.sampling.laplace.pcn_chain"
+    quotes = {str(b): line for line, found in bounds.handed_on(chain) for b in found}
+    quote = quotes["max_beta <= 1"]
+    assert quote.endswith("max_beta=max_beta") and len(quote) <= 120
+    assert "max_beta <= 1" in map(str, bounds.bounds_of(chain, quote))
+
+
 def test_constraints_have_integers_only() -> None:
     """A decimal bound is scaled, and one that needs large integers is refused."""
     bound = bounds.Bound.of({"p": 1}, "<", Fraction(1, 2))
@@ -154,5 +239,5 @@ def test_stated_bounds_are_those_of_the_code() -> None:
         "uncertis.obrien_fleming_spending",
         "uncertis.pocock_spending",
     ]
-    assert len(found["stated as the code checks it"]) > 5_200
+    assert len(found["stated as the code checks it"]) > 6_800
     assert len(found["stated, and the quoted line cannot be read"]) < 40
