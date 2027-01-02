@@ -74,6 +74,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.autodiff._kink_policy import _STRICT_KINKS
 from uncertis.numerics.autodiff.forward import (
@@ -158,6 +159,7 @@ def _real_vector(values: Sequence[float], name: str) -> tuple[float, ...]:
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     return tuple(
@@ -222,6 +224,7 @@ def jacobian_vector_product(
     seeds = _directional_seeds(point, [(v,) for v in vector])
     with _differentiation(seeds[0].order):
         outputs = function(seeds)
+    outputs = plain(outputs)
     if isinstance(outputs, str | bytes) or not isinstance(outputs, Sequence):
         raise TypeError("function must return a sequence")
     pairs = [_first_order(item, 1, seeds[0].order) for item in outputs]
@@ -400,6 +403,7 @@ def value_and_hvp(
     ),
 )
 @contextmanager
+@_scientific_method("uncertis.strict_kinks", operation="numerics.autodiff.kink_policy")
 def strict_kinks() -> Iterator[None]:
     """Make ``abs`` at 0 and ``hypot`` at the origin raise instead of return 0.
 

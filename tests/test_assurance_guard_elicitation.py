@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 import unittest
 
-import mpmath
+from arbitrary_precision import mpmath
 
 from uncertis.stats.distributions import Normal
 from uncertis.stats.inference.bayesian.elicitation import (

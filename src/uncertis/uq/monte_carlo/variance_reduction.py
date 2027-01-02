@@ -16,6 +16,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample
 from uncertis.core._checks import confidence_probability as _confidence_level
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import plain
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_finite_real,
@@ -561,6 +562,7 @@ def estimate_stratified_uniform(
     """
     if not callable(function):
         raise TypeError("function must be callable")
+    allocations = plain(allocations)
     if not isinstance(allocations, Sequence):
         raise TypeError("allocations must be a sequence")
     checked_allocations = tuple(

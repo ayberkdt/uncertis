@@ -15,6 +15,7 @@ from itertools import pairwise
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_real,
@@ -22,6 +23,7 @@ from uncertis.core._checks import (
     largest_error,
     positive_real,
 )
+from uncertis.core._plain import plain
 from uncertis.numerics.fractional.mittag_leffler import reciprocal_gamma
 from uncertis.numerics.linalg import Vector, lu_solve
 from uncertis.numerics.quadrature.gauss import power_gauss_rule
@@ -84,6 +86,9 @@ class FractionalSolution:
 @_equation("EQ-FRAC-IVP-002")
 @_source("REF-DIETHELM-2010", where=None, relation="background")
 @_source("REF-BRUNNER-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_fractional", operation="numerics.ode.fractional_initial_value"
+)
 def solve_fractional(
     right: RightHandSide,
     orders: float | Sequence[float],
@@ -448,7 +453,8 @@ def _collocated(
             values = _piece(right, times, known, weights, guess)
             guess = values[-1]
             solved.append(values)
-            rows = [right(t, tuple(x)) for t, x in zip(times, values, strict=True)]
+            pairs = zip(times, values, strict=True)
+            rows = [plain(right(t, tuple(x))) for t, x in pairs]
             rates.append([*zip(*rows, strict=True)])
         past.append(rates)
         found.append(tuple(solved))

@@ -61,11 +61,12 @@ backward sweep ([EQ-AD-REVERSE-001], ADR-0069). The distribution classes of
 ``multivariate.MultivariateNormal`` (mean and point) accept variables in
 their parameters and log-densities (ADR-0090), so a site such as
 ``Normal(mu, tau)`` with a latent ``mu`` is traceable; so are duck-typed
-distributions whose ``log_pdf`` uses ``admath``. A program that is not
-traceable (a support bound that depends on a latent value, a law that
-takes float parameters only, ``math`` in the model code) falls back to
-finite differences, and the entry points record why
-(``gradient_method``, ``gradient_fallback_reason``).
+distributions. A model and the ``log_pdf`` of such a distribution may use
+``math`` or ``admath``: numbers with derivatives go to a copy with ``admath``
+(ADR-0766). A program that is not traceable (a support bound that depends on
+a latent value, a law of another package that takes floats only, a model that
+needs an integer) falls back to finite differences, and the entry points
+record why (``gradient_method``, ``gradient_fallback_reason``).
 
 Floating-point limit: on an interval ``(a, b)`` the map
 ``x = a + (b - a) sigmoid(u)`` rounds to exactly ``b`` once ``u`` exceeds
@@ -83,12 +84,23 @@ import math
 import random
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, Literal, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._followed import Followed
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream
-from uncertis.numerics import Dual, GradientEvaluator, ReverseVariable, admath
+from uncertis.numerics import (
+    Dual,
+    GradientEvaluator,
+    RecordedFunction,
+    ReverseVariable,
+    admath,
+    with_admath,
+)
 from uncertis.numerics.linalg import Vector, as_vector
 from uncertis.numerics.optimize import settled_gradient
 from uncertis.stats.distributions import Normal, RealSupport
@@ -125,7 +137,8 @@ The assignment is ``None`` for the first branch of an iteration.
 """
 
 _LOG_SQRT_TWO_PI = 0.5 * math.log(2.0 * math.pi)
-_DIFFERENTIABLE = (Dual, ReverseVariable)
+#: Numbers that carry more than their value and must not become floats
+_CARRIERS = (Dual, ReverseVariable, Followed)
 _NUMERIC_ERRORS = (ValueError, ArithmeticError)
 GLOBAL_DEPTH_LIMIT = 64
 """Most discrete sites outside plates declared in one execution.
@@ -392,6 +405,9 @@ _CACHE_LIMIT = 4096
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method(
+    "uncertis.bijection_for", operation="stats.inference.support_bijection"
+)
 def bijection_for(support: object, *, site: str = "site") -> Bijection:
     """Choose the bijection to unconstrained space for an interval support.
 
@@ -499,8 +515,14 @@ def _site_bijection(distribution: object, site: str) -> Bijection:
     relation="background",
     note="Locator read in the archived open-access copy (sites.stat.columbia.edu).",
 )
-def _log_density(distribution: Any, value: Any) -> float:
+def _log_density(distribution: Any, value: Any, *, tracked: bool = False) -> float:
     """Return ``log_pdf`` (continuous) or ``log_pmf`` (discrete) at ``value``.
+
+    Args:
+        distribution: The law of an element.
+        value: Its value.
+        tracked: Whether there are numbers with derivatives. The function of a law that
+            does not belong to this library is replaced by its copy with ``admath``.
 
     References:
         [REF-GELMAN-ETAL-2013, Chapter 1]. Equation [EQ-DIST-NORM-001] for the
@@ -521,10 +543,16 @@ def _log_density(distribution: Any, value: Any) -> float:
             f"distribution {type(distribution).__name__} has neither log_pdf "
             "nor log_pmf"
         )
+    if tracked and not type(distribution).__module__.startswith("uncertis."):
+        method = with_admath(method)
     result = method(value)
-    if isinstance(result, _DIFFERENTIABLE):
+    if isinstance(result, _CARRIERS):
         return result  # type: ignore[return-value]
     return float(result)
+
+
+#: The same for numbers with derivatives
+_tracked_log_density = partial(_log_density, tracked=True)
 
 
 @_source("REF-DEVROYE-1986", where="Chapter I", relation="background")
@@ -629,6 +657,9 @@ def _step_value(values: Sequence[Any]) -> Any:
 
 
 @_source("REF-BINGHAM-ETAL-2019", where=None, relation="background")
+@_scientific_method(
+    "uncertis.elementwise", operation="stats.inference.elementwise_laws"
+)
 def elementwise(factory: Callable[..., object], *arguments: object) -> tuple[Any, ...]:
     """Build one distribution per element by broadcasting arguments.
 
@@ -651,6 +682,7 @@ def elementwise(factory: Callable[..., object], *arguments: object) -> tuple[Any
         [REF-BINGHAM-ETAL-2019]. No equation is evaluated.
 
     """
+    arguments = tuple(map(plain, arguments))
     columns: list[Sequence[object] | None] = [
         a
         if isinstance(a, list | tuple)
@@ -997,6 +1029,7 @@ class ModelHandle:
         "_global_position",
         "_global_seen",
         "_layout",
+        "_log_density",
         "_log_stack",
         "_mode",
         "_name_log",
@@ -1019,6 +1052,7 @@ class ModelHandle:
         "log_prior",
         "records",
         "site_terms",
+        "tracked",
         "union_records",
         "values",
     )
@@ -1057,6 +1091,10 @@ class ModelHandle:
         self.branch_layouts: dict[BranchPath, tuple[SiteInfo, ...]] = {}
         self.enumerated: list[str] = []
         self._mode = mode
+        #: Whether the vector holds numbers with derivatives. Then functions of the user
+        #: are replaced by copies with admath if they need one.
+        self.tracked = any([isinstance(v, _CARRIERS) for v in unconstrained])
+        self._log_density = _tracked_log_density if self.tracked else _log_density
         self._unconstrained = unconstrained
         self._layout = layout
         self._fixed = dict(fixed or {})
@@ -1655,7 +1693,7 @@ class ModelHandle:
             value = bijection.forward(u)
             if density:
                 jacobian += bijection.log_abs_det_jacobian(u)
-                prior += _log_density(part, value)
+                prior += self._log_density(part, value)
             values.append(value)
         if density and self._branch_frame() is not None:
             self._add_prior_terms(site, prior, jacobian)
@@ -1726,7 +1764,9 @@ class ModelHandle:
                 )
             point = structure.forward(self._unconstrained[start:stop])
             self._offset = stop
-            prior = structured_log_density(distribution, structure, point, _log_density)
+            prior = structured_log_density(
+                distribution, structure, point, self._log_density
+            )
             if self._branch_frame() is not None:
                 self._add_prior_terms(site, prior, point.log_jacobian)
             else:
@@ -1863,11 +1903,11 @@ class ModelHandle:
                 self._global_position += 1
             value = values[index]
             if parts is None:
-                term = _log_density(distribution, value)
+                term = self._log_density(distribution, value)
             else:
-                term = _log_density(parts[0], value[0])
+                term = self._log_density(parts[0], value[0])
                 for part, element in zip(parts[1:], value[1:], strict=True):
-                    term = term + _log_density(part, element)
+                    term = term + self._log_density(part, element)
             if frame is not None:
                 frame.seen = True
                 frame.sink = term if frame.sink is None else frame.sink + term
@@ -2537,12 +2577,13 @@ class ModelHandle:
         data: Any = None
         flat: tuple[object, ...] = ()
         if value is not None:
+            value = plain(value)
             if isinstance(value, str) or not isinstance(value, Sequence):
                 raise ModelSpecificationError(
                     f"observed site {site!r}: data of a joint law must be a "
                     "vector or a matrix"
                 )
-            rows = tuple(value)
+            rows = tuple(map(plain, value))
             if rows and all(
                 isinstance(r, Sequence) and not isinstance(r, str) for r in rows
             ):
@@ -2568,7 +2609,7 @@ class ModelHandle:
             result = None
         else:
             if self._mode == "density":
-                self._add_likelihood(_log_density(distribution, data))
+                self._add_likelihood(self._log_density(distribution, data))
                 return data
             result = data
         self._record(
@@ -2644,6 +2685,7 @@ class ModelHandle:
         ):
             return self._observe_joint(site, distribution, value, shape)
         checked_shape = _checked_shape(shape, site)
+        value = plain(value)
         data: Any = value
         if value is not None:
             if isinstance(value, str) or not (
@@ -2689,7 +2731,7 @@ class ModelHandle:
             if self._mode == "density":
                 total = 0.0
                 for part, element in zip(parts, elements, strict=True):
-                    total += _log_density(part, element)
+                    total += self._log_density(part, element)
                 self._add_likelihood(total)
                 return data
             result = data
@@ -2729,10 +2771,11 @@ class ModelHandle:
         self._check_order(site, "deterministic")
         size: int | None
         density = self._mode == "density"
+        value = plain(value)
         if isinstance(value, Sequence) and not isinstance(value, str):
             try:
                 elements = tuple(
-                    v if density and isinstance(v, _DIFFERENTIABLE) else float(v)
+                    v if density and isinstance(v, _CARRIERS) else float(v)
                     for v in value
                 )
             except (TypeError, ValueError):
@@ -2745,12 +2788,12 @@ class ModelHandle:
                 raise ModelSpecificationError(
                     f"deterministic site {site!r} must be non-empty"
                 )
-        elif density and isinstance(value, _DIFFERENTIABLE):
+        elif density and isinstance(value, _CARRIERS):
             packed = value  # type: ignore[assignment]
             size = None
         else:
             try:
-                packed = float(value)  # type: ignore[arg-type]
+                packed = float(value)
             except (TypeError, ValueError):
                 raise ModelSpecificationError(
                     f"deterministic site {site!r} must hold real numbers"
@@ -2773,6 +2816,7 @@ class ModelHandle:
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method("uncertis.condition", operation="stats.inference.conditioned_model")
 def condition(model: Model, data: Mapping[str, object]) -> Model:
     """Return a model in which the named sites are observed with ``data``.
 
@@ -2797,20 +2841,24 @@ def condition(model: Model, data: Mapping[str, object]) -> Model:
     """
     if not callable(model):
         raise TypeError("model must be callable")
-    values = dict(data)
-
-    def conditioned(m: ModelHandle) -> object:
-        """Register the conditions and run the wrapped model.
-
-        References:
-            [REF-BINGHAM-ETAL-2019]. No equation is evaluated.
-
-        """
-        m.add_conditions(values)
-        return model(m)
-
+    # The model is an argument, so that a copy with admath can take its place.
+    conditioned: Any = partial(_conditioned, dict(data), model)
     conditioned.__name__ = getattr(model, "__name__", "model")
-    return conditioned
+    return cast(Model, conditioned)
+
+
+@_source("REF-BINGHAM-ETAL-2019", where=None, relation="background")
+def _conditioned(
+    values: Mapping[str, object], model: Model, handle: ModelHandle
+) -> object:
+    """Register the conditions and run a model.
+
+    References:
+        [REF-BINGHAM-ETAL-2019]. No equation is evaluated.
+
+    """
+    handle.add_conditions(values)
+    return model(handle)
 
 
 # ---------------------------------------------------------------------------
@@ -3393,9 +3441,22 @@ class ModelIR:
 
         """
         handle = self._density_handle(u, configuration, record=record)
-        self.model(handle)
-        handle.finish()
+        self._execute(handle)
         return handle
+
+    @_source("REF-UNCERTIS-API", where=None, relation="background")
+    def _execute(self, handle: ModelHandle) -> None:
+        """Run the model, or its copy with ``admath`` for numbers with derivatives.
+
+        The copy is made for every run and sees the global names as they are now.
+
+        References:
+            Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
+
+        """
+        model = with_admath(self.model) if handle.tracked else self.model
+        model(handle)
+        handle.finish()
 
     @_equation("EQ-PPL-ENUM-001")
     @_source(
@@ -3451,8 +3512,7 @@ class ModelIR:
         for configuration in range(len(self.structures)):
             handle = self._density_handle(u, configuration, record=record)
             try:
-                self.model(handle)
-                handle.finish()
+                self._execute(handle)
             except ModelSpecificationError:
                 raise
             except _NUMERIC_ERRORS:
@@ -3980,8 +4040,8 @@ class ModelIR:
     ) -> GradientEvaluator:
         """Return a gradient oracle for :meth:`log_density`.
 
-        ``"auto"`` (and ``None``) mean reverse mode with a
-        finite-difference fallback (``"auto-reverse"`` of
+        ``"auto"`` (and ``None``) mean reverse mode, repeated from a record, with a
+        finite-difference fallback (``"auto-recorded"`` of
         :class:`~uncertis.numerics.GradientEvaluator`).
 
         Args:
@@ -4061,6 +4121,31 @@ class ModelIR:
 
         """
         return flatten(self.constrain(u), self.value_sites)
+
+    @_source(
+        "REF-UNCERTIS-API",
+        where="docs/references.md#ref-uncertis-api",
+        relation="background",
+    )
+    def repeated(
+        self, function: Callable[[Sequence[float]], Any]
+    ) -> Callable[[Sequence[float]], Any]:
+        """Return a function of the unconstrained vector that is repeated from a record.
+
+        A program depends on its random choices alone, so its operations at one point
+        are those at every point on the same side of its branches. The results have the
+        bits of the function, which is called where no record holds.
+
+        Args:
+            function: A function of this program, such as :meth:`log_density`.
+
+        References:
+            Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
+
+        """
+        if self.dimension == 0:
+            return function
+        return RecordedFunction(function, self.dimension, warn=False)
 
     @_source(
         "REF-UNCERTIS-API",
@@ -4151,8 +4236,9 @@ class ModelIR:
 def ppl_gradient_option(option: object) -> object:
     """Map the PPL gradient option to the engine option.
 
-    ``"auto"`` and ``None`` become ``"auto-reverse"`` (reverse mode with a
-    finite-difference fallback); every other value is passed on unchanged.
+    ``"auto"`` and ``None`` become ``"auto-recorded"``: reverse mode, repeated from a
+    record, with a finite-difference fallback. A program depends on its random choices
+    alone, so a record of it holds. Every other value is passed on unchanged.
 
     Args:
         option: Gradient option given to a PPL entry point.
@@ -4166,7 +4252,7 @@ def ppl_gradient_option(option: object) -> object:
 
     """
     if option is None or option == "auto":
-        return "auto-reverse"
+        return "auto-recorded"
     return option
 
 
@@ -4188,10 +4274,10 @@ def flatten(values: Mapping[str, SiteValue], sites: Sequence[SiteInfo]) -> Vecto
         if site.structure is not None:
             flat.extend(site.structure.flatten(value))
         elif isinstance(value, tuple):
-            flat.extend(float(v) for v in value)  # type: ignore[arg-type]
+            flat.extend(value)  # type: ignore[arg-type]
         else:
-            flat.append(float(value))
-    return tuple(flat)
+            flat.append(value)
+    return tuple([v if isinstance(v, Followed) else float(v) for v in flat])
 
 
 @_equation("EQ-PPL-DYNAMIC-001")
@@ -4245,6 +4331,7 @@ def _next_prefix(choices: Sequence[tuple[str, tuple[Any, ...], int]]) -> tuple[
 )
 @_source("REF-CARLIN-CHIB-1995", where=None, relation="background")
 @_source("REF-CARPENTER-ETAL-2017", where=None, relation="background")
+@_scientific_method("uncertis.trace", operation="stats.inference.model_trace")
 def trace(model: Model) -> ModelIR:
     """Execute a model and return its intermediate representation.
 

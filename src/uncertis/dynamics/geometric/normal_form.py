@@ -33,6 +33,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.geometric.hamiltonian import HamiltonianSystem
@@ -166,8 +167,9 @@ class BirkhoffNormalForm:
         center: The equilibrium ``(q, p)``.
         frequencies: Frequencies of the linearization, negative if the energy
             decreases with the action.
-        coefficients: Coefficients of the powers of the actions, by their
-            exponents; the constant is the energy of the equilibrium.
+        coefficients: Coefficients of all powers of the actions up to half the
+            degree, by their exponents; the constant is the energy of the
+            equilibrium.
         degree: Degree of the expansion in ``q`` and ``p``.
 
     References:
@@ -209,9 +211,7 @@ class BirkhoffNormalForm:
             for index, c in self.coefficients.items():
                 if index[i]:
                     less = [k - (j == i) for j, k in enumerate(index)]
-                    factor = math.prod(
-                        a**k for a, k in zip(actions, less, strict=True)
-                    )
+                    factor = math.prod(a**k for a, k in zip(actions, less, strict=True))
                     terms.append(c * index[i] * factor)
             found.append(math.fsum(terms))
         return tuple(found)
@@ -251,6 +251,9 @@ class BirkhoffNormalForm:
 
 @_equation("EQ-GEO-NF-001")
 @_source("REF-HAIRER-LUBICH-WANNER-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.birkhoff_normal_form", operation="dynamics.geometric.normal_form"
+)
 def birkhoff_normal_form(
     system: HamiltonianSystem,
     center: Sequence[float],
@@ -356,11 +359,14 @@ def birkhoff_normal_form(
             generator[index] = -value / (1j * divisor)
         current = _transform(current, generator, highest, 1.0)
         generators.append(generator)
-    coefficients: dict[Index, float] = {(0,) * d: expansion.get((0,) * n, 0j).real}
-    for index, value in sorted(current.items(), key=lambda kv: (sum(kv[0]), kv[0])):
-        if index[:d] == index[d:]:
-            # q p = -i I, so (q p)^k = (-i)^k I^k.
-            coefficients[index[:d]] = (value * (-1j) ** sum(index[:d])).real
+    # q p = -i I, so (q p)^k = (-i)^k I^k. What is not in the series is zero.
+    coefficients: dict[Index, float] = {
+        k: (current.get(k + k, 0j) * (-1j) ** sum(k)).real or 0.0
+        for k in sorted(
+            MonomialBasis(d, highest // 2).exponents, key=lambda k: (sum(k), k)
+        )
+    }
+    coefficients[(0,) * d] = expansion.get((0,) * n, 0j).real
     integrals = []
     for k in range(d):
         action: Polynomial = {tuple(int(j in (k, d + k)) for j in range(n)): 1j}
@@ -412,9 +418,7 @@ def _elliptic_basis(
         )
         sign = math.copysign(1.0, area)
         size = math.sqrt(abs(area))
-        u = [
-            complex(a, sign * b) / size for a, b in zip(real, imaginary, strict=True)
-        ]
+        u = [complex(a, sign * b) / size for a, b in zip(real, imaginary, strict=True)]
         frequencies.append(sign * w)
         half = math.sqrt(0.5)
         first.append([half * v for v in u])

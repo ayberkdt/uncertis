@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core._scalar import logsumexp as _log_sum_exp
 from uncertis.core.validation import (
     coerce_finite_sample,
@@ -351,11 +352,8 @@ def mahalanobis_metric(
     )
     if len(matrix) != size or any(len(row) != size for row in matrix):
         raise ValueError("covariance must be n x n")
-    for i in range(size):
-        for j in range(i):
-            scale = max(abs(matrix[i][j]), abs(matrix[j][i]), 1.0)
-            if abs(matrix[i][j] - matrix[j][i]) > 1.0e-12 * scale:
-                raise ValueError("covariance must be symmetric")
+    if not is_symmetric(matrix):
+        raise ValueError("covariance must be symmetric")
     residuals = tuple(y - mu for y, mu in zip(observed, means, strict=True))
     diagonal = all(
         matrix[i][j] == 0.0 for i in range(size) for j in range(size) if i != j
@@ -926,6 +924,9 @@ def interpret_log_bayes_factor(log_bayes_factor: float) -> str:
 
 @_equation("EQ-VAL-BF-001")
 @_source("REF-SILVERMAN-1986", where="Section 3.4.2", relation="background")
+@_scientific_method(
+    "uncertis.silverman_bandwidth", operation="uq.validation.silverman_bandwidth"
+)
 def silverman_bandwidth(samples: Sequence[float]) -> float:
     """Return Silverman's rule-of-thumb Gaussian kernel bandwidth.
 

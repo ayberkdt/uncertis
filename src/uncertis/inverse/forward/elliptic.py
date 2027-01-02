@@ -36,6 +36,7 @@ from typing import Protocol
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 
 _LOG_K_LIMIT = 345.0
 _PLAIN_SEQUENCES = (list, tuple)
@@ -78,6 +79,7 @@ def _finite_vector(
             if all(map(math.isfinite, converted)):
                 out = converted
     if out is None:
+        values = plain(values)
         if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
             raise TypeError(f"{name} must be a sequence of real numbers")
         out = []
@@ -548,6 +550,7 @@ class EllipticDiffusion1D:
         self._length = length
         self._h = length / cells
         centres = [(i + 0.5) * self._h for i in range(cells)]
+        source = plain(source)
         if callable(source):
             q = [float(source(s)) for s in centres]
             if not all(math.isfinite(v) for v in q):
@@ -1093,6 +1096,7 @@ def adjoint_gradient(
     """
     m = model.output_dimension
     y = _finite_vector("data", data, m)
+    noise = plain(noise)
     if isinstance(noise, (int, float)) and not isinstance(noise, bool):
         sigma = [float(noise)] * m
     elif isinstance(noise, Sequence):

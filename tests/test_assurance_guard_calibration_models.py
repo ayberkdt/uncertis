@@ -21,7 +21,7 @@ import math
 import unittest
 from fractions import Fraction
 
-import mpmath
+from arbitrary_precision import mpmath
 
 from uncertis.measurement.calibration import calibration_models as cm
 from uncertis.measurement.calibration.polynomial import PolynomialCalibration

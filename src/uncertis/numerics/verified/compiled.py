@@ -31,6 +31,7 @@ from functools import partial
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.kernels import compiled_module
 from uncertis.numerics import admath
@@ -155,6 +156,9 @@ class CompiledEnclosure:
 
 @_equation("EQ-VER-COMP-001")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.compiled_enclosure", operation="numerics.verified.compiled_enclosure"
+)
 def compiled_enclosure(
     function: Program | Callable[[Sequence[Any]], Any], dimension: int | None = None
 ) -> CompiledEnclosure:

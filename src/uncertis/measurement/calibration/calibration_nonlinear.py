@@ -46,7 +46,8 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
-from uncertis.core._checks import known_number
+from uncertis.core._checks import is_symmetric, known_number
+from uncertis.core._plain import floats_by_the_first
 from uncertis.core.random_streams import check_seed
 from uncertis.measurement.calibration.calibration import (
     InversePrediction,
@@ -234,6 +235,10 @@ def _logistic_start(x: Sequence[float], z: Sequence[float]) -> tuple[float, ...]
 
 @_equation("EQ-MEAS-CAL-015")
 @_source("REF-OSBORNE-1991", where=None, relation="background")
+@_scientific_method(
+    "uncertis.four_parameter_logistic",
+    operation="measurement.calibration.response_model",
+)
 def four_parameter_logistic() -> ResponseModel:
     """Return the four-parameter logistic calibration curve.
 
@@ -372,6 +377,9 @@ def _exponential_start(x: Sequence[float], z: Sequence[float]) -> tuple[float, .
 
 
 @_equation("EQ-MEAS-CAL-015")
+@_scientific_method(
+    "uncertis.exponential_response", operation="measurement.calibration.response_model"
+)
 def exponential_response() -> ResponseModel:
     """Return the exponential calibration curve ``a + b exp(c x)``.
 
@@ -855,6 +863,7 @@ def _as_covariance(
 
     """
     rows: list[tuple[float, ...]] = []
+    value = floats_by_the_first(value)
     first = value[0] if len(value) else None
     if first is not None and isinstance(first, Sequence):
         for r in value:
@@ -867,14 +876,10 @@ def _as_covariance(
             raise ValueError(f"{name} must have {n} variances")
         diag = [require_finite_real(v, name=name) for v in value]
         rows = [tuple(diag[i] if i == j else 0.0 for j in range(n)) for i in range(n)]
-    for i in range(n):
-        if rows[i][i] < 0.0:
-            raise ValueError(f"{name} has a negative variance")
-        for j in range(i):
-            if abs(rows[i][j] - rows[j][i]) > 1e-12 * max(
-                1.0, abs(rows[i][j]), abs(rows[j][i])
-            ):
-                raise ValueError(f"{name} must be symmetric")
+    if any(rows[i][i] < 0.0 for i in range(n)):
+        raise ValueError(f"{name} has a negative variance")
+    if not is_symmetric(rows):
+        raise ValueError(f"{name} must be symmetric")
     return tuple(rows)
 
 

@@ -1974,6 +1974,9 @@ def _table(rows: list[list[str]], *, markdown: bool) -> str:
     relation="background",
     note="Locator read in the archived open-access copy (standards.nasa.gov).",
 )
+@_scientific_method(
+    "uncertis.render_assessment", operation="uq.validation.assessment_report"
+)
 def render_assessment(
     assessment: CredibilityAssessment,
     profile: TargetProfile | None = None,
@@ -2060,6 +2063,7 @@ def render_assessment(
     relation="background",
     note="Locator read in the archived open-access copy (standards.nasa.gov).",
 )
+@_scientific_method("uncertis.render_gaps", operation="uq.validation.gap_report")
 def render_gaps(gaps: Sequence[LevelGap], *, markdown: bool = False) -> str:
     """Render a gap list as text or Markdown.
 
@@ -2091,6 +2095,9 @@ def render_gaps(gaps: Sequence[LevelGap], *, markdown: bool = False) -> str:
 
 
 @_source("REF-OBERKAMPF-PILCH-TRUCANO-2007", where="Section 5.1", relation="background")
+@_scientific_method(
+    "uncertis.render_improvement_plan", operation="uq.validation.plan_report"
+)
 def render_improvement_plan(
     steps: Sequence[ImprovementStep], *, markdown: bool = False
 ) -> str:

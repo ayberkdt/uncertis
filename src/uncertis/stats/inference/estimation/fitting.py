@@ -887,6 +887,9 @@ STANDARD_FAMILIES: tuple[DistributionFamily, ...] = (
     where="docs/references.md#ref-uncertis-api",
     relation="background",
 )
+@_scientific_method(
+    "uncertis.family_by_name", operation="stats.estimation.family_by_name"
+)
 def family_by_name(name: str) -> DistributionFamily:
     """Return a ready-made family by its label (case-insensitive).
 

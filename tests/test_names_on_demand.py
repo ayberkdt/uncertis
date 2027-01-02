@@ -26,11 +26,11 @@ ROOT = SOURCE.parents[1]
 #: Statements and the largest number of modules of the library that they may load.
 STARTS = {
     "import uncertis.inverse, uncertis.measurement, uncertis.stats.inference": 10,
-    "from uncertis.numerics.linalg import matmul": 14,
-    "from uncertis.stats.distributions import Normal": 36,
+    "from uncertis.numerics.linalg import matmul": 15,
+    "from uncertis.stats.distributions import Normal": 38,
     "from uncertis.stats.inference import no_u_turn_sampler": 70,
-    "from uncertis.uq.modeling import ProbabilisticModel": 60,
-    "from uncertis.inverse.filtering import kalman_filter": 27,
+    "from uncertis.uq.modeling import ProbabilisticModel": 63,
+    "from uncertis.inverse.filtering import kalman_filter": 28,
 }
 
 

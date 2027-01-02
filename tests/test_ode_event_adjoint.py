@@ -31,6 +31,7 @@ import cmath
 import hashlib
 import math
 import unittest
+from array import array
 from collections.abc import Callable, Sequence
 
 from test_ode_event_sensitivity import complex_locator_derivative, slope
@@ -1298,15 +1299,15 @@ class RefusalTests(unittest.TestCase):
             self.call(vjp_y=lambda t, x, th, w: [0.0])
 
     def test_untraceable_functions_are_named(self) -> None:
-        """``math.exp`` on a tape variable raises ``AutodiffUnsupportedError``."""
+        """A variable in an array of C raises ``AutodiffUnsupportedError``."""
         with self.assertRaises(AutodiffUnsupportedError) as caught:
-            self.call(rhs=lambda t, x, th: [-th[0] * math.exp(x[0] * 0.0) * x[0]])
+            self.call(rhs=lambda t, x, th: [-th[0] * array("d", x)[0]])
         self.assertIn("right-hand side", str(caught.exception))
         with self.assertRaises(AutodiffUnsupportedError) as caught:
-            self.call(event=lambda t, x, th: math.exp(x[0]) - 1.6)
+            self.call(event=lambda t, x, th: math.exp(array("d", x)[0]) - 1.6)
         self.assertIn("event function", str(caught.exception))
         with self.assertRaises(AutodiffUnsupportedError) as caught:
-            self.call(cost=lambda t, x, th: math.exp(t))
+            self.call(cost=lambda t, x, th: math.exp(array("d", [t])[0]))
         self.assertIn("cost function", str(caught.exception))
 
     def test_blow_up_is_refused(self) -> None:

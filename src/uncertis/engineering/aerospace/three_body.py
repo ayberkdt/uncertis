@@ -53,7 +53,7 @@ from uncertis.dynamics import (
     orbit_manifold_seeds,
 )
 from uncertis.numerics import TaylorFlow, admath
-from uncertis.numerics.linalg import eigen_nonsymmetric
+from uncertis.numerics.linalg import eigenvalues_nonsymmetric
 
 __all__ = ["LagrangePoint", "ThreeBodyProblem"]
 
@@ -205,7 +205,7 @@ class ThreeBodyProblem:
         found = []
         for k, place in enumerate(places, start=1):
             state = (*place, 0.0, 0.0, 0.0)
-            values = eigen_nonsymmetric(self.flow.jacobian(0.0, state))[0]
+            values = eigenvalues_nonsymmetric(self.flow.jacobian(0.0, state))
             found.append(
                 LagrangePoint(f"L{k}", place, self.jacobi_constant(state), values)
             )

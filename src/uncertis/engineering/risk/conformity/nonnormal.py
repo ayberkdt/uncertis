@@ -51,9 +51,11 @@ from uncertis.core._checks import (
     finite_entries,
     integer_at_least,
     integer_seed,
+    is_symmetric,
     known_number,
     seeded_generator,
 )
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.engineering.reliability import bivariate_normal_cdf
 from uncertis.engineering.risk.conformity._shared import after_sd as _after_sd
@@ -284,6 +286,9 @@ class MeasurementErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-020")
+@_scientific_method(
+    "uncertis.normal_error", operation="engineering.conformity.error_law_construction"
+)
 def normal_error(sd: float) -> MeasurementErrorLaw:
     """Return the normal error law with standard deviation ``sd``.
 
@@ -302,6 +307,10 @@ def normal_error(sd: float) -> MeasurementErrorLaw:
 
 @_equation("EQ-MEAS-CONF-020")
 @_source("REF-JKB-1995", where="Chapter 28", relation="background")
+@_scientific_method(
+    "uncertis.student_t_error",
+    operation="engineering.conformity.error_law_construction",
+)
 def student_t_error(sd: float, dof: float) -> MeasurementErrorLaw:
     """Return the Student-t error law with standard deviation ``sd``.
 
@@ -323,6 +332,9 @@ def student_t_error(sd: float, dof: float) -> MeasurementErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-020")
+@_scientific_method(
+    "uncertis.uniform_error", operation="engineering.conformity.error_law_construction"
+)
 def uniform_error(sd: float) -> MeasurementErrorLaw:
     """Return the rectangular error law on ``[-u sqrt(3), u sqrt(3)]``.
 
@@ -341,6 +353,10 @@ def uniform_error(sd: float) -> MeasurementErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-020")
+@_scientific_method(
+    "uncertis.scale_mixture_error",
+    operation="engineering.conformity.error_law_construction",
+)
 def scale_mixture_error(
     sd: float, weights: Sequence[float], relative_sds: Sequence[float]
 ) -> MeasurementErrorLaw:
@@ -645,13 +661,11 @@ def _cholesky(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
     n = len(matrix)
     if any(len(row) != n for row in matrix):
         raise ValueError("the matrix must be square")
+    if not is_symmetric(matrix):
+        raise ValueError("the matrix must be symmetric")
     lower = [[0.0] * n for _ in range(n)]
     for i in range(n):
         for j in range(i + 1):
-            if not abs(matrix[i][j] - matrix[j][i]) <= 1e-9 * (
-                1.0 + abs(matrix[i][j]) + abs(matrix[j][i])
-            ):
-                raise ValueError("the matrix must be symmetric")
             acc = matrix[i][j] - sum(lower[i][t] * lower[j][t] for t in range(j))
             if i == j:
                 if not acc > 0.0:
@@ -1235,6 +1249,8 @@ class VectorSpec:
             [EQ-MEAS-CONF-023]. No mathematical equation is evaluated.
 
         """
+        object.__setattr__(self, "lower", tuple(plain(self.lower)))
+        object.__setattr__(self, "upper", tuple(plain(self.upper)))
         if not self.lower or len(self.lower) != len(self.upper):
             raise ValueError("lower and upper must have the same positive length")
         for v in (*self.lower, *self.upper):

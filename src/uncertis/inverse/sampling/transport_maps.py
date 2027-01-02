@@ -98,6 +98,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import plain_dot as _dot
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -751,6 +752,7 @@ def _per_component(value: object, d: int, name: str) -> tuple[int, ...]:
         [EQ-INV-TMAP-001]. Validation only.
 
     """
+    value = plain(value)
     if isinstance(value, Sequence) and not isinstance(value, str):
         items = tuple(value)
         if len(items) != d:

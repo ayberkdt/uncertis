@@ -68,6 +68,7 @@ from dataclasses import dataclass, replace
 
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 
 __all__ = [
     "CacheStatistics",
@@ -287,6 +288,7 @@ def point_bytes(values: Sequence[float]) -> bytes:
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise TypeError("a point must be a sequence of real numbers")
     floats: list[float] = []

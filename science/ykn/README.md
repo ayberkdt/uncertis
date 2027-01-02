@@ -11,7 +11,7 @@ does not import it.
 ## Setup
 
 - Python 3.12, run from the Uncertis checkout.
-- YKN revision `b19c44a47b2f1d49196a88f35f77980b3e53ba6d`, without patches. The
+- YKN revision `3e4a72816fee47b3458de456dca9790657d9d127`, without patches. The
   blind evaluation below was run with an older, patched revision and was not
   repeated.
 - `PYTHONPATH` holding the YKN checkout, Uncertis and its `src` directory:
@@ -58,6 +58,9 @@ which is gitignored.
 | `cases.json` | the claims the contracts require, with their test cases, scope and oracle |
 | `equation_roles.json` | reviewed equation roles of definitions |
 | `notes.json` | research notes for the memory query |
+| `add_contracts.py` | checks new contracts, adds them to the registers and declares them in the source |
+| `assumptions.json` | the shared assumptions: name, kind, statement and what fails without them |
+| `depth.py` | measures how much the contracts say and lists those that say little |
 | `prepare.py` | renders the registers into the generated files below |
 | `pytest_claims.py` | registers the existing tests with YKN's evidence recorder |
 | `equation_links.py` | queries attributions, equation roles, call chains and audits |
@@ -90,16 +93,17 @@ the source attaches it to its function. The operation names the shared
 task, so `ykn method find --operation` returns every method that performs
 it.
 
-`contracts.json` holds 3,955 contracts and `cases.json` the 9,247 claims they
+`contracts.json` holds 4,560 contracts and `cases.json` the 11,324 claims they
 require:
 
 | Source | Contracts | `x_review` | Reviewed by |
 |---|---|---|---|
 | pilot | 7 | — | a person: conditions, claims and evidence |
 | drafted | 3,948 | `model_reviewed` | a second model, against the source and the tests |
+| drafted | 605 | `model_drafted` | nobody but the model that wrote them; programs compared the quotes |
 
-Every drafted contract has `lifecycle: experimental`. Of the claims, 4,321
-are `independent_numerical_test`, 4,899 `code_test`, 4
+Every drafted contract has `lifecycle: experimental`. Of the claims, 5,874
+are `independent_numerical_test`, 5,423 `code_test`, 4
 `convergence_study` and 23 `formal_proof`. The audit does not count a passing Lean test until
 a person has confirmed that the theorem says what the claim says; none of the 23 has that yet.
 
@@ -126,7 +130,7 @@ checks:
   private function of its module that it calls;
 - each claim quotes an assertion line of a cited test, with the numbers
   copied from that test;
-- each limitation is a whole docstring sentence;
+- each limitation is a whole sentence of the docstring or of the registry entry;
 - each constraint bound is an integer, because YKN refuses floats in hashed
   records. A decimal bound is scaled to integer coefficients, so `p < 0.5`
   becomes `2p < 1`. An irrational bound such as π/2 stays only in the
@@ -137,6 +141,38 @@ checks:
 `contracts.json` keeps each condition's quoted line in
 `x_condition_basis`. `cases.json` keeps each claim's assertion line in
 `basis`.
+
+### The contracts of January 2027
+
+The other 605 contracts are of the functions that the rounds left out: most are
+newer, some have no equation, and 47 had no test that called them. They state
+more than the older ones:
+
+| Field | What it holds |
+|---|---|
+| `x_assumption_basis` | for each assumption the place (`docstring` or an equation ID) and the sentence it rests on |
+| `x_limitation_basis` | the place of each limitation; one without a place is in the contract's own words |
+| `capabilities.accuracy` | what bounds the error: `exact`, `rounding`, `enclosure`, `bound`, `converged`, `limit`, `sampled`, `search` or `none` |
+| `capabilities.random_numbers` | `none`, `seeded` or `caller` (the caller hands over the stream) |
+
+```powershell
+python -X utf8 -B science/ykn/add_contracts.py <entries.json>
+```
+
+`add_contracts.py` writes nothing unless every entry passes its checks: the
+method ID is free, the function exists and declares no other method, each
+assumption is a shared one, and claims and records match. It then adds the
+declarations to the source.
+
+The older contracts were read again with the same rule: 1,195 took 1,465
+assumptions from the sentences of the registry and of their docstrings, and 815
+took 869 limitations. 2,479 older contracts are still without an assumption and
+2,779 without a limitation, because neither their docstring nor their registry entry
+states one. That is right for a Latin square, and a gap in the text for others;
+`depth.py` cannot tell the two apart.
+
+`random_numbers` is set for every contract outside of station keeping: 3,303 of the
+older functions draw nothing, 612 take a seed, and 8 get the stream from the caller.
 
 ### How they were reviewed
 
@@ -178,7 +214,162 @@ index into the tests:
   against an outside reference.
 
 Keep `x_review` at `model_reviewed` until a person has checked the
-contract.
+contract. A `model_drafted` contract had one reader fewer: the quotes, the
+tests and the numbers in the claims were compared by programs, and a second
+reading has not been made.
+
+### References of January 2027
+
+`depth.py` found 1,198 older contracts without an independent test. They were
+not weak for one reason:
+
+| Evidence they had | Contracts | With a reference now |
+|---|---|---|
+| only messages of errors or stored values | 199 | 114; most others build, check or store objects |
+| a reference computed with another Uncertis function that the method calls | 130 | 80 |
+| a property, such as a symmetry or a bound | 869 | 294, beginning with the functions that others call most |
+
+The references are in `tests/test_references_*.py`, with 23 more for contracts of
+January 2027. Each test writes its reference out: exact fractions, a list of all
+outcomes, a closed form, or quadrature with its own rule. Its claim names the
+functions of the library that the reference uses, and nearly all use none
+(`shared_dependencies: []`). One of the 511 functions did not agree: the risks
+with an error relative to the reading lost the readings above the largest true
+value. The others did.
+
+35 more numeric functions have a reference in `tests/test_references_of_the_rest.py`,
+and all of them agreed. 732 contracts are left without an independent test; about 150
+of them return numbers, the others build, check or store objects.
+
+### Running the cited tests
+
+```powershell
+python -X utf8 -B -m science.ykn.cited_tests --workers 2
+python -X utf8 -B -m science.ykn.cited_tests --method uncertis.dft
+```
+
+`tests/test_ykn_contracts.py` compares the quotes. `cited_tests.py` runs the tests
+that the claims cite and watches whether each one starts the function of its
+contract. It needs Python 3.12 or later and about fifteen minutes with two workers.
+On 1 January 2027, 8,021 cited tests passed and none failed. 33 were skipped: they
+need the slow tier, SciPy, the compiled kernels, Windows or a file that is not in the
+repository. Three do not start the function of their contract; they check the formula
+behind its claim with other functions:
+
+- `test_residual_risk_does_not_depend_on_the_time` for `avoidance_decision_time`;
+- `test_displacement_rate_of_a_circular_orbit` for `avoidance_correction`;
+- `test_damping_alone_never_holds_a_vacuum_point` for `hover_gain_budget`.
+
+### Code shared by a method and its reference
+
+```powershell
+python -X utf8 -B -m science.ykn.shared_code --method uncertis.dft
+python -X utf8 -B -m science.ykn.shared_code --workers 2 --write
+```
+
+An independent test compares a method with a reference. When both run the same
+function, an error in it is on both sides and the test passes. YKN asks every such
+claim to name what is shared (`oracle.shared_dependencies`) and since `3e4a7281` does
+not count a claim for a release that leaves it out (SE4017). 4,261 older claims left
+it out.
+
+`shared_code.py` finds it by running the cited tests. Python reports every function of
+the library that starts, with the call in the test that led to it, and the text of the
+test says on which of these calls the quoted assertion rests. It needs Python 3.12 or
+later and about 45 minutes with two workers for all claims. The result of January 2027:
+
+| Independent claims | Number |
+|---|---|
+| the reference shares no code with the method | 5,026 |
+| the reference shares functions, which the claim names | 881 |
+| claims on station keeping that do not say it yet | 58 |
+
+The shared functions are mostly the Cholesky factorization (98 claims), the error
+function of Python and the quantile of its normal law. 400 of 3,797 contracts have only
+claims that share code, and 147 of these share a function of their own module. A
+reference without common code is missing there. There were 456 and 192 before
+`tests/test_references_of_their_own.py` gave 58 methods a reference that is written out
+in the test. One of the 58 did not agree: `shift_sample_size` refused 478 of 790 ordinary
+shifts, and its old tests had used the one shift of the published example.
+
+23 claims rest on no call of the method in the test, for example on a counter or a file,
+and were filled in by hand. An input of the method that the reference uses too counts
+as shared, so a claim can name too much.
+
+The program also lists assertions that call the method more than once and nothing else
+of the library. 139 were read. 16 compared the method with itself, such as a value in
+bits with that in nats. They are code tests now, and the six functions that had no
+other reference have one in `tests/test_references_written_out.py`.
+
+### Assumptions
+
+An assumption is a condition that no code checks: the observations are
+independent, the model is correct, the chain has converged. Its id starts with
+`A.`, its kind is `analytic`, `empirical` or `intended_use`, and a name has one
+kind everywhere. `assumptions.json` holds the names that methods share, each with
+a sentence that states it and a sentence that says what fails when it does not
+hold. YKN compares conditions by name, so two methods with the same assumption
+are found together only when both use the shared name. A name of its own is for
+an assumption of one method.
+
+```powershell
+python -X utf8 -B science/ykn/depth.py
+python -X utf8 -B science/ykn/depth.py --list "without an independent test"
+```
+
+`depth.py` counts the contracts without an assumption, without a limitation and
+without an independent test, and the exported functions without a contract. It
+measures how much is said, not whether it is right.
+
+### Bounds in numbers
+
+An executable condition can state a bound as `constraints`, such as
+`{"terms": {"n": 1}, "op": ">=", "value": 2}`. YKN compares them when it joins
+methods: `ykn method assumptions A B` reports a conflict if one input cannot meet
+both. Of 17,812 executable conditions 6,921 state one; before January 2027 there
+were 1,968.
+
+```powershell
+python -X utf8 -B science/ykn/bounds.py
+python -X utf8 -B science/ykn/bounds.py --words
+```
+
+`bounds.py` reads the bound from the line that the condition quotes, so a stated bound
+is what the code refuses, not what a reader took from the docstring:
+
+- a test that raises is read from its syntax tree;
+- a checking function such as `_positive(x, "x")` is called with numbers on both sides
+  of every boundary;
+- a call that hands an input on unchanged, such as `_run_chain(..., beta=beta)`, has
+  the bounds that the called function or class checks on every call.
+
+The program compares all stated bounds with the code:
+
+- 6,892 agree with the line that they quote;
+- 2 differ on purpose: the code takes a fraction one rounding error above 1 for 1;
+- the lines of the other 27 cannot be read, mostly because they check the entries of a
+  list, and the program says why.
+
+What the reading changed in the contracts:
+
+| Change | Conditions |
+|---|---|
+| bound added to a condition that said it in words only | 2,718 |
+| sentence rewritten, mostly because it said "is valid" or "passes the check" and the check has a bound | 353 |
+| condition added for a bound that the function checks itself and no condition named | 651 |
+| condition added for a bound that a called function or class checks on every call | 1,591 |
+| line quoted anew, because it stood beside the check | 13 |
+| two inputs of a contract that were one quantity to YKN | 22 contracts |
+
+The bounds of called functions were also tried from outside. The cited tests were
+replayed with numbers just outside of 1,575 of them, in 4,414 calls, and the code
+refused every one. The docstrings give a range for 3,070 single numbers; 2,529 of these ranges
+are bounds in the contracts now, before 945. The others are mostly checked in one
+branch only, by the method of an object, or hold for one option of the function.
+
+A bound on the number of entries is written on the axis of the input (`n` of a list
+of shape `["n"]`). Comparisons of two inputs, such as `lower < upper`, stay in words:
+YKN cannot decide them without a solver. So do bounds with irrational numbers.
 
 ### Review queue
 
@@ -186,18 +377,26 @@ contract.
 python -X utf8 -B science/ykn/review_queue.py
 python -X utf8 -B science/ykn/review_queue.py --json
 python -X utf8 -B science/ykn/review_queue.py --stamp <method-id> ... --round <name>
+python -X utf8 -B science/ykn/review_queue.py --stamp <method-id> ... --part summary --round <name>
 python -X utf8 -B science/ykn/review_queue.py --accept-unflagged --round <name>
+python -X utf8 -B science/ykn/review_queue.py --drafted
 ```
 
 A review is never repeated on what it already covered. `review_stamps.json`
-records each review as a stamp: the reviewer (`person`, `model` or the risk
-rule), the round, the git revision and a fingerprint of what the reviewer
-read. The fingerprint has one digest each for the function's source, the
+records each review as a stamp: the reviewer (`person`, `model`, `drafter` or
+the risk rule), the round, the git revision and a fingerprint of what the
+reviewer read. `drafter` is the model that wrote the text: programs compared
+every quote with the code and the tests, and nobody else has read it.
+`--drafted` lists what has only this reader. The fingerprint has one digest each for the function's source, the
 summary with the limitations, the conditions, and every claim's wording and
 tests. Each digest is taken over the syntax tree. Layout, comments and
 citation decorators such as `@source(review=...)` therefore leave it
 unchanged. The digest does not use `ast.dump`, whose text depends on the
 Python version; stamps made on 3.12 hold on 3.11 and 3.13 (ADR-0614).
+
+With `--part` a stamp renews the fingerprint of one part (`source`, `summary`,
+`conditions` or `claims`) and names its reader under `parts`. The other parts
+keep their reader and stay in the queue if they changed.
 
 The queue lists a contract only for what is new since its stamp:
 
@@ -223,11 +422,20 @@ of three reasons:
 The flags mark 44% of the claims and held 78% of the changes. Unflagged
 claims changed in 1.6% of cases. They are accepted without a model review,
 and their stamp names the rule as reviewer. Conditions changed in 0.4% of
-cases and are not sent to a reviewer.
+cases and are not sent to a reviewer; the rule is named for that part only.
 
 The register was seeded from history. Each contract is stamped as of the
 commit that applied its review. The pilot is stamped as of `6ddbe96d`, the
 last commit before drafting began. On this seed the queue is empty.
+
+In January 2027 the source of 712 functions had changed since their last review,
+mostly by the added checks. For 559 of them, with at most eight changed lines, the
+change was read and nothing else, because it only adds a check or writes the same
+formula in another way; where it touches the text of the contract, the text was read
+too. For 151 others the code was read next to the summary. Five summaries described an
+earlier way of computing, such as the Hessenberg iteration that `eigen_general` no
+longer uses, and were corrected. The stamps have the round `change-2027-01`. The reader
+was a model each time. Two functions of station keeping still wait.
 
 A new contract enters the register with a stamp, which
 `tests/test_ykn_contracts.py` requires. After a review round, stamp the
@@ -245,6 +453,10 @@ apart:
 - every required claim has cases;
 - every claim's oracle is one of YKN's kinds, and an independent test has
   one;
+- every quoted sentence of an assumption or a limitation stands in the place the
+  contract names;
+- an assumption has one kind everywhere, and a shared one the kind in
+  `assumptions.json`;
 - every contract has a review stamp, and every stamp a contract.
 
 `prepare.py` removes method and claim inputs that no register entry

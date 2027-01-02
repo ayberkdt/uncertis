@@ -70,7 +70,8 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import integer_at_least
+from uncertis.core._checks import integer_at_least, is_symmetric
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -636,7 +637,7 @@ class NonlinearForwardProblem:
             tuple(float(x) for x in c)
             if isinstance(c, Sequence) and not isinstance(c, str)
             else (float(c),)
-            for c in self.candidates
+            for c in map(plain, self.candidates)
         )
         if not points:
             raise ValueError("candidates must not be empty")
@@ -736,12 +737,8 @@ def _context(
         cov = as_matrix(prior_covariance, name="prior_covariance")
         if len(cov) != width or any(len(r) != width for r in cov):
             raise ValueError("prior_covariance must match the parameter length")
-        for i in range(width):
-            for j in range(i):
-                if abs(cov[i][j] - cov[j][i]) > 1e-12 * (
-                    1.0 + abs(cov[i][j]) + abs(cov[j][i])
-                ):
-                    raise ValueError("prior_covariance must be symmetric")
+        if not is_symmetric(cov):
+            raise ValueError("prior_covariance must be symmetric")
         cholesky(cov)
         precision = inverse_spd(cov)
     tables = tuple(
@@ -794,7 +791,7 @@ def _indices(problem: NonlinearForwardProblem, design: object) -> list[int]:
     else:
         points = tuple(
             tuple(float(x) for x in p) if isinstance(p, Sequence) else (float(p),)
-            for p in design  # type: ignore[attr-defined]
+            for p in map(plain, design)  # type: ignore[call-overload]
         )
     if not points:
         raise ValueError("design must contain at least one run")

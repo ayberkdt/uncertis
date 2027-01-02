@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.autodiff.graph import _same, trace_program
@@ -559,6 +560,7 @@ class _Groups:
 @_equation("EQ-TOP-CELL-001")
 @_equation("EQ-TOP-CELL-002")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
+@_scientific_method("uncertis.set_parts", operation="numerics.topology.parts_of_a_set")
 def set_parts(
     function: Callable[[Sequence[Any]], Any],
     box: Sequence[tuple[float, float]],
@@ -835,6 +837,7 @@ def _part(
 
 @_equation("EQ-TOP-CELL-003")
 @_source("REF-DELANOUE-JAULIN-COTTENCEAU-2006", where=None, relation="background")
+@_scientific_method("uncertis.set_shape", operation="numerics.topology.shape_of_a_set")
 def set_shape(
     function: Callable[[Sequence[Any]], Any],
     box: Sequence[tuple[float, float]],

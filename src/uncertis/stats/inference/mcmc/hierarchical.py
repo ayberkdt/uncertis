@@ -1121,6 +1121,10 @@ class BetaBinomialEmpiricalBayes:
         "from the proportional posterior."
     ),
 )
+@_scientific_method(
+    "uncertis.beta_binomial_log_likelihood",
+    operation="stats.inference.beta_binomial_likelihood",
+)
 def beta_binomial_log_likelihood(
     successes: Sequence[int], trials: Sequence[int], alpha: float, beta: float
 ) -> float:

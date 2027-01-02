@@ -37,13 +37,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.control.direct import ControlSolution, converted, sampled
 from uncertis.dynamics.control.problem import OptimalControlProblem
-from uncertis.dynamics.control.riccati import divided
 from uncertis.dynamics.control.scaling import ProblemUnits
 from uncertis.numerics.autodiff.graph import Program, trace_program
+from uncertis.numerics.matrix_equations._doubling import divided
 from uncertis.numerics.ode.taylor_series import TaylorFlow, TaylorSolution
 
 __all__ = ["Extremal", "solve_extremal"]
@@ -153,7 +154,7 @@ class _Conditions:
             [EQ-CTL-PMP-001], [EQ-CTL-PMP-002].
 
         """
-        self.problem = problem
+        self.problem = problem = problem.recordable()
         n, m = len(problem.initial), problem.controls
         self.n, self.m = n, m
         self.hamiltonian = problem.hamiltonian()
@@ -265,6 +266,7 @@ class _Conditions:
 @_equation("EQ-CTL-PMP-002")
 @_equation("EQ-CTL-PMP-003")
 @_source("REF-BRYSON-HO-1975", where=None, relation="background")
+@_scientific_method("uncertis.solve_extremal", operation="dynamics.control.extremal")
 def solve_extremal(
     problem: OptimalControlProblem,
     approximation: ControlSolution,

@@ -28,6 +28,9 @@ Common pitfalls:
       are 210.
     - The remainder belongs to the whole box. A smaller box needs a new model,
       not the old polynomial.
+    - An operation with two models of different orders has the smaller order. The
+      terms above it are bounded and go to the remainder.
+    - A model does not know its box. Models of different boxes must not be combined.
 
 References:
     [EQ-VER-TM-001], [EQ-VER-TM-002], [EQ-VER-TM-003],
@@ -41,16 +44,30 @@ import math
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 from functools import lru_cache
-from typing import Any, Final, cast
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError, _TapeOperand
 from uncertis.numerics.autodiff.graph import UNARY_FUNCTIONS, Program
 from uncertis.numerics.autodiff.recurrences import univariate_coefficients
-from uncertis.numerics.differential_algebra.monomials import monomial_basis
+from uncertis.numerics.differential_algebra.monomials import (
+    MonomialBasis,
+    monomial_basis,
+)
 from uncertis.numerics.differential_algebra.series import TruncatedSeries
+from uncertis.numerics.differential_algebra.series import _make as _series
+from uncertis.numerics.verified._models import (
+    Model,
+    bound_of_polynomial,
+    product_of_models,
+    scaled_model,
+    shifted_model,
+    sum_of_models,
+)
 from uncertis.numerics.verified.affine import scalar_program
 from uncertis.numerics.verified.interval import (
     Interval,
@@ -61,19 +78,6 @@ from uncertis.numerics.verified.interval import (
 )
 
 __all__ = ["TaylorModel", "taylor_model", "taylor_model_variables"]
-
-_UNIT: Final = 2.0**-53
-
-
-@_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
-def _size(values: Sequence[float]) -> float:
-    """Return an upper bound of the sum of the absolute values.
-
-    References:
-        [REF-MAKINO-BERZ-1999]. No mathematical equation is evaluated.
-
-    """
-    return sum(map(abs, values)) * (1.0 + (len(values) + 2) * 2.0 * _UNIT)
 
 
 @lru_cache(maxsize=64)
@@ -107,17 +111,6 @@ def _bernstein_table(degree: int) -> tuple[tuple[Interval, ...], ...]:
         )
         for j in range(degree + 1)
     )
-
-
-@_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
-def _symmetric(radius: float) -> Interval:
-    """Return ``[-r, r]``.
-
-    References:
-        [REF-MAKINO-BERZ-1999]. No mathematical equation is evaluated.
-
-    """
-    return _make(-radius, radius)
 
 
 class TaylorModel(_TapeOperand):
@@ -191,9 +184,8 @@ class TaylorModel(_TapeOperand):
     def polynomial_bound(self) -> Interval:
         """Return an enclosure of the values of the polynomial.
 
-        For each variable the terms ``a s + b s^2`` are bounded together and
-        exactly; every other monomial has values in ``[-1, 1]``, or ``[0, 1]``
-        when all its exponents are even.
+        For each variable the linear and the quadratic term are bounded together
+        and exactly, every other monomial by its largest size.
 
         Equation:
             [EQ-VER-TM-002].
@@ -202,27 +194,8 @@ class TaylorModel(_TapeOperand):
             [EQ-VER-TM-002], [REF-MAKINO-BERZ-1999].
 
         """
-        total = _make(0.0, 0.0)
-        linear: dict[int, float] = {}
-        square: dict[int, float] = {}
-        for alpha, value in self._terms():
-            degree = sum(alpha)
-            if degree == 0:
-                total = total + value
-            elif degree <= 2 and max(alpha) == degree:
-                (linear if degree == 1 else square)[alpha.index(degree)] = value
-            elif all(a % 2 == 0 for a in alpha):
-                total = total + _make(min(value, 0.0), max(value, 0.0))
-            else:
-                total = total + _symmetric(abs(value))
-        for i in linear.keys() | square.keys():
-            a, b = linear.get(i, 0.0), square.get(i, 0.0)
-            ends = Interval(b) + _symmetric(abs(a))
-            if abs(a) < 2.0 * abs(b):
-                # The vertex -a/(2 b) lies inside; its value is -a^2/(4 b).
-                ends = ends.hull(-(Interval(a).square() / (4.0 * Interval(b))))
-            total = total + ends
-        return total
+        positions, values, *_ = self._parts()
+        return _make(*bound_of_polynomial(positions, values, self.polynomial.basis))
 
     @_equation("EQ-VER-TM-001")
     def bound(self) -> Interval:
@@ -312,35 +285,74 @@ class TaylorModel(_TapeOperand):
 
     # -- arithmetic -----------------------------------------------------------
 
+    @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+    def _parts(self) -> Model:
+        """Return the numbers of the model for the functions that do the arithmetic.
+
+        References:
+            [REF-MAKINO-BERZ-1999]. No mathematical equation is evaluated.
+
+        """
+        series, rest = self.polynomial, self.remainder
+        return series._positions, cast(Any, series._values), rest.lo, rest.hi
+
+    @_equation("EQ-VER-TM-001")
+    def _beside(self, other: TaylorModel) -> tuple[MonomialBasis, Model, Model]:
+        """Return the common basis and the numbers of both models in it.
+
+        Raises:
+            ValueError: If the models have different numbers of variables.
+
+        References:
+            [EQ-VER-TM-001]. No equation is evaluated.
+
+        """
+        basis, another = self.polynomial.basis, other.polynomial.basis
+        if basis is another:
+            return basis, self._parts(), other._parts()
+        common = basis.meet(another)
+        one, two = self._lowered(common.order), other._lowered(common.order)
+        return common, one._parts(), two._parts()
+
+    @_equation("EQ-VER-TM-001")
+    @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+    def _lowered(self, order: int) -> TaylorModel:
+        """Return the model with an order that is not larger than ``order``.
+
+        The bound of the terms above it goes to the remainder.
+
+        References:
+            [EQ-VER-TM-001], [REF-MAKINO-BERZ-1999].
+
+        """
+        if self.order <= order:
+            return self
+        series = self.polynomial
+        above: dict[Sequence[int], float | Fraction] = {
+            alpha: c for alpha, c in self._terms() if sum(alpha) > order
+        }
+        rest = TaylorModel(TruncatedSeries(series.basis, above), self.remainder)
+        basis = monomial_basis(series.dimension, order)
+        return TaylorModel(series._restricted(basis), rest.bound())
+
     @_equation("EQ-VER-TM-001")
     def _plus(self, other: object, sign: float) -> TaylorModel | None:
         """Return ``self + sign other``, or ``None`` for an unknown operand.
 
-        A sum of two coefficients has an error of at most ``2**-53`` of its
-        size.
+        The sum of two models has the smaller one of their orders.
 
         References:
             [EQ-VER-TM-001]. The coefficients are added.
 
         """
         if isinstance(other, TaylorModel):
-            poly = (
-                self.polynomial + other.polynomial
-                if sign > 0.0
-                else self.polynomial - other.polynomial
-            )
-            lost = _UNIT * _size(cast(Sequence[float], poly._values))
-            rest = self.remainder + other.remainder * sign
-            return TaylorModel(poly, rest + _symmetric(lost * (1.0 + 4.0 * _UNIT)))
+            basis, left, right = self._beside(other)
+            return _model(basis, sum_of_models(left, right, sign))
         operand = _coerce(other)
         if operand is None:
             return None
-        middle = operand.midpoint
-        shifted = Interval(float(self.polynomial.value)) + sign * Interval(middle)
-        poly = self.polynomial + (shifted.midpoint - float(self.polynomial.value))
-        # Whatever constant the sum of the series holds, the rest covers it.
-        rest = shifted - float(poly.value) + (operand - middle) * sign
-        return TaylorModel(poly, self.remainder + rest)
+        found = shifted_model(self._parts(), operand.lo, operand.hi, sign)
+        return _model(self.polynomial.basis, found)
 
     @_equation("EQ-VER-TM-001")
     def __add__(self, other: object) -> TaylorModel:
@@ -397,21 +409,6 @@ class TaylorModel(_TapeOperand):
         return (-self) + other
 
     @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
-    def _degrees(self) -> list[float]:
-        """Return the sums of the absolute coefficients of each degree.
-
-        References:
-            [REF-MAKINO-BERZ-1999]. No mathematical equation is evaluated.
-
-        """
-        sums: list[list[float]] = [[] for _ in range(self.order + 1)]
-        series = self.polynomial
-        degrees = series.basis.degrees
-        for position, c in zip(series._positions, series._values, strict=True):
-            sums[degrees[position]].append(cast(float, c))
-        return [_size(s) if s else 0.0 for s in sums]
-
-    @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
     def _terms(self) -> list[tuple[tuple[int, ...], float]]:
         """Return the exponents and the coefficient of every stored monomial.
 
@@ -429,12 +426,10 @@ class TaylorModel(_TapeOperand):
     @_equation("EQ-VER-TM-001")
     @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
     def __mul__(self, other: object) -> TaylorModel:
-        """Return the product.
+        """Return the product, with the smaller order of both models.
 
-        The products of terms above the order are bounded degree by degree and
-        go to the remainder, together with the rounding error of the
-        coefficients: each is a sum of at most ``m`` products, so its error is
-        at most ``m 2**-53 / (1 - m 2**-53)`` of the sum of their sizes.
+        Bounds of the terms above the order and of the rounding errors go to the
+        remainder.
 
         Equation:
             [EQ-VER-TM-001].
@@ -444,35 +439,14 @@ class TaylorModel(_TapeOperand):
 
         """
         if isinstance(other, TaylorModel):
-            poly = self.polynomial * other.polynomial
-            left, right = self._degrees(), other._degrees()
-            top = self.order
-            beyond = 0.0
-            for i, u in enumerate(left):
-                if u:
-                    beyond += u * sum(right[max(top - i + 1, 0) :])
-            count = min(self.polynomial.stored_terms, other.polynomial.stored_terms) + 2
-            rounding = 2.0 * count * _UNIT * sum(left) * sum(right)
-            slack = 1.0 + (4.0 * top + 64.0) * _UNIT
-            rest = _symmetric((beyond + rounding) * slack + 1e-300)
-            if other.remainder.hi != 0.0 or other.remainder.lo != 0.0:
-                rest = rest + self.polynomial_bound() * other.remainder
-            if self.remainder.hi != 0.0 or self.remainder.lo != 0.0:
-                rest = rest + other.polynomial_bound() * self.remainder
-                rest = rest + self.remainder * other.remainder
-            return TaylorModel(poly, rest)
+            basis, left, right = self._beside(other)
+            return _model(basis, product_of_models(left, right, basis))
         operand = _coerce(other)
         if operand is None:
             return NotImplemented
-        middle = operand.midpoint
-        size = sum(self._degrees())
-        poly = self.polynomial * middle
-        rest = self.remainder * operand
-        if middle not in (0.0, 1.0, -1.0):
-            rest = rest + _symmetric(size * abs(middle) * _UNIT * 1.000001 + 1e-300)
-        if operand.lo < operand.hi:
-            rest = rest + self.polynomial_bound() * (operand - middle)
-        return TaylorModel(poly, rest)
+        basis = self.polynomial.basis
+        found = scaled_model(self._parts(), operand.lo, operand.hi, basis)
+        return _model(basis, found)
 
     __rmul__ = __mul__
 
@@ -659,8 +633,29 @@ class TaylorModel(_TapeOperand):
         )
 
 
+@_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+def _model(basis: MonomialBasis, found: Model) -> TaylorModel:
+    """Return a model from its numbers.
+
+    Raises:
+        OverflowError: If a coefficient is not finite.
+
+    References:
+        [REF-MAKINO-BERZ-1999]. No mathematical equation is evaluated.
+
+    """
+    positions, values, lo, hi = found
+    result: TaylorModel = object.__new__(TaylorModel)
+    result.polynomial = _series(basis, positions, values, False)
+    result.remainder = _make(lo, hi)
+    return result
+
+
 @_equation("EQ-VER-TM-001")
 @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.taylor_model_variables", operation="numerics.verified.model_variables"
+)
 def taylor_model_variables(
     box: Sequence[object], order: int
 ) -> tuple[TaylorModel, ...]:
@@ -695,6 +690,7 @@ def taylor_model_variables(
 
 @_equation("EQ-VER-TM-001")
 @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+@_scientific_method("uncertis.taylor_model", operation="numerics.verified.taylor_model")
 def taylor_model(
     function: Callable[[tuple[Any, ...]], Any], box: Sequence[object], order: int
 ) -> Any:
@@ -720,5 +716,5 @@ def taylor_model(
         [EQ-VER-TM-001], [REF-MAKINO-BERZ-1999].
 
     """
-    result = function(taylor_model_variables(box, order))
+    result = plain(function(taylor_model_variables(box, order)))
     return tuple(result) if isinstance(result, Sequence) else result

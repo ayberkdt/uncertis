@@ -1,0 +1,532 @@
+{
+  "independent_observations": {
+    "kind": "empirical",
+    "statement": "The observations are independent of each other.",
+    "fails": "Variances are wrong, most often too small, and intervals cover too rarely."
+  },
+  "identically_distributed": {
+    "kind": "empirical",
+    "statement": "All observations come from one distribution.",
+    "fails": "The estimate describes a mixture that no single observation follows."
+  },
+  "exchangeable_observations": {
+    "kind": "empirical",
+    "statement": "The order of the observations carries no information.",
+    "fails": "Ranks and coverage that rest on symmetry no longer hold."
+  },
+  "independent_groups": {
+    "kind": "empirical",
+    "statement": "The groups or samples are independent of each other.",
+    "fails": "The variance of their difference is wrong."
+  },
+  "paired_observations": {
+    "kind": "empirical",
+    "statement": "The observations belong together in pairs, and the pairs are independent.",
+    "fails": "The pairing removes no common part, or counts it twice."
+  },
+  "normal_observations": {
+    "kind": "empirical",
+    "statement": "The observations are normally distributed.",
+    "fails": "Exact levels become approximate, and tails are wrong first."
+  },
+  "normal_errors": {
+    "kind": "empirical",
+    "statement": "The errors are normally distributed.",
+    "fails": "Exact levels become approximate, and tails are wrong first."
+  },
+  "independent_errors": {
+    "kind": "empirical",
+    "statement": "The errors are independent of each other.",
+    "fails": "Variances are wrong, most often too small."
+  },
+  "equal_variances": {
+    "kind": "empirical",
+    "statement": "All errors have the same variance.",
+    "fails": "Weights and standard errors are wrong."
+  },
+  "zero_mean_errors": {
+    "kind": "empirical",
+    "statement": "The errors have mean zero.",
+    "fails": "A common shift goes into the estimate and no interval shows it."
+  },
+  "known_variances": {
+    "kind": "analytic",
+    "statement": "The variances or covariances that are handed over are the true ones, not estimates.",
+    "fails": "The result has more uncertainty than it states."
+  },
+  "errors_independent_of_inputs": {
+    "kind": "empirical",
+    "statement": "The errors do not depend on the inputs or predictors.",
+    "fails": "Estimated effects are biased, however many observations there are."
+  },
+  "exact_predictors": {
+    "kind": "empirical",
+    "statement": "The predictors are known without error.",
+    "fails": "Slopes are drawn towards zero."
+  },
+  "random_missing": {
+    "kind": "empirical",
+    "statement": "Whether a value is missing does not depend on the value itself, given what was observed.",
+    "fails": "What is filled in or left out shifts the estimate."
+  },
+  "noninformative_censoring": {
+    "kind": "empirical",
+    "statement": "Censoring does not depend on the time that is not seen.",
+    "fails": "Survival is estimated too high or too low."
+  },
+  "continuous_distribution": {
+    "kind": "analytic",
+    "statement": "The distribution has no atoms, so ties have probability zero.",
+    "fails": "Distributions of ranks and distances are not the tabulated ones."
+  },
+  "finite_moments": {
+    "kind": "analytic",
+    "statement": "The moments that the formula uses exist.",
+    "fails": "The estimate does not settle, however many observations there are."
+  },
+  "positive_density": {
+    "kind": "analytic",
+    "statement": "The density is positive and smooth where it is estimated.",
+    "fails": "Rates of convergence and standard errors do not hold."
+  },
+  "correct_model": {
+    "kind": "empirical",
+    "statement": "The data come from a member of the fitted family.",
+    "fails": "The estimate converges to the closest member, and the intervals do not cover the truth."
+  },
+  "correct_likelihood": {
+    "kind": "analytic",
+    "statement": "The likelihood that is handed over is that of the data.",
+    "fails": "The posterior answers another question."
+  },
+  "large_sample": {
+    "kind": "analytic",
+    "statement": "The sample is large enough for the limit from which the formula comes.",
+    "fails": "Levels and coverage differ from their nominal values."
+  },
+  "regular_likelihood": {
+    "kind": "analytic",
+    "statement": "The likelihood is smooth, its maximum lies inside the parameter range, and the information matrix is invertible.",
+    "fails": "The normal approximation of the estimate fails."
+  },
+  "prior_is_meant": {
+    "kind": "intended_use",
+    "statement": "The prior states what is believed before the data.",
+    "fails": "With few data the answer is that of the prior."
+  },
+  "stationary_process": {
+    "kind": "empirical",
+    "statement": "The process is stationary.",
+    "fails": "Averages over time do not estimate the quantities of one moment."
+  },
+  "ergodic_process": {
+    "kind": "analytic",
+    "statement": "One long path visits every part of the state space in the right proportion.",
+    "fails": "Averages over one path stay at the part where it started."
+  },
+  "markov_property": {
+    "kind": "empirical",
+    "statement": "The future depends on the present state only.",
+    "fails": "Rates and occupation times estimated from transitions are wrong."
+  },
+  "weak_dependence": {
+    "kind": "empirical",
+    "statement": "Observations far apart in time are almost independent.",
+    "fails": "The effective sample size is smaller than estimated."
+  },
+  "no_unmeasured_confounding": {
+    "kind": "empirical",
+    "statement": "Everything that influences both the treatment and the outcome was measured.",
+    "fails": "The difference is not the effect of the treatment."
+  },
+  "overlap": {
+    "kind": "empirical",
+    "statement": "Every unit could have received each treatment with positive probability.",
+    "fails": "Few units carry almost all the weight."
+  },
+  "random_assignment": {
+    "kind": "empirical",
+    "statement": "The treatments were assigned at random.",
+    "fails": "The difference is not the effect of the treatment."
+  },
+  "gaussian_law": {
+    "kind": "analytic",
+    "statement": "The quantity is described by a normal law.",
+    "fails": "Moments may hold, but probabilities and quantiles do not."
+  },
+  "independent_inputs": {
+    "kind": "analytic",
+    "statement": "The uncertain inputs are independent of each other.",
+    "fails": "Variances and shares of the inputs are wrong."
+  },
+  "small_uncertainty": {
+    "kind": "analytic",
+    "statement": "The uncertainties are so small that the model is almost linear over them.",
+    "fails": "First-order variances and intervals are wrong."
+  },
+  "correct_covariance": {
+    "kind": "analytic",
+    "statement": "The covariance that is handed over describes the errors.",
+    "fails": "Weights and uncertainties are wrong."
+  },
+  "white_noise": {
+    "kind": "analytic",
+    "statement": "The noise is independent from one moment to the next.",
+    "fails": "Errors add up faster than computed."
+  },
+  "linear_model": {
+    "kind": "analytic",
+    "statement": "The model is linear in the unknowns.",
+    "fails": "The estimate is only that of a linearisation."
+  },
+  "correct_bounds": {
+    "kind": "analytic",
+    "statement": "The bounds that the caller hands over hold.",
+    "fails": "Nothing that is built on them is guaranteed."
+  },
+  "correct_derivatives": {
+    "kind": "analytic",
+    "statement": "The derivatives that the caller hands over are those of the function.",
+    "fails": "Steps, errors and certificates refer to another function."
+  },
+  "correct_model_equations": {
+    "kind": "intended_use",
+    "statement": "The equations that are handed over describe the system in question.",
+    "fails": "The result is right for the equations and not for the system."
+  },
+  "target_is_normalizable": {
+    "kind": "analytic",
+    "statement": "The density that is handed over can be normalised.",
+    "fails": "The chain has no distribution to reach, and nothing shows it."
+  },
+  "converged_chain": {
+    "kind": "empirical",
+    "statement": "The Markov chain has forgotten its start and reached its target.",
+    "fails": "Averages describe the start of the chain."
+  },
+  "normalized_likelihood": {
+    "kind": "analytic",
+    "statement": "The log-likelihood includes all its constants.",
+    "fails": "The evidence is off by these constants."
+  },
+  "independent_components": {
+    "kind": "analytic",
+    "statement": "The components fail independently of each other.",
+    "fails": "Redundancy is worth less than computed."
+  },
+  "constant_rate": {
+    "kind": "analytic",
+    "statement": "The rate of events does not change with time.",
+    "fails": "Counts and waiting times follow other distributions."
+  },
+  "rare_events": {
+    "kind": "analytic",
+    "statement": "The events are so rare that two at once can be neglected.",
+    "fails": "Sums of probabilities are too large."
+  },
+  "same_conditions_later": {
+    "kind": "intended_use",
+    "statement": "What is predicted happens under the conditions in which the data were collected.",
+    "fails": "Statements about the past do not carry over."
+  },
+  "smooth_function": {
+    "kind": "analytic",
+    "statement": "The function has as many continuous derivatives as the order of the method needs.",
+    "fails": "The order of convergence drops, and estimates of the error are too small."
+  },
+  "analytic_function": {
+    "kind": "analytic",
+    "statement": "The function is analytic in a region around the domain.",
+    "fails": "Convergence is slow instead of geometric."
+  },
+  "continuous_function": {
+    "kind": "analytic",
+    "statement": "The function is continuous.",
+    "fails": "A jump can be taken for a zero, and limits are wrong."
+  },
+  "lipschitz_function": {
+    "kind": "analytic",
+    "statement": "The function has the Lipschitz constant that is handed over.",
+    "fails": "Bounds between the points do not hold."
+  },
+  "deterministic_function": {
+    "kind": "analytic",
+    "statement": "The function returns the same value whenever it is called with the same point.",
+    "fails": "Differences measure noise, and stored values are wrong."
+  },
+  "recordable_function": {
+    "kind": "analytic",
+    "statement": "The function consists of operations whose derivatives are known, and does not branch on values in hidden ways.",
+    "fails": "The recording holds for one path of the function only."
+  },
+  "enclosable_function": {
+    "kind": "analytic",
+    "statement": "The function is written with operations that exist for intervals or Taylor models.",
+    "fails": "No enclosure can be computed, or it is not one of the function that is meant."
+  },
+  "polynomial_function": {
+    "kind": "analytic",
+    "statement": "The functions that are handed over are polynomials.",
+    "fails": "The proofs refer to polynomials only."
+  },
+  "finite_vector_map": {
+    "kind": "analytic",
+    "statement": "The map returns finite vectors of consistent size at the nodes.",
+    "fails": "Moments are not defined."
+  },
+  "convex_problem": {
+    "kind": "analytic",
+    "statement": "The problem is convex.",
+    "fails": "A point that is found can be a local minimum only."
+  },
+  "strictly_feasible": {
+    "kind": "analytic",
+    "statement": "There is a point that satisfies all inequalities strictly.",
+    "fails": "The dual problem can have another value, and the solver can stop early."
+  },
+  "isolated_solution": {
+    "kind": "analytic",
+    "statement": "The solution is isolated: the derivative of the equations is invertible there.",
+    "fails": "Newton steps are not defined or converge slowly."
+  },
+  "good_start": {
+    "kind": "analytic",
+    "statement": "The start is close enough to the solution that is wanted.",
+    "fails": "Another solution is found, or none."
+  },
+  "single_minimum": {
+    "kind": "analytic",
+    "statement": "The function has one minimum in the region that is searched.",
+    "fails": "The point that is found can be one of several minima."
+  },
+  "bounded_noise": {
+    "kind": "analytic",
+    "statement": "The noise of the function values has the size that is stated or estimated.",
+    "fails": "Steps for differences are badly chosen."
+  },
+  "periodic_function": {
+    "kind": "analytic",
+    "statement": "The function is periodic over the grid.",
+    "fails": "A jump at the border spoils every coefficient."
+  },
+  "resolved_by_grid": {
+    "kind": "analytic",
+    "statement": "The grid is fine enough for the features of the function.",
+    "fails": "What lies between the points is not seen."
+  },
+  "separable_structure": {
+    "kind": "analytic",
+    "statement": "The tensor or function is close to one with small ranks.",
+    "fails": "Ranks grow to their limit, and the error with them."
+  },
+  "function_well_sampled": {
+    "kind": "analytic",
+    "statement": "Error estimates use sampled entries, and these show where the function is not yet represented.",
+    "fails": "A feature that no sampled entry meets is missed without a warning."
+  },
+  "finite_entries": {
+    "kind": "analytic",
+    "statement": "The numbers are finite; the function does not check them.",
+    "fails": "A NaN or an infinity passes through without an error."
+  },
+  "well_conditioned": {
+    "kind": "analytic",
+    "statement": "The problem is well conditioned in the units that are used.",
+    "fails": "Rounding errors are magnified by the condition number."
+  },
+  "rounding_is_small": {
+    "kind": "analytic",
+    "statement": "Rounding errors are small compared with the errors that are stated.",
+    "fails": "The stated error leaves out the larger part."
+  },
+  "rounding_to_nearest": {
+    "kind": "analytic",
+    "statement": "The processor rounds to nearest and does not flush small numbers to zero.",
+    "fails": "Enclosures need not contain the true value."
+  },
+  "accurate_library": {
+    "kind": "analytic",
+    "statement": "The functions of the C library have errors below the margin that is added for them.",
+    "fails": "Enclosures of elementary functions need not contain the true value."
+  },
+  "symmetric_matrix": {
+    "kind": "analytic",
+    "statement": "The matrix is symmetric; only one triangle is read.",
+    "fails": "The result belongs to another matrix."
+  },
+  "stable_matrix": {
+    "kind": "analytic",
+    "statement": "All eigenvalues lie in the stable region.",
+    "fails": "The equation has no solution, or one without this meaning."
+  },
+  "definite_operator": {
+    "kind": "analytic",
+    "statement": "The operator is symmetric and positive definite.",
+    "fails": "The iteration can break down or converge to something else."
+  },
+  "smooth_field": {
+    "kind": "analytic",
+    "statement": "The right-hand side has as many continuous derivatives as the order of the method needs.",
+    "fails": "The order of convergence drops, and estimates of the error are too small."
+  },
+  "unique_solution": {
+    "kind": "analytic",
+    "statement": "The equation has exactly one solution for the given data.",
+    "fails": "One of several solutions is returned."
+  },
+  "hyperbolic_equilibrium": {
+    "kind": "analytic",
+    "statement": "No eigenvalue of the linearisation lies on the border of stability.",
+    "fails": "Linear terms do not decide about stability."
+  },
+  "transversal_crossing": {
+    "kind": "analytic",
+    "statement": "The path crosses the surface and does not touch it.",
+    "fails": "Times of crossing do not change smoothly and can be missed."
+  },
+  "controllable_system": {
+    "kind": "analytic",
+    "statement": "The inputs can move every state.",
+    "fails": "The equations for the control have no solution or a singular one."
+  },
+  "observable_system": {
+    "kind": "analytic",
+    "statement": "The outputs show every state after some time.",
+    "fails": "Errors of hidden states do not decay."
+  },
+  "linear_dynamics": {
+    "kind": "analytic",
+    "statement": "The dynamics are linear.",
+    "fails": "The result holds near the point of linearisation only."
+  },
+  "constant_coefficients": {
+    "kind": "analytic",
+    "statement": "The coefficients do not change with time.",
+    "fails": "Rates and steady states are not defined."
+  },
+  "hamiltonian_system": {
+    "kind": "analytic",
+    "statement": "The system is Hamiltonian, and its energy can be split as the method needs.",
+    "fails": "Nothing is conserved."
+  },
+  "representative_snapshots": {
+    "kind": "empirical",
+    "statement": "The snapshots show all behaviour that matters later.",
+    "fails": "Modes that were not excited are missing from the reduced model."
+  },
+  "dissipative_boundary": {
+    "kind": "analytic",
+    "statement": "The boundary conditions are those of the closed or periodic domain that is assumed.",
+    "fails": "Mass or energy leaves where the method does not count it."
+  },
+  "fine_mesh": {
+    "kind": "analytic",
+    "statement": "The mesh resolves the shape and the solution.",
+    "fails": "The error of the discretisation is larger than the one that is stated."
+  },
+  "manifold_mesh": {
+    "kind": "analytic",
+    "statement": "Every edge belongs to at most two triangles, and the triangles are oriented alike.",
+    "fails": "Gradients and flows are not defined at the faulty edges."
+  },
+  "unique_geodesic": {
+    "kind": "analytic",
+    "statement": "The points lie so close together that one shortest path joins them.",
+    "fails": "Means and interpolations jump between several answers."
+  },
+  "regular_chart": {
+    "kind": "analytic",
+    "statement": "The coordinates are regular at the points in question.",
+    "fails": "Components are not defined at the poles and axes."
+  },
+  "consistent_units": {
+    "kind": "intended_use",
+    "statement": "All quantities are given in one consistent system of units.",
+    "fails": "The numbers are right and their meaning is not."
+  },
+  "rigid_body": {
+    "kind": "analytic",
+    "statement": "The body is rigid.",
+    "fails": "Moments of inertia change with the motion."
+  },
+  "steady_conditions": {
+    "kind": "analytic",
+    "statement": "The conditions do not change during the process.",
+    "fails": "Transients are left out."
+  },
+  "calibrated_model": {
+    "kind": "intended_use",
+    "statement": "The constants of the empirical formula fit the case in question.",
+    "fails": "The formula extrapolates."
+  },
+  "linear_time_invariant": {
+    "kind": "analytic",
+    "statement": "The instrument is linear and does not change with time.",
+    "fails": "One response does not describe it."
+  },
+  "demonstration_values": {
+    "kind": "intended_use",
+    "statement": "The numbers are made up for demonstrations.",
+    "fails": "They describe no real product, material or mission."
+  },
+  "monotone_function": {
+    "kind": "analytic",
+    "statement": "The function rises or falls along each argument without turning.",
+    "fails": "The ends of an interval do not give the range."
+  },
+  "independent_priors": {
+    "kind": "intended_use",
+    "statement": "The prior laws of the parameters are independent of each other.",
+    "fails": "Prior knowledge about relations between parameters is lost."
+  },
+  "ideal_gas": {
+    "kind": "analytic",
+    "statement": "The gas is perfect, with constant heat capacities and a fixed composition.",
+    "fails": "Temperature, speed and thrust are wrong where the gas dissociates or its heat capacity changes."
+  },
+  "isentropic_flow": {
+    "kind": "analytic",
+    "statement": "The flow has no friction, heat loss, shocks or separation.",
+    "fails": "Real losses change speed and thrust, and the result does not show by how much."
+  },
+  "incompressible_flow": {
+    "kind": "analytic",
+    "statement": "The density of the liquid does not change.",
+    "fails": "Pressure losses are wrong where the liquid boils or is compressed."
+  },
+  "uniform_state": {
+    "kind": "analytic",
+    "statement": "Pressure and temperature are the same everywhere in the volume or body.",
+    "fails": "Differences inside of it, such as waves or hot spots, do not appear."
+  },
+  "constant_properties": {
+    "kind": "analytic",
+    "statement": "The properties of the material do not change with temperature or pressure.",
+    "fails": "Heat flows and temperatures drift away from the true ones as the range grows."
+  },
+  "thin_wall": {
+    "kind": "analytic",
+    "statement": "The wall is thin compared with the radius of the shell.",
+    "fails": "Bending and shear through the thickness are missing."
+  },
+  "small_amplitude": {
+    "kind": "analytic",
+    "statement": "The disturbance or imperfection is so small that its higher powers can be dropped.",
+    "fails": "Effects that grow with the square of the amplitude are missing."
+  },
+  "spherical_earth": {
+    "kind": "analytic",
+    "statement": "The Earth is a sphere that does not turn.",
+    "fails": "Altitudes, speeds in the air and the path over the ground are shifted."
+  },
+  "circular_orbit": {
+    "kind": "analytic",
+    "statement": "The orbit is circular.",
+    "fails": "Height, speed and time in the shadow change along the orbit, and one value stands for all of it."
+  },
+  "small_overshoot": {
+    "kind": "empirical",
+    "statement": "The sum passes a limit only by a little.",
+    "fails": "The risks and the mean number of readings are off by the part that the sum jumps beyond the limit."
+  }
+}

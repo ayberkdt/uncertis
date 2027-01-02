@@ -3658,14 +3658,23 @@ update (Bayes): `p(x_k|y_1:k) ∝ p(y_k|x_k) p(x_k|y_1:k-1)`.
 `P^- = F (P^- - P^- H' (H P^- H' + R)^-1 H P^-) F' + Q`, iterated from
 `F P_0 F' + Q`; `K = P^- H' (H P^- H' + R)^-1`. For the scalar random walk
 (`F = H = 1`) the fixed point is `P^- = (q + sqrt(q^2 + 4qr))/2`.
+The covariance after `k` steps is `H_k + A_k' P (I + G_k P)^-1 A_k` for the
+start `P`, with `A_1 = F'`, `G_1 = H' R^-1 H`, `H_1 = Q`, and for twice as many
+steps, with `W = I + G H`: `A -> A W^-1 A`, `G -> G + A W^-1 G A'`,
+`H -> H + A' H W^-1 A`. So `H_k` is the covariance after `k` steps from zero.
 
 - Domain: time-invariant model satisfying the usual detectability and
   stabilizability conditions.
-- Meaning: the gain and covariance a long-running filter settles to;
-  non-convergence is reported, not raised.
+- Meaning: the gain and covariance a long-running filter settles to. It has
+  settled when the start no longer matters: when the covariances from `P` and
+  from zero differ by less than the tolerance, relative to the deviations of
+  both states of an entry. Non-convergence is reported, not raised. A filter
+  that needs `10^d` steps costs about `d` digits.
 - Code: `inverse.filtering.steady_state_kalman`.
 - Source: [REF-SIMON-2006, Chapter 7] and
-  [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001, Chapter 5].
+  [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001, Chapter 5]; the doubling is that of
+  [EQ-CTL-LQR-001], [REF-CHU-FAN-LIN-2005]. Checked against the closed form,
+  against single steps, and against a calculation with 180 digits.
 
 ### EQ-FILT-RTS-001 — Rauch-Tung-Striebel smoother
 
@@ -15974,12 +15983,21 @@ With unit roundoff `u = 2^-53` and `gamma_k = k u / (1 - k u)`:
 
 ### EQ-LINALG-EXACT-001 — An inner product rounded once, and the test of its last digit
 
-Let `rd` be rounding to the nearest double, `u = 2^-53` and `S = sum_i rd(x_i y_i)`, a sum of doubles. The library returns `rd(S)`. A compiled kernel adds the products in several sums at the same time. Every addition `p + q` is split into `rd(p + q)` and its exact error `e`, so that `S = s + sum_j e_j` with the last rounded sum `s` and all `m` errors. Let `c` be the computed sum of the `e_j`, `a` the computed sum of the `|e_j|`, `r + d = s + c` exactly with `r = rd(s + c)`, and `b = 4 (m + 8) u a`. If `rd(r + rd(d + b)) = r` and `rd(r + rd(d - b)) = r`, then `rd(S) = r`. Otherwise `S` is formed without any error and rounded. If `rd(S)` is only compared with a double `L`, fewer digits do: `2 rd(|r| + b) <= L` implies `|rd(S)| <= L`.
+Let `rd` be rounding to the nearest double, `u = 2^-53` and `S = sum_i rd(x_i y_i)`, a sum of doubles. The library returns `rd(S)`. A compiled kernel adds the products in several sums at the same time. Every addition `p + q` is split into `rd(p + q)` and its exact error `e`, so that `S = s + sum_j e_j` with the last rounded sum `s` and all `m` errors. Let `c` be the computed sum of the `e_j`, `a` the computed sum of the `|e_j|`, `r + d = s + c` exactly with `r = rd(s + c)`, and `b = 4 (m + 8) u a`. If `rd(r + rd(d + b)) = r` and `rd(r + rd(d - b)) = r`, then `rd(S) = r`. Otherwise the `e_j` are added like the products, with a last sum `c'` and the exact errors `f_j`. With `s + c' = s' + l` exactly this is `S = s' + (l + sum_j f_j)`, a sum and errors again, so the same test is made for them. What it does not decide either is formed without any error and rounded. If `rd(S)` is only compared with a double `L`, fewer digits do: `2 rd(|r| + b) <= L` implies `|rd(S)| <= L`.
 
 - Domain: IEEE binary64, rounding to nearest, no fused operations, `|x_i y_i| < 2^1000` and at most `2^20` terms, or `|x_i y_i| < 2^900` and at most `2^40` terms. The first three are tested when the kernels are loaded; the kernels look at the sizes and the number of terms in every call.
-- Meaning: `rd(S)` does not depend on the order of the terms or on how they are grouped, so a kernel with eight lanes returns the bits of `math.fsum`. The test fails for sums that almost lie halfway between two doubles and for sums whose terms cancel.
+- Meaning: `rd(S)` does not depend on the order of the terms or on how they are grouped, so a kernel with eight lanes returns the bits of `math.fsum`. The first test fails for sums that almost lie halfway between two doubles and for sums whose terms cancel. The second one leaves ties, sums that are zero and sums that nearly are: with random terms that cancel up to the errors of the additions it decided every one.
 - Code: `core.kernels.kernel_report`, `core.kernels.use_kernels`; the C code is in `native/exact.h` and `native/exact.c`.
-- Source: derived here (ADR-0701). With `g = m u / (1 - m u)` and `E = sum |e_j|`: `|c - sum e_j| <= g E`, `|c| <= (1 + g) E` and `a >= (1 - g) E`. The sum `s` is a double, so `|d| <= |c|`. The rest `S - r - d` is therefore at most `g E`, and `b - u |d ± b|` is larger because `b >= 4 (m + 8) u (1 - g)(1 - 2 u) E`. So `S - r` lies between `rd(d - b)` and `rd(d + b)`, and rounding is monotone. If `b` underflows, every `e_j` is so small that all their sums are exact. For the comparison, `|S| <= |r| / (1 - u) + b`, and with the rounding of `|r| + b` this is at most `rd(|r| + b) / (1 - u)^2 < 2 rd(|r| + b)`. All cases are proved in Lean from four properties of rounding (`formal/StatsLabFormal/RoundedSums.lean`), and every sum of three numbers was tried in formats with 4 to 6 digits (`native/tests/verify.c`). The splitting is Algorithm 3.1 of [REF-OGITA-RUMP-OISHI-2005], the test has the form studied in [REF-DINECHIN-ETAL-2013], and the exact sum is the one of [REF-SHEWCHUK-1997] (none of them consulted for this record).
+- Source: derived here (ADR-0701). With `g = m u / (1 - m u)` and `E = sum |e_j|`: `|c - sum e_j| <= g E`, `|c| <= (1 + g) E` and `a >= (1 - g) E`. The sum `s` is a double, so `|d| <= |c|`. The rest `S - r - d` is therefore at most `g E`, and `b - u |d ± b|` is larger because `b >= 4 (m + 8) u (1 - g)(1 - 2 u) E`. So `S - r` lies between `rd(d - b)` and `rd(d + b)`, and rounding is monotone. If `b` underflows, every `e_j` is so small that all their sums are exact. For the comparison, `|S| <= |r| / (1 - u) + b`, and with the rounding of `|r| + b` this is at most `rd(|r| + b) / (1 - u)^2 < 2 rd(|r| + b)`. All cases are proved in Lean from four properties of rounding (`formal/StatsLabFormal/RoundedSums.lean`), and every sum of three numbers was tried in formats with 4 to 6 digits, for both tests (`native/tests/verify.c`). The second test needs no other proof, because the theorem holds for every list of errors, and `l, f_1, f_2, ...` is one (ADR-0738). The splitting is Algorithm 3.1 of [REF-OGITA-RUMP-OISHI-2005], the test has the form studied in [REF-DINECHIN-ETAL-2013], and the exact sum is the one of [REF-SHEWCHUK-1997] (none of them consulted for this record).
+
+### EQ-LINALG-EXACT-002 — The length of a vector with the digits of the interpreter
+
+Let `u = 2^-53`, `v_k = 2^e |x_k|` with the power of two that brings the largest number into `[1/2, 1)`, and `T = sum_k v_k^2`, so that `T >= 1/4`. `math.hypot` forms `T` in two parts, a rounded sum and the sum of its errors, then `h = rd(sqrt(T))` from them, the rest `R = T - h^2` in the same way, and returns `2^-e rd(h + rd(R / (2 h)))`. A compiled kernel forms the two parts in eight sums at the same time. Let `h` and `q = rd(R / (2 h))` be its numbers and `b = 2^-100 (n + 8)^2 h`. If all numbers from `h + q - b` to `h + q + b` round to the same double `r`, which the test of [EQ-LINALG-EXACT-001] decides, then `math.hypot(x_1, ..., x_n) = 2^-e r`. Otherwise the kernel runs the loop of the interpreter.
+
+- Domain: `16 <= n <= 2^20` finite numbers, the largest above `2^-1000` and below `2^1023`; the algorithms of Python 3.11 and of 3.12 to 3.15, which are compared with `math.hypot` when the kernels are loaded.
+- Meaning: the same digits as the interpreter, not the nearest double. The loops of Python 3.11 and 3.12 differ from each other for lengths beside a tie; the test accepts none of these.
+- Code: `core.kernels.kernel_report`, `core.kernels.use_kernels`, `numerics.linalg.norm`; the C code is in `native/exact.h` and `native/exact.c`.
+- Source: derived here (ADR-0738). All sums begin at one, and no square is larger, so the errors of the additions are exact, and those of the squares are as well (by fused multiply-add, or by splitting `v_k` into halves in Python 3.11). What is lost are the roundings when these errors are added. In units of `u^2 sqrt(T)`, with `1 + T <= 5 T`, `N = n + 8` and factors `1 + O(n u)` left out: Python 3.12 has at most `n + 1` additions in a row of errors whose sizes add up to `5 (n + 1) u T` and `2 u T`; with the additions of the parts, the division and the second term of Newton's step its error before the last rounding is at most `2.5 (n + 1)^2 + 3.5 (n + 1) + 7`. Python 3.11 has two sums of the first kind, `5 (n + 1)^2 + 14 (n + 2) + 14 <= 5 N^2`. The kernel has `m <= N / 8` additions in a row in a lane and 22 more, and sizes of at most `(33 m + 232) u T`, so `0.26 N^2 + 62 N + 2700 <= 7.5 N^2` for `N >= 24`. Both together are below `13 N^2`, and `b` is `64 N^2`. A million whole numbers, for half of which the root lies on a tie or beside one, gave no wrong length (`native/tests/verify.c`). The interpreter is described in [REF-PYTHON-MATH], and exact products from halves are those of [REF-DEKKER-1971] (not consulted for this record).
 
 ### EQ-NUM-ARITH-001 — What the proofs assume about floats
 
@@ -16801,8 +16819,8 @@ errors of a few `2^-104`; `exp(x_h + x_l) = exp(x_h) (1 + x_l)`.
 - Meaning: carries about 106 bits through the exponent of a special-function
   prefactor or the argument of `erfc`, so that the outer function does not
   amplify a rounding of its argument.
-- Code: `numerics.special._double_double.two_sum`,
-  `numerics.special._double_double.two_product`, `numerics.special._double_double.dd_add`,
+- Code: `core._exact.two_sum`, `core._exact.two_product`,
+  `numerics.special._double_double.dd_add`,
   `numerics.special._double_double.dd_mul`, `numerics.special._double_double.dd_div`,
   `numerics.special._double_double.dd_exp`,
   `stats.distributions._continuous.standardized_double_double`.
@@ -17475,15 +17493,15 @@ On a common sample of `T = n - M` observations, for `m = 0..M`:
 
 `Y_t = A Y_(t-1) + U_t`, `Y_t = (y_t', ..., y_(t-p+1)')'`,
 `A = [[A_1, ..., A_p], [I_(K(p-1)), 0]]`; the VAR is stable iff every
-eigenvalue of `A` has modulus below one. Eigenvalues by reduction to upper
-Hessenberg form with elementary stabilized similarities and the implicitly
-double-shifted Francis QR iteration with deflation.
+eigenvalue of `A` has modulus below one. The eigenvalues are those of
+[EQ-SUR-ROM-012]: balancing, reduction to upper Hessenberg form by reflections and
+the implicitly double-shifted Francis QR iteration with deflation.
 
 - Domain: real `Kp x Kp` matrix.
 - Meaning: stability implies stationarity and a convergent moving-average
   representation; a modulus at one signals a unit root.
 - Code: `stats.timeseries.VARFit.companion_matrix`, `stats.timeseries.VARFit.eigenvalues`,
-  `stats.timeseries.VARFit.is_stable`, `stats.timeseries._eigen.eigenvalues`.
+  `stats.timeseries.VARFit.is_stable`.
 - Source: [REF-LUTKEPOHL-2005, Chapter 2], [REF-GOLUB-VANLOAN-2013,
   Sections 7.4 and 7.5].
 
@@ -30916,9 +30934,11 @@ selected coefficient: the median of the non-zero `xi^b_ji` where
 `H <- Q' H Q`, where `Q` is built in real arithmetic from its first column by
 reflections in three planes; deflation of
 `|h_(l,l-1)| <= eps (|h_(l-1,l-1)| + |h_(l,l)|)`; blocks of size one and two that
-remain give real eigenvalues or exact conjugate pairs;
-eigenvectors from `(A - (lambda + delta) I) v_(k+1) = v_k`, three steps,
-`delta = 1e-10 ||A||_F`. The matrix is balanced first ([EQ-LINALG-BAL-001]).
+remain give real eigenvalues or exact conjugate pairs, and those with real ones are
+made triangular by a rotation. With `A = Q T Q'` the eigenvectors are `x = Q y`,
+where `T y = lambda y` is solved from the last component to the first; a difference
+of eigenvalues below `eps max |t_ij|` is replaced by that number. The matrix is
+balanced first ([EQ-LINALG-BAL-001]).
 
 - Domain: finite real square matrix; at most 100 sweeps per eigenvalue,
   otherwise `ValueError`.
@@ -33617,12 +33637,12 @@ With `s = sqrt(2) l`, `P(E, a, b) = e^E (erf(a) + erf(b))`: `Cov(y_d(t), y_d'(t'
 
 ### EQ-SUR-LFM-007 — Kalman evidence and smoother of the state-space latent force model
 
-Joint state `x = (y_1, y_1', ..., z)`, `dx = F x dt + L dW`; discretization `A = exp(F dt)`, `Q = int_0^dt exp(F s) (q L L') exp(F' s) ds` (Van Loan block exponential of `[[F, q L L'], [0, -F']] dt`); scalar updates `s = P_ii + sigma^2`, `e = y - m_i`, `K = P e_i / s`; `log p(y) = sum -(log(2 pi s) + e^2 / s) / 2`; smoother `r_(j-1) = z' e_j / s_j + L_j' r_j`, `N_(j-1) = z' z / s_j + L_j' N_j L_j`, `L_j = T_j (I - K_j z)`, `E x_j = a_j + P_j r_(j-1)`, `Var x_j = P_j - P_j N_(j-1) P_j`.
+Joint state `x = (y_1, y_1', ..., z)`, `dx = F x dt + L dW`; discretization `A = exp(F dt)`, `Q = int_0^dt exp(F s) (q L L') exp(F' s) ds` ([EQ-LINALG-LTI-002]); scalar updates `s = P_ii + sigma^2`, `e = y - m_i`, `K = P e_i / s`; `log p(y) = sum -(log(2 pi s) + e^2 / s) / 2`; smoother `r_(j-1) = z' e_j / s_j + L_j' r_j`, `N_(j-1) = z' z / s_j + L_j' N_j L_j`, `L_j = T_j (I - K_j z)`, `E x_j = a_j + P_j r_(j-1)`, `Var x_j = P_j - P_j N_(j-1) P_j`.
 
 - Domain: `P_0` has zero variance in the output states (equilibrium start) and the stationary `P_inf` in the force states; observations may be heterotopic; diagonal noise.
 - Meaning: the Kalman filter returns the exact GP evidence and the Bryson-Frazier (adjoint) smoother the exact posterior marginals of the outputs and the force, both in `O(n)`; no predicted covariance is inverted. The tests compare both with a dense GP built from the Green's function convolution with the Matern kernel (evidence to 1e-8 and marginals to 2e-6).
 - Code: `uq.surrogates.latent_force.smooth_latent_force_state_space`.
-- Source: [REF-SARKKA-ALVAREZ-LAWRENCE-2019], [REF-VAN-LOAN-1976].
+- Source: [REF-SARKKA-ALVAREZ-LAWRENCE-2019].
 
 ### EQ-SUR-LFM-008 — Second-order (mass-spring-damper) latent force channel
 
@@ -36364,7 +36384,7 @@ Replications of: draw `r_j` normal readings per standard from `N(G x_j + b, Sigm
 
 `h(q, m) = f(q) N(m; q, (k m)^2)`, `C = int int h dq dm`, `R_C = int_(q > T) int_(m <= A) h / C`, `R_P = int_(q <= T) int_(m > A) h / C`, specific: `P(q > T | m) = int_T^inf h(q, m) dq / int_0^inf h(q, m) dq`.
 
-- Domain: a density `f` of the positive measurand, relative standard deviation `0 < k <= 0.08`, upper tolerance limit `T` and acceptance limit `A`, a finite upper bound of the support that carries negligible prior mass.
+- Domain: a density `f` of the positive measurand, relative standard deviation `0 < k <= 0.08`, upper tolerance limit `T` and acceptance limit `A`, a finite bound of the true values above which the prior mass is negligible. The integral over `m` has no upper limit.
 - Meaning: the standard deviation of the likelihood scales with the measured value `m`, so `h` is not a normalized generative model in `m`; `C` differs from one (1.00497 for the lognormal prior of the air-quality example) and the risks are divided by it. With `w = q / m` the likelihood mass of a range of `m` is a difference of one function of `w` that does not depend on `q`, which makes the double integral a single quadrature. The acceptance limit for a target producer risk is found by root finding.
 - Code: `engineering.risk.conformity.scalar.global_conformity_risks_relative_noise`, `engineering.risk.conformity.scalar.specific_conformity_risks_relative_noise`, `engineering.risk.conformity.scalar.acceptance_limit_for_producer_risk`, `engineering.risk.conformity.scalar.PriorConformityRisks`, `engineering.risk.conformity.scalar.PriorSpecificRisks`.
 - Source: [REF-JCGM-GUM-5-2026] for the model, [REF-JCGM-106-2012] for the risk definitions; the substitution `w = q / m` is derived here.
@@ -37039,7 +37059,7 @@ Within: `nu_W MS_W / sigma_w^2 ~ chi^2_(nu_W)`, exact interval `nu_W MS_W / chi^
 
 `x = mu 1 + lambda + e`, `lambda ~ N(0, tau^2 C)`, `e ~ N(0, diag(u^2))`, `Sigma = tau^2 C + diag(u^2)`; `C` has unit diagonal, entry `rho` for two different laboratories of one group (or the stated pairwise correlations) and 0 elsewhere; `mu_hat = 1' Sigma^-1 x / 1' Sigma^-1 1`, weights `w = Sigma^-1 1 / 1' Sigma^-1 1` (sum 1, possibly negative), `Var(mu_hat) = 1 / 1' Sigma^-1 1`. With `tau^2` estimated by one of the estimators of [EQ-MEAS-ILC-001] using the same `C`.
 
-- Domain: `Sigma` positive definite; `tau^2` and `C` known or estimated as stated; at least two results.
+- Domain: `Sigma` positive definite; `tau^2` and `C` known or estimated as stated; `C` a correlation matrix, for groups `rho >= -1 / (m - 1)` with the size `m` of the largest group, and refused otherwise; at least two results.
 - Meaning: at `rho = 0` the fit equals the random-effects consensus of [EQ-MEAS-ILC-001] (mean and model-based uncertainty at 1e-12 for DL, PM, REML, FE; ML differs only in the reported uncertainty) and reproduces `mu_DL = 10.24341556` and `tau2_DL = 0.04568831717` of the laboratory example; the dense solution by exact rational arithmetic agrees at 1e-10; for one group with equal `u`, `Var = tau^2 rho + (tau^2 (1 - rho) + u^2) / n`. A negative weight means a laboratory strongly correlated with others serves to correct them.
 - Code: `measurement.comparison.consensus_correlated.correlated_consensus`, `measurement.comparison.consensus_correlated.group_effect_covariance`, `measurement.comparison.consensus_correlated.CorrelatedConsensus`.
 - Source: derived here (textbook generalized least squares for a known covariance); checked against the exact rational solution, the equicorrelated closed form, the stored fixture and the existing consensus fit, in `tests/test_measurement_msa_nested_consensus.py`.
@@ -39409,10 +39429,10 @@ For distinct rows `a, b, c` and distinct columns `p, q, r`: `y_aq = y_bp` and `y
 
 ### EQ-MEAS-PLAN-006 — Sample sizes for a mean shift and a proportion
 
-Mean: `n_z = ((z_(1-alpha) + z_(1-beta)) / delta)^2`, iterated `n_(i+1) = ceil(((t_(1-alpha, n_i - 1) + t_(1-beta, n_i - 1)) / delta)^2)` from `ceil(n_z)`. Proportion: `n = ((z_(1-alpha) sqrt(p0 (1 - p0)) + z_(1-beta) sqrt(p1 (1 - p1))) / (p1 - p0))^2`, continuity correction `n_cc = ceil(n'/4 (1 + sqrt(1 + 2 / (n' (p1 - p0))))^2)` with `n' = ceil(n)`; exact binomial power `P(X >= c | p1)`, `c = min {c : P(X >= c | p0) <= alpha}`.
+Mean: `n_z = ((z_(1-alpha) + z_(1-beta)) / delta)^2`, iterated `n_(i+1) = ceil(((t_(1-alpha, n_i - 1) + t_(1-beta, n_i - 1)) / delta)^2)` from `ceil(n_z)` to the smallest `n` with `((t_(1-alpha, n - 1) + t_(1-beta, n - 1)) / delta)^2 <= n`. Proportion: `n = ((z_(1-alpha) sqrt(p0 (1 - p0)) + z_(1-beta) sqrt(p1 (1 - p1))) / (p1 - p0))^2`, continuity correction `n_cc = ceil(n'/4 (1 + sqrt(1 + 2 / (n' (p1 - p0))))^2)` with `n' = ceil(n)`; exact binomial power `P(X >= c | p1)`, `c = min {c : P(X >= c | p0) <= alpha}`.
 
 - Domain: one-sided tests unless stated; `0 < p0 < p1 < 1`.
-- Meaning: the formulas are approximations; the exact noncentral-t or binomial power at the chosen `n` is reported beside them. Exact binomial power is not monotone in `n`.
+- Meaning: the formulas are approximations; the exact noncentral-t or binomial power at the chosen `n` is reported beside them. The iteration for the mean alternates between two sizes when its right side jumps over the answer, because the quantiles fall with `n`; the sizes between the two are then tried in order. Exact binomial power is not monotone in `n`.
 - Code: `measurement.design.power.sample_size.shift_sample_size`, `measurement.design.power.sample_size.proportion_sample_size`, `measurement.design.power.sample_size.exact_binomial_power`.
 - Source: [REF-NIST-SEMATECH-SAMPLE-SIZE].
 
@@ -43341,7 +43361,7 @@ With `y' = y - mean(y)`, `omega = 2 pi f`: classical `Delta SS = (sum y' c)^2 / 
 
 State `s = (z, z')`, `A = [[0, 1], [-wn^2, -2 zeta wn]]`, `B = [0, K wn^2]`; `exp([[A, B], [0, 0]] dt) = [[Ad, Bd], [0, 1]]`; `s_(k+1) = Ad s_k + Bd x_k`, `z_k = s_k[0]`.
 
-- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential is a scaled Taylor series (24 terms, norm at most 1/2) squared back, with no matrix inverse.
+- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential comes from [EQ-LINALG-LTI-001], with no matrix inverse.
 - Meaning: with a held unit step from rest the samples equal the closed-form step response of [EQ-MEAS-SIG-015] at `t = k dt` to 1e-12 in the underdamped, critical and overdamped cases.
 - Code: `measurement.signal.spectral.SecondOrderSensor.zoh`, `measurement.signal.spectral.ZohSecondOrder`.
 - Source: derived here from the variation-of-constants formula; first-order case in [EQ-MEAS-SIG-004].
@@ -45092,30 +45112,40 @@ For a symmetric positive definite `A = L D L'` with unit lower triangular `L`: `
 
 ### EQ-LINALG-LTI-001 — Matrix exponential by scaling, Taylor polynomial and squaring
 
-`exp(M) = (sum_(k=0)^(18) (M / 2^s)^k / k!)^(2^s)` with `s` the smallest nonnegative integer for which the infinity norm of `M / 2^s` is below `1/2`. For a nilpotent matrix `exp(M) = sum_(k=0)^(n-1) M^k / k!` exactly.
+`exp(M) = D (sum_(k=0)^(19) (B / 2^s)^k / k!)^(2^s) D^(-1)` with `M = D B D^(-1)` balanced by powers of two ([EQ-LINALG-BAL-001]) and `s` the smallest nonnegative integer for which the infinity norm of `B / 2^s` is below `1/2`. The diagonal of `X = exp(h B)` is kept as `x_ii` and as `y_i = x_ii - 1`. For twice the time `y_i` becomes `2 y_i + y_i^2 + sum_(k != i) x_ik x_ki`, and then `x_ii = 1 + y_i` if `|y_i| < 1/2`, and `y_i = x_ii - 1` otherwise. With `r(X) = ||X||_F / n^(1/2)` the square of `X` multiplies relative rounding errors by at most a constant times `r(X)^2 / r(X^2)`. For a nilpotent matrix `exp(M) = sum_(k=0)^(n-1) M^k / k!` exactly.
 
 - Domain: a square real matrix. In rational arithmetic only the nilpotent case is offered, because the exponential of a rational matrix is not rational in general.
-- Meaning: the truncation error of the polynomial is below `(1/2)^19 / 19!` relative to the scaled exponential and is negligible in double precision; the error of the result is dominated by rounding, which the `s` squarings can amplify for a strongly nonnormal matrix. No error bound is returned.
+- Meaning: the truncation error of the polynomial is below `(1/2)^20 / 20!` relative to the scaled exponential and is negligible in double precision; the error of the result is dominated by rounding. For a normal matrix `r(X)^2 <= r(X^2)`, and nothing is lost by the squares; without negative entries in `X` nothing can cancel either. If the product of the quotients above one is larger than `2^10`, the result comes from [EQ-LINALG-LTI-004]. No error bound is returned. For 10,000 matrices of ten kinds the error, with either method, was at most 3 times what a relative error of `n 2^(-53)` in the whole matrix changes. If slow and fast states stand together, every entry has digits of its own: for random matrices with rates over ten to twelve powers of ten the errors were at most 12 times what relative errors of `n 2^(-53)` in the single entries change.
 - Code: `numerics.linalg.matrix_exponential`.
-- Source: scaling and squaring with a Taylor polynomial, among the methods surveyed in [REF-MOLER-VAN-LOAN-2003] (not consulted for this record). The truncation bound is the tail of the exponential series for a norm below `1/2`. Checked against a multiprecision exponential.
+- Source: scaling and squaring with a Taylor polynomial, among the methods surveyed in [REF-MOLER-VAN-LOAN-2003] (not consulted for this record). The truncation bound is the tail of the exponential series for a norm below `1/2`. The loss of the squares is derived in section 47 of `docs/research/groups-and-operators/derivations.md`, the two forms of the diagonal in section 48. Checked against ball arithmetic.
 
 ### EQ-LINALG-LTI-002 — Discretization of a linear stochastic differential equation
 
-For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x(t) + q`, `q ~ N(0, Q)`, with `A = exp(F h)` and `Q = int_0^h exp(F s) Q_c exp(F' s) ds`. Both follow from one exponential of a block matrix: `exp([[F, Q_c], [0, -F']] h) = [[A, B], [0, (A')^-1]]` and `Q = B A'`.
+For `dx = F x dt + dw` with `E[dw dw'] = Q_c dt` and a step `h`: `x(t + h) = A x(t) + q`, `q ~ N(0, Q)`, with `A = exp(F h)` and `Q = int_0^h exp(F s) Q_c exp(F' s) ds`. For twice the time `Q(2 t) = Q(t) + A(t) Q(t) A(t)'`. The first small time `t = h / 2^s` of [EQ-LINALG-LTI-001] starts with `Q(t) = sum_(k=1)^(19) V_k`, `V_1 = Q_c t`, `V_k = (F t V_(k-1) + V_(k-1) F' t) / k`. In rational arithmetic both follow from one exponential of a block matrix: `exp([[F, Q_c], [0, -F']] h) = [[A, B], [0, (A')^-1]]` and `Q = B A'`.
 
 - Domain: `F` square, `Q_c` symmetric of the same size, `h > 0`.
-- Meaning: `Q` is computed without a difference of nearly equal matrices. For a stationary system `Q = P - A P A'` ([EQ-LINALG-LTI-003]), which loses digits by cancellation for a small step.
+- Meaning: `Q` is a sum of covariances, so nothing cancels. The block matrix contains `exp(-F' h)`, which grows as fast as the fastest state falls: with floating-point numbers `B A'` has lost all digits if the largest rate times the step is above 40. For a stationary system `Q = P - A P A'` ([EQ-LINALG-LTI-003]), which loses digits by cancellation for a small step. Errors of `q_ij` are small relative to `(q_ii q_jj)^(1/2)`. For an oscillator with the damping ratio `zeta` they are about `2^(-53) / zeta`.
 - Code: `numerics.linalg.discretize_linear_sde`.
-- Source: the block form is due to [REF-VAN-LOAN-1978], not read; it is verified here (ADR-0562) by differentiating the block exponential with respect to `h`. Checked in rational arithmetic on a nilpotent drift and against multiprecision quadrature.
+- Source: derived in section 48 of `docs/research/groups-and-operators/derivations.md`. The block form is due to [REF-VAN-LOAN-1978], not read; it is verified here (ADR-0562) by differentiating the block exponential with respect to `h`. Checked in rational arithmetic on a nilpotent drift, and against the block form in ball arithmetic and with whole numbers of 500 digits.
 
 ### EQ-LINALG-LTI-003 — Continuous Lyapunov equation and stationary covariance
 
-`F P + P F' + Q_c = 0`, solved as a linear system in the `n (n + 1) / 2` entries of the symmetric unknown `P`. For a stable `F` the solution is the stationary covariance `P = int_0^inf exp(F s) Q_c exp(F' s) ds`, and `Q(h) = P - A(h) P A(h)'` for the quantities of [EQ-LINALG-LTI-002].
+`F P + P F' + Q_c = 0`. In floating point `F = D B D^(-1)` is balanced by powers of two ([EQ-LINALG-BAL-001]) and `B = U T U*` is made triangular ([EQ-SPEC-SCHUR-001]). With `P = D U Y U* D` the matrix `Y` solves `T Y + Y T* = -U* D^(-1) Q_c D^(-1) U`, one entry after the other ([EQ-SPEC-SCHUR-002]). The same steps applied to the residual correct the solution, until a correction is below `2^(-40) (p_ii p_jj)^(1/2)` for every entry `p_ij`. In rational arithmetic the equation is a linear system in the `n (n + 1) / 2` entries of the symmetric unknown `P`. For a stable `F` the solution is the stationary covariance `P = int_0^inf exp(F s) Q_c exp(F' s) ds`, and `Q(h) = P - A(h) P A(h)'` for the quantities of [EQ-LINALG-LTI-002].
 
-- Domain: a unique solution exists exactly when no two eigenvalues of `F` sum to zero; a singular system is refused. The solution is a covariance when `F` is stable and `Q_c` is positive semidefinite; a solution that is not positive semidefinite is refused where a covariance is asked for.
-- Meaning: meant for the state dimension of a model, not for the number of observations: the dense system has `O(n^2)` unknowns and costs `O(n^6)` operations.
+- Domain: a unique solution exists exactly when no two eigenvalues of `F` sum to zero; a singular system is refused. If the computed triangle belongs to `F + E`, a correction is the error times the relative size of `E`. So the corrections do not become small if the equation is singular up to rounding errors, and it is refused then as well. If two eigenvalues sum nearly to zero, this is tested with a second right-hand side that has a part in every direction. The solution is a covariance when `F` is stable and `Q_c` is positive semidefinite; a solution that is not positive semidefinite is refused where a covariance is asked for, with every state measured by its own variance.
+- Meaning: meant for the state dimension of a model, not for the number of observations: the cost is `O(n^3)` in floating point and `O(n^6)` in rational arithmetic. States with small variances have as many digits as the others.
 - Code: `numerics.linalg.solve_continuous_lyapunov`, `numerics.linalg.stationary_covariance`, `numerics.linalg.lyapunov_residual`.
-- Source: the stationary covariance of a linear stochastic differential equation is treated in [REF-SARKKA-2013] (not consulted for this record); the condition of unique solvability is the spectrum of the Kronecker sum `F (x) I + I (x) F`, whose eigenvalues are the pairwise sums. Checked in rational arithmetic by the residual.
+- Source: the stationary covariance of a linear stochastic differential equation is treated in [REF-SARKKA-2013] (not consulted for this record); the condition of unique solvability is the spectrum of the Kronecker sum `F (x) I + I (x) F`, whose eigenvalues are the pairwise sums. The triangular form is used as in [REF-BARTELS-STEWART-1972] (not consulted for this record). Checked in rational arithmetic by the residual, and in floating point against the rational solutions of systems whose rates and units differ by up to `10^18`.
+
+### EQ-LINALG-LTI-004 — Exponential from squares of a triangular form
+
+`exp(M) = D Q (sum_(k=0)^(19) (T / 2^s)^k / k!)^(2^s) Q* D^(-1)` with `M = D B D^(-1)` balanced ([EQ-LINALG-BAL-001]) and `B = Q T Q*`, `T` upper triangular ([EQ-SPEC-SCHUR-001]). After every square the diagonal is replaced by `exp(h t_ii)`.
+
+- Domain: a square real matrix. The function uses it where the squares of `B` itself lose digits, see [EQ-LINALG-LTI-001].
+- Meaning: the exponential of a stable matrix far from normal ones is small, but the numbers on the way are large and cancel each other. In the triangular form nothing cancels on the diagonal, so the errors fall as fast as the exponential does. This is an observation, not a theorem.
+- Check: the exponential of a second matrix, which differs by `16 n u |B|`, must not differ by more than four times the smaller one of both. Then a change by `n u |B|` leaves a digit. A difference below `2^-26` is nothing beside the unit matrix. Whole powers of matrices have the same check ([EQ-SPEC-FUN-003]).
+- Code: `numerics.linalg.matrix_exponential`.
+- Source: derived in section 47 of `docs/research/groups-and-operators/derivations.md`. Checked against ball arithmetic and against whole numbers with 500 digits.
 
 ### EQ-SUR-SSGP-001 — Covariance function of a stationary state-space model
 
@@ -45248,6 +45278,15 @@ Central differences need `f` at `x + h_i e_i` and `x - h_i e_i`, `i = 1, ..., n`
 - Meaning: the residuals of a fit whose functions depend on one parameter each take `3 T` calls of `exp` and the like instead of `2 n T`. Additions and products are performed at all points at the same time and are not shared.
 - Code: `numerics.autodiff.recording.RecordedFunction._central_differences`.
 - Source: derived here (ADR-0727): by induction over the operations, an operation on the same operands has the same result. The sets `S` are the patterns of sparse derivatives, see [REF-GRIEWANK-WALTHER-2008] (not consulted for this record). Checked with random functions against the quotients of single calls.
+
+### EQ-AD-CONFIRM-001 — A slope that the values of the function contradict
+
+Let `s` be the automatic derivative of `f` at `x` along a direction `d`, and over a distance `h` let `q_+ = [f(x + h d) - f(x)] / h`, `q_- = [f(x) - f(x - h d)] / h` and `q_0 = (q_+ + q_-) / 2`. The quotients say something if `r = 1e-14 |f(x)| / h` is at most `0.01 m` with `m = max(|s|, |q_0|, |q_+|, |q_-|)`. They contradict `s` if all three differ from it by more than `0.01 m + r`. The slope is contradicted at `x` if this holds for `h = 2^-10` and for `h = 2^-7`, and if `q_0` agrees within ten percent over two neighbouring distances of `2^-17`, `2^-10`, `2^-7` that both contradict it. It is refuted if the derivatives at `x + 2^-7 d` and `x - 2^-7 d` are contradicted as well.
+
+- Domain: `f` depends on its argument alone and has relative errors of about `1e-14`. The direction moves one input by its own size, or by one if it is zero. With more than 64 inputs, those whose numbers differ by a multiple of 64 move together. If no quotient says anything, inputs smaller than one move by one.
+- Meaning: an estimate and no proof. The derivative of the operations is not that of the function if a result comes from a search that is steered by comparisons, such as a bisection: the numbers on the way are constants. Over distances below the tolerance of the search its result stays the same, so these say nothing. A function that is rough over the distances has quotients that do not agree with each other, and one with a narrow peak at `x` has the right slopes on both sides of it. Both are accepted.
+- Code: `numerics.autodiff._contradictions.refuse_lost_derivatives`, `numerics.autodiff.differentiated.Differentiated`.
+- Source: derived here (ADR-0766); the quotients are [EQ-OPT-FD-001]. Checked with random functions of 1 to 70 inputs in units from `1e-8` to `1e8`: of 10,000 exact gradients 55 are refused, all of them for inputs that are zero and measured in tiny units, and of 4,639 functions that lack more than 1.5 percent of a slope 4,417 are found.
 
 ### EQ-AD-TAYLOR-001 — Taylor coefficients of a program along a curve
 
@@ -45513,7 +45552,7 @@ A test function `g` with different signs at two neighbouring points has a zero b
 `f(x, p) = 0` is traced in `(x, p)` by [EQ-DYN-CONT-001]. A fold is a zero of the last component of the tangent. With the eigenvalues `lambda_i` of `f_x`, `prod_(i<j) (lambda_i + lambda_j)` vanishes at a Hopf point `+- i w` and at a neutral saddle `+- a`; the critical pair tells them apart.
 
 - Domain: `f` twice differentiable for the location, three times for the coefficients.
-- Meaning: an equilibrium is stable when all eigenvalues have a negative real part; the count of unstable ones changes only at the points found.
+- Meaning: an equilibrium is stable when all eigenvalues have a negative real part; the count of unstable ones changes only at the points found. Eigenvalues that rounding errors can move to the axis count as neither ([EQ-SPEC-DIG-002]).
 - Code: `dynamics.continue_equilibria`, `dynamics.find_equilibrium`.
 - Source: [REF-KUZNETSOV-2004].
 
@@ -45837,7 +45876,7 @@ closed forms or against a second method.
 
 ### EQ-CTL-LQR-001 — Discrete Riccati equation by doubling
 
-`P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
+`P = A'P A - A'P B (R + B'P B)^(-1) B'P A + Q`, `K = (R + B'P B)^(-1) B'P A`. With `G = B R^(-1) B'` and `H = Q`: `W = I + G H`, `A <- A W^(-1) A`, `G <- G + A W^(-1) G A'`, `H <- H + A'H W^(-1) A`; `H` tends to `P`. The iteration ends when no entry `h_ij` changes by more than `10^(-15) (h_ii h_jj)^(1/2)`, so that the cost of a slow mode settles too. A Newton step adds `sum_k A_c'^k M A_c^k` for the residual `M` and the closed loop `A_c = A - B K`. A cross term `S` is removed by the shift `u - R^(-1) S'x`.
 
 - Domain: `(A, B)` stabilizable, every mode with modulus one or more seen by the cost, `R` positive definite. States and controls get units, powers of two, in which the entries of `A`, `G` and `Q` that rise and fall with a unit are of the same size.
 - Meaning: after `k` steps `H` is the cost of `2^k` stages, so the convergence is quadratic.
@@ -45846,7 +45885,7 @@ closed forms or against a second method.
 
 ### EQ-CTL-LQR-002 — Continuous Riccati equation
 
-`A'P + P A - P G P + Q = 0`, `K = R^(-1) B'P`. With `A_c = A - c I` and `W = A_c + G A_c'^(-1) Q` the start `A_0 = I + 2 c W^(-1)`, `G_0 = 2 c A_c^(-1) G W^(-T)`, `H_0 = 2 c W^(-T) Q A_c^(-1)` leads to the iteration of [EQ-CTL-LQR-001] with the same limit. The Newton step solves `A_k'E + E A_k + M = 0` for the closed loop `A_k` by the same transformation.
+`A'P + P A - P G P + Q = 0`, `K = R^(-1) B'P`. With `A_c = A - c I` and `W = A_c + G A_c'^(-1) Q` the start `A_0 = I + 2 c W^(-1)`, `G_0 = 2 c A_c^(-1) G W^(-T)`, `H_0 = 2 c W^(-T) Q A_c^(-1)` leads to the iteration of [EQ-CTL-LQR-001] with the same limit. The Newton step solves `A_k'E + E A_k + M = 0` for the closed loop `A_k` ([EQ-LINALG-LTI-003]).
 
 - Domain: as above for the left half plane; `c > 0` larger than the norm of `A`.
 - Meaning: a Cayley transformation maps the stable half plane into the unit circle.
@@ -47585,7 +47624,7 @@ With `G_i = span{ad_f^k g_j : k <= i}`: constant ranks near `x`, `G_(n-1)` of ra
 
 ### EQ-SPEC-SCHUR-001 — Triangular form of a matrix
 
-`A = Q T Q*` with `Q* Q = I` and an upper triangular `T`. Reflections make `A` a Hessenberg matrix; steps `H - s = Q_k R_k`, `H <- R_k Q_k + s` with shifts from the last block make the entries below the diagonal zero. Neighbours on the diagonal are exchanged by one rotation.
+`A = Q T Q*` with `Q* Q = I` and an upper triangular `T`. Reflections make `A` a Hessenberg matrix; steps `H - s = Q_k R_k`, `H <- R_k Q_k + s` with shifts from the last block make the entries below the diagonal zero. A real matrix is reduced in real arithmetic with two shifts at a time ([EQ-SUR-ROM-012]) to blocks `[[a, b], [c, d]]` of two rows; the rotation with the first column `(p + i r, c)`, where `d + p + i r` is an eigenvalue, makes such a block triangular. Neighbours on the diagonal are exchanged by one rotation.
 
 - Domain: every square matrix.
 - Meaning: the computed form is the exact one of a matrix that differs from `A` by some units of rounding.
@@ -47596,10 +47635,37 @@ With `G_i = span{ad_f^k g_j : k <= i}`: constant ranks near `x`, `G_(n-1)` of ra
 
 With the wanted eigenvalues first, `T = [[A, C], [0, B]]`, and `A X - X B = C` the projection is `P = Q [[I, X], [0, 0]] Q*`. `P^2 = P`, `A P = P A`. `sign(A) = 2 P - I` for the eigenvalues in the right half of the plane.
 
-- Domain: `A` and `B` without a common eigenvalue.
+- Domain: `A` and `B` without a common eigenvalue. The choice must be the same for all numbers within `4 n u |A|` of an eigenvalue, in balanced units ([EQ-LINALG-BAL-001]).
 - Meaning: the norm of `P` is large if the two groups of eigenvalues are hard to separate.
 - Code: `numerics.spectral.spectral_projector`, `.matrix_sign`.
 - Source: [REF-KATO-1995], [REF-BARTELS-STEWART-1972], [REF-HIGHAM-2008].
+
+### EQ-SPEC-SCHUR-003 — Small eigenvalues from the residual
+
+With the residual `E = A Q - Q T`, formed with one rounding for every entry, `A` is similar to `T + M`, `M = Q^(-1) E`. For `T = [[S, C], [0, G]]` with the small eigenvalues in `S` they are the eigenvalues of `S + M_11 + (C + M_12) W` with `G W - W S = W (M_11 + (C + M_12) W) - M_21 - M_22 W`.
+
+- Domain: eigenvalues whose errors `n u |A|` times their condition number can be larger than `2^-32` of them. `W` comes from repeated solutions; if they do not settle, the eigenvalues stay as they are.
+- Meaning: the errors of this block are of the order `u |M|` instead of `u |A|`. The step is repeated with the small eigenvalues of the block. An eigenvalue is zero if the errors that are left can make it zero, by both rules of [EQ-SPEC-DIG-002].
+- Code: `numerics.spectral._small.settle_small_eigenvalues`, used by all functions of matrices.
+- Source: changes of invariant spaces are the subject of [REF-KATO-1995]. The formula is derived in section 49 of `docs/research/groups-and-operators/derivations.md`.
+
+### EQ-SPEC-DIG-001 — Rounding errors of a triangular form in a function
+
+`A` is similar to `T + M`, `M = Q* (A Q - Q T)`, up to rounding errors of the similarity, so `f(A) = Q (f(T) + L(M)) Q* + O(M^2)` with the derivative `L` of `f` at `T`. For the root `R^2 = T` it is the solution of `R E + E R = M`. For the logarithm this equation is solved with one root after the other, and `log(I + X)` has the derivative `integral_0^1 (I + s X)^(-1) E (I + s X)^(-1) ds`. For a power, `P^2` has the derivative `P E + E P`. The projection `[[I, X], [0, 0]]` on the space of the first eigenvalues of `T = [[A, C], [0, B]] = V diag(A, B) V^(-1)` changes by `V [[0, Y], [Z, 0]] V^(-1)` with `A Y - Y B = N_12`, `B Z - Z A = -N_21` and `N = V^(-1) M V`, and the sign is `I - 2 P`. If zero is the first eigenvalue, `R = [[0, b], [0, H]]`, then `E_00 = b H^(-1) E_10`, which keeps an eigenvalue zero.
+
+- Domain: used where rounding errors can matter: for a root in which the sum of two eigenvalues is below `|R|/64`, and for other functions if the condition number of an eigenvalue is above 1000 ([EQ-SPEC-DIG-002]), for the sign and projections also if two eigenvalues on both sides differ by less than `|T|/1024`.
+- Meaning: the function is corrected by `L(M)`. An error of second order is left. The result is refused if `L(M)` is above a quarter of it, or if this share times `L(M)` is above a quarter of it in the given units.
+- Code: `numerics.spectral._digits.corrected`, used by `matrix_function`, `matrix_logarithm`, `matrix_square_root`, `matrix_power`, `matrix_sign` and `spectral_projector`.
+- Source: derivatives of functions of matrices are the subject of [REF-HIGHAM-2008]. The use of the residual is derived in section 50 of `docs/research/groups-and-operators/derivations.md`.
+
+### EQ-SPEC-DIG-002 — How far an eigenvalue moves
+
+A change of a triangle by a matrix of the size `e` moves the eigenvalue `t_ii` by at most about `d` with `e |x_d| |y_d| = d`. The vectors `x_d` and `y_d` are those of the eigenvalue, with `d` in the place of every smaller difference to another eigenvalue. No such change makes `z` an eigenvalue if `e |(T - z)^(-1)| < 1`.
+
+- Domain: `e = 4 n u |T|` for questions about the side of a border.
+- Meaning: `d` is `e` times the condition number for a simple eigenvalue, and the root of the order `k` of a multiple of `e` for a chain of `k` vectors. If the border is nearer than `d`, the second rule decides at the border. If it does not exclude the change, the question has no answer.
+- Code: `numerics.spectral.eigenvalues_with_errors`, and `numerics.spectral._digits.is_inside`, used by `matrix_sign`, `spectral_projector` and the functions with a branch cut. An equilibrium counts an eigenvalue as stable or unstable only if its distance from the axis is larger than `d`.
+- Source: [REF-KATO-1995]; section 50 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-SPEC-FUN-001 — Function of a triangular matrix by blocks
 
@@ -47607,6 +47673,7 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 
 - Domain: `f` analytic on discs around the groups. Two eigenvalues are close if their distance is below a share of the radius of the power series at both of them.
 - Meaning: four choices of the share are tried, and the one with the smallest estimate is used. The estimate does not contain the condition of the problem.
+- Units: `f(D A D^(-1)) = D f(A) D^(-1)`. The function is formed in balanced units ([EQ-LINALG-BAL-001]), like the logarithm, powers, the sign and the derivative. The estimate is multiplied by the largest quotient of two units.
 - Code: `numerics.spectral.matrix_function`, `.matrix_function_with_error`.
 - Source: [REF-DAVIES-HIGHAM-2003], [REF-HIGHAM-2008]; the choice by the estimate in section 13 of `docs/research/groups-and-operators/derivations.md`.
 
@@ -47614,19 +47681,19 @@ Close eigenvalues are put into one diagonal block `T_ii = c I + N`; `f(T_ii) = s
 
 `log(A) = 2^k log(I + X)`, `I + X = A^(1/2^k)`, `log(I + X) = integral_0^1 X (I + s X)^(-1) ds` with a rule of Gauss. The diagonal comes from the logarithms of the eigenvalues.
 
-- Domain: no eigenvalue on the closed negative real axis.
+- Domain: no eigenvalue on the closed negative real axis, and none that rounding errors can make zero ([EQ-SPEC-SCHUR-003]).
 - Meaning: for `|X| <= 1/4` nine nodes give all digits.
 - Code: `numerics.spectral.matrix_logarithm`.
 - Source: [REF-AL-MOHY-HIGHAM-2012], [REF-HIGHAM-2008].
 
 ### EQ-SPEC-FUN-003 — Principal square root and powers
 
-`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. Powers with whole exponents are products; others use EQ-SPEC-FUN-001 with `x^p`.
+`R^2 = T` column by column: `r_jj = t_jj^(1/2)`, `r_ij = (t_ij - sum_(i<k<j) r_ik r_kj)/(r_ii + r_jj)`. For other exponents `A^p = Q exp(p log(T)) Q*` with the logarithm of [EQ-SPEC-FUN-002] and the exponential of [EQ-LINALG-LTI-004]. Powers with whole exponents are squares and products. A product `X Y` multiplies relative rounding errors by at most a constant times `r(X) r(Y) / r(X Y)`, `r(X) = ||X||_F / n^(1/2)`. If these quotients multiply to more than `2^10`, the products are formed with `T`. All of this is done in balanced units ([EQ-LINALG-BAL-001]).
 
-- Domain: no eigenvalue on the negative real axis; zero at most once for the root.
-- Meaning: the computed root is the exact one of a matrix near `A`.
+- Domain: no eigenvalue on the negative real axis; zero at most once for the root. Whole exponents allow every matrix, negative ones every matrix with an inverse.
+- Meaning: the computed root is the exact one of a matrix near `A`. Whole powers of matrices of whole numbers are exact as long as all numbers are below `2^53`.
 - Code: `numerics.spectral.matrix_square_root`, `.matrix_power`.
-- Source: [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008].
+- Source: [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008]. The loss of products is derived in section 47 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-SPEC-FUN-004 — Derivative and condition of a function of a matrix
 
@@ -47677,7 +47744,7 @@ With `J = f'(u)` and `D(v) = f(v) - f(u) - J (v - u)`: `U_2 = u + (h/2) phi_1(h 
 
 `R(z + d) = sum_(k<p) (-d)^k R(z)^(k+1) + (-d)^p R(z)^p R(z + d)`. So `|R(z + d)| <= sum_(k<p) |d|^k |R^(k+1)|/(1 - |d|^p |R^p|)`. Discs in which this is below `1/e` cover a line; for `|z| > |A| + e` nothing is to be shown. If the resolvent is below `1/e` on `Re z = x` and all eigenvalues are to the left, all eigenvalues of `A + E`, `|E| <= e`, are to the left of `x`.
 
-- Domain: every matrix; the same expansion with `C` and `B` for transfer functions.
+- Domain: every matrix; the same expansion with `C` and `B` for transfer functions. There the states are balanced first ([EQ-LINALG-BAL-001]). A change `E` of the matrix by rounding errors changes the gain by `C R E R B` to first order, so `|C R| |E| |R B|` is added, not a product of the norms of all factors.
 - Meaning: a bound for the whole line, not for samples of it.
 - Code: `numerics.spectral.pseudospectral_abscissa`, `.distance_to_instability`, `.h_infinity_norm`.
 - Source: section 15 of `docs/research/groups-and-operators/derivations.md`; [REF-TREFETHEN-EMBREE-2005] for the connection of the components with the eigenvalues; [REF-BYERS-1988], [REF-BOYD-BALAKRISHNAN-KABAMBA-1989] for the quantities.
@@ -47693,10 +47760,11 @@ With `J = f'(u)` and `D(v) = f(v) - f(u) - J (v - u)`: `U_2 = u + (h/2) phi_1(h 
 
 ### EQ-SPEC-PSEUDO-004 — Growth of exponentials and powers
 
-Between the times `a` and `b`: `|exp(t A)| <= min(|exp(a A)| exp(m (t - a)), |exp(b A)| exp(m' (b - t)))` with the growth rates `m` of `A` and `m'` of `-A`. If `|exp(T A)| < 1`, the supremum is reached before `T`. `K <= sup |exp(t A)| <= e n K` for `K = sup_(Re z > 0) Re(z) |(z - A)^(-1)|`.
+With `Y(t) = exp(t A)`, `h = b - a` and `G(h) = sup_(s <= h) |Y(s)|` for `a <= t <= b`: `|Y(t)| <= |Y(a)| G(h)`, `|Y(t)| <= (|Y(a)| + |Y(b)| + h |A Y(a)| G(h)) / 2` and `|Y(t)| <= max(|Y(a)|, |Y(b)|) + h^2/8 sup |A^2 Y|`, where the last supremum obeys the same rule with `A^4`. `G(h) <= exp(m h)` with the growth rate `m` of `A` at the start. For powers `A - 1` takes the place of `A`. If `|Y(T)| < 1`, the supremum is reached before `T`. `K <= sup |Y(t)| <= e n K` for `K = sup_(Re z > 0) Re(z) |(z - A)^(-1)|`.
 
 - Domain: eigenvalues with negative real parts; for powers inside the unit circle.
-- Meaning: intervals are halved until the largest bound is near the largest value.
+- Meaning: intervals are halved until the largest bound is near the largest value. Short times come first, so that `G` is known for longer ones.
+- Rounding: a computed matrix belongs to some `A + E` with `|E| <= 8 n u |A|`, and the difference is `int Y(t - s) E Y(s) ds`. This is an estimate, not a proof. It is part of both bounds, and there is no result if `|E| int |Y|` is above one half.
 - Code: `numerics.spectral.transient_growth`, `.power_growth`, `.kreiss_constant`.
 - Source: [REF-TREFETHEN-EMBREE-2005].
 
@@ -47932,6 +48000,15 @@ models with few states in place of large linear systems, in `dynamics.reduction`
 - Code: `numerics.matrix_equations.lyapunov_factor`, `.StableForm`.
 - Source: [REF-HAMMARLING-1982]; section 20 of `docs/research/groups-and-operators/derivations.md`.
 
+### EQ-MATEQ-LYAP-002 — Rounding errors in the response of a stable system
+
+`|z_k(i w)| <= min(2 (n W_kk)^(1/2), (|g_k| + sum_(j > k) |t_kj| |z_j|)/|Re t_kk|)` for `z = Q* D^(-1) x`, `x' = F x + G u`, `F = D Q T Q* D^(-1)`, `g = Q* D^(-1) G`, with `T P + P T* + g g* = 0` and `T W + W T* + P = 0`. Rounding errors change `C (i w - F)^(-1) G` by at most `q' (E v + N |g|)`, where `v = |z| + R E v`, `E = |Q*| (|F Q - Q T| + e (|F| |Q| + |Q| |T|))`, `N = |Q* Q - 1| + e |Q*| |Q|` and `e = 8 n u`; `q_k` bounds the outputs for a unit input on `z_k`, and `R` is the response of the states to each other.
+
+- Domain: real `F` whose eigenvalues have negative real parts, `F` balanced by `D`; `R E v <= s v` with `s < 1` for `v = R E |z|`. Otherwise the errors could make the system unstable, and there is no bound.
+- Meaning: the distance between the matrix and its triangular form is measured. That the steps after it have relative errors below `e` in every entry is an assumption and not proved; `e` is about three times what is known for one sum. The bounds of single states keep the effect small for matrices with very different rates.
+- Code: `numerics.matrix_equations._rounding.Motion`; used by `dynamics.reduction.balanced_truncation` and `dynamics.reduction.LinearSystem.noise_deviation`.
+- Source: [REF-ANTOULAS-2005] for the bound of a response by its singular values of Hankel, [REF-HIGHAM-2002] for sums of products; section 46 of `docs/research/groups-and-operators/derivations.md`.
+
 ### EQ-MATEQ-DECAY-001 — Rate at which energy falls
 
 `x' A x <= -a x' M x` if the factorization of Cholesky of `-(A + A')/2 - a M - c` ends with positive pivots, `c >= g/(1 - g) tr(S)`, `g = (k + 1) u`, for at most `k` entries in a row of the factor.
@@ -48009,7 +48086,7 @@ models with few states in place of large linear systems, in `dynamics.reduction`
 `sup_w |G(i w) - G_r(i w)| <= 2 sum_(i > r) s_i` for the singular values `s_i` of `N' M L`, where `L L'` and `N N'` are the Gramians of the inputs and of the outputs.
 
 - Domain: stable systems, `s_r > s_(r+1)`.
-- Meaning: the states that are left out are hard to reach or hard to see. For sparse systems the bound of EQ-REDUCE-PROJ-001 for the space of both factors is added.
+- Meaning: the states that are left out are hard to reach or hard to see. For sparse systems the bound of EQ-REDUCE-PROJ-001 for the space of both factors is added, and always the rounding errors of EQ-MATEQ-LYAP-002 and EQ-REDUCE-BT-003.
 - Code: `dynamics.reduction.balanced_truncation`.
 - Source: [REF-MOORE-1981], [REF-GLOVER-1984], [REF-ENNS-1984], [REF-GUGERCIN-ANTOULAS-2004].
 
@@ -48021,6 +48098,15 @@ models with few states in place of large linear systems, in `dynamics.reduction`
 - Meaning: the response to constant inputs is exact, and the bound of EQ-REDUCE-BT-001 holds.
 - Code: `dynamics.reduction.balanced_truncation` with `steady=True`.
 - Source: [REF-LIU-ANDERSON-1989].
+
+### EQ-REDUCE-BT-003 — Rounding errors in the balanced states
+
+If the columns of `T` and `W` have errors up to `r/s_j^(1/2)` and `q/s_j^(1/2)`, the response of the model `W' F T`, `W' G`, `C T` changes by at most `(p' y) (|C| + z' |W' F|) r + (p' z) q' (|G| + |F T| y)` with `p_j = s_j^(-1/2)`. `y` and `z` bound the states of the model for unit inputs and its outputs for unit inputs on single states.
+
+- Domain: `r = e |Q| (P_kk)^(1/2)` and `q = |Q| N (S_kk)^(1/2)` with the Gramians `P`, `S` and the errors `e`, `N` of EQ-MATEQ-LYAP-002. The errors must be too small to make the model unstable. The products are formed with sums that are rounded once.
+- Meaning: the bound of EQ-REDUCE-BT-001 belongs to exact balanced states. This term and that of EQ-MATEQ-LYAP-002 are added to it. Errors that turn the balanced states of nearly equal singular values into each other are not counted, because each of these choices satisfies the bound.
+- Code: `dynamics.reduction.balanced_truncation`.
+- Source: section 46 of `docs/research/groups-and-operators/derivations.md`.
 
 ### EQ-REDUCE-PARAM-001 — Spaces between parameters
 

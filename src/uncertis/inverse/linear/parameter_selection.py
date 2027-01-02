@@ -140,6 +140,7 @@ class RegularizationPath:
         " deterministic log grid or endpoint conventions."
     ),
 )
+@_scientific_method("uncertis.logarithmic_grid", operation="numerics.grid.construction")
 def logarithmic_grid(low: float, high: float, points: int = 40) -> Vector:
     """Return ``points`` logarithmically spaced values from ``low`` to ``high``.
 

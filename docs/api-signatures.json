@@ -166,7 +166,7 @@
    "Curve": {"kind": "class", "signature": "(points, events, message)", "stability": "experimental"},
    "CurveEvent": {"kind": "class", "signature": "(kind, location, value, other_direction=None)", "stability": "experimental"},
    "CurvePoint": {"kind": "class", "signature": "(point, tangent, arc_length, iterations, jacobian)", "stability": "experimental"},
-   "Equilibrium": {"kind": "class", "signature": "(state, parameter, eigenvalues)", "stability": "experimental"},
+   "Equilibrium": {"kind": "class", "signature": "(state, parameter, eigenvalues, margins=())", "stability": "experimental"},
    "EquilibriumBranch": {"kind": "class", "signature": "(equilibria, bifurcations, message)", "stability": "experimental"},
    "FtleField": {"kind": "class", "signature": "(x, y, values, angles, duration)", "stability": "experimental"},
    "LyapunovCertificate": {"kind": "class", "signature": "(function, rates, region, positive, decreasing)", "stability": "experimental"},
@@ -2301,7 +2301,7 @@
    "simulate": {"kind": "function", "signature": "(model, steps, *, seed=None, controls=None)", "stability": "provisional"},
    "smoothed_lag_one_covariances": {"kind": "function", "signature": "(smoother)", "stability": "provisional"},
    "split_gaussian": {"kind": "function", "signature": "(mean, covariance, *, direction=None, components=3, sigma=None)", "stability": "provisional"},
-   "steady_state_kalman": {"kind": "function", "signature": "(model, *, tolerance=1e-12, max_iterations=10000)", "stability": "provisional"},
+   "steady_state_kalman": {"kind": "function", "signature": "(model, *, tolerance=1e-12, max_iterations=1000000000000000)", "stability": "provisional"},
    "systematic_resample": {"kind": "function", "signature": "(weights, offset)", "stability": "provisional"},
    "univariate_splitting": {"kind": "function", "signature": "(components=3, *, sigma=None)", "stability": "provisional"},
    "unscented_kalman_filter": {"kind": "function", "signature": "(model, observations, *, weights=None, controls=None)", "stability": "provisional"},
@@ -4787,6 +4787,7 @@
    "KKTSolutionMap": {"kind": "class", "signature": "(status, reason, certificate, inner, classification, sizes)", "stability": "experimental"},
    "KKT_RECORD_TOLERANCE": {"kind": "constant", "stability": "experimental", "type": "float"},
    "KKT_SOLUTION_FLOOR": {"kind": "constant", "stability": "experimental", "type": "float"},
+   "LostDerivativeError": {"kind": "class", "signature": "unavailable", "stability": "stable"},
    "METHOD_ORDERS": {"kind": "constant", "stability": "stable", "type": "dict"},
    "MLP": {"kind": "class", "signature": "(layer_sizes, activation='tanh', output_activation='identity')", "stability": "stable"},
    "MonomialBasis": {"kind": "class", "signature": "(dimension, order, *, max_degrees=None, max_coefficients=50000)", "stability": "experimental"},
@@ -5248,6 +5249,7 @@
    "discretize_linear_sde": {"kind": "function", "signature": "(drift, diffusion, step, *, exact=False)", "stability": "experimental"},
    "dot": {"kind": "function", "signature": "(left, right)", "stability": "stable"},
    "eigen_nonsymmetric": {"kind": "function", "signature": "(matrix)", "stability": "experimental"},
+   "eigenvalues_nonsymmetric": {"kind": "function", "signature": "(matrix)", "stability": "experimental"},
    "elimination_tree": {"kind": "function", "signature": "(matrix, permutation=None)", "stability": "experimental"},
    "from_dense": {"kind": "function", "signature": "(rows, *, format='csr', explicit_zeros='drop')", "stability": "experimental"},
    "from_scipy_sparse": {"kind": "function", "signature": "(obj, *, explicit_zeros='keep')", "stability": "experimental"},
@@ -5594,6 +5596,7 @@
    "SchurForm": {"kind": "class", "signature": "(unitary, triangular)", "stability": "experimental"},
    "SpectralBounds": {"kind": "class", "signature": "(lower, upper, point, evaluations)", "stability": "experimental"},
    "distance_to_instability": {"kind": "function", "signature": "(matrix, *, tolerance=0.001)", "stability": "experimental"},
+   "eigenvalues_with_errors": {"kind": "function", "signature": "(matrix, change=None)", "stability": "experimental"},
    "exponential_action": {"kind": "function", "signature": "(matrix, vector, time=1.0, *, tolerance=1e-10, growth=None, space=30)", "stability": "experimental"},
    "exponential_rosenbrock": {"kind": "function", "signature": "(function, start, times, *, jacobian=None, tolerance=1e-06, first_step=None, space=30)", "stability": "experimental"},
    "function_condition": {"kind": "function", "signature": "(function, matrix, *, steps=12)", "stability": "experimental"},
@@ -8040,6 +8043,6 @@
    "source_inverse_problem": {"kind": "function", "signature": "(likelihood, graph, data, *, prior_mean, prior_sd, mean_model_id=None, data_transformation_id=None)", "stability": "provisional"}
   }
  },
- "public_names": 7907,
+ "public_names": 7910,
  "schema": 1
 }

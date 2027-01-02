@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core.arithmetic import require_arithmetic
@@ -112,6 +113,9 @@ class VerifiedSeries:
 
 @_equation("EQ-VER-CHEB-001")
 @_source("REF-BRISEBARRE-JOLDES-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.verified_series", operation="numerics.verified.chebyshev_series"
+)
 def verified_series(
     function: Callable[[Any], Any],
     lower: float,
@@ -366,6 +370,9 @@ def local_polynomial(
 
 
 @_equation("EQ-VER-CHEB-002")
+@_scientific_method(
+    "uncertis.smallest_value", operation="numerics.verified.smallest_value"
+)
 def smallest_value(
     coefficients: Sequence[float], lower: float = -1.0, upper: float = 1.0
 ) -> tuple[float, tuple[tuple[float, float], ...]]:

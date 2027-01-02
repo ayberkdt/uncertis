@@ -10,6 +10,7 @@ import math
 import random
 import unittest
 import warnings
+from array import array
 from statistics import NormalDist
 
 from uncertis.numerics import AutodiffUnsupportedError, admath
@@ -337,9 +338,17 @@ class GradientMethodTests(unittest.TestCase):
             self.assertEqual(
                 record.log_density_evaluations, 21 * record.gradient_evaluations + 1
             )
+        # Who asks for exact derivatives gets those of a copy with admath.
+        copied = no_u_turn_sampler(
+            gaussian_10d_math, [0.1] * 10, gradient="autodiff", **common
+        )
+        self.assertEqual(copied.gradient_method, "autodiff")
         with self.assertRaises(AutodiffUnsupportedError):
             no_u_turn_sampler(
-                gaussian_10d_math, [0.1] * 10, gradient="autodiff", **common
+                lambda x: gaussian_10d_math(array("d", x)),
+                [0.1] * 10,
+                gradient="autodiff",
+                **common,
             )
         with self.assertRaises(ValueError):
             no_u_turn_sampler(gaussian_10d, [0.1] * 10, gradient="magic", **common)
@@ -444,12 +453,23 @@ class GradientMethodTests(unittest.TestCase):
                 d[i] * precision[i][j] * d[j] for i in range(2) for j in range(2)
             )
 
-        fallback = laplace_approximation(math_density, (0.0, 0.0))
+        copied = laplace_approximation(math_density, (0.0, 0.0))
+        self.assertEqual(
+            (copied.gradient_method, copied.hessian_method),
+            ("finite-difference", "autodiff"),
+        )
+        self.assertAlmostEqual(copied.covariance[0][0], exact[0][0], delta=1e-12)
+
+        def float_density(x):
+            """Return the same density for floats only."""
+            return math_density(array("d", x))
+
+        fallback = laplace_approximation(float_density, (0.0, 0.0))
         self.assertEqual(fallback.hessian_method, "finite-difference")
         self.assertIsNotNone(fallback.fallback_reason)
         self.assertAlmostEqual(fallback.covariance[0][0], exact[0][0], delta=1e-5)
         with self.assertRaises(AutodiffUnsupportedError):
-            laplace_approximation(math_density, (0.0, 0.0), gradient="autodiff")
+            laplace_approximation(float_density, (0.0, 0.0), gradient="autodiff")
 
     def test_advi_autodiff_counts_one_call_per_gradient(self) -> None:
         """ADVI with autodiff spends one density call per gradient sample."""

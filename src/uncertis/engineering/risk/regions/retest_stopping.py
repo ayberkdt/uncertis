@@ -698,6 +698,10 @@ class ReadingErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-092")
+@_scientific_method(
+    "uncertis.normal_reading_error",
+    operation="engineering.conformity.reading_error_construction",
+)
 def normal_reading_error(sd: float) -> ReadingErrorLaw:
     """Return the normal error law with standard deviation ``sd``.
 
@@ -715,6 +719,10 @@ def normal_reading_error(sd: float) -> ReadingErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-092")
+@_scientific_method(
+    "uncertis.student_t_reading_error",
+    operation="engineering.conformity.reading_error_construction",
+)
 def student_t_reading_error(sd: float, dof: float) -> ReadingErrorLaw:
     """Return the Student-t error law with standard deviation ``sd``.
 
@@ -733,6 +741,10 @@ def student_t_reading_error(sd: float, dof: float) -> ReadingErrorLaw:
 
 
 @_equation("EQ-MEAS-CONF-092")
+@_scientific_method(
+    "uncertis.laplace_reading_error",
+    operation="engineering.conformity.reading_error_construction",
+)
 def laplace_reading_error(sd: float) -> ReadingErrorLaw:
     """Return the Laplace error law with standard deviation ``sd``.
 
@@ -1108,6 +1120,12 @@ def stopping_rule_risks(
     [EQ-MEAS-CONF-092]. The work grows like
     ``(reading_panels * reading_order)^max_readings``.
 
+    A decision jumps where ``p_k`` crosses a bound, so the results are accurate to
+    first order in the node spacing. For three error laws with the default 36 nodes
+    and two readings the acceptance was off by up to 0.004, the risks by up to 0.002
+    and the distribution of the count by up to 0.03. A run with twice the
+    ``reading_panels`` shows the error.
+
     Args:
         prior_mean: Mean ``m0`` of the true value.
         prior_sd: Standard deviation ``s0`` of the true value.
@@ -1192,6 +1210,10 @@ def stopping_operating_characteristic(
     enters the posterior); the readings are independent draws of ``q + e``,
     integrated with the nodes ``y = q + sd tan(theta)`` [EQ-MEAS-CONF-093].
 
+    A decision jumps where the posterior probability crosses a bound, so the results
+    are accurate to first order in the node spacing. A run with twice the
+    ``reading_panels`` shows the error.
+
     Args:
         true_value: The true value ``q``.
         prior_mean: Mean ``m0`` of the prior.
@@ -1274,6 +1296,10 @@ class SimulatedStopping:
 
 @_equation("EQ-MEAS-CONF-092")
 @_equation("EQ-MEAS-CONF-093")
+@_scientific_method(
+    "uncertis.simulate_stopping_rule",
+    operation="engineering.conformity.stopping_rule_simulation",
+)
 def simulate_stopping_rule(
     prior_mean: float,
     prior_sd: float,

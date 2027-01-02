@@ -260,6 +260,10 @@ class CensoredNormalFit:
         "Likelihood assembly and handling of censoring are statistical steps."
     ),
 )
+@_scientific_method(
+    "uncertis.censored_normal_log_likelihood",
+    operation="stats.likelihood.censored_normal",
+)
 def censored_normal_log_likelihood(
     intervals: Sequence[tuple[float, float]], mean: float, standard_deviation: float
 ) -> float:

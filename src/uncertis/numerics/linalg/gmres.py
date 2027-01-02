@@ -83,6 +83,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_int as _require_positive_int
 from uncertis.core._dense import hypot_norm as _norm
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.linalg.krylov import (
     IterationCallback,
     KrylovResult,
@@ -94,6 +95,7 @@ from uncertis.numerics.linalg.krylov import (
 from uncertis.numerics.linalg.operators import (
     CountingOperator,
     LinearOperator,
+    Parts,
     require_operator,
 )
 
@@ -191,34 +193,18 @@ def _true_residual(
     return residual, _norm(residual)
 
 
-@dataclass(slots=True)
-class _Cycle:
-    """Outcome of one Arnoldi cycle (internal).
-
-    References:
-        [EQ-LINALG-GMRES-001].
-
-    """
-
-    update: list[float]
-    steps: int
-    flag: str
-    estimates: list[float]
-    applied: int = 0
-
-
+@_compiled("arnoldi_steps")
 @_equation("EQ-LINALG-GMRES-001")
-def _arnoldi_cycle(
-    counted: CountingOperator,
-    pre: CountingOperator | None,
-    *,
-    flexible: bool,
-    reorthogonalize: bool,
+def _arnoldi_steps(
     residual: Sequence[float],
     beta: float,
-    length: int,
     target: float,
-) -> _Cycle:
+    flexible: bool,
+    reorthogonalize: bool,
+    length: int,
+    parts: tuple[Parts | None, Parts | None],
+    operators: tuple[LinearOperator, LinearOperator | None],
+) -> tuple[list[float], int, str, list[float], int]:
     """Run up to ``length`` Arnoldi steps and return the correction ``x - x_0``.
 
     The flag is ``"estimate"`` (the recurrence estimate met ``target`` or the
@@ -228,10 +214,26 @@ def _arnoldi_cycle(
     ``"nonfinite"`` (a Hessenberg entry overflowed, so the step is rejected).
     The returned update uses only the accepted steps.
 
+    Args:
+        residual: ``b - A x_0``.
+        beta: Its norm.
+        target: The steps end when the estimate of the residual is not above this.
+        flexible: Whether the preconditioned vectors are stored.
+        reorthogonalize: Whether there is a second pass of orthogonalization.
+        length: Largest number of steps.
+        parts: What a compiled loop needs of the operator and of the preconditioner. If
+            one of them has nothing for it, the Python loop runs.
+        operators: The operator and the preconditioner, or ``None`` instead of it.
+
+    Returns:
+        The correction, the accepted steps, the flag, the estimates of the residual
+        after every step, and the products with ``A``.
+
     References:
         [EQ-LINALG-GMRES-001].
 
     """
+    operator, pre = operators
     n = len(residual)
     basis: list[list[float]] = [[ri / beta for ri in residual]]
     stored: list[Sequence[float]] = []
@@ -244,7 +246,7 @@ def _arnoldi_cycle(
     for j in range(length):
         vj = basis[j]
         zj: Sequence[float] = vj if pre is None else pre.matvec(vj)
-        w: Sequence[float] = counted.matvec(zj)
+        w: Sequence[float] = operator.matvec(zj)
         applied += 1
         scale = _norm(w)
         h = [0.0] * (j + 2)
@@ -258,7 +260,7 @@ def _arnoldi_cycle(
                 w = _axpy(-correction, basis[i], w)
         next_norm = _norm(w)
         h[j + 1] = next_norm
-        if not all(math.isfinite(value) for value in h):
+        if not all(map(math.isfinite, h)):
             flag = "nonfinite"
             break
         column_norm = math.hypot(*h)
@@ -290,17 +292,17 @@ def _arnoldi_cycle(
     for i in range(steps - 1, -1, -1):
         tail = math.fsum(columns[k][i] * y[k] for k in range(i + 1, steps))
         y[i] = (g[i] - tail) / columns[i][i]
-    if not all(math.isfinite(value) for value in y):
-        return _Cycle([0.0] * n, 0, "nonfinite", [], applied)
+    if not all(map(math.isfinite, y)):
+        return [0.0] * n, 0, "nonfinite", [], applied
     if steps == 0:
-        return _Cycle([0.0] * n, 0, flag, estimates, applied)
+        return [0.0] * n, 0, flag, estimates, applied
     if pre is not None and flexible:
         update = _combine(stored[:steps], y, n)
     else:
         update = _combine(basis[:steps], y, n)
         if pre is not None:
             update = list(pre.matvec(update))
-    return _Cycle(update, steps, flag, estimates, applied)
+    return update, steps, flag, estimates, applied
 
 
 @_equation("EQ-LINALG-GMRES-001")
@@ -432,6 +434,7 @@ def gmres(
         pre = CountingOperator(require_operator(preconditioner, name="preconditioner"))
         if pre.shape != (n, n):
             raise ValueError("preconditioner must be square of the operator's size")
+    parts = (counted._loop_parts(), None if pre is None else pre._loop_parts())
     bnorm = _norm(b)
     target = max(absolute, tol * bnorm)
     residual, rnorm = _true_residual(counted, b, x)
@@ -473,23 +476,28 @@ def gmres(
             reason = status = "max_iterations"
             break
         previous = rnorm
-        cycle = _arnoldi_cycle(
-            counted,
-            pre,
-            flexible=flexible,
-            reorthogonalize=reorthogonalize,
-            residual=residual,
-            beta=rnorm,
-            length=min(length, budget - steps_total),
-            target=target,
+        products = counted.counts.forward
+        applications = 0 if pre is None else pre.counts.forward
+        update, last_steps, flag, estimates, applied = _arnoldi_steps(
+            residual,
+            rnorm,
+            target,
+            flexible,
+            reorthogonalize,
+            min(length, budget - steps_total),
+            parts,
+            (counted, pre),
         )
+        # A compiled loop does not call the operators.
+        counted._caught_up(products + applied)
+        if pre is not None:
+            back = last_steps > 0 and not flexible
+            pre._caught_up(applications + applied + back)
         cycles += 1
-        steps_total += cycle.steps
-        rejected += cycle.applied - cycle.steps
-        last_steps = cycle.steps
-        history.extend(cycle.estimates)
-        flag = cycle.flag
-        x = _axpy(1.0, cycle.update, x)
+        steps_total += last_steps
+        rejected += applied - last_steps
+        history.extend(estimates)
+        x = _axpy(1.0, update, x)
         residual, rnorm = _true_residual(counted, b, x)
         checks.append(rnorm)
         if rnorm < best_norm:

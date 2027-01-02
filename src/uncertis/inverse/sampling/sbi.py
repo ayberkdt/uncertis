@@ -2223,6 +2223,9 @@ def abc_tolerance_study(
 
 @_equation("EQ-INV-SBI-004")
 @_source("REF-TARANTOLA-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bimodal_contract", operation="inverse.sampling.test_simulator"
+)
 def bimodal_contract(
     noise_sd: float = 0.25, half_width: float = 3.0
 ) -> SimulatorContract:
@@ -2429,6 +2432,9 @@ class BimodalConfig:
 
 
 @_equation("EQ-INV-SBI-003")
+@_scientific_method(
+    "uncertis.slow_bimodal_config", operation="inverse.sampling.study_settings"
+)
 def slow_bimodal_config() -> BimodalConfig:
     """Return the larger-budget configuration of the slow tier.
 
@@ -3421,6 +3427,9 @@ class NoisyScoreComparison:
 
 @_equation("EQ-INV-SBI-006")
 @_source("REF-SONG-ETAL-2021", where=None, relation="background")
+@_scientific_method(
+    "uncertis.noisy_score_comparison", operation="inverse.sampling.score_comparison"
+)
 def noisy_score_comparison(
     problem: GaussianScoreProblem, alpha: float, noise_scale: float, theta_t: float
 ) -> NoisyScoreComparison:

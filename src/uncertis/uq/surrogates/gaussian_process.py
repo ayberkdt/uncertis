@@ -42,6 +42,7 @@ from operator import add, mul
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import non_negative_real
 from uncertis.core._elementwise import Elementwise
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -68,6 +69,11 @@ _SQRT3 = math.sqrt(3.0)
 # The squared distance along each input, in units of its length scale.
 _SQUARES = Elementwise("((a - b) / ell) ** 2", vectors=("a", "b", "ell"))
 _LOG_TWO_PI = math.log(2.0 * math.pi)
+_NO_FACTOR = "kernel matrix is not positive definite"
+_NO_LIKELIHOOD = f"{_NO_FACTOR}; increase the nugget"
+#: The error of a likelihood without a factor, with its cause
+_REFUSED = ValueError(_NO_LIKELIHOOD)
+_REFUSED.__cause__ = ValueError(_NO_FACTOR)
 _LOG_PARAMETER_BOUND = 25.0
 _BOUND_TOLERANCE = 0.01
 _CONDITION_WARNING = 1e12
@@ -324,6 +330,7 @@ class GaussianProcessHyperparameters:
     relation="background",
     note="Squared-exponential and Matern covariance families.",
 )
+@_scientific_method("uncertis.kernel_value", operation="uq.surrogates.kernel_value")
 def kernel_value(
     kernel: str,
     left: Sequence[float],
@@ -349,8 +356,9 @@ def kernel_value(
         Covariance ``k(x, x')``.
 
     Raises:
-        ValueError: If the kernel name is unknown, or the points and the length
-            scales do not have the same length.
+        ValueError: If the kernel name is unknown, the points and the length
+            scales do not have the same length, or a length scale or the signal
+            variance is not positive.
 
     Equation:
         [EQ-SUR-GP-001], [EQ-SUR-GP-002], [EQ-SUR-GP-008].
@@ -361,6 +369,11 @@ def kernel_value(
     """
     if not len(left) == len(right) == len(length_scales):
         raise ValueError("both points and length_scales must have the same length")
+    for ell in length_scales:
+        if not ell > 0.0:
+            raise ValueError("length_scales must be positive")
+    if not signal_variance > 0.0:
+        raise ValueError("signal_variance must be positive")
     squares = _SQUARES.of(len(left))(left, right, length_scales)
     return signal_variance * _correlation(kernel, math.fsum(squares))
 
@@ -578,7 +591,7 @@ def _require_length_scale_start(ranges: Sequence[float]) -> None:
             )
 
 
-@_compiled("gp_factor")
+@_compiled("gp_factor", ValueError(_NO_FACTOR))
 @_equation("EQ-LINALG-001")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
 def _fast_cholesky(matrix: list[list[float]]) -> list[list[float]]:
@@ -617,7 +630,7 @@ def _fast_cholesky(matrix: list[list[float]]) -> list[list[float]]:
             current.append((row_i[j] - math.fsum(map(mul, current, row_j))) / row_j[j])
         pivot = row_i[i] - math.fsum(map(mul, current, current))
         if not pivot > 0.0:
-            raise ValueError("kernel matrix is not positive definite")
+            raise ValueError(_NO_FACTOR)
         current.append(math.sqrt(pivot))
         lower.append(current)
     return lower
@@ -749,7 +762,7 @@ def _factorize_dense(
     try:
         return backend.factorize(_full_matrix(rows))
     except ValueError as error:
-        raise ValueError("kernel matrix is not positive definite") from error
+        raise ValueError(_NO_FACTOR) from error
 
 
 @_equation("EQ-SUR-GP-004")
@@ -1022,7 +1035,7 @@ def _kernel_rows(
     return _assemble(points, scales, signal, noise, kernel, derivatives=False)[0]
 
 
-@_compiled("gp_likelihood")
+@_compiled("gp_likelihood", _REFUSED)
 @_equation("EQ-SUR-GP-004")
 @_equation("EQ-SUR-GP-007")
 def _likelihood_parts(
@@ -1064,9 +1077,7 @@ def _likelihood_parts(
     try:
         lower = _fast_cholesky(matrix)
     except ValueError as error:
-        raise ValueError(
-            "kernel matrix is not positive definite; increase the nugget"
-        ) from error
+        raise ValueError(_NO_LIKELIHOOD) from error
     alpha = _triangular_solve(lower, targets)
     log_det = 2.0 * math.fsum(math.log(lower[i][i]) for i in range(count))
     value = -0.5 * _sumprod(targets, alpha)
@@ -1142,7 +1153,8 @@ def gaussian_process_log_marginal_likelihood(
         targets: Training targets.
         log_parameters: Log hyperparameter vector ``theta``.
         kernel: Kernel name.
-        nugget: Fixed positive diagonal variance.
+        nugget: Fixed diagonal variance, not negative. With zero the kernel
+            matrix itself must be positive definite in floating point.
         estimate_noise: Whether ``theta`` ends with ``log sigma_n^2``.
         relative_nugget: Diagonal floor ``tau >= 0`` as a fraction of the
             signal variance (see :class:`GaussianProcessRegularization`).
@@ -1151,8 +1163,8 @@ def gaussian_process_log_marginal_likelihood(
         Log marginal likelihood and gradient with respect to ``theta``.
 
     Raises:
-        ValueError: If the kernel matrix is not positive definite or the
-            parameters leave the documented box.
+        ValueError: If the kernel matrix is not positive definite, the nugget is
+            negative or the parameters leave the documented box.
 
     Equation:
         [EQ-SUR-GP-004], [EQ-SUR-GP-007].
@@ -1170,7 +1182,7 @@ def gaussian_process_log_marginal_likelihood(
         raise ValueError("relative_nugget must be non-negative")
     if kernel not in KERNELS:
         raise ValueError(f"kernel must be one of {KERNELS}")
-    noise = nugget + extra
+    noise = non_negative_real(nugget, "nugget") + extra
     if tau > 0.0:
         noise += tau * signal
     backend = _accelerated_backend()
@@ -1185,9 +1197,7 @@ def gaussian_process_log_marginal_likelihood(
         try:
             factor = _factorize_dense(backend, matrix)
         except ValueError as error:
-            raise ValueError(
-                "kernel matrix is not positive definite; increase the nugget"
-            ) from error
+            raise ValueError(_NO_LIKELIHOOD) from error
         value, trace_weight, signal_sum, sums = _dense_likelihood(
             factor, y, parts, correlation, factors, dimension
         )

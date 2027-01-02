@@ -296,6 +296,9 @@ def stacked_lr_test(
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method(
+    "uncertis.stacked_lr_test_from_data", operation="stats.inference.imputation_test"
+)
 def stacked_lr_test_from_data(
     completed: Sequence[Rows],
     max_loglik_full: Callable[[Rows], float],

@@ -36,6 +36,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.dynamics._certificates import centred, rate_of
@@ -177,6 +178,10 @@ class LyapunovCertificate:
 @_equation("EQ-DYN-STAB-001")
 @_source("REF-PARRILO-2003", where=None, relation="background")
 @_source("REF-PAPACHRISTODOULOU-PRAJNA-2002", where=None, relation="background")
+@_scientific_method(
+    "uncertis.find_lyapunov_function",
+    operation="dynamics.stability.lyapunov_certificate",
+)
 def find_lyapunov_function(
     rhs: Field,
     dimension: int,
@@ -385,6 +390,9 @@ class AttractionRegion:
 
 @_equation("EQ-DYN-STAB-002")
 @_source("REF-PAPACHRISTODOULOU-PRAJNA-2002", where=None, relation="background")
+@_scientific_method(
+    "uncertis.region_of_attraction", operation="dynamics.stability.region_of_attraction"
+)
 def region_of_attraction(
     rhs: Field,
     dimension: int,

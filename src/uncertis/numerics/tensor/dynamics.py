@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from functools import partial
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_real,
@@ -112,6 +113,9 @@ class TrainEvolution:
 
 @_equation("EQ-TEN-DYN-004")
 @_equation("EQ-TEN-TT-002")
+@_scientific_method(
+    "uncertis.conserving_truncation", operation="numerics.tensor.conserving_truncation"
+)
 def conserving_truncation(
     table: TensorTrain,
     functionals: Sequence[TensorTrain],
@@ -338,6 +342,9 @@ def _radau_points(count: int) -> tuple[list[float], list[float]]:
 @_equation("EQ-TEN-DYN-001")
 @_equation("EQ-TEN-DYN-004")
 @_source("REF-DOLGOV-2019", where=None, relation="background")
+@_scientific_method(
+    "uncertis.evolve_linear_train", operation="numerics.tensor.linear_evolution"
+)
 def evolve_linear_train(
     matrix: TensorMatrix,
     start: TensorTrain,
@@ -735,6 +742,9 @@ _DIFFERENCE = (
 
 @_equation("EQ-TEN-DYN-002")
 @_equation("EQ-TEN-DYN-004")
+@_scientific_method(
+    "uncertis.evolve_train", operation="numerics.tensor.explicit_evolution"
+)
 def evolve_train(
     rhs: Field | TensorMatrix,
     start: TensorTrain,
@@ -931,6 +941,9 @@ def _cut(table: TensorTrain, allowed: float) -> TensorTrain:
 @_equation("EQ-TEN-DYN-003")
 @_source("REF-LUBICH-OSELEDETS-VANDEREYCKEN-2015", where=None, relation="background")
 @_source("REF-KIERI-LUBICH-WALACH-2016", where=None, relation="background")
+@_scientific_method(
+    "uncertis.evolve_projected", operation="numerics.tensor.projected_evolution"
+)
 def evolve_projected(
     rhs: Field | TensorMatrix,
     start: TensorTrain,
@@ -1321,6 +1334,9 @@ class _Splitting:
 
 @_equation("EQ-TEN-DYN-005")
 @_equation("EQ-TEN-CROSS-001")
+@_scientific_method(
+    "uncertis.evolve_split", operation="numerics.tensor.split_evolution"
+)
 def evolve_split(
     matrices: Sequence[Sequence[Sequence[float]]],
     flow: Callable[[float, float], float],

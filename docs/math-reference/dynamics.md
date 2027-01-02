@@ -86,12 +86,13 @@ A test function `g` with different signs at two neighbouring points has a zero b
 `f(x, p) = 0` is traced in `(x, p)` by [EQ-DYN-CONT-001]. A fold is a zero of the last component of the tangent. With the eigenvalues `lambda_i` of `f_x`, `prod_(i<j) (lambda_i + lambda_j)` vanishes at a Hopf point `+- i w` and at a neutral saddle `+- a`; the critical pair tells them apart.
 
 - Domain: `f` twice differentiable for the location, three times for the coefficients.
-- Meaning: an equilibrium is stable when all eigenvalues have a negative real part; the count of unstable ones changes only at the points found.
+- Meaning: an equilibrium is stable when all eigenvalues have a negative real part; the count of unstable ones changes only at the points found. Eigenvalues that rounding errors can move to the axis count as neither ([EQ-SPEC-DIG-002]).
 - Code: `dynamics.continue_equilibria`, `dynamics.find_equilibrium`.
 - Source: [REF-KUZNETSOV-2004].
   - [REF-KUZNETSOV-2004](../references.md#ref-kuznetsov-2004): Yuri A. Kuznetsov. *Elements of Applied Bifurcation Theory*. 3rd edition. Springer, 2004. DOI: [10.1007/978-1-4757-3978-7](https://doi.org/10.1007/978-1-4757-3978-7).
 - Builds on:
   - [EQ-DYN-CONT-001](dynamics.md#eq-dyn-cont-001--continuation-by-arc-length) Continuation by arc length (register formula)
+  - [EQ-SPEC-DIG-002](numerics.spectral.md#eq-spec-dig-002--how-far-an-eigenvalue-moves) How far an eigenvalue moves (register Meaning; code `dynamics.equilibria._Family.equilibrium` via `numerics.spectral.schur.eigenvalues_with_errors`)
 - Registry: [EQ-DYN-EQ-001](../equation-registry.md#eq-dyn-eq-001--equilibria-and-their-stability-along-a-branch)
 
 ### EQ-DYN-NF-001 — Quadratic coefficient of a fold

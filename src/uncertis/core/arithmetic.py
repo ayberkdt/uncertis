@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 
 __all__ = [
@@ -120,6 +121,9 @@ class ArithmeticReport:
 
 @_source("REF-GOLDBERG-1991", where=None, relation="background")
 @_equation("EQ-NUM-ARITH-001")
+@_scientific_method(
+    "uncertis.check_arithmetic", operation="core.arithmetic.environment_check"
+)
 def check_arithmetic() -> ArithmeticReport:
     """Return what is not as assumed in the arithmetic of the present thread.
 
@@ -136,6 +140,9 @@ def check_arithmetic() -> ArithmeticReport:
 
 
 @_equation("EQ-NUM-ARITH-001")
+@_scientific_method(
+    "uncertis.require_arithmetic", operation="core.arithmetic.environment_check"
+)
 def require_arithmetic() -> None:
     """Refuse to go on if the arithmetic of the thread is not as assumed.
 

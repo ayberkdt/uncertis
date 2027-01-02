@@ -42,6 +42,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.dynamics.reachability._cells import Condition, Grid, Sides
 from uncertis.dynamics.reachability._decisions import Decisions, HeldInput, System
@@ -179,6 +180,9 @@ class SafeRegion:
 @_equation("EQ-REACH-KEEP-001")
 @_source("REF-AUBIN-2009", where=None, relation="background")
 @_source("REF-SAINT-PIERRE-1994", where=None, relation="background")
+@_scientific_method(
+    "uncertis.safe_region", operation="dynamics.reachability.controlled_invariant_set"
+)
 def safe_region(
     system: System,
     limits: Sequence[tuple[float, float]],

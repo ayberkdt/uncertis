@@ -5,6 +5,7 @@ from __future__ import annotations
 import cmath
 import math
 import unittest
+from array import array
 
 from uncertis.numerics import (
     AutodiffUnsupportedError,
@@ -206,7 +207,8 @@ class ArithmeticTests(unittest.TestCase):
         )
         d = Dual(1.5, (1.0,))
         self.assertTrue(d == 1.5 and d < 2 and d >= 1.5 and bool(d))
-        self.assertEqual(hash(d), hash(1.5))
+        with self.assertRaisesRegex(AutodiffUnsupportedError, "cache"):
+            hash(d)
         self.assertTrue(M.isfinite(d) and not M.isnan(d) and not M.isinf(d))
 
     def test_fsum_is_exact_and_differentiable(self) -> None:
@@ -326,7 +328,7 @@ class GradientEvaluatorTests(unittest.TestCase):
 
     def test_explicit_modes_and_errors(self) -> None:
         """Autodiff raises, finite-difference never tries duals, callables work."""
-        strict = GradientEvaluator(lambda v: math.exp(v[0]), "autodiff")
+        strict = GradientEvaluator(lambda v: math.exp(array("d", v)[0]), "autodiff")
         with self.assertRaises(AutodiffUnsupportedError):
             strict.value_and_gradient((0.0,))
         fd = GradientEvaluator(

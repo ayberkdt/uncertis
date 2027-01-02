@@ -23,7 +23,10 @@
  *
  * The sizes of the errors are not added up here. Every partial sum of row i and column j
  * is at most R C with R = sum of |a_ik| over k and C = max of |b_kj| over k, up to
- * rounding, so the errors together are at most n u R C. ``settled`` gets twice that. */
+ * rounding, so the errors together are at most n u R C. ``settled`` gets twice that.
+ *
+ * R C has to be formed first: n u R is zero for numbers near the lower end of the range. If
+ * n u R C is below 2^-1021, then so are the errors and their sums, which are exact there. */
 FOR_THIS_PROCESSOR
 static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
                     const double *restrict b, Py_ssize_t columns, double *restrict out)
@@ -31,13 +34,14 @@ static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
     double *packed = malloc(sizeof(double) * (WIDE * (size_t)inner + (size_t)rows));
     if (packed == NULL)
         return 0;
+    const double units = (double)inner * DBL_EPSILON;
     double *weight = packed + WIDE * inner, work = 0.0;
     int fine = 1;
     for (Py_ssize_t i = 0; i < rows; i++) {
         double total = 0.0;
         for (Py_ssize_t k = 0; k < inner; k++)
             total += fabs(a[i * inner + k]);
-        weight[i] = total * (double)inner * DBL_EPSILON;
+        weight[i] = total;
     }
     for (Py_ssize_t first = 0; fine && first < columns; first += WIDE) {
         const Py_ssize_t width = columns - first < WIDE ? columns - first : WIDE;
@@ -66,7 +70,8 @@ static int multiply(const double *restrict a, Py_ssize_t rows, Py_ssize_t inner,
                 }
             double *target = out + i * columns + first;
             for (Py_ssize_t j = 0; j < width; j++)
-                if (!settled(s[j], c[j], weight[i] * largest[j], (double)inner, target + j) &&
+                if (!settled(s[j], c[j], weight[i] * largest[j] * units, (double)inner,
+                             target + j) &&
                     !exact_sum(packed + j, WIDE, row, inner, target + j))
                     fine = 0;
         }
@@ -137,10 +142,10 @@ static ALWAYS_INLINE int step_wide(const double *restrict row, const double *res
             c[j] += error;
         }
     }
-    weight *= (double)terms * DBL_EPSILON;
+    const double units = (double)terms * DBL_EPSILON;
     for (int j = 0; j < WIDE; j++) {
         double total;
-        if (!settled(s[j], c[j], weight * largest[j], (double)terms, &total) &&
+        if (!settled(s[j], c[j], weight * largest[j] * units, (double)terms, &total) &&
             !exact_sum(known + j, WIDE, row, terms, &total))
             return 0;
         x[j] = (x[j] - total) / pivot;
@@ -182,7 +187,7 @@ static int backward_wide(const double *upper, Py_ssize_t size, double *x)
 
 /* The factor of Cholesky of a, of which only the lower triangle is read. */
 FOR_THIS_PROCESSOR
-int factor(const double *a, Py_ssize_t size, double *lower)
+enum factored factor(const double *a, Py_ssize_t size, double *lower)
 {
     double work = 0.0;
     memset(lower, 0, sizeof(double) * (size_t)size * (size_t)size);
@@ -190,23 +195,23 @@ int factor(const double *a, Py_ssize_t size, double *lower)
         double *row = lower + i * size;
         double total;
         if (!go_on(&work, 0.5 * (double)i * (double)i))
-            return 0;
+            return STOPPED;
         for (Py_ssize_t j = 0; j < i; j++) {
             const double *other = lower + j * size;
             if (!dot_rounded_once(row, other, j, &total))
-                return 0;
+                return STOPPED;
             row[j] = (a[i * size + j] - total) / other[j];
             if (!moderate(row[j]))
-                return 0;
+                return STOPPED;
         }
         if (!dot_rounded_once(row, row, i, &total))
-            return 0;
+            return STOPPED;
         const double rest = a[i * size + i] - total;
         if (!(rest > 0.0))
-            return 0;
+            return rest <= 0.0 ? NO_FACTOR : STOPPED;
         row[i] = sqrt(rest);
     }
-    return 1;
+    return FACTORED;
 }
 
 /* The mean of X and X', where L L' X = I. ``work`` has room for 2 size^2 + WIDE size
@@ -252,7 +257,9 @@ static int invert(const double *lower, Py_ssize_t size, double *work, double *in
 
 /* Eliminate below the diagonal with the largest pivot of every column. ``threshold``
  * is the size at which a pivot counts as zero. Return the number of exchanged rows, or
- * -1 for a pivot that counts as zero and if the user wants to stop. */
+ * SINGULAR for a pivot that counts as zero, or INTERRUPTED if the user wants to stop and if
+ * a number is missing. */
+enum { INTERRUPTED = -1, SINGULAR = -2 };
 FOR_THIS_PROCESSOR
 static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
                             double threshold, double **line)
@@ -263,7 +270,7 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
         line[i] = work + i * columns;
     for (Py_ssize_t k = 0; k < rows; k++) {
         if (!go_on(&done, (double)(rows - k) * (double)(columns - k)))
-            return -1;
+            return INTERRUPTED;
         Py_ssize_t best = k;
         double largest = fabs(line[k][k]);
         for (Py_ssize_t i = k + 1; i < rows; i++)
@@ -272,7 +279,7 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
                 best = i;
             }
         if (!(largest > threshold))
-            return -1;
+            return largest <= threshold ? SINGULAR : INTERRUPTED;
         if (best != k) {
             double *swap = line[k];
             line[k] = line[best];
@@ -294,66 +301,11 @@ static Py_ssize_t eliminate(double *work, Py_ssize_t rows, Py_ssize_t columns,
 
 /* -- Norms as Python forms them ----------------------------------------------------- */
 
-/* math.hypot(x[0], x[step], ...). The algorithm of the interpreter this file is compiled
- * for (vector_norm in mathmodule.c); the module compares it with math.hypot when it is
- * loaded. -1 if the largest component is so small that Python takes another path. */
+/* math.hypot(x[0], x[step], ...) of the interpreter this file is compiled for; the module compares
+ * it with math.hypot when it is loaded. -1 if Python has to form it */
 static double norm(const double *x, Py_ssize_t step, Py_ssize_t size)
 {
-    double largest = 0.0, total = 1.0, first = 0.0, second = 0.0, scale;
-    unsigned long long bits;
-    for (Py_ssize_t k = 0; k < size; k++)
-        if (fabs(x[k * step]) > largest)
-            largest = fabs(x[k * step]);
-    if (largest == 0.0 || size <= 1 || largest > DBL_MAX)
-        return largest;
-    if (largest < 0x1p-1000)
-        return -1.0;
-    /* The power of two that brings the largest component into [0.5, 1). */
-    memcpy(&bits, &largest, sizeof bits);
-    bits = (2045ULL - (bits >> 52)) << 52;
-    memcpy(&scale, &bits, sizeof scale);
-#if PY_VERSION_HEX < 0x030C0000
-    const double splitter = 134217729.0;
-    double third = 0.0;
-#define ADD_TERM(term, rest)                                                           \
-    do {                                                                               \
-        const double p_ = (term), old_ = total;                                        \
-        total += p_;                                                                   \
-        (rest) += (old_ - total) + p_;                                                 \
-    } while (0)
-    for (Py_ssize_t k = 0; k < size; k++) {
-        const double v = fabs(x[k * step]) * scale, t = v * splitter;
-        const double high = t - (t - v), low = v - high;
-        ADD_TERM(high * high, first);
-        ADD_TERM(2.0 * high * low, second);
-        third += low * low;
-    }
-    const double h = sqrt(total - 1.0 + (first + second + third));
-    const double t = h * splitter, high = t - (t - h), low = h - high;
-    ADD_TERM(-high * high, first);
-    ADD_TERM(-2.0 * high * low, second);
-    ADD_TERM(-low * low, third);
-    const double rest = total - 1.0 + (first + second + third);
-    return (h + rest / (2.0 * h)) / scale;
-#undef ADD_TERM
-#else
-#define ADD_SQUARE(u, v)                                                               \
-    do {                                                                               \
-        const double p_ = (u) * (v), old_ = total;                                     \
-        total = old_ + p_;                                                             \
-        first += fma((u), (v), -p_);                                                   \
-        second += (old_ - total) + p_;                                                 \
-    } while (0)
-    for (Py_ssize_t k = 0; k < size; k++) {
-        const double v = fabs(x[k * step]) * scale;
-        ADD_SQUARE(v, v);
-    }
-    const double h = sqrt(total - 1.0 + (first + second));
-    ADD_SQUARE(-h, h);
-    const double rest = total - 1.0 + (first + second);
-    return (h + rest / (2.0 * h)) / scale;
-#undef ADD_SQUARE
-#endif
+    return length_as_python(x, step, size, PY_VERSION_HEX < 0x030C0000);
 }
 
 /* -- Eigenvalues -------------------------------------------------------------------- */
@@ -677,6 +629,318 @@ static PyObject *run_matmul(PyObject *const *args, Py_ssize_t count, PyObject *n
     return result;
 }
 
+enum { MOST_FACTORIALS = 22 }; /* The factorials up to this one are floats. */
+
+/* C = A B for square matrices; 0 if an entry is too large for the next product. */
+static int square_product(const double *a, const double *b, Py_ssize_t n, double *out)
+{
+    int fine;
+    UNLOCKED_IF((double)n * (double)n * (double)n > LONG_WORK,
+                fine = multiply(a, n, n, b, n, out));
+    for (Py_ssize_t k = 0; fine && k < n * n; k++)
+        fine = moderate(out[k]);
+    return fine;
+}
+
+/* The sum of all squares is the returned number times 4^exponent. */
+static double square_sum(const double *x, Py_ssize_t cells, int *exponent)
+{
+    double largest = 0.0, total = 0.0;
+    for (Py_ssize_t k = 0; k < cells; k++)
+        largest = fabs(x[k]) > largest ? fabs(x[k]) : largest;
+    frexp(largest, exponent);
+    *exponent = *exponent < -1000 ? -1000 : *exponent;
+    const double scale = ldexp(1.0, -*exponent);
+    for (Py_ssize_t k = 0; k < cells; k++)
+        total += (scale * x[k]) * (scale * x[k]);
+    return total;
+}
+
+/* An exponent of a power of two; 0 if it is not a whole number or far too large. */
+static int load_exponent(PyObject *object, int *value)
+{
+    int beyond = 0;
+    const long number = PyLong_CheckExact(object) ? PyLong_AsLongAndOverflow(object, &beyond) : 0;
+    *value = (int)number;
+    return PyLong_CheckExact(object) && beyond == 0 && number >= -3000 && number <= 3000;
+}
+
+/* x[i][j] 2^(units[i] + sign units[j] + common) for all entries; 0 if one leaves the range */
+static int with_units(double *x, const int *units, Py_ssize_t n, int sign, int common)
+{
+    int fine = 1;
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++) {
+            double *entry = x + i * n + j;
+            const int power = units[i] + sign * units[j] + common;
+            fine = fine && (power == 0 || shifted(*entry, power, entry)) && isfinite(*entry);
+        }
+    return fine;
+}
+
+/* The matrices of an exponential: powers of the small matrix, the sum or the last square with the
+ * distances of its diagonal from one, and the integral, which is NULL without a load */
+typedef struct {
+    Py_ssize_t n;
+    double *power[5]; /* the first, second, third and fourth one */
+    double *total, *next, *distance, *noise, *term;
+} Squares;
+
+static void exchange(double **a, double **b)
+{
+    double *old = *a;
+    *a = *b;
+    *b = old;
+}
+
+/* The Taylor polynomial of the small matrix in powers of the fourth one, first without the
+ * identity */
+static int polynomial(Squares *s, Py_ssize_t terms)
+{
+    const Py_ssize_t n = s->n, top = terms / 4;
+    double **x = s->power, weight[MOST_FACTORIALS + 4] = {1.0}, factorial = 1.0;
+    for (Py_ssize_t k = 1; k <= terms; k++) {
+        factorial *= (double)k;
+        weight[k] = 1.0 / factorial;
+    }
+    for (Py_ssize_t k = 0; k < n * n; k++)
+        s->total[k] = 0.0;
+    int fine = square_product(x[1], x[1], n, x[2]) && square_product(x[2], x[1], n, x[3]) &&
+               square_product(x[2], x[2], n, x[4]);
+    for (Py_ssize_t block = top; fine && block >= 0; block--) {
+        const double *w = weight + 4 * block, unit = block > 0 ? w[0] : 0.0;
+        if (block < top) {
+            fine = square_product(s->total, x[4], n, s->next);
+            exchange(&s->total, &s->next);
+        }
+        for (Py_ssize_t k = 0; fine && k < n * n; k++) {
+            const double one = k % (n + 1) == 0 ? 1.0 : 0.0;
+            s->total[k] = s->total[k] + w[3] * x[3][k] + w[2] * x[2][k] + w[1] * x[1][k] +
+                          unit * one;
+            fine = moderate(s->total[k]);
+        }
+    }
+    for (Py_ssize_t i = 0; i < n; i++) {
+        s->distance[i] = s->total[i * (n + 1)];
+        s->total[i * (n + 1)] = 1.0 + s->distance[i];
+    }
+    return fine;
+}
+
+/* The next square; ``distance`` has room for the factors of a sum behind its n numbers. */
+static int squared(Squares *s)
+{
+    const Py_ssize_t n = s->n;
+    double *a = s->distance + n, *b = a + n + 2;
+    int fine = square_product(s->total, s->total, n, s->next);
+    for (Py_ssize_t i = 0; fine && i < n; i++) {
+        const double old = s->distance[i];
+        for (Py_ssize_t k = 0; k < n; k++) {
+            a[k] = k == i ? old : s->total[i * n + k];
+            b[k] = k == i ? old : s->total[k * n + i];
+        }
+        a[n] = a[n + 1] = old;
+        b[n] = b[n + 1] = 1.0;
+        fine = dot_rounded_once(a, b, n + 2, s->distance + i) && moderate(s->distance[i]);
+        if (fabs(s->distance[i]) < 0.5)
+            s->next[i * (n + 1)] = 1.0 + s->distance[i];
+        else /* Two numbers with errors of their own would drift apart. */
+            s->distance[i] = s->next[i * (n + 1)] - 1.0;
+    }
+    exchange(&s->total, &s->next);
+    return fine;
+}
+
+/* The integral over the first small time as a power series; its load is in ``noise``. */
+static int first_integral(Squares *s, Py_ssize_t terms)
+{
+    const Py_ssize_t n = s->n;
+    memcpy(s->term, s->noise, sizeof(double) * (size_t)(n * n));
+    int fine = 1;
+    for (Py_ssize_t k = 2; fine && k <= terms; k++) {
+        fine = square_product(s->power[1], s->term, n, s->next);
+        for (Py_ssize_t i = 0; fine && i < n; i++)
+            for (Py_ssize_t j = 0; j < n; j++) {
+                s->term[i * n + j] = (s->next[i * n + j] + s->next[j * n + i]) / (double)k;
+                s->noise[i * n + j] = s->noise[i * n + j] + s->term[i * n + j];
+            }
+    }
+    return fine;
+}
+
+/* N + X N X' for the exponential X in ``total`` and the integral N in ``noise`` */
+static int integral_for_twice_the_time(Squares *s)
+{
+    const Py_ssize_t n = s->n;
+    double *turned = s->power[2], *moved = s->power[3];
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++)
+            turned[j * n + i] = s->total[i * n + j];
+    int fine = square_product(s->total, s->noise, n, s->next) &&
+               square_product(s->next, turned, n, moved);
+    for (Py_ssize_t i = 0; fine && i < n; i++)
+        for (Py_ssize_t j = 0; fine && j < n; j++) {
+            double *entry = s->noise + i * n + j;
+            *entry = *entry + 0.5 * (moved[i * n + j] + moved[j * n + i]);
+            fine = moderate(*entry);
+        }
+    return fine;
+}
+
+/* The load in the units of the states and for the first small time, with entries below one, and the
+ * exponent of the common factor that is taken out; 0 if an entry gets too small */
+static int load_in_units(double *load, const int *units, Py_ssize_t n, int squarings, int *common)
+{
+    int top = 0, found = 0, exponent, fine = 1;
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++)
+            if (load[i * n + j] != 0.0) {
+                frexp(load[i * n + j], &exponent);
+                exponent = exponent - units[i] - units[j];
+                top = !found || exponent > top ? exponent : top;
+                found = 1;
+            }
+    for (Py_ssize_t i = 0; i < n; i++)
+        for (Py_ssize_t j = 0; j < n; j++)
+            fine &= shifted(load[i * n + j], -units[i] - units[j] - top - squarings,
+                            load + i * n + j);
+    *common = top;
+    return fine;
+}
+
+/* (A, units, size, W, terms, most): exp(M) for M = 2^size D A D^(-1) from squares of a Taylor
+ * polynomial, the integral of exp(s M) W exp(s M') for s from 0 to 1 or None without W, and the
+ * loss of the squares. They end when it is above ``most``. */
+static PyObject *run_exponential(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    Table m = {0, 0, NULL}, load = {0, 0, NULL};
+    Py_ssize_t terms;
+    int size;
+    if (names != NULL || count != 6 || !load_exponent(args[2], &size) ||
+        !load_count(args[4], &terms) || terms > MOST_FACTORIALS ||
+        !PyFloat_CheckExact(args[5]) || !load_table(args[0], &m, 1))
+        return NULL;
+    const int with_load = args[3] != Py_None;
+    const Py_ssize_t n = m.rows, cells = n * n;
+    const double most = PyFloat_AS_DOUBLE(args[5]);
+    int fine = m.columns == n && length_of(args[1]) == n &&
+               (!with_load || (load_table(args[3], &load, 1) && load.rows == n && load.columns == n));
+    double *room = fine && n < MOST_TERMS - 2 ? doubles(6 * cells + 3 * n + 4) : NULL, norm = 0.0;
+    int *units = room != NULL ? PyMem_Calloc((size_t)n, sizeof(int)) : NULL;
+    fine = units != NULL;
+    for (Py_ssize_t i = 0; fine && i < n; i++) {
+        double total = 0.0;
+        for (Py_ssize_t j = 0; j < n; j++)
+            total += fabs(m.at[i * n + j]);
+        norm = total > norm ? total : norm;
+        fine = load_exponent(items_of(args[1])[i], units + i);
+    }
+    int squarings = 0;
+    frexp(norm, &squarings);
+    squarings = squarings + size + 1 > 0 ? squarings + size + 1 : 0;
+    PyObject *result = NULL;
+    if (fine && squarings <= 1000) {
+        Squares s = {n, {NULL, m.at, room, room + cells, room + 2 * cells}, room + 3 * cells,
+                     room + 4 * cells, room + 6 * cells, load.at, room + 5 * cells};
+        const double factor = ldexp(1.0, size - squarings);
+        for (Py_ssize_t k = 0; k < cells; k++)
+            m.at[k] = factor * m.at[k];
+        int top = 0;
+        fine = !with_load || load_in_units(load.at, units, n, squarings, &top);
+        fine = fine && polynomial(&s, terms) && (!with_load || first_integral(&s, terms));
+        int exponent = 0, later = 0, going = 1, has_sign = 0;
+        double lost = 1.0, before = fine ? square_sum(s.total, cells, &exponent) : 0.0;
+        for (Py_ssize_t k = 0; k < cells; k++)
+            has_sign |= s.total[k] < 0.0;
+        for (int turn = 0; fine && going && turn < squarings; turn++) {
+            fine = (!with_load || integral_for_twice_the_time(&s)) && squared(&s);
+            const double after = fine ? square_sum(s.total, cells, &later) : 0.0;
+            if (has_sign && after > 0.0) {
+                const int moved = 2 * exponent - later < 900 ? 2 * exponent - later : 900;
+                const double share = ldexp(before / sqrt((double)n * after), moved);
+                lost = share > 1.0 ? lost * share : lost;
+            }
+            going = lost <= most;
+            before = after;
+            exponent = later;
+        }
+        fine = fine && with_units(s.total, units, n, -1, 0) &&
+               (!with_load || with_units(s.noise, units, n, 1, top));
+        if (fine)
+            result = Py_BuildValue("(NNd)", table_to_tuple(s.total, n, n),
+                                   with_load ? table_to_tuple(s.noise, n, n) : Py_NewRef(Py_None),
+                                   lost);
+    }
+    PyMem_Free(units);
+    PyMem_Free(room);
+    PyMem_Free(load.at);
+    PyMem_Free(m.at);
+    return result;
+}
+
+/* The products x[k] y[k step] and their errors behind the ``*count`` numbers in ``terms``. 0 if
+ * one of them is so small that its error may not be a double. */
+WITH_FMA
+static int split_products(const double *x, const double *y, Py_ssize_t step, Py_ssize_t size,
+                          double *terms, Py_ssize_t *count)
+{
+    int fine = 1;
+    for (Py_ssize_t k = 0; k < size; k++) {
+        const double a = x[k], b = y[k * step], p = a * b;
+        fine &= fabs(p) > 0x1p-900 || a == 0.0 || b == 0.0;
+        terms[(*count)++] = p;
+        terms[(*count)++] = fma(a, b, -p);
+    }
+    return fine;
+}
+
+/* (S, ((A, B), ...)): S + A B + ..., every entry rounded once */
+static PyObject *run_rounded_products(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    enum { MOST_PAIRS = 8 };
+    Table s, a[MOST_PAIRS], b[MOST_PAIRS];
+    const Py_ssize_t pairs = names == NULL && count == 2 ? length_of(args[1]) : -1;
+    if (pairs < 0 || pairs > MOST_PAIRS || !load_table(args[0], &s, 1))
+        return NULL;
+    Py_ssize_t loaded = 0, longest = 1;
+    int fine = 1;
+    for (; fine && loaded < pairs; loaded++) {
+        PyObject *pair = items_of(args[1])[loaded];
+        a[loaded].at = b[loaded].at = NULL;
+        fine = length_of(pair) == 2 && load_table(items_of(pair)[0], a + loaded, 1) &&
+               load_table(items_of(pair)[1], b + loaded, 1) && a[loaded].rows == s.rows &&
+               b[loaded].columns == s.columns && a[loaded].columns == b[loaded].rows;
+        longest += fine ? 2 * a[loaded].columns : 0;
+    }
+    fine = fine && longest <= MOST_TERMS;
+    double *terms = fine ? doubles(2 * longest) : NULL, work = 0.0;
+    PyObject *result = NULL;
+    fine = terms != NULL;
+    for (Py_ssize_t k = 0; fine && k < longest; k++)
+        terms[longest + k] = 1.0;
+    for (Py_ssize_t i = 0; fine && i < s.rows; i++) {
+        fine = go_on(&work, 4.0 * (double)longest * (double)s.columns);
+        for (Py_ssize_t j = 0; fine && j < s.columns; j++) {
+            double *entry = s.at + i * s.columns + j;
+            Py_ssize_t many = 1;
+            terms[0] = *entry;
+            for (Py_ssize_t k = 0; fine && k < pairs; k++)
+                fine = split_products(a[k].at + i * a[k].columns, b[k].at + j, b[k].columns,
+                                      a[k].columns, terms, &many);
+            fine = fine && dot_rounded_once(terms, terms + longest, many, entry);
+        }
+    }
+    if (fine)
+        result = table_to_tuple(s.at, s.rows, s.columns);
+    PyMem_Free(terms);
+    for (Py_ssize_t k = 0; k < loaded; k++) {
+        PyMem_Free(a[k].at);
+        PyMem_Free(b[k].at);
+    }
+    PyMem_Free(s.at);
+    return result;
+}
+
 /* H S H' and the mean of the result and its transpose */
 static PyObject *run_sandwich(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
@@ -782,11 +1046,13 @@ static PyObject *run_cholesky(PyObject *const *args, Py_ssize_t count, PyObject 
         return NULL;
     PyObject *result = NULL;
     if (load_triangle(args[0], size, LOWER, 1, a)) {
-        int fine;
+        enum factored found;
         UNLOCKED_IF((double)size * (double)size * (double)size > 6 * LONG_WORK,
-                    fine = factor(a, size, a + size * size));
-        if (fine)
+                    found = factor(a, size, a + size * size));
+        if (found == FACTORED)
             result = triangle_to_tuple(a + size * size, size);
+        else if (found == NO_FACTOR)
+            result = REFUSED;
     }
     PyMem_Free(a);
     return result;
@@ -906,8 +1172,12 @@ static PyObject *inverse(PyObject *matrix, int factored)
                (!factored || floats_above(matrix, size));
     if (fine) {
         const int large = (double)size * (double)size * (double)size > LONG_WORK;
+        enum factored found = FACTORED;
         if (!factored)
-            UNLOCKED_IF(large, fine = factor(a, size, lower));
+            UNLOCKED_IF(large, found = factor(a, size, lower));
+        fine = found == FACTORED;
+        if (found == NO_FACTOR)
+            result = REFUSED;
         if (fine)
             UNLOCKED_IF(large, fine = invert(lower, size, lower + 2 * cells, lower + cells));
         if (fine)
@@ -966,6 +1236,8 @@ static PyObject *solve_general(PyObject *const *args, Py_ssize_t count, PyObject
         Py_ssize_t swaps;
         UNLOCKED_IF(large, swaps = eliminate(work, size, wide, 1e-14 * largest, line));
         fine = swaps >= 0;
+        if (swaps == SINGULAR)
+            result = REFUSED;
     }
     for (Py_ssize_t i = 0; fine && i < size; i++) {
         memcpy(upper + i * size, line[i], sizeof(double) * (size_t)size);
@@ -1016,6 +1288,8 @@ static PyObject *run_lu_diagonal(PyObject *const *args, Py_ssize_t count, PyObje
         PyObject *diagonal = fine ? vector_to_tuple(pivots, a.rows) : NULL;
         if (diagonal != NULL)
             result = Py_BuildValue("(Nn)", diagonal, swaps);
+        else if (swaps == SINGULAR)
+            result = Py_NewRef(Py_None);
     }
     PyMem_Free(pivots);
     PyMem_Free(line);
@@ -1255,7 +1529,7 @@ double python_length(const double *x, Py_ssize_t size)
     return norm(x, 1, size);
 }
 
-/* (values): math.hypot(*values), only to compare this file with the interpreter */
+/* (values): math.hypot(*values) */
 static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
     const Py_ssize_t size = count == 1 && names == NULL ? length_of(args[0]) : -1;
@@ -1271,29 +1545,31 @@ static PyObject *run_norm(PyObject *const *args, Py_ssize_t count, PyObject *nam
 }
 
 const KernelEntry dense_kernels[] = {
-    {"dot", run_dot},
-    {"dot_unchecked", run_dot_unchecked},
-    {"rounded_sum", run_rounded_sum},
-    {"matvec", run_matvec},
-    {"matmul", run_matmul},
-    {"sandwich", run_sandwich},
-    {"quadratic_form", run_quadratic_form},
-    {"cholesky", run_cholesky},
-    {"solve_lower", run_solve_lower},
-    {"solve_upper", run_solve_upper},
-    {"cholesky_solve", run_cholesky_solve},
-    {"solve_lower_many", run_solve_lower_many},
-    {"solve_upper_many", run_solve_upper_many},
-    {"cholesky_solve_many", run_cholesky_solve_many},
-    {"lu_solve_many", run_lu_solve_many},
-    {"inverse_spd", run_inverse_spd},
-    {"inverse_from_cholesky", run_inverse_from_cholesky},
-    {"lu_solve", run_lu_solve},
-    {"lu_diagonal", run_lu_diagonal},
-    {"symmetric_eigen", run_symmetric_eigen},
+    {"dot", run_dot, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"dot_unchecked", run_dot_unchecked, 0, 3 | IF_DOUBLE},
+    {"rounded_sum", run_rounded_sum, 0, 1},
+    {"matvec", run_matvec, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"matmul", run_matmul, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"exponential_series", run_exponential},
+    {"rounded_products", run_rounded_products, 4},
+    {"sandwich", run_sandwich, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"quadratic_form", run_quadratic_form, 0, 3 | IF_DOUBLE | WHOLE_ARRAYS},
+    {"cholesky", run_cholesky, 0, 1 | BY_THE_FIRST},
+    {"solve_lower", run_solve_lower, 0, 3 | BY_THE_FIRST},
+    {"solve_upper", run_solve_upper, 0, 3 | BY_THE_FIRST},
+    {"cholesky_solve", run_cholesky_solve, 0, 3 | BY_THE_FIRST},
+    {"solve_lower_many", run_solve_lower_many, 0, 3 | BY_THE_FIRST},
+    {"solve_upper_many", run_solve_upper_many, 0, 3 | BY_THE_FIRST},
+    {"cholesky_solve_many", run_cholesky_solve_many, 0, 3 | BY_THE_FIRST},
+    {"lu_solve_many", run_lu_solve_many, 0, 7 | BY_THE_FIRST},
+    {"inverse_spd", run_inverse_spd, 0, 1 | BY_THE_FIRST},
+    {"inverse_from_cholesky", run_inverse_from_cholesky, 0, 1 | BY_THE_FIRST},
+    {"lu_solve", run_lu_solve, 0, 7 | BY_THE_FIRST},
+    {"lu_diagonal", run_lu_diagonal, 0, 1},
+    {"symmetric_eigen", run_symmetric_eigen, 0, 1},
     {"rotated_columns", run_rotated_columns},
     {"reflected_columns", run_reflected_columns},
     {"reduced_system", run_reduced_system},
-    {"norm", run_norm},
+    {"norm", run_norm, 0, 1},
     {NULL, NULL},
 };

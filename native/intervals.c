@@ -1,15 +1,7 @@
-/* Interval arithmetic with the bits of uncertis.numerics.verified.interval.
- *
- * Sums are exact or moved outwards by one double, as the sign of their rounding error
- * says. Products are always moved outwards. Every function follows the branches of the
- * Python method of the same name, also for infinite bounds and zeros. */
-#include "kernels.h"
+/* The class Interval and programs on boxes in compiled code; enclosures.h has the arithmetic. */
+#include "enclosures.h"
 #include "exact.h"
 #include "structmember.h"
-
-typedef struct {
-    double lo, hi;
-} Pair;
 
 /* Longer vectors are left to Python, so that no size overflows. */
 #define MOST_NUMBERS (1 << 24)
@@ -17,135 +9,6 @@ typedef struct {
 /* The class Interval and the places of its two slots; NULL until it is known. */
 static PyTypeObject *interval_type;
 static Py_ssize_t lo_place, hi_place;
-
-static inline double below(double x)
-{
-    return nextafter(x, -INFINITY);
-}
-
-static inline double above(double x)
-{
-    return nextafter(x, INFINITY);
-}
-
-/* A lower bound of a + b: the sum, or the double below it */
-static inline double add_down(double a, double b)
-{
-    const double s = a + b;
-    const double z = s - a;
-    const double error = (a - (s - z)) + (b - z);
-    if (error >= 0.0 && error < INFINITY)
-        return s;
-    if (a - a == 0.0 && b - b == 0.0)
-        return below(s);
-    return s == s ? s : -INFINITY;
-}
-
-static inline double add_up(double a, double b)
-{
-    return -add_down(-a, -b);
-}
-
-static inline Pair sum(Pair x, Pair y)
-{
-    return (Pair){add_down(x.lo, y.lo), add_up(x.hi, y.hi)};
-}
-
-static inline Pair difference(Pair x, Pair y)
-{
-    return (Pair){add_down(x.lo, -y.hi), add_up(x.hi, -y.lo)};
-}
-
-/* min and max keep their first argument unless the second is really smaller or larger */
-static inline double smaller(double x, double y)
-{
-    return y < x ? y : x;
-}
-
-static inline double larger(double x, double y)
-{
-    return y > x ? y : x;
-}
-
-static Pair product_of_bounds(Pair x, Pair y)
-{
-    const double left[2] = {x.lo, x.hi}, right[2] = {y.lo, y.hi};
-    double lo = INFINITY, hi = -INFINITY;
-    for (int i = 0; i < 2; i++)
-        for (int j = 0; j < 2; j++) {
-            if (left[i] == 0.0 || right[j] == 0.0) {
-                lo = smaller(lo, 0.0);
-                hi = larger(hi, 0.0);
-            } else {
-                const double p = left[i] * right[j];
-                lo = smaller(lo, below(p));
-                hi = larger(hi, above(p));
-            }
-        }
-    return (Pair){lo, hi};
-}
-
-static inline Pair product(Pair x, Pair y)
-{
-    const double a = x.lo, b = x.hi, c = y.lo, d = y.hi;
-    double lo, hi;
-    if (a >= 0.0) {
-        lo = c >= 0.0 ? a * c : b * c;
-        hi = c < 0.0 && d <= 0.0 ? a * d : b * d;
-    } else if (b <= 0.0) {
-        lo = c < 0.0 && d <= 0.0 ? b * d : a * d;
-        hi = c >= 0.0 ? b * c : a * c;
-    } else if (c >= 0.0) {
-        lo = a * d;
-        hi = b * d;
-    } else if (d <= 0.0) {
-        lo = b * c;
-        hi = a * c;
-    } else {
-        lo = smaller(a * d, b * c);
-        hi = larger(a * c, b * d);
-    }
-    if (lo == 0.0 || hi == 0.0 || lo != lo || hi != hi)
-        return product_of_bounds(x, y);
-    return (Pair){below(lo), above(hi)};
-}
-
-/* 0 if the divisor contains zero */
-static int quotient(Pair x, Pair y, Pair *value)
-{
-    double a = x.lo, b = x.hi, c = y.lo, d = y.hi;
-    if (c <= 0.0 && d >= 0.0)
-        return 0;
-    if (d < 0.0) {
-        const double p = a, q = c;
-        a = -b;
-        b = -p;
-        c = -d;
-        d = -q;
-    }
-    double lo = a == 0.0 ? 0.0 : below(a / (a > 0.0 ? d : c));
-    double hi = b == 0.0 ? 0.0 : above(b / (b > 0.0 ? c : d));
-    if (lo != lo)
-        lo = a > 0.0 ? 0.0 : -INFINITY;
-    if (hi != hi)
-        hi = b < 0.0 ? 0.0 : INFINITY;
-    *value = (Pair){lo, hi};
-    return 1;
-}
-
-/* The smallest and the largest size of a number in the interval: max(0, lo, -hi) and
- * max(-lo, hi), with the first of equal numbers as in Python */
-static inline Pair sizes(Pair x)
-{
-    return (Pair){larger(larger(0.0, x.lo), -x.hi), larger(-x.lo, x.hi)};
-}
-
-static inline Pair squared(Pair x)
-{
-    const Pair size = sizes(x);
-    return (Pair){size.lo != 0.0 ? nextafter(size.lo * size.lo, 0.0) : 0.0,
-                  size.hi != 0.0 ? above(size.hi * size.hi) : 0.0};
-}
 
 /* -- Objects ------------------------------------------------------------------------- */
 
@@ -405,7 +268,8 @@ static PyObject *new_pair(Pair value)
     return made;
 }
 
-/* Apply a Python function of one or two intervals; 0 if it fails. */
+/* Apply a Python function of one or two intervals. 0 if it fails, also with an exception that
+ * has to go on. */
 static int call_rule(PyObject *rule, Pair x, const Pair *y, Pair *value)
 {
     PyObject *given[2] = {new_interval(x), y != NULL ? new_interval(*y) : NULL};
@@ -413,7 +277,7 @@ static int call_rule(PyObject *rule, Pair x, const Pair *y, Pair *value)
     if (given[0] != NULL && (y == NULL || given[1] != NULL))
         found = PyObject_Vectorcall(rule, given, y != NULL ? 2 : 1, NULL);
     const int fine = found != NULL && read_interval(found, value);
-    PyErr_Clear();
+    taken_back();
     Py_XDECREF(given[0]);
     Py_XDECREF(given[1]);
     Py_XDECREF(found);
@@ -453,7 +317,11 @@ static PyObject *results_in(Boxes *self, PyObject *box)
                              step->second != step->out ? &y : NULL, out);
         }
     }
-    PyObject *result = fine ? PyList_New(self->outputs) : Py_NewRef(Py_None);
+    PyObject *result = NULL;
+    if (fine)
+        result = PyList_New(self->outputs);
+    else if (PyErr_Occurred() == NULL)
+        result = Py_NewRef(Py_None);
     for (Py_ssize_t k = 0; fine && result != NULL && k < self->outputs; k++) {
         PyObject *value = new_pair(v[self->output[k]]);
         if (value == NULL)
@@ -626,7 +494,7 @@ static PyObject *use_intervals(PyObject *module, PyObject *type)
         return NULL;
     }
     for (int j = 0; j < 2; j++) {
-        PyObject *slot = PyObject_GetAttrString(type, slots[j]);
+        PyObject *slot = attribute(type, slots[j]);
         if (slot == NULL)
             return NULL;
         if (Py_IS_TYPE(slot, &PyMemberDescr_Type)) {

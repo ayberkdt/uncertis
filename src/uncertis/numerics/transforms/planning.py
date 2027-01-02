@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import integer_at_least
 from uncertis.core.kernels import confirm
 from uncertis.core.validation import require_finite_complex, require_finite_real
 from uncertis.numerics.transforms._kernels import (
@@ -107,12 +108,16 @@ def prime_factors(n: int) -> tuple[int, ...]:
     Returns:
         The factors; empty for ``n = 1``.
 
+    Raises:
+        TypeError: If ``n`` is not an integer.
+        ValueError: If ``n`` is below one.
+
     References:
         [EQ-NUM-FFT-003]. Trial division; no equation of its own.
 
     """
     factors: list[int] = []
-    rest = n
+    rest = integer_at_least(n, "n")
     divisor = 2
     while divisor * divisor <= rest:
         while rest % divisor == 0:
@@ -1347,6 +1352,9 @@ def cached_real_plan(n: int, method: str, backend: str) -> RealTransformPlan:
 
 
 @_equation("EQ-NUM-FFT-009")
+@_scientific_method(
+    "uncertis.clear_plan_cache", operation="numerics.transforms.cache_reset"
+)
 def clear_plan_cache() -> None:
     """Drop the plans kept by :func:`fft`, :func:`ifft`, :func:`rfft`, :func:`irfft`.
 

@@ -507,6 +507,9 @@ def analyze_split_plot(
     relation="background",
     note="Locator read in the archived copy saved by hand.",
 )
+@_scientific_method(
+    "uncertis.split_plot_reml", operation="measurement.design.split_plot_analysis"
+)
 def split_plot_reml(
     plan: SplitPlotPlan, response: Sequence[float]
 ) -> LinearMixedModelResult:

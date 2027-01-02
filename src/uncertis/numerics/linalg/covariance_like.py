@@ -40,6 +40,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.observation_protocols import CovarianceLike
 from uncertis.numerics.linalg.covariance_operators import is_covariance_factor
 from uncertis.numerics.linalg.dense import (
@@ -699,6 +700,7 @@ def as_covariance_like(value: object) -> CovarianceLike:
         return cast(CovarianceLike, value)
     if is_covariance_factor(value):
         return CovarianceFactorView(value)
+    value = plain(value)
     if isinstance(value, Sequence) and not isinstance(value, str | bytes):
         return DenseMatrixCovariance(value)
     raise TypeError(

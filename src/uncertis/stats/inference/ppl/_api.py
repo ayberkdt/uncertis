@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_non_negative_integer
@@ -716,7 +717,7 @@ def _with_constrained(
             program, method, unconstrained, engine, point, stream
         )
     constrained = unconstrained.transformed(
-        program.flat_constrained, program.constrained_names
+        program.repeated(program.flat_constrained), program.constrained_names
     )
     discrete = None
     if program.discrete_sites:
@@ -799,7 +800,7 @@ def _independent_result(
         [REF-ROBERT-CASELLA-2004, Chapter 3]. No equation is evaluated.
 
     """
-    log_density = tuple(program.log_density(s) for s in samples)
+    log_density = tuple(map(program.repeated(program.log_density), samples))
     chain = MarkovChain(
         tuple(samples),
         log_density,
@@ -817,6 +818,7 @@ def _independent_result(
 # ---------------------------------------------------------------------------
 
 
+@_equation("EQ-AD-REPLAY-001")
 @_equation("EQ-AD-REVERSE-001")
 @_equation("EQ-PPL-JOINT-001")
 @_equation("EQ-PPL-PSEUDO-001")
@@ -832,6 +834,7 @@ def _independent_result(
 @_source("REF-HAARIO-SAKSMAN-TAMMINEN-2001", where=None, relation="background")
 @_source("REF-HOFFMAN-GELMAN-2014", where=None, relation="background")
 @_source("REF-NEAL-2011", where=None, relation="background")
+@_scientific_method("uncertis.sample", operation="stats.inference.posterior_sampling")
 def sample(
     model: Model,
     *,
@@ -857,11 +860,18 @@ def sample(
     :func:`hamiltonian_monte_carlo`, or :func:`adaptive_metropolis`, and every
     kept draw is mapped back to the constrained scale by re-running the
     model. NUTS and HMC differentiate the model by reverse-mode autodiff
-    when the program is traceable (one model execution recorded on a tape
+    when the program is traceable (one evaluation on a tape
     and one backward sweep per leapfrog step, [EQ-AD-REVERSE-001]);
     otherwise they use central finite differences (``2 d + 1`` executions
     per step). ``gradient_method`` of the result says which was used
     (``"reverse"`` or ``"finite-difference"``).
+
+    The operations of a traceable program are kept and repeated without the model
+    ([EQ-AD-REPLAY-001]), with the same bits. The model is run again after 1, 2, 4,
+    8, ... evaluations and has to return the same; if it does not, because it depends on
+    something else than its data and its latent values,
+    :class:`~uncertis.numerics.RecordingError` says so. ``gradient="auto-reverse"``
+    runs the model for every gradient.
 
     Args:
         model: Model function ``model(m)``.
@@ -879,10 +889,12 @@ def sample(
         max_tree_depth: NUTS tree-depth limit.
         leapfrog_steps: Leapfrog steps per HMC iteration.
         step_size_jitter: HMC step-size jitter (breaks periodic trajectories).
-        gradient: ``"auto"`` (reverse mode with finite-difference
-            fallback), ``"reverse"``, ``"recorded"`` (the same bits as
-            reverse mode, repeated without Python; the program must do the
-            same at the same point), ``"autodiff"``/``"forward"``,
+        gradient: ``"auto"`` (reverse mode, repeated without the model, with
+            finite-difference fallback), ``"auto-reverse"`` (the same with one
+            execution of the model per gradient), ``"reverse"`` (without fallback),
+            ``"recorded"`` (like ``"auto"``, but it says why a program cannot be
+            repeated and reports the executions of the model only),
+            ``"autodiff"``/``"forward"``,
             ``"finite-difference"``/``"finite"``, or an analytic gradient
             on the unconstrained space (NUTS and HMC only).
         variant: NUTS state selection, ``"multinomial"`` or ``"slice"``.
@@ -926,7 +938,7 @@ def sample(
     sampler_stream = stream.child("ppl-sampler")
     if method == "metropolis":
         engine = adaptive_metropolis(
-            program.log_density,
+            program.repeated(program.log_density),
             starts,
             draws=draws,
             warmup=warmup,
@@ -981,6 +993,7 @@ def sample(
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method("uncertis.fit_advi", operation="stats.inference.variational_fit")
 def fit_advi(
     model: Model,
     *,
@@ -1010,8 +1023,10 @@ def fit_advi(
         tolerance: Relative ELBO change regarded as converged.
         seed: Integer seed or stream.
         init_radius: Radius of the starting mean (``0`` is the origin).
-        gradient: ``"auto"`` (reverse mode with finite-difference
-            fallback), ``"reverse"``, ``"recorded"``, ``"autodiff"``/``"forward"``,
+        gradient: ``"auto"`` (reverse mode, repeated without the model, with
+            finite-difference fallback), ``"auto-reverse"`` (the same with one
+            execution per gradient), ``"reverse"``, ``"recorded"``,
+            ``"autodiff"``/``"forward"``,
             ``"finite-difference"``/``"finite"``, or an analytic gradient
             on the unconstrained space.
 
@@ -1071,6 +1086,9 @@ def fit_advi(
     ),
 )
 @_source("REF-TIERNEY-KADANE-1986", where=None, relation="background")
+@_scientific_method(
+    "uncertis.laplace", operation="stats.inference.laplace_approximation"
+)
 def laplace(
     model: Model,
     *,
@@ -1095,8 +1113,10 @@ def laplace(
         draws: Draws from ``N(mode, H^-1)`` mapped to the natural scale.
         seed: Integer seed or stream.
         init_radius: Radius of the BFGS starting point (``0`` is the origin).
-        gradient: ``"auto"`` (reverse mode with finite-difference
-            fallback), ``"reverse"``, ``"recorded"``, ``"autodiff"``/``"forward"``,
+        gradient: ``"auto"`` (reverse mode, repeated without the model, with
+            finite-difference fallback), ``"auto-reverse"`` (the same with one
+            execution per gradient), ``"reverse"``, ``"recorded"``,
+            ``"autodiff"``/``"forward"``,
             ``"finite-difference"``/``"finite"``, or an analytic gradient
             on the unconstrained space.
 
@@ -1148,6 +1168,9 @@ def laplace(
 @_equation("EQ-PPL-PSEUDO-001")
 @_source("REF-CARLIN-CHIB-1995", where=None, relation="background")
 @_source("REF-GODSILL-2001", where=None, relation="background")
+@_scientific_method(
+    "uncertis.tune_pseudo_priors", operation="stats.inference.pseudo_priors"
+)
 def tune_pseudo_priors(
     posterior: PosteriorSamples, *, names: Sequence[str] | None = None
 ) -> dict[str, PseudoPrior]:
@@ -1331,6 +1354,9 @@ def _simulate(
         "local."
     ),
 )
+@_scientific_method(
+    "uncertis.prior_predictive", operation="stats.inference.prior_predictive"
+)
 def prior_predictive(
     model: Model, draws: int, *, seed: int | RandomStream | None = None
 ) -> PredictiveSamples:
@@ -1407,6 +1433,9 @@ def _posterior_draws(
     ),
 )
 @_source("REF-RUBIN-1984", where=None, relation="background")
+@_scientific_method(
+    "uncertis.posterior_predictive", operation="stats.inference.posterior_predictive"
+)
 def posterior_predictive(
     model: Model,
     posterior: PosteriorSamples | Sequence[Mapping[str, SiteValue]],
@@ -1458,6 +1487,10 @@ def posterior_predictive(
     ),
 )
 @_source("REF-GELMAN-MENG-STERN-1996", where=None, relation="background")
+@_scientific_method(
+    "uncertis.predictive_pvalues",
+    operation="stats.inference.posterior_predictive_check",
+)
 def predictive_pvalues(
     model: Model,
     posterior: PosteriorSamples,

@@ -10,7 +10,8 @@ kernel asks the kernel first.
 The Python function stays the definition. A kernel returns exactly what the function
 would return, bit for bit, or it steps aside and the function runs with the same
 arguments. It steps aside for infinite and missing numbers, numbers near the end of the
-range, wrong shapes and everything that raises an error.
+range, wrong shapes and most of what raises an error. Arrays of NumPy, their numbers and
+whole numbers are read as floats where the function does the same (ADR-0730).
 
 How that is made sure:
 
@@ -60,6 +61,7 @@ from pathlib import Path
 from typing import Any, Final, TypeVar, cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.arithmetic import check_arithmetic
 
@@ -81,38 +83,60 @@ _NATIVE: Final = Path(__file__).parent / "../../../native"
 _OUTDATED: Final = "it was built from other files than those in native/; build it again"
 #: Kernels that form lengths as ``math.hypot`` does.
 _WITH_LENGTHS: Final = frozenset(
-    {"norm", "reduced_system", "rotated_columns", "reflected_columns"}
+    {
+        *("arnoldi_steps", "balanced", "complex_size", "complex_triangle"),
+        *("conjugate_steps", "fit_system", "norm", "real_schur"),
+        *("reduced_system", "reflected_columns", "rotated_columns", "schur_vectors"),
+        "trial_step",
+    }
 )
 #: Kernels that form sums as the built-in ``sum`` does.
 _WITH_SUMS: Final = frozenset(
     {
         "affine_cloud",
         "eliminated_solution",
+        "geyer_size",
+        "model_product",
+        "model_scaled",
+        "model_sum",
         "permuted_products",
         "positive_sequence",
         "series",
         "stage_round",
+        "stiff",
     }
 )
 #: Kernels that calculate with complex numbers.
 _WITH_COMPLEX: Final = frozenset(
-    {"eliminated", "eliminated_solution", "stage_round", "transform"}
+    {
+        *("complex_combined", "complex_product", "complex_triangle", "eliminated"),
+        *("eliminated_solution", "schur_vectors", "stage_round", "stiff", "transform"),
+        *("triangular_root", "triangular_sylvester", "upper_solved"),
+    }
 )
 #: Kernels that form powers as ``x ** 3`` does.
 _WITH_POWERS: Final = frozenset(
-    {"biased_sums", "flow", "law_draws", "physical_points", "pow"}
+    {
+        *("biased_sums", "flow", "hamiltonian_stretch", "law_draws"),
+        *("physical_points", "pow", "stiff"),
+    }
 )
 #: Kernels that form squares as ``x ** 2`` does.
 _WITH_SQUARES: Final = frozenset(
     {
         "centred_products",
         "distance_table",
+        "geyer_size",
         "gp_covariances",
         "gp_likelihood",
         "gp_matrix",
+        "langevin_walk",
         "pick_freeze",
         "rotated_columns",
+        "scale_reduction",
         "steps",
+        "stiff",
+        "stretch_moves",
         "symmetric_eigen",
     }
 )
@@ -120,17 +144,25 @@ _WITH_SQUARES: Final = frozenset(
 _WITH_PRODUCTS: Final = frozenset(
     {"gp_condition", "gp_inverse_columns", "gp_likelihood", "permuted_inners"}
 )
+#: Kernels that take the rest of a rounded product from the function ``fma``.
+_WITH_RESTS: Final = _WITH_LENGTHS | _WITH_PRODUCTS | {"rounded_products"}
 #: Kernels that draw random numbers as ``random.Random`` does.
 _WITH_DRAWS: Final = frozenset(
     {
+        "ellipse_sweeps",
         "halton_rows",
+        "hamiltonian_stretch",
+        "langevin_walk",
         "latin_rows",
         "law_draws",
+        "metropolis_walk",
         "normal_rows",
         "owen_rows",
         "paired_rows",
         "resampled_rows",
         "shuffled_rows",
+        "slice_sweeps",
+        "stretch_moves",
         "uniform_rows",
     }
 )
@@ -141,21 +173,27 @@ _OF_TAILS: Final = {"erf", "erfc", "exp", "expm1", "log", "log1p", "sinh"}
 _WITH_FUNCTIONS: Final = {
     "biased_sums": {"exp"},
     "binomial_sum": {"exp", "log", "log1p"},
+    "ellipse_sweeps": {"cos", "log", "sin"},
     "gaussian_gram": {"exp"},
     "gaussian_rows": {"exp", "log"},
     "gp_covariances": {"exp"},
     "gp_likelihood": {"exp", "log"},
     "gp_matrix": {"exp"},
+    "hamiltonian_stretch": {"cos", "exp", "log", "log1p", "sin"},
+    "langevin_walk": {"cos", "log", "sin"},
     "law_draws": _OF_TAILS | {"cos", "sin", "tan"},
     "law_inverse": _OF_TAILS,
     "metropolis_moves": {"exp"},
+    "metropolis_walk": {"cos", "log", "sin"},
     "normal_rows": {"cos", "log", "sin"},
     "normal_tail": {"erfc", "exp"},
     "paired_rows": {"cos", "log", "sin"},
     "physical_points": _OF_TAILS | {"tan"},
-    "regularized_beta": {"exp", "expm1", "log", "log1p"},
-    "regularized_gamma_p": {"erfc", "exp"},
+    "regularized_beta": {"erfc", "exp", "expm1", "log", "log1p"},
+    "regularized_gamma_p": {"erfc", "exp", "expm1", "log", "log1p"},
     "regularized_gamma_q": {"erfc", "exp", "expm1", "log", "log1p"},
+    "slice_sweeps": {"log"},
+    "stretch_moves": {"log"},
     "unbiased_sums": {"exp"},
 }
 
@@ -228,6 +266,8 @@ class _Layer:
             self.excluded |= _WITH_SUMS
         if not _same_products(module):
             self.excluded |= _WITH_PRODUCTS
+        if not module.exact_rests():  # The library of MinGW rounds fma twice.
+            self.excluded |= _WITH_RESTS
         if not _same_complex(module):
             self.excluded |= _WITH_COMPLEX
         if own or not _same_powers(module, (2.0, 3.0)):
@@ -380,8 +420,8 @@ def _same_lengths(module: Any) -> bool:
 
     """
     for k in range(60):
-        size = 10.0 ** (k % 5)
-        x = tuple(math.sin(1.0 + 7 * k + 3 * j) * size for j in range(2 + k % 7))
+        size, terms = 10.0 ** (k % 5), 2 + k % 7 + (20 if k % 20 == 0 else 0)
+        x = tuple(math.sin(1.0 + 7 * k + 3 * j) * size for j in range(terms))
         if module.attempt("norm", x) != math.hypot(*x):
             return False
     return True
@@ -531,7 +571,7 @@ _layer: Final = _Layer()
 
 
 @_source("REF-UNCERTIS-API", where=None, relation="background")
-def compiled(name: str) -> Callable[[F], F]:
+def compiled(name: str, error: Exception | None = None) -> Callable[[F], F]:
     """Return a decorator that puts a kernel in front of a function.
 
     Without the compiled module, or if the kernel is not used on this machine, the
@@ -539,6 +579,9 @@ def compiled(name: str) -> Callable[[F], F]:
 
     Args:
         name: Name of the kernel.
+        error: What the function raises for the numbers that the kernel refuses, for
+            example a matrix without a factor. Without it the function runs and finds
+            out by itself, which takes much longer.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
@@ -556,7 +599,7 @@ def compiled(name: str) -> Callable[[F], F]:
         _layer.compare(name)
         if _layer.module is None or name in _layer.excluded:
             return function
-        wrapped = _layer.module.wrap(name, function)
+        wrapped = _layer.module.wrap(name, function, error)
         return cast(F, functools.update_wrapper(wrapped, function))
 
     return put_in_front
@@ -568,8 +611,9 @@ def compiled_module(part: str) -> Any | None:
 
     Args:
         part: ``"program"``, ``"series"``, ``"flow"``, ``"record"``, ``"steps"``,
-            ``"intervals"``, ``"boxes"`` or ``"transform"``, or an operation that
-            depends on the mathematical library: ``"norm"``, ``"pow"``, ``"atan2"``.
+            ``"stiff"``, ``"intervals"``, ``"boxes"`` or ``"transform"``, or an
+            operation that depends on the mathematical library: ``"norm"``, ``"pow"``,
+            ``"atan2"``.
 
     References:
         [REF-UNCERTIS-API]. No mathematical equation is evaluated.
@@ -678,6 +722,7 @@ class KernelReport:
 
 
 @_equation("EQ-LINALG-EXACT-001")
+@_scientific_method("uncertis.kernel_report", operation="core.kernels.state_report")
 def kernel_report() -> KernelReport:
     """Return whether compiled kernels are used, why not, and how often.
 
@@ -709,6 +754,7 @@ def kernel_report() -> KernelReport:
 
 @contextmanager
 @_equation("EQ-LINALG-EXACT-001")
+@_scientific_method("uncertis.use_kernels", operation="core.kernels.mode_switch")
 def use_kernels(mode: str) -> Iterator[None]:
     """Use kernels, do without them, or check them, inside a ``with`` block.
 

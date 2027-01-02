@@ -1,6 +1,6 @@
 # Computing core: verification
 
-What was measured, against the targets of sections 4 and 6 to 9 of the [measurements](README.md). The targets were fixed before the code
+What was measured, against the targets of sections 4 and 6 to 10 of the [measurements](README.md). The targets were fixed before the code
 and have not been changed. The sections up to the third part have the state after that part. In them times are the smallest of 45 rounds
 on one machine with two cores (Xeon, 2.8 GHz, AVX2), CPython 3.13 and GCC 13.3, and "before" is the library at `40f68f91`. The files
 `computing_core_*.json` in `benchmarks/results/` have the times and digests for Python 3.11, 3.12 and 3.13.
@@ -19,6 +19,8 @@ python tools/kernel_checks.py planted
 python tools/kernel_checks.py powers --millions 300
 python tools/kernel_checks.py races   # with a Python built for it, see native/README.md
 python tools/special_function_errors.py --points 100000   # needs python-flint
+python tools/matrix_errors.py --matrices 10000 --out errors.json   # needs python-flint, NumPy and SciPy
+python tools/sampler_laws.py --draws 10000000 --out laws.json   # needs NumPy
 UNCERTIS_KERNELS=check python -m unittest discover -s tests
 ```
 
@@ -428,6 +430,213 @@ What the checks of this part found is corrected:
   because other code answers the cases of their tests today: in the integral for the moments of a user's law, in the general formula for those of
   a Weibull law, and in the tail of two correlated normal variables. The program for Valgrind asked for `2**60` random numbers.
 
+## Sixth part: numbers as users have them, samplers, general matrices, sparse systems, and whether the answers are right
+
+"Before" is the library after the fifth part (`326995ad`), measured again in turns with the present one, as for that part. The files are
+`computing_core_sixth_before_again_*.json`, `computing_core_sixth_after_*.json` and `computing_core_sixth_after_kernels_*.json` in
+`benchmarks/results/`.
+
+| Target for every change | Measured | |
+|---|---|---|
+| The same digest for every benchmark case, except for those of part S | 181 cases on Python 3.11, 3.12 and 3.13, without and with kernels. All but the six of part S are the same as before | met |
+| The same digest for `matrices/exponential_24` | given up: the way of the sums had to change to keep small exponentials right ([ADR-0750](../../adr/ADR-0750-exponentials-that-are-smaller-than-the-way-to-them.md)) | **missed** |
+| No other case more than 5 % slower, with kernels | the largest ratio is 1.047, for the fit of an extreme-value law | met |
+| The same without kernels | five cases are 6 to 11 % slower: a system with 3 unknowns, scalar products of 3, 6 and 12 numbers, and Langevin steps | **missed** |
+
+Times are the smallest of 54 rounds in six processes for each group of cases, on Python 3.13. A gain is the median of the ratios of all
+rounds, because one round of each version ran directly after one of the other. On Python 3.11 and 3.12 there are 27 rounds.
+
+The small cases without kernels became slower because every function takes arrays now
+([ADR-0730](../../adr/ADR-0730-numbers-as-users-have-them.md)): the look at the types costs 0.1 µs, and a scalar product of three numbers
+takes one. A version without this cost would refuse arrays again.
+
+### Q. Numbers as users have them
+
+In milliseconds, with kernels, as in the tables below.
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| Arrays: product, factor and solution with 30 rows | 40 | 4.35 | 0.081 | 51 | met | 2.0 |
+| Arrays: symmetric eigenvalues, 20 rows | 30 | 4.63 | 0.077 | 60 | met | 1.00 |
+| Arrays: mean, deviation and quantiles of 5,000 numbers | 10 | 4.34 | 0.25 | 17.0 | met | 2.3 |
+| Arrays: a transform of 4,096 numbers | 10 | 1.12 | 0.044 | 28 | met | 1.28 |
+| Whole numbers in lists | 8 | 1.67 | 0.088 | 17.2 | met | 1.03 |
+| A Gaussian process for a smooth surface | 8 | 261 | 22.1 | 12.2 | met | 1.00 |
+
+A search through all public functions with vectors or matrices showed 236 of 2,567 that refused arrays altogether, and others that refused
+models which return arrays. They take them now ([ADR-0759](../../adr/ADR-0759-arrays-at-every-door.md)).
+
+### R. Samplers
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| A probabilistic program with 60 measurements | 25 | 1,399 | 30.1 | 50 | met | 8.3 |
+| Hamiltonian paths without U-turns | 6 | 51.1 | 11.9 | 4.3 | **missed** | 0.98 |
+| Langevin steps | 4 | 7.25 | 4.85 | 1.58 | **missed** | 0.94 |
+| Metropolis steps | 4 | 12.5 | 3.71 | 3.5 | **missed** | 1.02 |
+| Slices | 3 | 3.85 | 1.80 | 2.1 | **missed** | 0.97 |
+| An ensemble of walkers | 3 | 3.07 | 1.36 | 2.3 | **missed** | 1.00 |
+
+The transitions run in compiled code now, and one target of six is met. In runs as short as these two other things count.
+
+- The gradient has no record at the start of a run. Its first nine evaluations use the reverse mode, 0.29 ms each, and this is more than half
+  of the time of the Langevin case. A sampler that keeps the record for the next run would save it.
+- One value of the density has 80 exponentials and cosines and takes 1.1 µs with a record, before as now. This is half of the time of the
+  Metropolis case, and more for slices and walkers.
+
+With 10,000 steps the Langevin sampler is 2.9 times as fast as before, and with 2,000 draws the sampler without U-turns 6.2 times.
+
+### S. General matrices
+
+| Case | At least | Before | Now | Gain | | At least without kernels | Gain without kernels | |
+|---|---:|---:|---:|---:|---|---:|---:|---|
+| Eigenvalues and vectors, 24 rows | 60 | 36.8 | 0.16 | 225 | met | 3 | 4.4 | met |
+| Triangular form | 30 | 9.42 | 0.24 | 41 | met | 1 | 1.25 | met |
+| Exponential | 50 | 18.2 | 0.12 | 157 | met | 1 | 2.8 | met |
+| Roots and logarithms, 16 rows | 10 | 9.93 | 0.79 | 12.9 | met | 1 | 1.13 | met |
+| Equation of Lyapunov, 16 states | 40 | 27.9 | 0.41 | 69 | met | 5 | 6.4 | met |
+| Equation of Riccati, 6 states | 5 | 4.51 | 0.65 | 6.8 | met | 1 | 1.43 | met |
+
+### T. Large sparse systems
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| Conjugate gradients, 1,600 unknowns | 20 | 45.4 | 1.58 | 27 | met | 0.99 |
+| GMRES, 900 unknowns | 20 | 117 | 2.96 | 39 | met | 1.00 |
+| Factors without symmetry, 900 rows | 20 | 90.4 | 3.62 | 23 | met | 1.36 |
+
+### U. Stiff equations with a record
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| The reaction of Robertson | 4 | 7.52 | 0.42 | 17.4 | met | 1.04 |
+| Two substances on a line, 20 states | 4 | 12.4 | 0.91 | 13.1 | met | 1.15 |
+
+### V. Taylor models
+
+| Case | At least | Before | Now | Gain | | Gain without kernels |
+|---|---:|---:|---:|---:|---|---:|
+| Products of Taylor models | 4 | 0.39 | 0.070 | 5.6 | met | 1.19 |
+
+### W. Are the answers right?
+
+| Target | Limit | Measured | |
+|---|---|---|---|
+| Eigenvalues, exponentials, roots and logarithms, compared with ball arithmetic | 10,000 matrices of each kind | 10,000 of each of ten kinds, see [Errors of general matrices](matrices.md). The largest errors are 2.7 units for exponentials, 22 for roots and 6.8 for logarithms | met |
+| Errors of the triangular form | 100 units | 16 | met |
+| Draws of every sampler for laws that are known exactly | 10 million for each sampler and law, within chance | twelve samplers and seven laws, see [Draws of the samplers](samplers.md). One of 4,500 numbers is beyond five standard errors, and the page says why | met |
+| The same with an error planted into a sampler | finds it | twelve errors | all found |
+
+What was wrong and is corrected. "Silent" means that a wrong result was returned without any sign:
+
+- **Exponentials**, silent. `exp([[999998, 1000000], [-1000000, -1000002]])` has the first entry 135,335, and the function returned 257,626. Of 9,962 random
+  matrices 65 results were wrong by more than ten percent without need ([ADR-0750](../../adr/ADR-0750-exponentials-that-are-smaller-than-the-way-to-them.md)).
+  Whole powers had the same fault ([ADR-0752](../../adr/ADR-0752-powers-of-matrices.md)).
+- **The noise of a step**, silent. For two states with the rates 1 and 60 the variance of the slow one was `1e6` instead of 0.44
+  ([ADR-0751](../../adr/ADR-0751-fast-and-slow-states-over-one-step.md)).
+- **Roots, logarithms, signs and projections**, silent: for matrices beside a branch cut ([ADR-0746](../../adr/ADR-0746-functions-of-matrices-beside-a-cut.md)), in mixed
+  units ([ADR-0756](../../adr/ADR-0756-functions-of-matrices-in-mixed-units.md)), for singular ones
+  ([ADR-0757](../../adr/ADR-0757-eigenvalues-as-small-as-rounding-errors.md)), and where rounding errors decide the result
+  ([ADR-0758](../../adr/ADR-0758-results-without-a-digit.md), [ADR-0762](../../adr/ADR-0762-rounding-errors-that-decide-a-function.md)). A system with
+  a position and a speed got a sign with entries up to `1e12` in 181 of 300 cases.
+- **Stationary covariances, costs and filters**, silent: a variance of -1 for an unstable drift, costs of slow states that were too small by sixteen
+  digits ([ADR-0737](../../adr/ADR-0737-fast-and-slow-states-in-one-equation.md)), and a filter with 909 times its true variance that was called settled
+  ([ADR-0754](../../adr/ADR-0754-when-a-filter-has-settled.md)).
+- **Bounds that were called proved** and were not: the error of reduced models ([ADR-0735](../../adr/ADR-0735-a-basis-that-stays-orthonormal.md),
+  [ADR-0749](../../adr/ADR-0749-rounding-errors-in-the-bounds-of-small-models.md)), Taylor models of different orders
+  ([ADR-0744](../../adr/ADR-0744-taylor-models-of-different-orders.md)), and the growth of exponentials and powers
+  ([ADR-0755](../../adr/ADR-0755-growth-of-exponentials-and-powers.md)).
+- **Covariances whose entries do not agree** were accepted by 53 functions if the numbers were small or had different units
+  ([ADR-0760](../../adr/ADR-0760-symmetry-in-any-unit.md)).
+- **Stiff equations** whose derivative gets new entries with time took as many steps as with an explicit method, or failed
+  ([ADR-0742](../../adr/ADR-0742-entries-that-appear-later.md)).
+- **Equilibria** with a position and a speed that nothing holds were called stable in 48 of 300 systems, silent
+  ([ADR-0763](../../adr/ADR-0763-how-far-eigenvalues-move.md)).
+- **Eigenvalues** that are equal up to rounding errors, and eigenvectors of matrices without a basis of them, raised errors
+  ([ADR-0736](../../adr/ADR-0736-one-triangular-form-for-general-matrices.md), [ADR-0748](../../adr/ADR-0748-eigenvalues-that-are-equal-to-rounding.md)).
+- **Kernels near the ends of the range**, silent, from this part and the third one: the spread of numbers that differ by less than `2^-1024` was
+  zero, and a last digit could differ from Python for products of tiny and large numbers
+  ([ADR-0764](../../adr/ADR-0764-kernels-near-the-ends-of-the-range.md)).
+- **Derivatives of functions with a search**, silent. A bisection has the right value and no derivative. `propagate_gum` returned a standard
+  uncertainty of 0.0010 instead of 0.0250, `form_hlrf(gradient="auto")` a probability of failure of 0.101 instead of 0.125 with `converged=True`,
+  and `laplace_approximation` the variance 1.00 instead of 0.46. Curvatures, brackets of vector fields, filters on groups and derivatives of
+  implicit functions lacked the same part ([ADR-0766](../../adr/ADR-0766-functions-that-are-differentiated.md)).
+- **Derivatives behind a cache**, silent: a function with `functools.lru_cache` returned the derivatives of an earlier call
+  ([ADR-0767](../../adr/ADR-0767-numbers-with-derivatives-are-no-keys.md)).
+
+### What takes longer now
+
+Right answers cost time in some places. The smallest times of five runs in turn, in microseconds:
+
+| Call | With kernels, before | Now | Without, before | Now |
+|---|---:|---:|---:|---:|
+| `power_growth`, 2 rows | 21 | 91 | 25 | 157 |
+| with 4 rows | 228 | 239 | 226 | 693 |
+| with 16 rows | 7,237 | 2,439 | 5,949 | 19,230 |
+| Equation of Lyapunov, 2 states | 11 | 26 | 13 | 66 |
+| with 4 states | 64 | 50 | 63 | 192 |
+| with 16 states | 33,768 | 388 | 27,505 | 4,252 |
+| Root of a block of Jordan with 8 rows and entries of 1,000 | 113 | 291 | 115 | 1,207 |
+| `matrix_function` for a block of Jordan with 2 rows | 114 | 209 | 143 | 288 |
+| with 8 rows | 921 | 948 | 933 | 4,517 |
+| Root of a matrix with 2 rows | 13 | 11 | 17 | 39 |
+| Its sign | 15 | 16 | 16 | 41 |
+| A ninth power, 2 rows | 7 | 6 | 10 | 23 |
+| with 16 rows | 743 | 123 | 738 | 976 |
+
+Of 144 calls of this kind, half of them without kernels, 41 take more than a tenth longer than before, and 92 are faster. Derivatives of a
+function of the user with more than eight comparisons cost one more run and six calls for each input, once
+([ADR-0766](../../adr/ADR-0766-functions-that-are-differentiated.md)).
+
+### All examples
+
+The 58 examples, unchanged but for one line that prints a time, take 258 s of processor time with the kernels. The library before this part
+takes 300 s, measured in turns with it. The target was 70 percent, and these are 86: **missed**. The 366 s in the plan were measured on a
+slower day of the same machine.
+
+One example fell from 35 to 1.9 s, because its law with `math` has a record now
+([ADR-0766](../../adr/ADR-0766-functions-that-are-differentiated.md)), and one with certified bounds from 14 to 9 s. The others gained little:
+the longest takes 16 s, and the time is spread over many small functions in Python.
+
+### Checks of this part
+
+| Check | Extent | Result |
+|---|---|---|
+| The tests of the kernels, each file in its own process | 43 files on Python 3.11, 3.12, 3.14 and 3.15.3, and on 3.14 and 3.15.3 without the lock | passed |
+| Random and spoiled arguments near the ends of the range of the floats | 755,000 comparisons for 151 functions | no difference, after the corrections of [ADR-0764](../../adr/ADR-0764-kernels-near-the-ends-of-the-range.md) |
+| Every sum of three numbers with 5 digits, and random sums | 43,243,551 and 30 million | no wrong one |
+| GCC 13.3 and Clang 18.1, `-O0` to `-O3`, for any x86-64 processor, for this one, and with one version of every loop | 24 modules | the same digests |
+| Addresses and undefined behaviour (GCC) | the tests of the kernels, with one version of every loop and for this processor | no report |
+| Memory that is read before it is written (Valgrind) | 12,080 ordinary and spoiled calls | no report, after a correction; a planted error is reported |
+| Races (GCC, with a Python 3.14.6 that was built for it) | the tests that start threads | no report about the module; a planted race is reported |
+| A C library whose functions have other last digits | thirteen modules in which one function is another one, and one in which all are | no difference, after corrections |
+| Every request for memory refused, alone and with all later ones | 149 kernels and the recorded loops, on Python 3.11 to 3.15.3, and on 3.15.3 without the lock | an error or the right result, and nothing left behind, after a correction of the test |
+| Other processors, in an emulator (QEMU 8.2) with Python 3.13 | 38 test files, with the benchmark cases, on ARM and on s390x | no difference; what starts a second Python cannot run there |
+| Windows, Python 3.13 in Wine | 33 test files with a module that uses the functions of Python, and with one that has those of MinGW | passed, the second after corrections |
+| Whole test suite with kernels | 1,074 test files on Python 3.13 | passed, after the correction of three tests that expected a refusal of `math` |
+| Whole test suite, every result of a kernel compared with its function | 1,074 test files on Python 3.13 | no difference |
+| Whole test suite without the module | 1,074 test files on Python 3.11 and on 3.15.3 | passed |
+| The tests without NumPy, Matplotlib and `mpmath` | the 167 files that name one of them, on Python 3.14 without the lock | passed or skipped, after the correction of 15 files |
+| Errors planted into the C files | 258, and six that only show without the lock | all found, one after its test had been extended |
+| Errors planted into the Python code | the 880 of 1,893 whose code or test this part changed | all found, one after its test had been extended |
+
+After the last change of a C file the compilers, the checks of memory and races, the planted errors in the files concerned, Windows, the
+tests of the kernels on the other versions of Python and the whole suite in the checked mode were repeated. What these checks found is corrected:
+
+- **Another C library.** The function `fma` of MinGW rounds twice, and one rest of a product in ten is wrong in the last digits. The kernel
+  for residuals used them. Two kernels for fits and three for Taylor models were missing in the tables that say what is left out where
+  the functions of Python differ. A test follows every call in the C files now
+  ([ADR-0717](../../adr/ADR-0717-other-systems-and-no-global-lock.md)).
+- **Memory that nobody had written.** The kernel for eigenvectors looked at a matrix that it could not read. No result depended on it.
+- **Names that were made anew.** The kernels for Taylor models put a new string into the cache of Python for the attributes of types at
+  every call. They use the one string that Python has for a name now.
+- **Missing memory.** While a record was compared with its function, a `MemoryError` was reported as another number.
+- **A test that did not end.** If all requests for memory fail, Python 3.11 can stay in a function with `finally` for good. The
+  kernels for chains ask functions of Python, so the test did not come back. They get densities in compiled code there
+  ([ADR-0701](../../adr/ADR-0701-compiled-kernels-with-the-same-bits.md)).
+- **Tests that knew only this machine.** Thirteen files needed `mpmath` without saying so, and five tests did not know a system on which
+  kernels are left out.
+
 ## Do the kernels return the bits of Python?
 
 | Check | Extent | Result |
@@ -506,10 +715,10 @@ tried at the end: the module was refused, but Clang had changed the arithmetic o
 
 ## What is not known
 
-- Only on x86-64 Linux were the kernels tested without an emulator. On Windows they ran in Wine with a module that MinGW had built, and
-  with the C library of Wine, whose functions are not those of Microsoft.
-  Nobody has built them with the compiler of Microsoft or run them on a Mac. The continuous integration will do both; its new jobs had not
-  run when this was written.
+- Nobody has built the kernels with the compiler of Microsoft. It refused one of the files on 2026-12-31, and the change has not been tried
+  since. On Windows they ran in Wine with a module that MinGW had built, and with the C library of Wine, whose functions are not those of
+  Microsoft. On a Mac and on Linux for ARM the continuous integration ran the kernels of the first five parts; those of the sixth ran on
+  ARM in an emulator only ([ADR-0717](../../adr/ADR-0717-other-systems-and-no-global-lock.md)).
 - `exp`, `log`, `sin` and the other functions of the C library agree with those of Python at 39 points each when the module is loaded.
   That they agree everywhere follows from the fact that both call the same library, and is not tested.
 - All times come from one virtual machine whose speed changes by a factor of up to 1.5 within minutes. Ratios of times that were measured
@@ -519,10 +728,14 @@ tried at the end: the module was refused, but Clang had changed the arithmetic o
 
 ## What remains to be done
 
-- A function of the user has to be handed over with `recorded`. Derivatives of functions that are not recorded gain nothing. A record takes
-  numbers one by one: functions that calculate with arrays of NumPy cannot be recorded.
-- The solver for stiff equations still calls the function of the user from Python, also if it is recorded, and so does every loop around a
-  function that is not recorded.
+- A function of the user has to be handed over with `recorded`, except in a probabilistic program. Derivatives of functions that are not
+  recorded gain nothing. A record takes numbers one by one: functions that calculate with arrays of NumPy cannot be recorded. Methods of an
+  object that use `math` are not copied, so they need `admath` ([ADR-0766](../../adr/ADR-0766-functions-that-are-differentiated.md)).
+- Every loop around a function that is not recorded still calls it from Python. Samplers make the record of a gradient anew for every run.
+- General matrices gain most of their speed from the kernels. Without them the cases of part S gain factors between 1.1 and 6.4, and the
+  smallest matrices lost time.
+- `matrix_function` refuses 32 of 80,689 random matrices without need, and `h_infinity_norm` 9 of 430 systems.
+- The examples spend their time in many small functions. A gain beyond the present one needs other methods, not other loops.
 - The laws of test statistics (Kolmogorov, Cramér and von Mises, Anderson and Darling) and the noncentral Student law were compared with
   references of 30 to 150 digits at some hundred points, but not with ball arithmetic at 100,000.
 - The wheels with kernels are not published. Everybody else who wants the kernels needs a compiler.

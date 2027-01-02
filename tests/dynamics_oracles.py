@@ -7,7 +7,7 @@ their source.
 
 from __future__ import annotations
 
-import mpmath
+from arbitrary_precision import mpmath
 
 #: Period and amplitude of the van der Pol oscillator for mu = 1, from three
 #: Newton steps on the closing condition with ``solution`` at 42 digits. The

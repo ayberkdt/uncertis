@@ -21,6 +21,11 @@ typedef struct {
     int code, out, first, second, third;
 } Operation;
 
+/* Equal operations one after the other, up to the one in front of ``stop`` */
+typedef struct {
+    int code, stop;
+} Run;
+
 typedef struct {
     PyObject_HEAD
     /* The numbers of a run: inputs, constants, then the results of operations. */
@@ -30,6 +35,12 @@ typedef struct {
     int *operand, *output;
     PyObject *called; /* functions and Paths */
     int alone;        /* whether nothing is called, so that Python is not needed */
+    /* The same operations in runs of equal ones, for one point; see arrange.c. Every result
+     * has a place of its own there, so there are more places. */
+    Operation *arranged;
+    Run *run;
+    int *listed, *found;
+    Py_ssize_t runs, room;
 } Record;
 
 typedef struct {
@@ -43,9 +54,27 @@ typedef struct {
     PyObject *reference;
 } Paths;
 
+/* Bring the operations of a new record into runs. 0 with an exception, or without one if a
+ * place is read before it is written */
+int arrange(Record *record);
+
 /* A new reference to the records. A search goes through the tuple that it got here, while a
  * Python function or another thread may put another one in its place. */
 PyObject *records_of(Paths *paths);
+/* The records of a function with so many inputs and outputs, for loops in other files; NULL
+ * for every other object */
+Paths *paths_of(PyObject *object, Py_ssize_t inputs, Py_ssize_t outputs);
+/* The number of operations of the record that is asked first */
+double operations_of(Paths *paths);
+/* The results at a point: 1, 0 if the function has to be called there, because no record holds
+ * or because a comparison with the function is due, or -1 with an exception. Whoever uses the
+ * results calls count_replay. */
+int replay_at(Paths *paths, const double *point, double *found);
+/* The same without a look at the comparisons, for a loop whose uses are counted at its end */
+int replay_in_loop(Paths *paths, const double *point, double *found);
+/* Whether so many points may be run before the next comparison with the function */
+int may_replay(Paths *paths, Py_ssize_t points);
+void count_replay(Paths *paths);
 /* A study from random numbers to the sums of the outputs; see survey.c */
 PyObject *run_survey(Paths *self, PyObject *const *args, Py_ssize_t count);
 

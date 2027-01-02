@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 import pickle
 import unittest
+from array import array
 from collections.abc import Sequence
 from dataclasses import FrozenInstanceError
 from fractions import Fraction as Q
@@ -137,6 +138,19 @@ def exp_float(p: Sequence[float]) -> float:
 
     """
     return math.exp(p[0]) * p[1]
+
+
+def in_c_floats(p: Sequence[float]) -> float:
+    """Return ``exp(x) y`` for numbers that were in an array of the language C.
+
+    No other numbers than floats get into it, also with a copy of this function.
+
+    References:
+        [EQ-AD-DUAL-001].
+
+    """
+    x, y = array("d", p)
+    return math.exp(x) * y
 
 
 def exp_dual(p: Sequence[float]) -> float:
@@ -405,9 +419,16 @@ class EvaluatorAdapterTests(unittest.TestCase):
 
     def test_errors_of_the_evaluator_propagate(self) -> None:
         """A forced mode on an unsupported function raises, as for the evaluator."""
-        provider = EvaluatorGradientProvider(exp_float, "forward")
+        provider = EvaluatorGradientProvider(in_c_floats, "forward")
         with self.assertRaises(AutodiffUnsupportedError):
             provider.value_and_grad([0.5, 2.0])
+        # A function with math has a copy with admath, and its calls count.
+        copied, exact = (
+            EvaluatorGradientProvider(function, "forward").value_and_grad((0.5, 2.0))
+            for function in (exp_float, exp_dual)
+        )
+        self.assertEqual((copied.value, copied.gradient), (exact.value, exact.gradient))
+        self.assertGreater(copied.function_evaluations, exact.function_evaluations)
         with self.assertRaises(TypeError):
             EvaluatorGradientProvider(3, "forward")  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
@@ -667,10 +688,16 @@ class ProductAdapterTests(unittest.TestCase):
             ProductGradientProvider(poly).value_and_grad([])
         with self.assertRaises(ValueError):
             ProductGradientProvider(poly, "forward").value_and_grad([])
-        with self.assertRaises(AutodiffUnsupportedError):
-            ProductGradientProvider(exp_float, "forward").value_and_grad([0.5, 2.0])
-        with self.assertRaises(AutodiffUnsupportedError):
-            ProductGradientProvider(exp_float, "reverse").value_and_grad([0.5, 2.0])
+        for mode, calls in (("forward", 2), ("reverse", 1)):
+            with self.assertRaises(AutodiffUnsupportedError):
+                ProductGradientProvider(in_c_floats, mode).value_and_grad([0.5, 2.0])
+            # The function with math refuses once, and its value is compared once.
+            provider = ProductGradientProvider(exp_float, mode)
+            known = ProductGradientProvider(exp_dual, mode).value_and_grad([0.5, 2.0])
+            for more in (2, 0):
+                found = provider.value_and_grad([0.5, 2.0])
+                self.assertEqual(found.gradient, known.gradient)
+                self.assertEqual(found.function_evaluations, calls + more)
 
 
 def decay_rhs(t: float, x: Sequence[float], theta: Sequence[float]) -> list[float]:

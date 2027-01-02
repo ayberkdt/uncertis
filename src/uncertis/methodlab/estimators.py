@@ -317,6 +317,9 @@ class ReplicateSummary:
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method(
+    "uncertis.summarize_replicate_draws", operation="methodlab.summary_of_draws"
+)
 def summarize_draws(name: str, draws: Sequence[Draw]) -> ReplicateSummary:
     """Summarize replicate draws by their sample moments.
 
@@ -419,6 +422,7 @@ def summarize(
 
 @_source("REF-GLASSERMAN-2003", where="Section 1.1.3", relation="background")
 @_source("REF-MATSUMOTO-NISHIMURA-1998", where=None, relation="background")
+@_scientific_method("uncertis.estimator_from_function", operation="methodlab.estimator")
 def estimator_from_function(
     name: str,
     function: Callable[[random.Random], float],

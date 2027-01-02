@@ -924,6 +924,10 @@ def interpretation_from_equivalence(
 
 @_equation("EQ-MEAS-INT-009")
 @_source("REF-SCHUIRMANN-1987", where=None, relation="background")
+@_scientific_method(
+    "uncertis.interpretation_from_noninferiority",
+    operation="measurement.data.interpretation_record",
+)
 def interpretation_from_noninferiority(
     record_id: str,
     objective: ScientificObjective,

@@ -50,6 +50,7 @@ from typing import ClassVar, Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.validation import (
     require_finite_real,
@@ -2174,10 +2175,12 @@ def _validated_rows(
         [REF-GENEST-GHOUDI-RIVEST-1995].
 
     """
+    data_u = plain(data_u)
     if isinstance(data_u, str | bytes) or not isinstance(data_u, Sequence):
         raise TypeError("data_u must be a sequence of rows")
     rows = []
     for row in data_u:
+        row = plain(row)
         if isinstance(row, str | bytes) or not isinstance(row, Sequence):
             raise TypeError("each row of data_u must be a sequence of numbers")
         rows.append(tuple(require_finite_real(value, name="data_u") for value in row))

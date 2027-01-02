@@ -39,6 +39,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.geometry import _entries as entries
 from uncertis.numerics.geometry._entries import Number
@@ -547,6 +548,7 @@ def from_flat(
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method("uncertis.tensor", operation="numerics.geometry.tensor")
 def tensor(chart: Chart, point: Sequence[Any], indices: str, components: Any) -> Tensor:
     """Return a tensor from its components.
 

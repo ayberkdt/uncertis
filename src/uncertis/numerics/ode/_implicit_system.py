@@ -11,21 +11,23 @@ import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from fractions import Fraction
 from operator import mul
-from typing import Any
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.numerics.autodiff._kink_policy import strict_kinks_active
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import jacobian as _dense_jacobian
-from uncertis.numerics.autodiff.sparse import SparsityPattern, sparse_jacobian
+from uncertis.numerics.autodiff.recording import RecordedFunction
+from uncertis.numerics.autodiff.sparse import SparsityPattern
 from uncertis.numerics.linalg._subspaces import null_space
 from uncertis.numerics.linalg.sparse import COOBuilder
 from uncertis.numerics.linalg.sparse_factorization import reverse_cuthill_mckee
 from uncertis.numerics.ode._elimination import PivotedFactor, SingularMatrixError
+from uncertis.numerics.ode._rows_by_duals import Entries, Rows, RowsByDuals
 
 __all__ = ["ConstraintFactor", "ImplicitSystem", "OutsideError", "Rows"]
-
-Rows = list[dict[int, float]]
 
 
 class OutsideError(ArithmeticError):
@@ -74,6 +76,8 @@ class ImplicitSystem:
         evaluations: Number of evaluations of ``f``, without those for derivatives.
         jacobians: Number of evaluations of the derivative.
         exact: Whether derivatives come from automatic differentiation or the user.
+        rhs: The function ``f``.
+        slopes: Its derivative by dual numbers.
         order: Order of the unknowns in the elimination.
 
     References:
@@ -101,16 +105,19 @@ class ImplicitSystem:
         self.parameters = None if parameters is None else tuple(map(float, parameters))
         if self.parameters is not None:
             finite_entries(self.parameters, "parameters")
-        self._rhs, self._given = rhs, jacobian
+        self.rhs, self._given = rhs, jacobian
+        self._known = Differentiated(rhs)
         self._thresholds = thresholds
         self.mass = _mass_rows(mass, size)
         self.plain = mass is None
         self.evaluations = self.jacobians = 0
         self.exact = True
-        self._pattern: SparsityPattern | None = None
-        self._compressed: bool | None = None
-        self._changing = False
-        self.order = list(range(size))
+        by_state = rhs if parameters is None else self._with_parameters
+        if not isinstance(by_state, RecordedFunction):
+            # Differences take the place of a derivative that does not exist.
+            by_state = Differentiated(by_state, copies=False)
+        self.slopes = RowsByDuals(by_state, size, self._sizes)
+        self.order = tuple(range(size))
         # Directions that the matrix does not see: constraints and free unknowns.
         self.left: list[list[float]] = []
         self.right: list[list[float]] = []
@@ -139,9 +146,7 @@ class ImplicitSystem:
         point, given = tuple(state), self.parameters
         try:
             raw = (
-                self._rhs(time, point)
-                if given is None
-                else self._rhs(time, point, given)
+                self.rhs(time, point) if given is None else self.rhs(time, point, given)
             )
             found = list(map(float, raw))
         except (ArithmeticError, ValueError) as error:
@@ -158,15 +163,24 @@ class ImplicitSystem:
 
     @_equation("EQ-ODE-DAE-001")
     def called(self, time: Any, state: Any, parameters: Any) -> Sequence[Any]:
-        """Call the function of the user with or without parameters.
+        """Call the function of the user, or its copy, for numbers with derivatives.
 
         References:
             [EQ-ODE-DAE-001].
 
         """
-        if self.parameters is None:
-            return self._rhs(time, state)
-        return self._rhs(time, state, parameters)
+        given = () if self.parameters is None else (parameters,)
+        return cast(Sequence[Any], self._known(time, state, *given))
+
+    @_equation("EQ-ODE-DAE-001")
+    def _with_parameters(self, time: float, state: Any) -> Sequence[Any]:
+        """Return the values of the function for its own parameters.
+
+        References:
+            [EQ-ODE-DAE-001].
+
+        """
+        return self.rhs(time, state, self.parameters)
 
     @_equation("EQ-ODE-DAE-001")
     def derivative(self, time: float, state: Sequence[float]) -> Rows:
@@ -205,11 +219,10 @@ class ImplicitSystem:
             return [{j: float(v) for j, v in enumerate(row) if v} for row in table]
         if self.exact:
             try:
-                return self._differentiated(
-                    lambda v: self.called(time, v, self.parameters), tuple(state)
-                )
+                return self._differentiated(time, tuple(state))
             except TypeError:
-                # The function is not written for dual numbers.
+                # The function is not written for dual numbers, or a search in it has
+                # no derivative.
                 self.exact = False
         return self._differences(time, state)
 
@@ -234,40 +247,39 @@ class ImplicitSystem:
             [list(row[size:]) for row in rows],
         )
 
+    @property
     @_equation("EQ-ODE-DAE-001")
-    def _differentiated(self, function: Any, point: tuple[float, ...]) -> Rows:
-        """Return a Jacobian by dual numbers, compressed if it has few entries.
+    def recorded(self) -> Entries | None:
+        """Return the entries of the derivative if they are taken from a record.
 
         References:
             [EQ-ODE-DAE-001]. No equation is evaluated.
 
         """
-        if self._compressed is None:
-            first = sparse_jacobian(function, point, method="forward")
-            self._compressed = 2 * first.forward_directions <= self.size
-            self._changing = bool(first.value_dependent)
-            self._pattern = first.plan.pattern
-            if self.size > 12:
-                self._order_unknowns(first.plan.pattern)
-        if not self._compressed:
-            table = _dense_jacobian(function, point)
-            return [{j: v for j, v in enumerate(row) if v != 0.0} for row in table]
-        found = sparse_jacobian(
-            function,
-            point,
-            pattern=None if self._changing else self._pattern,
-            method="forward",
-            check="none",
-        )
-        rows: Rows = [{} for _ in range(self.size)]
-        for i, j, value in found.matrix.to_triplets():
-            if value != 0.0:
-                rows[i][j] = value
+        if self._given is not None or not self.exact or strict_kinks_active():
+            return None
+        entries = self.slopes.entries
+        return None if entries is None or entries.record is None else entries
+
+    @_equation("EQ-ODE-DAE-001")
+    def _differentiated(self, time: float, point: tuple[float, ...]) -> Rows:
+        """Return a derivative by dual numbers, and order the unknowns at the first one.
+
+        References:
+            [EQ-ODE-DAE-001]. No equation is evaluated.
+
+        """
+        slopes = self.slopes
+        begins = slopes.first is None
+        rows = slopes(time, point)
+        if begins and self.size > 12 and slopes.first is not None:
+            pattern, mass = slopes.first, tuple(map(tuple, self.mass))
+            self.order = slopes.once(("order", mass), lambda: self._ordered(pattern))
         return rows
 
     @_equation("EQ-ODE-DAE-001")
-    def _order_unknowns(self, pattern: SparsityPattern) -> None:
-        """Choose an order in which the matrix has a narrow profile.
+    def _ordered(self, pattern: SparsityPattern) -> tuple[int, ...]:
+        """Return an order in which the matrix has a narrow profile.
 
         References:
             [EQ-ODE-DAE-001]. No equation is evaluated.
@@ -280,11 +292,26 @@ class ImplicitSystem:
         builder = COOBuilder((self.size, self.size))
         for i, j in pairs:
             builder.add(i, j, 1.0)
-        order = list(reverse_cuthill_mckee(builder.to_csr()))
+        order = tuple(reverse_cuthill_mckee(builder.to_csr()))
         place = {old: new for new, old in enumerate(order)}
         before = sum(abs(i - j) for i, j in pairs)
-        if sum(abs(place[i] - place[j]) for i, j in pairs) < before:
-            self.order = order
+        narrower = sum(abs(place[i] - place[j]) for i, j in pairs) < before
+        return order if narrower else tuple(range(self.size))
+
+    @_equation("EQ-ODE-DAE-001")
+    def _sizes(self, state: Sequence[float]) -> list[float]:
+        """Return a size for every unknown; the unknowns may have different units.
+
+        References:
+            [EQ-ODE-DAE-001]. No equation is evaluated.
+
+        """
+        # Nothing is known about the size of an unknown that is zero.
+        usual = max(map(abs, state)) or 1.0
+        return [
+            max(abs(y), 1e3 * threshold) or usual
+            for y, threshold in zip(state, self._thresholds, strict=True)
+        ]
 
     @_equation("EQ-ODE-DAE-001")
     def _differences(self, time: float, state: Sequence[float]) -> Rows:
@@ -299,10 +326,8 @@ class ImplicitSystem:
         count = self.evaluations
         base = self.value(time, state)
         rows: Rows = [{} for _ in range(self.size)]
-        # Nothing is known about the size of an unknown that is zero.
-        usual = max(map(abs, state)) or 1.0
-        for j in range(self.size):
-            step = 1.5e-8 * (max(abs(state[j]), 1e3 * self._thresholds[j]) or usual)
+        for j, size in enumerate(self._sizes(state)):
+            step = 1.5e-8 * size
             moved = list(state)
             moved[j] += step
             step = moved[j] - state[j]

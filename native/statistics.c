@@ -3,186 +3,23 @@
 #include "kernels.h"
 #include "exact.h"
 #include "sums.h"
+#include "ranks.h"
+#include <stdint.h>
 
 #define Real double
 #define CHOOSE(condition, yes, no) ((condition) ? (yes) : (no))
 
-/* The sum of numbers, rounded once, as math.fsum forms it. ``ones`` holds as many ones. The
- * caller sees to it that the numbers are moderate and not more than the method allows. */
-static int sum_once(const double *x, const double *ones, Py_ssize_t n, double *value)
-{
-    *value = 0.0;
-    return n == 0 || dot_rounded_once(x, ones, n, value);
-}
-
 /* -- Ranks ----------------------------------------------------------------------------- */
-
-typedef struct {
-    double value;
-    Py_ssize_t place;
-} Placed;
-
-/* Sort by the values, equal ones in their order; ``other`` is room for as many entries. The
- * sorted entries are where the result says; NULL if the user wants to stop. */
-static Placed *sorted(Placed *given, Placed *other, Py_ssize_t size)
-{
-    double work = 0.0;
-    for (Py_ssize_t start = 0; start < size; start += 16) {
-        const Py_ssize_t stop = start + 16 < size ? start + 16 : size;
-        for (Py_ssize_t k = start + 1; k < stop; k++) {
-            const Placed one = given[k];
-            Py_ssize_t j = k;
-            for (; j > start && one.value < given[j - 1].value; j--)
-                given[j] = given[j - 1];
-            given[j] = one;
-        }
-    }
-    for (Py_ssize_t wide = 16; wide < size; wide *= 2) {
-        if (!go_on(&work, 3.0 * (double)size))
-            return NULL;
-        for (Py_ssize_t start = 0; start < size; start += 2 * wide) {
-            const Py_ssize_t middle = start + wide < size ? start + wide : size;
-            const Py_ssize_t stop = middle + wide < size ? middle + wide : size;
-            Py_ssize_t a = start, b = middle, k = start;
-            while (a < middle && b < stop) {
-                const int second = given[b].value < given[a].value;
-                other[k++] = given[second ? b : a];
-                a += !second;
-                b += second;
-            }
-            memcpy(other + k, given + a, sizeof(Placed) * (size_t)(middle - a));
-            memcpy(other + k + (middle - a), given + b, sizeof(Placed) * (size_t)(stop - b));
-        }
-        Placed *swap = given;
-        given = other;
-        other = swap;
-    }
-    return given;
-}
 
 /* (sample,): the ranks from 1 on, with their mean for equal values */
 static PyObject *run_average_ranks(PyObject *const *args, Py_ssize_t count, PyObject *names)
 {
     const Py_ssize_t size = names == NULL && count == 1 ? length_of(args[0]) : -1;
     double *ranks = size < 0 ? NULL : doubles(size);
-    const size_t entries = (size_t)(2 * size + 1);
-    Placed *room = ranks == NULL ? NULL : PyMem_Malloc(sizeof(Placed) * entries);
     PyObject *result = NULL;
-    if (ranks != NULL && room == NULL)
-        PyErr_NoMemory();
-    int fine = room != NULL && load_vector(args[0], size, ranks, 0);
-    for (Py_ssize_t k = 0; fine && k < size; k++) {
-        fine = ranks[k] == ranks[k];
-        room[k].value = ranks[k];
-        room[k].place = k;
-    }
-    if (fine) {
-        const Placed *order = sorted(room, room + size, size);
-        for (Py_ssize_t start = 0, stop; order != NULL && start < size; start = stop + 1) {
-            stop = start;
-            while (stop + 1 < size && order[stop + 1].value == order[start].value)
-                stop++;
-            const double mean = 0.5 * (double)(start + stop) + 1.0;
-            for (Py_ssize_t k = start; k <= stop; k++)
-                ranks[order[k].place] = mean;
-        }
-        result = order == NULL ? NULL : vector_to_tuple(ranks, size);
-    }
-    PyMem_Free(room);
+    if (ranks != NULL && load_vector(args[0], size, ranks, 0) && average_ranks(ranks, size))
+        result = vector_to_tuple(ranks, size);
     PyMem_Free(ranks);
-    return result;
-}
-
-/* -- Products of a chain with itself ------------------------------------------------------ */
-
-#define TOGETHER 8
-
-/* The sums over i of x[i] * x[i + lag + l] for eight lags at once, each as the built-in sum
- * of Python forms it. Behind the ``size`` numbers there are as many zeros as lags: they make
- * the sums equally long and change none of them. */
-FOR_THIS_PROCESSOR
-static void lagged(const double *restrict x, Py_ssize_t size, Py_ssize_t lag,
-                   double *restrict found)
-{
-    double total[TOGETHER], rest[TOGETHER];
-    for (int l = 0; l < TOGETHER; l++) {
-        total[l] = 0.0;
-        rest[l] = 0.0;
-    }
-    for (Py_ssize_t i = 0; i < size - lag; i++) {
-        const double first = x[i], *others = x + i + lag;
-        for (int l = 0; l < TOGETHER; l++)
-            PLUS_TERM(total[l], rest[l], first * others[l]);
-    }
-    for (int l = 0; l < TOGETHER; l++)
-        found[l] = WITH_REST(total[l], rest[l]);
-}
-
-/* (centered, between): the autocorrelations up to the lag where Geyer's sequence stops */
-static PyObject *run_positive_sequence(PyObject *const *args, Py_ssize_t count,
-                                       PyObject *names)
-{
-    double between, work = 0.0;
-    const Py_ssize_t m = names == NULL && count == 2 ? length_of(args[0]) : -1;
-    if (m < 1 || m > MOST_TERMS || !load_number(args[1], &between))
-        return NULL;
-    PyObject *const *chains = items_of(args[0]);
-    const Py_ssize_t n = length_of(chains[0]), wide = n + TOGETHER;
-    if (n < 8 || n > PY_SSIZE_T_MAX / 64 / m)
-        return NULL;
-    double *x = doubles(m * wide + (TOGETHER + 1) * m + n);
-    if (x == NULL)
-        return NULL;
-    double *sums = x + m * wide, *ones = sums + TOGETHER * m, *found = ones + m;
-    double lags[TOGETHER], within = 0.0, pooled = 0.0;
-    const double all = (double)(n * m), size = (double)n;
-    Py_ssize_t known = 0, kept = 0;
-    int fine = 1, more = 1;
-    for (Py_ssize_t c = 0; fine && c < m; c++) {
-        fine = load_vector(chains[c], n, x + c * wide, 1);
-        ones[c] = 1.0;
-        for (Py_ssize_t k = n; k < wide; k++)
-            x[c * wide + k] = 0.0;
-    }
-    while (fine && more) {
-        /* The pair behind the last one, from the group of lags that has it */
-        if (kept == known) {
-            fine = go_on(&work, 10.0 * all);
-            for (Py_ssize_t c = 0; fine && c < m; c++) {
-                double group[TOGETHER];
-                lagged(x + c * wide, n, kept, group);
-                for (int l = 0; l < TOGETHER; l++) {
-                    sums[l * m + c] = group[l];
-                    fine = fine && moderate(group[l]);
-                }
-            }
-            for (int l = 0; fine && l < TOGETHER; l++)
-                fine = sum_once(sums + l * m, ones, m, lags + l);
-            known += TOGETHER;
-        }
-        if (!fine)
-            break;
-        const double *pair = lags + kept % TOGETHER;
-        if (kept == 0) {
-            within = pair[0] / all * size / (size - 1.0);
-            pooled = within * (size - 1.0) / size + between;
-            if (pooled <= 0.0)
-                break;
-        }
-        const double even = kept == 0 ? 1.0 : 1.0 - (within - pair[0] / all) / pooled;
-        const double odd = 1.0 - (within - pair[1] / all) / pooled;
-        const int stored = kept == 0 || even + odd >= 0.0;
-        found[kept] = stored || even > 0.0 ? even : 0.0;
-        found[kept + 1] = stored ? odd : 0.0;
-        more = kept < n - 5 && even + odd > 0.0;
-        kept += 2;
-    }
-    PyObject *result = NULL;
-    for (Py_ssize_t k = 0; fine && k < kept; k++)
-        fine = moderate(found[k]);
-    if (fine)
-        result = vector_to_tuple(found, kept);
-    PyMem_Free(x);
     return result;
 }
 
@@ -594,9 +431,157 @@ end:
     return found;
 }
 
+/* -- Spread and order of a sample ----------------------------------------------------------- */
+
+/* The steps of _scaled_moments in uncertis.stats.descriptive: subtract a refined mean, divide
+ * by a power of two so that the largest number lies in [0.5, 1), and add the squares. ``x``
+ * becomes the scaled deviations. */
+static int scaled_moments(double *x, double *other, Py_ssize_t n, double *total, int *exponent)
+{
+    double sum, rest, largest = 0.0, squares;
+    double *ones = other + n;
+    for (Py_ssize_t k = 0; k < n; k++)
+        ones[k] = 1.0;
+    if (!sum_once(x, ones, n, &sum))
+        return 0;
+    const double first = sum / (double)n;
+    for (Py_ssize_t k = 0; k < n; k++)
+        other[k] = x[k] - first;
+    if (!sum_once(other, ones, n, &rest))
+        return 0;
+    const double centre = first + rest / (double)n;
+    for (Py_ssize_t k = 0; k < n; k++) {
+        x[k] = x[k] - centre;
+        largest = fabs(x[k]) > largest ? fabs(x[k]) : largest;
+    }
+    *exponent = 0;
+    if (largest > 0.0)
+        frexp(largest, exponent);
+    /* The product with a power of two is rounded as ldexp rounds it. The power that belongs to
+     * deviations below the normal range is no double. */
+    const double scale = ldexp(1.0, -*exponent);
+    for (Py_ssize_t k = 0; k < n; k++)
+        x[k] = isfinite(scale) ? x[k] * scale : ldexp(x[k], -*exponent);
+    if (!sum_once(x, ones, n, &sum) || !dot_rounded_once(x, x, n, &squares))
+        return 0;
+    const double found = squares - sum * sum / (double)n;
+    *total = found > 0.0 ? found : 0.0;
+    return 1;
+}
+
+static PyObject *moments_of(PyObject *const *args, Py_ssize_t count, PyObject *names, int all)
+{
+    const Py_ssize_t n = names == NULL && count == 1 ? length_of(args[0]) : -1;
+    double *x = n < 1 || n > MOST_TERMS ? NULL : doubles(3 * n), total;
+    int exponent;
+    PyObject *found = NULL;
+    if (x != NULL && load_vector(args[0], n, x, 1) &&
+        scaled_moments(x, x + n, n, &total, &exponent))
+        found = all ? Py_BuildValue("(Ndi)", vector_to_tuple(x, n), total, exponent)
+                    : Py_BuildValue("(di)", total, exponent);
+    PyMem_Free(x);
+    return found;
+}
+
+/* (sample,): the scaled deviations, the sum of their squares and the exponent */
+static PyObject *run_scaled_moments(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return moments_of(args, count, names, 1);
+}
+
+/* (sample,): the same without the deviations */
+static PyObject *run_squared_spread(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    return moments_of(args, count, names, 0);
+}
+
+/* A double as an integer without a sign in the same order. The two zeros are equal. */
+static inline uint64_t rank_of(double value)
+{
+    uint64_t bits;
+    const double plain = value + 0.0; /* -0.0 becomes 0.0 */
+    memcpy(&bits, &plain, sizeof bits);
+    return bits ^ (bits >> 63 ? ~(uint64_t)0 : (uint64_t)1 << 63);
+}
+
+static inline double of_rank(uint64_t rank)
+{
+    const uint64_t bits = rank ^ (rank >> 63 ? (uint64_t)1 << 63 : ~(uint64_t)0);
+    double value;
+    memcpy(&value, &bits, sizeof value);
+    return value;
+}
+
+/* Sort by eleven binary places after the other, from the last ones on. Places that all numbers
+ * share are left out. The sorted ranks are where the result says. */
+enum { PLACES = 11, TURNS = 6, HEAPS = 1 << PLACES };
+static uint64_t *by_places(uint64_t *given, uint64_t *other, Py_ssize_t n, Py_ssize_t *heaps)
+{
+    memset(heaps, 0, sizeof(*heaps) * TURNS * HEAPS);
+    for (Py_ssize_t k = 0; k < n; k++)
+        for (int turn = 0; turn < TURNS; turn++)
+            heaps[turn * HEAPS + (given[k] >> (turn * PLACES) & (HEAPS - 1))]++;
+    for (int turn = 0; turn < TURNS; turn++) {
+        Py_ssize_t *heap = heaps + turn * HEAPS, start = 0;
+        const int shift = turn * PLACES;
+        if (heap[given[0] >> shift & (HEAPS - 1)] == n)
+            continue;
+        for (int h = 0; h < HEAPS; h++) {
+            const Py_ssize_t many = heap[h];
+            heap[h] = start;
+            start += many;
+        }
+        for (Py_ssize_t k = 0; k < n; k++)
+            other[heap[given[k] >> shift & (HEAPS - 1)]++] = given[k];
+        uint64_t *swap = given;
+        given = other;
+        other = swap;
+    }
+    return given;
+}
+
+/* (sample,): the numbers in increasing order, as a list. This is sorted() for floats. */
+static PyObject *run_sorted_floats(PyObject *const *args, Py_ssize_t count, PyObject *names)
+{
+    const Py_ssize_t n = names == NULL && count == 1 ? length_of(args[0]) : -1;
+    if (n < 256 || n > PY_SSIZE_T_MAX / 64)
+        return NULL; /* sorted() is as fast */
+    PyObject *made = NULL;
+    double *x = doubles(3 * n);
+    Py_ssize_t *heaps = PyMem_Malloc(sizeof(*heaps) * TURNS * HEAPS);
+    if (x != NULL && heaps == NULL)
+        PyErr_NoMemory();
+    if (x != NULL && heaps != NULL && load_vector(args[0], n, x, 0)) {
+        uint64_t *ranks = (uint64_t *)(void *)(x + n);
+        for (Py_ssize_t k = 0; k < n; k++)
+            ranks[k] = rank_of(x[k]);
+        ranks = by_places(ranks, ranks + n, n, heaps);
+        made = PyList_New(n);
+        Py_ssize_t zero = 0; /* zeros of both signs keep their order */
+        for (Py_ssize_t k = 0; made != NULL && k < n; k++) {
+            double value = of_rank(ranks[k]);
+            if (value == 0.0) {
+                while (x[zero] != 0.0)
+                    zero++;
+                value = x[zero++];
+            }
+            PyObject *number = PyFloat_FromDouble(value);
+            if (number == NULL)
+                Py_CLEAR(made);
+            else
+                PyList_SET_ITEM(made, k, number);
+        }
+    }
+    PyMem_Free(heaps);
+    PyMem_Free(x);
+    return made;
+}
+
 const KernelEntry statistics_kernels[] = {
+    {"scaled_moments", run_scaled_moments},
+    {"squared_spread", run_squared_spread},
+    {"sorted_floats", run_sorted_floats},
     {"average_ranks", run_average_ranks},
-    {"positive_sequence", run_positive_sequence},
     {"gaussian_rows", run_gaussian_rows},
     {"unbiased_sums", run_unbiased_sums},
     {"biased_sums", run_biased_sums},

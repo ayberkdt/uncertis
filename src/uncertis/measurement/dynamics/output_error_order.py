@@ -398,6 +398,10 @@ def select_output_error_order(
 
 
 @_equation("EQ-MEAS-SIG-134")
+@_scientific_method(
+    "uncertis.asymptotic_overfit_probability",
+    operation="stats.model_selection.overfit_probability",
+)
 def asymptotic_overfit_probability(criterion: str, extra: int, n: int) -> float:
     """Return the asymptotic probability of preferring a larger true model.
 

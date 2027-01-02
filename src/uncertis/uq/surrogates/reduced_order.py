@@ -596,6 +596,9 @@ def rbf_dictionary(
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method(
+    "uncertis.custom_dictionary", operation="uq.surrogates.function_dictionary"
+)
 def custom_dictionary(
     dimension: int,
     functions: Sequence[Callable[[Vector], float]],

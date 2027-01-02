@@ -54,6 +54,8 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.inverse.ensemble.regularized_eki import (
@@ -308,6 +310,7 @@ def _distance_matrix(values: object, rows: int, cols: int, name: str) -> Matrix:
         [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a nested sequence of real numbers")
     matrix = tuple(_vector(row, f"{name}[{i}]") for i, row in enumerate(values))
@@ -413,12 +416,7 @@ def localized_ensemble_kalman_update(
             parameter_observation_distances, n, m, "parameter_observation_distances"
         )
         d_gg = _distance_matrix(observation_distances, m, m, "observation_distances")
-        scale_d = max(1.0, max(max(row) for row in d_gg))
-        if any(
-            abs(d_gg[i][k] - d_gg[k][i]) > 1e-12 * scale_d
-            for i in range(m)
-            for k in range(i)
-        ):
+        if not is_symmetric(d_gg):
             raise ValueError("observation_distances must be symmetric")
         taper_xg = tuple(
             tuple(gaspari_cohn_taper(v, half_width) for v in row) for row in d_xg

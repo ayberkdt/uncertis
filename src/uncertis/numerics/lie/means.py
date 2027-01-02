@@ -39,6 +39,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.numerics.lie.groups import (
@@ -94,6 +95,7 @@ class GroupMean:
 @_source("REF-KARCHER-1977", where=None, relation="background")
 @_source("REF-AFSARI-2011", where=None, relation="background")
 @_source("REF-PENNEC-ARSIGNY-2013", where=None, relation="background")
+@_scientific_method("uncertis.intrinsic_mean", operation="numerics.lie.mean")
 def intrinsic_mean(
     elements: Sequence[GroupElement],
     weights: Sequence[float] | None = None,
@@ -167,6 +169,7 @@ def intrinsic_mean(
 
 @_equation("EQ-LIE-MEAN-004")
 @_source("REF-FLETCHER-ETAL-2009", where=None, relation="background")
+@_scientific_method("uncertis.intrinsic_median", operation="numerics.lie.median")
 def intrinsic_median(
     elements: Sequence[GroupElement],
     weights: Sequence[float] | None = None,

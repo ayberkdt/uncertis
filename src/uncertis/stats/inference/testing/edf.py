@@ -18,6 +18,7 @@ from uncertis.core import (
     SurvivalFunction,
     coerce_finite_sample,
 )
+from uncertis.core._checks import integer_at_least
 from uncertis.core.validation import (
     require_non_negative_integer,
     require_probability,
@@ -328,7 +329,8 @@ def kolmogorov_exact_sf(count: int, statistic: float) -> float:
         count: Positive sample size ``n``; the run time grows steeply with
             ``n`` (about 10 s for ``n = 700, d = 0.1``, minutes for
             ``n = 5000``).
-        statistic: Observed ``d`` in ``[0, 1]``.
+        statistic: Observed ``d``. The tail is one for a ``d`` of ``1/(2n)`` or
+            less and zero for a ``d`` of one or more.
 
     Returns:
         Exact null tail probability in ``[0, 1]``.
@@ -372,10 +374,14 @@ def smirnov_one_sided_sf(count: int, statistic: float) -> float:
 
     Args:
         count: Positive sample size ``n``.
-        statistic: Observed ``d`` in ``[0, 1]``.
+        statistic: Observed ``d``. The tail is one for a ``d`` of zero or less
+            and zero for a ``d`` of one or more.
 
     Returns:
         One-sided tail probability in ``[0, 1]``.
+
+    Raises:
+        ValueError: If ``count`` is not positive or ``statistic`` is NaN.
 
     Equation:
         [EQ-INF-GOF-KS-003].
@@ -384,11 +390,13 @@ def smirnov_one_sided_sf(count: int, statistic: float) -> float:
         [REF-BIRNBAUM-TINGEY-1951].
 
     """
+    n = integer_at_least(count, "count")
+    if statistic != statistic:
+        raise ValueError("statistic must not be NaN")
     if statistic <= 0.0:
         return 1.0
     if statistic >= 1.0:
         return 0.0
-    n = count
     log_terms: list[float] = []
     for j in range(n + 1):
         base = 1.0 - statistic - j / n

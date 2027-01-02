@@ -93,6 +93,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -175,11 +176,8 @@ def _symmetric_spd(matrix: Sequence[Sequence[float]], name: str, size: int) -> M
     values = as_matrix(matrix, name=name)
     if len(values) != size or any(len(row) != size for row in values):
         raise ValueError(f"{name} must be {size} by {size}")
-    for i in range(size):
-        for j in range(i):
-            scale = 1.0 + abs(values[i][j]) + abs(values[j][i])
-            if abs(values[i][j] - values[j][i]) > _SYMMETRY * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(values):
+        raise ValueError(f"{name} must be symmetric")
     cholesky(values)
     return values
 

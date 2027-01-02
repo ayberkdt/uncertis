@@ -76,6 +76,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
 from uncertis.core._checks import value_or_none
+from uncertis.core._plain import plain
 from uncertis.inverse._shared import is_finite as _all_finite
 from uncertis.inverse.nonlinear._fitting_units import (
     Measure,
@@ -133,6 +134,7 @@ def _vec(values: object, size: int, name: str, *, infinite: bool = False) -> Vec
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []
@@ -2006,6 +2008,7 @@ def variable_projection(
     sep = _Separable(
         basis, data, basis_derivative, derivative, step, jacobian, rank_tolerance
     )
+    initial = plain(initial)
     if isinstance(initial, (str, bytes)) or not isinstance(initial, Sequence):
         raise TypeError("initial must be a sequence of real numbers")
     alpha = _vec(initial, len(initial), "initial")

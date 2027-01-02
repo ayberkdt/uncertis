@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.core.arithmetic import require_arithmetic
@@ -303,6 +304,7 @@ def prove_zero(
 @_equation("EQ-VER-ZERO-001")
 @_source("REF-KRAWCZYK-1969", where=None, relation="background")
 @_source("REF-RUMP-2010", where="Section 13", relation="background")
+@_scientific_method("uncertis.verify_zero", operation="numerics.verified.zero")
 def verify_zero(
     function: Callable[[tuple[Any, ...]], Any], guess: Sequence[float]
 ) -> ZeroCertificate:
@@ -429,6 +431,7 @@ def _newton_box(
 @_equation("EQ-VER-ZERO-001")
 @_equation("EQ-VER-ZERO-002")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
+@_scientific_method("uncertis.find_all_zeros", operation="numerics.verified.all_zeros")
 def find_all_zeros(
     function: Callable[[tuple[Any, ...]], Any],
     box: Sequence[object],

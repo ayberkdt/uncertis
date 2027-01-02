@@ -30,7 +30,7 @@ from uncertis.measurement import (
     linear_kalman_filter,
     rts_smoother,
 )
-from uncertis.measurement.signal.spectral import _expm
+from uncertis.numerics.linalg import matrix_exponential
 
 
 def max_diff(
@@ -194,7 +194,7 @@ class DiscretizationTests(unittest.TestCase):
             [0.0, 0.0, 0.0, 0.0],
             [0.0, 0.0, dt, 0.0],
         ]
-        e = _expm(big)
+        e = matrix_exponential(big)
         f_vl = [[e[2][2], e[3][2]], [e[2][3], e[3][3]]]
         # Q = F E12 with F = E22'.
         e12 = [[e[0][2], e[0][3]], [e[1][2], e[1][3]]]

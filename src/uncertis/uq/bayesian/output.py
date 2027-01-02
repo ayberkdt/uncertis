@@ -38,9 +38,9 @@ from uncertis._scimeta import source as _source
 from uncertis.core import (
     RandomStream,
     require_finite_real,
-    require_probability,
     resolve_stream,
 )
+from uncertis.core._checks import open_level
 from uncertis.numerics.linalg import cholesky_semidefinite
 from uncertis.numerics.linalg.dense import Matrix
 from uncertis.uq.bayesian.type_a import MeanPosterior, NormalInverseGamma
@@ -495,7 +495,7 @@ def summarize_draws(
     n = len(ordered)
     if n < 2:
         raise ValueError("at least two draws are required")
-    ps = tuple(require_probability(p, name="probability") for p in probabilities)
+    ps = tuple(open_level(p, "probability") for p in probabilities)
     mean = math.fsum(ordered) / n
     sd = math.sqrt(math.fsum((v - mean) ** 2 for v in ordered) / (n - 1))
     quantiles = []

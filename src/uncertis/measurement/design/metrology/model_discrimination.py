@@ -61,7 +61,12 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import integer_at_least, known_number, seeded_generator
+from uncertis.core._checks import (
+    integer_at_least,
+    is_symmetric,
+    known_number,
+    seeded_generator,
+)
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.core.validation import (
     require_finite_real,
@@ -154,11 +159,8 @@ class DiscriminationModel:
         size = len(mean)
         if size == 0 or len(cov) != size or any(len(r) != size for r in cov):
             raise ValueError("prior_covariance must match prior_mean in size")
-        scale = max((abs(v) for r in cov for v in r), default=0.0) + 1.0
-        for i in range(size):
-            for j in range(i):
-                if abs(cov[i][j] - cov[j][i]) > 1e-12 * scale:
-                    raise ValueError("prior_covariance must be symmetric")
+        if not is_symmetric(cov):
+            raise ValueError("prior_covariance must be symmetric")
         cholesky_semidefinite(cov)
         object.__setattr__(self, "prior_mean", mean)
         object.__setattr__(self, "prior_covariance", cov)

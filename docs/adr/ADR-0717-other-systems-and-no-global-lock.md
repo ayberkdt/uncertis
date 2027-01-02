@@ -51,8 +51,13 @@ list while another thread was free to change it.
    last digits differ, and it does so without an option that allows it [REF-MSVC-VECTORIZER]. The comparison at
    the start would not notice, because it calls each function alone. A test looks for direct calls in the C files.
 10. **Two functions are used as Python uses them.** Python rounds results of `ldexp` below the normal range
-   itself on Windows, because older versions of the library there cut them off. The kernel for eigenvalues leaves
-   matrices with such numbers to Python. And `log1p` keeps the sign of a zero.
+   itself on Windows, because older versions of the library there cut them off. The kernels for eigenvalues and for
+   exponentials leave matrices with such numbers to Python. And `log1p` keeps the sign of a zero.
+11. **The rest of a product has to be exact.** Residuals, lengths and sums of products take what the rounding of a product
+   leaves out from the function `fma`. The standard of C wants it to round once. That of MinGW calculates with 64 binary
+   digits and rounds twice: 215,373 of 2,000,000 rests were wrong in the last digits. The module compares 64 rests with those
+   of split numbers when it is loaded. Where they differ, the kernels that need them are left out. The samples of lengths and
+   of sums of products at the start did not show it.
 
 ## Evidence
 
@@ -64,13 +69,25 @@ What was run here, and how:
 | Linux, Python 3.14 without the lock | natively | the same, and `tests/test_kernel_threads.py`; the lock stays off |
 | Linux on ARM and on s390x, which stores the highest byte first, Python 3.13 | emulated by QEMU | all tests of the kernels pass, except one that starts a second Python, which this emulation cannot; on ARM nothing is left to Python |
 | Windows, Python 3.13 of python-build-standalone | in Wine; the module was built by MinGW, and uses the same C library as Python. This is the one of Wine, not the one of Microsoft | all tests of the kernels pass, nothing is left to Python |
-| the same with the functions of MinGW | in Wine | all pass; 32 kernels and functions are left to Python |
+| the same with the functions of MinGW | in Wine | all pass; 69 kernels and functions are left to Python |
 | Linux, a Python 3.13 that Clang built for newer processors (x86-64-v3) | natively | all pass; four kernels for complex numbers are left to Python, which fuses products there |
-| macOS | compiled for both kinds of processors, not run | no warning |
-| the compiler of Microsoft | its choices of the preprocessor were read by Clang, not compiled by itself | no warning |
+| macOS on a processor of Apple, Clang 21, Python 3.11 and 3.15 | natively, in the continuous integration of 2026-12-31 | all tests of the kernels and 808 tests of the callers pass; with 3.15 four kernels for complex numbers are left to Python |
+| Linux on ARM, GCC 13.3, Python 3.11 and 3.15 | the same | all tests of the kernels pass, and nothing is left to Python |
+| the compiler of Microsoft, version 19.52 | the same | **the module was not built**; it is changed since and has not been built again |
 
-**The jobs of the continuous integration that decision 6 and 7 add have not run yet when this is written.**
-macOS and the compiler of Microsoft are tried there for the first time.
+**The first run of the continuous integration** was that of 2026-12-31. Eleven of twenty jobs passed. Nine failed for seven reasons,
+none of them a wrong number:
+
+- The compiler of Microsoft does not count the address of some functions of its library as a constant, so it refused the table of the
+  functions that programs may call. Each of them has a function of its own around it there now.
+- Python 3.15 can come without the compiled module `decimal`. The one in Python refuses integers with more than 4,300 digits, and a
+  test handed it larger ones.
+- Without the global lock objects are larger, and a test of the memory of a sparse matrix had a limit for the smaller ones. And such a
+  Python does not take its memory from the C library, as the check of addresses wanted.
+- From Python 3.14 on the kernel that factors the matrices of stiff steps divided by a pivot of zero before it left the matrix to Python.
+  The result was right; the sanitizer reported the division.
+- The table of the functions that a kernel calls lacked `erfc` for the incomplete beta function.
+- A test expected that nothing is left to Python on x86-64, also for modules that are changed on purpose.
 
 Two threads for one, each with data of its own, on two processor cores:
 
@@ -112,6 +129,13 @@ In a last module all functions return other numbers. This is the case of MinGW o
 to pass with it. They found that studies in constant memory
 ([ADR-0722](ADR-0722-studies-in-constant-memory.md)) had asked only whether the record of the model can be used, and not
 whether the laws and random numbers are those of Python. Both is corrected.
+
+**What a kernel uses, read from its text.** The run above finds an entry that is missing if one of 40 random calls has another
+last digit. Since 2027-01-01 a test reads the C files as well and follows every call from every kernel
+(`tests/native_calls.py`). Five kernels were missing in the tables. `fit_system` and `trial_step` form lengths as `math.hypot`
+does, and the kernels for products, sums and multiples of Taylor models add as the built-in `sum` does. A Python whose functions
+differ there would have got other last digits from them. The systems above were not concerned, except for MinGW, whose
+`fma` gave residuals and a fit other digits than Python.
 
 **Tests that knew only one C library.** 26 test files of the callers ran in Wine as well, with every result compared.
 Two tests failed because of the C library, not of a kernel. One expected two sums of logarithms in different orders to be

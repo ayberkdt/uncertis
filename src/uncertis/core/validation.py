@@ -11,6 +11,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import Followed
+from uncertis.core._plain import floats_of, plain
 from uncertis.core.kernels import compiled as _compiled
 
 _FLOAT = frozenset({float})
@@ -55,6 +56,9 @@ def require_non_negative_integer(value: object, *, name: str) -> int:
 
 @_equation("EQ-PROB-001")
 @_source("REF-KOLMOGOROV-1956", where="Chapter I, Section 2", relation="background")
+@_scientific_method(
+    "uncertis.require_probability", operation="core.validation.probability"
+)
 def require_probability(value: object, *, name: str = "p") -> float:
     """Validate and return a finite probability in the closed unit interval.
 
@@ -121,12 +125,14 @@ def require_finite_real(value: object, *, name: str) -> float:
     if type(value) is float and math.isfinite(value):
         # Fast path for the common case; the ABC check below is slow.
         return value
-    if isinstance(value, bool) or not isinstance(value, Real):
-        raise TypeError(f"{name} must be a real number")
-    if isinstance(value, Followed):
-        if not value.is_finite():
-            raise ValueError(f"{name} must be finite")
-        return cast(float, value)
+    # The test for a real number is slow; numbers of NumPy and integers pass without it.
+    if not isinstance(value, float) and type(value) is not int:
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise TypeError(f"{name} must be a real number")
+        if isinstance(value, Followed):
+            if not value.is_finite():
+                raise ValueError(f"{name} must be finite")
+            return cast(float, value)
     result = float(value)
     if not math.isfinite(result):
         raise ValueError(f"{name} must be finite")
@@ -139,6 +145,9 @@ def require_finite_real(value: object, *, name: str) -> float:
     review="locator_checked",
     relation="background",
     note="Locator read in the archived open-access copy (docs.python.org).",
+)
+@_scientific_method(
+    "uncertis.require_finite_complex", operation="core.validation.complex_number"
 )
 def require_finite_complex(value: object, *, name: str) -> complex:
     """Validate and return a finite complex number.
@@ -172,6 +181,10 @@ def require_finite_complex(value: object, *, name: str) -> complex:
     where="Python 3.12 math: math.isfinite",
     review="locator_checked",
     relation="background",
+)
+@_scientific_method(
+    "uncertis.require_non_negative_finite_real",
+    operation="core.validation.non_negative_number",
 )
 def require_non_negative_finite_real(value: object, *, name: str) -> float:
     """Validate and return a finite non-negative real number.
@@ -210,6 +223,7 @@ def require_non_negative_finite_real(value: object, *, name: str) -> float:
         "input contract."
     ),
 )
+@_scientific_method("uncertis.coerce_finite_sample", operation="core.validation.sample")
 def coerce_finite_sample(
     values: Iterable[object], *, name: str = "values"
 ) -> tuple[float, ...]:
@@ -231,13 +245,14 @@ def coerce_finite_sample(
         does not itself evaluate a statistical equation.
 
     """
-    given: tuple[Any, ...] = tuple(values)
-    if (
-        len(given) >= _MANY
-        and _FLOAT.issuperset(map(type, given))
-        and math.isfinite(sum(given))
-    ):
-        return given
+    given: tuple[Any, ...] = tuple(plain(values))
+    if len(given) >= _MANY:
+        floats = _FLOAT.issuperset(map(type, given))
+        if not floats:
+            given = floats_of(given)
+            floats = _FLOAT.issuperset(map(type, given))
+        if floats and math.isfinite(sum(given)):
+            return given
     result: list[float] = []
     isfinite = math.isfinite
     for index, value in enumerate(given):

@@ -26,18 +26,28 @@ References:
 from __future__ import annotations
 
 import cmath
+import math
 from collections.abc import Callable, Sequence
+from contextvars import ContextVar
 from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import _TapeOperand, _unsupported
 
 __all__ = ["ComplexSeries", "complex_expansion"]
 
 Terms = tuple[complex, ...]
+#: Where the arguments of the operations with a branch cut lie: a number, turned so that
+#: the cut lies on the real axis, and whether the cut is ``|x| > 1`` or ``x < 0``.
+Places = tuple[tuple[complex, bool], ...]
+
+_SEEN: ContextVar[list[tuple[complex, bool]] | None] = ContextVar("_SEEN", default=None)
 
 
 class ComplexSeries(_TapeOperand):
@@ -63,6 +73,7 @@ class ComplexSeries(_TapeOperand):
             [EQ-DA-COMPLEX-001]. No other equation is evaluated.
 
         """
+        coefficients = plain(coefficients)
         if not coefficients:
             raise ValueError("a series needs at least one coefficient")
         self.coefficients = tuple(map(complex, coefficients))
@@ -296,13 +307,17 @@ class ComplexSeries(_TapeOperand):
 
 @_equation("EQ-DA-COMPLEX-001")
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.complex_expansion", operation="numerics.approximation.taylor_coefficients"
+)
 def complex_expansion(
     function: Callable[[Any], Any], center: complex, order: int
 ) -> Terms:
     """Return ``f(c), f'(c), f''(c)/2, ...`` up to an order.
 
     Args:
-        function: A program written with operators and ``admath``.
+        function: A program written with operators and functions of ``math`` or
+            ``admath``.
         center: The complex number ``c``.
         order: Largest degree.
 
@@ -317,10 +332,68 @@ def complex_expansion(
     if order < 0:
         raise ValueError("order must not be negative")
     variable = ComplexSeries((center, *(1.0, *(0.0,) * order)[:order]))
-    found = function(variable)
+    found = Differentiated(function)(variable)
     if isinstance(found, ComplexSeries):
         return found.coefficients
     return (complex(found), *(0.0j,) * order)
+
+
+@_equation("EQ-DA-COMPLEX-001")
+def expansion_beside_cuts(
+    function: Callable[[Any], Any], center: complex, order: int
+) -> tuple[Terms, Places]:
+    """Return ``complex_expansion`` and where the function passes branch cuts.
+
+    Args:
+        function: A program written with operators and functions of ``math`` or
+            ``admath``.
+        center: The complex number.
+        order: Largest degree.
+
+    References:
+        [EQ-DA-COMPLEX-001]. No other equation is evaluated.
+
+    """
+    seen: list[tuple[complex, bool]] = []
+    token = _SEEN.set(seen)
+    try:
+        return complex_expansion(function, center, order), tuple(seen)
+    finally:
+        _SEEN.reset(token)
+
+
+@_equation("EQ-DA-COMPLEX-001")
+def on_two_sides(one: Places, two: Places) -> bool:
+    """Return whether a cut lies between the arguments of the same operations.
+
+    The way from one number to the other is taken as straight, so the numbers have to be
+    close to each other.
+
+    References:
+        [EQ-DA-COMPLEX-001]. No other equation is evaluated.
+
+    """
+    for (v, outside), (w, _) in zip(one, two, strict=False):
+        if math.copysign(1.0, v.imag) == math.copysign(1.0, w.imag):
+            continue
+        rise = v.imag - w.imag
+        meets = (w.real * v.imag - v.real * w.imag) / rise if rise else v.real
+        if abs(meets) > 1.0 if outside else meets < 0.0:
+            return True
+    return False
+
+
+@_equation("EQ-DA-COMPLEX-001")
+def _look(argument: complex, *, outside: bool = False) -> None:
+    """Write down the argument of an operation with a cut if somebody asks for it.
+
+    References:
+        [EQ-DA-COMPLEX-001]. No other equation is evaluated.
+
+    """
+    seen = _SEEN.get()
+    if seen is not None:
+        seen.append((argument, outside))
 
 
 # --------------------------------------------------------------------------
@@ -380,6 +453,7 @@ def _log(a: Terms) -> Terms:
     """
     if a[0] == 0.0:
         raise ValueError("the logarithm has no value at zero")
+    _look(a[0])
     found = [cmath.log(a[0])]
     for k in range(1, len(a)):
         rest = a[k] - sum(j * found[j] * a[k - j] for j in range(1, k)) / k
@@ -397,6 +471,7 @@ def _power(a: Terms, exponent: complex) -> Terms:
     """
     if a[0] == 0.0:
         raise ValueError("a power that is not whole has no series at zero")
+    _look(a[0])
     found = [a[0] ** exponent]
     for k in range(1, len(a)):
         total = sum(
@@ -473,6 +548,7 @@ def _atan(a: Terms) -> Terms:
         [EQ-DA-COMPLEX-001]. No other equation is evaluated.
 
     """
+    _look(complex(a[0].imag, -a[0].real), outside=True)
     one = (1.0 + 0.0j, *(0.0j,) * (len(a) - 1))
     return _integrated(
         cmath.atan(a[0]), _quotient(one, _shifted(_product(a, a), 1.0)), a
@@ -487,6 +563,7 @@ def _asin(a: Terms) -> Terms:
         [EQ-DA-COMPLEX-001]. No other equation is evaluated.
 
     """
+    _look(a[0], outside=True)
     square = tuple(-v for v in _product(a, a))
     return _integrated(cmath.asin(a[0]), _power(_shifted(square, 1.0), -0.5), a)
 

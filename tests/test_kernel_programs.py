@@ -140,7 +140,8 @@ class Programs(unittest.TestCase):
             run, reference = self.run_of(program)
             for _ in range(8 if run is not None else 0):
                 point = [stream.uniform(0.1, 2.0) for _ in range(3)]
-                found = run(point)
+                with use_kernels("on"):
+                    found = run(point)
                 if found is not None:
                     answered += 1
                     self.assertEqual(

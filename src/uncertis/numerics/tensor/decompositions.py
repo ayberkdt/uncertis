@@ -40,6 +40,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     integer_at_least,
@@ -141,6 +142,9 @@ def _block(kernels: Kernels, matrix: Matrix) -> Block:
 @_equation("EQ-TEN-RND-001")
 @_source("REF-OSELEDETS-2011", where=None, relation="background")
 @_source("REF-HALKO-MARTINSSON-TROPP-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.train_decomposition", operation="numerics.tensor.train_decomposition"
+)
 def train_decomposition(
     array: Any,
     *,
@@ -271,6 +275,9 @@ class TuckerForm:
 @_equation("EQ-TEN-TUCKER-001")
 @_source("REF-DELATHAUWER-ETAL-2000", where=None, relation="background")
 @_source("REF-DELATHAUWER-ETAL-2000B", where=None, relation="background")
+@_scientific_method(
+    "uncertis.tucker_decomposition", operation="numerics.tensor.tucker_form"
+)
 def tucker_decomposition(
     array: Any,
     *,
@@ -479,6 +486,9 @@ class CanonicalForm:
 @_equation("EQ-TEN-CP-002")
 @_source("REF-KOLDA-BADER-2009", where=None, relation="background")
 @_source("REF-CICHOCKI-PHAN-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.canonical_decomposition", operation="numerics.tensor.canonical_form"
+)
 def canonical_decomposition(
     array: Any,
     rank: int,

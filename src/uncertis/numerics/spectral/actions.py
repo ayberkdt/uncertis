@@ -40,8 +40,11 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
+from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.linalg import CSRMatrix, LinearOperator, symmetric_eigen
 
@@ -88,6 +91,9 @@ class ExponentialAction:
 
 @_equation("EQ-SPEC-ACT-001")
 @_source("REF-SODERLIND-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.growth_rate_bound", operation="numerics.spectral.growth_rate_bound"
+)
 def growth_rate_bound(matrix: Dense | CSRMatrix) -> float:
     """Return an upper bound of the largest eigenvalue of ``(A + A') / 2``.
 
@@ -147,6 +153,9 @@ def growth_rate_bound(matrix: Dense | CSRMatrix) -> float:
 @_equation("EQ-SPEC-ACT-001")
 @_source("REF-SAAD-1992", where=None, relation="background")
 @_source("REF-BOTCHEV-GRIMM-HOCHBRUCK-2013", where=None, relation="background")
+@_scientific_method(
+    "uncertis.exponential_action", operation="numerics.spectral.exponential_action"
+)
 def exponential_action(
     matrix: Dense | CSRMatrix | LinearOperator,
     vector: Sequence[float],
@@ -193,6 +202,7 @@ def exponential_action(
 @_equation("EQ-SPEC-ACT-002")
 @_source("REF-AL-MOHY-HIGHAM-2011", where=None, relation="background")
 @_source("REF-NIESEN-WRIGHT-2012", where=None, relation="background")
+@_scientific_method("uncertis.phi_action", operation="numerics.spectral.phi_action")
 def phi_action(
     matrix: Dense | CSRMatrix | LinearOperator,
     vectors: Sequence[Sequence[float]],
@@ -224,6 +234,7 @@ def phi_action(
 
     """
     integer_at_least(space, "space")
+    vectors = plain(vectors)
     if not vectors:
         raise ValueError("at least one vector is needed")
     finite_entries(vectors, "vectors")
@@ -304,6 +315,9 @@ class RosenbrockSolution:
 
 @_equation("EQ-SPEC-ACT-003")
 @_source("REF-HOCHBRUCK-OSTERMANN-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.exponential_rosenbrock", operation="numerics.ode.exponential_integration"
+)
 def exponential_rosenbrock(
     function: Callable[[Sequence[Any]], Sequence[Any]],
     start: Sequence[float],
@@ -350,13 +364,14 @@ def exponential_rosenbrock(
     if not step > 0.0:
         raise ValueError("the first step must be positive")
     states = [tuple(state)]
+    known = Differentiated(function)
     accepted = rejected = products = 0
     shortest = 1e-14 * (plan[-1] - plan[0])
     for stop in plan[1:]:
         while now < stop:
             size = min(step, stop - now)
             new, error, used = _rosenbrock_step(
-                function, jacobian, state, size, 0.01 * tolerance, space
+                known, jacobian, state, size, 0.01 * tolerance, space
             )
             products += used
             whole = max(whole, math.hypot(*new)) if math.isfinite(error) else whole

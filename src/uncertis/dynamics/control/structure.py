@@ -23,7 +23,8 @@ Main entry points:
     ``feedback_linearizability``: whether the whole state can be made linear.
 
 Assumptions:
-    Analytic fields, written with operators and ``admath``. Inputs may have both signs.
+    Analytic fields, written with operators and functions of ``math`` or ``admath``.
+    Inputs may have both signs.
 
 Common pitfalls:
     - A rank below the dimension at some depth is not a proof that states cannot be
@@ -52,7 +53,9 @@ from itertools import permutations
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra import TruncatedSeries, taylor_expand
 
 __all__ = [
@@ -284,6 +287,9 @@ class FeedbackLinearizability:
 @_equation("EQ-CTRL-LIE-001")
 @_source("REF-SUSSMANN-JURDJEVIC-1972", where=None, relation="background")
 @_source("REF-HERMANN-KRENER-1977", where=None, relation="background")
+@_scientific_method(
+    "uncertis.accessibility", operation="dynamics.control.accessibility"
+)
 def accessibility(
     system: ControlAffineSystem, point: Sequence[Number], *, depth: int = 5
 ) -> Accessibility:
@@ -334,6 +340,10 @@ def accessibility(
 @_equation("EQ-CTRL-LIE-002")
 @_source("REF-SUSSMANN-1987", where=None, relation="background")
 @_source("REF-SUSSMANN-1983", where=None, relation="background")
+@_scientific_method(
+    "uncertis.small_time_controllability",
+    operation="dynamics.control.local_controllability",
+)
 def small_time_controllability(
     system: ControlAffineSystem, point: Sequence[Number], *, depth: int = 5
 ) -> LocalControllability:
@@ -426,6 +436,9 @@ def small_time_controllability(
 
 @_equation("EQ-CTRL-LIE-003")
 @_source("REF-HERMANN-KRENER-1977", where=None, relation="background")
+@_scientific_method(
+    "uncertis.observability", operation="dynamics.control.observability"
+)
 def observability(
     system: ControlAffineSystem, point: Sequence[Number], *, depth: int | None = None
 ) -> Observability:
@@ -477,6 +490,9 @@ def observability(
 
 @_equation("EQ-CTRL-LIE-004")
 @_source("REF-ISIDORI-1995", where=None, relation="background")
+@_scientific_method(
+    "uncertis.relative_degree", operation="dynamics.control.relative_degree"
+)
 def relative_degree(
     system: ControlAffineSystem, point: Sequence[Number]
 ) -> RelativeDegree:
@@ -534,6 +550,10 @@ def relative_degree(
 
 @_equation("EQ-CTRL-LIE-005")
 @_source("REF-ISIDORI-1995", where=None, relation="background")
+@_scientific_method(
+    "uncertis.feedback_linearizability",
+    operation="dynamics.control.feedback_linearization",
+)
 def feedback_linearizability(
     system: ControlAffineSystem, point: Sequence[Number], *, order: int = 4
 ) -> FeedbackLinearizability:
@@ -757,9 +777,10 @@ class _Fields:
         if function is None:
             return ()
         center = [Fraction(v) if self.exact else float(v) for v in point]
+        known = Differentiated(function)
         return tuple(
             taylor_expand(
-                lambda x: tuple(function(x)), center, self.order, exact=self.exact
+                lambda x: tuple(known(x)), center, self.order, exact=self.exact
             ).components
         )
 

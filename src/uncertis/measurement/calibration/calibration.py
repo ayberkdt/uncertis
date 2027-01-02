@@ -38,7 +38,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
-from uncertis.core._checks import finite_entries
+from uncertis.core._checks import finite_entries, is_symmetric
 from uncertis.core.random_streams import check_seed
 from uncertis.uq import BudgetEntry, UncertaintyBudget
 
@@ -614,7 +614,7 @@ def deming_slope(sxx: float, szz: float, sxz: float, variance_ratio: float) -> f
 
     Args:
         sxx: Centred sum of squares of the references (positive).
-        szz: Centred sum of squares of the indications.
+        szz: Centred sum of squares of the indications (not negative).
         sxz: Centred cross-product (non-zero).
         variance_ratio: ``lam = sigma_z^2 / sigma_x^2``, positive or
             ``math.inf``.
@@ -623,14 +623,16 @@ def deming_slope(sxx: float, szz: float, sxz: float, variance_ratio: float) -> f
         The slope.
 
     Raises:
-        ValueError: If ``sxz`` is zero (the slope is not identified) or the
-            ratio is not positive.
+        ValueError: If ``sxz`` is zero (the slope is not identified), the ratio
+            or ``sxx`` is not positive, or ``szz`` is negative.
 
     References:
         [EQ-MEAS-CAL-002], [REF-CANTRELL-2008].
 
     """
     finite_entries((sxx, szz, sxz), "the sums of squares and products")
+    if sxx <= 0.0 or szz < 0.0:
+        raise ValueError("sxx must be positive and szz must not be negative")
     lam = float(variance_ratio)
     if math.isnan(lam) or lam <= 0.0:
         raise ValueError("variance_ratio must be positive")
@@ -1075,8 +1077,8 @@ def inverse_prediction(
     ]
     if len(rows) != 2 or any(len(row) != 2 for row in rows):
         raise ValueError("covariance must be 2 by 2 in (slope, intercept) order")
-    vaa, vab, vba, vbb = rows[0][0], rows[0][1], rows[1][0], rows[1][1]
-    if abs(vab - vba) > 1e-12 * max(1.0, abs(vab)) or vaa < 0.0 or vbb < 0.0:
+    vaa, vab, vbb = rows[0][0], rows[0][1], rows[1][1]
+    if not is_symmetric(rows) or vaa < 0.0 or vbb < 0.0:
         raise ValueError("covariance must be symmetric with non-negative variances")
     if vab * vab > vaa * vbb * (1.0 + 1e-12):
         raise ValueError("covariance is not positive semidefinite")

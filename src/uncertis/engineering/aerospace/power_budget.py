@@ -417,6 +417,10 @@ class PowerDesign:
 
 
 @_equation("EQ-AERO-POWER-003")
+@_scientific_method(
+    "uncertis.demonstration_design",
+    operation="engineering.aerospace.power_budget.demonstration_design",
+)
 def demonstration_design() -> PowerDesign:
     """Return a *synthetic* design: 600 km, beta 0, invented parameters.
 

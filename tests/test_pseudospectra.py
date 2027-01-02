@@ -5,8 +5,10 @@ from __future__ import annotations
 import math
 import random
 import unittest
+from fractions import Fraction
 from typing import Any
 
+from uncertis.numerics.linalg import symmetric_eigen
 from uncertis.numerics.spectral import (
     SpectralBounds,
     distance_to_instability,
@@ -24,6 +26,49 @@ from uncertis.numerics.spectral.pseudospectra import _line_is_free
 def shifted_block(gain: float, rate: float = 1.0) -> list[list[float]]:
     """Return a block with the eigenvalue ``-rate`` twice and a coupling."""
     return [[-rate, gain], [0.0, -rate]]
+
+
+Exact = list[list[Fraction]]
+
+
+def exact_product(a: Exact, b: Exact) -> Exact:
+    """Return a product without rounding errors."""
+    columns = list(zip(*b, strict=True))
+    return [
+        [sum(map(Fraction.__mul__, row, column), Fraction(0)) for column in columns]
+        for row in a
+    ]
+
+
+def largest_singular_value(rows: Exact) -> float:
+    """Return the norm of a matrix from its fractions."""
+    top = max(abs(v) for row in rows for v in row)
+    square = exact_product([list(c) for c in zip(*rows, strict=True)], rows)
+    values, _ = symmetric_eigen(
+        tuple(tuple(float(v / top**2) for v in row) for row in square)
+    )
+    return float(top) * math.sqrt(values[-1])
+
+
+def unit_rows(n: int) -> Exact:
+    """Return the unit matrix."""
+    return [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+
+
+def hidden_chain(seed: int, n: int) -> Exact:
+    """Return ``P N P^(-1)`` in whole numbers for a strict triangle ``N``."""
+    draw = random.Random(seed)
+    rows = [
+        [Fraction(draw.randint(-9, 9) if j > i else 0) for j in range(n)]
+        for i in range(n)
+    ]
+    for _ in range(12):
+        i, j = draw.sample(range(n), 2)
+        share = draw.choice((-2, -1, 1, 2))
+        rows[i] = [x + share * y for x, y in zip(rows[i], rows[j], strict=True)]
+        for row in rows:
+            row[j] -= share * row[i]
+    return rows
 
 
 class BoundsCase(unittest.TestCase):
@@ -186,6 +231,155 @@ class GrowthTests(BoundsCase):
         with self.assertRaises(ValueError):
             power_growth([[1.0]])
 
+    def test_exponentials_of_whole_numbers(self) -> None:
+        """``exp(-t) (1 + t N + t^2 N^2/2 + ...)`` is known without rounding errors."""
+        for seed in range(12):
+            n = 3 + seed % 3
+            chain = hidden_chain(seed, n)
+            matrix = [
+                [float(v - (i == j)) for j, v in enumerate(row)]
+                for i, row in enumerate(chain)
+            ]
+            with self.subTest(seed=seed):
+                found = transient_growth(matrix)
+                time: Any = found.point
+                near = max(
+                    self.norm_of_chain(chain, time * (1.0 + 2e-3 * k))
+                    for k in range(-15, 16)
+                )
+                self.contains(found, near, 1.1e-3 * near)
+                self.assertGreater(near, 30.0)
+                self.assertLess(found.evaluations, 1500)
+                for k in range(1, 40):
+                    other = self.norm_of_chain(chain, 0.25 * k)
+                    self.assertLessEqual(other, found.upper)
+
+    def norm_of_chain(self, chain: Exact, time: float) -> float:
+        """Return the norm of ``exp(t (N - 1))``."""
+        n = len(chain)
+        total, power, factor = unit_rows(n), unit_rows(n), Fraction(1)
+        for k in range(1, n):
+            power = exact_product(power, chain)
+            factor *= Fraction(time) / k
+            total = [
+                [x + factor * y for x, y in zip(r, s, strict=True)]
+                for r, s in zip(total, power, strict=True)
+            ]
+        return math.exp(-time) * largest_singular_value(total)
+
+    def test_fast_start_and_slow_decay(self) -> None:
+        """The norm grows within ``1e-8`` and decays within ten units of time."""
+        gain = 1e8
+        found = transient_growth([[-0.1, gain], [0.0, -0.2]])
+        exact = 0.0
+        for k in range(-200, 201):
+            time = math.log(2.0) / 0.1 * (1.0 + 1e-4 * k)
+            one, two = math.exp(-0.1 * time), math.exp(-0.2 * time)
+            corner = gain * (one - two) / 0.1
+            total = one**2 + two**2 + corner**2
+            root = math.sqrt(total**2 - 4.0 * (one * two) ** 2)
+            exact = max(exact, math.sqrt(0.5 * (total + root)))
+        self.contains(found, exact, 1.1e-3 * exact)
+        self.assertLess(found.evaluations, 500)
+
+    def test_slow_block(self) -> None:
+        """The norm ``t exp(-s t)`` grows for ``2^54`` units of time."""
+        slow = 2.0**-54
+        found = transient_growth([[-slow, 1.0], [0.0, -slow]])
+        self.contains(found, math.exp(-1.0) / slow, 1.1e-3 / slow)
+        self.assertLess(found.evaluations, 1000)
+
+    def test_powers_with_large_terms(self) -> None:
+        """Powers of the matrix of ``(x - r)^n``, whose large terms cancel."""
+        for n, rate in ((4, 0.75), (5, 0.9375), (6, 0.5), (6, 0.875), (6, 0.9)):
+            parts = [math.comb(n, k) * (-rate) ** k for k in range(1, n + 1)]
+            matrix = [[-v for v in parts]]
+            matrix += [[float(j == i) for j in range(n)] for i in range(n - 1)]
+            step = [[Fraction(v) for v in row] for row in matrix]
+            with self.subTest(n=n, rate=rate):
+                found = power_growth(matrix)
+                place: Any = found.point
+                power, exact = unit_rows(n), 1.0
+                for _ in range(int(2.0 * place)):
+                    power = exact_product(power, step)
+                    exact = max(exact, largest_singular_value(power))
+                self.assertLessEqual(found.lower, exact)
+                self.assertLessEqual(exact, found.upper)
+                self.assertLess(found.upper - found.lower, 1e-4 * exact)
+
+    def test_powers_of_whole_numbers(self) -> None:
+        """``(r + N)^k`` by the theorem of the binomial; the norms reach a billion."""
+        rate, n = Fraction(15, 16), 5
+        for seed in (2, 6, 7):
+            chain = hidden_chain(seed, n)
+            matrix = [
+                [float(v + rate * (i == j)) for j, v in enumerate(row)]
+                for i, row in enumerate(chain)
+            ]
+            with self.subTest(seed=seed):
+                found = power_growth(matrix)
+                place: Any = found.point
+                exact = max(
+                    self.norm_of_power(chain, rate, k)
+                    for k in range(int(place) - 3, int(place) + 4)
+                )
+                self.assertLessEqual(found.lower, exact)
+                self.assertLessEqual(exact, found.upper)
+                self.assertGreater(exact, 8e6)
+
+    def norm_of_power(self, chain: Exact, rate: Fraction, k: int) -> float:
+        """Return the norm of ``(r + N)^k``."""
+        n = len(chain)
+        power = unit_rows(n)
+        total = [[rate**k * v for v in row] for row in power]
+        for j in range(1, n):
+            power = exact_product(power, chain)
+            share = math.comb(k, j) * rate ** (k - j)
+            total = [
+                [x + share * y for x, y in zip(r, s, strict=True)]
+                for r, s in zip(total, power, strict=True)
+            ]
+        return largest_singular_value(total)
+
+    def test_slow_powers(self) -> None:
+        """A block whose powers grow for 65,536 steps, and the one with ``-A``."""
+        rate = 1.0 - 2.0**-16
+        exact = 0.0
+        for k in range(2**16 - 50, 2**16 + 51):
+            corner = k * math.exp((k - 1) * math.log1p(-(2.0**-16)))
+            exact = max(exact, corner)
+        for sign in (1.0, -1.0):
+            found = power_growth([[sign * rate, sign], [0.0, sign * rate]])
+            self.contains(found, exact, 1e-4 * exact)
+            self.assertLess(found.evaluations, 600)
+
+    def test_complex_matrices(self) -> None:
+        """A change of the phases of the states keeps all norms."""
+        real = [[-1.0, 9.0, 2.0], [0.0, -0.5, -7.0], [0.01, 0.0, -2.0]]
+        phases = [1.0 + 0.0j, 0.6 + 0.8j, -0.28 + 0.96j]
+        turned = [
+            [p * v * q.conjugate() for v, q in zip(row, phases, strict=True)]
+            for p, row in zip(phases, real, strict=True)
+        ]
+        one, two = transient_growth(real), transient_growth(turned)
+        self.assertLess(abs(one.lower - two.lower), 1e-3 * one.lower)
+        self.assertLessEqual(max(one.lower, two.lower), min(one.upper, two.upper))
+        for rows in (real, turned):
+            for row in rows:
+                for j, v in enumerate(row):
+                    row[j] = 0.2 * v
+        one, two = power_growth(real), power_growth(turned)
+        self.assertAlmostEqual(one.middle, two.middle, delta=1e-9 * one.middle)
+        self.assertEqual(one.point, two.point)
+
+    def test_hidden_stability(self) -> None:
+        """A change by a rounding error makes these matrices unstable."""
+        slow = 2.0**-40
+        with self.assertRaisesRegex(ArithmeticError, "rounding errors"):
+            transient_growth([[1.0 - slow, -1.0], [1.0, -1.0 - slow]])
+        with self.assertRaisesRegex(ArithmeticError, "rounding errors"):
+            power_growth([[2.0 - slow, -1.0], [1.0, -slow]])
+
     def test_constant_of_kreiss(self) -> None:
         """One for normal matrices; below the growth for all."""
         found = kreiss_constant([[-1.0, 0.0], [0.0, -3.0]])
@@ -253,6 +447,31 @@ class RangeAndGainTests(BoundsCase):
             self.assertAlmostEqual(
                 abs(point), math.sqrt(1.0 - 2.0 * damping**2), delta=1e-4
             )
+
+    def test_gain_of_fast_and_slow_states(self) -> None:
+        """Filters whose poles span nine powers of ten have the gain one at zero."""
+        for poles in ((1.0, 10.0, 100.0, 1000.0), (1e-3, 1e3, 1e6)):
+            n = len(poles)
+            series = [1.0]
+            for p in poles:
+                series = [
+                    a + p * b
+                    for a, b in zip([*series, 0.0], [0.0, *series], strict=True)
+                ]
+            a = [
+                [-series[j + 1] if i == 0 else float(i == j + 1) for j in range(n)]
+                for i in range(n)
+            ]
+            with self.subTest(poles=poles):
+                found = h_infinity_norm(
+                    a,
+                    [[float(i == 0)] for i in range(n)],
+                    [[0.0] * (n - 1) + series[-1:]],
+                )
+                self.assertLessEqual(found.lower, 1.0 + 1e-12)
+                self.assertGreater(found.lower, 0.9999)
+                self.assertGreaterEqual(found.upper, 1.0)
+                self.assertLess(found.upper, 1.002)
 
     def test_gain_at_high_frequencies(self) -> None:
         """A direct path can be the largest gain."""

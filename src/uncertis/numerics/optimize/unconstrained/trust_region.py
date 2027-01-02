@@ -52,6 +52,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import bounded_real as _real
 from uncertis.core._checks import integer_at_least as _positive_int
 from uncertis.core._checks import value_or_none
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg import Vector, dot, norm
 from uncertis.numerics.optimize._objective_unit import UNIT_ONE, ObjectiveUnit
 from uncertis.numerics.optimize._variable_unit import (
@@ -212,6 +213,7 @@ def _vector(values: object, size: int | None, name: str) -> Vector:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []

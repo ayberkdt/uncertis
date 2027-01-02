@@ -648,6 +648,7 @@ For `y >= 0` and `w_jk >= 0` with `sum_k w_jk = 1` and `c + sum_jk y_j w_jk a_jk
 - Source: [REF-NOCEDAL-WRIGHT-2006, Section 8.1].
   - [REF-NOCEDAL-WRIGHT-2006](../references.md#ref-nocedal-wright-2006): Jorge Nocedal and Stephen J. Wright. *Numerical Optimization*. 2nd edition. Springer, 2006. DOI: [10.1007/978-0-387-40065-5](https://doi.org/10.1007/978-0-387-40065-5).
 - Used by:
+  - [EQ-AD-CONFIRM-001](numerics.md#eq-ad-confirm-001--a-slope-that-the-values-of-the-function-contradict) A slope that the values of the function contradict (register Source)
   - [EQ-FILT-EKF-001](inverse.filtering.md#eq-filt-ekf-001--extended-kalman-filter-linearization) Extended Kalman filter linearization (register Domain)
   - [EQ-INF-BAND-002](stats.inference.md#eq-inf-band-002--delta-method-pointwise-cdf-band) Delta-method pointwise CDF band (code `stats.inference.estimation.parameter_bands._delta_error` via `numerics.optimize.finite_differences.central_gradient`)
   - [EQ-OED-LAP-001](measurement.design.md#eq-oed-lap-001--laplace-gauss-newton-eig-in-prior-standard-space) Laplace (Gauss-Newton) EIG in prior standard space (code `measurement.design.bayesian.expected_gain.BayesianDesignProblem.standard_jacobian` via `numerics.optimize.finite_differences.central_jacobian`)
@@ -1610,6 +1611,8 @@ Accept step `alpha` when `f(x + alpha p) <= f(x) + c alpha grad f(x)' p` with
   - [EQ-OPT-UNIT-004](numerics.optimize.md#eq-opt-unit-004--size-of-an-unknown-from-the-objective) Size of an unknown from the objective (code `numerics.optimize.unconstrained.bfgs.minimize_bfgs` via `numerics.optimize._variable_unit.felt_sizes`)
 - Used by:
   - [EQ-AD-FOR-001](numerics.md#eq-ad-for-001--forward-over-reverse-hessian-and-hessian-vector-product) Forward-over-reverse Hessian and Hessian-vector product (code `stats.inference.mcmc.core.laplace_approximation` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
+  - [EQ-AD-HESSIAN-001](numerics.md#eq-ad-hessian-001--forward-over-forward-hessian) Forward-over-forward Hessian (code `stats.inference.mcmc.core.laplace_approximation` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
+  - [EQ-AD-REVERSE-001](numerics.md#eq-ad-reverse-001--reverse-mode-adjoint-sweep) Reverse-mode (adjoint) sweep (code `stats.inference.mcmc.core.laplace_approximation` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
   - [EQ-DA-4DVAR-001](inverse.assimilation.md#eq-da-4dvar-001--strong-constraint-4d-var-cost) Strong-constraint 4D-Var cost (code `inverse.assimilation.fourdvar._bfgs_result` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
   - [EQ-DA-4DVAR-004](inverse.assimilation.md#eq-da-4dvar-004--weak-constraint-4d-var-cost) Weak-constraint 4D-Var cost (code `inverse.assimilation.fourdvar._bfgs_result` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)
   - [EQ-INF-MLE-GEN-001](stats.inference.md#eq-inf-mle-gen-001--generic-likelihood-maximization-in-unconstrained-coordinates) Generic likelihood maximization in unconstrained coordinates (code `stats.inference.estimation.fitting._numerical_mle` via `numerics.optimize.unconstrained.bfgs.minimize_bfgs`)

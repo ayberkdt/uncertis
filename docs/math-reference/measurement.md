@@ -1438,7 +1438,7 @@ Conditionals: `xi_i | . ~ N(m_i, 1 / P_i)`, `P_i = 1 / ux_i^2 + a^2 / uz_i^2 + 1
 
 `x = mu 1 + lambda + e`, `lambda ~ N(0, tau^2 C)`, `e ~ N(0, diag(u^2))`, `Sigma = tau^2 C + diag(u^2)`; `C` has unit diagonal, entry `rho` for two different laboratories of one group (or the stated pairwise correlations) and 0 elsewhere; `mu_hat = 1' Sigma^-1 x / 1' Sigma^-1 1`, weights `w = Sigma^-1 1 / 1' Sigma^-1 1` (sum 1, possibly negative), `Var(mu_hat) = 1 / 1' Sigma^-1 1`. With `tau^2` estimated by one of the estimators of [EQ-MEAS-ILC-001] using the same `C`.
 
-- Domain: `Sigma` positive definite; `tau^2` and `C` known or estimated as stated; at least two results.
+- Domain: `Sigma` positive definite; `tau^2` and `C` known or estimated as stated; `C` a correlation matrix, for groups `rho >= -1 / (m - 1)` with the size `m` of the largest group, and refused otherwise; at least two results.
 - Meaning: at `rho = 0` the fit equals the random-effects consensus of [EQ-MEAS-ILC-001] (mean and model-based uncertainty at 1e-12 for DL, PM, REML, FE; ML differs only in the reported uncertainty) and reproduces `mu_DL = 10.24341556` and `tau2_DL = 0.04568831717` of the laboratory example; the dense solution by exact rational arithmetic agrees at 1e-10; for one group with equal `u`, `Var = tau^2 rho + (tau^2 (1 - rho) + u^2) / n`. A negative weight means a laboratory strongly correlated with others serves to correct them.
 - Code: `measurement.comparison.consensus_correlated.correlated_consensus`, `measurement.comparison.consensus_correlated.group_effect_covariance`, `measurement.comparison.consensus_correlated.CorrelatedConsensus`.
 - Source: derived here (textbook generalized least squares for a known covariance); checked against the exact rational solution, the equicorrelated closed form, the stored fixture and the existing consensus fit, in `tests/test_measurement_msa_nested_consensus.py`.
@@ -7869,11 +7869,12 @@ With `y' = y - mean(y)`, `omega = 2 pi f`: classical `Delta SS = (sum y' c)^2 / 
 
 State `s = (z, z')`, `A = [[0, 1], [-wn^2, -2 zeta wn]]`, `B = [0, K wn^2]`; `exp([[A, B], [0, 0]] dt) = [[Ad, Bd], [0, 1]]`; `s_(k+1) = Ad s_k + Bd x_k`, `z_k = s_k[0]`.
 
-- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential is a scaled Taylor series (24 terms, norm at most 1/2) squared back, with no matrix inverse.
+- Domain: `dt > 0`, input held over each interval, sample `s_k` the state at `t = k dt`; the exponential comes from [EQ-LINALG-LTI-001], with no matrix inverse.
 - Meaning: with a held unit step from rest the samples equal the closed-form step response of [EQ-MEAS-SIG-015] at `t = k dt` to 1e-12 in the underdamped, critical and overdamped cases.
 - Code: `measurement.signal.spectral.SecondOrderSensor.zoh`, `measurement.signal.spectral.ZohSecondOrder`.
 - Source: derived here from the variation-of-constants formula; first-order case in [EQ-MEAS-SIG-004].
 - Builds on:
+  - [EQ-LINALG-LTI-001](numerics.linalg.md#eq-linalg-lti-001--matrix-exponential-by-scaling-taylor-polynomial-and-squaring) Matrix exponential by scaling, Taylor polynomial and squaring (register Domain)
   - [EQ-MEAS-SIG-004](measurement.md#eq-meas-sig-004--exact-zero-order-hold-first-order-sensor) Exact zero-order-hold first-order sensor (register Source)
 - See also:
   - [EQ-MEAS-SIG-015](measurement.md#eq-meas-sig-015--second-order-sensor-step-and-frequency-response) Second-order sensor: step and frequency response (register Meaning)

@@ -632,6 +632,7 @@ def square_bimodal_target(
 
 @_equation("EQ-INV-SMP-004")
 @_source("REF-STUART-2010", where=None, relation="background")
+@_scientific_method("uncertis.banana_target", operation="inverse.sampling.test_target")
 def banana_target(
     data: tuple[float, float] = (1.0, 0.5),
     noise_sd: tuple[float, float] = (0.5, 0.3),

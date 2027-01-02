@@ -862,6 +862,7 @@ class PropagationStudy:
         "designs. The API chooses and dispatches them locally."
     ),
 )
+@_scientific_method("uncertis.make_design", operation="uq.propagation.design")
 def make_design(
     method: str,
     size: int,
@@ -1142,6 +1143,9 @@ def compare_designs(
     ),
 )
 @_source("REF-SMITH-UQ-2024", where="Chapter 3", relation="background")
+@_scientific_method(
+    "uncertis.summarize_output", operation="uq.propagation.sample_summary"
+)
 def summarize(
     values: Iterable[float], probabilities: Sequence[float] = (0.05, 0.5, 0.95)
 ) -> Mapping[str, float]:

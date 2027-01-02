@@ -39,6 +39,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.linalg._rational import solve_exact
 from uncertis.numerics.optimize.convex.cones import Cone
@@ -414,6 +415,9 @@ def as_polynomial(value: Given, dimension: int) -> Polynomial:
 @_source("REF-PARRILO-2003", where=None, relation="background")
 @_source("REF-PUTINAR-1993", where=None, relation="background")
 @_source("REF-PEYRL-PARRILO-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.certify_nonnegative", operation="numerics.optimize.nonnegativity_proof"
+)
 def certify_nonnegative(
     polynomial: Given,
     dimension: int,

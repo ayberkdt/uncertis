@@ -14,6 +14,7 @@ from fractions import Fraction
 from typing import overload
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real
 
@@ -51,6 +52,9 @@ def mittag_leffler(  # noqa: D418 - the documentation contract needs one
 
 @_equation("EQ-FRAC-ML-001")
 @_source("REF-GARRAPPA-2015", where=None, relation="background")
+@_scientific_method(
+    "uncertis.mittag_leffler_real", operation="numerics.special.mittag_leffler"
+)
 def mittag_leffler(
     argument: complex, order: float, second: float = 1.0
 ) -> float | complex:

@@ -52,6 +52,7 @@ from collections.abc import Callable
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.operators._pieces import Pieces
@@ -300,6 +301,9 @@ _ONE = trace_program(lambda x: (1.0 + 0.0 * x[0],), 1)
 @_equation("EQ-OPER-ULAM-003")
 @_equation("EQ-OPER-ULAM-004")
 @_source("REF-GALATOLO-NISOLI-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.invariant_density", operation="dynamics.operators.invariant_density"
+)
 def invariant_density(
     system: ExpandingMap, *, degree: int | None = None, cells: int = 4096
 ) -> InvariantDensity:

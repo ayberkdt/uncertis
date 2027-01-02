@@ -63,6 +63,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import unit_vector as _unit
+from uncertis.core._plain import plain
 from uncertis.inverse.function_space.matrix_free import MatrixFreeLIS
 from uncertis.inverse.gaussian.linear import (
     LowRankGaussianPosterior,
@@ -99,6 +100,7 @@ def _qoi_operator(qoi: object, size: int) -> LinearOperator:
         [EQ-INV-LG-010].
 
     """
+    qoi = plain(qoi)
     if isinstance(qoi, (tuple, list)) and len(qoi) == 0:
         raise ValueError("qoi must have at least one row")
     operator = require_operator(qoi, name="qoi")
@@ -128,6 +130,7 @@ def _noise_matrix(new_noise: object, count: int) -> Matrix:
         [EQ-INV-LG-006].
 
     """
+    new_noise = plain(new_noise)
     covariance = (
         DenseCovariance(new_noise)
         if isinstance(new_noise, (tuple, list))

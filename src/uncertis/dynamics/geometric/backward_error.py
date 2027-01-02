@@ -29,6 +29,7 @@ import math
 from collections.abc import Mapping, Sequence
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.dynamics.geometric.hamiltonian import (
     SYMPLECTIC_METHODS,
@@ -117,6 +118,9 @@ def _bracket(
 
 @_equation("EQ-GEO-BEA-001")
 @_source("REF-HAIRER-LUBICH-WANNER-2006", where="Section IX.4", relation="background")
+@_scientific_method(
+    "uncertis.modified_hamiltonian", operation="dynamics.geometric.modified_energy"
+)
 def modified_hamiltonian(
     system: HamiltonianSystem,
     *,

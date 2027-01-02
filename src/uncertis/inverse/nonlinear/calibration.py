@@ -51,6 +51,7 @@ import math
 import random
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from types import MappingProxyType
 from typing import Any, cast
 
@@ -69,6 +70,7 @@ from uncertis.inverse.nonlinear.error_correlation import (
     error_correlation_kernel,
 )
 from uncertis.numerics import AutodiffUnsupportedError, reverse_value_and_gradient
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -110,6 +112,7 @@ from uncertis.uq.modeling import (
     ProbabilisticModel,
     RandomInput,
 )
+from uncertis.uq.modeling._runs import counted_run
 
 _LOG_TWO_PI = math.log(2.0 * math.pi)
 
@@ -986,6 +989,7 @@ class CalibrationProblem:
     _independent: tuple[int, ...] = field(init=False, repr=False, compare=False)
     _unknown_lengths: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _prior_lower: Matrix | None = field(init=False, repr=False, compare=False)
+    _differentiated: Differentiated = field(init=False, repr=False, compare=False)
 
     @_equation("EQ-CAL-NL-001")
     def __post_init__(self) -> None:
@@ -1060,6 +1064,9 @@ class CalibrationProblem:
             base.update(experiment.conditions)
             bases.append(MappingProxyType(base))
         object.__setattr__(self, "_bases", tuple(bases))
+        # The model is an argument, so that a copy with admath can take its place.
+        counted = partial(counted_run, self.model.counter, self.model.model)
+        object.__setattr__(self, "_differentiated", Differentiated(counted))
         groups: list[_ErrorGroup] = []
         grouped: set[int] = set()
         for item in noise:
@@ -1478,8 +1485,9 @@ class CalibrationProblem:
         """Evaluate the likelihood on reverse-mode variables.
 
         The forward model is called with variables in place of the
-        parameters; a model that converts them to ``float`` (``math.exp``
-        and similar) raises :class:`~uncertis.numerics.AutodiffUnsupportedError`.
+        parameters. If it is written with ``math``, a copy with ``admath`` takes
+        its place. A model that refuses them all the same, or whose derivatives a
+        search has lost, raises :class:`~uncertis.numerics.AutodiffUnsupportedError`.
 
         References:
             [EQ-CAL-LIK-001], [EQ-CAL-CORR-002], [EQ-AD-REVERSE-001],
@@ -1491,14 +1499,13 @@ class CalibrationProblem:
         for base in self._bases:
             values = dict(base)
             values.update(named)
-            self.model.counter.add()
             try:
-                result = self.model.model(MappingProxyType(values))
+                result = self._differentiated(values)
             except TypeError as error:
                 raise AutodiffUnsupportedError(
                     "the forward model does not accept reverse-mode variables; "
                     "write it with operators and uncertis.numerics.admath "
-                    f"instead of math ({type(error).__name__}: {error})"
+                    f"({type(error).__name__}: {error})"
                 ) from error
             if not isinstance(result, Mapping):
                 raise TypeError("model output must be a mapping")
@@ -2693,7 +2700,8 @@ class CalibrationProblem:
         differentiation instead: one recording of the forward model (one run
         per experiment) gives value and gradient of a leapfrog step, and
         BFGS of step (1) uses the same gradient. It needs a forward model
-        written with operators and :class:`~uncertis.numerics.admath` and a
+        written with operators and functions of ``math`` or
+        :class:`~uncertis.numerics.admath` and a
         continuous prior with independence or a Gaussian copula; otherwise
         :class:`~uncertis.numerics.AutodiffUnsupportedError` is raised before
         sampling (no silent fallback). The default ``"central"`` reproduces

@@ -98,6 +98,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_float as _positive
 from uncertis.core._dense import plain_dot as _dot
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import Dual, _differentiation, _seeds
 from uncertis.numerics.ode._shared import is_real as _is_real
 from uncertis.numerics.ode.fixed_step import (
@@ -425,6 +426,9 @@ class _Model:
         self.jacobian_theta = jacobian_theta
         self.event = event
         self.event_gradient = event_gradient
+        #: The same functions for numbers with derivatives
+        self.known_rhs = Differentiated(rhs)
+        self.known_event = None if event is None else Differentiated(event)
         self.rhs_calls = 0
         self.jacobian_calls = 0
         self.event_calls = 0
@@ -504,7 +508,7 @@ class _Model:
         seeds = _seeds((*y, *self.theta))
         self.rhs_calls += 1
         with _differentiation(seeds[0].order):
-            output = self.rhs(t, list(seeds[:n]), list(seeds[n:]))
+            output = self.known_rhs(t, list(seeds[:n]), list(seeds[n:]))
         if len(output) != n:
             raise ValueError(f"f(t, x, theta) has length {len(output)}, expected {n}")
         f = []
@@ -534,7 +538,7 @@ class _Model:
 
         """
         n, p = self.size, self.parameters
-        assert self.event is not None
+        assert self.event is not None and self.known_event is not None
         self.event_calls += 1
         if self.event_gradient is not None:
             value = float(self.event(t, list(y), self.theta))
@@ -551,8 +555,8 @@ class _Model:
         seeds = _seeds((t, *y, *self.theta))
         order = seeds[0].order
         with _differentiation(order):
-            output = self.event(
-                cast(float, seeds[0]), list(seeds[1 : 1 + n]), list(seeds[1 + n :])
+            output = self.known_event(
+                seeds[0], list(seeds[1 : 1 + n]), list(seeds[1 + n :])
             )
         value, tangent = _split_dual(output, width, order, "event")
         return value, tangent[0], tangent[1 : 1 + n], tangent[1 + n :]

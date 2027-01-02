@@ -41,6 +41,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core._checks import nonempty_text as _text
 from uncertis.core.observation_protocols import CovarianceLike
 from uncertis.core.units import unit as lookup_unit
@@ -106,8 +107,6 @@ _RECORD_FIELDS: dict[str, tuple[str, ...]] = {
     ),
 }
 """Schema version written into every canonical record."""
-
-_SYMMETRY_TOLERANCE = 1e-12
 
 
 @_equation("EQ-MEAS-OBS-005")
@@ -441,13 +440,10 @@ class ObservationBatch:
             raise ValueError(f"covariance must be {n} x {n}")
         if not all(math.isfinite(x) for row in rows for x in row):
             raise ValueError("covariance entries must be finite")
-        scale = max((abs(x) for row in rows for x in row), default=0.0)
-        for i in range(n):
-            if rows[i][i] < 0.0:
-                raise ValueError("covariance diagonal must be nonnegative")
-            for j in range(i):
-                if abs(rows[i][j] - rows[j][i]) > _SYMMETRY_TOLERANCE * max(scale, 1.0):
-                    raise ValueError("covariance must be symmetric")
+        if any(rows[i][i] < 0.0 for i in range(n)):
+            raise ValueError("covariance diagonal must be nonnegative")
+        if not is_symmetric(rows):
+            raise ValueError("covariance must be symmetric")
 
     @classmethod
     @_equation("EQ-MEAS-OBS-001")

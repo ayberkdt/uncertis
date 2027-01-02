@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.quadrature.gauss import uniform_gauss_rule
 from uncertis.numerics.tensor import (
@@ -850,6 +851,7 @@ def _nodal(coefficients: TensorTrain, axes: Sequence[_Axis]) -> TensorTrain:
 @_equation("EQ-PDE-SEP-002")
 @_source("REF-SHEN-1994", where=None, relation="background")
 @_source("REF-REPIN-2008", where=None, relation="background")
+@_scientific_method("uncertis.solve_box_problem", operation="numerics.pde.box_problem")
 def solve_box_problem(
     problem: BoxProblem,
     *,

@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.core.arithmetic import require_arithmetic
@@ -226,6 +227,9 @@ class _Objective:
 @_equation("EQ-VER-OPT-001")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
 @_source("REF-HANSEN-WALSTER-2003", where=None, relation="background")
+@_scientific_method(
+    "uncertis.certify_minimum", operation="numerics.verified.global_minimum"
+)
 def certify_minimum(
     objective: Callable[[tuple[Any, ...]], Any],
     box: Sequence[object],

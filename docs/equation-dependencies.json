@@ -50,13 +50,23 @@
         "relation": "uses_result"
       }
     ],
-    "EQ-AD-FOR-001": [
+    "EQ-AD-CONFIRM-001": [
       {
         "certain": true,
+        "equation": "EQ-OPT-FD-001",
+        "register": [
+          "Source"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-AD-FOR-001": [
+      {
+        "certain": false,
         "code": [
           {
             "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "numerics.autodiff.forward.value_and_gradient"
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
           }
         ],
         "code_witnesses": 1,
@@ -65,30 +75,11 @@
       },
       {
         "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.curvature"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-HESSIAN-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_tape"
-          }
-        ],
-        "code_witnesses": 1,
         "equation": "EQ-AD-REVERSE-001",
         "register": [
           "formula"
         ],
-        "relation": "uses_result"
+        "relation": "registry_reference"
       },
       {
         "certain": true,
@@ -111,6 +102,32 @@
           "Source"
         ],
         "relation": "registry_reference"
+      }
+    ],
+    "EQ-AD-HESSIAN-001": [
+      {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-AD-DUAL-001",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "numerics.optimize.unconstrained.bfgs.minimize_bfgs"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-OPT-BFGS-001",
+        "relation": "uses_result"
       }
     ],
     "EQ-AD-PROD-001": [
@@ -187,51 +204,27 @@
     ],
     "EQ-AD-REVERSE-001": [
       {
-        "certain": true,
+        "certain": false,
         "code": [
           {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior"
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-CAL-CORR-002",
+        "equation": "EQ-AD-DUAL-001",
         "relation": "uses_result"
       },
       {
         "certain": true,
         "code": [
           {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.log_posterior"
+            "symbol": "stats.inference.mcmc.core.laplace_approximation",
+            "via": "numerics.optimize.unconstrained.bfgs.minimize_bfgs"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-CAL-POST-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-CAL-STD-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "inverse.nonlinear.calibration.CalibrationProblem._traced_standard_log_posterior",
-            "via": "inverse.nonlinear.calibration.CalibrationProblem.standard_log_posterior"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-MOD-NATAF-001",
+        "equation": "EQ-OPT-BFGS-001",
         "relation": "uses_result"
       }
     ],
@@ -2212,6 +2205,14 @@
           "formula"
         ],
         "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-003",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
       }
     ],
     "EQ-CTL-OCP-001": [
@@ -4056,7 +4057,7 @@
         "code": [
           {
             "symbol": "stats.distributions._continuous.standardized_double_double",
-            "via": "numerics.special._double_double.two_product"
+            "via": "core._exact.two_product"
           }
         ],
         "code_witnesses": 1,
@@ -4516,6 +4517,21 @@
           "formula"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "dynamics.equilibria._Family.equilibrium",
+            "via": "numerics.spectral.schur.eigenvalues_with_errors"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-DIG-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "uses_result"
       }
     ],
     "EQ-DYN-ORB-001": [
@@ -4970,6 +4986,16 @@
         "equation": "EQ-FILT-SSM-001",
         "register": [
           "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-FILT-KF-005": [
+      {
+        "certain": true,
+        "equation": "EQ-CTL-LQR-001",
+        "register": [
+          "Source"
         ],
         "relation": "registry_reference"
       }
@@ -9472,39 +9498,15 @@
     ],
     "EQ-LAPLACE-001": [
       {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "numerics.autodiff.forward.value_and_gradient"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-DUAL-001",
-        "relation": "uses_result"
-      },
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.curvature"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-AD-HESSIAN-001",
-        "relation": "uses_result"
-      },
-      {
         "certain": false,
         "code": [
           {
             "symbol": "stats.inference.mcmc.core.laplace_approximation",
-            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_tape"
+            "via": "stats.inference.mcmc.core.laplace_approximation.<locals>.negative_gradient"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-AD-REVERSE-001",
+        "equation": "EQ-AD-DUAL-001",
         "relation": "uses_result"
       },
       {
@@ -9764,6 +9766,16 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-LINALG-EXACT-002": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-EXACT-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-LINALG-FACT-001": [
       {
         "certain": true,
@@ -9877,7 +9889,33 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-LINALG-LTI-001": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-LINALG-LTI-004",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
     "EQ-LINALG-LTI-002": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
       {
         "certain": false,
         "equation": "EQ-LINALG-LTI-003",
@@ -9890,7 +9928,86 @@
     "EQ-LINALG-LTI-003": [
       {
         "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.linalg.lyapunov._by_triangles",
+            "via": "numerics.linalg.nonsymmetric._prepared"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
         "equation": "EQ-LINALG-LTI-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.linalg.lyapunov._Triangle.of",
+            "via": "numerics.linalg._real_schur.complex_triangle"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-SCHUR-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-SCHUR-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-LINALG-LTI-004": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.linalg.lyapunov.matrix_exponential",
+            "via": "numerics.linalg._exponential.exponential"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-LTI-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-SPEC-FUN-003",
+        "register": [
+          "Check"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-SCHUR-001",
         "register": [
           "formula"
         ],
@@ -10540,6 +10657,18 @@
         "register": [
           "formula"
         ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "stats.inference.mcmc.core.convergence_warnings",
+            "via": "stats.inference.mcmc.core.rank_normalized_rhat"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-MCMC-RHAT-002",
         "relation": "uses_result"
       }
     ],
@@ -20828,6 +20957,14 @@
     "EQ-MEAS-SIG-017": [
       {
         "certain": true,
+        "equation": "EQ-LINALG-LTI-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
         "equation": "EQ-MEAS-SIG-004",
         "register": [
           "Source"
@@ -25260,6 +25397,22 @@
         "certain": true,
         "code": [
           {
+            "symbol": "numerics.ode.event_adjoint._cost_data.<locals>.scalar",
+            "via": "numerics.autodiff.differentiated.Differentiated.__call__"
+          },
+          {
+            "symbol": "numerics.ode.event_adjoint._event_data.<locals>.scalar",
+            "via": "numerics.autodiff.differentiated.Differentiated.__call__"
+          }
+        ],
+        "code_witnesses": 2,
+        "equation": "EQ-AD-CONFIRM-001",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
             "symbol": "numerics.ode.event_adjoint._cost_data",
             "via": "numerics.autodiff.reverse.reverse_value_and_gradient"
           },
@@ -25652,17 +25805,17 @@
         "relation": "registry_reference"
       }
     ],
-    "EQ-ODE-RADAU-002": [
+    "EQ-ODE-RADAU-001": [
       {
         "certain": true,
         "code": [
           {
-            "symbol": "numerics.ode._radau.Newton.error",
-            "via": "numerics.ode._implicit_system.ImplicitSystem.solved"
+            "symbol": "numerics.ode.stiff._Walker.tried",
+            "via": "numerics.ode.stiff._Walker.widths"
           }
         ],
         "code_witnesses": 1,
-        "equation": "EQ-ODE-RADAU-001",
+        "equation": "EQ-ODE-RADAU-002",
         "relation": "uses_result"
       }
     ],
@@ -27495,6 +27648,22 @@
     "EQ-REDUCE-BT-001": [
       {
         "certain": false,
+        "equation": "EQ-MATEQ-LYAP-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
+        "equation": "EQ-REDUCE-BT-003",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": false,
         "equation": "EQ-REDUCE-PROJ-001",
         "register": [
           "Meaning"
@@ -27503,6 +27672,25 @@
       }
     ],
     "EQ-REDUCE-BT-002": [
+      {
+        "certain": false,
+        "equation": "EQ-REDUCE-BT-001",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
+      }
+    ],
+    "EQ-REDUCE-BT-003": [
+      {
+        "certain": true,
+        "equation": "EQ-MATEQ-LYAP-002",
+        "register": [
+          "Domain",
+          "Meaning"
+        ],
+        "relation": "registry_reference"
+      },
       {
         "certain": false,
         "equation": "EQ-REDUCE-BT-001",
@@ -30539,14 +30727,138 @@
         "relation": "uses_result"
       }
     ],
+    "EQ-SPEC-DIG-001": [
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-DIG-002",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-SPEC-FUN-001": [
+      {
+        "certain": false,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "Units"
+        ],
+        "relation": "registry_mention"
+      },
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.spectral.functions._with_digits",
+            "via": "numerics.spectral._digits.corrected"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-DIG-001",
+        "relation": "uses_result"
+      }
+    ],
+    "EQ-SPEC-FUN-002": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.spectral.functions._off_the_cut",
+            "via": "numerics.spectral._digits.is_inside"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-DIG-002",
+        "relation": "uses_result"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-SCHUR-003",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-SPEC-FUN-003": [
       {
         "certain": true,
-        "equation": "EQ-SPEC-FUN-001",
+        "equation": "EQ-LINALG-BAL-001",
         "register": [
           "formula"
         ],
         "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-004",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      },
+      {
+        "certain": true,
+        "equation": "EQ-SPEC-FUN-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-SPEC-PSEUDO-002": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-SPEC-PSEUDO-004": [
+      {
+        "certain": true,
+        "code": [
+          {
+            "symbol": "numerics.spectral._growth.largest_exponential.<locals>.flow",
+            "via": "numerics.linalg._exponential.exponential"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-LINALG-LTI-001",
+        "relation": "uses_result"
+      }
+    ],
+    "EQ-SPEC-SCHUR-001": [
+      {
+        "certain": true,
+        "equation": "EQ-SUR-ROM-012",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-SPEC-SCHUR-002": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-BAL-001",
+        "register": [
+          "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-SPEC-SCHUR-003": [
+      {
+        "certain": false,
+        "equation": "EQ-SPEC-DIG-002",
+        "register": [
+          "Meaning"
+        ],
+        "relation": "registry_mention"
       }
     ],
     "EQ-STAT-003": [
@@ -30997,6 +31309,16 @@
         "relation": "registry_reference"
       }
     ],
+    "EQ-SUR-LFM-007": [
+      {
+        "certain": true,
+        "equation": "EQ-LINALG-LTI-002",
+        "register": [
+          "formula"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
     "EQ-SUR-MF-002": [
       {
         "certain": true,
@@ -31340,7 +31662,7 @@
         "code": [
           {
             "symbol": "numerics.linalg.nonsymmetric.eigen_nonsymmetric",
-            "via": "numerics.linalg.nonsymmetric._prepared"
+            "via": "numerics.linalg._real_schur.schur_vectors"
           }
         ],
         "code_witnesses": 1,
@@ -31348,6 +31670,18 @@
         "register": [
           "formula"
         ],
+        "relation": "uses_result"
+      },
+      {
+        "certain": false,
+        "code": [
+          {
+            "symbol": "numerics.linalg.nonsymmetric.eigen_nonsymmetric",
+            "via": "numerics.linalg._real_schur.real_schur"
+          }
+        ],
+        "code_witnesses": 1,
+        "equation": "EQ-SPEC-SCHUR-001",
         "relation": "uses_result"
       }
     ],
@@ -32662,26 +32996,22 @@
         "relation": "uses_result"
       }
     ],
-    "EQ-TS-VAR-001": [
-      {
-        "certain": true,
-        "code": [
-          {
-            "symbol": "stats.timeseries.var.simulate_var",
-            "via": "stats.timeseries._eigen.eigenvalues"
-          }
-        ],
-        "code_witnesses": 1,
-        "equation": "EQ-TS-VAR-003",
-        "relation": "uses_result"
-      }
-    ],
     "EQ-TS-VAR-002": [
       {
         "certain": true,
         "equation": "EQ-TS-VAR-001",
         "register": [
           "Domain"
+        ],
+        "relation": "registry_reference"
+      }
+    ],
+    "EQ-TS-VAR-003": [
+      {
+        "certain": true,
+        "equation": "EQ-SUR-ROM-012",
+        "register": [
+          "formula"
         ],
         "relation": "registry_reference"
       }

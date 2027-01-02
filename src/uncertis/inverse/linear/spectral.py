@@ -41,6 +41,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._plain import plain
 from uncertis.inverse.linear.problem import CovarianceFactor, _finite_vector
 from uncertis.numerics.linalg import (
     Matrix,
@@ -451,6 +452,7 @@ def generalized_svd(
         [REF-GOLUB-VANLOAN-2013, Section 8.7].
 
     """
+    matrix = plain(matrix)
     if not matrix or not matrix[0]:
         raise ValueError("matrix must be a non-empty m x n matrix")
     a = [list(_finite_vector(row, len(matrix[0]), "matrix row")) for row in matrix]

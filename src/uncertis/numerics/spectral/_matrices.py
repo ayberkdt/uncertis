@@ -13,6 +13,9 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis.core.kernels import compiled as _compiled
+from uncertis.numerics.linalg import balance
+from uncertis.numerics.linalg._complex_rows import product as product
 
 Rows = list[list[complex]]
 
@@ -48,6 +51,37 @@ def is_real(matrix: Sequence[Sequence[Any]]) -> bool:
     return not any(isinstance(v, complex) and v.imag for row in matrix for v in row)
 
 
+@_equation("EQ-LINALG-BAL-001")
+def balanced(rows: Rows) -> tuple[Rows, tuple[float, ...]]:
+    """Return ``D^(-1) A D`` with rows and columns of similar size, and ``D``.
+
+    The states of ``A`` can have different units. A function of the matrix is formed in
+    balanced units, so that no state hides the digits of another one.
+
+    References:
+        [EQ-LINALG-BAL-001]. No other equation is evaluated.
+
+    """
+    units = balance([[abs(v) for v in row] for row in rows])[1]
+    return in_units(rows, [1.0 / u for u in units]), units
+
+
+@_equation("EQ-LINALG-BAL-001")
+def in_units(rows: Rows, units: Sequence[float]) -> Rows:
+    """Return ``D A D^(-1)`` for a diagonal matrix ``D`` of powers of two.
+
+    References:
+        [EQ-LINALG-BAL-001]. No other equation is evaluated.
+
+    """
+    if min(units) == max(units):
+        return rows
+    return [
+        [v * (x / y) for v, y in zip(row, units, strict=True)]
+        for row, x in zip(rows, units, strict=True)
+    ]
+
+
 @_equation("EQ-SPEC-SCHUR-001")
 def unit(n: int) -> Rows:
     """Return the unit matrix.
@@ -57,18 +91,6 @@ def unit(n: int) -> Rows:
 
     """
     return [[1.0 + 0.0j if i == j else 0.0j for j in range(n)] for i in range(n)]
-
-
-@_equation("EQ-SPEC-SCHUR-001")
-def product(a: Sequence[Sequence[complex]], b: Sequence[Sequence[complex]]) -> Rows:
-    """Return ``A B``.
-
-    References:
-        [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
-
-    """
-    columns = list(zip(*b, strict=True))
-    return [[sum(map(mul, row, c)) for c in columns] for row in a]
 
 
 @_equation("EQ-SPEC-SCHUR-001")
@@ -93,6 +115,7 @@ def adjoint(a: Sequence[Sequence[complex]]) -> Rows:
     return [[v.conjugate() for v in column] for column in zip(*a, strict=True)]
 
 
+@_compiled("complex_combined")
 @_equation("EQ-SPEC-SCHUR-001")
 def combined(
     a: Sequence[Sequence[complex]], b: Sequence[Sequence[complex]], share: complex = 1.0
@@ -120,6 +143,7 @@ def scaled(a: Sequence[Sequence[complex]], share: complex) -> Rows:
     return [[share * v for v in row] for row in a]
 
 
+@_compiled("complex_size")
 @_equation("EQ-SPEC-SCHUR-001")
 def size(a: Sequence[Sequence[complex]]) -> float:
     """Return the norm of Frobenius.
@@ -128,7 +152,7 @@ def size(a: Sequence[Sequence[complex]]) -> float:
         [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
 
     """
-    return math.hypot(*(p for row in a for v in row for p in (v.real, v.imag)))
+    return math.hypot(*[p for row in a for v in row for p in (v.real, v.imag)])
 
 
 @_equation("EQ-SPEC-SCHUR-001")

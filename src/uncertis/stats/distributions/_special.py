@@ -10,6 +10,7 @@ from functools import cache
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import clamp_probability as _clamp_probability
+from uncertis.core._exact import two_product, two_sum
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.special._double_double import (
     LOG_SQRT_TWO_PI,
@@ -25,8 +26,6 @@ from uncertis.numerics.special._double_double import (
     erfc_double_double,
     half_log_minus_stirling,
     stirling_error_float,
-    two_product,
-    two_sum,
 )
 from uncertis.numerics.special.polygamma import digamma, log_minus_digamma
 from uncertis.stats.distributions.constraints import (

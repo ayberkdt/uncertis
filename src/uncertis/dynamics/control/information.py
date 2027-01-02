@@ -42,12 +42,12 @@ from operator import mul
 from typing import Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, positive_real
 from uncertis.dynamics.control.riccati import (
     Matrix,
     Rows,
-    divided,
     even,
     plus,
     solve_discrete_riccati,
@@ -62,7 +62,8 @@ from uncertis.numerics.linalg import (
     inverse_spd,
     symmetric_eigen,
 )
-from uncertis.numerics.linalg.nonsymmetric import eigen_nonsymmetric
+from uncertis.numerics.linalg.nonsymmetric import eigenvalues_nonsymmetric
+from uncertis.numerics.matrix_equations._doubling import divided
 
 __all__ = ["ControlInformation", "information_for_control", "least_data_rate"]
 
@@ -85,6 +86,9 @@ def _factor(unit: str) -> float:
 @_equation("EQ-CTL-INFO-001")
 @_source("REF-TATIKONDA-MITTER-2004", where=None, relation="background")
 @_source("REF-NAIR-EVANS-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.least_data_rate", operation="dynamics.control.information_limit"
+)
 def least_data_rate(transition: Rows, *, unit: Unit = "bits") -> float:
     """Return the information per step without which no controller is stable.
 
@@ -108,7 +112,7 @@ def least_data_rate(transition: Rows, *, unit: Unit = "bits") -> float:
     a = as_matrix(transition)
     if any(len(row) != len(a) for row in a):
         raise ValueError("the transition matrix must be square")
-    sizes = [abs(value) for value in eigen_nonsymmetric(a)[0]]
+    sizes = [abs(value) for value in eigenvalues_nonsymmetric(a)]
     return math.fsum(math.log(v) for v in sizes if v > 1.0) * _factor(unit)
 
 
@@ -458,6 +462,9 @@ def _scaled(matrix: Rows, factor: float) -> Matrix:
 @_equation("EQ-CTL-INFO-003")
 @_source("REF-TANAKA-MOHAJERIN-ESFAHANI-MITTER-2018", where=None, relation="background")
 @_source("REF-KOSTINA-HASSIBI-2019", where=None, relation="background")
+@_scientific_method(
+    "uncertis.information_for_control", operation="dynamics.control.information_limit"
+)
 def information_for_control(
     transition: Rows,
     control: Rows,

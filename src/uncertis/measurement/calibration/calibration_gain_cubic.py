@@ -136,6 +136,9 @@ def full_cubic_terms(q: int) -> tuple[tuple[int, int, int], ...]:
 
 
 @_equation("EQ-MEAS-CAL-100")
+@_scientific_method(
+    "uncertis.cube_terms", operation="measurement.calibration.model_terms"
+)
 def cube_terms(q: int) -> tuple[tuple[int, int, int], ...]:
     """Return the cubes ``x_k^3`` of ``q`` quantities (no mixed products).
 

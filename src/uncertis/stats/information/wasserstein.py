@@ -72,7 +72,7 @@ def _symmetric(matrix: Iterable[Iterable[object]], *, name: str) -> Matrix:
 def _psd_power(matrix: Matrix, power: float, *, name: str) -> Matrix:
     """Return ``A^power`` of a symmetric positive-semidefinite matrix.
 
-    Eigenvalues above ``-1e-10 max(1, |lambda|_max)`` are clipped to zero;
+    Eigenvalues above ``-1e-10 |lambda|_max`` are clipped to zero;
     a negative power requires every eigenvalue to be positive.
 
     Args:
@@ -95,8 +95,7 @@ def _psd_power(matrix: Matrix, power: float, *, name: str) -> Matrix:
 
     """
     values, vectors = symmetric_eigen(matrix)
-    scale = max(1.0, max(abs(value) for value in values))
-    if min(values) < -_PSD_TOLERANCE * scale:
+    if min(values) < -_PSD_TOLERANCE * max(map(abs, values)):
         raise ValueError(f"{name} must be positive semidefinite")
     clipped = [max(value, 0.0) for value in values]
     if power < 0.0 and min(clipped) <= 0.0:

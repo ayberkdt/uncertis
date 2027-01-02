@@ -88,51 +88,62 @@ Stored JSON files that are not registered as oracles:
 - `benchmarks/results/case_b2_elastic_bar.json`: study record; the test recomputes it from its own rows and uses exact rational oracles, not this file, as expected values.
 - `benchmarks/results/case_b3_dynamic_calibration.json`: integrated case record (ADR-0435); the test checks its format and gates, not its numbers as expected values.
 - `benchmarks/results/case_b4_budgeted_design.json`: study record (ADR-0436); its test recomputes the closed forms and the scenario digests and checks quoted findings against the file; only one stored decision is compared as an expected value (a rerun of one replicate), so the file is not an oracle.
-- `benchmarks/results/computing_core_after_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_after_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_after_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_before_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_before_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_after_kernels_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_after_kernels_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_after_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_after_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_after_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_after_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_before_again_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_before_again_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_before_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_before_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_before_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fifth_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_after_kernels_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_after_kernels_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_after_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_after_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_after_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_after_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_before_again_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_before_again_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_before_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_before_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_before_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_fourth_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_kernels_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_kernels_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_one_by_one_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_second_before_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_second_before_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_second_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_third_before_py311.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_third_before_py312.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
-- `benchmarks/results/computing_core_third_before_py313.json`: performance record with digests (ADR-0699 to ADR-0729); no test uses it as an expected value.
+- `benchmarks/results/computing_core_after_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_after_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_after_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_before_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_before_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_before_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_after_kernels_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_after_kernels_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_after_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_after_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_after_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_after_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_before_again_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_before_again_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_before_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_before_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_before_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fifth_before_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_after_kernels_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_after_kernels_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_after_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_after_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_after_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_after_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_before_again_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_before_again_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_before_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_before_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_before_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_fourth_before_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_kernels_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_kernels_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_one_by_one_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_second_before_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_second_before_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_second_before_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_after_kernels_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_after_kernels_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_after_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_after_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_after_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_after_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_before_again_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_before_again_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_before_kernels_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_sixth_before_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_third_before_py311.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_third_before_py312.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
+- `benchmarks/results/computing_core_third_before_py313.json`: performance record with digests (ADR-0699 to ADR-0767); no test uses it as an expected value.
 - `benchmarks/results/dense_perf.json`: performance record; no test uses it as an expected value.
 - `benchmarks/results/fourier_structured.json`: performance record (ADR-0511 to ADR-0513); no test uses it as an expected value.
 - `benchmarks/results/fourier_structured_crossovers.json`: performance record (ADR-0511 to ADR-0513); no test uses it as an expected value.
 - `benchmarks/results/groups_and_operators.json`: benchmark record (ADR-0637 to ADR-0669); a test compares the report with it.
 - `benchmarks/results/halo_correction_interval.json`: study record; no test uses it as an expected value.
+- `benchmarks/results/matrix_errors.json`: measurement record (ADR-0765) with the hardest matrices and their exact results from ball arithmetic; the test evaluates the functions there again.
 - `benchmarks/results/measurement-full-newer.json`: benchmark record; no test uses it as an expected value.
 - `benchmarks/results/measurement-full.json`: benchmark record; no test uses it as an expected value.
 - `benchmarks/results/measurement-quick.json`: benchmark record; no test uses it as an expected value.
@@ -141,6 +152,7 @@ Stored JSON files that are not registered as oracles:
 - `benchmarks/results/qoi_covariance.json`: performance record (times, operator applications and traced memory); no test uses it as an expected value.
 - `benchmarks/results/quick.json`: benchmark record read by tools/build_presentation_data.py for the presentation, not as an expected value of a test.
 - `benchmarks/results/real_conjunction_timing.json`: study record; no test uses it as an expected value.
+- `benchmarks/results/sampler_laws.json`: measurement record (ADR-0761) with errors in standard errors; a test compares the page with it and makes smaller comparisons itself.
 - `benchmarks/results/special_function_errors.json`: measurement record (ADR-0724) with the hardest points and their exact values from ball arithmetic; the test evaluates the functions there again.
 - `benchmarks/results/station_keeping_accuracy_L1.json`: study record; no test uses it as an expected value.
 - `benchmarks/results/station_keeping_accuracy_L2.json`: study record; no test uses it as an expected value.
@@ -199,6 +211,7 @@ Stored JSON files that are not registered as oracles:
 - `benchmarks/results/tensor_uncertainty.json`: benchmark record (ADR-0634); a test compares the report with it.
 - `benchmarks/results/velocity_hold.json`: study record; no test uses it as an expected value.
 - `benchmarks/results/velocity_targeting.json`: study record; no test uses it as an expected value.
+- `tests/data/calls_with_arrays.json`: arguments of public functions without results (ADR-0759); the test compares each function with itself.
 
 ## Mutation checks
 
@@ -363,7 +376,7 @@ Stored data files of the catalogue:
 | FX-14-EVPI-EVSI | `closed_form` | - | 4 | 11 | `literal_match` |
 | FX-14-CAL-VS-REPEATS | `closed_form` | - | 6 | 11 | `stored_file` |
 | FX-14-JCGM106 | `published_example` | REF-JCGM-106-2012, worked examples (not named in the entry) | 4 | 12 | `literal_match` |
-| FX-14-GUM5-EX10 | `published_example` | REF-JCGM-GUM-5-2026, Example 10 (not named in the entry) | 1 | 7 | `stored_file` |
+| FX-14-GUM5-EX10 | `published_example` | REF-JCGM-GUM-5-2026, Example 10 (not named in the entry) | 1 | 8 | `stored_file` |
 | FX-15-DRIFT-OOT | `closed_form` | - | 3 | 8 | `stored_file` |
 | FX-05-STRD-NORRIS | `published_example` | REF-NIST-STRD-LLS, Norris.dat | 3 | 5 | `literal_match` |
 | FX-05-STRD-PONTIUS | `published_example` | REF-NIST-STRD-LLS, Pontius.dat | 3 | 4 | `stored_file` |

@@ -327,6 +327,10 @@ class SyntheticThermosphere:
 
 @_equation("EQ-AERO-DECAY-002")
 @_source("REF-KING-HELE-1987", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demonstration_thermosphere",
+    operation="engineering.aerospace.orbital_decay.demonstration_atmosphere",
+)
 def demonstration_thermosphere() -> SyntheticThermosphere:
     """Return a *synthetic* three-layer thermosphere for demonstrations.
 

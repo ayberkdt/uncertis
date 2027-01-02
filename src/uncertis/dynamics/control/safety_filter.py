@@ -19,7 +19,9 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
+from uncertis.core._plain import plain
 from uncertis.dynamics.control.structure import ControlAffineSystem
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import admath, value_and_gradient
 from uncertis.numerics.optimize.convex.inequality_qp import solve_convex_qp
 
@@ -93,6 +95,7 @@ class SafetyFilter:
         if not limits or not system.inputs:
             raise ValueError("a filter needs an input and a limit")
         self.uncertainty: float | tuple[float, ...]
+        uncertainty = plain(uncertainty)
         if isinstance(uncertainty, Sequence):
             sizes = self.uncertainty = tuple(map(float, uncertainty))
             if len(sizes) != system.dimension:
@@ -105,7 +108,9 @@ class SafetyFilter:
         self.effort = None if effort is None else [tuple(map(float, e)) for e in effort]
         if self.effort is not None and len(self.effort) != len(system.inputs):
             raise ValueError("effort needs one pair per input")
-        self.limits = [[h] for h in limits]
+        drift = system.drift
+        self._known_drift = None if drift is None else Differentiated(drift)
+        self.limits: list[list[Limit]] = [[Differentiated(h)] for h in limits]
         for _ in range(integer_at_least(delay, "delay") - 1):
             for chain in self.limits:
                 chain.append(self._raised(chain[-1]))
@@ -163,7 +168,7 @@ class SafetyFilter:
             [EQ-CTRL-SAFE-001], [REF-AMES-ETAL-2017]. No other equation is evaluated.
 
         """
-        drift = self.system.drift
+        drift = self._known_drift
         return [0.0 * x for x in state] if drift is None else drift(state)
 
     @_equation("EQ-CTRL-SAFE-001")

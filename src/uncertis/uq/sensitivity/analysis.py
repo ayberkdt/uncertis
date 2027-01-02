@@ -13,6 +13,7 @@ from typing import Any, cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.many_points import takes_many, values_at, values_of_groups
 from uncertis.core.validation import (
     require_finite_real,
@@ -53,9 +54,8 @@ class LocalSensitivityResult:
             [EQ-SENS-LOCAL-001], [REF-FORNBERG-1988].
 
         """
-        if not self.point or not (
-            len(self.point) == len(self.gradient) == len(self.steps)
-        ):
+        given = plain(self.point)
+        if not given or not len(given) == len(self.gradient) == len(self.steps):
             raise ValueError("point, gradient, and steps must align and be non-empty")
         point = _finite_tuple(self.point, "point")
         gradient = _finite_tuple(self.gradient, "gradient")

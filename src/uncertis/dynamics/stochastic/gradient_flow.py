@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.numerics.autodiff.graph import Program, trace_program
@@ -105,6 +106,9 @@ def _triple(function: Callable[[Any], Any] | None) -> Callable[[float], list[flo
 @_equation("EQ-SDE-JKO-001")
 @_source("REF-JORDAN-KINDERLEHRER-OTTO-1998", where=None, relation="background")
 @_source("REF-SANTAMBROGIO-2015", where=None, relation="background")
+@_scientific_method(
+    "uncertis.descend_free_energy", operation="dynamics.stochastic.density_evolution"
+)
 def descend_free_energy(
     initial: Sequence[float],
     duration: float,

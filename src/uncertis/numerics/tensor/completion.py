@@ -42,6 +42,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, seeded_generator
 from uncertis.numerics.tensor._kernels import Block, Kernels, active_kernels
@@ -125,6 +126,7 @@ class CompletedTrain:
 @_equation("EQ-TEN-FIT-001")
 @_equation("EQ-TEN-FIT-002")
 @_source("REF-GRASEDYCK-KLUGE-KRAMER-2015", where=None, relation="background")
+@_scientific_method("uncertis.complete_train", operation="numerics.tensor.completion")
 def complete_train(
     indices: Sequence[Sequence[int]],
     values: Sequence[float],

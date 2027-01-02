@@ -32,6 +32,7 @@ from collections.abc import Sequence
 from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.control.riccati import plus, times, transposed
@@ -75,6 +76,9 @@ def _system(
 
 @_equation("EQ-SDE-STAB-001")
 @_source("REF-KHASMINSKII-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.mean_square_rate", operation="dynamics.stochastic.stability_rate"
+)
 def mean_square_rate(
     matrix: Rows,
     noises: Sequence[Rows],
@@ -122,6 +126,9 @@ def mean_square_rate(
 
 @_equation("EQ-SDE-STAB-002")
 @_source("REF-KHASMINSKII-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.almost_sure_rate", operation="dynamics.stochastic.stability_rate"
+)
 def almost_sure_rate(
     matrix: Rows,
     noises: Sequence[Rows],

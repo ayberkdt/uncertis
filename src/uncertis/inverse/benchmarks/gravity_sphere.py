@@ -298,6 +298,9 @@ def coefficient_labels(
 
 
 @_equation("EQ-INV-APP-GRAV-007")
+@_scientific_method(
+    "uncertis.sphere_design", operation="inverse.benchmark.sphere_points"
+)
 def sphere_design(
     count: int, *, cap_colatitude: float = math.pi
 ) -> tuple[Vector, Vector]:
@@ -1124,6 +1127,9 @@ def degree_resolution(
 
 
 @_equation("EQ-INV-APP-GRAV-009")
+@_scientific_method(
+    "uncertis.resolved_degree", operation="inverse.benchmark.resolution_statistic"
+)
 def resolved_degree(resolution: Sequence[DegreeResolution]) -> int:
     """Return the largest ``l`` with every degree up to ``l`` resolved.
 

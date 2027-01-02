@@ -644,6 +644,22 @@ class NormalFormTests(unittest.TestCase):
         self.assertAlmostEqual(form.frequency(action)[0], a, delta=1e-9)
         self.assertAlmostEqual(form.energy(action), -math.cos(amplitude), delta=1e-11)
 
+    def test_a_power_without_a_part_has_the_coefficient_zero(self) -> None:
+        """The energy of two oscillators, one of them without a term of degree four."""
+        system = HamiltonianSystem(
+            lambda q, p: (
+                p[0] ** 2 + p[1] ** 2 + q[0] ** 2 + 2.0 * q[1] ** 2 + q[0] ** 4
+            ),
+            2,
+        )
+        form = birkhoff_normal_form(system, [0.0] * 4, degree=4)
+        powers = [(0, 0), (0, 1), (1, 0), (0, 2), (1, 1), (2, 0)]
+        self.assertEqual(list(form.coefficients), powers)
+        # The faster oscillator is the first one, and it has no term of degree four.
+        self.assertAlmostEqual(form.coefficients[2, 0], 0.0, delta=1e-15)
+        self.assertAlmostEqual(form.coefficients[1, 1], 0.0, delta=1e-15)
+        self.assertAlmostEqual(form.coefficients[0, 2], 1.5, delta=1e-14)
+
     def test_triangular_points_against_the_published_coefficients(self) -> None:
         """The quartic terms have closed forms in the two frequencies."""
         form = self.triangular_point(0.01)

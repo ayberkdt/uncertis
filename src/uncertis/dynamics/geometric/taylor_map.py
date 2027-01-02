@@ -34,6 +34,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.geometric.hamiltonian import (
@@ -55,6 +56,9 @@ __all__ = ["symplectic_defect", "symplectic_map"]
 @_equation("EQ-GEO-SYM-003")
 @_source("REF-BERZ-1999", where=None, relation="background")
 @_source("REF-HAIRER-LUBICH-WANNER-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.symplectic_map", operation="dynamics.geometric.flow_expansion"
+)
 def symplectic_map(
     system: HamiltonianSystem,
     coordinates: Sequence[float],
@@ -130,6 +134,9 @@ def symplectic_map(
 
 @_equation("EQ-GEO-SYM-003")
 @_source("REF-BERZ-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.symplectic_defect", operation="dynamics.geometric.symplectic_test"
+)
 def symplectic_defect(expansion: TaylorMap) -> float:
     """Return the largest relative coefficient of ``M'(z)' J M'(z) - J``.
 

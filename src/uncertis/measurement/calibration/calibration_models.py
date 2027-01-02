@@ -2012,6 +2012,7 @@ def bootstrap_pairs(
         "interpolated-quartile and outlier-fence algorithm."
     ),
 )
+@_scientific_method("uncertis.boxplot_rule", operation="stats.sample.outlier_screening")
 def boxplot_rule(
     values: Sequence[float], whisker: float = 1.5
 ) -> tuple[tuple[float, ...], tuple[float, ...]]:
@@ -2098,6 +2099,9 @@ class GuentherPossoloFit:
         "functions of the latent true ratios. The optimizer is an "
         "implementation choice."
     ),
+)
+@_scientific_method(
+    "uncertis.guenther_possolo_fit", operation="measurement.calibration.curve_fit"
 )
 def guenther_possolo_fit(
     amounts: Sequence[float],
@@ -2400,6 +2404,9 @@ class OriginLineFit:
     ),
 )
 @_source("REF-WELCH-1947", where=None, relation="background")
+@_scientific_method(
+    "uncertis.origin_line_fit", operation="measurement.calibration.curve_fit"
+)
 def origin_line_fit(
     x: Sequence[float],
     mean_response: Sequence[float],

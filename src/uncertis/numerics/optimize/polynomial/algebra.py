@@ -24,6 +24,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.autodiff.graph import trace_program
@@ -34,6 +35,7 @@ Index = tuple[int, ...]
 
 
 @_source("REF-PARRILO-2003", where=None, relation="background")
+@_scientific_method("uncertis.monomials", operation="numerics.polynomial.monomials")
 def monomials(dimension: int, highest: int, lowest: int = 0) -> list[Index]:
     """Return the exponents of all monomials with a degree in a range.
 

@@ -165,7 +165,8 @@ def discrepancy_kernel(
         Covariance value.
 
     Raises:
-        ValueError: For an unknown kernel or mismatched lengths.
+        ValueError: For an unknown kernel or mismatched lengths, a length scale
+            that is not positive or a negative variance.
 
     Equation:
         [EQ-KOH-KERNEL-001].
@@ -176,6 +177,11 @@ def discrepancy_kernel(
     """
     if not (len(left) == len(right) == len(length_scales)):
         raise ValueError("inputs and length scales must have equal lengths")
+    for ell in length_scales:
+        if not ell > 0.0:
+            raise ValueError("length scales must be positive")
+    if not variance >= 0.0:
+        raise ValueError("variance must not be negative")
     squared = math.fsum(
         ((a - b) / ell) ** 2
         for a, b, ell in zip(left, right, length_scales, strict=True)

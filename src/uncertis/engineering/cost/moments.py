@@ -163,7 +163,7 @@ def method_of_moments_total(
         for j in range(len(mu))
     )
     independent = math.fsum(s * s for s in scaled)
-    if variance < -1e-12 * max(1.0, independent):
+    if variance < -1e-12 * independent:
         raise ValueError("correlation matrix is not positive semi-definite")
     variance = max(variance, 0.0)
     mean = require_finite_real(constant, name="constant") + math.fsum(

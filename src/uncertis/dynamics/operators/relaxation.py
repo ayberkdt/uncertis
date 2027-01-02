@@ -48,6 +48,7 @@ from operator import mul
 from typing import Any, Literal
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import interval_ends
 from uncertis.numerics import admath
@@ -108,6 +109,9 @@ class RelaxationRate:
 @_equation("EQ-OPER-GAP-002")
 @_source("REF-CHEN-WANG-1997", where=None, relation="background")
 @_source("REF-CHEN-2001", where=None, relation="background")
+@_scientific_method(
+    "uncertis.relaxation_rate", operation="dynamics.operators.spectral_gap"
+)
 def relaxation_rate(
     drift: Function,
     diffusivity: Function | float,

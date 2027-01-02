@@ -902,6 +902,10 @@ def total_variation_normal(
 
 @_equation("EQ-DIV-GAUSS-002")
 @_source("REF-TSYBAKOV-2009", where="Chapter 2", relation="background")
+@_scientific_method(
+    "uncertis.total_variation_gaussian_shared_covariance",
+    operation="stats.information.total_variation",
+)
 def total_variation_gaussian_shared_covariance(
     mean0: Iterable[object],
     mean1: Iterable[object],

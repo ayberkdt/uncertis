@@ -1848,6 +1848,9 @@ def reconstruct_entry_batch(
     where="docs/references.md#ref-uncertis-validation",
     relation="background",
 )
+@_scientific_method(
+    "uncertis.band_coverage", operation="engineering.aerospace.band_coverage"
+)
 def band_coverage(
     truth: EntryTruth,
     altitudes: Sequence[float],

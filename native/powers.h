@@ -15,15 +15,20 @@
 
 /* a * b without a rounding is product + the result (Veltkamp and Dekker). The numbers are
  * moderate, so nothing overflows and nothing is lost below the smallest double. */
+static inline double rest_by_halves(double product, double a, double b)
+{
+    const double splitter = 134217729.0; /* 2**27 + 1 */
+    const double s = splitter * a, a1 = s - (s - a), a2 = a - a1;
+    const double t = splitter * b, b1 = t - (t - b), b2 = b - b1;
+    return ((a1 * b1 - product) + a1 * b2 + a2 * b1) + a2 * b2;
+}
+
 static inline double rest_of_product(double product, double a, double b)
 {
 #ifdef __FMA__
     return fma(a, b, -product);
 #else
-    const double splitter = 134217729.0; /* 2**27 + 1 */
-    const double s = splitter * a, a1 = s - (s - a), a2 = a - a1;
-    const double t = splitter * b, b1 = t - (t - b), b2 = b - b1;
-    return ((a1 * b1 - product) + a1 * b2 + a2 * b1) + a2 * b2;
+    return rest_by_halves(product, a, b);
 #endif
 }
 

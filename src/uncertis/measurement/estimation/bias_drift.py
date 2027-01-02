@@ -42,6 +42,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import plain
 from uncertis.measurement.estimation.multirate_fusion import (
     AsyncFusion,
     SensorMeasurement,
@@ -278,6 +279,8 @@ class BiasDriftModel:
             [EQ-MEAS-FUS-073], [EQ-MEAS-FUS-014].
 
         """
+        fast_times = plain(fast_times)
+        reference_times = plain(reference_times)
         if len(fast_times) != len(fast_values) or len(reference_times) != len(
             reference_values
         ):

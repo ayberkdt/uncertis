@@ -49,15 +49,18 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.inverse.filtering.kalman import gaussian_log_density
 from uncertis.inverse.filtering.particle import systematic_resample
 from uncertis.numerics import Dual
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.lie import GroupElement, LieGroup, intrinsic_mean
 from uncertis.numerics.linalg import (
     Matrix,
@@ -255,6 +258,9 @@ class GroupFilterResult:
 @_equation("EQ-FILT-GROUP-001")
 @_equation("EQ-FILT-GROUP-002")
 @_source("REF-BARRAU-BONNABEL-2017", where=None, relation="background")
+@_scientific_method(
+    "uncertis.group_kalman_filter", operation="inverse.filtering.state_estimation"
+)
 def group_kalman_filter(
     model: GroupModel,
     observations: Observations,
@@ -292,8 +298,7 @@ def group_kalman_filter(
 
         """
         mean = model.transition(law.mean, control)
-        moved = model.transition(_shifted(law.mean, "body"), control)
-        slope = _slopes(mean.between(moved).log(), model.group.dimension)
+        slope = _slopes(change(_seeded((0.0,) * n), law.mean, control, mean), n)
         noise = model.noise(law.mean, control)
         return GroupNormal(mean, add(_turned(slope, law.covariance), noise)), slope
 
@@ -305,14 +310,23 @@ def group_kalman_filter(
             [EQ-FILT-GROUP-002]. No other equation is evaluated.
 
         """
-        return _linear_correction(law, sensor, seen, iterations)
+        return _linear_correction(law, sensor, readings[id(sensor)], seen, iterations)
 
+    n = model.group.dimension
+    change = Differentiated(partial(_change, model.transition))
+    readings = {
+        id(sensor): Differentiated(partial(_after, sensor.reading, sensor.frame))
+        for sensor in model.sensors.values()
+    }
     return _run(model, observations, controls, predict, correct, "extended")
 
 
 @_equation("EQ-FILT-GROUP-003")
 @_source("REF-BROSSARD-ETAL-2020", where=None, relation="background")
 @_source("REF-CRASSIDIS-MARKLEY-2003", where=None, relation="background")
+@_scientific_method(
+    "uncertis.group_unscented_filter", operation="inverse.filtering.state_estimation"
+)
 def group_unscented_filter(
     model: GroupModel,
     observations: Observations,
@@ -385,6 +399,7 @@ def group_unscented_filter(
 
 @_equation("EQ-FILT-GROUP-006")
 @_source("REF-RAUCH-TUNG-STRIEBEL-1965", where=None, relation="background")
+@_scientific_method("uncertis.group_smoother", operation="inverse.filtering.smoothing")
 def group_smoother(
     result: GroupFilterResult, *, frame: str = "base"
 ) -> tuple[GroupNormal, ...]:
@@ -432,6 +447,9 @@ def group_smoother(
 
 @_equation("EQ-FILT-GROUP-005")
 @_source("REF-CHIRIKJIAN-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.group_particle_filter", operation="inverse.filtering.state_estimation"
+)
 def group_particle_filter(
     model: GroupModel,
     observations: Observations,
@@ -626,20 +644,48 @@ def _moved(mean: GroupElement, motion: Sequence[Any], frame: str) -> GroupElemen
 
 
 @_equation("EQ-FILT-GROUP-001")
-def _shifted(
-    mean: GroupElement, frame: str, motion: Vector | None = None
-) -> GroupElement:
-    """Return an element with dual numbers for the coordinates of the motion.
+def _seeded(motion: Vector) -> list[Dual]:
+    """Return the coordinates of a motion as dual numbers, one direction for each.
 
     References:
         [EQ-FILT-GROUP-001]. No other equation is evaluated.
 
     """
-    units = identity(mean.group.dimension)
-    start = motion or (0.0,) * len(units)
-    return _moved(
-        mean, [Dual(v, row) for v, row in zip(start, units, strict=True)], frame
-    )
+    units = identity(len(motion))
+    return [Dual(v, row) for v, row in zip(motion, units, strict=True)]
+
+
+@_equation("EQ-FILT-GROUP-001")
+def _change(
+    transition: Callable[[GroupElement, Any], GroupElement],
+    motion: Sequence[Any],
+    mean: GroupElement,
+    control: Any,
+    after: GroupElement,
+) -> Sequence[Any]:
+    """Return the motion after a step that comes from a small motion before it.
+
+    References:
+        [EQ-FILT-GROUP-001]. No other equation is evaluated.
+
+    """
+    return after.between(transition(mean.plus(motion), control)).log()
+
+
+@_equation("EQ-FILT-GROUP-002")
+def _after(
+    reading: Callable[[GroupElement], Sequence[Any]],
+    frame: str,
+    motion: Sequence[Any],
+    mean: GroupElement,
+) -> Sequence[Any]:
+    """Return the reading after a small motion in a frame.
+
+    References:
+        [EQ-FILT-GROUP-002]. No other equation is evaluated.
+
+    """
+    return reading(_moved(mean, motion, frame))
 
 
 @_equation("EQ-FILT-GROUP-001")
@@ -687,13 +733,24 @@ def _carried(
 
 @_equation("EQ-FILT-GROUP-002")
 def _linear_correction(
-    law: GroupNormal, sensor: GroupSensor, seen: Vector, iterations: int
+    law: GroupNormal,
+    sensor: GroupSensor,
+    reading: Callable[[Sequence[Any], GroupElement], Sequence[Any]],
+    seen: Vector,
+    iterations: int,
 ) -> _Correction:
     """Return the law after a reading from one or several linearizations.
 
     The most likely motion minimizes ``e' P^(-1) e + (y - h)' R^(-1) (y - h)``. With
     ``e = P a`` no inverse of ``P`` is needed. A step that makes the sum larger is
     halved.
+
+    Args:
+        law: Law of the state before the reading.
+        sensor: The sensor.
+        reading: Its reading after a small motion of a state, for dual numbers.
+        seen: What was read.
+        iterations: Largest number of linearizations.
 
     References:
         [EQ-FILT-GROUP-002]. No other equation is evaluated.
@@ -708,7 +765,7 @@ def _linear_correction(
     first: tuple[Vector, Matrix] | None = None
     best = math.inf
     for _ in range(iterations):
-        values = sensor.reading(_shifted(law.mean, sensor.frame, move))
+        values = reading(_seeded(move), law.mean)
         slope = _slopes(values, n)
         expected = _numbers(values)
         _same_length(expected, seen)
@@ -748,7 +805,7 @@ def _linear_correction(
     if iterations > 1:
         # The derivative at the new mean, with errors in the frame of the sensor.
         place = _moved(law.mean, move, sensor.frame)
-        slope = _slopes(sensor.reading(_shifted(place, sensor.frame)), n)
+        slope = _slopes(reading(_seeded((0.0,) * n), place), n)
         cross = matmul(covariance, transpose(slope))
         inverse = inverse_spd(symmetrize(add(matmul(slope, cross), noise)))
     gain = matmul(cross, inverse)

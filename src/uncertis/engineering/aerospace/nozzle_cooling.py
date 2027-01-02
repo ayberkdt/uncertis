@@ -910,6 +910,10 @@ def bartz_base_coefficient(
 
 @_equation("EQ-AERO-COOL-002")
 @_source("REF-BARTZ-1957", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bartz_property_correction",
+    operation="engineering.aerospace.nozzle_property_correction",
+)
 def bartz_property_correction(
     gas: GasProperties, mach: float, wall_temperature: float
 ) -> float:

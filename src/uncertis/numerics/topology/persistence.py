@@ -42,6 +42,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.numerics.autodiff.graph import trace_program
@@ -256,6 +257,9 @@ class _Grid:
 
 @_equation("EQ-TOP-PERS-001")
 @_source("REF-ZOMORODIAN-CARLSSON-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.grid_persistence", operation="numerics.topology.grid_persistence"
+)
 def grid_persistence(
     values: Sequence[Any], *, descending: bool = False, error: float = 0.0
 ) -> PersistenceDiagram:
@@ -481,6 +485,9 @@ def _middle_pairs(
 
 @_equation("EQ-TOP-PERS-001")
 @_source("REF-COHEN-STEINER-ETAL-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.function_persistence", operation="numerics.topology.function_persistence"
+)
 def function_persistence(
     function: Callable[[Sequence[Any]], Any],
     box: Sequence[tuple[float, float]],
@@ -582,6 +589,9 @@ def function_persistence(
 
 @_equation("EQ-TOP-PERS-002")
 @_source("REF-ZOMORODIAN-CARLSSON-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.point_persistence", operation="numerics.topology.point_persistence"
+)
 def point_persistence(
     points: Sequence[Sequence[float]],
     *,
@@ -782,6 +792,9 @@ def _next(heap: list[tuple[float, Cell]]) -> tuple[float, Cell] | None:
 
 @_equation("EQ-TOP-PERS-003")
 @_source("REF-COHEN-STEINER-ETAL-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bottleneck_distance", operation="numerics.topology.bottleneck_distance"
+)
 def bottleneck_distance(
     first: PersistenceDiagram, second: PersistenceDiagram, dimension: int
 ) -> float:

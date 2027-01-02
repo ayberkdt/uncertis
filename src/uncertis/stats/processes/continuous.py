@@ -56,6 +56,7 @@ class SamplePath:
 
 
 @_source("REF-GLASSERMAN-2003", where="Section 3.1", relation="background")
+@_scientific_method("uncertis.uniform_grid", operation="stats.processes.time_grid")
 def uniform_grid(horizon: float, steps: int) -> tuple[float, ...]:
     """Return ``steps + 1`` equally spaced times on ``[0, horizon]``.
 

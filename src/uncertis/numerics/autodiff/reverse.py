@@ -59,11 +59,13 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.autodiff._kink_policy import (
     NonDifferentiableError as NonDifferentiableError,
 )
 from uncertis.numerics.autodiff._kink_policy import kink_refusal, strict_kinks_active
+from uncertis.numerics.autodiff._watch import DECISIONS
 from uncertis.numerics.autodiff.forward import (
     _LOG_TEN,
     _LOG_TWO,
@@ -91,6 +93,7 @@ from uncertis.numerics.autodiff.forward import (
     _log1p,
     _log2,
     _log10,
+    _no_key,
     _point,
     _polygamma,
     _primal,
@@ -623,6 +626,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return bool(_primal(self))
 
     @_source(
@@ -633,13 +637,16 @@ class ReverseVariable(_TapeOperand):
         note="Python special-method protocol for this definition.",
     )
     def __hash__(self) -> int:
-        """Hash the innermost value (consistent with value equality).
+        """Refuse to be a key of a dictionary, a set or a cache.
+
+        Raises:
+            AutodiffUnsupportedError: Always.
 
         References:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
-        return hash(_primal(self))
+        raise _no_key("ReverseVariable")
 
     @_source(
         "REF-PYTHON-DATAMODEL",
@@ -657,6 +664,7 @@ class ReverseVariable(_TapeOperand):
         """
         if not (isinstance(other, ReverseVariable | Dual) or _is_constant(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(_primal(self) == _primal(other))
 
     @_source(
@@ -675,6 +683,7 @@ class ReverseVariable(_TapeOperand):
         """
         if not (isinstance(other, ReverseVariable | Dual) or _is_constant(other)):
             return NotImplemented
+        DECISIONS[0] += 1
         return bool(_primal(self) != _primal(other))
 
     @_source(
@@ -690,6 +699,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) < _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -705,6 +715,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) <= _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -720,6 +731,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) > _primal(other))  # type: ignore[operator]
 
     @_source(
@@ -735,6 +747,7 @@ class ReverseVariable(_TapeOperand):
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
+        DECISIONS[0] += 1
         return cast(bool, _primal(self) >= _primal(other))  # type: ignore[operator]
 
     # -- arithmetic ------------------------------------------------------------
@@ -1846,6 +1859,7 @@ def _vector_outputs(
 
     """
     tape, outputs = _record(function, point)
+    outputs = plain(outputs)
     if isinstance(outputs, str | bytes) or not isinstance(outputs, Sequence):
         raise TypeError("function must return a sequence")
     return tape, [_output(item, tape) for item in outputs]
@@ -1897,6 +1911,7 @@ def vector_jacobian_product(
 
     """
     point = _point(x)
+    cotangent = plain(cotangent)
     if isinstance(cotangent, str | bytes) or not isinstance(cotangent, Sequence):
         raise TypeError("cotangent must be a sequence of real numbers")
     weights = tuple(
@@ -1999,6 +2014,9 @@ def _second_order(
     ),
 )
 @_source("REF-PEARLMUTTER-1994", where=None, relation="background")
+@_scientific_method(
+    "uncertis.reverse_value_gradient_and_hessian", operation="numerics.autodiff.hessian"
+)
 def reverse_value_gradient_and_hessian(
     function: ScalarFunction, x: Sequence[float]
 ) -> tuple[float, tuple[float, ...], tuple[tuple[float, ...], ...]]:

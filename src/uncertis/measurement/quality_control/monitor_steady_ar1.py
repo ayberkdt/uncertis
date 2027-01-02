@@ -1105,6 +1105,10 @@ def ewma_estimated_phi_study(
 
 
 @_equation("EQ-MEAS-QC-062")
+@_scientific_method(
+    "uncertis.cusum_estimated_phi_study",
+    operation="measurement.quality_control.run_length_study",
+)
 def cusum_estimated_phi_study(
     k: float,
     *,

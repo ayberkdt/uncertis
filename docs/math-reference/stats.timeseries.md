@@ -750,8 +750,6 @@ eigenvalues are `1/(2 pi j)^2` and `1/(4 x_j^2)` with `tan x_j = x_j`
 - Code: `stats.timeseries.fit_var`, `stats.timeseries.simulate_var`.
 - Source: [REF-LUTKEPOHL-2005, Chapter 3].
   - [REF-LUTKEPOHL-2005](../references.md#ref-lutkepohl-2005): Helmut Lütkepohl. *New Introduction to Multiple Time Series Analysis*. Springer, Berlin, Heidelberg, 2005. ISBN 978-3-540-40172-8. Vector autoregressions: stability, moving-average representation, impulse responses, forecast-error variance decomposition (Chapter 2), least-squares estimation and Granger-causality tests (Chapter 3), and order selection (Chapter 4). DOI: [10.1007/978-3-540-27752-1](https://doi.org/10.1007/978-3-540-27752-1).
-- Builds on:
-  - [EQ-TS-VAR-003](stats.timeseries.md#eq-ts-var-003--companion-form-stability-and-hessenberg-qr-eigenvalues) Companion form, stability, and Hessenberg QR eigenvalues (code `stats.timeseries.var.simulate_var` via `stats.timeseries._eigen.eigenvalues`)
 - Used by:
   - [EQ-TS-VAR-002](stats.timeseries.md#eq-ts-var-002--var-order-selection-criteria) VAR order-selection criteria (register Domain)
   - [EQ-TS-VAR-006](stats.timeseries.md#eq-ts-var-006--granger-causality-wald-and-f-tests) Granger-causality Wald and F tests (register Domain)
@@ -783,21 +781,21 @@ On a common sample of `T = n - M` observations, for `m = 0..M`:
 
 `Y_t = A Y_(t-1) + U_t`, `Y_t = (y_t', ..., y_(t-p+1)')'`,
 `A = [[A_1, ..., A_p], [I_(K(p-1)), 0]]`; the VAR is stable iff every
-eigenvalue of `A` has modulus below one. Eigenvalues by reduction to upper
-Hessenberg form with elementary stabilized similarities and the implicitly
-double-shifted Francis QR iteration with deflation.
+eigenvalue of `A` has modulus below one. The eigenvalues are those of
+[EQ-SUR-ROM-012]: balancing, reduction to upper Hessenberg form by reflections and
+the implicitly double-shifted Francis QR iteration with deflation.
 
 - Domain: real `Kp x Kp` matrix.
 - Meaning: stability implies stationarity and a convergent moving-average
   representation; a modulus at one signals a unit root.
 - Code: `stats.timeseries.VARFit.companion_matrix`, `stats.timeseries.VARFit.eigenvalues`,
-  `stats.timeseries.VARFit.is_stable`, `stats.timeseries._eigen.eigenvalues`.
+  `stats.timeseries.VARFit.is_stable`.
 - Source: [REF-LUTKEPOHL-2005, Chapter 2], [REF-GOLUB-VANLOAN-2013,
   Sections 7.4 and 7.5].
   - [REF-LUTKEPOHL-2005](../references.md#ref-lutkepohl-2005): Helmut Lütkepohl. *New Introduction to Multiple Time Series Analysis*. Springer, Berlin, Heidelberg, 2005. ISBN 978-3-540-40172-8. Vector autoregressions: stability, moving-average representation, impulse responses, forecast-error variance decomposition (Chapter 2), least-squares estimation and Granger-causality tests (Chapter 3), and order selection (Chapter 4). DOI: [10.1007/978-3-540-27752-1](https://doi.org/10.1007/978-3-540-27752-1).
   - [REF-GOLUB-VANLOAN-2013](../references.md#ref-golub-vanloan-2013): Gene H. Golub and Charles F. Van Loan. *Matrix Computations*. 4th edition. Johns Hopkins University Press, 2013. DOI: [10.56021/9781421407944](https://doi.org/10.56021/9781421407944).
-- Used by:
-  - [EQ-TS-VAR-001](stats.timeseries.md#eq-ts-var-001--varp-least-squares-estimator) VAR(p) least-squares estimator (code `stats.timeseries.var.simulate_var` via `stats.timeseries._eigen.eigenvalues`)
+- Builds on:
+  - [EQ-SUR-ROM-012](numerics.linalg.md#eq-sur-rom-012--eigenpairs-of-a-general-real-matrix) Eigenpairs of a general real matrix (register formula)
 - Registry: [EQ-TS-VAR-003](../equation-registry.md#eq-ts-var-003--companion-form-stability-and-hessenberg-qr-eigenvalues)
 
 ### EQ-TS-VAR-004 — Moving-average coefficients and orthogonalized impulse responses

@@ -179,6 +179,41 @@ def test_changed_test_queues_only_its_claim(repo: FakeRepo) -> None:
     assert item.claims == {"uncertis.mean#pair": ["tests_changed"]}
 
 
+def test_a_part_can_be_stamped_alone(repo: FakeRepo) -> None:
+    """A later reading of one part renews that part and keeps the reviewer."""
+    stamp = _stamped(repo)
+    repo.contract["spec"]["limitations"] = ["The mean follows an outlier."]
+    repo.edit("src/uncertis/pkg.py", "/ len(values)", "/ max(len(values), 1)")
+    data = {"stamps": {"uncertis.mean": stamp}}
+    rq.stamp(
+        data,
+        ["uncertis.mean"],
+        reviewer="drafter",
+        round_name="limits",
+        revision="HEAD",
+        register=repo.register(),
+        read=repo.read,
+        parts=["summary"],
+    )
+    assert stamp["reviewer"] == "model"
+    assert stamp["parts"]["summary"]["reviewer"] == "drafter"
+    assert rq.drafted_parts(stamp) == ["summary"]
+    item = _queue(repo, stamp)
+    assert item is not None
+    assert item.reasons == ["source_changed"]
+    with pytest.raises(ValueError, match="a part must be one of"):
+        rq.stamp(
+            data,
+            ["uncertis.mean"],
+            reviewer="model",
+            round_name="limits",
+            revision="HEAD",
+            register=repo.register(),
+            read=repo.read,
+            parts=["title"],
+        )
+
+
 def test_reworded_and_new_claims_are_queued(repo: FakeRepo) -> None:
     """A reworded claim and a claim added after the stamp are queued."""
     stamp = _stamped(repo)

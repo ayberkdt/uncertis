@@ -45,6 +45,7 @@ from operator import itemgetter, mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.numerics.autodiff.graph import trace_program
@@ -426,6 +427,9 @@ def _pieces(function: Function, torus: _Torus) -> _Pieces:
 @_equation("EQ-PDE-PERIOD-002")
 @_equation("EQ-PDE-PERIOD-003")
 @_source("REF-PAVLIOTIS-STUART-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.effective_property", operation="numerics.pde.effective_property"
+)
 def effective_property(
     coefficient: Function | Sequence[Any],
     cells: int | Sequence[int] | None = None,

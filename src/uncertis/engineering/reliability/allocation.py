@@ -322,6 +322,10 @@ def arinc_allocation(
 @_equation("EQ-REL-ALLOC-003")
 @_source("REF-AGREE-1957", where=None, relation="background")
 @_source("REF-EBELING-1997", where=None, relation="background")
+@_scientific_method(
+    "uncertis.agree_allocation",
+    operation="engineering.reliability.allocation_by_weights",
+)
 def agree_allocation(
     target: float,
     modules: Sequence[int],

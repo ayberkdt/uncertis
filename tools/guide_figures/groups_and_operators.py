@@ -526,7 +526,7 @@ def _same_eigenvalues() -> tuple[Any, dict[str, str]]:
     facts = {
         "peak": f"{peak:.1f}",
         "time": f"{float(found.point.real):.1f}",
-        "gap": f"{100.0 * (found.upper / found.lower - 1.0):.1f}",
+        "gap": f"{100.0 * (found.upper / found.lower - 1.0):.2f}",
     }
     axes = theme.new_axes(figsize=SIZE)
     colour, calm = theme.role_colour("model"), theme.role_colour("context")

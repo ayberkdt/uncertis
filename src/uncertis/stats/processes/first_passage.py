@@ -18,8 +18,10 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, finite_real, positive_real
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import derivative
 from uncertis.numerics.integral_equations import SampledSolution, solve_volterra
 from uncertis.numerics.quadrature.gauss import power_gauss_rule
@@ -111,6 +113,7 @@ class FirstPassage:
 
 @_equation("EQ-PROC-PASSAGE-001")
 @_source("REF-BUONOCORE-NOBILE-RICCIARDI-1987", where=None, relation="background")
+@_scientific_method("uncertis.first_passage", operation="stats.processes.first_passage")
 def first_passage(
     process: BrownianMotion | OrnsteinUhlenbeck,
     boundary: Boundary,
@@ -156,6 +159,7 @@ def first_passage(
     if start == first:
         raise ValueError("the process starts on the limit")
     places: dict[float, tuple[float, float]] = {}
+    known = Differentiated(boundary) if callable(boundary) else limit
 
     @_equation("EQ-PROC-PASSAGE-001")
     def line(t: float) -> tuple[float, float]:
@@ -167,7 +171,7 @@ def first_passage(
         """
         found = places.get(t)
         if found is None:
-            found = places[t] = float(limit(t)), derivative(limit, t)
+            found = places[t] = float(limit(t)), derivative(known, t)
             finite_entries(found, "the boundary and its slope")
         return found
 

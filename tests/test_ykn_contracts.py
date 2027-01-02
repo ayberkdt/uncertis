@@ -27,9 +27,32 @@ _CONTRACTS = json.loads(
     (_ROOT / "science/ykn/contracts.json").read_text(encoding="utf-8")
 )
 _CASES = json.loads((_ROOT / "science/ykn/cases.json").read_text(encoding="utf-8"))
+#: The shared names of assumptions, with their kinds (ADR-0768).
+_ASSUMPTIONS = json.loads(
+    (_ROOT / "science/ykn/assumptions.json").read_text(encoding="utf-8")
+)
 #: Claims a contract requires on purpose before any test supports them; the
 #: evidence audit reports them as open (science/ykn/README.md).
 _OPEN_CLAIMS = frozenset({"uncertis.orbital_cubature_transform#collision_validation"})
+#: Bounds on a part of an input: an entry of a pair or a list, or a dimension.
+_PARTS = frozenset(
+    {
+        ("uncertis.calibrate_linear_gaussian", "prior_dimension"),
+        ("uncertis.delayed_acceptance_metropolis", "step"),
+        ("uncertis.fit_pinn_1d", "high"),
+        ("uncertis.fit_pinn_1d", "low"),
+        ("uncertis.fit_stochastic_kriging", "size"),
+        ("uncertis.product_grid", "count"),
+        ("uncertis.pump_operating_point", "h0"),
+        ("uncertis.randomized_latin_square", "symbols"),
+        ("uncertis.uniform_area", "u_values"),
+    }
+)
+#: Two frequencies of one body, which the contract describes as one quantity.
+_ONE_QUANTITY = (
+    "uncertis.remaining_equilibrium_frequency",
+    "orbit.equilibrium.frequency",
+)
 
 
 def _squash(text: str) -> str:
@@ -82,6 +105,41 @@ def _case_source(case: str) -> str | None:
             owner = ".".join(parts[cut:])
             return _test_functions(path).get(f"{owner}::{test}")
     return None
+
+
+def test_bounds_are_on_inputs_and_quantities_are_apart() -> None:
+    """A bound in numbers is on an input, or on the length of one.
+
+    YKN takes two variables with the same quantity for one, so two inputs of a
+    contract need two quantities, and a quantity one domain and unit.
+    """
+    failures = []
+    for method_id, entry in _CONTRACTS.items():
+        inputs = entry["spec"]["inputs"]
+        known = {port["name"] for port in inputs if not port["shape"]}
+        known |= {axis for port in inputs for axis in port["shape"]}
+        names: dict[str, set[str]] = {}
+        kinds: dict[str, set[tuple[str | None, str | None]]] = {}
+        for condition in entry["spec"]["conditions"]:
+            variables = condition.get("variables", {})
+            used = {
+                name for c in condition.get("constraints", ()) for name in c["terms"]
+            }
+            if used != set(variables):
+                failures.append((method_id, condition["id"], "variables"))
+            for name, item in variables.items():
+                names.setdefault(item["quantity"], set()).add(name)
+                kind = (item.get("unit"), item.get("domain"))
+                kinds.setdefault(item["quantity"], set()).add(kind)
+                if name not in known and (method_id, name) not in _PARTS:
+                    failures.append((method_id, condition["id"], f"input {name}"))
+        for quantity, found in names.items():
+            if len(found) > 1 and (method_id, quantity) != _ONE_QUANTITY:
+                failures.append((method_id, quantity, f"stands for {sorted(found)}"))
+        for quantity, both in kinds.items():
+            if len(both) > 1:
+                failures.append((method_id, quantity, f"declared as {both}"))
+    assert not failures, failures[:20]
 
 
 def test_contracts_name_declared_symbols() -> None:
@@ -151,6 +209,63 @@ def test_condition_basis_lines_are_in_the_source() -> None:
         for condition, line in missing.items():
             if _squash(line) not in source:
                 failures.append((method_id, condition, line))
+    assert not failures, failures[:20]
+
+
+def test_an_assumption_has_one_kind() -> None:
+    """One name has one kind everywhere, and a shared name that of its register."""
+    kinds: dict[str, set[str]] = {
+        f"A.{name}": {item["kind"]} for name, item in _ASSUMPTIONS.items()
+    }
+    users: dict[str, list[str]] = {}
+    for method_id, entry in _CONTRACTS.items():
+        for condition in entry["spec"]["conditions"]:
+            if condition["kind"] != "executable":
+                kinds.setdefault(condition["id"], set()).add(condition["kind"])
+                users.setdefault(condition["id"], []).append(method_id)
+    failures = [
+        (name, users[name][:3]) for name, both in kinds.items() if len(both) > 1
+    ]
+    assert not failures, failures[:20]
+
+
+@cache
+def _registry_entries() -> dict[str, str]:
+    """Return the text of every entry of the equation registry."""
+    text = (_ROOT / "docs/equation-registry.md").read_text(encoding="utf-8")
+    parts = re.split(r"(?m)^### (?=EQ-)", text)[1:]
+    return {part.split(None, 1)[0]: part for part in parts}
+
+
+def test_quoted_sentences_are_in_their_place() -> None:
+    """An assumption or limitation that is quoted stands where the contract says.
+
+    The place is the docstring of the function or an entry of the registry. What a
+    contract states without a place are words of its own.
+    """
+    failures = []
+    for method_id, entry in _CONTRACTS.items():
+        spec = entry["spec"]
+        quotes = [
+            (item["from"], item["quote"])
+            for item in (spec.get("x_assumption_basis") or {}).values()
+        ]
+        quotes += [
+            (place, spec["limitations"][int(number)])
+            for number, place in (spec.get("x_limitation_basis") or {}).items()
+        ]
+        if not quotes:
+            continue
+        target = inspect.unwrap(_resolve(entry["public_symbol"]))  # type: ignore[arg-type]
+        documented = _squash(inspect.getdoc(target) or "")
+        for place, quote in quotes:
+            text = (
+                documented
+                if place == "docstring"
+                else _squash(_registry_entries().get(place, ""))
+            )
+            if _squash(quote) not in text:
+                failures.append((method_id, place, quote))
     assert not failures, failures[:20]
 
 

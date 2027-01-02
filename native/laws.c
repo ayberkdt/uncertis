@@ -817,9 +817,9 @@ static PyObject *run_law_draws(PyObject *const *args, Py_ssize_t count, PyObject
 const KernelEntry law_kernels[] = {
     {"law_draws", run_law_draws},
     {"law_inverse", run_law_inverse},
-    {"regularized_beta", run_beta_pair},
-    {"regularized_gamma_p", run_gamma_p},
-    {"regularized_gamma_q", run_gamma_q},
+    {"regularized_beta", run_beta_pair, 0, 15},
+    {"regularized_gamma_p", run_gamma_p, 0, 3},
+    {"regularized_gamma_q", run_gamma_q, 0, 3},
     {NULL, NULL},
 };
 

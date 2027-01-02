@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.numerics.sets._program import box_program
 from uncertis.numerics.sets.convex import ConvexSet, checked
 from uncertis.numerics.sets.relations import Relation
@@ -76,11 +77,11 @@ class ConstrainedZonotope(ConvexSet):
         put = object.__setattr__
         put(self, "center", tuple(map(float, self.center)))
         put(self, "generators", tuple(tuple(map(float, g)) for g in self.generators))
-        given = self.conditions or ((),) * k if not m else self.conditions
+        given = plain(self.conditions) or ((),) * k if not m else self.conditions
         put(self, "conditions", tuple(tuple(map(float, a)) for a in given))
         put(self, "levels", tuple(map(float, self.levels)))
-        put(self, "padding", tuple(map(float, self.padding or (0.0,) * n)))
-        put(self, "slack", tuple(map(float, self.slack or (0.0,) * m)))
+        put(self, "padding", tuple(map(float, plain(self.padding) or (0.0,) * n)))
+        put(self, "slack", tuple(map(float, plain(self.slack) or (0.0,) * m)))
         if (
             not n
             or any(len(g) != n for g in self.generators)

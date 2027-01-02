@@ -49,7 +49,12 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import non_negative_real as _non_negative
+from uncertis.core._checks import (
+    is_symmetric,
+)
+from uncertis.core._checks import (
+    non_negative_real as _non_negative,
+)
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Matrix, Vector
 from uncertis.numerics.optimize.root_finding import brent_root
@@ -119,13 +124,10 @@ def _covariance(value: Sequence[Sequence[float]], size: int | None = None) -> Ma
     n = len(rows) if size is None else size
     if n == 0 or len(rows) != n or any(len(row) != n for row in rows):
         raise ValueError("covariance must be square and match the state")
-    largest = max(abs(c) for row in rows for c in row)
-    for i in range(n):
-        if rows[i][i] < 0.0:
-            raise ValueError("covariance must have a non-negative diagonal")
-        for j in range(i):
-            if abs(rows[i][j] - rows[j][i]) > 1e-9 * largest:
-                raise ValueError("covariance must be symmetric")
+    if any(rows[i][i] < 0.0 for i in range(n)):
+        raise ValueError("covariance must have a non-negative diagonal")
+    if not is_symmetric(rows):
+        raise ValueError("covariance must be symmetric")
     return rows
 
 

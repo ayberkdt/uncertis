@@ -102,6 +102,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector, symmetric_eigen
@@ -349,6 +350,7 @@ def _scales(
     """
     if length_scales is None:
         return (1.0,) * n
+    length_scales = plain(length_scales)
     if isinstance(length_scales, Sequence):
         values = tuple(require_finite_real(s, name=name) for s in length_scales)
         if len(values) != n:
@@ -436,6 +438,7 @@ def local_weighted_fit(
         [REF-CONRAD-MARZOUK-PILLAI-SMITH-2016].
 
     """
+    points = plain(points)
     order_value = _require_order(order)
     x = _vector(query, "query")
     n = len(x)
@@ -607,6 +610,7 @@ class _Problem:
         self.log_prior = log_prior
         self.data = _vector(data, "data")
         m = len(self.data)
+        noise_std = plain(noise_std)
         if isinstance(noise_std, Sequence):
             self.noise = tuple(
                 require_finite_real(s, name="noise_std") for s in noise_std

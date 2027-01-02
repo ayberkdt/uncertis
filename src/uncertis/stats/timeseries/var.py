@@ -40,6 +40,7 @@ from uncertis.core.validation import (
 from uncertis.numerics.linalg import (
     Matrix,
     cholesky,
+    eigenvalues_nonsymmetric,
     inverse_spd,
     log_det_spd,
     lu_solve,
@@ -48,11 +49,27 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.stats.descriptive import quantiles
 from uncertis.stats.inference import chi_square_sf, f_sf
-from uncertis.stats.timeseries._eigen import eigenvalues as _eigenvalues
 from uncertis.uq.modeling import standard_normal_quantile
 
 Vector = tuple[float, ...]
 _CRITERIA = ("aic", "bic", "hq", "fpe")
+
+
+@_equation("EQ-TS-VAR-003")
+def _eigenvalues(matrix: Sequence[Sequence[float]]) -> tuple[complex, ...]:
+    """Return the eigenvalues of a companion matrix by decreasing modulus.
+
+    Of values with the same modulus those with the larger real part come first, and of a
+    conjugate pair the one with the positive imaginary part.
+
+    References:
+        [EQ-TS-VAR-003].
+
+    """
+    if not matrix:
+        return ()
+    values = eigenvalues_nonsymmetric(matrix)
+    return tuple(sorted(values, key=lambda v: (-abs(v), -v.real, -v.imag)))
 
 
 @_source(
@@ -1004,6 +1021,9 @@ def _criteria(
 @_equation("EQ-TS-VAR-001")
 @_equation("EQ-TS-VAR-002")
 @_source("REF-LUTKEPOHL-2005", where="Chapter 3", relation="background")
+@_scientific_method(
+    "uncertis.fit_var", operation="stats.timeseries.vector_autoregression_fit"
+)
 def fit_var(
     data: Sequence[Sequence[float]],
     order: int,
@@ -1211,6 +1231,10 @@ def select_var_order(
 @_equation("EQ-TS-VAR-001")
 @_equation("EQ-TS-VAR-003")
 @_source("REF-LUTKEPOHL-2005", where="Chapter 2", relation="background")
+@_scientific_method(
+    "uncertis.simulate_var",
+    operation="stats.timeseries.vector_autoregression_simulation",
+)
 def simulate_var(
     coefficients: Sequence[Sequence[Sequence[float]]],
     covariance: Sequence[Sequence[float]],

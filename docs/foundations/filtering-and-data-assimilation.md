@@ -486,9 +486,10 @@ tangent-linear model run backwards from the end of the window. Here the
 cost of the whole window is recorded on a reverse-mode tape
 (`numerics.reverse_value_and_gradient`) and swept once. That sweep is the
 adjoint of the discrete model, so no adjoint code is written by hand. The
-transition must therefore be plain arithmetic or `admath`: pass a model's
-raw `transition_function` (the Lorenz factories qualify), not its
-validating `transition` method. A model written with `math.sin` raises
+transition must therefore be plain arithmetic and functions of `math` or
+`admath`: pass a model's raw `transition_function` (the Lorenz factories
+qualify), not its validating `transition` method. A model that cannot be
+traced, or one with a bisection inside, whose result has no derivative, raises
 `AutodiffUnsupportedError`. Central differences are used only when
 `gradient="central"` is passed. BFGS (`numerics.optimize.minimize_bfgs`)
 minimizes the cost from `x_b` (strong) or from the background trajectory

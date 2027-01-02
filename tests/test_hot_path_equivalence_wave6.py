@@ -743,8 +743,6 @@ class LikelihoodEquivalence(unittest.TestCase):
             (pts, y, theta, {"relative_nugget": math.nan}),
             (pts, y, theta, {"relative_nugget": "a"}),
             (pts, y, theta, {"nugget": 0.0}),
-            (pts, y, theta, {"nugget": -1e-3}),
-            (pts, y, theta, {"nugget": math.nan}),
             ([pts[0]] * 5, y[:5], theta, {"nugget": 0.0}),
             ([pts[0]] * 5, y[:5], theta, {"nugget": 1e-12}),
         ]

@@ -48,6 +48,9 @@ judgement of any result.
    matrices (ADR-0707), the exact sums of ADR-0704 and solves with many right-hand sides
    (ADR-0710) followed. Kernels with much work release the lock of the interpreter. Those that
    can take long look for signals several times per second, so Ctrl-C works as it does in Python.
+   If it is pressed while a kernel is inside of a function of Python, the interrupt goes on to the
+   caller. Until 2026-12-30 recorded programs, enclosures and Taylor series took it back like
+   an error of that function and started the work again in Python.
 6. **The machine is tested when the module is loaded**: rounding to nearest, no fused
    operations, no loss of small numbers, `fsum`, `hypot`, `sum`, complex numbers, and 18
    functions of `math` at 39 points each. What differs is not used, and `kernel_report()` names
@@ -116,6 +119,10 @@ is the library before ADR-0699.
   kernels off, or a kernel would hide them. Errors in the C files are planted by
   `tools/kernel_checks.py`, which also runs the checks of addresses, undefined behaviour and
   compilers ([verification](../research/computing-core/verification.md)).
+- The tests refuse every request of a kernel for memory once, alone and together with all later
+  ones. No function of Python runs then, and the chains get densities in compiled code, because
+  an interpreter without memory has errors of its own: Python 3.11 can stay in a function with
+  `finally` for good, 3.12.3 can end with a fault, and so can 3.14 without the global lock.
 - The mathematical functions agree with those of Python because both call the same library of
   the system. This is tested with samples and not proven. A Python that was built with its own
   mathematical library loses these kernels, not its results.

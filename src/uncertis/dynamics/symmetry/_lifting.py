@@ -32,6 +32,7 @@ from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.dynamics.symmetry._polynomials import read_number, written
 from uncertis.numerics import Program, admath, trace_program
 from uncertis.numerics.autodiff.forward import _TapeOperand
@@ -193,7 +194,7 @@ def _flattened(
 
         """
         found: list[Any] = []
-        for row in program(state):
+        for row in map(plain, plain(program(state))):
             found.extend(row if isinstance(row, Sequence) else (row,))
         return found
 

@@ -393,6 +393,10 @@ class TabulatedFlux:
         "law and its demonstration parameters are not in the guide."
     ),
 )
+@_scientific_method(
+    "uncertis.demonstration_flux",
+    operation="engineering.aerospace.demonstration_debris_flux",
+)
 def demonstration_flux() -> PowerLawFlux:
     """Return a SYNTHETIC illustrative power-law flux (not ORDEM or MASTER).
 
@@ -787,6 +791,10 @@ class DualWallBallisticLimit:
 
 @_equation("EQ-AERO-MMOD-004")
 @_source("REF-COUR-PALAIS-1987", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demonstration_single_wall_limit",
+    operation="engineering.aerospace.demonstration_ballistic_limit",
+)
 def demonstration_single_wall_limit() -> PowerLawBallisticLimit:
     """Return a SYNTHETIC illustrative single-wall limit (not a published BLE).
 
@@ -810,6 +818,10 @@ def demonstration_single_wall_limit() -> PowerLawBallisticLimit:
 
 @_equation("EQ-AERO-MMOD-005")
 @_source("REF-CHRISTIANSEN-1993", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demonstration_dual_wall_limit",
+    operation="engineering.aerospace.demonstration_ballistic_limit",
+)
 def demonstration_dual_wall_limit() -> DualWallBallisticLimit:
     """Return a SYNTHETIC illustrative dual-wall limit (not a published BLE).
 

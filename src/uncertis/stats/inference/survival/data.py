@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.validation import require_finite_real
 
@@ -197,6 +198,7 @@ class SurvivalData:
 
 
 @_source("REF-KLEIN-MOESCHBERGER-2003", where="Chapter 3", relation="background")
+@_scientific_method("uncertis.survival_data", operation="stats.survival.data_check")
 def survival_data(times: Iterable[object], events: Iterable[object]) -> SurvivalData:
     """Build validated right-censored survival data.
 

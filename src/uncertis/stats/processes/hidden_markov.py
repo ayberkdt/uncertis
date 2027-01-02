@@ -40,6 +40,7 @@ from random import Random
 from typing import Any, Protocol
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -675,6 +676,9 @@ class HiddenMarkovFit:
 
 @_equation("EQ-PROC-HMM-003")
 @_source("REF-BAUM-ETAL-1970", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_hidden_markov", operation="stats.processes.hidden_markov_fit"
+)
 def fit_hidden_markov(
     sequences: Sequence[Sequence[Any]],
     first: HiddenMarkovModel,

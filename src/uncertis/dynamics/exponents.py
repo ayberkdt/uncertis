@@ -39,6 +39,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     integer_at_least,
@@ -153,6 +154,9 @@ def _summary(
 
 @_equation("EQ-DYN-LYAP-001")
 @_source("REF-BENETTIN-ETAL-1980", where=None, relation="background")
+@_scientific_method(
+    "uncertis.lyapunov_spectrum", operation="dynamics.stability.lyapunov_exponents"
+)
 def lyapunov_spectrum(
     flow: TaylorFlow,
     initial: Sequence[float],
@@ -257,6 +261,9 @@ def lyapunov_spectrum(
 
 @_equation("EQ-DYN-LYAP-001")
 @_source("REF-BENETTIN-ETAL-1980", where=None, relation="background")
+@_scientific_method(
+    "uncertis.map_lyapunov_spectrum", operation="dynamics.stability.lyapunov_exponents"
+)
 def map_lyapunov_spectrum(
     function: Callable[[tuple[Any, ...]], Sequence[Any]],
     initial: Sequence[float],

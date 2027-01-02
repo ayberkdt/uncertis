@@ -82,6 +82,8 @@ from uncertis.core._checks import integer_at_least as _positive_int
 from uncertis.core._checks import value_or_none
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import euclidean_norm as _norm
+from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.products import (
     jacobian_vector_product,
     value_and_vjp,
@@ -151,6 +153,7 @@ def _vector(values: object, size: int | None, name: str) -> Vector:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []
@@ -389,7 +392,7 @@ def derivative_product_callbacks(
             [EQ-AD-PROD-001].
 
         """
-        return jacobian_vector_product(function, x, v).product  # type: ignore[arg-type]
+        return jacobian_vector_product(known, x, v).product
 
     def vjp(x: Vector, w: Vector) -> Sequence[float]:
         """Reverse-mode product ``J(x)' w``.
@@ -398,8 +401,9 @@ def derivative_product_callbacks(
             [EQ-AD-REVERSE-001].
 
         """
-        return value_and_vjp(function, x, w).product
+        return value_and_vjp(known, x, w).product
 
+    known = Differentiated(function)
     return residual, jvp, vjp
 
 
@@ -632,6 +636,7 @@ def operator_least_squares(
         values = value_or_none(lambda: residual(point), first=counts["residual"] == 1)
         if values is None:
             return None
+        values = plain(values)
         if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
             raise TypeError("residual must return a sequence of real numbers")
         out = tuple(float(v) for v in values)

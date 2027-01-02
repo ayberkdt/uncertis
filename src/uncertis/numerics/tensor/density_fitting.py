@@ -34,8 +34,10 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import plain
 from uncertis.numerics.tensor.cross import interpolate_tensor
 from uncertis.numerics.tensor.densities import (
     TensorDensity,
@@ -464,6 +466,7 @@ class DensityApproximation:
 @_equation("EQ-TEN-PDF-003")
 @_source("REF-DOLGOV-ETAL-2020", where=None, relation="background")
 @_source("REF-CUI-DOLGOV-2022", where=None, relation="background")
+@_scientific_method("uncertis.approximate_density", operation="numerics.tensor.density")
 def approximate_density(
     log_target: Callable[[Vector], float],
     ranges: Sequence[tuple[float, float]] | None = None,
@@ -517,6 +520,7 @@ def approximate_density(
         [REF-CUI-DOLGOV-2022].
 
     """
+    ranges = plain(ranges)
     if (ranges is None) == (base is None):
         raise ValueError("either ranges or base is needed")
     if not 0.0 < tolerance < 1.0 or samples < 10 or refinements < 0:

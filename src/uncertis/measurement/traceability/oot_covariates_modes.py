@@ -77,6 +77,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.measurement.traceability.oot_interval_brownian import (
     IntervalOotRecord,
     _term,
@@ -705,6 +706,7 @@ def _active(
         [EQ-MEAS-TRC-051]. No mathematical equation is evaluated.
 
     """
+    etas, betas = plain(etas), plain(betas)
     if len(etas) != len(betas) or not etas:
         raise ValueError("etas and betas must match and be non-empty")
     modes: list[int] = []
@@ -1160,7 +1162,7 @@ def mode_cumulative_incidence(
 
     Args:
         mode: Index of the mode.
-        time: Positive time.
+        time: Time, not negative.
         etas: Scale of each mode (``inf`` for zero hazard).
         betas: Shape of each mode.
 

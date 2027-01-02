@@ -544,6 +544,7 @@ def read_dataset_jsonl(
 
 
 @_equation("EQ-MEAS-QC-008")
+@_scientific_method("uncertis.jsonl_cell_rows", operation="measurement.data.table_rows")
 def jsonl_cell_rows(
     text: str,
     manifest: DatasetManifest,

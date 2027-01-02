@@ -337,8 +337,8 @@ class Many(Quiet):
         stream = random.Random(34)
         places = [tuple(stream.uniform(1, 2) for _ in range(40)) for _ in range(6)]
         record = recorded(function, 40)
-        record.many(places * 300)  # The next comparison is far away.
         with use_kernels("on"), ThreadPoolExecutor(max_workers=4) as pool:
+            record.many(places * 300)  # The next comparison is far away.
             found = list(
                 pool.map(partial(differences, record), places, [(0.125,) * 40] * 6)
             )

@@ -66,6 +66,7 @@ from dataclasses import dataclass, replace
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -1093,6 +1094,8 @@ def optimal_depth_study(
         [EQ-DES-IHCPD-004], [REF-ALEXANDERIAN-2021].
 
     """
+    noise_stds = plain(noise_stds)
+    length_scales = plain(length_scales)
     if not sizes or not noise_stds or not length_scales:
         raise ValueError("sizes, noise_stds and length_scales must be non-empty")
     rows: list[IHCPDepthStudyRow] = []

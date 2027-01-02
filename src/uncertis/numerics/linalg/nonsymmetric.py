@@ -3,7 +3,8 @@
 The matrix is balanced by powers of two ([EQ-LINALG-BAL-001]) and reduced to
 Hessenberg form by reflections. Its eigenvalues are found by QR steps with two
 shifts in real arithmetic, so that they are real numbers or exact conjugate pairs,
-and each eigenvector by inverse iteration ([EQ-SUR-ROM-012]).
+and the eigenvectors come from the triangular form of the matrix
+([EQ-SUR-ROM-012], [EQ-SPEC-SCHUR-001]).
 Reduced-order models, stability of periodic orbits and Riccati equations use this
 one routine.
 
@@ -14,6 +15,7 @@ with them the eigenvalues, would be lost in the rounding errors of the large one
 Main entry points:
     ``eigen_nonsymmetric``: eigenvalues by decreasing modulus and unit
         eigenvectors.
+    ``eigenvalues_nonsymmetric``: the eigenvalues alone, in half the time.
     ``balance``: a similar matrix with rows and columns of similar size.
     ``typical_sizes``: sizes of states for equations without units.
 
@@ -38,21 +40,26 @@ import math
 from collections.abc import Sequence
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
+from uncertis.numerics.linalg._real_schur import (
+    diagonal_values,
+    real_schur,
+    schur_vectors,
+)
 from uncertis.numerics.linalg.dense import as_matrix
 
-__all__ = ["balance", "eigen_nonsymmetric", "typical_sizes"]
+__all__ = [
+    "balance",
+    "eigen_nonsymmetric",
+    "eigenvalues_nonsymmetric",
+    "typical_sizes",
+]
 
 ComplexVector = tuple[complex, ...]
+Matrix = tuple[tuple[float, ...], ...]
 
-# Computational choices (not from the literature): QR iteration gives up after
-# this many sweeps per eigenvalue, and inverse iteration shifts the eigenvalue
-# by this multiple of the Frobenius norm so the shifted matrix is not exactly
-# singular.
-_MAX_QR_SWEEPS = 100
-_INVERSE_ITERATION_SHIFT = 1e-10
-_INVERSE_ITERATION_STEPS = 3
-_EPS = 2.0**-52
 # Balancing ends when no step reduces the two norms by five percent, as in LAPACK.
 _BALANCED = 0.95
 _BALANCING_SWEEPS = 100
@@ -135,11 +142,14 @@ def _balancing_exponents(matrix: list[list[float]]) -> list[int]:
     for _ in range(_BALANCING_SWEEPS):
         changed = False
         for i, row in enumerate(matrix):
-            column = math.hypot(*(line[i] for line in matrix))
+            column = math.hypot(*[line[i] for line in matrix])
             across = math.hypot(*row)
             if column == 0.0 or across == 0.0:
                 continue
-            k = round(0.5 * (math.log2(across) - math.log2(column)))
+            # The nearest whole number to half of log2(across / column).
+            (one, first), (two, second) = math.frexp(across), math.frexp(column)
+            beside = 0.5 if one > two else -0.5 if one < two else 0.0
+            k = round(0.5 * (first - second + beside))
             k = min(k, _BALANCING_EXPONENT - exponents[i])
             k = max(k, -_BALANCING_EXPONENT - exponents[i])
             factor = 2.0**k
@@ -160,6 +170,7 @@ def _balancing_exponents(matrix: list[list[float]]) -> list[int]:
 @_equation("EQ-LINALG-BAL-001")
 @_source("REF-PARLETT-REINSCH-1969", where=None, relation="background")
 @_source("REF-JAMES-LANGOU-LOWERY-2014", where=None, relation="background")
+@_scientific_method("uncertis.balance", operation="numerics.linalg.balancing")
 def balance(
     matrix: Sequence[Sequence[float]],
 ) -> tuple[tuple[tuple[float, ...], ...], tuple[float, ...]]:
@@ -193,10 +204,9 @@ def balance(
     )
 
 
+@_compiled("balanced")
 @_equation("EQ-LINALG-BAL-001")
-def _prepared(
-    given: Sequence[Sequence[float]],
-) -> tuple[list[list[float]], list[int], int]:
+def _prepared(given: Matrix) -> tuple[Matrix, tuple[int, ...], int]:
     """Return a balanced matrix with entries below one and both scalings.
 
     Returns:
@@ -212,8 +222,11 @@ def _prepared(
     work = [[math.ldexp(v, -first) for v in row] for row in given]
     exponents = _balancing_exponents(work)
     second = _binary_exponent([v for row in work for v in row])
-    work = [[math.ldexp(v, -second) for v in row] for row in work]
-    return work, exponents, first + second
+    return (
+        tuple([tuple([math.ldexp(v, -second) for v in row]) for row in work]),
+        tuple(exponents),
+        first + second,
+    )
 
 
 @_equation("EQ-LINALG-BAL-001")
@@ -246,234 +259,6 @@ def typical_sizes(
     ratios = [math.log(a / b) for a, b in zip(known, units, strict=True) if a > 0.0]
     common = math.exp(math.fsum(ratios) / len(ratios)) if ratios else 1.0
     return [a if a > 0.0 else common * b for a, b in zip(known, units, strict=True)]
-
-
-@_equation("EQ-SUR-ROM-012")
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 7.4", relation="background")
-def _hessenberg(matrix: list[list[float]]) -> list[list[float]]:
-    """Reduce a real square matrix to upper Hessenberg form by reflections.
-
-    Args:
-        matrix: Square matrix (modified in place).
-
-    Returns:
-        The Hessenberg matrix, similar to the input.
-
-    Equation:
-        [EQ-SUR-ROM-012].
-
-    References:
-        [REF-GOLUB-VANLOAN-2013, Section 7.4].
-
-    """
-    n = len(matrix)
-    a = matrix
-    for k in range(n - 2):
-        x = [a[i][k] for i in range(k + 1, n)]
-        alpha = math.hypot(*x)
-        if alpha == 0.0:
-            continue
-        alpha = -math.copysign(alpha, x[0])
-        x[0] -= alpha
-        scale = math.hypot(*x)
-        if scale == 0.0:
-            continue
-        v = [value / scale for value in x]
-        for j in range(n):
-            s = math.fsum(v[i] * a[k + 1 + i][j] for i in range(len(v)))
-            for i, vi in enumerate(v):
-                a[k + 1 + i][j] -= 2.0 * vi * s
-        for i in range(n):
-            s = math.fsum(a[i][k + 1 + j] * v[j] for j in range(len(v)))
-            for j, vj in enumerate(v):
-                a[i][k + 1 + j] -= 2.0 * s * vj
-        for i in range(k + 2, n):
-            a[i][k] = 0.0
-    return a
-
-
-@_equation("EQ-SUR-ROM-012")
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 7.5", relation="background")
-def _block_eigenvalues(
-    a: float, b: float, c: float, d: float
-) -> tuple[complex, complex]:
-    """Return the eigenvalues of ``[[a, b], [c, d]]``.
-
-    Returns:
-        Two real numbers, or a conjugate pair.
-
-    Equation:
-        [EQ-SUR-ROM-012].
-
-    References:
-        [EQ-SUR-ROM-012]. The quadratic equation is solved for the difference to
-        ``d``, with the root of larger size first.
-
-    """
-    half = 0.5 * (a - d)
-    coupling = math.sqrt(abs(b)) * math.sqrt(abs(c))
-    size = max(abs(half), coupling)
-    if size == 0.0:
-        return complex(a), complex(d)
-    sign = math.copysign(1.0, b) * math.copysign(1.0, c)
-    level = (half / size) ** 2 + sign * (coupling / size) ** 2
-    if level < 0.0:
-        root = size * math.sqrt(-level)
-        return complex(d + half, root), complex(d + half, -root)
-    far = half + math.copysign(size * math.sqrt(level), half)
-    near = -sign * (coupling / far) * coupling if far else 0.0
-    return complex(d + far), complex(d + near)
-
-
-@_equation("EQ-SUR-ROM-012")
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 7.5", relation="background")
-def _first_column(
-    h: list[list[float]], low: int, high: int, x: float, y: float, w: float
-) -> tuple[int, list[float]]:
-    """Return where a double step starts and the direction of its first reflection.
-
-    Args:
-        h: Hessenberg matrix.
-        low: First row of the active block.
-        high: Last row of the active block.
-        x: Last diagonal entry of a block with the two shifts as eigenvalues.
-        y: Its first diagonal entry.
-        w: Product of its other two entries.
-
-    Returns:
-        The row, and the first column of the shifted product divided by a factor.
-        The step starts below ``low`` if two small entries follow each other.
-
-    Equation:
-        [EQ-SUR-ROM-012].
-
-    References:
-        [EQ-SUR-ROM-012], [REF-GOLUB-VANLOAN-2013, Section 7.5].
-
-    """
-    for m in range(high - 2, low - 1, -1):
-        z = h[m][m]
-        right, left = x - z, y - z
-        column = [
-            (right * left - w) / h[m + 1][m] + h[m][m + 1],
-            h[m + 1][m + 1] - z - right - left,
-            h[m + 2][m + 1],
-        ]
-        size = math.fsum(map(abs, column)) or 1.0
-        column = [v / size for v in column]
-        if m == low:
-            break
-        above = abs(h[m][m - 1]) * (abs(column[1]) + abs(column[2]))
-        around = abs(h[m - 1][m - 1]) + abs(z) + abs(h[m + 1][m + 1])
-        if above <= _EPS * abs(column[0]) * around:
-            break
-    return m, column
-
-
-@_equation("EQ-SUR-ROM-012")
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 7.5", relation="background")
-def _double_step(
-    h: list[list[float]], low: int, high: int, x: float, y: float, w: float
-) -> None:
-    """Make one step with two shifts in the active block of a Hessenberg matrix.
-
-    The shifts may be a conjugate pair; the arithmetic stays real. The arguments are
-    those of ``_first_column``.
-
-    Equation:
-        [EQ-SUR-ROM-012].
-
-    References:
-        [EQ-SUR-ROM-012], [REF-GOLUB-VANLOAN-2013, Section 7.5]. A reflection in
-        three planes makes a bulge, and further ones move it out of the matrix.
-
-    """
-    start, column = _first_column(h, low, high, x, y, w)
-    for k in range(start, high):
-        size = min(3, high - k + 1)
-        if k > start:
-            column = [h[k + i][k - 1] for i in range(size)]
-        rest = math.hypot(*column[1:size])
-        if rest == 0.0:
-            continue
-        alpha = column[0]
-        beta = -math.copysign(math.hypot(alpha, rest), alpha)
-        factor = (beta - alpha) / beta
-        v = [1.0, *(c / (alpha - beta) for c in column[1:size])]
-        if k > start:
-            h[k][k - 1] = beta
-            for i in range(1, size):
-                h[k + i][k - 1] = 0.0
-        elif k > low:
-            # The entries below this one are zero to rounding.
-            h[k][k - 1] *= 1.0 - factor
-        block = h[k : k + size]
-        for j in range(k, high + 1):
-            total = factor * sum(a * row[j] for a, row in zip(v, block, strict=True))
-            for a, row in zip(v, block, strict=True):
-                row[j] -= total * a
-        for i in range(low, min(k + 3, high) + 1):
-            row = h[i]
-            total = factor * sum(a * b for a, b in zip(v, row[k:], strict=False))
-            for j, a in enumerate(v):
-                row[k + j] -= total * a
-
-
-@_equation("EQ-SUR-ROM-012")
-@_source("REF-GOLUB-VANLOAN-2013", where="Section 7.5", relation="background")
-def _qr_eigenvalues(h: list[list[float]]) -> list[complex]:
-    """Return the eigenvalues of a real Hessenberg matrix.
-
-    Args:
-        h: Upper Hessenberg matrix (modified in place).
-
-    Returns:
-        The ``n`` eigenvalues: real numbers and exact conjugate pairs.
-
-    Raises:
-        ValueError: If a sweep limit is exceeded.
-
-    Equation:
-        [EQ-SUR-ROM-012].
-
-    References:
-        [EQ-SUR-ROM-012], [REF-GOLUB-VANLOAN-2013, Section 7.5].
-
-    """
-    values = [0j] * len(h)
-    norm = _frobenius(h) or 1.0
-    high = len(h) - 1
-    sweeps = 0
-    while high >= 0:
-        low = high
-        while low > 0:
-            local = abs(h[low - 1][low - 1]) + abs(h[low][low]) or norm
-            if abs(h[low][low - 1]) <= _EPS * local:
-                h[low][low - 1] = 0.0
-                break
-            low -= 1
-        if low == high:
-            values[high] = complex(h[high][high])
-        elif low == high - 1:
-            values[low], values[high] = _block_eigenvalues(
-                h[low][low], h[low][high], h[high][low], h[high][high]
-            )
-        else:
-            sweeps += 1
-            if sweeps > _MAX_QR_SWEEPS:
-                raise ValueError("QR iteration did not converge")
-            y, x = h[high - 1][high - 1], h[high][high]
-            w = h[high][high - 1] * h[high - 1][high]
-            if sweeps % 10 == 0:
-                # A cycle is broken by shifts that belong to no block.
-                size = abs(h[high][high - 1]) + abs(h[high - 1][high - 2])
-                x = y = x + 0.75 * size
-                w = -0.4375 * size * size
-            _double_step(h, low, high, x, y, w)
-            continue
-        high = low - 1
-        sweeps = 0
-    return values
 
 
 @_equation("EQ-SUR-ROM-012")
@@ -516,11 +301,12 @@ def _complex_solve(matrix: list[list[complex]], rhs: list[complex]) -> list[comp
 
 @_equation("EQ-SUR-ROM-012")
 @_equation("EQ-LINALG-BAL-001")
+@_equation("EQ-SPEC-SCHUR-001")
 @_source(
     "REF-GOLUB-VANLOAN-2013", where="Sections 7.4-7.6", relation="background"
 )
-@_source("REF-WILKINSON-1965", where=None, relation="background")
 @_source("REF-PARLETT-REINSCH-1969", where=None, relation="background")
+@_scientific_method("uncertis.eigen_nonsymmetric", operation="numerics.linalg.eigen")
 def eigen_nonsymmetric(
     matrix: Sequence[Sequence[float]],
 ) -> tuple[ComplexVector, tuple[ComplexVector, ...]]:
@@ -528,16 +314,63 @@ def eigen_nonsymmetric(
 
     The matrix is scaled by a power of two first, so a change of units changes
     the eigenvalues by the same factor exactly. It is then balanced, so that the
-    states may have different units. Each eigenvector comes from three steps of
-    inverse iteration and has a real positive largest component.
+    states may have different units. The eigenvectors are solutions of triangular
+    systems. The largest component of each is a positive real number.
 
     Args:
         matrix: Finite real square matrix.
 
     Returns:
         The eigenvalues by decreasing modulus, ties by argument, and the
-        eigenvector of each. Real eigenvalues have the imaginary part zero, and
-        the others are exact conjugate pairs.
+        eigenvector of each. Real eigenvalues have the imaginary part zero and real
+        eigenvectors, and the others are exact conjugate pairs.
+
+    Raises:
+        ValueError: If the matrix is not square, the iteration fails or an
+            eigenvalue is not representable.
+
+    Equation:
+        [EQ-SUR-ROM-012], [EQ-LINALG-BAL-001], [EQ-SPEC-SCHUR-001].
+
+    References:
+        [EQ-SUR-ROM-012], [EQ-LINALG-BAL-001], [EQ-SPEC-SCHUR-001],
+        [REF-GOLUB-VANLOAN-2013, Sections 7.4-7.6],
+        [REF-PARLETT-REINSCH-1969].
+
+    """
+    work, exponents, exponent = _prepared(as_matrix(matrix, name="matrix", square=True))
+    try:
+        t, turned = real_schur(work, True)
+    except ArithmeticError as error:
+        raise ValueError(str(error)) from error
+    values = diagonal_values(t)
+    most = max(exponents)
+    vectors = schur_vectors(t, turned, tuple([2.0 ** (k - most) for k in exponents]))
+    order = sorted(
+        range(len(values)), key=lambda k: (-abs(values[k]), cmath.phase(values[k]))
+    )
+    return (
+        _restored([values[k] for k in order], exponent),
+        tuple([vectors[k] for k in order]),
+    )
+
+
+@_equation("EQ-SUR-ROM-012")
+@_equation("EQ-LINALG-BAL-001")
+@_source("REF-GOLUB-VANLOAN-2013", where="Section 7.5", relation="background")
+@_scientific_method(
+    "uncertis.eigenvalues_nonsymmetric", operation="numerics.linalg.eigenvalues"
+)
+def eigenvalues_nonsymmetric(matrix: Sequence[Sequence[float]]) -> ComplexVector:
+    """Return the eigenvalues of a real square matrix.
+
+    They are those of :func:`eigen_nonsymmetric`, bit for bit, in half the time.
+
+    Args:
+        matrix: Finite real square matrix.
+
+    Returns:
+        The eigenvalues by decreasing modulus, ties by argument.
 
     Raises:
         ValueError: If the matrix is not square, the iteration fails or an
@@ -548,44 +381,34 @@ def eigen_nonsymmetric(
 
     References:
         [EQ-SUR-ROM-012], [EQ-LINALG-BAL-001],
-        [REF-GOLUB-VANLOAN-2013, Sections 7.4-7.6], [REF-WILKINSON-1965],
-        [REF-PARLETT-REINSCH-1969].
+        [REF-GOLUB-VANLOAN-2013, Section 7.5].
 
     """
-    checked, exponents, exponent = _prepared(
-        as_matrix(matrix, name="matrix", square=True)
+    work, _, exponent = _prepared(as_matrix(matrix, name="matrix", square=True))
+    try:
+        t, _ = real_schur(work, False)
+    except ArithmeticError as error:
+        raise ValueError(str(error)) from error
+    values = sorted(diagonal_values(t), key=lambda z: (-abs(z), cmath.phase(z)))
+    return _restored(values, exponent)
+
+
+@_equation("EQ-SUR-ROM-012")
+def _restored(values: Sequence[complex], exponent: int) -> ComplexVector:
+    """Return eigenvalues multiplied by a power of two.
+
+    Raises:
+        ValueError: If one of them is not representable.
+
+    References:
+        [EQ-SUR-ROM-012]. Exact power-of-two scaling.
+
+    """
+    found = tuple(
+        [complex(_shift(z.real, exponent), _shift(z.imag, exponent)) for z in values]
     )
-    n = len(checked)
-    weights = [2.0 ** (k - max(exponents)) for k in exponents]
-    reduced = _hessenberg([list(row) for row in checked])
-    scale = _frobenius(checked) or 1.0
-    eigenvalues = _qr_eigenvalues(reduced)
-    eigenvalues.sort(key=lambda z: (-abs(z), cmath.phase(z)))
-    vectors: list[ComplexVector] = []
-    for value in eigenvalues:
-        shifted = value + _INVERSE_ITERATION_SHIFT * scale
-        system = [
-            [complex(checked[i][j]) - (shifted if i == j else 0j) for j in range(n)]
-            for i in range(n)
-        ]
-        v = [complex(1.0 + 0.37 * ((i * 7) % 5), 0.0) for i in range(n)]
-        for _ in range(_INVERSE_ITERATION_STEPS):
-            v = _complex_solve(system, v)
-            length = math.sqrt(math.fsum(abs(z) ** 2 for z in v))
-            v = [z / length for z in v]
-        if any(exponents):
-            v = [z * w for z, w in zip(v, weights, strict=True)]
-            top = max(map(abs, v))
-            length = top * math.sqrt(math.fsum(abs(z / top) ** 2 for z in v))
-            v = [z / length for z in v]
-        anchor = max(v, key=abs)
-        phase = anchor.conjugate() / abs(anchor)
-        vectors.append(tuple(z * phase for z in v))
-    restored = tuple(
-        complex(_shift(z.real, exponent), _shift(z.imag, exponent)) for z in eigenvalues
-    )
-    if not all(cmath.isfinite(z) for z in restored):
+    if not all(map(cmath.isfinite, found)):
         raise ValueError(
             "an eigenvalue of the matrix is not representable as a finite float"
         )
-    return restored, tuple(vectors)
+    return found

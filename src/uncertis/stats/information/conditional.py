@@ -49,6 +49,7 @@ from dataclasses import dataclass
 from operator import itemgetter
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, resolve_stream
 from uncertis.core._checks import (
@@ -165,6 +166,10 @@ class _Neighbours:
 @_equation("EQ-INFO-SAMPLE-001")
 @_source("REF-FRENZEL-POMPE-2007", where=None, relation="background")
 @_source("REF-KRASKOV-STOGBAUER-GRASSBERGER-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.conditional_information",
+    operation="stats.information.conditional_information",
+)
 def conditional_information(
     x: Iterable[object],
     y: Iterable[object],
@@ -225,6 +230,10 @@ class IndependenceTest:
 
 @_equation("EQ-INFO-SAMPLE-003")
 @_source("REF-RUNGE-2017", where=None, relation="background")
+@_scientific_method(
+    "uncertis.conditional_independence_test",
+    operation="stats.information.independence_test",
+)
 def conditional_independence_test(
     x: Iterable[object],
     y: Iterable[object],
@@ -356,6 +365,9 @@ def _past(
 
 @_equation("EQ-INFO-SAMPLE-002")
 @_source("REF-SCHREIBER-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.transfer_entropy", operation="stats.information.transfer_entropy"
+)
 def transfer_entropy(
     source: Sequence[float],
     target: Sequence[float],
@@ -433,6 +445,9 @@ class CountEntropy:
 
 @_equation("EQ-INFO-SAMPLE-004")
 @_source("REF-PANINSKI-2003", where=None, relation="background")
+@_scientific_method(
+    "uncertis.count_entropy", operation="stats.information.entropy_from_counts"
+)
 def count_entropy(
     counts: Sequence[int],
     *,

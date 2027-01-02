@@ -37,8 +37,10 @@ from operator import mul
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.linalg.sparse import CSRMatrix
 from uncertis.numerics.linalg.sparse_factorization import sparse_cholesky
@@ -377,9 +379,13 @@ class WeakForm:
         """
         self.states = integer_at_least(states, "states")
         self.parameters = integer_at_least(parameters, "parameters", minimum=0)
-        self._flux, self._source = flux, source
+        self._flux = Differentiated(flux)
+        self._source = None if source is None else Differentiated(source)
         self._fixed = dict(fixed or {})
-        self._boundary = dict(boundary or {})
+        self._boundary = {
+            label: Differentiated(entering)
+            for label, entering in (boundary or {}).items()
+        }
         self._cache: dict[Any, Any] = {}
 
     @_equation("EQ-PDE-FEM-001")
@@ -964,6 +970,9 @@ class FiniteElementSolution:
 
 @_equation("EQ-PDE-FEM-001")
 @_source("REF-BRENNER-SCOTT-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_weak_form", operation="numerics.pde.finite_element_solution"
+)
 def solve_weak_form(
     form: WeakForm,
     mesh: SimplexMesh,

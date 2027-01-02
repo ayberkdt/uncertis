@@ -240,6 +240,9 @@ class LocationPrior:
 
 
 @_equation("EQ-MEAS-GUM-070")
+@_scientific_method(
+    "uncertis.flat_location_prior", operation="uq.bayesian.location_prior"
+)
 def flat_location_prior() -> LocationPrior:
     """Return the flat prior on the location.
 

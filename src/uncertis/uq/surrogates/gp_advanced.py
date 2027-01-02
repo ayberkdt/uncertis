@@ -2491,7 +2491,8 @@ def derivative_kernel_blocks(
         The four covariance blocks.
 
     Raises:
-        ValueError: If the kernel is unknown or dimensions disagree.
+        ValueError: If the kernel is unknown, dimensions disagree, or a length
+            scale or the signal variance is not positive.
 
     Equation:
         [EQ-SUR-GPX-004].
@@ -2503,10 +2504,13 @@ def derivative_kernel_blocks(
     scales = as_vector(length_scales, name="length_scales")
     if len(x) != len(scales) or len(y) != len(scales):
         raise ValueError("inputs must have one entry per length scale")
+    for ell in scales:
+        if not ell > 0.0:
+            raise ValueError("length_scales must be positive")
+    s2 = _require_positive(signal_variance, "signal_variance")
     delta = [a - b for a, b in zip(x, y, strict=True)]
     squared = math.fsum((d / ell) ** 2 for d, ell in zip(delta, scales, strict=True))
     phi, first, second = _phi_derivatives(kernel, squared)
-    s2 = signal_variance
     gradient_x = tuple(
         s2 * first * 2.0 * d / ell**2 for d, ell in zip(delta, scales, strict=True)
     )
@@ -4804,6 +4808,9 @@ def operator_covariances(
     Returns:
         ``(cov_LL, cov_Lu, cov_uL)``.
 
+    Raises:
+        ValueError: If the length scale or the signal variance is not positive.
+
     Equation:
         [EQ-SUR-GPX-013].
 
@@ -4812,12 +4819,11 @@ def operator_covariances(
         [REF-RAISSI-ETAL-2017, arXiv:1701.02440, Eq. (2)].
 
     """
+    scale = _require_positive(length_scale, "length_scale")
+    signal = _require_positive(signal_variance, "signal_variance")
     a = operator.coefficients
     order = len(a) - 1
-    d = [
-        _se_derivative(m, delta, length_scale, signal_variance)
-        for m in range(2 * order + 1)
-    ]
+    d = [_se_derivative(m, delta, scale, signal) for m in range(2 * order + 1)]
     cov_lu = math.fsum(a[m] * d[m] for m in range(order + 1))
     cov_ul = math.fsum(a[n] * (-1.0) ** n * d[n] for n in range(order + 1))
     cov_ll = math.fsum(

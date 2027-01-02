@@ -103,6 +103,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_float as _positive
 from uncertis.core._dense import plain_dot as _dot
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import (
     AutodiffUnsupportedError,
     _differentiation,
@@ -589,8 +590,10 @@ def _reset_pullback(
             [EQ-NUM-ODE-010]. The reset map is evaluated.
 
         """
-        return reset(v[0], tuple(v[1 : 1 + n]), tuple(v[1 + n :]))
+        found = traced(v[0], tuple(v[1 : 1 + n]), tuple(v[1 + n :]))
+        return cast(Sequence[Any], found)
 
+    traced = Differentiated(reset)
     try:
         both = vector_jacobian_product(mapped, [time, *state, *theta], list(cotangent))
     except AutodiffUnsupportedError as error:

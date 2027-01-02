@@ -136,11 +136,14 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Protocol, cast, runtime_checkable
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import Dual
 from uncertis.numerics.autodiff.oracle import (
     FiniteDifference,
@@ -308,6 +311,9 @@ class GradientResult:
             raise ValueError("step must be finite and positive")
         if self.function_evaluations < 0 or self.backward_sweeps < 0:
             raise ValueError("counts must be non-negative")
+        read = plain(self.gradient)
+        if read is not self.gradient:
+            object.__setattr__(self, "gradient", tuple(read))
         if self.gradient is not None and not isinstance(self.gradient, tuple):
             raise TypeError("gradient must be a tuple or None")
 
@@ -350,7 +356,7 @@ class _Counted:
 
     """
 
-    __slots__ = ("_function", "calls")
+    __slots__ = ("calls", "function")
 
     @_source(
         "REF-PYTHON-DATAMODEL",
@@ -365,8 +371,19 @@ class _Counted:
             [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
         """
-        self._function = function
+        self.function = function
         self.calls = 0
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def ask(self, function: Callable[..., object], x: Any) -> object:
+        """Count the call of the function, or of its copy with ``admath``.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
+
+        """
+        self.calls += 1
+        return function(x)
 
     @_source(
         "REF-PYTHON-DATAMODEL",
@@ -381,8 +398,7 @@ class _Counted:
             [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
         """
-        self.calls += 1
-        return self._function(x)
+        return self.ask(self.function, x)
 
 
 @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
@@ -456,9 +472,9 @@ class EvaluatorGradientProvider:
         step: The step the injected difference rule uses, as declared by the
             caller; reported on approximate results.
         exact_only: Refuse approximations. An explicit finite-difference
-            option is refused at construction; a fallback of ``"auto"`` or
-            ``"auto-reverse"`` is refused when it happens (before the
-            difference work; at a point where the float value is not finite
+            option is refused at construction; a fallback of ``"auto"``,
+            ``"auto-reverse"`` or ``"auto-recorded"`` is refused when it happens (before
+            the difference work; at a point where the float value is not finite
             there is no difference work, and the request is refused after the
             float evaluation). The error carries the fallback reason of that
             request. A refusal is per request: the next request is tried in
@@ -531,7 +547,9 @@ class EvaluatorGradientProvider:
 
         """
         return GradientEvaluator(
-            self._counter, self._option, finite_difference=self._rule
+            partial(self._counter.ask, self._counter.function),
+            self._option,
+            finite_difference=self._rule,
         )
 
     @_source("REF-GRIEWANK-WALTHER-2008", where="Chapter 3", relation="background")
@@ -638,7 +656,7 @@ class ProductGradientProvider:
 
     """
 
-    __slots__ = ("_function", "_mode", "_strict", "route")
+    __slots__ = ("_counter", "_function", "_mode", "_strict", "route")
 
     @_source(
         "REF-UNCERTIS-VALIDATION",
@@ -663,7 +681,10 @@ class ProductGradientProvider:
             raise TypeError("function must be callable")
         if mode not in ("reverse", "forward"):
             raise ValueError("mode must be 'reverse' or 'forward'")
-        self._function = function
+        self._counter = _Counted(function)
+        self._function = Differentiated(
+            partial(self._counter.ask, self._counter.function)
+        )
         self._mode = mode
         self._strict = bool(strict)
         self.route = f"derivative products ({mode})"
@@ -677,7 +698,7 @@ class ProductGradientProvider:
             [EQ-AD-PROD-001], [EQ-AD-REVERSE-001].
 
         """
-        function = self._function
+        function, before = self._function, self._counter.calls
 
         def vector(v: Any) -> tuple[object]:
             """Return the scalar function as a one-output vector function.
@@ -699,7 +720,7 @@ class ProductGradientProvider:
                 method="reverse",
                 exact=True,
                 step=None,
-                function_evaluations=product.function_evaluations,
+                function_evaluations=self._counter.calls - before,
                 backward_sweeps=product.backward_sweeps,
                 requested="reverse",
             )
@@ -708,20 +729,18 @@ class ProductGradientProvider:
             raise ValueError("x must be non-empty")
         entries: list[float] = []
         value = math.nan
-        calls = 0
         for i in range(size):
             direction = [1.0 if j == i else 0.0 for j in range(size)]
             product = jacobian_vector_product(forward_vector, x, direction)
             value = cast(tuple[float, ...], product.value)[0]
             entries.append(product.product[0])
-            calls += product.function_evaluations
         return GradientResult(
             value=value,
             gradient=tuple(entries),
             method="forward",
             exact=True,
             step=None,
-            function_evaluations=calls,
+            function_evaluations=self._counter.calls - before,
             backward_sweeps=0,
             requested="forward",
         )
@@ -1357,6 +1376,7 @@ def compare_gradients(
     for provider in (first, second):
         if not isinstance(provider, GradientProvider):
             raise TypeError("both arguments must satisfy GradientProvider")
+    points = plain(points)
     if isinstance(points, str | bytes) or not isinstance(points, Sequence):
         raise TypeError("points must be a sequence of points")
     lower = _scalar(floor, "floor")

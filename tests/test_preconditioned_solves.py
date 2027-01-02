@@ -289,7 +289,7 @@ class PreconditionedCGTests(unittest.TestCase):
         pre = jacobi_preconditioner([a[i][i] for i in range(n)])
         done = conjugate_gradient(DenseOperator(a), [1.0] * n, preconditioner=pre)
         self.assertEqual(done.stop_reason, "residual_tolerance")
-        # one application before the loop, one per iteration except the last
+        # one application for the direction of every step
         self.assertEqual(done.preconditioner_applications, done.iterations)
         capped = conjugate_gradient(
             DenseOperator(a),
@@ -299,7 +299,7 @@ class PreconditionedCGTests(unittest.TestCase):
             tolerance=1e-14,
         )
         self.assertEqual(capped.stop_reason, "max_iterations")
-        self.assertEqual(capped.preconditioner_applications, 3)
+        self.assertEqual(capped.preconditioner_applications, 2)
         # operator products: initial residual, one per iteration, final check
         self.assertEqual(done.counts.forward, done.iterations + 2)
 

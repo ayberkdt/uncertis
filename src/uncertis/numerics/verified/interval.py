@@ -48,8 +48,10 @@ from math import nextafter
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core._plain import plain
 from uncertis.core.arithmetic import constants_are_right, require_arithmetic
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.kernels import compiled_module
@@ -1260,6 +1262,9 @@ def extended_quotient(numerator: Interval, denominator: Interval) -> list[Interv
 
 @_equation("EQ-VER-INT-001")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
+@_scientific_method(
+    "uncertis.evaluate_enclosure", operation="numerics.verified.function_range"
+)
 def evaluate_enclosure(
     function: Callable[[tuple[Any, ...]], Any], box: Sequence[object]
 ) -> Any:
@@ -1288,6 +1293,7 @@ def evaluate_enclosure(
     """
     require_arithmetic()
     result = function(as_box(box))
+    result = plain(result)
     if isinstance(result, Sequence):
         return tuple(_coerce(v) or v for v in result)
     return _coerce(result) or result
@@ -1305,10 +1311,12 @@ def as_box(box: Sequence[object], name: str = "box") -> tuple[Interval, ...]:
         [REF-MOORE-KEARFOTT-CLOUD-2009]. No mathematical equation is evaluated.
 
     """
+    box = plain(box)
     if isinstance(box, str | bytes) or not isinstance(box, Sequence):
         raise TypeError(f"{name} must be a sequence of intervals")
     result = []
     for i, entry in enumerate(box):
+        entry = plain(entry)
         if isinstance(entry, Sequence) and len(entry) == 2:
             result.append(Interval(entry[0], entry[1]))
             continue

@@ -123,10 +123,10 @@ python -m pip install "uncertis[visualization] @ git+https://github.com/ayberkdt
 | `dev` | pytest, ruff, mypy, mpmath | the checks CI runs; mpmath is used only by tests that compare against arbitrary-precision references, which are skipped when it is absent |
 
 With a C compiler the inner loops of the linear algebra with dense and sparse matrices, of
-recorded programs, Taylor series, interval arithmetic, Gaussian processes, Fourier transforms,
-probability laws, random designs and resampling can be built as compiled kernels. They return
-the same numbers in every bit and are 3 to 90 times as fast. `numerics.recorded` and
-`model.recorded()` let them run your own functions and models as well
+recorded programs, samplers, stiff equations, Taylor series, interval arithmetic, Gaussian
+processes, Fourier transforms, probability laws, random designs and resampling can be built as
+compiled kernels. They return the same numbers in every bit and are 3 to 90 times as fast.
+`numerics.recorded` and `model.recorded()` let them run your own functions and models as well
 ([how it works, and on which systems it was tested](https://github.com/ayberkdt/uncertis/blob/main/native/README.md)):
 
 ```bash
@@ -156,8 +156,8 @@ a new public function needs a docstring, an equation record, and a citation.
 
 | Check | Scale | Enforced by |
 |---|---|---|
-| Tests | 23,300+ test cases, run in CI on Python 3.11 to 3.15 with lint and strict type checks | [`tests/`](https://github.com/ayberkdt/uncertis/tree/main/tests), [CI workflow](https://github.com/ayberkdt/uncertis/blob/main/.github/workflows/ci.yml) |
-| Equations | 4,028 entries in the [equation registry](https://github.com/ayberkdt/uncertis/blob/main/docs/equation-registry.md), each with symbols, assumptions, and a code location | every docstring cites an `EQ-` or `REF-` key that must exist |
+| Tests | 23,600+ test cases, run in CI on Python 3.11 to 3.15 with lint and strict type checks | [`tests/`](https://github.com/ayberkdt/uncertis/tree/main/tests), [CI workflow](https://github.com/ayberkdt/uncertis/blob/main/.github/workflows/ci.yml) |
+| Equations | 4,036 entries in the [equation registry](https://github.com/ayberkdt/uncertis/blob/main/docs/equation-registry.md), each with symbols, assumptions, and a code location | every docstring cites an `EQ-` or `REF-` key that must exist |
 | Sources | 1,500+ primary sources in the [bibliography](https://github.com/ayberkdt/uncertis/blob/main/docs/references.md), each cited at least once | no unused or unknown reference key |
 | Method contracts | 3,955 [YKN contracts](https://github.com/ayberkdt/uncertis/blob/main/science/ykn/README.md#method-contracts) stating what a method computes, the input checks it makes and the test assertions that support each claim; 7 reviewed by hand, 3,948 drafted and reviewed by models | [`tests/test_ykn_contracts.py`](https://github.com/ayberkdt/uncertis/blob/main/tests/test_ykn_contracts.py) keeps every quoted source and test line in step with the code |
 | Decisions | 540+ decision records in [`docs/adr/`](https://github.com/ayberkdt/uncertis/tree/main/docs/adr), each with its verification evidence | [contribution contract](https://github.com/ayberkdt/uncertis/blob/main/CONTRIBUTING.md) |
@@ -750,7 +750,7 @@ imports only from its own layer or a lower one, and the architecture test
 rejects every upward import and import cycle. The diagram is generated from
 that test's layer map by
 [`tools/build_readme_figures.py`](https://github.com/ayberkdt/uncertis/blob/main/tools/build_readme_figures.py).
-61 package areas and 7,907 public names, all documented in the
+61 package areas and 7,910 public names, all documented in the
 [API reference](https://github.com/ayberkdt/uncertis/blob/main/docs/api-reference.md).
 Blocks are coloured by domain; the dynamics and orchestration packages share
 the hue of the foundations.

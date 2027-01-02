@@ -57,6 +57,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_int as _positive_int
 from uncertis.core._dense import euclidean_norm as _euclidean_norm
 from uncertis.core._dense import symmetric_part as _symmetric
+from uncertis.core._plain import plain
 from uncertis.numerics import (
     AutodiffUnsupportedError,
     admath,
@@ -64,6 +65,7 @@ from uncertis.numerics import (
     reverse_value_and_gradient,
     vector_jacobian_product,
 )
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -327,8 +329,8 @@ class FourDimensionalVariationalCost:
         self._background = background
         self._background_factor = background_factor
         self._observations = observations
-        self._transition = transition
-        self._observation_function = observation_function
+        self._transition = Differentiated(transition)
+        self._observation_function = Differentiated(observation_function)
         self._observation_factor = observation_factor
         self._model_factor = model_factor
         self._observation_jacobian = observation_jacobian
@@ -933,6 +935,7 @@ def four_dimensional_variational_cost(
     if len(b_matrix) != len(x_b):
         raise ValueError("background_covariance must match the state dimension")
     r_matrix = symmetrize(observation_covariance, name="observation_covariance")
+    observations = plain(observations)
     if isinstance(observations, str | bytes) or not isinstance(observations, Sequence):
         raise TypeError("observations must be a sequence of vectors or None")
     if not observations:

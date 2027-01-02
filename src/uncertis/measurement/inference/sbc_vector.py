@@ -46,10 +46,9 @@ from uncertis._scimeta import source as _source
 from uncertis.core import (
     RandomStream,
     require_finite_real,
-    require_probability,
     resolve_stream,
 )
-from uncertis.core._checks import known_number
+from uncertis.core._checks import known_number, open_level
 from uncertis.measurement.inference.profile_likelihood_sbc import (
     SbcResult,
     sbc_from_ranks,
@@ -197,8 +196,9 @@ def vector_sbc(
         p-values.
 
     Raises:
-        ValueError: If the sizes are invalid, the dimension changes, or the
-            sampler returns the wrong number of draws.
+        ValueError: If the sizes are invalid, ``alpha`` is not strictly between
+            zero and one, the dimension changes, or the sampler returns the wrong
+            number of draws.
 
     Equation:
         [EQ-MEAS-FUS-018].
@@ -218,7 +218,7 @@ def vector_sbc(
             raise ValueError(f"{name} must be a positive integer")
     if bins < 2 or (draws + 1) % bins != 0:
         raise ValueError("bins must be at least 2 and divide draws + 1")
-    a = require_probability(alpha, name="alpha")
+    a = open_level(alpha, "alpha")
     rng = resolve_stream(seed).child("sbc-vector").generator()
     comp_ranks: list[list[int]] = []
     quantity_ranks: list[int] = []

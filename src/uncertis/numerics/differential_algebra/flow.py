@@ -67,6 +67,8 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra.maps import TaylorMap, taylor_expand
 from uncertis.numerics.differential_algebra.monomials import (
     DEFAULT_MAX_COEFFICIENTS,
@@ -286,6 +288,7 @@ class FlowExpansion:
             [REF-BERZ-1999].
 
         """
+        state_displacement = plain(state_displacement)
         if isinstance(state_displacement, str | bytes) or not isinstance(
             state_displacement, Sequence
         ):
@@ -299,6 +302,7 @@ class FlowExpansion:
             zero: Coefficient = Fraction(0) if self.map.exact else 0.0
             tail: list[float | Fraction] = [zero] * self.parameter_dimension
         else:
+            parameter_displacement = plain(parameter_displacement)
             if isinstance(parameter_displacement, str | bytes) or not isinstance(
                 parameter_displacement, Sequence
             ):
@@ -374,6 +378,7 @@ def _mesh(
     if times is not None:
         if step is not None or steps is not None:
             raise ValueError("give either times or step and steps, not both")
+        times = plain(times)
         if isinstance(times, str | bytes) or not isinstance(times, Sequence):
             raise TypeError("times must be a sequence of real numbers")
         mesh = tuple(
@@ -526,7 +531,8 @@ def flow_expansion(
             side divides by zero; the message names the step.
         SeriesSizeError: If the series would exceed ``max_coefficients``.
         AutodiffUnsupportedError: If ``rhs`` converts a series to ``float``
-            or uses a function without a series rule.
+            or uses a function without a series rule. Functions of ``math`` in it
+            are no reason: a copy with ``admath`` takes its place.
 
     Equation:
         [EQ-DA-FLOW-001].
@@ -538,6 +544,7 @@ def flow_expansion(
     known_number(t0, "t0")
     if method not in FLOW_METHODS:
         raise ValueError(f"method must be one of {FLOW_METHODS}, got {method!r}")
+    y0 = plain(y0)
     if isinstance(y0, str | bytes) or not isinstance(y0, Sequence):
         raise TypeError("y0 must be a sequence of real numbers")
     size = len(y0)
@@ -546,13 +553,14 @@ def flow_expansion(
     if parameters is None:
         theta: tuple[float | Fraction, ...] = ()
     else:
+        parameters = plain(parameters)
         if isinstance(parameters, str | bytes) or not isinstance(parameters, Sequence):
             raise TypeError("parameters must be a sequence of real numbers")
         theta = tuple(parameters)
     with_parameters = parameters is not None
     use_exact = bool(exact)
     mesh = _mesh(times, t0, step, steps, use_exact)
-    evaluations = 0
+    known, evaluations = Differentiated(rhs), 0
 
     def slope(t: Coefficient, y: Sequence[Any], p: tuple[Any, ...]) -> Sequence[Any]:
         """Evaluate the right-hand side and check its shape.
@@ -562,8 +570,9 @@ def flow_expansion(
 
         """
         nonlocal evaluations
-        value = rhs(t, tuple(y), p) if with_parameters else rhs(t, tuple(y))
+        value = known(t, tuple(y), p) if with_parameters else known(t, tuple(y))
         evaluations += 1
+        value = plain(value)
         if isinstance(value, str | bytes) or not isinstance(value, Sequence):
             raise TypeError(
                 "rhs must return a sequence with one entry per state component, "

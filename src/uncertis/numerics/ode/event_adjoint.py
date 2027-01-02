@@ -94,6 +94,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_float as _positive
 from uncertis.core._dense import plain_dot as _dot
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError
 from uncertis.numerics.autodiff.reverse import reverse_value_and_gradient
 from uncertis.numerics.ode.adjoint import (
@@ -214,7 +215,7 @@ def _event_data(
     """
     if model.event_gradient is not None:
         return model.event_data(t, y)
-    event = model.event
+    event = model.known_event
     assert event is not None
     n = model.size
     model.event_calls += 1
@@ -264,8 +265,9 @@ def _cost_data(
             [EQ-NUM-ODE-009]. The cost function is evaluated.
 
         """
-        return cost(v[0], tuple(v[1 : 1 + n]), tuple(v[1 + n :]))
+        return traced(v[0], tuple(v[1 : 1 + n]), tuple(v[1 + n :]))
 
+    traced = Differentiated(cost)
     try:
         value, grad = reverse_value_and_gradient(scalar, [t, *x, *theta])
     except AutodiffUnsupportedError as error:

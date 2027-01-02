@@ -34,6 +34,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.dynamics.symmetry._lifting import Definition, helper_base, lifted
 from uncertis.dynamics.symmetry._polynomials import (
@@ -238,6 +239,9 @@ class PolynomialSystem:
 @_equation("EQ-SYM-GEN-001")
 @_equation("EQ-SYM-LIFT-001")
 @_source("REF-PAVLIOTIS-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.polynomial_system", operation="dynamics.symmetry.polynomial_form"
+)
 def polynomial_system(
     rhs: Program,
     names: Sequence[str] | int,

@@ -72,7 +72,12 @@ from uncertis.numerics.linalg.dense import (
     cholesky,
     cholesky_solve,
 )
-from uncertis.numerics.linalg.operators import LinearOperator, OperatorBase, _vector
+from uncertis.numerics.linalg.operators import (
+    LinearOperator,
+    OperatorBase,
+    Parts,
+    _vector,
+)
 
 __all__ = [
     "BlockJacobiPreconditioner",
@@ -171,6 +176,18 @@ class JacobiPreconditioner(OperatorBase):
         self.declared_property = "spd"
         self.applications = 0
         self.transpose_applications = 0
+
+    @_equation("EQ-LINALG-KRY-011")
+    def _loop_parts(self) -> Parts | None:
+        """Return the diagonal for a compiled loop.
+
+        References:
+            [EQ-LINALG-KRY-011]. No equation is evaluated.
+
+        """
+        if type(self) is not JacobiPreconditioner:
+            return None
+        return ("diagonal", *self._shape, (), (), (), self.diagonal)
 
     @_equation("EQ-LINALG-KRY-011")
     def _solve(self, vector: Vector) -> Sequence[float]:

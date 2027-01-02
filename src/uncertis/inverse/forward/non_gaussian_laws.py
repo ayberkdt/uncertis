@@ -55,6 +55,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real as _real
+from uncertis.core._checks import is_symmetric
 from uncertis.core._scalar import logsumexp as _logsumexp
 from uncertis.core._scalar import softplus as _softplus
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -160,11 +161,8 @@ def _symmetric_matrix(
     rows = tuple(_real_vector(row, name, size=size) for row in matrix)
     if len(rows) != size:
         raise ValueError(f"{name} must be {size} x {size}")
-    scale = max(abs(v) for row in rows for v in row)
-    for i in range(size):
-        for j in range(i):
-            if abs(rows[i][j] - rows[j][i]) > 1e-10 * max(scale, 1e-300):
-                raise ValueError(f"{name} must be symmetric")
+    if not is_symmetric(rows):
+        raise ValueError(f"{name} must be symmetric")
     return tuple(
         tuple(0.5 * (rows[i][j] + rows[j][i]) for j in range(size)) for i in range(size)
     )

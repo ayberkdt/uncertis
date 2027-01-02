@@ -107,6 +107,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
+from uncertis.core._plain import plain
 from uncertis.measurement.dynamics._shared import grid as _grid
 from uncertis.measurement.dynamics.armax import (
     _check_orders,
@@ -477,6 +478,7 @@ def box_jenkins_prediction_errors(
         [EQ-MEAS-SIG-140].
 
     """
+    b = plain(b)
     ys, us = _check_series(y, u, delay)
     theta = _series([*b, *f, *c, *d], "coefficient")
     if not b:
@@ -524,6 +526,7 @@ def box_jenkins_sensitivities(
         [EQ-MEAS-SIG-141].
 
     """
+    b = plain(b)
     ys, us = _check_series(y, u, delay)
     theta = _series([*b, *f, *c, *d], "coefficient")
     if not b:

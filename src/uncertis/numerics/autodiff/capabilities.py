@@ -84,6 +84,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import plain
 from uncertis.core.solver_status import (
     BREAKDOWN,
     CONVERGED,
@@ -280,6 +281,7 @@ def _floats(values: object, length: int, name: str) -> tuple[float, ...]:
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out = []
@@ -640,6 +642,7 @@ class ProductProvider:
             raw = callback(point) if vector is None else callback(point, vector)  # type: ignore[call-arg]
             if isinstance(raw, int | float) and not isinstance(raw, bool):
                 raw = (raw,)
+            raw = plain(raw)
             if isinstance(raw, str | bytes) or not isinstance(raw, Sequence):
                 raise _BadShape("the callback must return a number or a sequence")
             if len(raw) != out_length:
@@ -1024,6 +1027,7 @@ def _as_floats(result: object, length: int) -> list[float]:
         [REF-PYTHON-DATAMODEL]. No mathematical equation is evaluated.
 
     """
+    result = plain(result)
     if isinstance(result, int | float) and not isinstance(result, bool):
         out = [float(result)]
     elif isinstance(result, Sequence) and not isinstance(result, str | bytes):

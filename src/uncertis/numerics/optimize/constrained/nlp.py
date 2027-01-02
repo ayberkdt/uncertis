@@ -85,6 +85,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg.dense import Matrix, Vector
 from uncertis.numerics.optimize._objective_unit import UNIT_ONE, ObjectiveUnit
 from uncertis.numerics.optimize.results import OptimizationResult
@@ -1046,6 +1047,8 @@ def nlp_kkt_residual(
         [EQ-OPT-NLP-001].
 
     """
+    lower_multipliers = plain(lower_multipliers)
+    upper_multipliers = plain(upper_multipliers)
     for given in (
         x,
         equality_multipliers,

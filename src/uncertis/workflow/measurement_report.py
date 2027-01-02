@@ -63,7 +63,8 @@ def round_to_uncertainty(
         significant digits.
 
     Raises:
-        ValueError: If ``mode`` is not ``"nearest"`` or ``"up"``.
+        ValueError: If ``mode`` is not ``"nearest"`` or ``"up"``, or the
+            uncertainty is negative.
 
     References:
         [REF-JCGM-100-2008, Section 7.2.6]. No mathematical equation is
@@ -72,7 +73,9 @@ def round_to_uncertainty(
     """
     if mode not in ("nearest", "up"):
         raise ValueError("mode must be 'nearest' or 'up'")
-    if not math.isfinite(uncertainty) or uncertainty <= 0.0:
+    if uncertainty < 0.0:
+        raise ValueError("uncertainty must not be negative")
+    if not math.isfinite(uncertainty) or uncertainty == 0.0:
         return f"{value:.6g}", f"{uncertainty:g}"
     exponent = math.floor(math.log10(uncertainty))
     decimals = 1 - exponent

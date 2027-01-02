@@ -5,6 +5,7 @@ ADR-0644 and ADR-0645.
 
 Main entry points:
     ``schur_form``, ``spectral_projector``: triangular form and invariant spaces.
+    ``eigenvalues_with_errors``: how far a change of the matrix moves its eigenvalues.
     ``matrix_function``, ``matrix_function_with_error``, ``matrix_logarithm``,
         ``matrix_square_root``, ``matrix_power``, ``matrix_sign``: functions of a
         matrix.
@@ -22,6 +23,8 @@ Assumptions:
 Common pitfalls:
     - A function of a matrix is not the function of its entries.
     - Eigenvalues alone do not tell how large ``exp(t A)`` becomes.
+    - A multiple eigenvalue moves by a root of the rounding error, for example by
+      ``1e-8``.
 
 References:
     [EQ-SPEC-SCHUR-001], [EQ-SPEC-FUN-001], [EQ-SPEC-ACT-001],
@@ -66,6 +69,7 @@ if TYPE_CHECKING:
     )
     from uncertis.numerics.spectral.schur import (
         SchurForm,
+        eigenvalues_with_errors,
         schur_form,
         spectral_projector,
     )
@@ -83,6 +87,7 @@ __all__ = [
     "SchurForm",
     "SpectralBounds",
     "distance_to_instability",
+    "eigenvalues_with_errors",
     "exponential_action",
     "exponential_rosenbrock",
     "function_condition",

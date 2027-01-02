@@ -2736,8 +2736,8 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "symmetry_test"
         ),
         "uncertis.numerics.autodiff.forward": (
-            "AutodiffUnsupportedError Dual admath derivative gradient hessian jacobian "
-            "value_and_gradient value_gradient_and_hessian"
+            "AutodiffUnsupportedError Dual LostDerivativeError admath derivative "
+            "gradient hessian jacobian value_and_gradient value_gradient_and_hessian"
         ),
         "uncertis.numerics.autodiff.graph": "Program trace_program",
         "uncertis.numerics.autodiff.networks": "ACTIVATIONS MLP",
@@ -3038,7 +3038,9 @@ MODULES: Final[dict[str, dict[str, str]]] = {
         ),
         "uncertis.numerics.linalg.minres": "check_operator_symmetry minres",
         "uncertis.numerics.linalg.minres_qlp": "MinresQlpResult minres_qlp",
-        "uncertis.numerics.linalg.nonsymmetric": "balance eigen_nonsymmetric",
+        "uncertis.numerics.linalg.nonsymmetric": (
+            "balance eigen_nonsymmetric eigenvalues_nonsymmetric"
+        ),
         "uncertis.numerics.linalg.operators": (
             "AdjointTestResult BlockDiagonalOperator CallbackOperator ComposedOperator "
             "Convolution1DOperator CountingOperator DenseOperator DiagonalOperator "
@@ -3271,7 +3273,9 @@ MODULES: Final[dict[str, dict[str, str]]] = {
             "kreiss_constant numerical_range power_growth pseudospectral_abscissa "
             "resolvent_norm transient_growth"
         ),
-        "uncertis.numerics.spectral.schur": "SchurForm schur_form spectral_projector",
+        "uncertis.numerics.spectral.schur": (
+            "SchurForm eigenvalues_with_errors schur_form spectral_projector"
+        ),
     },
     "uncertis.numerics.surfaces": {
         "uncertis.numerics.surfaces.distances": "SurfaceDistances surface_distances",

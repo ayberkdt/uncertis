@@ -12,8 +12,9 @@ Main entry points:
         coordinates of the plane and of space.
 
 Assumptions:
-    Maps are written with operators and :class:`~uncertis.numerics.admath` and are
-    smooth near the points where they are used.
+    Maps are written with operators and functions of ``math`` or
+    :class:`~uncertis.numerics.admath` and are smooth near the points where they are
+    used.
 
 Common pitfalls:
     - Many charts have places where they are not coordinates, such as the axis of
@@ -36,7 +37,9 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.numerics import admath
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra import TruncatedSeries, series_variables
 from uncertis.numerics.geometry._entries import (
     Entry,
@@ -172,7 +175,7 @@ class CoordinateMap:
 
     """
 
-    __slots__ = ("function", "inverse", "source", "target")
+    __slots__ = ("_known", "function", "inverse", "source", "target")
 
     @_equation("EQ-GEO-TENSOR-001")
     def __init__(
@@ -192,6 +195,7 @@ class CoordinateMap:
             raise TypeError("function and inverse must be callable")
         self.source, self.target = source, target
         self.function, self.inverse = function, inverse
+        self._known = Differentiated(function)
 
     @_equation("EQ-GEO-TENSOR-001")
     def __call__(self, point: Sequence[Any]) -> Point:
@@ -217,7 +221,7 @@ class CoordinateMap:
             [EQ-GEO-FIELD-001].
 
         """
-        found = self.function(variables(point, order))
+        found = self._known(variables(point, order))
         return flattened(list(found), self.target.dimension, 1)
 
     @_equation("EQ-GEO-TENSOR-001")
@@ -250,7 +254,8 @@ class CoordinateMap:
         """
         if self.inverse is None:
             raise ValueError("this map was made without its inverse function")
-        return CoordinateMap(self.target, self.source, self.inverse, self.function)
+        back, forth = self.inverse, self.function
+        return CoordinateMap(self.target, self.source, back, forth)
 
     @_equation("EQ-GEO-TENSOR-001")
     def then(self, other: CoordinateMap) -> CoordinateMap:
@@ -265,6 +270,7 @@ class CoordinateMap:
         """
         if other.source != self.target:
             raise ValueError("the second map must start in the target of the first one")
+        near, far = self.function, other.function
         inverse: Function | None = None
         if self.inverse is not None and other.inverse is not None:
             first, second = self.inverse, other.inverse
@@ -279,10 +285,7 @@ class CoordinateMap:
                 return first(second(y))
 
         return CoordinateMap(
-            self.source,
-            other.target,
-            lambda x: other.function(self.function(x)),
-            inverse,
+            self.source, other.target, lambda x: far(near(x)), inverse
         )
 
 
@@ -302,6 +305,7 @@ def substituted(entry: Entry, inner: Sequence[Entry]) -> Entry:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method("uncertis.cartesian", operation="numerics.geometry.chart")
 def cartesian(dimension: int, names: Sequence[str] | None = None) -> Chart:
     """Return a chart of Cartesian coordinates.
 
@@ -328,6 +332,7 @@ def cartesian(dimension: int, names: Sequence[str] | None = None) -> Chart:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method("uncertis.polar_map", operation="numerics.geometry.coordinate_map")
 def polar_map() -> CoordinateMap:
     """Return the map from polar coordinates ``r, phi`` to ``x, y``.
 
@@ -345,6 +350,9 @@ def polar_map() -> CoordinateMap:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method(
+    "uncertis.cylindrical_map", operation="numerics.geometry.coordinate_map"
+)
 def cylindrical_map() -> CoordinateMap:
     """Return the map from cylindrical coordinates ``r, phi, z`` to ``x, y, z``.
 
@@ -362,6 +370,9 @@ def cylindrical_map() -> CoordinateMap:
 
 
 @_equation("EQ-GEO-TENSOR-001")
+@_scientific_method(
+    "uncertis.spherical_map", operation="numerics.geometry.coordinate_map"
+)
 def spherical_map() -> CoordinateMap:
     """Return the map from spherical coordinates ``r, theta, phi`` to ``x, y, z``.
 

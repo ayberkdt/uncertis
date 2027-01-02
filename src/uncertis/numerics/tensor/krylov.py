@@ -31,6 +31,7 @@ import math
 from collections.abc import Callable, Sequence
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.tensor.matrix import TensorMatrix
@@ -176,6 +177,9 @@ def _result(
 
 @_equation("EQ-TEN-KRY-001")
 @_source("REF-KRESSNER-TOBLER-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.tensor_conjugate_gradient", operation="numerics.tensor.conjugate_gradient"
+)
 def tensor_conjugate_gradient(
     matrix: TensorMatrix,
     right: TensorTrain,
@@ -270,6 +274,7 @@ def tensor_conjugate_gradient(
 
 @_equation("EQ-TEN-KRY-001")
 @_source("REF-DOLGOV-2013", where=None, relation="background")
+@_scientific_method("uncertis.tensor_gmres", operation="numerics.tensor.gmres")
 def tensor_gmres(
     matrix: TensorMatrix,
     right: TensorTrain,

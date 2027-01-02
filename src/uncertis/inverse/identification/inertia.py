@@ -95,6 +95,7 @@ from typing import Literal
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
@@ -116,7 +117,6 @@ from uncertis.numerics.linalg import (
 )
 from uncertis.numerics.optimize import least_squares, settled_jacobian
 
-_SYMMETRY_TOLERANCE = 1e-10
 _ZERO3: Vector = (0.0, 0.0, 0.0)
 EXCITATION_KINDS = ("single_axis", "sequential", "multi_axis")
 """Torque-sequence families of :func:`excitation_torques`."""
@@ -158,11 +158,8 @@ def _inertia_matrix(inertia: Sequence[Sequence[float]]) -> Matrix:
     matrix = as_matrix(inertia, name="inertia", square=True)
     if len(matrix) != 3:
         raise ValueError("inertia must be a 3 x 3 matrix")
-    scale = max(abs(v) for row in matrix for v in row)
-    for i in range(3):
-        for j in range(i + 1, 3):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError("inertia must be symmetric")
+    if not is_symmetric(matrix):
+        raise ValueError("inertia must be symmetric")
     sym = tuple(
         tuple(0.5 * (matrix[i][j] + matrix[j][i]) for j in range(3)) for i in range(3)
     )
@@ -529,11 +526,8 @@ def check_realizable(inertia: Sequence[Sequence[float]]) -> RealizabilityCheck:
     matrix = as_matrix(inertia, name="inertia", square=True)
     if len(matrix) != 3:
         raise ValueError("inertia must be a 3 x 3 matrix")
-    scale = max(abs(v) for row in matrix for v in row) or 1.0
-    for i in range(3):
-        for j in range(i + 1, 3):
-            if abs(matrix[i][j] - matrix[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError("inertia must be symmetric")
+    if not is_symmetric(matrix):
+        raise ValueError("inertia must be symmetric")
     sym = tuple(
         tuple(0.5 * (matrix[i][j] + matrix[j][i]) for j in range(3)) for i in range(3)
     )
@@ -659,6 +653,9 @@ def theta_from_inertia(
 
 @_equation("EQ-INV-INERTIA-003")
 @_source("REF-MARKLEY-CRASSIDIS-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.inertia_entries", operation="inverse.identification.inertia_vector"
+)
 def inertia_entries(inertia: Sequence[Sequence[float]]) -> Vector:
     """Return ``(J_xx, J_yy, J_zz, J_xy, J_xz, J_yz)``.
 
@@ -1893,6 +1890,9 @@ class ExcitationAssessment:
     ),
 )
 @_source("REF-TARANTOLA-2005", where=None, relation="background")
+@_scientific_method(
+    "uncertis.assess_excitation", operation="inverse.identification.excitation_design"
+)
 def assess_excitation(
     kind: str,
     inertia: Sequence[Sequence[float]],

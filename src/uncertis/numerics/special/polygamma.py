@@ -229,6 +229,7 @@ def trigamma(x: float) -> float:
 
 @_equation("EQ-NUM-POLYGAMMA-001")
 @_source("REF-NIST-DLMF-GAMMA", where="Section 5.15", relation="background")
+@_scientific_method("uncertis.polygamma", operation="numerics.special.polygamma")
 def polygamma(order: int, x: float) -> float:
     """Return the derivative of ``psi(x)`` of an order for ``x > 0``.
 

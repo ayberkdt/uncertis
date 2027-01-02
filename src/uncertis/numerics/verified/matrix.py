@@ -40,6 +40,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
 from uncertis.core.arithmetic import require_arithmetic
@@ -252,6 +253,9 @@ def _defect(
 
 @_equation("EQ-VER-LIN-001")
 @_source("REF-RUMP-2010", where="Section 10", relation="background")
+@_scientific_method(
+    "uncertis.verified_solve", operation="numerics.verified.linear_system"
+)
 def verified_solve(
     matrix: Sequence[Sequence[object]], right_hand_side: Sequence[object]
 ) -> IntervalVector:
@@ -302,6 +306,9 @@ def verified_solve(
 
 @_equation("EQ-VER-LIN-001")
 @_source("REF-RUMP-2010", where="Section 10", relation="background")
+@_scientific_method(
+    "uncertis.verified_inverse", operation="numerics.verified.inverse_matrix"
+)
 def verified_inverse(matrix: Sequence[Sequence[object]]) -> IntervalMatrix:
     """Return an enclosure of the inverse matrix.
 
@@ -388,6 +395,10 @@ def _cholesky_runs(rows: Sequence[Sequence[float]], shift: float) -> bool:
 @_equation("EQ-VER-LIN-002")
 @_source("REF-HIGHAM-2002", where="Theorem 10.3", relation="background")
 @_source("REF-RUMP-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.smallest_eigenvalue_bound",
+    operation="numerics.verified.smallest_eigenvalue",
+)
 def smallest_eigenvalue_bound(
     matrix: Sequence[Sequence[object]], estimate: float | None = None
 ) -> float:
@@ -510,6 +521,9 @@ class VerifiedEigenpair:
 
 @_equation("EQ-VER-LIN-003")
 @_source("REF-RUMP-2010", where="Section 13.2", relation="background")
+@_scientific_method(
+    "uncertis.verified_eigenpair", operation="numerics.verified.eigenpair"
+)
 def verified_eigenpair(
     matrix: Sequence[Sequence[object]],
     eigenvalue: complex,

@@ -8,7 +8,7 @@ A faster program is often a slightly different program: it adds in another order
 - build the compiled kernels, and
 - check that the digits stay the same, on your machine and for your data.
 
-The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0729](../adr/ADR-0729-covariances-of-a-point-with-all-others.md), the measurements in
+The decisions are recorded in [ADR-0699](../adr/ADR-0699-the-same-bits-in-less-python.md) to [ADR-0767](../adr/ADR-0767-numbers-with-derivatives-are-no-keys.md), the measurements in
 [research/computing-core](../research/computing-core/README.md).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/times-as-fast-dark.png"><img alt="For eleven kinds of work two marks on a logarithmic scale show how many times as fast it is than before, in Python alone and with compiled kernels" src="../images/guides/times-as-fast.png"></picture>
@@ -73,9 +73,11 @@ True
 2
 ```
 
-`loss` can be used where `pressure_loss` was used. In a sampler the option `gradient="recorded"` does the same for a log density. `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their right-hand side is recorded. `least_squares` and the other methods that form differences ask a recorded function for all of them at once. The points differ from each other in one coordinate, so a function such as `exp` is called again only where its argument has changed ([ADR-0727](../adr/ADR-0727-fits-in-compiled-code.md)).
+`loss` can be used where `pressure_loss` was used. In a sampler the option `gradient="recorded"` does the same for a log density, which may use `math`, and the whole chain runs in compiled code then. Probabilistic programs do this by themselves ([ADR-0734](../adr/ADR-0734-chains-in-compiled-code.md)). `integrate_fixed_step` and `integrate_to_event` run all steps in compiled code if their right-hand side is recorded. `least_squares` and the other methods that form differences ask a recorded function for all of them at once. The points differ from each other in one coordinate, so a function such as `exp` is called again only where its argument has changed ([ADR-0727](../adr/ADR-0727-fits-in-compiled-code.md)).
 
 A record cannot know whether a function reads a clock, a random number or a list that changes. So the function is called with plain numbers as well before a record is kept, and again after 1, 2, 4, 8, ... uses. If the first call returns something else, there is no record. If a later one does, `RecordingError` says so.
+
+One thing has no derivative, recorded or not: the result of a search that is steered by comparisons, such as a bisection. The numbers on the way are constants. Methods of the library that differentiate your function notice it and say so ([ADR-0766](../adr/ADR-0766-functions-that-are-differentiated.md)), or take differences. Newton's method in the place of the bisection has a derivative.
 
 ### Your models
 
@@ -181,20 +183,27 @@ UNCERTIS_COMPILED=1 python -m pip install "uncertis @ git+https://github.com/ayb
 
 | Work | Gain |
 |---|---:|
-| Linear system with 30 unknowns | 92 |
-| Eigenvalues of a 30 by 30 matrix | 74 |
-| Fourier transform of 1,000 numbers | 56 |
-| Product of two 30 by 30 matrices | 45 |
-| Quantiles of a gamma law | 31 |
+| Linear system with 30 unknowns | 96 |
+| Eigenvalues of a symmetric 30 by 30 matrix | 89 |
+| Conjugate gradients for a sparse system with 1,600 unknowns | 61 |
+| Exponential of a 24 by 24 matrix | 61 |
+| Eigenvalues and vectors of a general 24 by 24 matrix | 58 |
+| Product of two 30 by 30 matrices | 46 |
+| Fourier transform of 1,000 numbers | 46 |
+| Stiff equation with a recorded right-hand side | 45 |
+| Quantiles of a gamma law | 32 |
 | Bootstrap interval for a variance | 21 |
-| Fit of a Gaussian process to 30 points | 17 |
+| Fit of a Gaussian process to 30 points | 16 |
+| 4,000 runs of a recorded model with six inputs | 14 |
+| Chain without U-turns for a recorded density | 13 |
 | Factor of a sparse matrix with 1,600 unknowns | 12 |
-| 4,000 runs of a recorded model with six inputs | 11 |
 | Fit of a curve with recorded residuals | 8 |
-| Kalman filter with 6 states | 4.3 |
-| Recorded program with 178 operations | 3.0 |
+| Kalman filter with 6 states | 4.2 |
+| Recorded program with 178 operations | 3.1 |
 
 Work that is spread over many small Python functions gains little, unless these functions are recorded (section 1).
+
+Your numbers may come in tuples, in lists or in arrays of NumPy, and whole numbers are fine as well: a kernel reads all of them, and so do the functions without one. A model of yours may return an array. The results are floats of Python in tuples. If you need an array, make one of the result. Masked arrays and the class `numpy.matrix` are left to the Python functions, because a loop over them gives something else than numbers.
 
 A kernel is not a second version of the method. It returns what the Python function returns, in every bit, or it steps aside and the Python function runs. How is that possible for a sum, which depends on the order of its terms? Most inner products of the library are formed with `math.fsum`: the exact sum, rounded once. That number does not depend on the order, so a kernel may add eight terms at a time, as long as it knows that the last digit is right [EQ-LINALG-EXACT-001].
 
@@ -220,7 +229,7 @@ True
 
 A difference would raise `KernelMismatchError`. The environment variable `UNCERTIS_KERNELS=check` does the same for a whole program. It takes a little longer than Python alone.
 
-`kernel_report().calls` counts for every function how many calls its kernel has answered and how many it has passed on. If a kernel passes on many calls, look at the types: it answers for plain `float` in lists and tuples. Whole numbers, fractions and numbers of NumPy go to Python, and so do infinite and missing numbers.
+`kernel_report().calls` counts for every function how many calls its kernel has answered and how many it has passed on. If a kernel passes on many calls, look at the types: it answers for floats, whole numbers and numbers of NumPy in lists, tuples and arrays. Fractions and masked arrays go to Python, and so do infinite and missing numbers.
 
 ## 5. What if the processor does not round as assumed?
 
@@ -245,7 +254,7 @@ True ()
 
 ## Common pitfalls
 
-- **Whole numbers in a matrix.** One `1` instead of `1.0` sends the whole matrix to Python. The result is right, only slower. Convert the data once, with `float`, where it is read.
+- **Fractions in a matrix.** One `Fraction` sends the whole matrix to Python. The result is right, only slower. Convert the data once, with `float`, where it is read.
 - **A loop around a function for one vector.** Every call costs about 80 nanoseconds before it does anything, and every call reads the matrix again. Use the functions for matrices and for many right-hand sides.
 - **Times that were taken in the mode `check`.** Both versions run there. Measure in the mode `on`.
 - **An old module after an update.** In a checkout whose C files have changed the old module is not used. `kernel_report().reason` says so; build it again.

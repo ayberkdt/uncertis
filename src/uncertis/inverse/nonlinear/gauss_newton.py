@@ -70,6 +70,7 @@ from uncertis.core._checks import integer_at_least as _positive_int
 from uncertis.core._checks import value_or_none
 from uncertis.core._dense import dot as _dot
 from uncertis.core._dense import euclidean_norm as _norm
+from uncertis.core._plain import plain
 from uncertis.inverse._shared import is_finite as _is_finite
 from uncertis.inverse.nonlinear._fitting_units import (
     Measure,
@@ -135,6 +136,7 @@ def _as_vector(values: object, size: int, name: str, *, finite: bool = True) -> 
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     out: list[float] = []

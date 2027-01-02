@@ -21,6 +21,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.checked import (
@@ -852,6 +853,10 @@ def _correctly_rounded(enclosure: _Interval) -> float | None:
     where="Python 3.12 decimal: decimal.Decimal",
     review="locator_checked",
     relation="background",
+)
+@_scientific_method(
+    "uncertis.normal_upper_tail_checked",
+    operation="stats.distribution.survival_probability",
 )
 def normal_upper_tail_checked(
     z: float,

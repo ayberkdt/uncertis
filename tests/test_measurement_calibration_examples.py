@@ -802,6 +802,39 @@ class AirQualityConformityTests(StoredValueMixin):
             at_190.consumer_risk + at_190.producer_risk, 1.0, delta=1e-12
         )
 
+    def test_readings_above_the_largest_true_value_count(self) -> None:
+        """A flat prior on ``[0, 2]`` gives the same risks for any bound above 2.
+
+        For a fixed reading ``m`` the integral over the true value is a
+        difference of normal probabilities, so one integral over ``m`` is left;
+        it has no upper end, although no true value lies above 2.
+        """
+
+        def flat(q: float) -> float:
+            return 0.5 if 0.0 <= q <= 2.0 else 0.0
+
+        def column(m: float, low: float, high: float) -> float:
+            law = statistics.NormalDist(m, 0.08 * m)
+            return 0.5 * (law.cdf(high) - law.cdf(low))
+
+        def area(low: float, high: float, start: float, end: float) -> float:
+            h = (end - start) / 4000
+            parts = [column(start, low, high), column(end, low, high)]
+            parts += [
+                (4.0 if k % 2 else 2.0) * column(start + k * h, low, high)
+                for k in range(1, 4000)
+            ]
+            return math.fsum(parts) * h / 3.0
+
+        total = area(0.0, 2.0, 1e-9, 1.1) + area(0.0, 2.0, 1.1, 5.0)
+        consumer = area(1.2, 2.0, 1e-9, 1.1) / total
+        producer = area(0.0, 1.2, 1.1, 5.0) / total
+        for bound in (2.0, 3.0):
+            found = global_conformity_risks_relative_noise(flat, 0.08, 1.2, 1.1, bound)
+            self.assertAlmostEqual(found.normalizing_constant, total, places=8)
+            self.assertAlmostEqual(found.consumer_risk, consumer, places=8)
+            self.assertAlmostEqual(found.producer_risk, producer, places=8)
+
     def test_fx_14_gum5_ex10_acceptance_limit_for_one_per_mille(self) -> None:
         """A_U about 0.221 gives exactly 0.1 %; 0.22 leaves 0.115 %."""
         out = self.fx_outputs()

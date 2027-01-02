@@ -39,6 +39,7 @@ ScoreKind = Literal["absolute", "normalized"]
 
 
 @_source("REF-LEI-ETAL-2018", where=None, relation="background")
+@_scientific_method("uncertis.as_predictor", operation="stats.conformal.predictor")
 def as_predictor(predictor: PredictorLike) -> PointPredictor:
     """Return a plain callable for a callable or a ``predict``-bearing object.
 

@@ -18,6 +18,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number, non_negative_real
+from uncertis.core._plain import floats_by_the_first, floats_of, plain
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.validation import require_finite_real
 
@@ -25,6 +26,8 @@ Vector = tuple[float, ...]
 Matrix = tuple[tuple[float, ...], ...]
 
 _FLOAT = frozenset({float})
+_NOT_POSITIVE: Final = "matrix must be positive definite"
+_SINGULAR: Final = "matrix is singular to working precision"
 
 
 @_compiled("as_vector")
@@ -33,6 +36,7 @@ _FLOAT = frozenset({float})
     where="docs/references.md#ref-uncertis-validation",
     relation="background",
 )
+@_scientific_method("uncertis.as_vector", operation="numerics.linalg.vector_check")
 def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
     """Materialize and validate a finite real vector.
 
@@ -52,11 +56,17 @@ def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
         No mathematical equation is evaluated.
 
     """
+    if type(values) is not tuple and type(values) is not list:
+        values = plain(values)
     try:
         materialized: tuple[Any, ...] = tuple(values)
     except TypeError as error:
         raise TypeError(f"{name} must be iterable") from error
-    if _FLOAT.issuperset(map(type, materialized)) and math.isfinite(sum(materialized)):
+    floats = _FLOAT.issuperset(map(type, materialized))
+    if not floats:
+        materialized = floats_of(materialized)
+        floats = _FLOAT.issuperset(map(type, materialized))
+    if floats and math.isfinite(sum(materialized)):
         return materialized
     return tuple(
         require_finite_real(value, name=f"{name}[{index}]")
@@ -76,6 +86,7 @@ def as_vector(values: Iterable[object], *, name: str = "vector") -> Vector:
         " algorithm."
     ),
 )
+@_scientific_method("uncertis.as_matrix", operation="numerics.linalg.matrix_check")
 def as_matrix(
     values: Iterable[Iterable[object]],
     *,
@@ -180,6 +191,7 @@ def symmetrize(
         "and size validation are local."
     ),
 )
+@_scientific_method("uncertis.identity", operation="numerics.linalg.identity_matrix")
 def identity(size: int) -> Matrix:
     """Return the ``size`` by ``size`` identity matrix.
 
@@ -213,6 +225,7 @@ def identity(size: int) -> Matrix:
         "rectangular materialization is local."
     ),
 )
+@_scientific_method("uncertis.transpose", operation="numerics.linalg.transpose")
 def transpose(matrix: Matrix) -> Matrix:
     """Return the transpose of a rectangular matrix.
 
@@ -269,6 +282,8 @@ def dot(left: Vector, right: Vector) -> float:
     """
     if len(left) != len(right):
         raise ValueError("vectors must have equal length")
+    if type(left) is not tuple or type(right) is not tuple:
+        left, right = plain(left), plain(right)
     try:
         total = math.fsum(map(mul, left, right))
     except (OverflowError, ValueError):
@@ -311,6 +326,7 @@ def _scaled_dot(left: Vector, right: Vector) -> float:
     return total
 
 
+@_compiled("norm")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
     where="Section 2.2, pp. 68-71",
@@ -365,6 +381,8 @@ def matvec(matrix: Matrix, vector: Vector) -> Vector:
 
     """
     size, product = len(vector), []
+    if type(matrix) is not tuple or type(vector) is not tuple:
+        matrix, vector = plain(matrix), plain(vector)
     try:
         for row in matrix:
             if len(row) != size:
@@ -409,6 +427,8 @@ def matmul(left: Matrix, right: Matrix) -> Matrix:
     """
     if len(left[0]) != len(right):
         raise ValueError("inner matrix dimensions must agree")
+    if type(left) is not tuple or type(right) is not tuple:
+        left, right = plain(left), plain(right)
     size, columns = len(right), transpose(right)
     product = []
     try:
@@ -436,6 +456,7 @@ def matmul(left: Matrix, right: Matrix) -> Matrix:
         "matrix multiplication."
     ),
 )
+@_scientific_method("uncertis.outer", operation="numerics.linalg.outer_product")
 def outer(left: Vector, right: Vector) -> Matrix:
     """Return the outer product ``x y'``.
 
@@ -463,6 +484,7 @@ def outer(left: Vector, right: Vector) -> Matrix:
         "entrywise over equal-shaped matrices."
     ),
 )
+@_scientific_method("uncertis.add", operation="numerics.linalg.matrix_sum")
 def add(left: Matrix, right: Matrix, *, scale: float = 1.0) -> Matrix:
     """Return ``left + scale * right`` for equally shaped matrices.
 
@@ -501,6 +523,7 @@ def add(left: Matrix, right: Matrix, *, scale: float = 1.0) -> Matrix:
         "arithmetic."
     ),
 )
+@_scientific_method("uncertis.scale_matrix", operation="numerics.linalg.scaled_matrix")
 def scale_matrix(matrix: Matrix, factor: float) -> Matrix:
     """Multiply every matrix entry by a finite scalar.
 
@@ -551,6 +574,7 @@ def sandwich(design: Matrix, covariance: Matrix) -> Matrix:
         [REF-GOLUB-VANLOAN-2013, Section 1.1], [REF-BISHOP-2006, Section 3.3].
 
     """
+    design = plain(design)
     product = matmul(matmul(design, covariance), transpose(design))
     return tuple(
         [
@@ -581,6 +605,9 @@ SYMMETRY_ASYMMETRIC_MESSAGE = (
         "Gives the symmetry identity that motivates checking paired entries. "
         "The floating tolerance policy is local."
     ),
+)
+@_scientific_method(
+    "uncertis.check_symmetric", operation="numerics.linalg.symmetry_check"
 )
 def check_symmetric(matrix: Matrix, tolerance: float) -> None:
     """Refuse a matrix whose mirror entries differ by more than a tolerance.
@@ -819,7 +846,7 @@ def _require_vector_length(vector: Sized, size: int, name: str) -> None:
         raise ValueError(f"{name} must have length {size}")
 
 
-@_compiled("cholesky")
+@_compiled("cholesky", ValueError(_NOT_POSITIVE))
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-FACT-002")
 @_source(
@@ -866,6 +893,8 @@ def cholesky(matrix: Matrix, *, symmetry_tolerance: float | None = None) -> Matr
     """
     size = len(matrix)
     _require_square_rows(matrix, size, "matrix")
+    if size and type(matrix[0][0]) is not float:
+        matrix = floats_by_the_first(matrix)
     if symmetry_tolerance is not None:
         check_symmetric(matrix, symmetry_tolerance)
     # Row ``r`` of the factor is built as a list of its ``r + 1`` leading
@@ -884,7 +913,7 @@ def cholesky(matrix: Matrix, *, symmetry_tolerance: float | None = None) -> Matr
                 current.append(remainder / other[column])
             remainder = source[row] - math.fsum(map(mul, current, current))
         if remainder <= 0.0 or not math.isfinite(remainder):
-            raise ValueError("matrix must be positive definite")
+            raise ValueError(_NOT_POSITIVE)
         current.append(math.sqrt(remainder))
         rows.append(current)
     return tuple(
@@ -896,6 +925,9 @@ def cholesky(matrix: Matrix, *, symmetry_tolerance: float | None = None) -> Matr
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-FACT-003")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 4.2", relation="background")
+@_scientific_method(
+    "uncertis.cholesky_of_covariance", operation="numerics.linalg.cholesky"
+)
 def cholesky_of_covariance(matrix: Matrix, *, tolerance: float = 1e-9) -> Matrix:
     """Return the lower Cholesky factor of a covariance whose variables have own units.
 
@@ -1108,12 +1140,14 @@ def solve_lower(lower: Matrix, right_hand_side: Vector) -> Vector:
             lower_row = lower[row]
             total = math.fsum(map(mul, lower_row, solution))
             solution.append((right_hand_side[row] - total) / lower_row[row])
-        if math.isfinite(sum(solution)):
+        found = sum(solution)
+        if math.isfinite(found) and type(found) is float:
             return tuple(solution)
     except _LEFT_THE_RANGE:
         pass
+    lower = floats_by_the_first(lower)
     solution = []
-    for row, target in enumerate(right_hand_side):
+    for row, target in enumerate(floats_by_the_first(right_hand_side)):
         lower_row = lower[row]
         pivot = lower_row[row]
         if pivot == 0.0:
@@ -1179,11 +1213,14 @@ def solve_upper(upper: Matrix, right_hand_side: Vector) -> Vector:
                 break
             total = math.fsum(map(mul, upper_row[:row:-1], found))
             found.append((right_hand_side[row] - total) / upper_row[row])
-        if len(found) == size and math.isfinite(sum(found)):
+        checked = sum(found) if len(found) == size else None
+        if type(checked) is float and math.isfinite(checked):
             found.reverse()
             return tuple(found)
     except _LEFT_THE_RANGE:
         pass
+    upper = floats_by_the_first(upper)
+    right_hand_side = floats_by_the_first(right_hand_side)
     found = []
     for row in range(size - 1, -1, -1):
         upper_row = upper[row]
@@ -1234,6 +1271,7 @@ def cholesky_solve(lower: Matrix, right_hand_side: Vector) -> Vector:
         [REF-GOLUB-VANLOAN-2013, Sections 3.1 and 4.2].
 
     """
+    lower = plain(lower)
     return solve_upper(transpose(lower), solve_lower(lower, right_hand_side))
 
 
@@ -1245,6 +1283,9 @@ def cholesky_solve(lower: Matrix, right_hand_side: Vector) -> Vector:
     review="equation_read",
     relation="background",
     note="Gives row-oriented forward substitution for a lower triangular system.",
+)
+@_scientific_method(
+    "uncertis.solve_lower_many", operation="numerics.linalg.triangular_solve"
 )
 def solve_lower_many(
     lower: Matrix, right_hand_sides: Sequence[Vector]
@@ -1268,7 +1309,8 @@ def solve_lower_many(
         [REF-GOLUB-VANLOAN-2013, Section 3.1].
 
     """
-    sides = tuple(right_hand_sides)
+    lower = floats_by_the_first(lower)
+    sides = floats_by_the_first(tuple(right_hand_sides))
     if sides and len(lower) < _FEW_ROWS and len(sides) > 3 * len(lower):
         found = _row_after_row(lower, sides)
         if found is not None:
@@ -1332,6 +1374,9 @@ def _row_after_row(
     relation="background",
     note="Gives row-oriented back substitution for an upper triangular system.",
 )
+@_scientific_method(
+    "uncertis.solve_upper_many", operation="numerics.linalg.triangular_solve"
+)
 def solve_upper_many(
     upper: Matrix, right_hand_sides: Sequence[Vector]
 ) -> tuple[Vector, ...]:
@@ -1354,7 +1399,9 @@ def solve_upper_many(
         [REF-GOLUB-VANLOAN-2013, Section 3.1].
 
     """
-    return tuple([solve_upper(upper, side) for side in right_hand_sides])
+    upper = floats_by_the_first(upper)
+    sides = floats_by_the_first(tuple(right_hand_sides))
+    return tuple([solve_upper(upper, side) for side in sides])
 
 
 @_compiled("cholesky_solve_many")
@@ -1369,6 +1416,9 @@ def solve_upper_many(
         "Gives factorization and substitution steps for solving via the lower "
         "factor and its transpose."
     ),
+)
+@_scientific_method(
+    "uncertis.cholesky_solve_many", operation="numerics.linalg.factored_solves"
 )
 def cholesky_solve_many(
     lower: Matrix, right_hand_sides: Sequence[Vector]
@@ -1392,9 +1442,10 @@ def cholesky_solve_many(
         [REF-GOLUB-VANLOAN-2013, Sections 3.1 and 4.2].
 
     """
-    sides = tuple(right_hand_sides)
+    sides = floats_by_the_first(tuple(right_hand_sides))
     if not sides:
         return ()
+    lower = floats_by_the_first(lower)
     upper = transpose(lower)
     return tuple([solve_upper(upper, solve_lower(lower, side)) for side in sides])
 
@@ -1447,7 +1498,7 @@ def solve_spd(
     )
 
 
-@_compiled("inverse_spd")
+@_compiled("inverse_spd", ValueError(_NOT_POSITIVE))
 @_equation("EQ-LINALG-001")
 @_equation("EQ-LINALG-002")
 @_equation("EQ-LINALG-003")
@@ -1511,6 +1562,7 @@ def _inverse_from_cholesky(lower: Matrix) -> Matrix:
 
     """
     size = len(lower)
+    lower = floats_by_the_first(lower)
     if not _unit_solve_is_sparse_exact(lower):
         return _inverse_from_cholesky_reference(lower)
     upper = transpose(lower)
@@ -1681,6 +1733,7 @@ def lu_solve(matrix: Matrix, right_hand_side: Vector) -> Vector:
     where="Sections 3.2.1 and 3.4, Algorithm 3.4.1",
     relation="background",
 )
+@_scientific_method("uncertis.lu_solve_many", operation="numerics.linalg.linear_solve")
 def lu_solve_many(
     matrix: Matrix, right_hand_sides: Sequence[Vector]
 ) -> tuple[Vector, ...]:
@@ -1781,7 +1834,7 @@ def lu_solve_probability_scale_many(
     return _lu_solve_many_with_floor(matrix, tuple(right_hand_sides), 1.0)
 
 
-@_compiled("lu_solve")
+@_compiled("lu_solve", ValueError(_SINGULAR))
 @_equation("EQ-LINALG-004")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 3.4", relation="background")
 def _lu_solve_with_floor(
@@ -1811,7 +1864,7 @@ def _lu_solve_with_floor(
     return _lu_solve_many_with_floor(matrix, (right_hand_side,), floor)[0]
 
 
-@_compiled("lu_solve_many")
+@_compiled("lu_solve_many", ValueError(_SINGULAR))
 @_equation("EQ-LINALG-004")
 @_source(
     "REF-GOLUB-VANLOAN-2013",
@@ -1842,11 +1895,13 @@ def _lu_solve_many_with_floor(
         [REF-GOLUB-VANLOAN-2013, Sections 3.2.1 and 3.4].
 
     """
+    right_hand_sides = floats_by_the_first(right_hand_sides)
     if not right_hand_sides:
         return ()
     size = len(matrix)
     if any(len(line) != size for line in chain(right_hand_sides, matrix)):
         raise ValueError("matrix must be square and match the right-hand side")
+    matrix = floats_by_the_first(matrix)
     work = [
         [*row, *values]
         for row, values in zip(matrix, zip(*right_hand_sides, strict=True), strict=True)
@@ -1857,7 +1912,7 @@ def _lu_solve_many_with_floor(
         sizes = [abs(row[column]) for row in work[column:]]
         best = max(sizes)
         if best <= threshold:
-            raise ValueError("matrix is singular to working precision")
+            raise ValueError(_SINGULAR)
         chosen = column + sizes.index(best)
         work[column], work[chosen] = work[chosen], work[column]
         # The entries below the pivot are not read again and keep their values.
@@ -2141,6 +2196,9 @@ def symmetric_eigen(
         "quadratic expression used to define positive definiteness."
     ),
 )
+@_scientific_method(
+    "uncertis.quadratic_form", operation="numerics.linalg.quadratic_form"
+)
 def quadratic_form(matrix: Matrix, vector: Vector) -> float:
     """Return ``x' A x``.
 
@@ -2155,4 +2213,5 @@ def quadratic_form(matrix: Matrix, vector: Vector) -> float:
         [REF-GOLUB-VANLOAN-2013, Section 1.1]. No named equation is needed.
 
     """
+    vector = plain(vector)
     return dot(vector, matvec(matrix, vector))

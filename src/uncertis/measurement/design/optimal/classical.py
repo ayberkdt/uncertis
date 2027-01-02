@@ -33,6 +33,7 @@ from numbers import Real
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.validation import (
     require_finite_real,
     require_non_negative_integer,
@@ -72,6 +73,7 @@ def _as_point(value: object) -> Vector:
     """
     if isinstance(value, Real) and not isinstance(value, bool):
         return (require_finite_real(value, name="design point"),)
+    value = plain(value)
     if isinstance(value, Sequence):
         point = as_vector(value, name="design point")
         if not point:

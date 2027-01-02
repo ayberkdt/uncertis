@@ -53,6 +53,7 @@ from operator import mul
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number, positive_real
 from uncertis.core.arithmetic import require_arithmetic
@@ -945,6 +946,7 @@ def _advance(integrator: _Integrator, span: Interval, count: int) -> None:
 @_equation("EQ-VER-ODE-002")
 @_source("REF-ZGLICZYNSKI-2002", where=None, relation="background")
 @_source("REF-NEDIALKOV-JACKSON-CORLISS-1999", where=None, relation="background")
+@_scientific_method("uncertis.verified_flow", operation="numerics.verified.flow")
 def verified_flow(
     rhs: Rhs,
     initial: Sequence[object] | FlowSet,
@@ -1230,6 +1232,9 @@ def _initial_models(
 @_equation("EQ-VER-ODE-001")
 @_equation("EQ-VER-ODE-005")
 @_source("REF-MAKINO-BERZ-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.verified_flow_map", operation="numerics.verified.flow_map"
+)
 def verified_flow_map(
     rhs: Rhs,
     initial: Sequence[object] | FlowSet,
@@ -1699,6 +1704,9 @@ def _project(
 @_equation("EQ-VER-ODE-002")
 @_equation("EQ-VER-ODE-003")
 @_source("REF-TUCKER-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.verified_crossing", operation="numerics.verified.section_crossing"
+)
 def verified_crossing(
     rhs: Rhs,
     initial: Sequence[object] | FlowSet,
@@ -1811,6 +1819,7 @@ class ShootingCertificate:
 @_equation("EQ-VER-ODE-004")
 @_source("REF-RUMP-2010", where="Section 13", relation="background")
 @_source("REF-TUCKER-2011", where=None, relation="background")
+@_scientific_method("uncertis.verify_shooting", operation="numerics.verified.shooting")
 def verify_shooting(
     rhs: Rhs,
     guess: Sequence[float],
@@ -2059,6 +2068,9 @@ class PeriodicOrbitCertificate:
 @_equation("EQ-VER-LIN-003")
 @_equation("EQ-VER-ODE-004")
 @_source("REF-TUCKER-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.verify_periodic_orbit", operation="numerics.verified.periodic_orbit"
+)
 def verify_periodic_orbit(
     rhs: Rhs,
     state: Sequence[float],

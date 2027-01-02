@@ -159,15 +159,48 @@ tolerance 1e-06:  8 digits are right after about  80 steps
 tolerance 1e-08: 10 digits are right after about 170 steps
 ```
 
-The method needs the derivative of the right-hand side by the unknowns. It is exact if functions of the unknowns are written with `admath`. A function that uses `math.exp` or a table still works: then difference quotients are taken,
-`exact_jacobian` of the result is false, and only the number of iterations suffers. Derivatives by parameters need `admath`.
+The method needs the derivative of the right-hand side by the unknowns. It is exact if functions of the unknowns are written with `admath`. A function that uses `math.exp`, a table or a bisection still works: then difference quotients are taken,
+`exact_jacobian` of the result is false, and only the number of iterations suffers. Derivatives by parameters are exact for functions of `math` as well.
+
+## 6. Without calling the function
+
+[`recorded`](same-digits-in-less-time.md) writes down which operations a function performs and repeats them. Then `integrate_stiff` has the function and its derivative as lists of operations. With the
+[compiled kernels](../../native/README.md) it makes whole steps without Python ([ADR-0743](../adr/ADR-0743-stiff-equations-from-records.md)). The shape says that the first argument is a number and the second one a
+vector of length three:
+
+```python
+from uncertis.numerics import recorded
+
+calls = 0
+
+
+def reaction(t, y):
+    global calls
+    calls += 1
+    slow, fast, square = 0.04 * y[0], 1e4 * y[1] * y[2], 3e7 * y[1] ** 2
+    return [fast - slow, slow - fast - square, square]
+
+
+for function in (reaction, recorded(reaction, (None, 3))):
+    calls = 0
+    end = integrate_stiff(function, (1.0, 0.0, 0.0), (0.0, 1e4))
+    print(f"{end.evaluations} evaluations, more than 30 calls: {calls > 30}, first substance {end.final[0]:.9f}")
+```
+
+```text
+1944 evaluations, more than 30 calls: True, first substance 0.107300429
+1944 evaluations, more than 30 calls: False, first substance 0.107300429
+```
+
+The digits are the same. The function may use `math`: its record has exact derivatives all the same. It must not depend on anything else than its arguments, because it is hardly called any more. A record that is no longer right is noticed
+after some uses, and a `RecordingError` follows.
 
 ## Common pitfalls
 
 - **An absolute tolerance for everything.** Concentrations of 1e-12 need another one than temperatures. Give one number for each unknown.
 - **Values between the steps.** `at` reads a polynomial that is less accurate than the ends of the steps. Name important times as `stops`.
 - **Short events.** The sign of an event function is looked at nine times in a step. Two zeros in between are missed. Use `longest_step`.
-- **Jumps in the function.** A right-hand side with an `if` on the time is not smooth. Integrate the pieces one after the other, or use an event.
+- **Jumps in the function.** A right-hand side with an `if` on the time is not smooth if its value jumps there. Integrate the pieces one after the other, or use an event. A valve that opens gradually needs nothing.
 - **A tolerance below rounding.** With `relative=1e-14` nothing improves any more.
 - **Derivatives after jumps.** They can be very large for a moment and make steps short. Without `parameters` the same run is faster.
 
@@ -177,11 +210,12 @@ The method needs the derivative of the right-hand side by the unknowns. It is ex
 |---|---|
 | Six hours of the battery with 36 switchings | 0.1 s |
 | The same with two derivatives | 1.3 s |
-| Reaction of three substances up to the time 10,000, tolerance 1e-8 | 30 ms |
+| Reaction of three substances up to the time 10,000, tolerance 1e-8 | 17 ms |
+| The same with a recorded function and the compiled kernels | 0.5 ms |
 | Heat along a rod with 150 cells, tolerance 1e-8 | 0.3 s |
 | Circuit with 15 unknowns and fast oscillations, 21,000 steps | 6 s |
 
-All times are for pure Python on one core.
+All times but the fourth are for pure Python on one core.
 
 ## What each word means
 

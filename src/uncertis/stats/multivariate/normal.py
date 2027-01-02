@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._checks import is_symmetric
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_non_negative_integer
 from uncertis.numerics.linalg import (
@@ -82,17 +83,12 @@ class MultivariateNormal:
         )
         if any(len(row) != len(mean) for row in rows):
             raise ValueError("covariance must be square with mean dimension")
-        symmetric_rows: list[tuple[float, ...]] = []
-        for row_index, row in enumerate(rows):
-            symmetric_row: list[float] = []
-            for column_index, value in enumerate(row):
-                mirror = rows[column_index][row_index]
-                tolerance = 1e-12 * max(1.0, abs(value), abs(mirror))
-                if not math.isclose(value, mirror, rel_tol=0.0, abs_tol=tolerance):
-                    raise ValueError("covariance must be symmetric")
-                symmetric_row.append(0.5 * (value + mirror))
-            symmetric_rows.append(tuple(symmetric_row))
-        covariance = tuple(symmetric_rows)
+        if not is_symmetric(rows):
+            raise ValueError("covariance must be symmetric")
+        covariance = tuple(
+            tuple(0.5 * (value + mirror) for value, mirror in zip(*pair, strict=True))
+            for pair in zip(rows, zip(*rows, strict=True), strict=True)
+        )
         try:
             factor = get_backend().factorize(covariance)
         except ValueError as error:

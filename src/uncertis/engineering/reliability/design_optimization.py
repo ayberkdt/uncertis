@@ -69,6 +69,7 @@ from uncertis.core._checks import integer_at_least
 from uncertis.core._checks import integer_at_least as _positive_int
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._dense import relative_step
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.engineering.reliability.model_based import (
     ModelLimitState,
@@ -331,7 +332,7 @@ def typical_sizes(
     if given is not None:
         return tuple(abs(float(v)) for v in given)
     sizes = [abs(v) for v in start]
-    for i, (low, high) in enumerate(bounds or ()):
+    for i, (low, high) in enumerate(plain(bounds) or ()):
         if sizes[i] == 0.0 and low is not None and high is not None:
             sizes[i] = high - low if math.isfinite(high - low) else 0.0
     return tuple(sizes)
@@ -715,6 +716,9 @@ def rbdo_sora(
 @_source("REF-AOUES-CHATEAUNEUF-2010", where=None, relation="background")
 @_source("REF-HASOFER-LIND-1974", where=None, relation="background")
 @_source("REF-TU-CHOI-PARK-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.rbdo_double_loop", operation="engineering.reliability.design_optimization"
+)
 def rbdo_double_loop(
     cost: Callable[[Vector], float],
     limit_states: Sequence[LimitStateFactory],

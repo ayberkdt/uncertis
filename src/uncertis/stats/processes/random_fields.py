@@ -215,6 +215,7 @@ def _as_point(item: object, *, name: str) -> Point:
     where="docs/references.md#ref-uncertis-validation",
     relation="background",
 )
+@_scientific_method("uncertis.as_points", operation="stats.processes.points")
 def as_points(points: Sequence[float] | Sequence[Sequence[float]]) -> tuple[Point, ...]:
     """Normalize scalar 1-D locations or coordinate tuples into points.
 
@@ -406,6 +407,9 @@ def interval_rule(
 
 @_equation("EQ-PROC-QUAD-001")
 @_source("REF-DAVIS-RABINOWITZ-1984", where="Chapter 5", relation="background")
+@_scientific_method(
+    "uncertis.rectangle_rule", operation="stats.processes.rectangle_quadrature"
+)
 def rectangle_rule(
     x_bounds: tuple[float, float],
     y_bounds: tuple[float, float],

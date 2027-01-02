@@ -44,6 +44,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
 from uncertis.core._checks import integer_at_least, known_number
 from uncertis.core._dense import zeros as _zeros
+from uncertis.core._plain import plain
 from uncertis.measurement.calibration.calibration_matrix_gain import (
     MatrixGainFit,
     _covariance,
@@ -205,6 +206,7 @@ def _groups(replicates: Sequence[object]) -> tuple[Matrix, ...]:
     """
     out: list[Matrix] = []
     for item in replicates:
+        item = plain(item)
         if not isinstance(item, Sequence) or isinstance(item, str):
             raise ValueError("replicates must hold one sequence per standard")
         out.append(_rows(item, "replicates"))
@@ -651,7 +653,7 @@ def replicate_gain_fit(
     else:
         denom = 0
         dof = n_total - q - 1
-        sigma = _covariance(covariance or (), p, "covariance")
+        sigma = _covariance(plain(covariance) or (), p, "covariance")
         label = "stated"
     iterations, converged = 0, not estimated
     while estimated and iterations < max_iterations:

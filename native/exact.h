@@ -19,8 +19,16 @@
  * EQ-LINALG-EXACT-001 has the proof with all constants; formal/ checks its core in Lean.
  *
  * The test fails for sums that lie almost exactly between two doubles, and for sums
- * whose terms cancel to the last digits. exact_sum() then forms the sum without any
- * error, by the algorithm of Shewchuk (1997) that math.fsum itself uses.
+ * whose terms cancel to the last digits. exact_sum() then begins again with twice the
+ * digits: it adds the errors e with TwoSum as well, to c, and their errors f in plain
+ * arithmetic. With s + c = h + l exactly,
+ *
+ *     exact sum = h + (l + sum of all f),
+ *
+ * which is the equation above for the sum h and the errors l, f_1, f_2, ... So the same
+ * bound and the same test hold. What is left are ties, sums that are zero and sums that
+ * nearly are; they are formed without any error, by the algorithm of Shewchuk (1997) that
+ * math.fsum itself uses.
  *
  * Some sums only have to be compared with a limit, such as the inner product of two
  * columns that shall become orthogonal. If 2 (|r| + b) is at most the limit, then so is the
@@ -112,19 +120,29 @@ static inline double error_bound(double a, double errors)
     return (errors + 8.0) * (2.0 * DBL_EPSILON) * a;
 }
 
-/* Decide whether s + c is certain to round to the same double as the exact sum. */
-static inline int settled(double s, double c, double a, double errors, double *value)
+/* Decide whether all numbers between s + c - b and s + c + b round to the same double. */
+static inline int certain(double s, double c, double b, double *value)
 {
     const double r = s + c;
     const double z = r - s;
     const double d = (s - (r - z)) + (c - z);
-    const double b = error_bound(a, errors);
     *value = r;
     return (r + (d + b) == r) & (r + (d - b) == r);
 }
 
+/* Decide whether s + c is certain to round to the same double as the exact sum. */
+static inline int settled(double s, double c, double a, double errors, double *value)
+{
+    return certain(s, c, error_bound(a, errors), value);
+}
+
 /* The exact sum of x[i * step] * y[i], rounded once; 0 if there is no memory. */
 int exact_sum(const double *x, ptrdiff_t step, const double *y, ptrdiff_t n, double *value);
+
+/* Its two ways: with twice the digits, 0 if the last one is not certain; and without errors */
+int sum_with_more_digits(const double *x, ptrdiff_t step, const double *y, ptrdiff_t n,
+                         double *value);
+int sum_of_parts(const double *x, ptrdiff_t step, const double *y, ptrdiff_t n, double *value);
 
 /* The sum s of n products, the sum c of the errors of the additions and the sum a of
  * their sizes. */
@@ -148,6 +166,12 @@ static inline Parts parts_of_sum(const double *x, const double *y, ptrdiff_t n)
     }
     return sum;
 }
+
+/* sums[j] = the sum of weights[i] * rows[i * wide + j] over ``count`` rows, for the columns j from
+ * ``begin`` to ``end``, each rounded once; 0 if there is no memory. LANES columns are summed at
+ * a time, so ``wide`` and the room of ``sums`` have to be a multiple of LANES. */
+int sums_of_columns(const double *rows, ptrdiff_t wide, ptrdiff_t count, ptrdiff_t begin,
+                    ptrdiff_t end, const double *weights, double *sums);
 
 /* The sum of x[i] * y[i], rounded once; 0 if there is no memory. */
 static inline int dot_rounded_once(const double *x, const double *y, ptrdiff_t n,
@@ -176,6 +200,34 @@ static inline int dot_unless_small(const double *x, const double *y, ptrdiff_t n
     if (settled(sum.s, sum.c, sum.a, errors, value))
         return 1;
     return exact_sum(x, 1, y, n, value);
+}
+
+/* math.hypot(x[0], x[step], ...) with the digits of Python 3.12 and later, or with ``halves`` of
+ * those before; -1 if the largest number is so small or so large that Python has to do it.
+ *
+ * Python forms the sum of the squares with nearly twice the digits of a double, but one square
+ * after the other. quick_length() forms it in lanes, also with the errors of all squares and
+ * additions. Both make one step of Newton for the root and round once at the end. So for n
+ * numbers both have n^2 2^-106 of the length as an error, times a small constant, before they
+ * round. If all numbers within the sum of both errors round to the same double, it is the one
+ * that Python returns: EQ-LINALG-EXACT-002. quick_length() returns 0 if this is not certain. */
+double length_as_python(const double *x, ptrdiff_t step, ptrdiff_t size, int halves);
+
+/* If no number is larger, Python forms the length: it takes another path near the end of the
+ * range. */
+#define LEAST_LENGTH 0x1p-1000
+
+/* The two ways, for the numbers times ``scale``. The largest has to be in [0.5, 1) then. */
+int quick_length(const double *x, ptrdiff_t step, ptrdiff_t size, double scale, double *value);
+/* Whether fma(a, b, -p) is the rest of the rounded product p, for 64 pairs of numbers with random
+ * digits. If the function rounds twice, as that of MinGW does, one rest in ten is wrong. */
+int rests_are_exact(unsigned long long state);
+double slow_length(const double *x, ptrdiff_t step, ptrdiff_t size, double scale, int halves);
+
+/* The errors of both ways, as a share of the length */
+static inline double length_bound(double size)
+{
+    return 0x1p-100 * (size + 8.0) * (size + 8.0);
 }
 
 #endif

@@ -90,6 +90,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -723,6 +724,7 @@ def importance_evidence(
         function; the estimate is derived here).
 
     """
+    draws = plain(draws)
     points = _check_design(model, design)
     data = tuple(require_finite_real(v, name="y") for v in y)
     if len(data) != len(points) or not draws:

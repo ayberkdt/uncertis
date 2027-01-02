@@ -30,11 +30,13 @@ Limits stated by the source
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from random import Random
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._draws import drawn_by
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.numerics.linalg import Vector, as_vector
@@ -143,6 +145,77 @@ def _log_ratio(
     return value_y - value_x + (forward - backward) / (2.0 * eps * eps)
 
 
+@drawn_by("langevin_walk", 8, lambda *given: sum(given[-1][:2]))
+@_equation("EQ-INF-MALA-001")
+@_source("REF-ROBERTS-TWEEDIE-1996", where=None, relation="background")
+def _drift_and_noise(
+    generator: Random,
+    target: _Target,
+    state: Vector,
+    current: float,
+    gradient: Vector,
+    step: float,
+    ratio: Callable[..., float],
+    plan: tuple[int, int, int],
+) -> tuple[list[Vector], list[float], int, int, int]:
+    """Run the iterations of a MALA chain.
+
+    Args:
+        generator: Source of the random numbers.
+        target: The log-density with its gradient.
+        state: Starting point.
+        current: Log-density there.
+        gradient: Its gradient there.
+        step: Standard deviation of the noise.
+        ratio: The function :func:`_log_ratio`.
+        plan: Kept draws, warm-up iterations and thinning.
+
+    Returns:
+        Kept points, their log-densities, accepted moves during and after warm-up, and
+        the number of evaluations of the density.
+
+    References:
+        [EQ-INF-MALA-001], [REF-ROBERTS-TWEEDIE-1996].
+
+    """
+    draws, warmup, thin = plan
+    before = target.density_calls
+    drift = 0.5 * step * step
+    warm_accepted = 0
+    kept_accepted = 0
+    samples: list[Vector] = []
+    trace: list[float] = []
+    for iteration in range(warmup + draws * thin):
+        proposal = tuple(
+            x + drift * g + step * generator.gauss(0.0, 1.0)
+            for x, g in zip(state, gradient, strict=True)
+        )
+        value, proposed_gradient = target.proposed(proposal)
+        uniform = math.log(1.0 - generator.random())
+        accepted = False
+        if proposed_gradient is not None:
+            log_ratio = ratio(
+                current, value, state, proposal, gradient, proposed_gradient, step
+            )
+            accepted = uniform < log_ratio
+        if accepted and proposed_gradient is not None:
+            state, current, gradient = proposal, value, proposed_gradient
+        if iteration < warmup:
+            warm_accepted += accepted
+        else:
+            kept_accepted += accepted
+            if (iteration - warmup + 1) % thin == 0:
+                samples.append(state)
+                trace.append(current)
+    return (
+        samples,
+        trace,
+        warm_accepted,
+        kept_accepted,
+        target.density_calls - before,
+    )
+
+
 @_equation("EQ-INF-MALA-001")
 @_source("REF-ROBERTS-TWEEDIE-1996", where=None, relation="background")
 def _run_mala_chain(
@@ -161,39 +234,20 @@ def _run_mala_chain(
         [EQ-INF-MALA-001], [REF-ROBERTS-TWEEDIE-1996].
 
     """
-    generator = stream.generator()
-    before = target.density_calls
-    state = start
-    current, gradient = target.start(state)
-    drift = 0.5 * step * step
-    warm_accepted = 0
-    kept_accepted = 0
-    samples: list[Vector] = []
-    trace: list[float] = []
-    for iteration in range(warmup + draws * thin):
-        proposal = tuple(
-            x + drift * g + step * generator.gauss(0.0, 1.0)
-            for x, g in zip(state, gradient, strict=True)
-        )
-        value, proposed_gradient = target.evaluate(proposal)
-        if target.missing:
-            raise ValueError("log_density or its gradient returned NaN")
-        uniform = math.log(1.0 - generator.random())
-        accepted = False
-        if proposed_gradient is not None:
-            ratio = _log_ratio(
-                current, value, state, proposal, gradient, proposed_gradient, step
-            )
-            accepted = uniform < ratio
-        if accepted and proposed_gradient is not None:
-            state, current, gradient = proposal, value, proposed_gradient
-        if iteration < warmup:
-            warm_accepted += accepted
-        else:
-            kept_accepted += accepted
-            if (iteration - warmup + 1) % thin == 0:
-                samples.append(state)
-                trace.append(current)
+    before = target.all_calls
+    current, gradient = target.start(start)
+    calls = target.density_calls
+    samples, trace, warm_accepted, kept_accepted, more = _drift_and_noise(
+        stream.generator(),
+        target,
+        start,
+        current,
+        gradient,
+        step,
+        _log_ratio,
+        (draws, warmup, thin),
+    )
+    target.density_calls = calls + more
     dimension = len(start)
     return MarkovChain(
         tuple(samples),
@@ -204,7 +258,7 @@ def _run_mala_chain(
             tuple(step * step if i == j else 0.0 for j in range(dimension))
             for i in range(dimension)
         ),
-        target.density_calls - before,
+        target.all_calls - before,
         stream.seed,
     )
 

@@ -588,7 +588,7 @@ def _transform() -> Callable[[], Any]:
     return lambda: fft(signal)
 
 
-# -- Second part: transforms, sparse matrices, exact sums ---------------------------
+# -- Second part: transforms, sparse matrices, exact sums -------------------------
 
 
 @case("transforms/fft_prime_1009")
@@ -1319,6 +1319,371 @@ def _sampled_process() -> Callable[[], Any]:
     def run() -> Any:
         model = fit_bayesian_gp(points, values, draws=4, warmup=4, seed=1)
         return [model.predict(p) for p in places]
+
+    return run
+
+
+# -- Data as users have them ------------------------------------------------------
+
+
+def _array(numbers: Any) -> Any:
+    """Return numbers as an array of NumPy; without NumPy the case is left out."""
+    import numpy as np
+
+    return np.array(numbers, dtype=float)
+
+
+@case("input/array_solve_30")
+def _array_solve() -> Callable[[], Any]:
+    """Prepare a product, a factor and a solution for matrices in an array."""
+    from uncertis.numerics.linalg import dense
+
+    a, s, b = _array(matrix(30, 30)), _array(positive(30)), _array(vector(30, 9))
+    return lambda: (dense.matmul(a, a), dense.cholesky(s), dense.lu_solve(a, b))
+
+
+@case("input/array_eigen_20")
+def _array_eigen() -> Callable[[], Any]:
+    """Prepare the eigenvalues and vectors of a symmetric matrix in an array."""
+    from uncertis.numerics.linalg import dense
+
+    s = _array(positive(20))
+    return lambda: dense.symmetric_eigen(s)
+
+
+@case("input/array_sample_5000")
+def _array_sample() -> Callable[[], Any]:
+    """Prepare mean, spread and quantiles of measurements in an array."""
+    from uncertis.stats import descriptive
+
+    data = _array(vector(5000))
+
+    def run() -> Any:
+        return (
+            descriptive.mean(data),
+            descriptive.standard_deviation(data),
+            descriptive.quantiles(data, (0.025, 0.5, 0.975)),
+        )
+
+    return run
+
+
+@case("input/array_transform_4096")
+def _array_transform() -> Callable[[], Any]:
+    """Prepare the Fourier transform of a signal in an array."""
+    from uncertis.numerics.transforms import rfft
+
+    data = _array(vector(4096))
+    return lambda: rfft(data)
+
+
+@case("input/whole_numbers")
+def _whole_numbers() -> Callable[[], Any]:
+    """Prepare probabilities and matrices that are written with whole numbers."""
+    from uncertis.numerics.linalg import dense
+    from uncertis.stats.distributions import _special
+
+    stream = random.Random(12)
+    a = [[stream.randrange(-9, 10) for _ in range(20)] for _ in range(20)]
+
+    def run() -> Any:
+        return (
+            [_special.regularized_gamma_p(n, 0.9 * n) for n in range(1, 60)],
+            [_special.regularized_beta(0.3, n, 5) for n in range(1, 60)],
+            dense.matmul(a, a),
+        )
+
+    return run
+
+
+@case("input/smooth_process_fit")
+def _smooth_process() -> Callable[[], Any]:
+    """Prepare a Gaussian process for a smooth surface: some matrices have no factor."""
+    from uncertis.uq.surrogates import fit_gaussian_process
+
+    stream = random.Random(2)
+    points = [(stream.random(), stream.random()) for _ in range(60)]
+    values = [1.0 + a * b + b * b for a, b in points]
+    return lambda: fit_gaussian_process(points, values, restarts=1, seed=1)
+
+
+# -- Samplers ---------------------------------------------------------------------
+
+
+@case("inference/program")
+def _program_regression() -> Callable[[], Any]:
+    """Prepare a regression as a probabilistic program, with the usual options."""
+    from uncertis.stats.distributions import Exponential, Normal
+    from uncertis.stats.inference import ppl
+
+    rows, noise = matrix(60, 3), vector(60, 7)
+    truth = (0.5, -1.0, 0.8)
+    data = tuple(
+        0.3 + math.fsum(a * b for a, b in zip(row, truth, strict=True)) + 0.5 * e
+        for row, e in zip(rows, noise, strict=True)
+    )
+
+    def model(m: Any) -> None:
+        level = m.sample("level", Normal(0.0, 10.0))
+        slopes = m.sample("slopes", Normal(0.0, 1.0), shape=3)
+        spread = m.sample("spread", Exponential(1.0))
+        means = tuple(
+            level + a * slopes[0] + b * slopes[1] + c * slopes[2] for a, b, c in rows
+        )
+        m.observe("y", ppl.elementwise(Normal, means, spread), data)
+
+    options = {"draws": 100, "warmup": 100, "chains": 2, "seed": 4}
+    return lambda: ppl.sample(model, **options).draws()
+
+
+def _decay() -> Callable[[Any], Any]:
+    """Return a log density: a damped oscillation with 40 measurements."""
+    from uncertis.numerics import admath
+
+    times = [0.12 * k for k in range(40)]
+    data = [
+        2.0 * math.exp(-0.3 * t) * math.cos(2.1 * t + 0.4) + 0.1 * e
+        for t, e in zip(times, vector(40, 8), strict=True)
+    ]
+
+    def density(x: Any) -> Any:
+        size, rate, speed, angle = x
+        total = -0.5 * (size**2 / 25 + rate**2 + speed**2 / 9 + angle**2)
+        for t, y in zip(times, data, strict=True):
+            wave = admath.exp(-rate * t) * admath.cos(speed * t + angle)
+            error = (y - size * wave) / 0.1
+            total = total - 0.5 * error * error
+        return total
+
+    try:
+        from uncertis.numerics.autodiff.recording import recorded
+    except ImportError:
+        return density
+    return recorded(density, 4)
+
+
+_START = (2.0, 0.3, 2.1, 0.4)
+
+
+def _draws(chains: Any) -> Any:
+    """Return draws and rates of chains, but not how often the function was called."""
+    return [
+        (c.samples, c.log_density, c.acceptance_rate, c.proposal_covariance)
+        for c in chains
+    ]
+
+
+@case("inference/no_u_turn")
+def _no_u_turn() -> Callable[[], Any]:
+    """Prepare the sampler without U-turns for a recorded density."""
+    from uncertis.stats.inference import no_u_turn_sampler
+
+    options = {"draws": 100, "warmup": 100, "chains": 2, "seed": 1}
+    density, way = _decay(), _gradients()
+    return lambda: _draws(
+        no_u_turn_sampler(density, _START, gradient=way, **options).mcmc.chains
+    )
+
+
+@case("inference/langevin")
+def _langevin() -> Callable[[], Any]:
+    """Prepare the Langevin sampler for the same density."""
+    from uncertis.stats.inference import metropolis_adjusted_langevin
+
+    options = {"draws": 500, "step_size": 0.02, "seed": 1}
+    density, way = _decay(), _gradients()
+    return lambda: _draws(
+        metropolis_adjusted_langevin(density, _START, gradient=way, **options).chains
+    )
+
+
+@case("inference/metropolis")
+def _metropolis() -> Callable[[], Any]:
+    """Prepare the adaptive sampler of Metropolis for the same density."""
+    from uncertis.stats.inference import adaptive_metropolis
+
+    options = {"draws": 500, "warmup": 300, "chains": 2, "seed": 1}
+    density = _decay()
+    return lambda: adaptive_metropolis(density, _START, **options).chains
+
+
+@case("inference/slices")
+def _slices() -> Callable[[], Any]:
+    """Prepare the slice sampler for the same density."""
+    from uncertis.stats.inference import slice_sampler
+
+    options = {"draws": 100, "widths": 0.1, "seed": 1}
+    density = _decay()
+    return lambda: slice_sampler(density, _START, **options).chains
+
+
+@case("inference/walkers")
+def _walkers() -> Callable[[], Any]:
+    """Prepare 20 walkers with stretch moves for the same density."""
+    from uncertis.stats.inference import stretch_move_sampler
+
+    start = [
+        [v + 0.01 * e for v, e in zip(_START, row, strict=True)]
+        for row in matrix(20, 4, 5)
+    ]
+    density = _decay()
+    return lambda: stretch_move_sampler(density, start, draws=60, seed=1).walkers
+
+
+# -- General matrices -------------------------------------------------------------
+
+
+def _stable(n: int, seed: int = 4) -> tuple[tuple[float, ...], ...]:
+    """Return a matrix whose eigenvalues have negative real parts."""
+    return tuple(
+        tuple(0.5 * v - (2.0 * n**0.5 if i == j else 0.0) for j, v in enumerate(row))
+        for i, row in enumerate(matrix(n, n, seed))
+    )
+
+
+@case("matrices/eigen_24")
+def _eigen() -> Callable[[], Any]:
+    """Prepare the eigenvalues and vectors of a general matrix."""
+    from uncertis.numerics.linalg import eigen_nonsymmetric
+
+    a = matrix(24, 24)
+    return lambda: eigen_nonsymmetric(a)
+
+
+@case("matrices/schur_24")
+def _schur() -> Callable[[], Any]:
+    """Prepare the triangular form of a real matrix."""
+    from uncertis.numerics.spectral import schur_form
+
+    a = matrix(24, 24)
+    return lambda: schur_form(a)
+
+
+@case("matrices/exponential_24")
+def _exponential() -> Callable[[], Any]:
+    """Prepare the exponential of a matrix."""
+    from uncertis.numerics.linalg import matrix_exponential
+
+    a = matrix(24, 24)
+    return lambda: matrix_exponential(a)
+
+
+@case("matrices/roots_and_logarithms_16")
+def _matrix_functions() -> Callable[[], Any]:
+    """Prepare the square root and the logarithm of a matrix."""
+    from uncertis.numerics.spectral import matrix_logarithm, matrix_square_root
+
+    a = tuple(tuple(-v for v in row) for row in _stable(16))
+    return lambda: (matrix_square_root(a), matrix_logarithm(a))
+
+
+@case("matrices/lyapunov_16")
+def _lyapunov() -> Callable[[], Any]:
+    """Prepare the stationary covariance of a linear system."""
+    from uncertis.numerics.linalg import solve_continuous_lyapunov
+
+    a, q = _stable(16), positive(16)
+    return lambda: solve_continuous_lyapunov(a, q)
+
+
+@case("matrices/riccati_6")
+def _riccati() -> Callable[[], Any]:
+    """Prepare the feedback of a linear system with six states and two inputs."""
+    from uncertis.dynamics.control import solve_continuous_riccati
+
+    a, b, q, r = matrix(6, 6), matrix(6, 2, 5), positive(6), positive(2)
+    return lambda: solve_continuous_riccati(a, b, q, r)
+
+
+# -- Large sparse systems ---------------------------------------------------------
+
+
+@case("sparse/conjugate_gradient_1600")
+def _conjugate_gradient() -> Callable[[], Any]:
+    """Prepare the method of conjugate gradients on a square grid."""
+    from uncertis.numerics.linalg import conjugate_gradient, sparse_poisson_2d
+
+    a, b = sparse_poisson_2d(40, 40), vector(1600)
+    return lambda: conjugate_gradient(a, b)
+
+
+@case("sparse/minimal_residual_900")
+def _minimal_residual() -> Callable[[], Any]:
+    """Prepare the method GMRES for convection and diffusion."""
+    from uncertis.numerics.linalg import gmres, sparse_convection_diffusion_2d
+
+    a, b = sparse_convection_diffusion_2d(30, 30), vector(900)
+    return lambda: gmres(a, b)
+
+
+@case("sparse/lu_900")
+def _sparse_lu() -> Callable[[], Any]:
+    """Prepare the factors of a sparse matrix without symmetry."""
+    from uncertis.numerics.linalg import (
+        sparse_convection_diffusion_2d,
+        sparse_lu_factor,
+    )
+
+    a, b = sparse_convection_diffusion_2d(30, 30), vector(900)
+    return lambda: sparse_lu_factor(a).solve(b)
+
+
+# -- Stiff equations with a record ------------------------------------------------
+
+
+@case("ode/stiff_recorded")
+def _stiff_recorded() -> Callable[[], Any]:
+    """Prepare the reaction of Robertson with recorded rates."""
+    from uncertis.numerics.ode.stiff import integrate_stiff
+
+    def rates(t: Any, y: Any) -> tuple[Any, ...]:
+        slow, fast, square = 0.04 * y[0], 1e4 * y[1] * y[2], 3e7 * y[1] ** 2
+        return (fast - slow, slow - fast - square, square)
+
+    rhs = _repeated(rates, 3)
+    return lambda: integrate_stiff(rhs, (1.0, 0.0, 0.0), (0.0, 1e4)).states
+
+
+@case("ode/stiff_reactions")
+def _stiff_reactions() -> Callable[[], Any]:
+    """Prepare two substances that react and spread on a line of ten points."""
+    from uncertis.numerics.ode.stiff import integrate_stiff
+
+    n, spread = 10, 0.02 * 11**2
+
+    def rates(t: Any, y: Any) -> tuple[Any, ...]:
+        u, v = (1.0, *y[:n], 1.0), (3.0, *y[n:], 3.0)
+        first, second = [], []
+        for k in range(1, n + 1):
+            turn = u[k] * u[k] * v[k]
+            move = spread * (u[k - 1] - 2.0 * u[k] + u[k + 1])
+            first.append(1.0 + turn - 4.0 * u[k] + move)
+            move = spread * (v[k - 1] - 2.0 * v[k] + v[k + 1])
+            second.append(3.0 * u[k] - turn + move)
+        return (*first, *second)
+
+    start = [1.0 + math.sin(2.0 * math.pi * k / 11) for k in range(1, n + 1)]
+    rhs = _repeated(rates, 2 * n)
+    return lambda: integrate_stiff(rhs, (*start, *([3.0] * n)), (0.0, 5.0)).states
+
+
+# -- Taylor models ----------------------------------------------------------------
+
+
+@case("verified/taylor_products")
+def _taylor_products() -> Callable[[], Any]:
+    """Prepare products of polynomials of degree six in three variables with errors."""
+    from uncertis.numerics.verified import Interval, taylor_model_variables
+
+    box = [Interval(-0.1, 0.1), Interval(0.9, 1.1), Interval(-0.2, 0.3)]
+
+    def run() -> Any:
+        x, y, z = taylor_model_variables(box, 6)
+        value = 1.0 + x * y + z
+        for _ in range(4):
+            value = value * (x - 0.5 * z * y) + y
+        bound = value.bound()
+        return bound.lo, bound.hi
 
     return run
 

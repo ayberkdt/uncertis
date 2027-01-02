@@ -11,7 +11,7 @@ import math
 import random
 import unittest
 
-import mpmath
+from arbitrary_precision import mpmath
 from dynamics_oracles import (
     EARTH_MOON,
     LORENZ_AB_PERIOD,

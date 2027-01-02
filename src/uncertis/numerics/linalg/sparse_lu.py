@@ -1,7 +1,7 @@
 """Sparse LU factorization of a nonsymmetric matrix, with optional SciPy interop.
 
-A reference left-looking sparse LU in pure Python, with storage
-``O(nnz(L) + nnz(U) + n)`` and no ``n x n`` array. For a square matrix
+A left-looking sparse LU in Python, with kernels for its loops (ADR-0739),
+storage ``O(nnz(L) + nnz(U) + n)`` and no ``n x n`` array. For a square matrix
 ``A`` given as a :class:`~uncertis.numerics.linalg.CSRMatrix` or
 :class:`~uncertis.numerics.linalg.CSCMatrix` it computes
 
@@ -119,8 +119,8 @@ Common pitfalls:
     - The ordering on the pattern of ``A'A`` squares the row counts of the
       pattern (a dense row of ``A`` gives a dense block); use
       ``"aplusat"`` or a given permutation then.
-    - Pure Python: a reference and an oracle, not a fast solver; no speed
-      claim relative to SciPy is made.
+    - One column is eliminated after the other, without blocks of columns that
+      have the same pattern; no speed claim relative to SciPy is made.
 
 Experimental: the module is a new one and is registered as experimental in
 ``uncertis.core.stability.MODULE_STABILITY``.
@@ -137,17 +137,19 @@ import importlib.util
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import accumulate, chain
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.linalg._shared import check_rhs as _check_rhs
 from uncertis.numerics.linalg.sparse import CSCMatrix, CSRMatrix, from_triplets
 from uncertis.numerics.linalg.sparse_factorization import (
     OrderingSpec,
     SparseFactorizationError,
-    minimum_degree_ordering,
-    reverse_cuthill_mckee,
+    _cuthill_mckee,
+    _minimum_degree,
 )
 
 __all__ = [
@@ -164,6 +166,14 @@ __all__ = [
 _DEFAULT_PIVOT_TOLERANCE = 1e-12
 """Default relative pivot tolerance (a pivot below it times the column maximum)."""
 
+#: Pointers, indices and values of compressed columns
+Entries = tuple[tuple[int, ...], tuple[int, ...], tuple[float, ...]]
+#: The status that belongs to the kind of a refusal
+_STATUS = {
+    "structural": "singular",
+    "numerical": "singular",
+    "nonfinite": "nonfinite",
+}
 _ORDERING_NAMES = ("natural", "rcm", "min_degree")
 _ORDERING_PATTERNS = ("ata", "aplusat")
 _INT32_LIMIT = 2**31
@@ -201,7 +211,7 @@ def _check_matrix(matrix: object) -> CSRMatrix | CSCMatrix:
 @_equation("EQ-LINALG-SPLU-001")
 def _columns(
     matrix: CSRMatrix | CSCMatrix,
-) -> tuple[list[int], list[int], list[float]]:
+) -> tuple[Sequence[int], Sequence[int], Sequence[float]]:
     """Return the nonzero entries of ``matrix`` by column (explicit zeros dropped).
 
     Args:
@@ -216,6 +226,8 @@ def _columns(
 
     """
     csc = matrix.to_csc()
+    if all(csc.data):
+        return csc.indptr, csc.indices, csc.data
     pointer = [0]
     rows: list[int] = []
     values: list[float] = []
@@ -235,9 +247,9 @@ def _columns(
 
 
 @_equation("EQ-LINALG-SPLU-002")
+@_compiled("matched_columns")
 def _match_columns(
     rows: int,
-    columns: int,
     colptr: Sequence[int],
     rowind: Sequence[int],
     order: Sequence[int],
@@ -253,7 +265,6 @@ def _match_columns(
 
     Args:
         rows: Number of rows.
-        columns: Number of columns.
         colptr: Column pointers.
         rowind: Row indices.
         order: The columns in the order they are processed.
@@ -347,7 +358,7 @@ def structural_rank(matrix: CSRMatrix | CSCMatrix) -> int:
         raise TypeError("matrix must be a CSRMatrix or a CSCMatrix")
     colptr, rowind, _ = _columns(matrix)
     rows, columns = matrix.shape
-    return _match_columns(rows, columns, colptr, rowind, range(columns))[0]
+    return _match_columns(rows, colptr, rowind, range(columns))[0]
 
 
 # ---------------------------------------------------------------------------
@@ -356,47 +367,47 @@ def structural_rank(matrix: CSRMatrix | CSCMatrix) -> int:
 
 
 @_equation("EQ-LINALG-SPLU-001")
+@_compiled("ordering_pattern")
 def _ordering_pattern(
-    size: int, colptr: Sequence[int], rowind: Sequence[int], kind: str
-) -> CSRMatrix:
-    """Return the symmetric 0/1 pattern matrix of ``A + A'`` or ``A'A``.
+    colptr: Sequence[int], rowind: Sequence[int], across: bool
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Return the pattern of ``A + A'`` or of ``A'A`` with the whole diagonal.
 
     Args:
-        size: ``n``.
         colptr: Column pointers of ``A``.
         rowind: Row indices of ``A``.
-        kind: ``"aplusat"`` or ``"ata"``.
+        across: Whether the pattern is that of ``A'A``, in which two columns are
+            neighbours if they share a row.
 
     Returns:
-        A symmetric matrix of ones on the pattern with the full diagonal.
+        The pointers and the indices of a symmetric matrix.
 
     References:
         [EQ-LINALG-SPLU-001]. No equation is evaluated.
 
     """
-    pairs: set[tuple[int, int]] = set()
-    if kind == "aplusat":
+    size = len(colptr) - 1
+    near = [{j} for j in range(size)]
+    if across:
+        members: list[list[int]] = [[] for _ in range(size)]
         for j in range(size):
-            for p in range(colptr[j], colptr[j + 1]):
-                i = rowind[p]
-                if i != j:
-                    pairs.add((min(i, j), max(i, j)))
+            for i in rowind[colptr[j] : colptr[j + 1]]:
+                members[i].append(j)
+        for row in members:
+            for j in row:
+                near[j].update(row)
     else:
-        row_columns: list[list[int]] = [[] for _ in range(size)]
         for j in range(size):
-            for p in range(colptr[j], colptr[j + 1]):
-                row_columns[rowind[p]].append(j)
-        for members in row_columns:
-            for a in range(len(members)):
-                for b in range(a + 1, len(members)):
-                    pairs.add((members[a], members[b]))
-    triplets = [(i, i, 1.0) for i in range(size)]
-    for a, b in sorted(pairs):
-        triplets.append((a, b, 1.0))
-        triplets.append((b, a, 1.0))
-    matrix = from_triplets((size, size), triplets)
-    assert isinstance(matrix, CSRMatrix)
-    return matrix
+            rows = rowind[colptr[j] : colptr[j + 1]]
+            near[j].update(rows)
+            for i in rows:
+                near[i].add(j)
+    indices: list[int] = []
+    pointer = [0]
+    for neighbours in near:
+        indices += sorted(neighbours)
+        pointer.append(len(indices))
+    return tuple(pointer), tuple(indices)
 
 
 @_equation("EQ-LINALG-SPLU-001")
@@ -436,10 +447,9 @@ def _column_order(
             )
         if ordering == "natural" or size == 0:
             return ordering, tuple(range(size))
-        pattern = _ordering_pattern(size, colptr, rowind, kind)
-        if ordering == "rcm":
-            return ordering, reverse_cuthill_mckee(pattern)
-        return ordering, minimum_degree_ordering(pattern)
+        pointer, indices = _ordering_pattern(colptr, rowind, kind == "ata")
+        find = _cuthill_mckee if ordering == "rcm" else _minimum_degree
+        return ordering, find(pointer, indices, (1.0,) * len(indices))
     perm = []
     for value in ordering:
         if isinstance(value, bool) or not isinstance(value, int):
@@ -624,23 +634,14 @@ class SparseLUFactorization:
             [EQ-LINALG-SPLU-003].
 
         """
-        n = self.size
-        z = [rhs[row] for row in self.row_permutation]
-        lp, li, lx = self.l_indptr, self.l_indices, self.l_data
-        for j in range(n):
-            zj = z[j]
-            for p in range(lp[j], lp[j + 1]):
-                z[li[p]] -= lx[p] * zj
-        up, ui, ux = self.u_indptr, self.u_indices, self.u_data
-        for j in range(n - 1, -1, -1):
-            z[j] /= self.u_diagonal[j]
-            zj = z[j]
-            for p in range(up[j], up[j + 1]):
-                z[ui[p]] -= ux[p] * zj
-        x = [0.0] * n
-        for j, original in enumerate(self.column_permutation):
-            x[original] = z[j]
-        return x
+        found = _factors_solved(
+            (self.l_indptr, self.l_indices, self.l_data),
+            (self.u_indptr, self.u_indices, self.u_data),
+            self.u_diagonal,
+            [rhs[row] for row in self.row_permutation],
+            False,
+        )
+        return _put(found, self.column_permutation)
 
     @_equation("EQ-LINALG-SPLU-003")
     def _transpose_solve(self, rhs: list[float]) -> list[float]:
@@ -653,24 +654,14 @@ class SparseLUFactorization:
             [EQ-LINALG-SPLU-003].
 
         """
-        n = self.size
-        w = [rhs[original] for original in self.column_permutation]
-        up, ui, ux = self.u_indptr, self.u_indices, self.u_data
-        for j in range(n):
-            s = w[j]
-            for p in range(up[j], up[j + 1]):
-                s -= ux[p] * w[ui[p]]
-            w[j] = s / self.u_diagonal[j]
-        lp, li, lx = self.l_indptr, self.l_indices, self.l_data
-        for j in range(n - 1, -1, -1):
-            s = w[j]
-            for p in range(lp[j], lp[j + 1]):
-                s -= lx[p] * w[li[p]]
-            w[j] = s
-        x = [0.0] * n
-        for k, original in enumerate(self.row_permutation):
-            x[original] = w[k]
-        return x
+        found = _factors_solved(
+            (self.l_indptr, self.l_indices, self.l_data),
+            (self.u_indptr, self.u_indices, self.u_data),
+            self.u_diagonal,
+            [rhs[original] for original in self.column_permutation],
+            True,
+        )
+        return _put(found, self.row_permutation)
 
     @_equation("EQ-LINALG-SPLU-003")
     def _finish(self, x: list[float]) -> list[float]:
@@ -683,7 +674,7 @@ class SparseLUFactorization:
             [EQ-LINALG-SPLU-003]. No equation is evaluated.
 
         """
-        if not all(math.isfinite(v) for v in x):
+        if not all(map(math.isfinite, x)):
             raise SparseFactorizationError("the solution is not finite (overflow)")
         return x
 
@@ -790,13 +781,74 @@ def _check_parameters(threshold: float, tolerance: float) -> tuple[float, float]
     return u, tol
 
 
+@_equation("EQ-LINALG-SPLU-003")
+def _put(values: Sequence[float], places: Sequence[int]) -> list[float]:
+    """Return ``x`` with ``x[places[k]] = values[k]`` for a permutation.
+
+    References:
+        [EQ-LINALG-SPLU-003]. No equation is evaluated.
+
+    """
+    x = [0.0] * len(places)
+    for place, value in zip(places, values, strict=True):
+        x[place] = value
+    return x
+
+
+@_equation("EQ-LINALG-SPLU-003")
+@_compiled("factors_solved")
+def _factors_solved(
+    lower: Entries,
+    upper: Entries,
+    diagonal: Sequence[float],
+    rhs: Sequence[float],
+    transposed: bool,
+) -> list[float]:
+    """Return ``U^(-1) L^(-1) b`` or ``L'^(-1) U'^(-1) b``.
+
+    Args:
+        lower: Columns of ``L`` without the unit diagonal: pointers, rows, entries.
+        upper: Columns of ``U`` without its diagonal.
+        diagonal: The diagonal of ``U``.
+        rhs: ``b`` in the order of the factors.
+        transposed: Whether the factors are transposed.
+
+    References:
+        [EQ-LINALG-SPLU-003].
+
+    """
+    z = list(rhs)
+    n = len(z)
+    (lp, li, lx), (up, ui, ux) = lower, upper
+    if transposed:
+        for j in range(n):
+            s = z[j]
+            for p in range(up[j], up[j + 1]):
+                s -= ux[p] * z[ui[p]]
+            z[j] = s / diagonal[j]
+        for j in range(n - 1, -1, -1):
+            s = z[j]
+            for p in range(lp[j], lp[j + 1]):
+                s -= lx[p] * z[li[p]]
+            z[j] = s
+        return z
+    for j in range(n):
+        s = z[j]
+        for p in range(lp[j], lp[j + 1]):
+            z[li[p]] -= lx[p] * s
+    for j in range(n - 1, -1, -1):
+        z[j] = s = z[j] / diagonal[j]
+        for p in range(up[j], up[j + 1]):
+            z[ui[p]] -= ux[p] * s
+    return z
+
+
 @_equation("EQ-LINALG-SPLU-001")
 def _reach(
     start: int,
     stamp: int,
     pinv: Sequence[int],
-    lp: Sequence[int],
-    li: Sequence[int],
+    below: Sequence[Sequence[int]],
     mark: list[int],
     order: list[int],
 ) -> None:
@@ -810,8 +862,7 @@ def _reach(
         start: First row.
         stamp: Mark value of the current column.
         pinv: ``pinv[row]`` is the pivot position of a pivotal row, else ``-1``.
-        lp: Column pointers of ``L``.
-        li: Row indices of ``L`` (original numbering).
+        below: The rows of every column of ``L`` (original numbering).
         mark: Visit stamps (updated).
         order: Postorder output (appended).
 
@@ -820,29 +871,180 @@ def _reach(
 
     """
     mark[start] = stamp
-    stack = [start]
-    pointers = [lp[pinv[start]] if pinv[start] >= 0 else 0]
+    if pinv[start] < 0:
+        order.append(start)
+        return
+    stack = [(start, iter(below[pinv[start]]))]
     while stack:
-        node = stack[-1]
-        column = pinv[node]
-        descended = False
-        if column >= 0:
-            pos = pointers[-1]
-            end = lp[column + 1]
-            while pos < end:
-                child = li[pos]
-                pos += 1
-                if mark[child] != stamp:
-                    pointers[-1] = pos
-                    mark[child] = stamp
-                    stack.append(child)
-                    pointers.append(lp[pinv[child]] if pinv[child] >= 0 else 0)
-                    descended = True
-                    break
-        if not descended:
+        node, children = stack[-1]
+        for child in children:
+            if mark[child] == stamp:
+                continue
+            mark[child] = stamp
+            column = pinv[child]
+            if column >= 0:
+                stack.append((child, iter(below[column])))
+                break
+            order.append(child)
+        else:
             stack.pop()
-            pointers.pop()
             order.append(node)
+
+
+@_equation("EQ-LINALG-SPLU-001")
+@_equation("EQ-LINALG-SPLU-002")
+@_compiled("lu_columns")
+def _lu_columns(
+    colptr: Sequence[int],
+    rowind: Sequence[int],
+    values: Sequence[float],
+    q: Sequence[int],
+    threshold: float,
+    tolerance: float,
+) -> tuple[
+    tuple[str, int, float] | None,
+    tuple[int, float, float, float, int, int],
+    tuple[int, ...],
+    Entries,
+    Entries,
+    tuple[float, ...],
+]:
+    """Return the factors of the columns of a square matrix, taken in the order ``q``.
+
+    Args:
+        colptr: Column pointers of ``A`` (explicit zeros removed).
+        rowind: Row indices of ``A``.
+        values: Entries of ``A``.
+        q: Column permutation.
+        threshold: Pivot threshold ``u``.
+        tolerance: Relative singularity tolerance.
+
+    Returns:
+        ``None``, or the kind of a refusal with the position of the column and its
+        largest candidate; the operations, the largest number that was computed, the
+        largest entry of ``L``, the smallest pivot ratio, and the numbers of pivots on
+        and beside the diagonal; the rows of the pivots; ``L`` and ``U`` without their
+        diagonals, by columns; the diagonal of ``U``.
+
+    References:
+        [EQ-LINALG-SPLU-001], [EQ-LINALG-SPLU-002].
+
+    """
+    n = len(q)
+    row_max = [0.0] * n
+    for row, value in zip(rowind, values, strict=True):
+        row_max[row] = max(row_max[row], abs(value))
+    pinv = [-1] * n
+    pivots: list[int] = []
+    below: list[list[int]] = []
+    numbers: list[list[float]] = []
+    up = [0]
+    ui: list[int] = []
+    ux: list[float] = []
+    udiag: list[float] = []
+    work = [0.0] * n
+    mark = [-1] * n
+    flops = diagonal_pivots = 0
+    growth = max_l = 0.0
+    min_ratio = math.inf
+    refused: tuple[str, int, float] | None = None
+    for j, k in enumerate(q):
+        order: list[int] = []
+        column_max = 0.0
+        candidate_max = 0.0
+        for p in range(colptr[k], colptr[k + 1]):
+            row = rowind[p]
+            work[row] = values[p]
+            magnitude = abs(values[p])
+            column_max = max(column_max, magnitude)
+            if pinv[row] < 0:
+                candidate_max = max(candidate_max, magnitude)
+            if mark[row] != j:
+                _reach(row, j, pinv, below, mark, order)
+        for node in reversed(order):
+            c = pinv[node]
+            if c >= 0:
+                xv = work[node]
+                for row, value in zip(below[c], numbers[c], strict=True):
+                    work[row] -= value * xv
+                flops += 2 * len(below[c])
+        # Pivot search among the rows that are not pivotal yet.
+        best = -1.0
+        ipiv = -1
+        candidates = 0
+        row_scale = 0.0
+        for node in order:
+            magnitude = abs(work[node])
+            if not math.isfinite(magnitude):
+                refused = ("nonfinite", j, math.nan)
+                break
+            growth = max(growth, magnitude)
+            if pinv[node] < 0:
+                candidates += 1
+                row_scale = max(row_scale, row_max[node])
+                if magnitude > best or (magnitude == best and node < ipiv):
+                    best = magnitude
+                    ipiv = node
+        if refused is not None:
+            break
+        # Scale of the test: the original entries of this column on the rows
+        # that are still candidates (a row scaling then cancels); when none of
+        # them has an original entry in this column (pure fill rows), the
+        # largest original entry of the candidate rows, and the whole column
+        # if that is zero too.
+        scale = candidate_max or row_scale or column_max
+        if candidates == 0 or best <= tolerance * scale or best == 0.0:
+            refused = ("numerical", j, max(best, 0.0))
+            break
+        # A zero is no pivot, also where the product below underflows to zero.
+        diagonal = pinv[k] < 0 and mark[k] == j and work[k] != 0.0
+        if diagonal and abs(work[k]) >= threshold * best and ipiv != k:
+            ipiv = k
+        diagonal_pivots += ipiv == k
+        pivot = work[ipiv]
+        min_ratio = min(min_ratio, abs(pivot) / scale)
+        rows: list[int] = []
+        entries: list[float] = []
+        for node in order:
+            c = pinv[node]
+            value = work[node]
+            work[node] = 0.0
+            if c >= 0:
+                if value != 0.0:
+                    ui.append(c)
+                    ux.append(value)
+            elif node != ipiv:
+                entry = value / pivot
+                flops += 1
+                if entry != 0.0:
+                    rows.append(node)
+                    entries.append(entry)
+                    max_l = max(max_l, abs(entry))
+        below.append(rows)
+        numbers.append(entries)
+        pinv[ipiv] = j
+        pivots.append(ipiv)
+        udiag.append(pivot)
+        up.append(len(ui))
+    counts = (
+        *(flops, growth, max_l, min_ratio),
+        *(diagonal_pivots, len(pivots) - diagonal_pivots),
+    )
+    if refused is not None:
+        return refused, counts, (), ((), (), ()), ((), (), ()), ()
+    pointer = tuple(accumulate(map(len, below), initial=0))
+    return (
+        None,
+        counts,
+        tuple(pivots),
+        (
+            pointer,
+            tuple([pinv[row] for row in chain.from_iterable(below)]),
+            tuple(chain.from_iterable(numbers)),
+        ),
+        (tuple(up), tuple(ui), tuple(ux)),
+        tuple(udiag),
+    )
 
 
 @_equation("EQ-LINALG-SPLU-001")
@@ -939,170 +1141,37 @@ def _numeric_lu(
 
     """
     nnz_a = len(values)
-    max_a = max((abs(v) for v in values), default=0.0)
-    rank, first_failure = _match_columns(n, n, colptr, rowind, q)
-    row_max = [0.0] * n
-    for row, value in zip(rowind, values, strict=True):
-        row_max[row] = max(row_max[row], abs(value))
-    pinv = [-1] * n
-    pivots: list[int] = []
-    lp = [0]
-    li: list[int] = []
-    lx: list[float] = []
-    up = [0]
-    ui: list[int] = []
-    ux: list[float] = []
-    udiag: list[float] = []
-    work = [0.0] * n
-    mark = [-1] * n
-    flops = 0
-    growth = 0.0
-    max_l = 0.0
-    min_ratio = math.inf
-    diagonal_pivots = 0
-    off_diagonal_pivots = 0
-
-    def refusal(kind: str, status: str, j: int, pivot: float) -> SparseLUFactorization:
-        """Return the refusal record of column position ``j``.
-
-        References:
-            [EQ-LINALG-SPLU-002]. No equation is evaluated.
-
-        """
-        return SparseLUFactorization(
-            status=status,
-            converged=False,
-            size=n,
-            nnz_a=nnz_a,
-            nnz_l=0,
-            nnz_u=0,
-            fill_in=0,
-            fill_ratio=math.nan,
-            flops=flops,
-            solve_flops=0,
-            pivot_growth=growth / max_a if max_a > 0.0 else math.nan,
-            max_l=max_l,
-            min_pivot_ratio=min_ratio,
-            pivot_threshold=threshold,
-            pivot_tolerance=tolerance,
-            ordering=label,
-            ordering_pattern=pattern,
-            column_permutation=q,
-            row_permutation=(),
-            diagonal_pivots=diagonal_pivots,
-            off_diagonal_pivots=off_diagonal_pivots,
-            failed_column=j,
-            failed_index=q[j],
-            failed_kind=kind,
-            failed_pivot=pivot,
-            structural_rank=rank,
-            l_indptr=(),
-            l_indices=(),
-            l_data=(),
-            u_indptr=(),
-            u_indices=(),
-            u_data=(),
-            u_diagonal=(),
-        )
-
+    max_a = max(map(abs, values), default=0.0)
+    rank, first_failure = _match_columns(n, colptr, rowind, q)
     if rank < n:
         # No pivoting sequence exists for any values on this pattern: refuse
         # before the numeric phase, whatever the tolerance.
-        return refusal("structural", "singular", first_failure, 0.0)
-
-    for j in range(n):
-        k = q[j]
-        start, stop = colptr[k], colptr[k + 1]
-        order: list[int] = []
-        column_max = 0.0
-        candidate_max = 0.0
-        for p in range(start, stop):
-            row = rowind[p]
-            work[row] = values[p]
-            magnitude = abs(values[p])
-            column_max = max(column_max, magnitude)
-            if pinv[row] < 0:
-                candidate_max = max(candidate_max, magnitude)
-            if mark[row] != j:
-                _reach(row, j, pinv, lp, li, mark, order)
-        for node in reversed(order):
-            c = pinv[node]
-            if c >= 0:
-                xv = work[node]
-                for p in range(lp[c], lp[c + 1]):
-                    work[li[p]] -= lx[p] * xv
-                flops += 2 * (lp[c + 1] - lp[c])
-        # Pivot search among the rows that are not pivotal yet.
-        best = -1.0
-        ipiv = -1
-        candidates = 0
-        row_scale = 0.0
-        finite = True
-        for node in order:
-            magnitude = abs(work[node])
-            if not math.isfinite(magnitude):
-                finite = False
-                break
-            growth = max(growth, magnitude)
-            if pinv[node] < 0:
-                candidates += 1
-                row_scale = max(row_scale, row_max[node])
-                if magnitude > best or (magnitude == best and node < ipiv):
-                    best = magnitude
-                    ipiv = node
-        if not finite:
-            return refusal("nonfinite", "nonfinite", j, math.nan)
-        # Scale of the test: the original entries of this column on the rows
-        # that are still candidates (a row scaling then cancels); when none of
-        # them has an original entry in this column (pure fill rows), the
-        # largest original entry of the candidate rows, and the whole column
-        # if that is zero too.
-        scale = candidate_max or row_scale or column_max
-        if candidates == 0 or best <= tolerance * scale or best == 0.0:
-            return refusal("numerical", "singular", j, max(best, 0.0))
-        diagonal = pinv[k] < 0 and mark[k] == j
-        if diagonal and abs(work[k]) >= threshold * best and ipiv != k:
-            ipiv = k
-        if ipiv == k:
-            diagonal_pivots += 1
-        else:
-            off_diagonal_pivots += 1
-        pivot = work[ipiv]
-        min_ratio = min(min_ratio, abs(pivot) / scale)
-        for node in order:
-            c = pinv[node]
-            value = work[node]
-            if c >= 0:
-                if value != 0.0:
-                    ui.append(c)
-                    ux.append(value)
-            elif node != ipiv:
-                entry = value / pivot
-                flops += 1
-                if entry != 0.0:
-                    li.append(node)
-                    lx.append(entry)
-                    max_l = max(max_l, abs(entry))
-            work[node] = 0.0
-        pinv[ipiv] = j
-        pivots.append(ipiv)
-        udiag.append(pivot)
-        lp.append(len(li))
-        up.append(len(ui))
-    li = [pinv[r] for r in li]
-    nnz_l = len(li)
-    nnz_u = len(ui) + n
+        refused: tuple[str, int, float] | None = ("structural", first_failure, 0.0)
+        counts = (0, 0.0, 0.0, math.inf, 0, 0)
+        pivots: tuple[int, ...] = ()
+        lower: Entries = ((), (), ())
+        upper: Entries = ((), (), ())
+        heads: tuple[float, ...] = ()
+    else:
+        refused, counts, pivots, lower, upper, heads = _lu_columns(
+            colptr, rowind, values, q, threshold, tolerance
+        )
+    flops, growth, max_l, min_ratio, diagonal_pivots, off_diagonal_pivots = counts
+    kind, position, candidate = refused or ("", -1, math.nan)
+    done = refused is None
+    nnz_l = len(lower[1])
+    nnz_u = len(upper[1]) + n if done else 0
     return SparseLUFactorization(
-        status="converged",
-        converged=True,
+        status="converged" if done else _STATUS[kind],
+        converged=done,
         size=n,
         nnz_a=nnz_a,
         nnz_l=nnz_l,
         nnz_u=nnz_u,
-        fill_in=nnz_l + nnz_u - nnz_a,
-        fill_ratio=(nnz_l + nnz_u) / nnz_a if nnz_a else math.nan,
+        fill_in=nnz_l + nnz_u - nnz_a if done else 0,
+        fill_ratio=(nnz_l + nnz_u) / nnz_a if done and nnz_a else math.nan,
         flops=flops,
-        solve_flops=2 * nnz_l + 2 * (nnz_u - n) + n,
+        solve_flops=2 * nnz_l + 2 * (nnz_u - n) + n if done else 0,
         pivot_growth=growth / max_a if max_a > 0.0 else math.nan,
         max_l=max_l,
         min_pivot_ratio=min_ratio,
@@ -1111,21 +1180,21 @@ def _numeric_lu(
         ordering=label,
         ordering_pattern=pattern,
         column_permutation=q,
-        row_permutation=tuple(pivots),
+        row_permutation=pivots,
         diagonal_pivots=diagonal_pivots,
         off_diagonal_pivots=off_diagonal_pivots,
-        failed_column=-1,
-        failed_index=-1,
-        failed_kind="",
-        failed_pivot=math.nan,
-        structural_rank=-1,
-        l_indptr=tuple(lp),
-        l_indices=tuple(li),
-        l_data=tuple(lx),
-        u_indptr=tuple(up),
-        u_indices=tuple(ui),
-        u_data=tuple(ux),
-        u_diagonal=tuple(udiag),
+        failed_column=position,
+        failed_index=-1 if done else q[position],
+        failed_kind=kind,
+        failed_pivot=candidate,
+        structural_rank=-1 if done else rank,
+        l_indptr=lower[0],
+        l_indices=lower[1],
+        l_data=lower[2],
+        u_indptr=upper[0],
+        u_indices=upper[1],
+        u_data=upper[2],
+        u_diagonal=heads,
     )
 
 
@@ -1135,6 +1204,9 @@ def _numeric_lu(
 
 
 @_equation("EQ-LINALG-SPLU-003")
+@_scientific_method(
+    "uncertis.scipy_available", operation="numerics.linalg.package_check"
+)
 def scipy_available() -> bool:
     """Return whether SciPy can be imported (without importing it).
 

@@ -29,7 +29,7 @@ import sys
 import unittest
 from fractions import Fraction
 
-import mpmath
+from arbitrary_precision import mpmath
 
 from uncertis.stats.distributions import PERT, Triangular, Uniform
 

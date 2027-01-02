@@ -39,8 +39,8 @@ print([round(v, 10) for v in run.final], run.step_count)
 [-8.1734999322, -9.5620236868, 24.6207020497] 65
 ```
 
-The function uses operators and `uncertis.numerics.admath` only; a branch on the
-state is refused when it is recorded.
+The function uses operators and functions of `math` or `uncertis.numerics.admath`; a
+branch on the state is refused when it is recorded.
 
 ## 2. Is it chaotic?
 

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 import unittest
+from array import array
 from collections.abc import Callable, Sequence
 from fractions import Fraction
 
@@ -1101,15 +1102,18 @@ class RefusalTests(unittest.TestCase):
     """Invalid inputs fail loudly."""
 
     def test_float_only_right_hand_side_raises_autodiff_error(self) -> None:
-        """``math.exp`` on a dual is refused, not silently differentiated wrongly."""
+        """A dual in an array of C is refused. With ``math`` a copy takes over."""
+
+        def solve(rhs: Callable[..., list[float]]) -> FixedTimeSensitivity:
+            """Take two steps."""
+            return rk4_state_sensitivity(rhs, [1.0], [1.0], step=0.1, steps=2)
+
         with self.assertRaises(AutodiffUnsupportedError):
-            rk4_state_sensitivity(
-                lambda t, x, th: [-th[0] * math.exp(x[0])],
-                [1.0],
-                [1.0],
-                step=0.1,
-                steps=2,
-            )
+            solve(lambda t, x, th: [-th[0] * math.exp(array("d", x)[0])])
+        one, two = (
+            solve(lambda t, x, th, f=f: [-th[0] * f.exp(x[0])]) for f in (math, admath)
+        )
+        self.assertEqual(one, two)
 
     def test_invalid_arguments(self) -> None:
         """Steps, step size, shapes and non-finite values are refused."""

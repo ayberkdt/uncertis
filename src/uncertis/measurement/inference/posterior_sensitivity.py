@@ -56,6 +56,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg.dense import Matrix, Vector
 
 __all__ = [
@@ -693,6 +694,7 @@ def product_grid(
         [EQ-MEAS-FUS-080]. The composite trapezoid rule is evaluated.
 
     """
+    lower = plain(lower)
     if not len(lower) == len(upper) == len(counts) or not lower:
         raise ValueError("lower, upper and counts must have the same length")
     axes: list[list[float]] = []

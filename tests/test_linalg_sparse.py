@@ -26,6 +26,7 @@ import os
 import pickle
 import random
 import sys
+import sysconfig
 import tracemalloc
 import unittest
 from collections.abc import Iterator, Sequence
@@ -1173,7 +1174,9 @@ class PoissonFixtureTests(unittest.TestCase):
         # the matrix, its transpose, and the lists the builders hold before they
         # become tuples: at most four copies of the stored arrays
         self.assertLess(peak, 4 * structural_bytes(matrix))
-        self.assertLess(peak, 8 * n * n // 100)  # under 1 percent of one dense matrix
+        # Under 1 percent of one dense matrix; objects are larger without the lock.
+        share = 50 if sysconfig.get_config_var("Py_GIL_DISABLED") else 100
+        self.assertLess(peak, 8 * n * n // share)
 
     @unittest.skipUnless(SLOW, "slow tier")
     def test_slow_tenfold_growth_of_peak_memory(self) -> None:

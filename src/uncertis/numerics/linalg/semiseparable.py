@@ -78,6 +78,7 @@ from typing import cast
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 
 __all__ = [
     "SemiseparableLDL",
@@ -142,6 +143,7 @@ def _vector(values: object, size: int | None, exact: bool, name: str) -> _Vector
         evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, str | bytes) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     if size is not None and len(values) != size:
@@ -496,11 +498,13 @@ class SymmetricSemiseparable:
         if size == 0:
             raise ValueError("diagonal must not be empty")
         for name, rows in (("left", left), ("right", right)):
+            rows = plain(rows)
             if isinstance(rows, str | bytes) or not isinstance(rows, Sequence):
                 raise TypeError(f"{name} must be a sequence of rows")
             if len(rows) != size:
                 raise ValueError(f"{name} must have {size} rows, got {len(rows)}")
         first = left[0]
+        first = plain(first)
         if isinstance(first, str | bytes) or not isinstance(first, Sequence):
             raise TypeError("left[0] must be a sequence of real numbers")
         rank = len(first)
@@ -513,6 +517,7 @@ class SymmetricSemiseparable:
         if transitions is None:
             self._transitions: tuple[_Matrix, ...] | None = None
         else:
+            transitions = plain(transitions)
             if isinstance(transitions, str | bytes) or not isinstance(
                 transitions, Sequence
             ):
@@ -523,6 +528,7 @@ class SymmetricSemiseparable:
                 )
             stored: list[_Matrix] = []
             for k, matrix in enumerate(transitions):
+                matrix = plain(matrix)
                 if isinstance(matrix, str | bytes) or not isinstance(matrix, Sequence):
                     raise TypeError(f"transitions[{k}] must be a sequence of rows")
                 if len(matrix) != rank:

@@ -176,6 +176,9 @@ def _axis_orbits(
 
 @_equation("EQ-MEAS-FUS-090")
 @cache
+@_scientific_method(
+    "uncertis.seventh_degree_rule", operation="measurement.estimation.cubature_rule"
+)
 def seventh_degree_rule(dimension: int) -> SeventhDegreeRule:
     """Return the degree-seven rule for the standard normal in ``n`` dimensions.
 

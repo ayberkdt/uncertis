@@ -52,6 +52,7 @@ from dataclasses import dataclass, field
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least
 from uncertis.numerics.linalg import (
@@ -607,6 +608,9 @@ class ChannelCapacity:
 @_equation("EQ-INFO-CAP-001")
 @_source("REF-ARIMOTO-1972", where=None, relation="background")
 @_source("REF-BLAHUT-1972", where=None, relation="background")
+@_scientific_method(
+    "uncertis.channel_capacity", operation="stats.information.channel_capacity"
+)
 def channel_capacity(
     channel: Iterable[Iterable[object]],
     *,
@@ -885,6 +889,9 @@ def _largest(function: Callable[[float], float], low: float, high: float) -> flo
 
 @_equation("EQ-INFO-CAP-002")
 @_source("REF-GALLAGER-1965", where=None, relation="background")
+@_scientific_method(
+    "uncertis.code_error_bound", operation="stats.information.code_error_bound"
+)
 def code_error_bound(
     channel: Iterable[Iterable[object]],
     messages: int,
@@ -956,6 +963,9 @@ class Quantizer:
 
 @_equation("EQ-INFO-CAP-003")
 @_source("REF-KURKOSKI-YAGI-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.best_quantizer", operation="stats.information.best_quantizer"
+)
 def best_quantizer(
     joint: Iterable[Iterable[object]],
     levels: int,
@@ -1065,6 +1075,9 @@ class PowerAllocation:
 
 @_equation("EQ-INFO-CAP-004")
 @_source("REF-COVER-THOMAS-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.water_filling", operation="stats.information.water_filling"
+)
 def water_filling(
     noise: Sequence[float], power: float, *, unit: InformationUnit = "nats"
 ) -> PowerAllocation:
@@ -1105,6 +1118,10 @@ def water_filling(
 
 @_equation("EQ-INFO-CAP-004")
 @_source("REF-COVER-THOMAS-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.vector_channel_capacity",
+    operation="stats.information.vector_channel_capacity",
+)
 def vector_channel_capacity(
     gain: Sequence[Sequence[float]],
     noise: Sequence[Sequence[float]],

@@ -53,6 +53,7 @@ from functools import lru_cache
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, integer_at_least, seeded_generator
 from uncertis.numerics.linalg import get_backend
@@ -943,6 +944,9 @@ def _searched(
 
 @_equation("EQ-CERT-TEN-001")
 @_source("REF-RAJYAGURU-ETAL-2017", where=None, relation="background")
+@_scientific_method(
+    "uncertis.certify_response", operation="uq.propagation.certified_response"
+)
 def certify_response(
     model: Model,
     inputs: Sequence[object],
@@ -1070,6 +1074,10 @@ def _rows(law: _Input, count: int) -> Moments:
 
 @_equation("EQ-CERT-TEN-003")
 @_equation("EQ-CERT-TEN-001")
+@_scientific_method(
+    "uncertis.response_from_coefficients",
+    operation="uq.propagation.response_from_coefficients",
+)
 def response_from_coefficients(
     coefficients: TensorTrain,
     *,

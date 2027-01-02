@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.core.arithmetic import require_arithmetic
@@ -101,6 +102,9 @@ def _piece(program: Program, lo: float, hi: float, order: int) -> Interval:
 @_equation("EQ-VER-QUAD-001")
 @_source("REF-MOORE-KEARFOTT-CLOUD-2009", where=None, relation="background")
 @_source("REF-TUCKER-2011", where=None, relation="background")
+@_scientific_method(
+    "uncertis.verified_integral", operation="numerics.verified.integral"
+)
 def verified_integral(
     function: Callable[[Any], Any],
     lower: object,

@@ -22,6 +22,7 @@ References:
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -30,7 +31,11 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import finite_entries, known_labels, known_number
 from uncertis.core._scalar import STANDARD_NORMAL
-from uncertis.measurement.quality_control.interlaboratory import Method, consensus_value
+from uncertis.measurement.quality_control.interlaboratory import (
+    Method,
+    _correlation_matrix,
+    consensus_value,
+)
 from uncertis.numerics.linalg import solve_spd
 
 __all__ = [
@@ -60,7 +65,8 @@ def group_effect_covariance(
 
     Args:
         groups: Group label of each laboratory.
-        rho: Correlation of the effects within a group, in ``(-1, 1)``.
+        rho: Correlation of the effects within a group, in ``(-1, 1)``, and at
+            least ``-1 / (m - 1)`` for a largest group of ``m``.
         tau2: Between-laboratory variance.
         u2: Squared stated standard uncertainties.
 
@@ -85,6 +91,12 @@ def group_effect_covariance(
     r = require_finite_real(rho, name="rho")
     if not -1.0 < r < 1.0:
         raise ValueError("rho must lie in (-1, 1)")
+    largest = max(Counter(groups).values(), default=1)
+    if r * (largest - 1) < -1.0 - 1e-12:
+        raise ValueError(
+            f"{largest} effects of one group cannot all have the correlation {r!r}; "
+            f"the least is -1/{largest - 1}"
+        )
     t = require_finite_real(tau2, name="tau2")
     if t < 0.0:
         raise ValueError("tau2 must be non-negative")
@@ -123,23 +135,19 @@ def _mapping_covariance(
         ``tau^2 C + diag(u^2)``.
 
     Raises:
-        ValueError: If an index is out of range or a correlation is not in
-            ``(-1, 1)``.
+        ValueError: If an index is out of range, a correlation is not in
+            ``(-1, 1)`` or no joint law has these correlations.
 
     References:
         [EQ-MEAS-MSA-033].
 
     """
-    c = [[0.0] * n for _ in range(n)]
-    for (i, j), value in correlations.items():
-        if not (0 <= i < n and 0 <= j < n) or i == j:
-            raise ValueError("correlation pairs need two different valid indices")
-        v = require_finite_real(value, name="correlation")
-        if not -1.0 < v < 1.0:
-            raise ValueError("correlations must lie in (-1, 1)")
-        c[i][j] = c[j][i] = v
+    c = _correlation_matrix(n, correlations)
     return tuple(
-        tuple(tau2 * c[i][j] + (tau2 + u2[i] if i == j else 0.0) for j in range(n))
+        tuple(
+            tau2 + u2[i] if i == j else tau2 * c[i][j] + 0.0 if c else 0.0
+            for j in range(n)
+        )
         for i in range(n)
     )
 

@@ -345,12 +345,20 @@ meet the line and all eigenvalues are to its left, no part of the set is to its 
 
 **Transfer functions.** With `C` on the left and `B` on the right:
 `C R(z + d) B = sum_(k<p) (-d)^k C R^(k+1) B + (-d)^p C R^p R(z + d) B`, and `|R(z + d) B|` is bounded by
-the first formula with `B`.
+the first formula with `B`. Rounding errors `E` of `A` add `C R E R B/(1 - |R E|)`, at most `|C R| |E| |R B|/(1 - |R| |E|)`. The norms of `C R` and `R B` are often far smaller than `|C| |R|` and `|R| |B|`.
+The transfer function does not depend on the units of the states, so they are chosen such that `|A|` is small.
 
-**Growth in time.** For `a <= t <= b` both `|exp(t A)| <= |exp(a A)| exp(m (t - a))` and
-`|exp(t A)| <= |exp(b A)| exp(m' (b - t))` hold, with the growth rates of `A` and `-A`. The smaller one is
-largest where they are equal, at `s = (log(q/p) + m' h)/(m + m')` after `a`. If `|exp(T A)| < 1`, then
-`|exp((T + s) A)| < |exp(s A)|`, so the supremum is not beyond `T`.
+**Growth in time.** Let `Y(t) = exp(t A)`, `h = b - a` and `G` a bound of `|Y(s)|` for `s <= h`. For `a <= t <= b`
+the norm of `Y(t) = Y(a) Y(t - a)` is at most `|Y(a)| G`. The line between `Y(a)` and `Y(b)` has a norm of at most
+`max(|Y(a)|, |Y(b)|)`, and `Y` differs from it by at most `h^2/8` times the largest norm of `Y'' = A^2 Y`. This norm is
+at most `|A^2 Y(a)| G`, and by the same rule at most `max(|A^2 Y(a)|, |A^2 Y(b)|) + h^2/8 |A^4 Y(a)| G`. For
+powers the second differences `A^k (A - 1)^2` take the place of `Y''`, with the same factor `h^2/8`. At first
+`G = exp(m h)` with the growth rate `m` of `A`; afterwards the bounds for all times up to `h` are known. If
+`|Y(T)| < 1`, then `|Y(T + s)| < |Y(s)|`, so the supremum is not beyond `T`.
+
+A computed matrix `Z(t)` belongs to some `A + E`. The difference to `Y(t)` is the integral of `Y(t - s) E Z(s)` over `s`.
+If `|E|` times the integral of `|Y|` is `q < 1`, the largest norms of `Z` and `Y` differ at most by the factor `1/(1 - q)`,
+and one is finite if the other one is. The size of `E` is an estimate, `8 n u |A|` for `n` rows.
 
 ## 16. An operator on a few functions (EQ-OPER-GAL-001, EQ-OPER-RES-001)
 
@@ -1289,3 +1297,147 @@ values are found in increasing order.
 the distance `(s/r)(1 - |cos a|)` from the heading `a`, because it can turn back or turn on. A pendulum at the top, `x'' = k^2 x + u`, has `e = k x + v` with `e' = k e + u + w`, which can be held
 only for `|e| <= (U - w)/k`. A stock with interest, `x' = g x - y`, `y' = u`, `|u| <= c`, has the borders `g x = y - q + q exp(-y/q)` and
 `g x = y + q - q exp((y - g b)/q)` with `q = c/g`: the solutions with full change that end in the corners `(0, 0)` and `(b, g b)`.
+
+## 46. Rounding errors of reduced models (EQ-MATEQ-LYAP-002, EQ-REDUCE-BT-003)
+
+The bound `2 sum_(i > r) s_i` belongs to exact numbers. A model whose remaining singular values are small has errors that come from rounding alone, and a bound that does not contain them is wrong.
+
+**One state at a time.** Let `x' = F x + G u`, `y = C x`, with states in units `D` in which their numbers are comparable and `F = Q T Q*`. In the coordinates `z = Q* x` a state answers to a periodic input
+of size one with
+
+`|z_k| <= 2 sum_i s_i(k) <= 2 (n sum_i s_i(k)^2)^(1/2)`,
+
+where `s_i(k)` are the singular values of Hankel for the output `z_k`. The first step is the theorem of balanced truncation for a model without states, and the second one the inequality of Cauchy and Schwarz. The sum of the squares is
+the trace of `P S_k` for the Gramian `P` of the inputs and the Gramian `S_k` of this output. If `T W + W T* + P = 0`, then `tr(P S_k) = -tr((T W + W T*) S_k) = -tr(W (T* S_k + S_k T)) = W_kk`. So two
+equations of Lyapunov bound all states. A second bound follows from the rows of the triangular equations, `|i w - t_kk| |z_k| <= |g_k| + sum_(j > k) |t_kj| |z_j|` and `|i w - t_kk| >= |Re t_kk|`, from the last state to the first.
+It is sharp if the states hardly depend on each other. The smaller one is used for every state. The same with `T*` bounds the output for a unit input on a single state, `q_k`.
+
+**Changes of the matrix.** For `T + E` the states satisfy `z~ = z + R E z~` with `R = (i w - T)^(-1)`, and the output changes by `C Q R E z~`. If `|E|` is known entry by entry, the change is at most `q' |E| |z~|`. This is far smaller than the product of three norms if
+the large entries belong to fast states, since those hardly move. For a chain of rates from `7e-6` to `7e5` the product of norms is `3e-3`, and the sum over the entries `2e-8`.
+`|z~|` is bounded by `v = |z| + r_1/(1 - s)`, `r_1 = R |E| |z|`, if `R |E| r_1 <= s r_1` with `s < 1`: all further terms of the series are at most `s^k r_1`. Then no matrix between `T` and `T + E` has an eigenvalue on the
+imaginary axis, so the changed system is stable as well.
+
+**Which changes.** The computed `T` and `Q` satisfy `F Q = Q T + D`, and `D` can be computed. So `F` is similar to `T + Q^(-1) D`. The sums that follow, in the steps for the factors and in products with `Q`, have errors that are small relative to
+the sum of the absolute values, and count as changes of the entries of `T` by the factor `e`. The coordinates of the inputs are `Q^(-1) G`, but `Q* G` is computed. The difference is `(Q* Q - 1) Q* G` to first order. It is computed as well: for a system with
+slow and fast inputs it was the largest of all errors.
+
+**Balanced states.** The bases are `T = R U s^(-1/2)` and `W = S V s^(-1/2)` for the factors `R`, `S` of both Gramians. Row by row, `R` has errors relative to `|Q| (P_kk)^(1/2)`, and `U` has columns of length one. So the errors of the column `T_j` are at most
+`r/s_j^(1/2)`. If `T` changes by `d`, the model `W' F T`, `C T` with the states `y(i w)` changes its response by `(C + z' W' F) d y`, where `z'` is the response of its output to its states. A sum over the entries of `d` gives the first term of EQ-REDUCE-BT-003, and a change of `W` the
+second one. The products `F T` contain large numbers of fast states that cancel. They are formed with sums that are rounded once, so they need no term of their own.
+
+**States that follow at once.** For `0 = A21 x + A22 z + B2 u` the bounds of the first states give those of the last ones, `|z| <= |A22^(-1) A21| |x| + |A22^(-1) B2|`, and in the same way for the outputs. The formula stays the same with these longer vectors.
+
+**What is not proved.** The factor `e = 8 n u` for the steps after the triangular form is an assumption. Exact arithmetic is the reference in the tests, and a comparison with 5,000 systems measured which part of the allowance the errors use.
+
+## 47. Digits that are lost in squares (EQ-LINALG-LTI-001, EQ-LINALG-LTI-004)
+
+`exp(2 h M)` is the square of `X = exp(h M)`. If `X` has the relative error `e`, measured with the norm of Frobenius, then the square has an absolute error of at most `(2 e + n u) ||X||^2` to first order, with the rounding unit `u`. Relative to
+the result this is
+
+`e' <= (2 e + n u) ||X||^2 / ||X^2|| = n^(1/2) (2 e + n u) q`, `q = r(X)^2 / r(X^2)`, `r(X) = ||X|| / n^(1/2)`.
+
+The factor 2 belongs to the longer time: rounding errors of `M` have twice the effect as well. The quotient `q` is different. For a normal matrix with the eigenvalues `l_i` of `X`, `||X||^4 = (sum |l_i|^2)^2 <= n sum |l_i|^4 = n ||X^2||^2`, so
+`q <= 1`. For `M = -r I + c N` with `N^2 = 0` the exponential is `exp(-r h) (I + h c N)`. The large part of the square, `(h c N)^2`, vanishes, so all of its digits cancel and `q` is about `h c`. The product of these quotients over all squares tells
+how much is lost beyond what the problem itself costs. It does not depend on `r`: subtracting a multiple of the identity changes no relative error.
+
+The product is no bound, because the constants `n^(1/2)` are left out and errors of different squares do not add up in the worst way. For 10,000 matrices of ten kinds with two to five rows the error was at most 5 times what a relative error of `n u` in the matrix changes, as long as the product was below `2^16`. The function changes to the triangular form at `2^10`.
+
+**Why a triangular form helps.** For an upper triangular `X` the diagonal of `X^2` is the square of the diagonal, so nothing cancels there. An entry `x_ij` above it gets `x_ij (x_ii + x_jj)` and products of entries that lie between `i` and `j`. If all
+`|x_ii|` are below one, an error of `x_ij` is multiplied by a number that falls from 2 to 0 as the time grows, and in the same way as the entry itself. In the full matrix the same errors stand beside large numbers whose sum is small.
+
+**Powers.** For a product `X Y` of two powers of one matrix the same estimate gives `q = r(X) r(Y)/r(X Y)`. If `X` and `Y` have the relative errors `a e` and `b e` for the exponents `a` and `b`, the product has at most `(a + b) q e`, again to first order and
+without the factor `n^(1/2)`. So the larger one of both losses is multiplied by `q`.
+
+**Units.** The norm depends on the units of the states. A position in metres beside a speed in millimetres per second makes `q` large although nothing is lost. The matrix is balanced before, so that only what no units can remove counts.
+
+## 48. Fast and slow states over one step (EQ-LINALG-LTI-001, EQ-LINALG-LTI-002)
+
+The number of squares follows from the largest rate. If a slow state stands beside a fast one, the first small time `h` is tiny for it: with the rates 1 and `10^6` its entry on the diagonal of `exp(h M)` is `1 - 10^(-6)/2`. A float near one has the
+absolute error `u`, and relative to `10^(-6)/2` this is an error of `2 * 10^6 u` in the rate of the slow state. All further squares keep it. So the result for the slow state has lost six digits, although its rate is given with all of them.
+
+The digits are there if `y = x - 1` is kept instead of `x`. For a square
+
+`y_i(2 h) = x_ii^2 + sum_(k != i) x_ik x_ki - 1 = 2 y_i + y_i^2 + sum_(k != i) x_ik x_ki`,
+
+and all terms are as small as the result. When a state has fallen below one half, `x_ii` itself has the better relative error, down to the smallest numbers, so then the square gives it. Entries beside the diagonal need no second form: they start
+near zero. For a matrix whose entries beside the diagonal are not negative (rates of jumps) all products of the off-diagonal sums are positive, so every entry of the result has a small relative error, and no probability becomes negative.
+
+Both numbers have to describe the same matrix. If `y` goes on by its own recursion after `x_ii` comes from the square, it has an error `d` of its own. The next one is `2 x_ii d`, and nothing of the other entries can take it back. Such numbers return to the
+neighbourhood of one if a slow state is a mixture of many. For a matrix of nearly rank one the error was then 500 times as large as with `y = x_ii - 1`, which is used as soon as `|y|` is above one half.
+
+In the triangular form the diagonal of `exp(h T)` consists of the numbers `exp(h t_ii)`, so they can replace it after every square.
+
+**Noise.** `Q(t) = int_0^t exp(F s) Q_c exp(F' s) ds`. Splitting the integral over `[0, 2 t]` at `t` gives `Q(2 t) = Q(t) + A(t) Q(t) A(t)'`. For the first small time the derivatives of `exp(F s) Q_c exp(F' s)` at zero are `L^k(Q_c)` with
+`L(V) = F V + V F'`, so `Q(t) = sum_(k >= 0) L^k(Q_c) t^(k+1)/(k+1)!`. If the norm of `F t` is below one half, `L` times `t` is at most one, and the first term that is left out is smaller than the first one by the factor `1/20!`.
+
+Both terms of a doubling are positive semidefinite, so their diagonals add and nothing cancels. An error of `A` with the relative size `e` changes `A Q A'` by about `2 e`, and this is not multiplied by later steps: `Q(2 t)` contains `Q(t)` once with its
+error and once more with the factor `A . A'`, so relative errors are added but do not double.
+
+For an oscillator with the frequency `w` and the damping ratio `z` the amplitude changes in the first small time by `z w h`, and its rounding error is `u`. As `w h` is about one half, the damping has the relative error `u/z`, and so has the
+variance. Entries of `F` that are changed by relative errors of `u` would only change it by `u`.
+
+## 49. Eigenvalues as small as rounding errors (EQ-SPEC-SCHUR-003)
+
+A singular matrix has the eigenvalue zero, and the triangular form gives a number of the size `u |A|` with a random sign. Its logarithm is about -36 and looks like a result. A small eigenvalue can also be a true one: the matrix
+with 1 and `10^(-30)` on its diagonal has a logarithm with all digits. The size of an eigenvalue does not tell these cases apart, but the residual of the form does.
+
+Let `A Q = Q T + E`. Then `Q^(-1) A Q = T + M` with `M = Q^(-1) E`, so `A` and `T + M` have the same eigenvalues. `E` is a difference of products that nearly cancel. If every product is split into its rounded value and its error,
+the entries of `E` are rounded once, and `M` is known up to `n u |M|`.
+
+Order the eigenvalues such that the small ones come first, `T = [[S, C], [0, G]]`. The columns `[I; W]` span an invariant space of `T + M` if `(T + M) [I; W] = [I; W] B` for a block `B`. The upper rows give
+
+`B = S + M_11 + (C + M_12) W`,
+
+and the lower ones `M_21 + (G + M_22) W = W B`, that is
+
+`G W - W S = W (M_11 + (C + M_12) W) - M_21 - M_22 W`.
+
+The right side is of second order apart from `-M_21`, so `W` comes from repeated solutions of this triangular equation, each of which adds about as many digits as `M` is small. If the changes of `W` do not fall by a factor of four from
+step to step, the matrix is so far from normal that no such space is near, and the eigenvalues stay as they are.
+
+An error `F` in the lower rows changes `W` by the solution of `G V - V S = -F`, and the block by `C V`. With `S Z - Z G = C` this is `Z F` up to a commutator with `S`, which does not change the eigenvalues to first order. So the errors of
+`B` are about `n u |M| (1 + |Z|)`. For a singular matrix the small eigenvalue of `B` is zero up to this number, which is of the order `u^2` and not `u`. The diagonal matrix has the residual zero, and its small eigenvalue stays.
+
+If several small eigenvalues are far apart from each other, the smallest of them have few digits in the triangular form of the block, for the same reason as before. The step is repeated for the block, now with the error that the first one has
+left. The block is kept as the sum of `S` and its change, because one matrix of floats would round the entries of the change to the digits of `S`.
+
+**Is it zero?** Let `t` be an eigenvalue and `e` the error that is left. A change of the size `e` moves no eigenvalue across a circle on which `e |(z - T)^(-1)| < 1`. For the circle around `t` with the radius `|t|/2` the resolvent is
+bounded with the vectors of `t`, in which every difference of two eigenvalues counts as at least `|t|/2`. So `t` is not zero if `|t| > e |x| |y|` with these vectors. For a simple eigenvalue far from the others this is the first-order
+bound with the condition number. For a chain of `k` vectors, whose computed eigenvalues are about `u^(1/k)`, the product is as large as the inverse of `|t|^(k - 1)`, and the test finds the zeros.
+
+The product of the two lengths is an upper bound and can be far too large for a group of many eigenvalues, because terms cancel in the resolvent. So a second test is needed before eigenvalues are called zero: `T` can only become
+singular by a change of the size `1/|T^(-1)|` or more.
+
+## 50. Rounding errors of a triangular form in a function (EQ-SPEC-DIG-001, EQ-SPEC-DIG-002)
+
+The form `A = Q T Q*` is exact for a matrix that differs from `A` by about `n u |A|`. The position and the speed of a body belong to an eigenvalue zero with a chain of two vectors. In turned coordinates the form gives two numbers of the
+size `u^(1/2)`, whose signs mean nothing. A sign of the matrix that is formed with them has entries of the size `u^(-1/2)`, and nothing in it is right.
+
+**The error is known.** Section 49 shows that `A` is similar to `T + M` with the residual `M = Q* (A Q - Q T)`, and that `M` is known up to `n u |M|` if the entries of `A Q - Q T` are rounded once. The similarity differs from `Q` by
+rounding errors that no condition number multiplies. So
+
+`f(A) = Q f(T + M) Q* = Q (f(T) + L(M) + O(M^2)) Q*`,
+
+where `L` is the derivative of `f` at `T`. `L(M)` is not a bound of the error but the error itself, up to terms of second order. It is added to the result, and it tells how many digits the result had without it.
+
+For the root `R` of `T` the square of `R + E` is `T + M` to first order if `R E + E R = M`, a triangular equation with a solution unless the sum of two eigenvalues of `R` is zero. The logarithm is `2^k log(T^(1/2^k))`. The change of
+every root follows from that of the root before, and near the unit matrix the integral of section 13 is differentiated under its sign: the derivative of `(I + s X)^(-1)` is `-(I + s X)^(-1) s E (I + s X)^(-1)`, and what is left of the
+two terms is `(I + s X)^(-1) E (I + s X)^(-1)`. A power is the exponential of `p log(T)`. It is a square of squares, and `(P + E)^2 = P^2 + P E + E P + O(E^2)`.
+
+*With an eigenvalue zero.* Let `R = [[0, b], [0, H]]`. The equation for the lower left block is `H E_10 = M_10`, those for the other blocks follow in the order `E_11`, `E_01`, and the one for the corner is `b E_10 = M_00`. It does not
+contain `E_00`, because the square of a small corner is of second order. But `A` is singular too, so `T + M` has a vector `[1; w]` that it makes zero, `w = -G^(-1) M_10` with `G = H^2`. The root makes the same vector zero:
+`E_00 + b w = 0`, which gives `E_00 = b H^(-1) E_10`.
+
+*Projections.* With `X` from `A X - X B = C` and `V = [[I, -X], [0, I]]` the triangle is `V diag(A, B) V^(-1)`, and the projection on the space of `A` is `V diag(I, 0) V^(-1)`. A projection commutes with its matrix. For
+`diag(A, B) + N` and `diag(I, 0) + E` the terms of first order are `A Y - Y B = N_12` and `B Z - Z A = -N_21` for the corners `Y` and `Z` of `E`. Its diagonal blocks are zero, because `(P + E)^2 = P + E` gives `P E + E P = E`.
+
+*What is left.* The terms of second order are about the share of `L(M)` in the result times `L(M)`. For 223 logarithms of exponentials of whole numbers with a share above `10^(-5)` they were 0.02 of that in the middle and 0.71 at most. If the matrix was balanced, the same must hold after
+the units have been put back, where an entry of `L(M)` can be large beside the result. So a result is refused if `L(M)` is more than a quarter of it, or if the share times `L(M)` is more than a quarter of it in the given units.
+
+**Where an eigenvalue lies** is another question, because the sign of a matrix is constant on both sides of the border and its derivative says nothing. A change `F` of `T` with `|F| = e` moves no eigenvalue across a closed curve on
+which `e |(z - T)^(-1)| < 1`. Near `t_ii` the resolvent is `x y* / (z - t_ii)` plus terms of the other eigenvalues. On the circle with the radius `d` every factor `1/(z - t_kk)` is taken at `t_ii`, with a difference of at least `d`. This
+gives `|x_d| |y_d| / d`, and the condition becomes `e |x_d| |y_d| < d`. The left side falls while `d` grows, so there is one smallest `d`. For a chain of `k` vectors with couplings `c` the product is `(c/d)^(k-1)` and
+`d = (e c^(k-1))^(1/k)`, the known size of the change.
+
+This number is an estimate and often too large. If the border is nearer than `d`, the rule for the resolvent is therefore asked at the point where the line from the eigenvalue meets the border. It is exact: a change of the size
+`1/|(T - z)^(-1)|` makes `z` an eigenvalue, and no smaller one does.

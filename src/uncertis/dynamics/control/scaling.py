@@ -102,6 +102,7 @@ class _Samples:
             [EQ-CTL-OCP-002]. The derivatives are exact.
 
         """
+        problem = problem.recordable()
         n, m = len(problem.initial), problem.controls
         self.n, self.m = n, m
         inputs = 1 + n + m
@@ -378,7 +379,7 @@ class ProblemUnits:
             [EQ-CTL-OCP-002]. Every function is evaluated in the units of the user.
 
         """
-        clock = self.time
+        clock, problem = self.time, problem.recordable()
         rate = [clock / v for v in self.states]
         running, final = problem.running_cost, problem.terminal_cost
         held, path = problem.terminal_constraint, problem.path_constraint

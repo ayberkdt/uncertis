@@ -9,6 +9,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import coerce_finite_sample, require_probability
+from uncertis.core._dense import sorted_floats
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.stats.descriptive._hyndman_fan import (
     _interpolate,
@@ -42,7 +43,7 @@ def _sorted_sample(values: Iterable[float], *, minimum: int = 1) -> tuple[float,
     sample = coerce_finite_sample(values, name="values")
     if len(sample) < minimum:
         raise ValueError(f"at least {minimum} observations are required")
-    return tuple(sorted(sample))
+    return tuple(sorted_floats(sample))
 
 
 @_equation("EQ-STAT-QUANT-001")
@@ -177,7 +178,29 @@ def quantile(values: Iterable[float], probability: float, *, method: int = 7) ->
         [REF-HYNDMAN-FAN-1996].
 
     """
-    ordered = _sorted_sample(values)
+    return _quantile_in_order(_sorted_sample(values), probability, method)
+
+
+@_equation("EQ-STAT-QUANT-001")
+@_equation("EQ-STAT-QUANT-002")
+@_source("REF-HYNDMAN-FAN-1996", where=None, relation="background")
+def _quantile_in_order(
+    ordered: tuple[float, ...], probability: float, method: int
+) -> float:
+    """Return the quantile of a sorted sample; see :func:`quantile`.
+
+    Args:
+        ordered: Non-empty sample in increasing order.
+        probability: Level in ``[0, 1]``.
+        method: Hyndman-Fan type.
+
+    Raises:
+        ValueError: If ``method`` is not an integer from 1 to 9.
+
+    References:
+        [EQ-STAT-QUANT-001], [EQ-STAT-QUANT-002], [REF-HYNDMAN-FAN-1996].
+
+    """
     p = require_probability(probability, name="probability")
     n = len(ordered)
     if isinstance(method, bool) or method not in range(1, 10):
@@ -235,7 +258,7 @@ def quantiles(
 
     """
     ordered = _sorted_sample(values)
-    return tuple(quantile(ordered, p, method=method) for p in probabilities)
+    return tuple([_quantile_in_order(ordered, p, method) for p in probabilities])
 
 
 @_equation("EQ-STAT-QUANT-001")

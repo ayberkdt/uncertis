@@ -740,6 +740,10 @@ def _held(
 @_equation("EQ-MEAS-TRC-080")
 @_equation("EQ-MEAS-TRC-081")
 @_source("REF-KLEIN-MOESCHBERGER-2003", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_shape_covariate_weibull",
+    operation="measurement.traceability.lifetime_fit",
+)
 def fit_shape_covariate_weibull(
     records: Sequence[IntervalOotRecord],
     scale_covariates: Sequence[Sequence[float]] | None,
@@ -1086,6 +1090,10 @@ def covariate_replacement_age(
 
 @_equation("EQ-MEAS-TRC-082")
 @_equation("EQ-MEAS-TRC-083")
+@_scientific_method(
+    "uncertis.covariate_replacement_ages",
+    operation="measurement.traceability.replacement_age",
+)
 def covariate_replacement_ages(
     fit: ShapeCovariateWeibullFit,
     profiles: Sequence[tuple[Sequence[float], Sequence[float]]],

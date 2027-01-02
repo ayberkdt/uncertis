@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import known_number
+from uncertis.core._checks import positive_real
 from uncertis.stats.distributions import (
     Gumbel,
     Normal,
@@ -325,7 +325,7 @@ def four_branch(u1: float, u2: float, k: float = 7.0) -> float:
         Limit-state value.
 
     Raises:
-        ValueError: If a number is missing.
+        ValueError: If ``k`` is not positive.
 
     Equation:
         [EQ-REL-WAARTS-001].
@@ -334,7 +334,7 @@ def four_branch(u1: float, u2: float, k: float = 7.0) -> float:
         [REF-WAARTS-2000], [REF-ECHARD-GAYTON-LEMAIRE-2011, Section 4.1].
 
     """
-    known_number(k, "k")
+    positive_real(k, "k")
     inner = 3.0 + (u1 - u2) ** 2 / 10.0 - abs(u1 + u2) / math.sqrt(2.0)
     outer = k / math.sqrt(2.0) - abs(u1 - u2)
     return min(inner, outer)
@@ -409,6 +409,7 @@ def four_branch_model(k: float = 7.0) -> ProbabilisticModel:
 @_equation("EQ-LAB-ISHIGAMI-001")
 @_source("REF-ISHIGAMI-HOMMA-1990", where=None, relation="background")
 @_source("REF-SALTELLI-2008", where="Chapter 4", relation="background")
+@_scientific_method("uncertis.ishigami", operation="uq.modeling.ishigami")
 def ishigami(x1: float, x2: float, x3: float, a: float = 7.0, b: float = 0.1) -> float:
     """Return the Ishigami function ``sin x1 + a sin^2 x2 + b x3^4 sin x1``.
 

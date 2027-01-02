@@ -111,6 +111,8 @@ static inline Complex float_minus(double a, Complex b)
 
 static inline Complex float_over(double a, Complex b)
 {
+    if (b.re == 0.0 && b.im == 0.0) /* an error in Python */
+        return (Complex){Py_NAN, Py_NAN};
     if (fabs(b.re) >= fabs(b.im)) {
         const double ratio = b.im / b.re, denominator = b.re + b.im * ratio;
         return (Complex){a / denominator, -a * ratio / denominator};

@@ -140,6 +140,10 @@ def _check_pair(forecast: Ensemble, analysis: Ensemble) -> None:
 
 @_equation("EQ-DA-RELAX-001")
 @_source("REF-ZHANG-SNYDER-SUN-2004", where="Equation 5", relation="background")
+@_scientific_method(
+    "uncertis.relax_to_prior_perturbations",
+    operation="inverse.assimilation.ensemble_relaxation",
+)
 def relax_to_prior_perturbations(
     forecast: Ensemble, analysis: Ensemble, factor: float
 ) -> Ensemble:

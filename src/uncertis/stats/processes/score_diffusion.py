@@ -597,6 +597,7 @@ def perturbation_moments(
 
 @_equation("EQ-PROC-DIFF-001")
 @_equation("EQ-PROC-DIFF-002")
+@_scientific_method("uncertis.perturb", operation="stats.processes.forward_noise")
 def perturb(
     sde: ForwardSDE,
     x0: Sequence[float],

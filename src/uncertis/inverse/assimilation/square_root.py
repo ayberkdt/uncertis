@@ -464,6 +464,9 @@ def _local_weights(
     relation="background",
     note="Locator read in the archived arXiv copy.",
 )
+@_scientific_method(
+    "uncertis.etkf_analysis", operation="inverse.assimilation.ensemble_analysis"
+)
 def etkf_analysis(
     ensemble: Ensemble,
     observation: Sequence[float],

@@ -14,6 +14,129 @@ evaluations of a model it does not own. Each records in its decision record whic
 sources were opened and which were confirmed bibliographically only, with
 the mathematics re-derived.
 
+### Fixed (correlations that no joint law has, ADR-0768)
+
+- `measurement.correlated_consensus`, `group_effect_covariance` and `consensus_value` accepted correlations of the laboratory effects that cannot
+  occur together, such as -0.9 for three laboratories of one group, and returned a consensus with too small an uncertainty. They raise
+  `ValueError` now.
+
+### Fixed (thin plates in a re-entry, ADR-0768)
+
+- `engineering.aerospace.simulate_fragment` chose its step from the path alone. A plate of 0.1 mm melts in about two seconds: with `max_step=4`
+  it was reported to survive, and with the default step the demise margin was -0.14 instead of -0.29. Foils of 0.05 mm ended with an
+  `OverflowError`. The step resolves the heating and the radiation now. The fate no longer depends on `max_step`, and for 90 plates and foils
+  the margin agrees with that of much finer steps to 4e-4. A number that leaves the range is reported as `numerical_failure`, as documented.
+- `engineering.aerospace.simulate_entry` used one step for the whole flight, which is too long for the slow fall of a light vehicle. With the
+  default step a vehicle of 0.3 kg/m^2 was 9 % too fast at 10 km and one of 3 kg/m^2 3 %, and some flights ended as `numerical_failure`. The step
+  is at most `2 / lambda` now, with the rate at which drag settles the speed of fall. With the default altitude and step nothing changes above 8
+  kg/m^2.
+
+### Changed (accuracy of the stopping rule for retests, ADR-0768)
+
+- `engineering.risk.stopping_rule_risks` and `stopping_operating_characteristic` say how accurate they are. A decision jumps, so the error falls only
+  with the node spacing: with the default 36 nodes the acceptance was off by up to 0.004, the risks by up to 0.002 and the distribution of the
+  number of readings by up to 0.03 in three examples, which a test compares with 288 nodes.
+
+### Changed (functions that changed after their contract was read, ADR-0768)
+
+- 151 functions whose code had changed since their contract was last read were read again next to its summary. Five summaries described an
+  earlier way of computing and were corrected: `noncentral_chi_square_cdf`, `gaussian_ball_probability`, `eigen_general`,
+  `steady_state_attitude_riccati` and `profile_likelihood_sbc.numerical_hessian`. Two functions of station keeping still wait for a reader.
+
+### Fixed (size of a sample for a shift, ADR-0768)
+
+- `measurement.design.shift_sample_size` raised "the t iteration did not settle" for 478 of 790 shifts between 0.05 and 4, for example for
+  half a standard deviation with a two-sided test. The iteration alternates there between a size that is too small and one that is large
+  enough. The function returns the smallest size that its formula accepts now.
+
+### Fixed (risks with an error relative to the reading, ADR-0768)
+
+- `engineering.risk.global_conformity_risks_relative_noise` cut off readings above `support_upper`, the largest true value. For a prior that
+  ends near this bound the risks were off by some percent: a flat prior on `[0, 2]` with an error of 8 % gave a consumer's risk of 0.002496
+  instead of 0.002408. Every reading counts now. `acceptance_limit_for_producer_risk` uses the same risks.
+
+### Fixed (numbers outside of the documented range, ADR-0768)
+
+- 23 functions gave a number, or ended with a division by zero, for an argument outside of the range in their docstring. They raise
+  `ValueError` now. Among them: a negative age in `AgeDetection.probability` gave a probability below zero; a negative variance in
+  `discrepancy_kernel`, `kernel_value` and `derivative_kernel_blocks` a negative variance of the process; a negative distance in
+  `error_correlation_kernel` a correlation above one; a probability of zero in `summarize_draws` a quantile with the standard error zero; and
+  the number zero in `prime_factors` no factors. The others are `archimedean_theta_from_tau`, `rayleigh_coefficients`,
+  `cost_for_joint_confidence`, `deming_slope`, `operator_covariances`, `gaussian_process_log_marginal_likelihood`,
+  `simulation_based_calibration`, `sbc_from_ranks`, `vector_sbc`, `simultaneous_band`, `gaussian_band`, `smirnov_one_sided_sf`,
+  `round_to_uncertainty`, `four_branch`, `bulge_value` and `refinement_study`.
+- Five docstrings gave a narrower range than the function needs and give the real one: `mode_cumulative_incidence`, `sampled_derivative`,
+  `pcn_chain`, `compare_knockdowns` and `kolmogorov_exact_sf`.
+
+### Tests (references without common code, ADR-0768)
+
+- 58 methods had only claims whose reference runs a function that the method runs too, such as the period of an orbit or the covariance of a
+  cluster. `tests/test_references_of_their_own.py` writes the value of each one out. One did not agree and was corrected: the size of a
+  sample for a shift (see above).
+
+### Tests (references for functions without any, ADR-0768)
+
+- 35 numeric functions had no test against an independent reference, among them the seven deviations of a clock, charts for autocorrelated
+  readings, betting processes and futility boundaries. `tests/test_references_of_the_rest.py` computes their values with fractions, sums over
+  all outcomes, fifty digits or quadrature. No error was found.
+
+### Added (code shared by a method and its reference, ADR-0768)
+
+- `science/ykn/shared_code.py` runs the cited tests and finds the functions that an independent test runs on both sides of its comparison. 5,807
+  claims name them now: 4,928 share nothing and 879 share functions, mostly of linear algebra. 4,261 older claims had not said it.
+- 16 claims compared a method only with itself and are code tests now. Six functions that had no other reference have one in
+  `tests/test_references_written_out.py`; five claims quote a better assertion.
+
+### Changed (YKN 3e4a728, ADR-0768)
+
+- CI checks the registers with YKN `3e4a7281` instead of `b19c44a4`: no error in 4,560 contracts. Its command `ykn slips` asks about places where
+  code contradicts itself; it found two. One is meant so and ends with `# ykn: meant`, the other is written more clearly.
+
+### Changed (bounds that a called function checks, ADR-0768)
+
+- `science/ykn/bounds.py` follows an input that a method hands on unchanged to the function or class that checks it. 1,591 conditions are new:
+  6,921 of 17,813 executable conditions state a bound now. Replays of the cited tests with numbers just outside of 1,575 of these bounds were
+  all refused.
+
+### Changed (bounds of the method contracts in numbers, ADR-0768)
+
+- `science/ykn/bounds.py` reads the numeric bound of a condition from the line of code that the condition quotes. 5,310 of 16,197 executable
+  conditions state such a bound now, before 1,968, and a test compares them with the code.
+- 646 conditions are new: the code checks a bound on every call and no condition named it. 353 sentences changed; most said only that an
+  input "is valid" or "passes the check".
+
+### Tests (a program that runs the cited tests, ADR-0768)
+
+- `science/ykn/cited_tests.py` runs the tests that the claims of the method contracts cite and watches whether each one starts the function of
+  its contract. Of 8,054 tests 8,021 passed, none failed, and three start another function; the README of the register names them.
+
+### Tests (references written out for 511 functions, ADR-0768)
+
+- 511 functions had no test against a reference that uses nothing of the library: some only checked messages or stored values, some used other
+  functions of the library as reference, and the most used ones checked a property. `tests/test_references_*.py` compares them with exact
+  fractions, lists of all outcomes, closed forms and quadrature. One did not agree and was corrected (see above).
+
+### Changed (assumptions and limits of the older contracts, ADR-0768)
+
+- 1,195 older contracts name 1,465 assumptions that no code checks, each with the sentence of the registry or docstring it rests on, and 815
+  state 869 further limits of their result.
+
+### Added (605 method contracts, ADR-0768)
+
+- Every exported function that does not draw has a method contract in `science/ykn/contracts.json`: 605 are new, with 1,563 claims. They name
+  assumptions and limitations together with the sentence and the place they rest on, and say what bounds the error of the result. Only the model
+  that wrote them has read them (`x_review: model_drafted`).
+
+### Changed (method contracts, ADR-0768)
+
+- Methods with the same assumption name it alike: `science/ykn/assumptions.json` holds 106 shared assumptions with a sentence on what fails
+  without each. `science/ykn/depth.py` measures how much the contracts say. Review stamps can be renewed for one part of a contract.
+
+### Tests (functions that no test called, ADR-0768)
+
+- 47 exported functions were only called by other functions. Each has a test of its own now, against a closed form, a sum over all outcomes, a
+  published number or quadrature. No error was found in their results; the docstring of `core.units.conversion_map` names a further exception.
+
 ### Added (Python 3.15, ADR-0728)
 
 - Python 3.15 is supported and tested. Functions that use `fmax`, `fmin`, `isnormal`, `issubnormal` or `signbit`, which are new in its module `math`,
@@ -26,6 +149,220 @@ the mathematics re-derived.
   entropy and draws. One value takes 0.1 to 0.3 ms for any number of degrees of freedom and any noncentrality.
 - `engineering.reliability.paraboloid_probability` and `SORMResult.paraboloid_probability` return the exact probability of the paraboloid that
   second-order reliability approximates.
+
+### Changed (computing core, sixth part, ADR-0730 to ADR-0767)
+
+- The kernels read arrays of NumPy, the numbers in them, and whole numbers. Until now they passed all of these by. A linear system
+  with 30 unknowns in arrays takes 0.085 ms instead of 4.3, a Fourier transform of an array with 4,096 numbers 0.05 instead of 1.4 (ADR-0730).
+- Results for arrays are floats of Python and calculated with 64 bits. Until now products of arrays with 32 bits were rounded to 32 bits, and
+  products of whole numbers of NumPy could overflow (ADR-0730).
+- A matrix without a Cholesky factor or a singular matrix is no longer factored a second time in Python to raise the same error. A smooth Gaussian
+  process is fitted 12 times as fast (ADR-0730).
+- Variances, standard deviations and the order of a sample have kernels, and all quantiles of one call come from one sort, as the
+  documentation says (ADR-0731).
+- The operations of a recorded function are repeated in runs of equal ones. A log density with 40 data takes 1.1 microseconds instead of 1.4, with its
+  gradient 2.9 instead of 3.7 (ADR-0732).
+- The diagnostics of Markov chains have kernels. For two chains of 500 draws and four parameters `convergence_warnings` takes 1.5 ms instead of 6.4, and
+  `MCMCResult.summary` 4.8 instead of 14.1 (ADR-0733).
+- Probabilistic programs repeat their operations from a record by default, with the same draws. A regression with 60 data takes 31 ms instead of 1,414, without kernels
+  172 instead of 1,500. A model that depends on something else than its data raises `RecordingError`; `gradient="auto-reverse"` runs it for every
+  gradient as before (ADR-0734).
+- New gradient option `"auto-recorded"`: reverse mode with its fallback, repeated from a record where the function has one (ADR-0734).
+- Six loops of Markov chains have kernels: Metropolis, Langevin, slices along coordinates and ellipses, Hamiltonian trajectories and stretch moves. For a recorded density
+  short runs are 1.8 to 4.9 times as fast, and 2,000 iterations without U-turns 6 times (ADR-0734).
+- With `gradient="recorded"` all chains of a run share one record, so fewer calls of the log density are reported than before (ADR-0734).
+- Eigenvalues, eigenvectors and functions of general matrices come from one real Schur form with kernels. Values and vectors of a matrix with 24 rows take
+  0.21 ms instead of 46, without kernels 9 instead of 38; for 100 rows it is 5.6 ms instead of seven seconds. Last digits change (ADR-0736).
+- New: `numerics.linalg.eigenvalues_nonsymmetric`, the eigenvalues alone in half the time (ADR-0736).
+- `BirkhoffNormalForm.coefficients` lists all powers of the actions, also those with the coefficient zero (ADR-0736).
+- `solve_continuous_lyapunov` works with the triangular form of the drift: 0.42 ms instead of 32 for 16 states. `matrix_exponential` takes 0.22 ms instead of 23 for
+  24 rows, with the same bits, and `solve_continuous_riccati` is five times as fast (ADR-0737).
+- Lengths of vectors, and sums of 16 or more terms that cancel, are formed with twice the digits before a kernel takes its slow way. `norm` takes 1.5 microseconds instead of
+  5.9 for 1,000 numbers, and products of nearly orthogonal vectors are ten times as fast, with the same digits (ADR-0738).
+- Sparse factors without symmetry and the orders of their columns have kernels. `sparse_lu_factor` and a solution take 3.5 ms instead of 89 for a matrix with
+  900 rows, and 80 instead of 135 without kernels (ADR-0739).
+- `conjugate_gradient` and `gmres` run their loops in compiled code for sparse and dense matrices, also with Jacobi, incomplete LU and incomplete Cholesky
+  preconditioners. A system with 1,600 unknowns takes 1.3 ms instead of 37, and 900 unknowns with GMRES 3.8 instead of 119. The incomplete factors have kernels as well (ADR-0740).
+- Conjugate gradients no longer apply the preconditioner once more after the last step that is allowed, so `preconditioner_applications` is smaller by one
+  if they stop at `max_iterations` (ADR-0740).
+- `integrate_stiff` makes whole steps in compiled code if the right-hand side is a recorded function: Robertson's reaction takes 0.52 ms instead of 9.4, and a reaction with
+  diffusion between 20 unknowns 1.1 instead of 14.6, with the same bits (ADR-0743).
+- Products of truncated power series and the arithmetic of `TaylorModel` have kernels. A flow map with proved errors takes 6.4 ms instead of 45.5, a certified mean with
+  5,001 models 3.2 seconds instead of 7.0, with the same bits (ADR-0745).
+- A stored power series no longer contains the tables of its basis: 2.7 kilobytes instead of 119 for four variables and order ten (ADR-0745).
+- Log densities that return minus infinity outside of their support keep their record there. Hamiltonian samplers and the Langevin sampler are 30 to 60 times as fast beside such a
+  wall, without kernels 6 times, with the same draws (ADR-0747).
+- Recorded functions that are written with `math` take dual numbers. So `integrate_stiff` has their exact derivatives, and last digits change (ADR-0741).
+- A recorded function with more than 64 paths, or with powers that are too small for the compiled module, is no longer recorded again at every point. This took up to 4 times
+  as long as the function itself (ADR-0741).
+- Functions, models and laws of the user may be written with `math` wherever the library differentiates them, from samplers and reliability to optimal control, weak forms and curved spaces: a copy with `admath` takes their place. Eight schools with a half-Cauchy law of one's own
+  take 0.018 s instead of 9.3 for 1,200 iterations. Samplers for a plain density still take differences unless `"recorded"`, `"auto-recorded"` or `"reverse"` is chosen. The Hessian of
+  `laplace_approximation` is exact for such densities (ADR-0766).
+
+### Fixed (kernels with another C library, ADR-0717)
+
+- The function `fma` of MinGW rounds twice, and one rest of a product in ten is wrong in the last digits. A module of MinGW for Windows formed residuals and lengths with them that differed from
+  Python. The module tests its rests when it is loaded, and leaves the kernels out that need them. Two kernels for fits and three for Taylor models were missing in the tables that say what a kernel
+  uses. A test reads the C files and compares.
+
+### Fixed (numbers with derivatives in caches, ADR-0767)
+
+- A function with `functools.lru_cache` **returned the derivatives of an earlier call** if its argument had the same value, and afterwards a dual number for plain floats. `hash()` of dual numbers, variables
+  of the reverse mode and truncated series raises `AutodiffUnsupportedError` now, and a copy by `with_admath` has caches of its own.
+
+### Fixed (derivatives that a search has lost, ADR-0766)
+
+- Automatic derivatives of a function that contains a bisection, or another loop that is steered by comparisons alone, **lacked the part of the search without a word**. `propagate_gum` returned a
+  standard uncertainty 25 times too small, `form_hlrf(gradient="auto")` a probability of failure of 0.101 instead of 0.125 with `converged=True`, and `laplace_approximation` and `advi` stopped at a point
+  that is no mode. Curvatures, brackets of vector fields, filters on groups and derivatives of implicit functions had the same gap. Methods that choose automatic derivatives compare them with the
+  function now if it takes more than eight decisions. They take differences, or raise the new `LostDerivativeError`. A stiff equation with such a function takes 997 evaluations instead of 34,065.
+
+### Added (errors of general matrices, ADR-0765)
+
+- `tools/matrix_errors.py` compares triangular forms, eigenvalues, exponentials, roots, logarithms, powers, signs, equations and the noise of a step for 100,000 matrices of ten kinds
+  with ball arithmetic. `docs/research/computing-core/matrices.md` has the largest and the mean errors and says what stands behind them, and a test repeats the hardest matrices.
+
+### Fixed (kernels near the ends of the range, ADR-0764)
+
+- Spreads and scaled deviations of numbers that differ by less than `2^-1024` were zero or infinite with kernels, and are those of the Python functions now.
+- Products and triangular systems with eight or more columns could differ from Python in the last digit if a row had numbers below about `2^-1022` and the
+  columns large ones.
+- `sparse_lu_factor` could take a zero on the diagonal as pivot if `pivot_threshold` times the largest candidate underflows. It raised `ZeroDivisionError`, or returned infinite
+  factors for a singular matrix with kernels. A zero is never a pivot now.
+
+### Added (how far eigenvalues move, ADR-0763)
+
+- `eigenvalues_with_errors(matrix, change)` returns every eigenvalue with an estimate of how far a change of the matrix can move it, or rounding errors if no change is given.
+- `Equilibrium` has `margins`, and `stable` and `unstable` leave out eigenvalues that rounding errors can move to the imaginary axis. A body with a position and a speed that nothing holds was called stable in 48 of 300 turned systems.
+
+### Fixed (rounding errors that decide a function of a matrix, ADR-0762)
+
+- `matrix_square_root`, `matrix_logarithm`, `matrix_power` and `matrix_function` **returned matrices without a correct digit** for some matrices far from normal. The root of a matrix of whole numbers with three rows had an error of 448 times
+  its size. The error of the triangular form is known from its residual now. It is removed from the result, or `ArithmeticError` is raised.
+- `matrix_sign` and `spectral_projector` **returned matrices with entries up to `1e12`** for systems with a position and a speed, whose double eigenvalue zero a rounding error moves to one side or the other. They raise an error now.
+  Ask for eigenvalues with `z.real < -1e-3` instead of `z.real < 0`. For matrices far from normal their errors are up to 100,000 times smaller.
+- A group of equal eigenvalues far below the size of a matrix is no longer taken for zeros (a fault of ADR-0757 in this part).
+
+### Added (samplers against exact laws, ADR-0761)
+
+- `tools/sampler_laws.py` compares ten million draws of each sampler with seven laws that are known exactly. Every chain starts at an exact draw, so nothing has to be left out and no autocorrelation has to be estimated. The results, one
+  miss with its reason, and twelve planted errors that the comparison finds are in `docs/research/computing-core/samplers.md`.
+
+### Fixed (symmetry of a covariance in any unit, ADR-0760)
+
+- 25 functions, among them `MultivariateNormal`, `BlockDiagonalMatrix`, `gls_line` and `mahalanobis_metric`, **accepted a covariance whose entries do not agree** if its numbers were small, such as variances of nanometres in square metres. They
+  raise `ValueError` now in every unit.
+- 28 more functions compared with the largest entry of the matrix and did not see a wrong small entry if the rows have different units, such as positions and velocities. They do now.
+- `gaussian_wasserstein`, `method_of_moments_total` and the chance constraints accepted negative eigenvalues or variances below `1e-9` without regard to the unit.
+
+### Fixed (arrays of NumPy at every public function, ADR-0759)
+
+- 236 of 2,567 public functions with vectors or matrices refused an array of NumPy, among them `matrix_exponential`, `conjugate_gradient`, `gmres`, `gradient`, `jacobian` and `random_walk_metropolis`. They read it now, also as a list of
+  arrays. A model that returns an array works with `jacobian`, `propagate_gum`, `propagate_samples` and the other functions that call it, also if it multiplies arrays with numbers that carry a derivative.
+- `tools/array_screen.py` runs test files, calls the public functions a second time with arrays, and reports refusals and results that differ in any bit.
+
+### Fixed (exponentials and powers without a digit, ADR-0758)
+
+- `matrix_exponential`, `discretize_linear_sde` and `matrix_power` with a whole exponent returned **meaningless matrices without a warning** if rounding errors of the matrix change the result by more than itself. This happens for matrices
+  very far from normal, for example with entries of ten million and eigenvalues near one. They raise `ArithmeticError` now. Results that are nearly zero beside the unit matrix are returned as before.
+
+### Fixed (logarithms and inverses of singular matrices, ADR-0757)
+
+- `matrix_logarithm`, `matrix_power` with a negative or broken exponent and `matrix_function` returned **large meaningless matrices without a warning** for singular matrices, if the computed eigenvalue was a small number instead of zero.
+  For 598 singular matrices of whole numbers this happened for 209 logarithms and 422 inverses. They raise an error now, and matrices with true small eigenvalues are told apart.
+- Small eigenvalues are formed again from the residual of the triangular form. For matrices of covariances whose standard deviations span up to twelve powers of ten the largest relative error of the inverse is `7e-11` instead of 7.
+- `matrix_square_root` no longer refuses singular matrices whose eigenvalue zero was computed as a negative number, which was the case for 36 percent of them.
+
+### Fixed (functions of matrices in mixed units, ADR-0756)
+
+- `matrix_logarithm`, `matrix_square_root`, `matrix_power`, `matrix_sign`, `matrix_function`, `function_derivative` and `spectral_projector` returned **wrong matrices without a warning** if the states have units that differ by
+  many powers of ten. For units between `1e-9` and `1e9` half of the logarithms and roots had lost digits, and many others were refused. All functions are formed in balanced units now.
+- `spectral_projector` raises `ArithmeticError` if a rounding error decides whether an eigenvalue belongs to the space, as for the eigenvalue zero of a process that jumps between states.
+
+### Fixed (growth of exponentials and powers, ADR-0755)
+
+- The bounds of `power_growth` and `transient_growth` **did not always contain the largest norm** for matrices far from normal, because their allowance for rounding errors was too small. For 13 of 299 matrices the
+  largest power was outside, by up to 2 parts in 100,000. The errors are estimated from the norms now. If rounding errors hide whether a matrix is stable, the functions raise `ArithmeticError`.
+- `transient_growth` no longer refuses matrices with a fast start and a slow decay, as it did for 28 of 300. It takes 1.9 seconds instead of 90 for these 300 matrices.
+
+### Fixed (steady state of a Kalman filter, ADR-0754)
+
+- `steady_state_kalman` said **`converged=True` too early** if one state has much smaller numbers than another one, such as an angle in radians beside a distance in metres. Changes were compared with the largest entry of the
+  covariance. In an example the variance of the small state was 909 times too large. Now every state is judged by its own deviation, and the steps are doubled: 200 random filters take 0.09 seconds instead of 5.9, and all settle.
+- Its default for `max_iterations` is `10^15` instead of 10,000, and `iterations` is a power of two.
+
+### Fixed (powers of matrices, ADR-0752)
+
+- `matrix_power` with a whole exponent returned **wrong matrices without a warning** if large numbers cancel in the products, as for high powers of matrices far from normal ones. It notices the loss now and uses
+  a triangular form. With other exponents it could lose two digits if many eigenvalues lie close together, and it is 5 to 13 times as fast now.
+
+### Fixed (gain of a system, ADR-0753)
+
+- The bounds of `h_infinity_norm` are as narrow as its tolerance for systems with fast and slow states or mixed units. Before, they were wide, or the function ended with an error.
+
+### Fixed (noise over a step, ADR-0751)
+
+- `discretize_linear_sde` returned **wrong covariances without a warning** if the step is long for the fastest state, from about 35 times its time constant. For rates of 1 and 60 and a step of 1 the variance of the slow state
+  was a million instead of 0.44. From about 700 time constants on it raised `OverflowError`. `smooth_latent_force_state_space` had the same fault. Both forms of the error are gone, and for four and more states the
+  function takes half of the time or less with kernels.
+- Slow states beside fast ones keep their digits in `matrix_exponential`. For rates over ten powers of ten half of the results had lost two to eight digits.
+
+### Fixed (exponentials of matrices, ADR-0750)
+
+- `matrix_exponential` returned **wrong matrices without a warning** if the exponential is much smaller than the matrices from which it is squared, as for stable matrices far from normal ones. The first entry
+  of `exp([[999998, 1000000], [-1000000, -1000002]])` was 257,626 instead of 135,335. The function notices the loss now and uses a triangular form of the matrix. Matrices with mixed units are balanced first.
+- A `LiftedPredictor` and `SecondOrderSensor.zoh` use this function now instead of copies with the same fault.
+- Exponentials out of range always raise `OverflowError`. Some raised `ValueError`.
+
+### Fixed (functions of matrices beside a branch cut, ADR-0746)
+
+- `matrix_power` with an exponent that is not whole, and `matrix_function` with `log`, `sqrt`, such powers, `asin`, `acos` or `atan`, returned **wrong matrices without a warning** if two eigenvalues lay
+  close to each other on two sides of a branch cut. For a real matrix these are pairs near the negative real axis, such as -1 ± 0.05i. The derivatives and condition numbers of such functions were wrong as
+  well. `matrix_logarithm` and `matrix_square_root` were right.
+- The logarithm, roots, powers and the sign of a real matrix raise `ArithmeticError` instead of returning a matrix with large imaginary parts.
+
+### Fixed (Taylor models, ADR-0744)
+
+- Sums, differences, products and quotients of two Taylor models with **different orders** lost the terms above the smaller order, so their bounds did not contain the function although they are
+  said to be proved. These terms go to the remainder now. Models of the same order, and all functions of the library, were not affected.
+
+### Fixed (stiff equations, ADR-0742)
+
+- `integrate_stiff` used a wrong derivative if two unknowns of a large system were coupled only from some time on. The results were right, but a stiff system needed as many steps
+  as with an explicit method or ended with an error, with constraints also with a wrong one. New entries of the derivative are found now.
+
+### Fixed (reduced models, ADR-0735, ADR-0749)
+
+- `balanced_truncation` returned singular values that were up to 41 percent too large if they fall fast, because its basis was not orthonormal. The models were not the
+  balanced ones, and in one case the error was above a bound with `proved=True`. Models of systems with more than about ten states should be formed again.
+- The bounds of `balanced_truncation` with `proved=True` did **not contain the rounding errors** of the whole calculation. For one of eight random systems the error was above its bound, mostly by very little, but
+  by up to 500 times where little was left out. `noise_error` and the bounds of `LinearSystem.noise_deviation` had the same fault. The rounding errors are part of all these bounds now. If they could make the
+  system unstable, `proved` is false.
+- States of one system may have very different units, such as metres and nanometres. Before, small singular values were wrong then, and stable systems could be refused.
+- Systems with a mass matrix keep their digits if that matrix is close to a singular one.
+
+### Fixed (general matrices, ADR-0736, ADR-0748)
+
+- `eigen_nonsymmetric` raised an error for some matrices that have no basis of eigenvectors, such as `[[2, -1], [1, 0]]`, and returned inaccurate vectors for eigenvalues that
+  occur more than once.
+- The iteration for the eigenvalues of a real matrix no longer ends with an error if the eigenvalues are equal up to rounding errors. Three of 40,000 such matrices were refused.
+
+### Fixed (fast and slow states together, ADR-0737)
+
+- `solve_continuous_lyapunov` and `stationary_covariance` refused stable systems whose rates or units differ by many powers of ten, and small variances lost digits. Now every
+  entry has about twelve digits relative to the deviations of its two states.
+- `stationary_covariance` returned a covariance with a negative variance if a state that grows stands beside a slow one with a large variance. It raises `ValueError` now.
+- `solve_continuous_riccati` returned a cost that was far too small for a mode that is `1e16` times slower than another one.
+
+### Fixed (recorded functions, ADR-0715)
+
+- With the kernels, a recorded function that is used inside of another one is compared with its Python function as often as the outer one. Until
+  now this happened less and less often: 6 times in 4,096 uses instead of 14. A change of what it depends on was noticed too late.
+
+### Fixed (Ctrl-C, ADR-0701)
+
+- Ctrl-C is no longer lost if it is pressed while compiled code is inside of a function of Python, such as a special function in a
+  recorded program or the rule of an enclosure. The same holds for a lack of memory there.
 
 ### Changed (computing core, fifth part, ADR-0718 to ADR-0729)
 

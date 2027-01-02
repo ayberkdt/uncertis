@@ -53,6 +53,7 @@ from uncertis.core import require_finite_real
 from uncertis.core._checks import known_number, seeded_generator
 from uncertis.core._checks import non_negative_real as _nonnegative
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 
 __all__ = [
     "AgingFilterResult",
@@ -693,6 +694,10 @@ def profile_slope_interval(
 
 
 @_equation("EQ-MEAS-INST-020")
+@_scientific_method(
+    "uncertis.simulate_level_readings",
+    operation="measurement.signal.simulated_readings",
+)
 def simulate_level_readings(
     levels: Sequence[float],
     counts: Sequence[int],
@@ -1203,6 +1208,7 @@ def simulate_aging_record(
         [EQ-MEAS-INST-022].
 
     """
+    times = plain(times)
     if len(times) != len(inputs) or not times:
         raise ValueError("times and inputs need the same length >= 1")
     pss, psr, prr = initial_cov

@@ -18,10 +18,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.dynamics.reachability._norms import WeightedNorm
-from uncertis.numerics.linalg import balance, eigen_nonsymmetric
+from uncertis.numerics.linalg import balance, eigenvalues_nonsymmetric
 from uncertis.numerics.matrix_equations import lyapunov_factor
 from uncertis.numerics.sets import ConvexSet
 from uncertis.numerics.verified import Interval
@@ -83,6 +84,9 @@ class WorstCaseOutput:
 
 @_equation("EQ-REACH-WORST-001")
 @_source("REF-LE-GUERNIC-GIRARD-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.worst_case_output", operation="dynamics.reachability.worst_case_output"
+)
 def worst_case_output(
     matrix: Rows,
     effect: Rows,
@@ -269,7 +273,7 @@ class _Adjoint:
         self.sizes, self.initial = sizes, initial
         self.size = max(math.fsum(map(abs, row)) for row in self.matrix)
         self.size *= 1.0 + 4.0 * _UNIT
-        top = max(v.real for v in eigen_nonsymmetric(balanced)[0])
+        top = max(v.real for v in eigenvalues_nonsymmetric(balanced))
         shift = 0.5 * top if top < 0.0 else top + 1e-3 * self.size + 1.0 / span
         if shift == 0.0:
             shift = 1.0

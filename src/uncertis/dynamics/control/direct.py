@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.control.problem import OptimalControlProblem
@@ -221,7 +222,7 @@ class _Transcription:
             [EQ-CTL-COL-001], [REF-KELLY-2017].
 
         """
-        self.problem = problem
+        self.problem = problem = problem.recordable()
         self.n, self.m = len(problem.initial), problem.controls
         self.width = 2 * self.n + 3 * self.m + 1
         self.paths = 0
@@ -839,6 +840,9 @@ def _refined(
 @_equation("EQ-CTL-COL-002")
 @_source("REF-BETTS-2010", where=None, relation="background")
 @_source("REF-KELLY-2017", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_by_collocation", operation="dynamics.control.optimal_trajectory"
+)
 def solve_by_collocation(
     problem: OptimalControlProblem,
     guess: Guess,

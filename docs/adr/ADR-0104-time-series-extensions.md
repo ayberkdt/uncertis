@@ -53,7 +53,9 @@ AIC, SC, HQ, and FPE on the common sample of the largest order
 [EQ-TS-VAR-002]. The companion eigenvalues [EQ-TS-VAR-003] come from a new
 private routine `stats.timeseries._eigen.eigenvalues` (stabilized elementary
 reduction to Hessenberg form and the Francis double-shift QR iteration),
-because `numerics.linalg` has only a symmetric eigensolver. `impulse_response`
+because `numerics.linalg` has only a symmetric eigensolver. (Since ADR-0736 they come
+from `numerics.linalg.eigenvalues_nonsymmetric`, and the private routine is gone.)
+`impulse_response`
 (Cholesky-orthogonalized by default), `fevd`, `forecast` with MSE
 matrices, and the Granger Wald/F test [EQ-TS-VAR-004 to 007] follow
 Lütkepohl. The F denominator degrees of freedom are `K (T - Kp - 1)`.

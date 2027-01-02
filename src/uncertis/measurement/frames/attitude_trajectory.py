@@ -47,6 +47,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric
 from uncertis.measurement.frames.rotations import Quaternion, skew
 from uncertis.measurement.frames.time_frames import FramedVector, FrameRotation
 from uncertis.numerics.linalg import matmul, transpose
@@ -64,7 +65,6 @@ __all__ = [
 
 Matrix = tuple[tuple[float, ...], ...]
 Vector = tuple[float, ...]
-_SYMMETRY_TOLERANCE = 1e-12
 
 
 @_equation("EQ-MEAS-TIME-071")
@@ -255,13 +255,10 @@ def _checked_covariance(matrix: Sequence[Sequence[float]], size: int) -> Matrix:
     )
     if len(cov) != size or any(len(row) != size for row in cov):
         raise ValueError(f"covariance must be {size} x {size}")
-    scale = max(abs(v) for row in cov for v in row) or 1.0
-    for i in range(size):
-        if cov[i][i] < 0.0:
-            raise ValueError("covariance has a negative variance")
-        for j in range(i):
-            if abs(cov[i][j] - cov[j][i]) > _SYMMETRY_TOLERANCE * scale:
-                raise ValueError("covariance must be symmetric")
+    if any(cov[i][i] < 0.0 for i in range(size)):
+        raise ValueError("covariance has a negative variance")
+    if not is_symmetric(cov):
+        raise ValueError("covariance must be symmetric")
     return cov
 
 

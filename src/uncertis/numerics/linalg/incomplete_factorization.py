@@ -82,6 +82,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._checks import strict_positive_real as _finite_positive
 from uncertis.core._dense import euclidean_norm as _norm2
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.linalg.dense import Vector
 from uncertis.numerics.linalg.gmres import GMRESResult, gmres
 from uncertis.numerics.linalg.krylov import KrylovResult, conjugate_gradient
@@ -91,6 +92,7 @@ from uncertis.numerics.linalg.operators import (
     IdentityOperator,
     LinearOperator,
     OperatorBase,
+    Parts,
 )
 from uncertis.numerics.linalg.preconditioners import (
     BlockJacobiPreconditioner,
@@ -116,6 +118,8 @@ __all__ = [
     "sparse_convection_diffusion_2d",
     "ssor",
 ]
+
+Values = tuple[float, ...]
 
 _EPS = 2.220446049250313e-16
 """Double-precision machine epsilon."""
@@ -389,6 +393,19 @@ class ILU0Preconditioner(_IncompleteBase):
         return CSRMatrix((n, n), pointer, index, data)
 
     @_equation("EQ-LINALG-ILU-001")
+    def _loop_parts(self) -> Parts | None:
+        """Return the factors for a compiled loop.
+
+        References:
+            [EQ-LINALG-ILU-001]. No equation is evaluated.
+
+        """
+        if type(self) is not ILU0Preconditioner:
+            return None
+        arrays = (self._indptr, self._indices, self._values, self._diagonal)
+        return ("lu", *self._shape, *arrays)
+
+    @_equation("EQ-LINALG-ILU-001")
     def _forward(self, vector: Vector) -> Sequence[float]:
         """Solve ``L y = r`` forward, then ``U z = y`` backward.
 
@@ -397,20 +414,9 @@ class ILU0Preconditioner(_IncompleteBase):
 
         """
         self.applications += 1
-        n = self.shape[0]
-        ptr, ind, val, dia = self._indptr, self._indices, self._values, self._diagonal
-        y = [0.0] * n
-        for i in range(n):
-            s = vector[i]
-            for p in range(ptr[i], dia[i]):
-                s -= val[p] * y[ind[p]]
-            y[i] = s
-        for i in range(n - 1, -1, -1):
-            s = y[i]
-            for p in range(dia[i] + 1, ptr[i + 1]):
-                s -= val[p] * y[ind[p]]
-            y[i] = s / val[dia[i]]
-        return y
+        return _lu_sweeps(
+            self._indptr, self._indices, self._values, self._diagonal, vector
+        )
 
     @_equation("EQ-LINALG-ILU-001")
     def _transpose(self, vector: Vector) -> Sequence[float]:
@@ -434,6 +440,101 @@ class ILU0Preconditioner(_IncompleteBase):
             for p in range(ptr[i], dia[i]):
                 acc[ind[p]] -= val[p] * zi
         return acc
+
+
+@_compiled("lu_sweeps")
+@_equation("EQ-LINALG-ILU-001")
+def _lu_sweeps(
+    ptr: Sequence[int],
+    ind: Sequence[int],
+    val: Sequence[float],
+    dia: Sequence[int],
+    vector: Sequence[float],
+) -> list[float]:
+    """Return ``z`` with ``L U z = r`` for factors that share one array.
+
+    Args:
+        ptr: Row pointer.
+        ind: Column indices, increasing in every row.
+        val: ``l_ij`` in front of the diagonal, ``u_ij`` from it on.
+        dia: Position of the diagonal entry of every row.
+        vector: ``r``.
+
+    References:
+        [EQ-LINALG-ILU-001].
+
+    """
+    n = len(vector)
+    y = [0.0] * n
+    for i in range(n):
+        s = vector[i]
+        for p in range(ptr[i], dia[i]):
+            s -= val[p] * y[ind[p]]
+        y[i] = s
+    for i in range(n - 1, -1, -1):
+        s = y[i]
+        for p in range(dia[i] + 1, ptr[i + 1]):
+            s -= val[p] * y[ind[p]]
+        y[i] = s / val[dia[i]]
+    return y
+
+
+@_compiled("ilu0_values")
+@_equation("EQ-LINALG-ILU-001")
+def _ilu0_values(
+    ptr: Sequence[int],
+    ind: Sequence[int],
+    data: Sequence[float],
+    dia: Sequence[int],
+    tol: float,
+) -> tuple[tuple[float, ...], int, int, int]:
+    """Return the entries of both factors and three counts.
+
+    Args:
+        ptr: Row pointer of the matrix.
+        ind: Column indices, increasing in every row.
+        data: Its entries.
+        dia: Position of the diagonal entry of every row.
+        tol: Smallest pivot relative to the largest entry of its row.
+
+    Returns:
+        The entries, the multiply-subtracts, the divisions, and the entries that were
+        looked up in the pattern.
+
+    Raises:
+        ValueError: If a pivot is too small or an entry is not finite.
+
+    References:
+        [EQ-LINALG-ILU-001].
+
+    """
+    val = list(data)
+    mads = divs = probes = 0
+    for i in range(len(dia)):
+        start, end = ptr[i], ptr[i + 1]
+        where = {ind[p]: p for p in range(start, end)}
+        scale = max(map(abs, data[start:end]), default=0.0)
+        for p in range(start, dia[i]):
+            k = ind[p]
+            factor = val[p] / val[dia[k]]
+            divs += 1
+            val[p] = factor
+            probes += ptr[k + 1] - dia[k] - 1
+            for q in range(dia[k] + 1, ptr[k + 1]):
+                target = where.get(ind[q])
+                if target is not None:
+                    val[target] -= factor * val[q]
+                    mads += 1
+        pivot = val[dia[i]]
+        if not math.isfinite(pivot) or abs(pivot) <= tol * scale:
+            raise ValueError(
+                f"ILU(0) pivot of row {i} is {pivot!r}, not above "
+                f"{tol!r} times the row scale {scale!r}; the pivot is not "
+                "replaced"
+            )
+        if not all(map(math.isfinite, val[start:end])):
+            raise ValueError(f"ILU(0) produced a non-finite entry in row {i}")
+    return tuple(val), mads, divs, probes
 
 
 @_equation("EQ-LINALG-ILU-001")
@@ -491,7 +592,6 @@ def ilu0(
     tol = _finite_positive(pivot_tolerance, "pivot_tolerance")
     n = a.shape[0]
     ptr, ind = a.indptr, a.indices
-    val = list(a.data)
     dia: list[int] = []
     for i in range(n):
         position = -1
@@ -502,34 +602,7 @@ def ilu0(
         if position < 0:
             raise ValueError(f"row {i} has no stored diagonal entry")
         dia.append(position)
-    scale = [
-        max((abs(v) for v in val[ptr[i] : ptr[i + 1]]), default=0.0) for i in range(n)
-    ]
-    mads = 0
-    divs = 0
-    probes = 0
-    for i in range(n):
-        where = {ind[p]: p for p in range(ptr[i], ptr[i + 1])}
-        for p in range(ptr[i], dia[i]):
-            k = ind[p]
-            factor = val[p] / val[dia[k]]
-            divs += 1
-            val[p] = factor
-            probes += ptr[k + 1] - dia[k] - 1
-            for q in range(dia[k] + 1, ptr[k + 1]):
-                target = where.get(ind[q])
-                if target is not None:
-                    val[target] -= factor * val[q]
-                    mads += 1
-        pivot = val[dia[i]]
-        if not math.isfinite(pivot) or abs(pivot) <= tol * scale[i]:
-            raise ValueError(
-                f"ILU(0) pivot of row {i} is {pivot!r}, not above "
-                f"{tol!r} times the row scale {scale[i]!r}; the pivot is not "
-                "replaced"
-            )
-        if not all(math.isfinite(v) for v in val[ptr[i] : ptr[i + 1]]):
-            raise ValueError(f"ILU(0) produced a non-finite entry in row {i}")
+    val, mads, divs, probes = _ilu0_values(ptr, ind, a.data, tuple(dia), tol)
     apply_cost = len(val)  # one multiply-add per stored off-diagonal + diagonal
     cost = IncompleteSetupCost(
         stored_entries=len(val),
@@ -540,7 +613,7 @@ def ilu0(
         apply_multiply_adds=apply_cost,
         index_probes=probes,
     )
-    return ILU0Preconditioner(ptr, ind, tuple(val), tuple(dia), tol, cost)
+    return ILU0Preconditioner(ptr, ind, val, tuple(dia), tol, cost)
 
 
 # ---------------------------------------------------------------------------
@@ -579,10 +652,10 @@ class IC0Preconditioner(_IncompleteBase):
     @_equation("EQ-LINALG-ILU-002")
     def __init__(
         self,
-        pointer: list[int],
-        columns: list[int],
-        values: list[float],
-        diagonal: list[float],
+        pointer: Sequence[int],
+        columns: Sequence[int],
+        values: Sequence[float],
+        diagonal: Sequence[float],
         shift: float,
         attempts: tuple[ShiftAttempt, ...],
         cost: IncompleteSetupCost,
@@ -643,6 +716,19 @@ class IC0Preconditioner(_IncompleteBase):
         return CSRMatrix((n, n), pointer, index, data)
 
     @_equation("EQ-LINALG-ILU-002")
+    def _loop_parts(self) -> Parts | None:
+        """Return the factor for a compiled loop.
+
+        References:
+            [EQ-LINALG-ILU-002]. No equation is evaluated.
+
+        """
+        if type(self) is not IC0Preconditioner:
+            return None
+        arrays = (self._ptr, self._cols, self._vals, self._diag)
+        return ("cholesky", *self._shape, *arrays)
+
+    @_equation("EQ-LINALG-ILU-002")
     def _solve(self, vector: Vector) -> list[float]:
         """Solve ``L y = r`` forward, then ``L' z = y`` backward.
 
@@ -650,20 +736,7 @@ class IC0Preconditioner(_IncompleteBase):
             [EQ-LINALG-ILU-002].
 
         """
-        n = self.shape[0]
-        ptr, col, val, dia = self._ptr, self._cols, self._vals, self._diag
-        y = [0.0] * n
-        for i in range(n):
-            s = vector[i]
-            for p in range(ptr[i], ptr[i + 1]):
-                s -= val[p] * y[col[p]]
-            y[i] = s / dia[i]
-        for i in range(n - 1, -1, -1):
-            y[i] /= dia[i]
-            zi = y[i]
-            for p in range(ptr[i], ptr[i + 1]):
-                y[col[p]] -= val[p] * zi
-        return y
+        return _cholesky_sweeps(self._ptr, self._cols, self._vals, self._diag, vector)
 
     @_equation("EQ-LINALG-ILU-002")
     def _forward(self, vector: Vector) -> Sequence[float]:
@@ -688,85 +761,107 @@ class IC0Preconditioner(_IncompleteBase):
         return self._solve(vector)
 
 
-@dataclass(slots=True)
-class _IcCounts:
-    """Mutable operation counters of an IC(0) run.
-
-    References:
-        Project work-accounting policy [REF-UNCERTIS-API]. No equation is
-        evaluated.
-
-    """
-
-    multiply_adds: int = 0
-    divisions: int = 0
-    square_roots: int = 0
-    index_probes: int = 0
-
-
+@_compiled("cholesky_sweeps")
 @_equation("EQ-LINALG-ILU-002")
-def _ic_attempt(
-    lower: list[list[tuple[int, float]]],
-    diagonal: list[float],
-    alpha: float,
-    floor: float,
-    counts: _IcCounts,
-) -> (
-    tuple[list[int], list[int], list[float], list[float]]
-    | tuple[int, float, None, None]
-):
-    """Factor ``A + alpha diag(A)`` on the lower pattern, or report the failure.
+def _cholesky_sweeps(
+    ptr: Sequence[int],
+    col: Sequence[int],
+    val: Sequence[float],
+    dia: Sequence[float],
+    vector: Sequence[float],
+) -> list[float]:
+    """Return ``z`` with ``L L' z = r``.
 
-    Returns:
-        ``(pointer, columns, values, diagonal)`` of ``L`` on success, else
-        ``(row, pivot, None, None)``.
+    Args:
+        ptr: Row pointer of ``L`` without its diagonal.
+        col: Column indices.
+        val: Entries.
+        dia: The diagonal of ``L``.
+        vector: ``r``.
 
     References:
         [EQ-LINALG-ILU-002].
 
     """
-    n = len(diagonal)
-    pointer = [0]
-    columns: list[int] = []
-    values: list[float] = []
-    ldiag: list[float] = []
-    row_cols: list[list[int]] = []
-    row_vals: list[list[float]] = []
+    n = len(vector)
+    y = [0.0] * n
     for i in range(n):
+        s = vector[i]
+        for p in range(ptr[i], ptr[i + 1]):
+            s -= val[p] * y[col[p]]
+        y[i] = s / dia[i]
+    for i in range(n - 1, -1, -1):
+        y[i] = s = y[i] / dia[i]
+        for p in range(ptr[i], ptr[i + 1]):
+            y[col[p]] -= val[p] * s
+    return y
+
+
+@_compiled("ic0_values")
+@_equation("EQ-LINALG-ILU-002")
+def _ic0_values(
+    ptr: Sequence[int],
+    col: Sequence[int],
+    data: Sequence[float],
+    diagonal: Sequence[float],
+    alpha: float,
+    floor: float,
+) -> tuple[tuple[int, float] | None, Values, Values, tuple[int, int, int, int]]:
+    """Factor ``A + alpha diag(A)`` on its lower pattern, or report the failure.
+
+    Args:
+        ptr: Row pointer of the entries below the diagonal.
+        col: Their columns, increasing in every row.
+        data: Their values.
+        diagonal: The diagonal of ``A``.
+        alpha: The relative shift.
+        floor: Smallest radicand relative to the shifted diagonal entry.
+
+    Returns:
+        ``None``, or the row that failed with its radicand or its first entry that is
+        not finite; the entries of ``L`` below the diagonal and its diagonal, both empty
+        after a failure; the multiply-subtracts, divisions and square roots, and the
+        entries that were looked up in the pattern.
+
+    References:
+        [EQ-LINALG-ILU-002].
+
+    """
+    val = list(data)
+    heads: list[float] = []
+    mads = divs = probes = 0
+    failed: tuple[int, float] | None = None
+    for i, entry in enumerate(diagonal):
+        start, end = ptr[i], ptr[i + 1]
         computed: dict[int, float] = {}
-        cols_i: list[int] = []
-        vals_i: list[float] = []
-        for j, a_ij in lower[i]:
-            s = a_ij
-            cj, vj = row_cols[j], row_vals[j]
-            counts.index_probes += len(cj)
-            for t, k in enumerate(cj):
-                known = computed.get(k)
+        for p in range(start, end):
+            j = col[p]
+            s = val[p]
+            probes += ptr[j + 1] - ptr[j]
+            for q in range(ptr[j], ptr[j + 1]):
+                known = computed.get(col[q])
                 if known is not None:
-                    s -= known * vj[t]
-                    counts.multiply_adds += 1
-            entry = s / ldiag[j]
-            counts.divisions += 1
-            if not math.isfinite(entry):
-                return i, entry, None, None
-            computed[j] = entry
-            cols_i.append(j)
-            vals_i.append(entry)
-        shifted = diagonal[i] * (1.0 + alpha)
-        pivot = shifted
-        for v in vals_i:
+                    s -= known * val[q]
+                    mads += 1
+            val[p] = computed[j] = s = s / heads[j]
+            divs += 1
+            if not math.isfinite(s):
+                failed = (i, s)
+                break
+        if failed is not None:
+            break
+        pivot = shifted = entry * (1.0 + alpha)
+        for v in val[start:end]:
             pivot -= v * v
-            counts.multiply_adds += 1
+        mads += end - start
         if not (pivot > floor * shifted) or not math.isfinite(pivot):
-            return i, pivot, None, None
-        counts.square_roots += 1
-        ldiag.append(math.sqrt(pivot))
-        row_cols.append(cols_i)
-        row_vals.append(vals_i)
-        columns.extend(cols_i)
-        values.extend(vals_i)
-        pointer.append(len(columns))
-    return pointer, columns, values, ldiag
+            failed = (i, pivot)
+            break
+        heads.append(math.sqrt(pivot))
+    counts = (mads, divs, len(heads), probes)
+    if failed is not None:
+        return failed, (), (), counts
+    return None, tuple(val), tuple(heads), counts
 
 
 @_equation("EQ-LINALG-ILU-002")
@@ -862,31 +957,33 @@ def ic0(
         )
     n = a.shape[0]
     ptr, ind, val = a.indptr, a.indices, a.data
-    lower: list[list[tuple[int, float]]] = []
+    pointer, columns = [0], []
+    below: list[float] = []
     diagonal: list[float] = []
     for i in range(n):
-        entries: list[tuple[int, float]] = []
         d: float | None = None
         for p in range(ptr[i], ptr[i + 1]):
             if ind[p] < i:
-                entries.append((ind[p], val[p]))
+                columns.append(ind[p])
+                below.append(val[p])
             elif ind[p] == i:
                 d = val[p]
         if d is None:
             raise ValueError(f"row {i} has no stored diagonal entry")
         if not d > 0.0:
             raise ValueError(f"IC(0) needs a positive diagonal; entry {i} is {d!r}")
-        lower.append(entries)
+        pointer.append(len(columns))
         diagonal.append(d)
-    counts = _IcCounts()
+    lower = (tuple(pointer), tuple(columns), tuple(below), tuple(diagonal))
+    totals = [0, 0, 0, 0]
     attempts: list[ShiftAttempt] = []
     alpha = 0.0
     for attempt in range(max_attempts):
-        outcome = _ic_attempt(lower, diagonal, alpha, floor, counts)
-        if outcome[2] is None:
-            row, pivot = outcome[0], outcome[1]
-            assert isinstance(row, int)
-            attempts.append(ShiftAttempt(alpha, row, float(pivot)))
+        failed, values, heads, counts = _ic0_values(*lower, alpha, floor)
+        totals = [a + b for a, b in zip(totals, counts, strict=True)]
+        if failed is not None:
+            row, pivot = failed
+            attempts.append(ShiftAttempt(alpha, row, pivot))
             if shift == "none":
                 raise IncompleteFactorizationError(
                     f"IC(0) pivot of row {row} is {pivot!r}, not above "
@@ -896,18 +993,16 @@ def ic0(
                 )
             alpha = first if attempt == 0 else alpha * ratio
             continue
-        pointer, columns, values, ldiag = outcome
-        assert isinstance(pointer, list) and ldiag is not None
-        assert isinstance(columns, list) and isinstance(values, list)
         attempts.append(ShiftAttempt(alpha, None, None))
+        mads, divs, square_roots, probes = totals
         cost = IncompleteSetupCost(
             stored_entries=len(values) + n,
-            multiply_adds=counts.multiply_adds,
-            divisions=counts.divisions,
-            square_roots=counts.square_roots,
+            multiply_adds=mads,
+            divisions=divs,
+            square_roots=square_roots,
             attempts=len(attempts),
             apply_multiply_adds=2 * len(values) + 2 * n,
-            index_probes=counts.index_probes,
+            index_probes=probes,
         )
         if alpha > 0.0:
             warnings.warn(
@@ -919,7 +1014,7 @@ def ic0(
                 stacklevel=2,
             )
         return IC0Preconditioner(
-            pointer, columns, values, ldiag, alpha, tuple(attempts), cost
+            *lower[:2], values, heads, alpha, tuple(attempts), cost
         )
     raise IncompleteFactorizationError(
         f"IC(0) failed for all {len(attempts)} shifts tried, "
@@ -1341,6 +1436,9 @@ def preconditioned_gmres(
 
 
 @_equation("EQ-LINALG-SPARSE-004")
+@_scientific_method(
+    "uncertis.sparse_convection_diffusion_2d", operation="numerics.linalg.model_matrix"
+)
 def sparse_convection_diffusion_2d(
     nx: int, ny: int | None = None, *, convection: float = 0.0
 ) -> CSRMatrix:

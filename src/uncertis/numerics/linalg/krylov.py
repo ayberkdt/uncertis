@@ -90,20 +90,23 @@ import numbers
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from operator import mul
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, known_number
 from uncertis.core._checks import positive_int as _require_positive_int
+from uncertis.core._dense import dot_unchecked
 from uncertis.core._dense import hypot_norm as _norm
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, check_seed, resolve_stream
 from uncertis.numerics.linalg.dense import Matrix, Vector, symmetric_eigen
 from uncertis.numerics.linalg.operators import (
     CountingOperator,
     LinearOperator,
     OperatorCounts,
+    Parts,
     _vector,
     require_operator,
 )
@@ -131,9 +134,10 @@ def _dot(left: Sequence[float], right: Sequence[float]) -> float:
     if len(left) != len(right):
         # Raise the exact error of the strict zip this check replaces.
         list(zip(left, right, strict=True))
-    return math.fsum(map(mul, left, right))
+    return dot_unchecked(left, right)
 
 
+@_compiled("axpy")
 @_source("REF-GOLUB-VANLOAN-2013", where="Section 1.1", relation="background")
 def _axpy(alpha: float, x: Sequence[float], y: Sequence[float]) -> list[float]:
     """Return ``alpha x + y``.
@@ -531,6 +535,8 @@ def _reject_text(values: object, name: str) -> None:
     if isinstance(values, (str, bytes)):
         raise TypeError(f"{name} must be a sequence of real numbers")
     if not (hasattr(values, "__len__") and hasattr(values, "__iter__")):
+        return
+    if all(issubclass(kind, (float, int)) for kind in set(map(type, values))):
         return
     for entry in values:
         if isinstance(entry, (str, bytes)) or (
@@ -1404,6 +1410,80 @@ def _preconditioner_breakdown(value: float, iteration: int, raises: bool) -> Non
         )
 
 
+@_compiled("conjugate_steps")
+@_equation("EQ-LINALG-KRY-004")
+@_equation("EQ-LINALG-KRY-011")
+def _conjugate_steps(
+    vectors: tuple[Sequence[float], Sequence[float], Sequence[float] | None],
+    gamma: float,
+    target: float,
+    limit: int,
+    parts: tuple[Parts | None, Parts | None],
+    operators: tuple[LinearOperator, LinearOperator | None],
+) -> tuple[list[float], list[float], list[float], float, list[float], str, Any]:
+    """Make steps of conjugate gradients from a residual.
+
+    Args:
+        vectors: The iterate, its residual and the last direction, or ``None`` instead
+            of it if the residual is to be the first direction.
+        gamma: ``r'z`` of the last direction.
+        target: The steps end when the norm of the residual is not above this.
+        limit: Largest number of steps.
+        parts: What a compiled loop needs of the operator and of the preconditioner. If
+            one of them has nothing for it, the Python loop runs.
+        operators: The operator and the preconditioner, or ``None`` instead of it.
+
+    Returns:
+        The iterate, its residual, the last direction and its ``r'z``; the norm of the
+        residual after every step; why the steps ended: ``"limit"``, ``"target"``,
+        ``"curvature"`` or ``"preconditioner"`` with the number that is not positive, or
+        ``"arithmetic"`` with the error.
+
+    References:
+        [EQ-LINALG-KRY-004], [EQ-LINALG-KRY-011].
+
+    """
+    (operator, preconditioner), (x, r, p) = operators, vectors
+    norms: list[float] = []
+    x, r, direction = list(x), list(r), None if p is None else list(p)
+    size = 0.0 if preconditioner is not None else _norm(r)
+    stop, value = "limit", cast(Any, None)
+    try:
+        for _ in range(limit):
+            if preconditioner is None:
+                z, fresh = r, size * size
+            else:
+                z = list(preconditioner.matvec(r))
+                fresh = _dot(r, z)
+                if not (fresh > 0.0 and math.isfinite(fresh)):
+                    stop, value = "preconditioner", fresh
+                    break
+            direction = (
+                list(z) if direction is None else _axpy(fresh / gamma, direction, z)
+            )
+            gamma = fresh
+            q = operator.matvec(direction)
+            curvature = _dot(direction, q)
+            if curvature <= 0.0 or not math.isfinite(curvature):
+                stop, value = "curvature", curvature
+                break
+            alpha = gamma / curvature
+            x = _axpy(alpha, direction, x)
+            r = _axpy(-alpha, q, r)
+            size = _norm(r)
+            norms.append(size)
+            if size <= target:
+                stop = "target"
+                break
+    except (ZeroDivisionError, OverflowError) as error:
+        # Arithmetic breakdown of the recurrence itself (underflow or overflow of one
+        # of its scalars); an error raised by user code (operator, preconditioner)
+        # propagates.
+        _require_own_arithmetic(error)
+        stop, value = "arithmetic", error
+    return x, r, direction or [], gamma, norms, stop, value
+
+
 @_equation("EQ-LINALG-KRY-004")
 @_equation("EQ-LINALG-KRY-011")
 @_source(
@@ -1543,95 +1623,75 @@ def conjugate_gradient(
             method="cg",
             preconditioner_applications=None if pre is None else 0,
         )
-    p = list(r)
-    gamma = rnorm * rnorm
     reason = "max_iterations"
     iterations = 0
     previous_true = math.inf
     best_x: list[float] = list(x)
-    if pre is not None:
-        z = pre.matvec(r)
-        gamma = _dot(r, z)
-        p = list(z)
-        if not (gamma > 0.0 and math.isfinite(gamma)):
-            _preconditioner_breakdown(gamma, 0, raise_on_breakdown)
+    goal = tol * bnorm
+    parts = (counted._loop_parts(), None if pre is None else pre._loop_parts())
+    p: list[float] | None = None
+    gamma = 0.0
+    while iterations < limit:
+        products, applications = counted.counts.forward, 0
+        if pre is not None:
+            applications = pre.counts.forward
+        x, r, p, gamma, norms, stop, value = _conjugate_steps(
+            (x, r, p),
+            gamma,
+            goal,
+            limit - iterations if callback is None else 1,
+            parts,
+            (counted, pre),
+        )
+        iterations += len(norms)
+        residuals += norms
+        rnorm = residuals[-1]
+        # A compiled loop does not call the operators.
+        counted._caught_up(products + len(norms) + (stop == "curvature"))
+        if pre is not None:
+            begun = len(norms) + (stop in ("curvature", "preconditioner"))
+            pre._caught_up(applications + begun)
+        if stop == "preconditioner":
+            _preconditioner_breakdown(value, iterations, raise_on_breakdown)
             reason = "preconditioner_breakdown"
-            limit = 0
-    try:
-        for k in range(1, limit + 1):
-            q = counted.matvec(p)
-            curvature = _dot(p, q)
-            if curvature <= 0.0 or not math.isfinite(curvature):
-                if raise_on_breakdown:
-                    raise ValueError(
-                        "operator is not positive definite: curvature "
-                        f"p'Mp = {curvature!r} at iteration {k}"
-                    )
-                reason = "breakdown"
-                break
-            alpha = gamma / curvature
-            x = _axpy(alpha, p, x)
-            r = _axpy(-alpha, q, r)
-            rnorm = _norm(r)
-            residuals.append(rnorm)
-            iterations = k
-            if callback is not None and callback(k, tuple(x), rnorm):
-                reason = "callback"
-                break
-            if rnorm <= tol * bnorm:
-                if not verify_residual:
-                    reason = "residual_tolerance"
-                    break
-                true_r = [bi - ai for bi, ai in zip(b, counted.matvec(x), strict=True)]
-                true_norm = _norm(true_r)
-                rnorm = true_norm
-                residuals[-1] = true_norm
-                if true_norm <= tol * bnorm:
-                    reason = "residual_tolerance"
-                    break
-                if true_norm >= previous_true:
-                    reason = "stagnation"
-                    x = best_x
-                    rnorm = previous_true
-                    residuals[-1] = previous_true
-                    break
-                previous_true = true_norm
-                best_x = list(x)
-                r = true_r
-                if pre is None:
-                    p = list(r)
-                    gamma = true_norm * true_norm
-                    continue
-                z = pre.matvec(r)
-                gamma = _dot(r, z)
-                p = list(z)
-                if not (gamma > 0.0 and math.isfinite(gamma)):
-                    _preconditioner_breakdown(gamma, k, raise_on_breakdown)
-                    reason = "preconditioner_breakdown"
-                    break
-                continue
-            if pre is None:
-                gamma_new = rnorm * rnorm
-                p = _axpy(gamma_new / gamma, p, r)
-            else:
-                z = pre.matvec(r)
-                gamma_new = _dot(r, z)
-                if not (gamma_new > 0.0 and math.isfinite(gamma_new)):
-                    _preconditioner_breakdown(gamma_new, k, raise_on_breakdown)
-                    reason = "preconditioner_breakdown"
-                    break
-                p = _axpy(gamma_new / gamma, p, z)
-            gamma = gamma_new
-    except (ZeroDivisionError, OverflowError) as error:
-        # Arithmetic breakdown of the recurrence itself (underflow or
-        # overflow of one of its scalars); an error raised by user code
-        # (callback, operator, preconditioner) propagates.
-        _require_own_arithmetic(error)
-        reason = "breakdown"
-        if raise_on_breakdown:
-            raise ValueError(
-                f"arithmetic breakdown in the recurrence ({error!r})"
-            ) from error
+            break
+        if stop == "curvature":
+            if raise_on_breakdown:
+                raise ValueError(
+                    "operator is not positive definite: curvature "
+                    f"p'Mp = {value!r} at iteration {iterations + 1}"
+                )
+            reason = "breakdown"
+            break
+        if stop == "arithmetic":
+            reason = "breakdown"
+            if raise_on_breakdown:
+                raise ValueError(
+                    f"arithmetic breakdown in the recurrence ({value!r})"
+                ) from value
+            break
+        if callback is not None and callback(iterations, tuple(x), rnorm):
+            reason = "callback"
+            break
+        if stop == "limit":
+            continue
+        if not verify_residual:
+            reason = "residual_tolerance"
+            break
+        true_r = [bi - ai for bi, ai in zip(b, counted.matvec(x), strict=True)]
+        true_norm = _norm(true_r)
+        rnorm = residuals[-1] = true_norm
+        if true_norm <= goal:
+            reason = "residual_tolerance"
+            break
+        if true_norm >= previous_true:
+            reason = "stagnation"
+            x = best_x
+            rnorm = residuals[-1] = previous_true
+            break
+        previous_true = true_norm
+        best_x = list(x)
+        r, p = true_r, None
     return _finish(
         counted,
         b,
@@ -1647,7 +1707,7 @@ def conjugate_gradient(
         normals=residuals,
         method="cg",
         preconditioner_applications=None if pre is None else pre.counts.forward,
-        true_limit=tol * bnorm if reason == "residual_tolerance" else None,
+        true_limit=goal if reason == "residual_tolerance" else None,
     )
 
 

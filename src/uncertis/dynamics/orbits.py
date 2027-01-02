@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.dynamics.continuation import (
@@ -56,6 +57,7 @@ from uncertis.dynamics.continuation import (
 from uncertis.dynamics.equilibria import Bifurcation
 from uncertis.numerics.linalg import (
     eigen_nonsymmetric,
+    eigenvalues_nonsymmetric,
     singular_value_decomposition,
 )
 from uncertis.numerics.linalg.nonsymmetric import typical_sizes
@@ -198,7 +200,7 @@ def _orbit(
         state=tuple(state),
         period=period,
         monodromy=monodromy,
-        multipliers=eigen_nonsymmetric(monodromy)[0],
+        multipliers=eigenvalues_nonsymmetric(monodromy),
         closure=closure,
         parameters=tuple(parameters),
     )
@@ -238,6 +240,9 @@ def _sizes(
 
 @_equation("EQ-DYN-ORB-001")
 @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.find_periodic_orbit", operation="dynamics.orbits.periodic_orbit"
+)
 def find_periodic_orbit(
     flow: TaylorFlow,
     state: Sequence[float],
@@ -379,6 +384,9 @@ def _newton_orbit(
 @_equation("EQ-DYN-ORB-001")
 @_equation("EQ-DYN-NF-002")
 @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.orbit_from_hopf", operation="dynamics.orbits.periodic_orbit"
+)
 def orbit_from_hopf(
     flow: TaylorFlow,
     hopf: Bifurcation,
@@ -619,6 +627,9 @@ def _torus_test(orbit: PeriodicOrbit) -> float:
 @_equation("EQ-DYN-ORB-001")
 @_equation("EQ-DYN-CONT-001")
 @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.continue_periodic_orbits", operation="dynamics.orbits.family_tracing"
+)
 def continue_periodic_orbits(
     flow: TaylorFlow,
     orbit: PeriodicOrbit,
@@ -917,6 +928,9 @@ class _HalfOrbit:
 
 @_equation("EQ-DYN-ORB-003")
 @_source("REF-HOWELL-PERNICKA-1993", where=None, relation="background")
+@_scientific_method(
+    "uncertis.find_symmetric_orbit", operation="dynamics.orbits.periodic_orbit"
+)
 def find_symmetric_orbit(
     flow: TaylorFlow,
     state: Sequence[float],
@@ -1000,6 +1014,9 @@ def find_symmetric_orbit(
 @_equation("EQ-DYN-ORB-003")
 @_equation("EQ-DYN-CONT-001")
 @_source("REF-HOWELL-PERNICKA-1993", where=None, relation="background")
+@_scientific_method(
+    "uncertis.continue_symmetric_orbits", operation="dynamics.orbits.family_tracing"
+)
 def continue_symmetric_orbits(
     flow: TaylorFlow,
     orbit: PeriodicOrbit,

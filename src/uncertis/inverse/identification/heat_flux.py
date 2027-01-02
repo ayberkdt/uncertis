@@ -486,6 +486,10 @@ class SlabProperties:
 
 
 @_equation("EQ-INV-IHCP-001")
+@_scientific_method(
+    "uncertis.synthetic_ablator_slab",
+    operation="inverse.identification.demonstration_slab",
+)
 def synthetic_ablator_slab(*, back_coefficient: float = 0.0) -> SlabProperties:
     """Return a SYNTHETIC carbon-phenolic-like slab for illustrations and tests.
 
@@ -1010,6 +1014,9 @@ class SlabFluxOperator(OperatorBase):
 
 
 @_equation("EQ-INV-IHCP-001")
+@_scientific_method(
+    "uncertis.triangular_pulse", operation="inverse.identification.test_signal"
+)
 def triangular_pulse(
     time: float, peak: float, start: float, apex: float, end: float
 ) -> float:
@@ -1049,6 +1056,9 @@ def triangular_pulse(
 
 
 @_equation("EQ-INV-IHCP-001")
+@_scientific_method(
+    "uncertis.step_pulse", operation="inverse.identification.test_signal"
+)
 def step_pulse(time: float, level: float, start: float, end: float) -> float:
     """Return a rectangular (step) heat-flux pulse ``q(t)`` in W/m^2.
 
@@ -1108,6 +1118,9 @@ class SyntheticIHCPData:
     review="locator_checked",
     relation="background",
     note="Locator read in the archived open-access copy (doi.org).",
+)
+@_scientific_method(
+    "uncertis.synthetic_ihcp_data", operation="inverse.identification.synthetic_data"
 )
 def synthetic_ihcp_data(
     slab: SlabProperties,

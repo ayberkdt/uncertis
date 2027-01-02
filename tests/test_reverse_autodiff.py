@@ -7,6 +7,7 @@ import random
 import sys
 import unittest
 import warnings
+from array import array
 
 from uncertis.numerics import (
     GRADIENT_OPTIONS,
@@ -557,7 +558,8 @@ class ErrorTests(unittest.TestCase):
             x, y = v
             self.assertTrue(x < y and y > x and x <= 1.0 and y >= 2.0)
             self.assertTrue(x == 1.0 and x != y and bool(x))
-            self.assertEqual(hash(x), hash(1.0))
+            with self.assertRaisesRegex(AutodiffUnsupportedError, "cache"):
+                hash(x)
             self.assertIn("index=0", repr(x))
             self.assertTrue(M.isfinite(x) and not M.isnan(y) and not M.isinf(y))
             return -x + (+y)
@@ -595,6 +597,7 @@ class GradientEvaluatorTests(unittest.TestCase):
             (
                 "auto",
                 "auto-reverse",
+                "auto-recorded",
                 "autodiff",
                 "forward",
                 "reverse",
@@ -613,6 +616,13 @@ class GradientEvaluatorTests(unittest.TestCase):
                 repeated.value_and_gradient(point), strict.value_and_gradient(point)
             )
         self.assertEqual(repeated.method, "recorded")
+        quiet = GradientEvaluator(f, "auto-recorded", finite_difference=self.central)
+        for _ in range(30):
+            self.assertEqual(
+                quiet.value_and_gradient(point), strict.value_and_gradient(point)
+            )
+        self.assertEqual((quiet.method, quiet.fallback_reason), ("reverse", None))
+        self.assertTrue(quiet.repeats)
         forward = GradientEvaluator(f, "forward")
         self.assertEqual((forward.requested, forward.method), ("autodiff", "autodiff"))
         auto = GradientEvaluator(f, "auto-reverse", finite_difference=self.central)
@@ -623,8 +633,9 @@ class GradientEvaluatorTests(unittest.TestCase):
         self.assertAlmostEqual(finite.gradient(point)[0], expected[0], delta=1e-8)
 
         def float_only(v):
-            """Return a value through math.exp (not traceable)."""
-            return math.exp(v[0]) * v[1]
+            """Return a value through numbers of the language C (not traceable)."""
+            x, y = array("d", v)
+            return math.exp(x) * y
 
         fallback = GradientEvaluator(
             float_only, "auto-reverse", finite_difference=self.central
@@ -722,12 +733,12 @@ class SamplerTests(unittest.TestCase):
             sum(r.log_density_evaluations for r in reverse.statistics),
         )
 
-    def test_auto_reverse_falls_back_for_math_densities(self) -> None:
-        """A math.* density falls back to finite differences and says why."""
+    def test_auto_reverse_falls_back_for_float_only_densities(self) -> None:
+        """A density of floats falls back to finite differences and says why."""
 
         def density(x):
             """Float-only density."""
-            return -0.5 * math.fsum(v * v for v in x)
+            return -0.5 * math.fsum(v * v for v in array("d", x))
 
         result = quiet(
             no_u_turn_sampler,

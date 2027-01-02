@@ -20,6 +20,7 @@
 int add_programs(PyObject *module);
 int add_powers(PyObject *module);
 int add_replay(PyObject *module);
+int add_stiff(PyObject *module);
 int add_intervals(PyObject *module);
 int add_transforms(PyObject *module);
 int add_laws(PyObject *module);
@@ -45,10 +46,13 @@ static ONE_PER_THREAD int comparing;
 static PyObject *mismatch; /* the exception for a result that differs, set by Python */
 static PyObject *wrappers; /* a list of all wrapped functions */
 
+PyObject refused; /* only its address is used */
+
 typedef struct {
     PyObject_HEAD
     vectorcallfunc vectorcall;
     PyObject *function, *attributes, *references;
+    PyObject *error; /* an exception for the answer REFUSED, or NULL */
     const KernelEntry *kernel;
     const char *name;
     unsigned long long taken, declined;
@@ -59,7 +63,9 @@ static const KernelEntry *const tables[] = {dense_kernels, check_kernels, interv
                                             bin_kernels, statistics_kernels, elimination_kernels,
                                             law_kernels, count_kernels, sample_kernels,
                                             design_kernels, resampling_kernels, pair_kernels,
-                                            fit_kernels, NULL};
+                                            fit_kernels, chain_kernels, convergence_kernels,
+                                            spectral_kernels, triangle_kernels, sparse_lu_kernels,
+                                            krylov_kernels, taylor_kernels, NULL};
 
 #define LEVELS_OF(kernel) ((kernel)->levels > 0 ? (kernel)->levels : 2)
 
@@ -170,7 +176,7 @@ static PyObject *result_for(const KernelEntry *kernel, PyObject *function,
                             PyObject *const *args, size_t flags, PyObject *names)
 {
     PyObject *found = kernel->run(args, PyVectorcall_NARGS(flags), names);
-    if (found != NULL && function != NULL &&
+    if (found != NULL && found != REFUSED && function != NULL &&
         !confirmed(kernel->name, function, args, flags, names, found))
         Py_CLEAR(found);
     return found;
@@ -202,6 +208,106 @@ static PyObject *answer(const KernelEntry *kernel, PyObject *function, PyObject 
     return found;
 }
 
+/* A second attempt with the numbers as floats of Python, if they were something else and the
+ * function reads them so (see plain.c). A result is compared with the one that the function
+ * returns for the arguments as they were given. */
+static PyObject *answer_for_plain_numbers(const KernelEntry *kernel, PyObject *function,
+                                          PyObject *const *args, size_t flags, PyObject *names)
+{
+    const Py_ssize_t count = PyVectorcall_NARGS(flags);
+    const Py_ssize_t all = count + (names == NULL ? 0 : PyTuple_GET_SIZE(names));
+    PyObject *plain[16], *found = NULL;
+    Py_ssize_t made = 0;
+    int changed = 0;
+    for (; made < all && all <= 16; made++) {
+        PyObject *own = own_copy(args[made], LEVELS_OF(kernel));
+        if (own != NULL && made < count && made < 8 && (kernel->numbers >> made & 1))
+            Py_SETREF(own, plain_argument(own, LEVELS_OF(kernel), kernel->numbers, &changed));
+        if (own == NULL)
+            break;
+        plain[made] = own;
+    }
+    if (changed && made == all)
+        found = kernel->run(plain, count, names);
+    while (made > 0)
+        Py_DECREF(plain[--made]);
+    if (found != NULL && found != REFUSED && function != NULL &&
+        !confirmed(kernel->name, function, args, flags, names, found))
+        Py_CLEAR(found);
+    return found;
+}
+
+/* The same type of error with the same text and the same causes, as a new object */
+static PyObject *copied_error(PyObject *error)
+{
+    PyObject *args = attribute(error, "args"), *made = NULL;
+    PyObject *cause = PyException_GetCause(error);
+    if (args != NULL)
+        made = PyObject_Call((PyObject *)Py_TYPE(error), args, NULL);
+    if (made != NULL && cause != NULL) {
+        PyObject *reason = copied_error(cause);
+        if (reason == NULL)
+            Py_CLEAR(made);
+        else
+            PyException_SetCause(made, reason); /* it keeps the reference */
+    }
+    Py_XDECREF(args);
+    Py_XDECREF(cause);
+    return made;
+}
+
+/* Whether two errors have the same type, the same text and the same causes */
+static int same_errors(PyObject *one, PyObject *other)
+{
+    if (Py_TYPE(one) != Py_TYPE(other))
+        return 0;
+    PyObject *a = attribute(one, "args");
+    PyObject *b = attribute(other, "args");
+    PyObject *c = PyException_GetCause(one), *d = PyException_GetCause(other);
+    int same = a != NULL && b != NULL && PyObject_RichCompareBool(a, b, Py_EQ) == 1;
+    if (same)
+        same = c == NULL || d == NULL ? c == d : same_errors(c, d);
+    Py_XDECREF(a);
+    Py_XDECREF(b);
+    Py_XDECREF(c);
+    Py_XDECREF(d);
+    return same;
+}
+
+/* Raise the error of the function, whose reason a kernel has found. In the checked mode the
+ * function has to raise the same one. */
+static void raise_refusal(Wrapper *self, int checked, PyObject *const *args, size_t flags,
+                          PyObject *names)
+{
+    if (checked) {
+        PyObject *type, *value, *trace;
+        comparing = 1;
+        PyObject *found = PyObject_Vectorcall(self->function, args, flags, names);
+        comparing = 0;
+        if (found == NULL && (!PyErr_ExceptionMatches(PyExc_Exception) ||
+                              PyErr_ExceptionMatches(PyExc_MemoryError)))
+            return; /* see taken_back() */
+        PyErr_Fetch(&type, &value, &trace);
+        PyErr_NormalizeException(&type, &value, &trace);
+        const int same = value != NULL && same_errors(value, self->error);
+        PyErr_Clear();
+        if (!same)
+            PyErr_Format(mismatch, "the kernel %s refused with %R, the Python function %s %R",
+                         self->name, self->error, found != NULL ? "returned" : "raised",
+                         found != NULL ? found : value);
+        Py_XDECREF(found);
+        Py_XDECREF(type);
+        Py_XDECREF(value);
+        Py_XDECREF(trace);
+        if (!same)
+            return;
+    }
+    PyObject *error = copied_error(self->error);
+    if (error != NULL)
+        PyErr_SetObject((PyObject *)Py_TYPE(error), error);
+    Py_XDECREF(error);
+}
+
 static PyObject *call_wrapper(Wrapper *self, PyObject *const *args, size_t flags,
                               PyObject *names)
 {
@@ -209,9 +315,16 @@ static PyObject *call_wrapper(Wrapper *self, PyObject *const *args, size_t flags
     if (now != OFF) {
         if (names != NULL && PyTuple_GET_SIZE(names) == 0)
             names = NULL;
-        PyObject *found =
-            answer(self->kernel, now == CHECK ? self->function : NULL, args, flags, names);
-        if (found != NULL) {
+        PyObject *function = now == CHECK ? self->function : NULL;
+        PyObject *found = answer(self->kernel, function, args, flags, names);
+        if (found == NULL && self->kernel->numbers && !PyErr_Occurred())
+            found = answer_for_plain_numbers(self->kernel, function, args, flags, names);
+        if (found == REFUSED && self->error != NULL) {
+            COUNT_UP(self->taken, 1);
+            raise_refusal(self, now == CHECK, args, flags, names);
+            return NULL;
+        }
+        if (found != NULL && found != REFUSED) {
             COUNT_UP(self->taken, 1);
             return found;
         }
@@ -238,13 +351,14 @@ static PyObject *bind_wrapper(PyObject *self, PyObject *object, PyObject *type)
 static PyObject *reduce_wrapper(PyObject *self, PyObject *unused)
 {
     (void)unused;
-    return PyObject_GetAttrString(self, "__qualname__");
+    return attribute(self, "__qualname__");
 }
 
 static int visit_wrapper(Wrapper *self, visitproc visit, void *arg)
 {
     Py_VISIT(Py_TYPE(self));
     Py_VISIT(self->function);
+    Py_VISIT(self->error);
     Py_VISIT(self->attributes);
     return 0;
 }
@@ -252,6 +366,7 @@ static int visit_wrapper(Wrapper *self, visitproc visit, void *arg)
 static int clear_wrapper(Wrapper *self)
 {
     Py_CLEAR(self->function);
+    Py_CLEAR(self->error);
     Py_CLEAR(self->attributes);
     return 0;
 }
@@ -310,18 +425,25 @@ static PyTypeObject *wrapper_type;
 static PyObject *wrap(PyObject *module, PyObject *args)
 {
     const char *name;
-    PyObject *function;
+    PyObject *function, *error = NULL;
     (void)module;
-    if (!PyArg_ParseTuple(args, "sO", &name, &function))
+    if (!PyArg_ParseTuple(args, "sO|O", &name, &function, &error))
         return NULL;
     const KernelEntry *kernel = find_kernel(name);
     if (kernel == NULL)
         return NULL;
+    if (error == Py_None)
+        error = NULL;
+    if (error != NULL && !PyExceptionInstance_Check(error)) {
+        PyErr_SetString(PyExc_TypeError, "an exception or None is needed");
+        return NULL;
+    }
     Wrapper *self = (Wrapper *)wrapper_type->tp_alloc(wrapper_type, 0);
     if (self == NULL)
         return NULL;
     self->vectorcall = (vectorcallfunc)call_wrapper;
     self->function = Py_NewRef(function);
+    self->error = Py_XNewRef(error);
     self->kernel = kernel;
     self->name = kernel->name;
     if (PyList_Append(wrappers, (PyObject *)self) < 0)
@@ -344,7 +466,7 @@ static PyObject *attempt(PyObject *module, PyObject *const *args, Py_ssize_t cou
     if (kernel == NULL)
         return NULL;
     PyObject *found = answer(kernel, NULL, args + 1, (size_t)(count - 1), names);
-    if (found == NULL && !PyErr_Occurred())
+    if (found == REFUSED || (found == NULL && !PyErr_Occurred()))
         return Py_NewRef(Py_NotImplemented);
     return found;
 }
@@ -394,7 +516,8 @@ static PyObject *set_error(PyObject *module, PyObject *type)
 }
 
 /* sum_products(x, y, way): (sum, whether the rounding test decided). way 0: as the
- * kernels do it; 1: the exact sum alone; 2: the test alone, one lane.
+ * kernels do it; 1: the sum without errors alone; 2: the test alone, one lane; 4: the test with
+ * twice the digits alone; 5: in one of eight columns, and in the last one the opposite sum.
  * sum_products(x, y, 3, limit): (sum, False), or (0.0, True) if the sum is certain to be
  * at most ``limit`` in size. */
 static PyObject *sum_products(PyObject *module, PyObject *args)
@@ -428,7 +551,19 @@ static PyObject *sum_products(PyObject *module, PyObject *args)
     if (way == 0)
         fine = dot_rounded_once(room, room + size, size, &value);
     else if (way == 1)
-        fine = exact_sum(room, 1, room + size, size, &value);
+        fine = sum_of_parts(room, 1, room + size, size, &value);
+    else if (way == 4)
+        decided = sum_with_more_digits(room, 1, room + size, size, &value);
+    else if (way == 5) {
+        double sums[LANES] = {0.0}, *rows = doubles(LANES * size);
+        fine = rows != NULL;
+        for (Py_ssize_t k = 0; fine && k < LANES * size; k++)
+            rows[k] = k % LANES == 2 ? room[k / LANES] : k % LANES == 7 ? -room[k / LANES] : 1.0;
+        fine = fine && sums_of_columns(rows, LANES, size, 2, 8, room + size, sums);
+        PyMem_Free(rows);
+        value = sums[2];
+        decided = value == -sums[7];
+    }
     else if (way == 3) {
         fine = dot_unless_small(room, room + size, size, limit, &value);
         decided = fine == 2;
@@ -439,6 +574,30 @@ static PyObject *sum_products(PyObject *module, PyObject *args)
     if (!fine)
         return PyErr_NoMemory();
     return Py_BuildValue("(dO)", value, decided ? Py_True : Py_False);
+}
+
+/* length_in_lanes(x): (length, whether its last digit is certain) */
+static PyObject *length_in_lanes(PyObject *module, PyObject *vector)
+{
+    const Py_ssize_t size = length_of(vector);
+    double value = 0.0, largest = 0.0, *x = size < 1 ? NULL : doubles(size);
+    (void)module;
+    int fine = x != NULL && load_vector(vector, size, x, 1), exponent;
+    for (Py_ssize_t k = 0; fine && k < size; k++)
+        largest = fabs(x[k]) > largest ? fabs(x[k]) : largest;
+    fine = fine && largest > LEAST_LENGTH;
+    if (fine) {
+        frexp(largest, &exponent);
+        fine = 1 + quick_length(x, 1, size, ldexp(1.0, -exponent), &value);
+        value = ldexp(value, exponent);
+    }
+    PyMem_Free(x);
+    if (!fine) {
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_ValueError, "a vector of moderate floats is needed");
+        return NULL;
+    }
+    return Py_BuildValue("(dO)", value, fine == 2 ? Py_True : Py_False);
 }
 
 /* python_sum(x, y): the sum of products as math.sumprod or math.fsum forms it */
@@ -492,6 +651,16 @@ static PyObject *arithmetic(PyObject *module, PyObject *unused)
     Py_RETURN_NONE;
 }
 
+/* Whether the C library rounds fma once. The start is volatile, so that the compiler cannot find
+ * the answer itself. */
+static PyObject *exact_rests(PyObject *module, PyObject *unused)
+{
+    volatile unsigned long long start = 1;
+    (void)module;
+    (void)unused;
+    return PyBool_FromLong(rests_are_exact(start));
+}
+
 /* Options such as -Ofast can add code to a module that lets the processor replace small
  * numbers by zero, in the whole thread and as soon as the module is loaded. This takes it
  * back. Return whether that is possible here. */
@@ -520,6 +689,33 @@ int look(double *work)
     return !stopped;
 }
 
+PyObject *attribute(PyObject *object, const char *name)
+{
+    PyObject *key = PyUnicode_InternFromString(name);
+    PyObject *found = key == NULL ? NULL : PyObject_GetAttr(object, key);
+    Py_XDECREF(key);
+    return found;
+}
+
+PyObject *call_method(PyObject *object, const char *name, PyObject *argument)
+{
+    PyObject *method = attribute(object, name), *found = NULL;
+    if (method != NULL)
+        found = PyObject_Vectorcall(method, &argument, argument != NULL, NULL);
+    Py_XDECREF(method);
+    return found;
+}
+
+int taken_back(void)
+{
+    if (PyErr_Occurred() == NULL)
+        return 1;
+    if (!PyErr_ExceptionMatches(PyExc_Exception) || PyErr_ExceptionMatches(PyExc_MemoryError))
+        return 0;
+    PyErr_Clear();
+    return 1;
+}
+
 static PyObject *look_after(PyObject *module, PyObject *number)
 {
     const double given = PyFloat_AsDouble(number), before = between_looks;
@@ -546,9 +742,28 @@ static PyObject *kernel_names(PyObject *module, PyObject *unused)
     return found;
 }
 
+/* The kernels that may read other numbers than floats of Python, with their ``numbers`` */
+static PyObject *kernel_numbers(PyObject *module, PyObject *unused)
+{
+    PyObject *found = PyDict_New();
+    (void)module;
+    (void)unused;
+    for (int t = 0; found != NULL && tables[t] != NULL; t++)
+        for (const KernelEntry *entry = tables[t]; found != NULL && entry->name != NULL; entry++) {
+            PyObject *numbers = entry->numbers ? PyLong_FromLong(entry->numbers) : NULL;
+            if (numbers != NULL && PyDict_SetItemString(found, entry->name, numbers) < 0)
+                Py_CLEAR(found);
+            Py_XDECREF(numbers);
+        }
+    if (PyErr_Occurred())
+        Py_CLEAR(found);
+    return found;
+}
+
 static PyMethodDef functions_of_module[] = {
     {"wrap", wrap, METH_VARARGS,
-     "wrap(name, function)\n--\n\nReturn a callable that asks a kernel before the function."},
+     "wrap(name, function, error=None)\n--\n\nReturn a callable that asks a kernel before the "
+     "function. ``error`` is what the function raises when the kernel refuses."},
     {"attempt", (PyCFunction)(void (*)(void))attempt, METH_FASTCALL | METH_KEYWORDS,
      "attempt(name, *args, **kwargs)\n--\n\nReturn the result of a kernel, or "
      "NotImplemented."},
@@ -558,6 +773,9 @@ static PyMethodDef functions_of_module[] = {
     {"kernel_names", kernel_names, METH_NOARGS,
      "kernel_names()\n--\n\nReturn the names of all kernels, and how many containers lie "
      "inside of each other in their arguments."},
+    {"kernel_numbers", kernel_numbers, METH_NOARGS,
+     "kernel_numbers()\n--\n\nReturn which arguments of a kernel may hold other numbers than "
+     "floats of Python."},
     {"set_mode", set_mode, METH_O,
      "set_mode(mode)\n--\n\nSet 0 (off), 1 (on) or 2 (check) and return the mode before."},
     {"set_error", set_error, METH_O,
@@ -565,11 +783,15 @@ static PyMethodDef functions_of_module[] = {
     {"look_after", look_after, METH_O,
      "look_after(operations)\n--\n\nSet how often long loops look for signals; return the "
      "number before."},
+    {"length_in_lanes", length_in_lanes, METH_O,
+     "length_in_lanes(x)\n--\n\nReturn the length and whether its last digit is certain."},
     {"sum_products", sum_products, METH_VARARGS,
      "sum_products(x, y, way)\n--\n\nReturn the sum and whether the rounding test decided."},
     {"python_sum", python_sum, METH_VARARGS,
      "python_sum(x, y)\n--\n\nReturn a sum of products as the interpreter forms it."},
     {"square", square_of, METH_O, "square(x)\n--\n\nReturn x ** 2 as the kernels form it."},
+    {"exact_rests", exact_rests, METH_NOARGS,
+     "exact_rests()\n--\n\nReturn whether fma gives the rest of a rounded product."},
     {"arithmetic", arithmetic, METH_NOARGS,
      "arithmetic()\n--\n\nReturn the first violated assumption about arithmetic, or None."},
     {"keep_small_numbers", keep_small_numbers, METH_NOARGS,
@@ -629,9 +851,9 @@ PyMODINIT_FUNC PyInit__compiled(void)
         PyModule_AddStringConstant(module, "COMPILER", BUILT_BY) < 0 ||
         PyModule_AddIntConstant(module, "OWN_FUNCTIONS", OWN_FUNCTIONS) < 0 ||
         PyModule_AddIntConstant(module, "LANES", LANES) < 0 || add_programs(module) < 0 ||
-        add_powers(module) < 0 || add_replay(module) < 0 || add_intervals(module) < 0 ||
-        add_transforms(module) < 0 || add_laws(module) < 0 || add_samples(module) < 0 ||
-        add_sources(module) < 0) {
+        add_powers(module) < 0 || add_replay(module) < 0 || add_stiff(module) < 0 ||
+        add_intervals(module) < 0 || add_transforms(module) < 0 || add_laws(module) < 0 ||
+        add_samples(module) < 0 || add_sources(module) < 0) {
         Py_DECREF(module);
         return NULL;
     }

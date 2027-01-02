@@ -40,6 +40,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.stats.distributions import Binomial, FisherF, StudentT
 from uncertis.stats.inference import t_test_power
@@ -69,6 +70,9 @@ _NORMAL = STANDARD_NORMAL
 
 
 @_equation("EQ-MEAS-PLAN-001")
+@_scientific_method(
+    "uncertis.noncentral_f_sf", operation="stats.distribution.survival_probability"
+)
 def noncentral_f_sf(x: float, df1: float, df2: float, noncentrality: float) -> float:
     """Return ``P(F' > x)`` for the noncentral F distribution.
 
@@ -457,6 +461,7 @@ def sequential_crossing_probability(
         [EQ-MEAS-PLAN-005].
 
     """
+    boundaries = plain(boundaries)
     if len(boundaries) != len(information_fractions) or not boundaries:
         raise ValueError("one boundary per look is required")
     c = [_positive(v, "boundary") for v in boundaries]
@@ -616,9 +621,9 @@ class ShiftSampleSize:
         n_normal: ``((z_(1-a) + z_(1-b)) / delta)^2`` (two-sided uses
             ``z_(1-a/2)``), unrounded.
         t_history: Rounded-up sizes of the t iteration, starting from
-            ``ceil(n_normal)`` and ending at its fixed point.
+            ``ceil(n_normal)`` and ending at the final size.
         n_t_first_iteration: Unrounded value of the first t iteration.
-        n: The final size (the fixed point).
+        n: The final size, the smallest one that the t formula accepts.
         exact_power: Exact noncentral-t power at ``n``.
 
     References:
@@ -647,6 +652,14 @@ def shift_sample_size(
 ) -> ShiftSampleSize:
     """Return the one-sample size for a shift of ``delta`` standard deviations.
 
+    The final size is the smallest ``n`` with ``((t_(1-a) + t_(1-b)) /
+    delta)^2 <= n`` for ``n - 1`` degrees of freedom. The left side falls with
+    ``n``, so the iteration either stops there or alternates between a size that
+    is too small and one that is large enough; the sizes between the two are
+    then tried in order. The formula is an approximation: for shifts from 0.05
+    to 4 and errors from 0.001 to 0.3 the exact power was below ``1 - beta`` by
+    up to 0.11 for six readings and 0.01 from thirty readings on.
+
     Args:
         shift_in_sd: Shift ``delta`` in units of the standard deviation.
         alpha: Type I error.
@@ -658,8 +671,7 @@ def shift_sample_size(
         final size.
 
     Raises:
-        ValueError: If an argument is outside its domain or the iteration
-            does not settle within 50 steps.
+        ValueError: If an argument is outside its domain.
 
     References:
         [EQ-MEAS-PLAN-006], [REF-NIST-SEMATECH-SAMPLE-SIZE].
@@ -672,20 +684,29 @@ def shift_sample_size(
         raise ValueError("sided must be 'one' or 'two'")
     q = 1.0 - a if sided == "one" else 1.0 - a / 2.0
     n_normal = ((_NORMAL.inv_cdf(q) + _NORMAL.inv_cdf(1.0 - b)) / delta) ** 2
+
+    def needed(n: int) -> float:
+        """Return the size that the formula gives with the t law of ``n`` readings.
+
+        References:
+            [EQ-MEAS-PLAN-006], [REF-NIST-SEMATECH-SAMPLE-SIZE].
+
+        """
+        law = StudentT(n - 1)
+        return ((float(law.quantile(q)) + float(law.quantile(1.0 - b))) / delta) ** 2
+
     history = [max(2, math.ceil(n_normal))]
-    first = math.nan
-    for _ in range(50):
-        df = history[-1] - 1
-        tq = StudentT(df)
-        value = ((float(tq.quantile(q)) + float(tq.quantile(1.0 - b))) / delta) ** 2
-        if math.isnan(first):
-            first = value
-        nxt = max(2, math.ceil(value))
-        history.append(nxt)
-        if nxt == history[-2]:
-            break
-    else:
-        raise ValueError("the t iteration did not settle")
+    first = needed(history[0])
+    size = max(2, math.ceil(first))
+    while size not in history:
+        history.append(size)
+        size = max(2, math.ceil(needed(size)))
+    if size != history[-1]:
+        # the iteration alternates between two sizes, and the smaller is not enough
+        size = min(size, history[-1]) + 1
+        while needed(size) > size:
+            size += 1
+    history.append(size)
     n = history[-1]
     if sided == "one":
         power = t_test_power(delta, n, alpha=a, alternative="greater")

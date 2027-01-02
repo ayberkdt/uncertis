@@ -52,7 +52,9 @@ from uncertis.core import (
     resolve_stream,
 )
 from uncertis.core._checks import known_number
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg import (
+    cholesky_semidefinite,
     inverse_spd,
     log_det_spd,
     solve_spd,
@@ -135,8 +137,9 @@ def _correlation_matrix(
         ``C`` with a unit diagonal, or ``None`` when ``C`` is the identity.
 
     Raises:
-        ValueError: If an index is out of range, a pair repeats a lab or a
-            correlation is outside ``(-1, 1)``.
+        ValueError: If an index is out of range, a pair repeats a lab, a
+            correlation is outside ``(-1, 1)`` or no joint law has these
+            correlations.
 
     References:
         [EQ-MEAS-ILC-001]. No mathematical equation is evaluated.
@@ -152,7 +155,15 @@ def _correlation_matrix(
         if not -1.0 < value < 1.0:
             raise ValueError("correlations must lie in (-1, 1)")
         c[i][j] = c[j][i] = value
-    return tuple(tuple(row) for row in c)
+    matrix = tuple(tuple(row) for row in c)
+    try:
+        cholesky_semidefinite(matrix)
+    except ValueError as error:
+        raise ValueError(
+            "no joint law has these correlations: their matrix is not positive "
+            "semidefinite"
+        ) from error
+    return matrix
 
 
 # --------------------------------------------------------------- the fit
@@ -886,6 +897,10 @@ def degrees_of_equivalence(fit: ConsensusFit) -> tuple[DegreeOfEquivalence, ...]
 
 @_equation("EQ-MEAS-ILC-004")
 @_source("REF-COX-2002", where=None, relation="background")
+@_scientific_method(
+    "uncertis.participant_covariance",
+    operation="measurement.comparison.consensus_covariance",
+)
 def participant_covariance(fit: ConsensusFit, index: int) -> float:
     """Return ``cov(x_i, mu)`` of a participant with a consensus it helped form.
 
@@ -1236,6 +1251,7 @@ def consensus_monte_carlo(
     if replicates < 100:
         raise ValueError("at least 100 replicates are required")
     p = require_probability(level, name="level")
+    dof = plain(dof)
     if dof is None:
         nus = [uncertainty_degrees_of_freedom(fit.u)] * fit.size
     elif isinstance(dof, Sequence):

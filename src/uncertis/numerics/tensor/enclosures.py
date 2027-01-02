@@ -59,6 +59,7 @@ from itertools import product
 from typing import Any, Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError, _TapeOperand
@@ -1526,6 +1527,9 @@ def _rows(numbers: Vector, width: int) -> list[Vector]:
 
 
 @_equation("EQ-TEN-ENC-001")
+@_scientific_method(
+    "uncertis.train_model_variables", operation="numerics.tensor.model_variables"
+)
 def train_model_variables(
     box: Sequence[Pair],
     *,
@@ -1585,6 +1589,7 @@ def train_model_variables(
 @_equation("EQ-TEN-ENC-002")
 @_equation("EQ-TEN-ENC-003")
 @_source("REF-RAJYAGURU-ETAL-2017", where=None, relation="background")
+@_scientific_method("uncertis.train_model", operation="numerics.tensor.function_model")
 def train_model(
     function: Callable[[Any], Any],
     box: Sequence[Pair],
@@ -1632,6 +1637,9 @@ def train_model(
 
 @_equation("EQ-TEN-ENC-001")
 @_source("REF-NIST-DLMF-ORTHOGONAL", where=None, relation="background")
+@_scientific_method(
+    "uncertis.train_model_from_coefficients", operation="numerics.tensor.function_model"
+)
 def train_model_from_coefficients(
     coefficients: TensorTrain,
     box: Sequence[Pair],

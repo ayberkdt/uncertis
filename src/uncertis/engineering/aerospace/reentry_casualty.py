@@ -131,6 +131,7 @@ STEFAN_BOLTZMANN = 5.670374419e-8
 _H_REF = 7200.0  # m, reference scale height used only to size the time step
 _CHUNK = 8  # integration steps between event checks
 _RELAX = 2.0  # largest rate*step of the drag relaxation (RK4 stable below 2.78)
+_HEATING_STEPS = 16  # least number of steps in which the present heating demises
 _NAME_PATTERN = re.compile(r"^[A-Za-z0-9_]+$")
 _S_TH, _S_H, _S_V, _S_G, _S_Q, _S_E = range(6)
 
@@ -484,6 +485,10 @@ def plate_fragment(
 
 @_equation("EQ-AERO-CASUALTY-003")
 @_source("REF-SUTTON-GRAVES-1971", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demonstration_materials",
+    operation="engineering.aerospace.reentry_casualty.demonstration_materials",
+)
 def demonstration_materials() -> dict[str, Material]:
     """Return three SYNTHETIC materials of aluminium-, titanium- and steel-like order.
 
@@ -511,6 +516,10 @@ def demonstration_materials() -> dict[str, Material]:
 
 @_equation("EQ-AERO-CASUALTY-009")
 @_source("REF-SUTTON-GRAVES-1971", where=None, relation="background")
+@_scientific_method(
+    "uncertis.demonstration_fragments",
+    operation="engineering.aerospace.demonstration_fragments",
+)
 def demonstration_fragments() -> tuple[Fragment, ...]:
     """Return a SYNTHETIC four-fragment set (tank, panel, shaft, box).
 
@@ -714,6 +723,36 @@ def _fragment_rhs(
     return rhs
 
 
+def _heating_rate(
+    fragment: Fragment, flux: float, temperature: float, demise_energy: float
+) -> float:
+    """Return the rate that a step has to resolve in the heat balance.
+
+    It is the larger of two rates: that of the temperature towards the one at which
+    the fragment radiates what it absorbs, and ``_HEATING_STEPS`` times that of the
+    demise with the present heating.
+
+    Args:
+        fragment: The fragment.
+        flux: Heat flux at the stagnation point in W/m^2, zero or more.
+        temperature: Present temperature in K.
+        demise_energy: ``E_dem`` in J.
+
+    Returns:
+        The rate in 1/s. A step times the rate is at most one.
+
+    References:
+        [EQ-AERO-CASUALTY-001], [EQ-AERO-CASUALTY-002].
+
+    """
+    material = fragment.material
+    absorbed = fragment.heating_shape_factor * fragment.reference_area * flux
+    radiator = material.emissivity * STEFAN_BOLTZMANN * fragment.surface_area
+    warmest = max(temperature, (absorbed / radiator) ** 0.25)
+    settling = 4.0 * radiator * warmest**3 / (fragment.mass * material.specific_heat)
+    return max(settling, _HEATING_STEPS * absorbed / demise_energy)
+
+
 @_equation("EQ-AERO-CASUALTY-001")
 @_equation("EQ-AERO-CASUALTY-002")
 @_equation("EQ-AERO-CASUALTY-003")
@@ -749,8 +788,11 @@ def simulate_fragment(
     ``dE/dt = f_s A q_SG - epsilon sigma S T(E)^4`` ([EQ-AERO-CASUALTY-001],
     [EQ-AERO-CASUALTY-002]). The step is recomputed every 8 steps as the
     smallest of ``max_step``, ``2.0 / lambda`` (``lambda = rho V / beta`` the
-    drag relaxation rate, keeping RK4 stable) and ``resolution`` scale heights
-    of altitude change. The ground is located by bisection of one sub-step
+    drag relaxation rate, keeping RK4 stable), ``resolution`` scale heights of
+    altitude change, a sixteenth of the time in which the present heating would
+    demise the fragment, and the time in which its temperature settles where it
+    radiates what it absorbs. The last two matter for thin plates, which melt or
+    settle within seconds. The ground is located by bisection of one sub-step
     (``|h| < 1e-4`` m). Physical failures are reported in ``status``; invalid
     arguments raise.
 
@@ -841,6 +883,10 @@ def simulate_fragment(
         needed = step_cap
         if rate > 0.0:
             needed = min(needed, _RELAX / rate)
+        warmth = _temperature(state[_S_E], mass, material, t0_k)
+        rate = _heating_rate(fragment, rhs(0.0, state)[_S_Q], warmth, e_dem)
+        if rate > 0.0:
+            needed = min(needed, 1.0 / rate)
         vertical = max(v * abs(math.sin(state[_S_G])), 1.0)
         needed = max(min(needed, res * _H_REF / vertical), 1e-3)
         halvings = max(0, math.ceil(math.log2(step_cap / needed)))
@@ -857,7 +903,7 @@ def simulate_fragment(
         dt = choose_step(state)
         try:
             chunk = integrate_fixed_step(rhs, time, state, step=dt, steps=_CHUNK)
-        except ValueError as error:
+        except (ValueError, OverflowError) as error:
             status, reason, running = "numerical_failure", str(error), False
             continue
         for index in range(1, _CHUNK + 1):

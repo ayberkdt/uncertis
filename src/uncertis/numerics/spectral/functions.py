@@ -17,11 +17,15 @@ Main entry points:
 
 Assumptions:
     The function is analytic near all eigenvalues. Principal branches are used.
+    States can have units that differ much, because all functions are formed in balanced
+    units.
 
 Common pitfalls:
     - Two eigenvalues on both sides of the cut of ``log`` or ``sqrt``, for example a
-      pair near the negative axis, have no common power series there. The functions here
-      refuse such a matrix.
+      pair near the negative axis, have no common power series there. They are kept in
+      two blocks, and the closer they are, the larger are the errors.
+      ``matrix_function_with_error`` tells how large, and without a digit left the
+      functions raise ``ArithmeticError``.
     - A small residual is not a small error. ``function_condition`` tells the size of
       the error that rounding of ``A`` alone causes.
 
@@ -37,17 +41,30 @@ import cmath
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core.kernels import compiled as _compiled
 from uncertis.numerics.differential_algebra import complex_expansion
-from uncertis.numerics.spectral import _matrices as m
-from uncertis.numerics.spectral.schur import (
-    ordered,
-    triangular_sylvester,
-    triangularized,
+from uncertis.numerics.differential_algebra.complex_series import (
+    Places,
+    expansion_beside_cuts,
+    on_two_sides,
 )
+from uncertis.numerics.linalg._complex_rows import triangular_sylvester
+from uncertis.numerics.linalg._exponential import (
+    MOST_LOST,
+    disturbed,
+    exponential_of_triangle,
+    have_digits,
+)
+from uncertis.numerics.spectral import _digits as digits
+from uncertis.numerics.spectral import _matrices as m
+from uncertis.numerics.spectral._small import settle_small_eigenvalues
+from uncertis.numerics.spectral.schur import ordered, triangularized
 
 __all__ = [
     "BranchCutError",
@@ -101,6 +118,9 @@ class FunctionCondition:
 @_equation("EQ-SPEC-FUN-001")
 @_source("REF-DAVIES-HIGHAM-2003", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_function", operation="numerics.spectral.matrix_function"
+)
 def matrix_function(function: Analytic, matrix: Sequence[Sequence[Any]]) -> Result:
     """Return ``f(A)`` for an analytic function.
 
@@ -126,6 +146,9 @@ def matrix_function(function: Analytic, matrix: Sequence[Sequence[Any]]) -> Resu
 @_equation("EQ-SPEC-FUN-001")
 @_source("REF-DAVIES-HIGHAM-2003", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_function_with_error", operation="numerics.spectral.matrix_function"
+)
 def matrix_function_with_error(
     function: Analytic, matrix: Sequence[Sequence[Any]]
 ) -> tuple[Result, float]:
@@ -140,7 +163,9 @@ def matrix_function_with_error(
         matrix: A square matrix.
 
     Returns:
-        The matrix and the estimate in the norm of Frobenius.
+        The matrix and the estimate in the norm of Frobenius. If the matrix was
+        balanced, the estimate is the one in balanced units times the largest quotient
+        of two units.
 
     Raises:
         ArithmeticError: If the rounding errors would leave no digit.
@@ -149,20 +174,21 @@ def matrix_function_with_error(
         [EQ-SPEC-FUN-001], [REF-DAVIES-HIGHAM-2003], [REF-HIGHAM-2008].
 
     """
-    t, q = triangularized(m.checked(matrix))
-    value, error, _ = _triangular_function(function, t, q)
-    if not math.isfinite(m.size(value)):
-        raise ArithmeticError("the function is not finite at an eigenvalue")
-    if not error <= 0.1 * m.size(value) and error > 0.0:
-        raise ArithmeticError(
-            "the eigenvalues are too close and the matrix is too far from normal"
-        )
-    return _realized(_back(q, value), matrix, function), error
+    rows = m.checked(matrix)
+    t, q, units, zeros = _form(rows)
+    if zeros:  # They may be other small numbers on the diagonal of the triangle.
+        complex_expansion(function, 0.0j, zeros - 1)
+    value, error = _with_digits(function, rows, t, q, units)
+    found = _realized(value, units, matrix, function)
+    return found, error * (max(units) / min(units))
 
 
 @_equation("EQ-SPEC-FUN-002")
 @_source("REF-AL-MOHY-HIGHAM-2012", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_logarithm", operation="numerics.spectral.matrix_logarithm"
+)
 def matrix_logarithm(matrix: Sequence[Sequence[Any]]) -> Result:
     """Return the principal logarithm, whose eigenvalues have angles below ``pi``.
 
@@ -172,22 +198,78 @@ def matrix_logarithm(matrix: Sequence[Sequence[Any]]) -> Result:
 
     Raises:
         BranchCutError: If an eigenvalue is zero or on the negative real axis.
+        ArithmeticError: If rounding errors of the matrix leave no digit.
 
     References:
         [EQ-SPEC-FUN-002], [REF-AL-MOHY-HIGHAM-2012], [REF-HIGHAM-2008].
 
     """
-    t, q = triangularized(m.checked(matrix))
-    _off_the_cut(t, "logarithm")
-    n = len(t)
-    start = t
-    count = 0
-    while m.size(m.combined(t, m.unit(n), -1.0)) > 0.25:
+    rows = m.checked(matrix)
+    t, q, units, zeros = _form(rows)
+    _off_the_cut(rows, t, zeros, "logarithm")
+    value, change = _logarithm(rows, t, q, units)
+    return _finished(value, change, q, units, matrix, "logarithm")
+
+
+@_equation("EQ-SPEC-FUN-002")
+def _logarithm(
+    rows: Rows, t: Rows, q: Rows, units: Sequence[float]
+) -> tuple[Rows, Rows]:
+    """Return the logarithm of a triangle, and its error if that may be large.
+
+    Args:
+        rows: The matrix.
+        t: The triangle of its form.
+        q: The unitary matrix of the form.
+        units: The units in which the matrix is balanced.
+
+    Returns:
+        The logarithm and its change by the errors of the form, which is empty if they
+        do not matter.
+
+    References:
+        [EQ-SPEC-FUN-002], [EQ-SPEC-DIG-001]. No other equation is evaluated.
+
+    """
+    roots = _roots(t)
+    found = _triangular_logarithm(t, roots)
+    if not roots or not digits.is_exposed(roots[0]):
+        return found, []
+    rest = digits.residual((_level(rows, units),), t, q)
+    return found, digits.change_of_logarithm(roots, rest, _GAUSS)
+
+
+@_equation("EQ-SPEC-FUN-002")
+def _roots(t: Rows) -> list[Rows]:
+    """Return the roots of a triangle until one is close to the unit matrix.
+
+    Raises:
+        ArithmeticError: If the roots do not approach the unit matrix.
+
+    References:
+        [EQ-SPEC-FUN-002]. No other equation is evaluated.
+
+    """
+    one = m.unit(len(t))
+    roots: list[Rows] = []
+    while m.size(m.combined(t, one, -1.0)) > 0.25:
         t = _triangular_root(t)
-        count += 1
-        if count > 100:
+        roots.append(t)
+        if len(roots) > 100:
             raise ArithmeticError("the roots do not approach the unit matrix")
-    near = m.combined(t, m.unit(n), -1.0)
+    return roots
+
+
+@_equation("EQ-SPEC-FUN-002")
+def _triangular_logarithm(start: Rows, roots: Sequence[Rows]) -> Rows:
+    """Return the logarithm of an upper triangular matrix from its roots.
+
+    References:
+        [EQ-SPEC-FUN-002]. No other equation is evaluated.
+
+    """
+    n, count = len(start), len(roots)
+    near = m.combined(roots[-1] if roots else start, m.unit(n), -1.0)
     _exact_differences(near, start, count)
     # log(I + X) = integral_0^1 X (I + s X)^(-1) ds with Gauss's rule.
     total = m.scaled(near, 0.0)
@@ -197,39 +279,54 @@ def matrix_logarithm(matrix: Sequence[Sequence[Any]]) -> Result:
     total = m.scaled(total, 2.0**count)
     for i in range(n):
         total[i][i] = cmath.log(start[i][i])
-    return _realized(_back(q, total), matrix, None)
+    return total
 
 
 @_equation("EQ-SPEC-FUN-003")
 @_source("REF-BJORCK-HAMMARLING-1983", where=None, relation="background")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.matrix_square_root", operation="numerics.spectral.matrix_square_root"
+)
 def matrix_square_root(matrix: Sequence[Sequence[Any]]) -> Result:
     """Return the principal square root, whose eigenvalues have no negative real part.
 
     Raises:
         BranchCutError: If an eigenvalue is on the negative real axis, or if zero is an
             eigenvalue more than once.
+        ArithmeticError: If rounding errors of the matrix leave no digit.
 
     References:
         [EQ-SPEC-FUN-003], [REF-BJORCK-HAMMARLING-1983], [REF-HIGHAM-2008].
 
     """
-    t, q = triangularized(m.checked(matrix))
-    _off_the_cut(t, "square root", zero=True)
-    return _realized(_back(q, _triangular_root(t)), matrix, None)
+    rows = m.checked(matrix)
+    t, q, units, zeros = _form(rows)
+    _off_the_cut(rows, t, zeros, "square root", zero=True)
+    root, change = _triangular_root(t), []
+    if zeros or digits.is_exposed(root):
+        rest = digits.residual((_level(rows, units),), t, q)
+        change = digits.change_of_root(root, rest)
+    return _finished(root, change, q, units, matrix, "square root")
 
 
 @_equation("EQ-SPEC-FUN-003")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method("uncertis.matrix_power", operation="numerics.spectral.matrix_power")
 def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
     """Return ``A^p = exp(p log(A))`` on the principal branch.
 
-    Whole exponents use repeated products and allow every matrix with an inverse, and
-    every matrix if ``p >= 0``.
+    Whole exponents use squares and products and allow every matrix with an inverse,
+    and every matrix if ``p >= 0``. If large numbers cancel in them, as for matrices far
+    from normal ones, the products are formed with the triangular form.
 
     Raises:
         BranchCutError: If the exponent is not whole and an eigenvalue is zero or on the
             negative real axis.
+        ArithmeticError: If the power of a real matrix gets large imaginary parts, or if
+            rounding errors of the matrix leave no digit.
+        OverflowError: If a power of an eigenvalue leaves the range of floating point.
+        ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
 
     References:
         [EQ-SPEC-FUN-003], [REF-HIGHAM-2008].
@@ -239,28 +336,124 @@ def matrix_power(matrix: Sequence[Sequence[Any]], exponent: float) -> Result:
     if not math.isfinite(exponent):
         raise ValueError("the exponent must be finite")
     if float(exponent).is_integer():
-        steps = abs(int(exponent))
-        found, base = m.unit(len(rows)), rows
-        if exponent < 0:
-            t, q = triangularized(rows)
-            if any(t[i][i] == 0.0 for i in range(len(t))):
-                raise ZeroDivisionError("the matrix has no inverse")
-            base = _back(q, _upper_solved(t, m.unit(len(t))))
-        while steps:
-            if steps & 1:
-                found = m.product(found, base)
-            steps >>= 1
-            if steps:
-                base = m.product(base, base)
+        level, units = m.balanced(rows)
+        found = m.in_units(whole_power(level, int(exponent)), units)
         return m.as_result(found, m.is_real(matrix))
+    t, q, units, zeros = _form(rows)
+    _off_the_cut(rows, t, zeros, "power")
+    logarithm, change = _logarithm(rows, t, q, units)
+    found = exponential_of_triangle(m.scaled(logarithm, exponent))
+    if change:
+        change = digits.change_of_power(logarithm, change, exponent)
+    return _finished(found, change, q, units, matrix, "power")
+
+
+@_equation("EQ-SPEC-FUN-003")
+def whole_power(rows: Rows, exponent: int, *, checked: bool = True) -> Rows:
+    """Return a whole power of a balanced matrix by squares and products.
+
+    If they lose digits, the triangular form of the matrix is multiplied.
+
+    Args:
+        rows: The matrix.
+        exponent: The exponent.
+        checked: Whether a result without a digit is an error. A caller that estimates
+            the effect of rounding errors itself does not need this.
+
+    Raises:
+        ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
+        ArithmeticError: If rounding errors of the matrix leave no digit of the power.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
+    base = rows
+    if exponent < 0:
+        t, q = _inverse(rows)
+        base = _back(q, t)
+    found, lost = _products(base, abs(exponent))
+    if lost <= MOST_LOST:
+        return found
+    found = _power_of_triangle(rows, exponent)
+    if checked:
+        other = _power_of_triangle(disturbed(rows), exponent)
+        if not have_digits(found, other):
+            raise ArithmeticError(
+                "rounding errors of the matrix leave no digit of its power"
+            )
+    return found
+
+
+@_equation("EQ-SPEC-FUN-003")
+def _power_of_triangle(rows: Sequence[Sequence[complex]], exponent: int) -> Rows:
+    """Return a whole power by squares and products of the triangular form.
+
+    Raises:
+        ZeroDivisionError: If the exponent is negative and the matrix has no inverse.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
+    level = [list(row) for row in rows]
+    t, q = triangularized(level) if exponent > 0 else _inverse(level)
+    return _back(q, _products(t, abs(exponent))[0])
+
+
+@_equation("EQ-SPEC-FUN-003")
+def _inverse(rows: Rows) -> tuple[Rows, Rows]:
+    """Return the triangle ``T^(-1)`` and ``Q`` of the inverse ``Q T^(-1) Q*``.
+
+    Raises:
+        ZeroDivisionError: If an eigenvalue is zero.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
     t, q = triangularized(rows)
-    _off_the_cut(t, "power")
-    value, _, _ = _triangular_function(lambda x: x**exponent, t, q)
-    return _realized(_back(q, value), matrix, None)
+    if settle_small_eigenvalues(rows, t, q):
+        raise ZeroDivisionError("the matrix has no inverse")
+    return _upper_solved(t, m.unit(len(t))), q
+
+
+@_equation("EQ-SPEC-FUN-003")
+def _products(base: Rows, steps: int) -> tuple[Rows, float]:
+    """Return a power from squares and products, and how many digits they lose.
+
+    A product ``X Y`` multiplies relative errors by ``r(X) r(Y) / r(X Y)`` with the root
+    mean square ``r`` of the singular values. Without negative or complex entries
+    nothing can cancel.
+
+    References:
+        [EQ-SPEC-FUN-003], [EQ-LINALG-LTI-001]. No other equation is evaluated.
+
+    """
+    signed = any(v.imag != 0.0 or v.real < 0.0 for row in base for v in row)
+    root = math.sqrt(len(base))
+    found = m.unit(len(base))
+    size, strength = root, m.size(base)  # of the result and of the squares
+    lost, worn = 1.0, 1.0  # by them
+    while steps:
+        if steps & 1:
+            found = m.product(found, base)
+            before, size = size, m.size(found) if signed else 0.0
+            lost = max(lost, worn)
+            if size > 0.0:
+                lost *= max(before / size * strength / root, 1.0)
+        steps >>= 1
+        if steps:
+            base = m.product(base, base)
+            before, strength = strength, m.size(base) if signed else 0.0
+            if strength > 0.0:
+                worn *= max(before / strength * before / root, 1.0)
+    return found, lost
 
 
 @_equation("EQ-SPEC-SCHUR-002")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method("uncertis.matrix_sign", operation="numerics.spectral.matrix_sign")
 def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
     """Return the matrix with ``+1`` and ``-1`` for the two halves of the plane.
 
@@ -268,35 +461,50 @@ def matrix_sign(matrix: Sequence[Sequence[Any]]) -> Result:
     ``A`` has a positive real part and ``-1`` where it is negative.
 
     Raises:
-        BranchCutError: If an eigenvalue is on the imaginary axis.
+        BranchCutError: If an eigenvalue is on the imaginary axis, or if rounding errors
+            can move it there.
+        ArithmeticError: If rounding errors of the matrix leave no digit.
 
     References:
         [EQ-SPEC-SCHUR-002], [REF-HIGHAM-2008].
 
     """
-    t, q = triangularized(m.checked(matrix))
+    level, units = m.balanced(m.checked(matrix))
+    t, q = triangularized(level)
     n = len(t)
-    scale = m.size(t)
-    values = [t[i][i] for i in range(n)]
-    if any(abs(v.real) <= 4.0 * n * m.UNIT * scale for v in values):
-        raise BranchCutError("an eigenvalue is on the imaginary axis")
-    signs = [1 if v.real > 0.0 else 0 for v in values]
-    ordered(t, q, signs)
-    k = signs.count(0)
+    try:
+        right, exposed = digits.sides(t, lambda z: z.real > 0.0)
+    except ArithmeticError as error:
+        raise BranchCutError(
+            "an eigenvalue is on the imaginary axis, or a rounding error of the matrix "
+            "can move it there"
+        ) from error
+    ordered(t, q, list(map(int, right)))
+    k = right.count(False)
     found = m.unit(n)
     for i in range(k):
         found[i][i] = -1.0 + 0.0j
-    if 0 < k < n:
-        a = [row[:k] for row in t[:k]]
-        b = [row[k:] for row in t[k:]]
-        c = [[-2.0 * v for v in row[k:]] for row in t[:k]]
-        for i, row in enumerate(triangular_sylvester(a, b, c)):
-            found[i][k:] = row
-    return _realized(_back(q, found), matrix, None)
+    if k in (0, n):
+        return m.as_result(found, m.is_real(matrix))
+    a = [row[:k] for row in t[:k]]
+    b = [row[k:] for row in t[k:]]
+    c = [[-2.0 * v for v in row[k:]] for row in t[:k]]
+    across = triangular_sylvester(a, b, c)
+    for i, row in enumerate(across):
+        found[i][k:] = row
+    change: Rows = []
+    if exposed:  # The sign is I - 2 P with the projection P on the left half.
+        rest = digits.residual((level,), t, q)
+        change = digits.change_of_projection(t, m.scaled(across, -0.5), rest)
+        change = m.scaled(change, -2.0)
+    return _finished(found, change, q, units, matrix, "sign")
 
 
 @_equation("EQ-SPEC-FUN-004")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.function_derivative", operation="numerics.spectral.function_derivative"
+)
 def function_derivative(
     function: Analytic,
     matrix: Sequence[Sequence[Any]],
@@ -313,20 +521,23 @@ def function_derivative(
         [EQ-SPEC-FUN-004], [REF-HIGHAM-2008].
 
     """
-    rows = m.checked(matrix)
+    t, q, units, _ = _form(m.checked(matrix))
     move = m.checked(change, "change")
-    if len(move) != len(rows):
+    if len(move) != len(t):
         raise ValueError("the matrices have different sizes")
-    t, q = triangularized(rows)
     _, _, way = _triangular_function(function, *_copies(t))
+    move = m.in_units(move, [1.0 / u for u in units])
     inner = m.product(m.product(m.adjoint(q), move), q)
-    found = _back(q, _derivative(function, t, inner, way))
+    found = m.in_units(_back(q, _derivative(function, t, inner, way)), units)
     real = m.is_real(change) and m.is_real(matrix)
     return m.as_result(found, real and _is_real_function(function, t))
 
 
 @_equation("EQ-SPEC-FUN-004")
 @_source("REF-HIGHAM-2008", where=None, relation="background")
+@_scientific_method(
+    "uncertis.function_condition", operation="numerics.spectral.function_condition"
+)
 def function_condition(
     function: Analytic, matrix: Sequence[Sequence[Any]], *, steps: int = 12
 ) -> FunctionCondition:
@@ -347,9 +558,13 @@ def function_condition(
     if steps < 1:
         raise ValueError("steps must be positive")
     rows = m.checked(matrix)
-    t, q = triangularized(rows)
+    t, q, units, _ = _form(rows)
     n = len(t)
-    value, _, way = _triangular_function(function, *_copies(t))
+    copy, basis = _copies(t)
+    value, _, way = _triangular_function(function, copy, basis)
+    # Turns by Q keep all sizes, so nothing but different units leads back from them.
+    plain = min(units) == max(units)
+    inverse = [1.0 / u for u in units]
     # The adjoint map belongs to the conjugate transpose with conjugate coefficients.
     # A turn by the matrix that reverses the order makes it upper triangular again.
     back = [[t[n - 1 - j][n - 1 - i].conjugate() for j in range(n)] for i in range(n)]
@@ -377,16 +592,52 @@ def function_condition(
         )
         return type(x)([c.conjugate() for c in terms])
 
+    @_equation("EQ-SPEC-FUN-004")
+    def inward(x: Rows, scales: Sequence[float]) -> Rows:
+        """Return ``Q* D X D^(-1) Q``.
+
+        References:
+            [EQ-SPEC-FUN-004]. No other equation is evaluated.
+
+        """
+        return m.product(m.product(m.adjoint(q), m.in_units(x, scales)), q)
+
+    @_equation("EQ-SPEC-FUN-004")
+    def image_of(x: Rows) -> Rows:
+        """Return the change of the function.
+
+        References:
+            [EQ-SPEC-FUN-004]. No other equation is evaluated.
+
+        """
+        if plain:
+            return _derivative(function, t, x, way)
+        found = _derivative(function, t, inward(x, inverse), way)
+        return m.in_units(_back(q, found), units)
+
+    @_equation("EQ-SPEC-FUN-004")
+    def pulled_back(y: Rows) -> Rows:
+        """Return the image under the adjoint map.
+
+        References:
+            [EQ-SPEC-FUN-004]. No other equation is evaluated.
+
+        """
+        x = y if plain else inward(y, units)
+        found = turned(_derivative(mirrored, back, turned(x), way[::-1]))
+        return found if plain else m.in_units(_back(q, found), inverse)
+
     move = [
         [complex(math.cos(1.0 + 3.0 * i + 7.0 * j), 0.0) for j in range(n)]
         for i in range(n)
     ]
     # Real changes of a real matrix stay real in the powers of a real map.
-    move = m.product(m.product(m.adjoint(q), move), q)
+    if plain:
+        move = inward(move, units)
     move = m.scaled(move, 1.0 / m.size(move))
     best, direction = 0.0, move
     for _ in range(steps):
-        image = _derivative(function, t, move, way)
+        image = image_of(move)
         found = m.size(image)
         if found > best:
             gain, best, direction = found - best, found, move
@@ -396,21 +647,50 @@ def function_condition(
             break
         if found == 0.0:
             break
-        pulled = turned(
-            _derivative(mirrored, back, turned(m.scaled(image, 1.0 / found)), way[::-1])
-        )
+        pulled = pulled_back(m.scaled(image, 1.0 / found))
         size = m.size(pulled)
         if size == 0.0:
             break
         move = m.scaled(pulled, 1.0 / size)
+    if not plain:
+        value = m.in_units(_back(m.product(q, basis), value), units)
     whole = m.size(value)
     relative = best * m.size(rows) / whole if whole else math.inf
-    change = _back(q, direction)
+    change = _back(q, direction) if plain else direction
     rest = math.hypot(*(v.imag for row in change for v in row))
     return FunctionCondition(relative, best, m.as_result(change, rest <= 1e-9))
 
 
 # --------------------------------------------------------------------------
+
+
+@_equation("EQ-SPEC-SCHUR-001")
+@_equation("EQ-SPEC-SCHUR-003")
+def _form(rows: Rows) -> tuple[Rows, Rows, tuple[float, ...], int]:
+    """Return ``T`` and ``Q`` for a balanced matrix, the units and the number of zeros.
+
+    With ``D`` from the units the matrix is ``D Q T Q* D^(-1)``. Its small eigenvalues
+    have digits relative to themselves.
+
+    References:
+        [EQ-SPEC-SCHUR-001], [EQ-SPEC-SCHUR-003]. No other equation is evaluated.
+
+    """
+    level, units = m.balanced(rows)
+    t, q = triangularized(level)
+    zeros = settle_small_eigenvalues(level, t, q)
+    return t, q, units, zeros
+
+
+@_equation("EQ-LINALG-BAL-001")
+def _level(rows: Rows, units: Sequence[float]) -> Rows:
+    """Return the balanced matrix again.
+
+    References:
+        [EQ-LINALG-BAL-001]. No other equation is evaluated.
+
+    """
+    return m.in_units(rows, [1.0 / u for u in units])
 
 
 @_equation("EQ-SPEC-FUN-001")
@@ -422,6 +702,46 @@ def _back(q: Rows, middle: Rows) -> Rows:
 
     """
     return m.product(m.product(q, middle), m.adjoint(q))
+
+
+@_equation("EQ-SPEC-FUN-001")
+def _with_digits(
+    function: Analytic, rows: Rows, t: Rows, q: Rows, units: Sequence[float]
+) -> tuple[Rows, float]:
+    """Return a function of a matrix in balanced units and an estimate of its errors.
+
+    If rounding errors can move an eigenvalue far, the function is corrected by the
+    errors of the triangular form.
+
+    Args:
+        function: The function.
+        rows: The matrix.
+        t: Its triangle; the eigenvalues get another order.
+        q: The unitary matrix of the form, which changes with it.
+        units: The units in which the matrix is balanced.
+
+    Raises:
+        ArithmeticError: If no digit is left.
+
+    References:
+        [EQ-SPEC-FUN-001], [EQ-SPEC-DIG-001]. No other equation is evaluated.
+
+    """
+    form, turns = ([list(row) for row in x] for x in (t, q))
+    wanders = digits.is_worn(t)
+    value, error, way = _triangular_function(function, t, q)
+    if not math.isfinite(m.size(value)):
+        raise ArithmeticError("the function is not finite at an eigenvalue")
+    if not error <= 0.1 * m.size(value) and error > 0.0:
+        raise ArithmeticError(
+            "the eigenvalues are too close and the matrix is too far from normal"
+        )
+    found = _back(q, value)
+    if wanders:
+        rest = digits.residual((_level(rows, units),), form, turns)
+        change = _back(turns, _derivative(function, form, rest, way))
+        found = digits.corrected(found, change, units, "function")
+    return found, error
 
 
 @_equation("EQ-SPEC-FUN-001")
@@ -442,8 +762,20 @@ def _is_real_function(function: Analytic, t: Rows) -> bool:
 
 
 @_equation("EQ-SPEC-FUN-001")
-def _realized(found: Rows, matrix: Any, function: Analytic | None) -> Result:
+def _realized(
+    found: Rows, units: Sequence[float], matrix: Any, function: Analytic | None
+) -> Result:
     """Return a result with real numbers if its imaginary parts are rounding errors.
+
+    Args:
+        found: The result in balanced units.
+        units: The diagonal matrix ``D`` that leads back to the given units.
+        matrix: The matrix that it belongs to.
+        function: The function, or ``None`` for one of those here, which are real for
+            every real matrix that they accept.
+
+    Raises:
+        ArithmeticError: If a real result has large imaginary parts.
 
     References:
         [EQ-SPEC-FUN-001]. No other equation is evaluated.
@@ -455,38 +787,108 @@ def _realized(found: Rows, matrix: Any, function: Analytic | None) -> Result:
         rest = math.hypot(*(v.imag for row in found for v in row))
         limit = 1e-6 if function is not None else 1e-3
         real = rest <= limit * whole
-    return m.as_result(found, real)
+        if not real and function is None:
+            raise ArithmeticError(
+                "the eigenvalues are too close and the matrix is too far from normal: "
+                "a real result has large imaginary parts"
+            )
+    return m.as_result(m.in_units(found, units), real)
+
+
+@_equation("EQ-SPEC-DIG-001")
+def _finished(
+    value: Rows,
+    change: Rows,
+    q: Rows,
+    units: Sequence[float],
+    matrix: Any,
+    name: str,
+) -> Result:
+    """Return a function of a matrix from that of its triangle.
+
+    Args:
+        value: The function of the triangle.
+        change: Its change by the errors of the form, or nothing.
+        q: The unitary matrix of the form.
+        units: The units in which the matrix is balanced.
+        matrix: The matrix.
+        name: The function, for messages.
+
+    References:
+        [EQ-SPEC-DIG-001]. No other equation is evaluated.
+
+    """
+    found = _back(q, value)
+    if change:
+        found = digits.corrected(found, _back(q, change), units, name)
+    return _realized(found, units, matrix, None)
 
 
 @_equation("EQ-SPEC-FUN-002")
-def _off_the_cut(t: Rows, name: str, *, zero: bool = False) -> None:
+def _off_the_cut(
+    rows: Rows, t: Rows, zeros: int, name: str, *, zero: bool = False
+) -> None:
     """Refuse eigenvalues on the negative real axis.
 
+    A matrix with complex entries can have one eigenvalue beside the axis, and a
+    rounding error can move it to the other side. Those of a real matrix are pairs.
+
+    Args:
+        rows: The matrix.
+        t: Its triangular form.
+        zeros: The number of its eigenvalues that are zero or cannot be told from it.
+        name: The function, for the message.
+        zero: Whether the eigenvalue zero is allowed once.
+
     References:
-        [EQ-SPEC-FUN-002]. No other equation is evaluated.
+        [EQ-SPEC-FUN-002], [EQ-SPEC-DIG-002]. No other equation is evaluated.
 
     """
-    n = len(t)
-    small = n * m.UNIT * m.size(t)
-    zeros = 0
-    for i in range(n):
-        v = t[i][i]
-        if zero and v == 0.0:
-            zeros += 1
-            if zeros > 1:
-                raise BranchCutError(
-                    f"the {name} may not exist: zero is a double value"
-                )
-            continue
-        if v.real <= 0.0 and abs(v.imag) <= small:
+    if zeros and not zero:
+        what = "is" if t[0][0] == 0.0 else "cannot be told from"
+        raise BranchCutError(
+            f"the principal {name} does not exist: an eigenvalue {what} zero"
+        )
+    if zeros > 1:
+        raise BranchCutError(f"the {name} may not exist: zero is a double value")
+    limit = digits.rounding(t)
+    real = m.is_real(rows)
+    for i, v in enumerate(row[i] for i, row in enumerate(t)):
+        # The errors of a small eigenvalue are smaller than itself.
+        small = min(limit, 1e-3 * abs(v))
+        if v.real <= 0.0 and v != 0.0 and abs(v.imag) <= small:
             raise BranchCutError(
                 f"the principal {name} does not exist: {v:.3g} is an eigenvalue"
             )
+        if v.real < 0.0 and not real:
+            try:
+                digits.is_inside(t, i, lambda z: z.imag > 0.0)
+            except ArithmeticError as error:
+                raise BranchCutError(
+                    f"the principal {name} has no digit: a rounding error moves the "
+                    f"eigenvalue {v:.3g} over the negative real axis"
+                ) from error
 
 
 @_equation("EQ-SPEC-FUN-003")
 def _triangular_root(t: Rows) -> Rows:
-    """Return the principal root of an upper triangular matrix, column by column.
+    """Return the principal root of an upper triangular matrix.
+
+    References:
+        [EQ-SPEC-FUN-003]. No other equation is evaluated.
+
+    """
+    return _root_above(t, [cmath.sqrt(row[i]) for i, row in enumerate(t)])
+
+
+@_compiled("triangular_root")
+@_equation("EQ-SPEC-FUN-003")
+def _root_above(t: Rows, heads: list[complex]) -> Rows:
+    """Return a root of an upper triangular matrix, column by column.
+
+    Args:
+        t: The matrix.
+        heads: Roots of the numbers on its diagonal.
 
     References:
         [EQ-SPEC-FUN-003]. No other equation is evaluated.
@@ -495,14 +897,16 @@ def _triangular_root(t: Rows) -> Rows:
     n = len(t)
     root = [[0.0j] * n for _ in range(n)]
     for j in range(n):
-        root[j][j] = cmath.sqrt(t[j][j])
+        root[j][j] = heads[j]
+        below: list[complex] = []  # The entries of the root under the present one.
         for i in range(j - 1, -1, -1):
-            if t[i][j] == 0.0 and all(
-                root[i][k] * root[k][j] == 0.0 for k in range(i + 1, j)
-            ):
-                continue
-            rest = t[i][j] - sum(root[i][k] * root[k][j] for k in range(i + 1, j))
-            root[i][j] = rest / (root[i][i] + root[j][j])
+            wanted = t[i][j]
+            terms = list(map(mul, root[i][i + 1 : j], below))
+            if wanted != 0.0 or any(terms):
+                if terms:
+                    wanted -= sum(terms)
+                root[i][j] = wanted / (heads[i] + heads[j])
+            below.insert(0, root[i][j])
     return root
 
 
@@ -525,6 +929,7 @@ def _exact_differences(near: Rows, start: Rows, count: int) -> None:
         )
 
 
+@_compiled("upper_solved")
 @_equation("EQ-SPEC-FUN-002")
 def _upper_solved(t: Rows, right: Rows) -> Rows:
     """Return ``T^(-1) B`` for an upper triangular matrix.
@@ -583,29 +988,73 @@ def _copies(t: Rows) -> tuple[Rows, Rows]:
 
 
 @_equation("EQ-SPEC-FUN-001")
-def _reach(function: Analytic, center: complex) -> float:
-    """Return about the radius of the power series at a number.
+def _reach(terms: Sequence[complex]) -> float:
+    """Return about the radius of a power series with 24 terms.
 
     References:
         [EQ-SPEC-FUN-001]. No other equation is evaluated.
 
     """
-    terms = complex_expansion(function, center, 24)
     top = max(abs(c) ** (1.0 / k) if c else 0.0 for k, c in enumerate(terms) if k >= 20)
     return 1.0 / max(top, 1e-6)
 
 
-@_equation("EQ-SPEC-FUN-001")
-def _groups(values: Sequence[complex], reach: Sequence[float]) -> tuple[int, ...]:
-    """Return the number of the group of each eigenvalue; close ones share a group.
-
-    Two eigenvalues are close if their distance is below the reach of both of them.
+@dataclass(frozen=True, slots=True)
+class _Germ:
+    """The power series of a function at a number, and its position beside the cuts.
 
     References:
         [EQ-SPEC-FUN-001]. No other equation is evaluated.
 
     """
-    n = len(values)
+
+    center: complex
+    terms: tuple[complex, ...]
+    places: Places
+
+    @_equation("EQ-SPEC-FUN-001")
+    def continues_to(self, other: _Germ) -> bool:
+        """Return whether the series has the value of the function at another number.
+
+        It has another value if a branch cut lies between them. A cut that cancels
+        later in the program, as in ``sqrt(x) * sqrt(x)``, does no harm.
+
+        References:
+            [EQ-SPEC-FUN-001]. No other equation is evaluated.
+
+        """
+        if not on_two_sides(self.places, other.places):
+            return True
+        step = other.center - self.center
+        parts = [c * step**k for k, c in enumerate(self.terms)]
+        sizes = list(map(abs, parts))
+        allowed = 1e-12 * sum(sizes) + 4.0 * max(sizes[-4:])
+        return abs(sum(parts) - other.terms[0]) <= allowed
+
+
+@_equation("EQ-SPEC-FUN-001")
+def _germ(function: Analytic, center: complex, order: int) -> _Germ:
+    """Return the power series of a function at a number.
+
+    References:
+        [EQ-SPEC-FUN-001]. No other equation is evaluated.
+
+    """
+    return _Germ(center, *expansion_beside_cuts(function, center, order))
+
+
+@_equation("EQ-SPEC-FUN-001")
+def _groups(germs: Sequence[_Germ], reach: Sequence[float]) -> tuple[int, ...]:
+    """Return the number of the group of each eigenvalue; close ones share a group.
+
+    Two eigenvalues are close if their distance is below the reach of both of them and
+    no branch cut of the function lies between them.
+
+    References:
+        [EQ-SPEC-FUN-001]. No other equation is evaluated.
+
+    """
+    n = len(germs)
     parent = list(range(n))
 
     @_equation("EQ-SPEC-FUN-001")
@@ -622,7 +1071,8 @@ def _groups(values: Sequence[complex], reach: Sequence[float]) -> tuple[int, ...
 
     for i in range(n):
         for j in range(i):
-            if abs(values[i] - values[j]) <= min(reach[i], reach[j]):
+            distance = abs(germs[i].center - germs[j].center)
+            if distance <= min(reach[i], reach[j]) and germs[i].continues_to(germs[j]):
                 parent[root(i)] = root(j)
     names: dict[int, int] = {}
     return tuple(names.setdefault(root(i), len(names)) for i in range(n))
@@ -642,11 +1092,11 @@ def _triangular_function(
 
     """
     n = len(t)
-    values = [t[i][i] for i in range(n)]
-    reach = [_reach(function, v) for v in values]
+    germs = [_germ(function, t[i][i], 24) for i in range(n)]
+    reach = [_reach(germ.terms) for germ in germs]
     ways = []
     for share, most in ((0.1, 1.0), (0.1, math.inf), (0.4, math.inf), (0.02, 1.0)):
-        way = _groups(values, [share * min(most, r) for r in reach])
+        way = _groups(germs, [share * min(most, r) for r in reach])
         if way not in ways:
             ways.append(way)
     best: tuple[Rows, Rows, Rows, tuple[int, ...]] | None = None
@@ -762,7 +1212,8 @@ def _atomic(function: Analytic, t: Rows) -> tuple[Rows, Rows]:
         rest[i][i] -= center
     sizes = [[complex(abs(v)) for v in row] for row in rest]
     order = n + 8
-    terms = complex_expansion(function, center, order)
+    germ = _germ(function, center, order)
+    terms = germ.terms
     total = m.scaled(m.unit(n), terms[0])
     errors = m.scaled(m.unit(n), abs(terms[0]))
     power, moduli = m.unit(n), m.unit(n)
@@ -776,7 +1227,8 @@ def _atomic(function: Analytic, t: Rows) -> tuple[Rows, Rows]:
                 raise ArithmeticError(
                     "the power series does not converge on close eigenvalues"
                 )
-            terms = complex_expansion(function, center, order)
+            germ = _germ(function, center, order)
+            terms = germ.terms
         power = m.product(power, rest)
         size = m.size(power)
         if size == 0.0:
@@ -787,6 +1239,10 @@ def _atomic(function: Analytic, t: Rows) -> tuple[Rows, Rows]:
             errors = m.combined(errors, moduli, abs(terms[k]))
         small = abs(terms[k]) * size <= m.UNIT * m.size(total)
         quiet = quiet + 1 if small else 0
+    if germ.places:
+        ends = [_germ(function, t[i][i], 0) for i in range(n)]
+        if not all(map(germ.continues_to, ends)):
+            raise ArithmeticError("a branch cut lies between close eigenvalues")
     return total, m.scaled(errors, n * m.UNIT)
 
 

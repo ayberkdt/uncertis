@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import cast
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_seed, seeded_generator
 from uncertis.core._scalar import STANDARD_NORMAL
@@ -504,6 +505,9 @@ class TensorPosterior:
 @_equation("EQ-INV-TEN-001")
 @_source("REF-DOLGOV-ETAL-2020", where=None, relation="background")
 @_source("REF-CUI-DOLGOV-2022", where=None, relation="background")
+@_scientific_method(
+    "uncertis.tensor_posterior", operation="inverse.sampling.posterior_approximation"
+)
 def tensor_posterior(
     log_likelihood: LogFunction,
     prior: JointInput | SampledDensity,

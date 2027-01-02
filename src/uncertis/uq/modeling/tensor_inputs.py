@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.linalg import Vector
 from uncertis.numerics.quadrature.gauss import uniform_gauss_rule
@@ -239,6 +240,10 @@ def _cumulative(
 
 @_equation("EQ-MOD-COP-SKLAR-001")
 @_equation("EQ-TEN-PDF-004")
+@_scientific_method(
+    "uncertis.joint_input_from_density",
+    operation="uq.modeling.joint_input_from_density",
+)
 def joint_input_from_density(
     density: TensorDensity, names: Sequence[str]
 ) -> JointInput:

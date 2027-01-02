@@ -50,6 +50,18 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
         "measurement record (ADR-0724) with the hardest points and their exact values "
         "from ball arithmetic; the test evaluates the functions there again"
     ),
+    "benchmarks/results/matrix_errors.json": (
+        "measurement record (ADR-0765) with the hardest matrices and their exact "
+        "results from ball arithmetic; the test evaluates the functions there again"
+    ),
+    "tests/data/calls_with_arrays.json": (
+        "arguments of public functions without results (ADR-0759); the test compares "
+        "each function with itself"
+    ),
+    "benchmarks/results/sampler_laws.json": (
+        "measurement record (ADR-0761) with errors in standard errors; a test compares "
+        "the page with it and makes smaller comparisons itself"
+    ),
     "benchmarks/results/batch_gaussian.json": (
         "performance record; no test uses it as an expected value"
     ),
@@ -59,7 +71,7 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
     ),
     **{
         f"benchmarks/results/computing_core_{part}_py{version}.json": (
-            "performance record with digests (ADR-0699 to ADR-0729); no test uses it "
+            "performance record with digests (ADR-0699 to ADR-0767); no test uses it "
             "as an expected value"
         )
         for part, versions in {
@@ -79,6 +91,12 @@ UNREGISTERED_DATA_FILES: dict[str, str] = {
             "fifth_before_kernels": (313,),
             "fifth_before_again": (313,),
             "fifth_before_again_kernels": (313,),
+            "sixth_before": (313,),
+            "sixth_before_kernels": (313,),
+            "sixth_before_again": (313,),
+            "sixth_before_again_kernels": (313,),
+            "sixth_after": (311, 312, 313),
+            "sixth_after_kernels": (311, 312, 313),
             "fifth_after": (311, 312, 313),
             "fifth_after_kernels": (311, 312, 313),
         }.items()

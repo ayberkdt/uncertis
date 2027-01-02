@@ -1366,6 +1366,10 @@ def glr_mean_shift(
     ),
 )
 @_source("REF-WILLSKY-JONES-1976", where=None, relation="background")
+@_scientific_method(
+    "uncertis.glr_false_alarm_bound",
+    operation="engineering.reliability.false_alarm_bound",
+)
 def glr_false_alarm_bound(threshold: float, window: int, steps: int) -> float:
     """Return the union bound on a false GLR alarm within ``steps`` samples.
 

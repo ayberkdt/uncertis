@@ -433,6 +433,9 @@ def energy_distance_test(
 
 
 @_source("REF-GRETTON-ETAL-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.median_heuristic_bandwidth", operation="uq.validation.median_bandwidth"
+)
 def median_heuristic_bandwidth(
     first: Sequence[float] | Sequence[Sequence[float]],
     second: Sequence[float] | Sequence[Sequence[float]],

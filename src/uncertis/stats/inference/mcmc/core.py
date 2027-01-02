@@ -42,14 +42,19 @@ import operator
 import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from functools import lru_cache
+from functools import lru_cache, partial
+from random import Random
 from statistics import NormalDist
+from typing import Any
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number
+from uncertis.core._dense import sorted_floats
 from uncertis.core._dense import symmetric_part as _average_transpose
+from uncertis.core._draws import drawn_by
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled as _compiled
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
@@ -59,13 +64,14 @@ from uncertis.core.validation import (
 from uncertis.numerics import (
     GRADIENT_OPTIONS,
     AutodiffUnsupportedError,
-    Dual,
-    ReverseVariable,
+    RecordedFunction,
     reverse_value_and_gradient,
     reverse_value_gradient_and_hessian,
     value_and_gradient,
     value_gradient_and_hessian,
+    with_admath,
 )
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import (
     Matrix,
     Vector,
@@ -83,7 +89,7 @@ from uncertis.numerics.optimize import (
     estimate_hessian,
     minimize_bfgs,
 )
-from uncertis.stats.descriptive import median, quantile, ranks
+from uncertis.stats.descriptive import median, quantile, quantiles, ranks
 from uncertis.stats.distributions import Beta
 
 LogDensity = Callable[[Vector], float]
@@ -702,32 +708,59 @@ class LaplaceApproximation:
 # ---------------------------------------------------------------------------
 
 
-@_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
-def _checked_log_density(function: LogDensity) -> LogDensity:
-    """Wrap a log-density so NaN and ``+inf`` raise instead of misleading.
+class _CheckedDensity:
+    """A log-density whose NaN and ``+inf`` raise instead of misleading.
 
     References:
-        [REF-ROBERT-CASELLA-2004, Section 7.3]. No equation is evaluated.
+        [REF-ROBERT-CASELLA-2004, Section 7.3].
 
     """
-    if not callable(function):
-        raise TypeError("log_density must be callable")
 
-    def checked(point: Vector) -> float:
-        """Evaluate and validate one log-density value.
+    __slots__ = ("function",)
+
+    @_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
+    def __init__(self, function: LogDensity) -> None:
+        """Store the function.
+
+        Raises:
+            TypeError: If it cannot be called.
 
         References:
-            [REF-ROBERT-CASELLA-2004, Section 7.3]. No equation is evaluated.
+            [REF-ROBERT-CASELLA-2004, Section 7.3].
 
         """
-        value = float(function(point))
+        if not callable(function):
+            raise TypeError("log_density must be callable")
+        self.function = function
+
+    @_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
+    def __call__(self, point: Vector) -> float:
+        """Evaluate and validate one log-density value.
+
+        Raises:
+            ValueError: If it is NaN or plus infinity.
+
+        References:
+            [REF-ROBERT-CASELLA-2004, Section 7.3].
+
+        """
+        value = float(self.function(point))
         if math.isnan(value):
             raise ValueError("log_density returned NaN")
         if value == math.inf:
             raise ValueError("log_density returned +inf")
         return value
 
-    return checked
+    @_source("REF-ROBERT-CASELLA-2004", where="Section 7.3", relation="background")
+    def record(self) -> object:
+        """Return the compiled record of a recorded density, or ``None``.
+
+        References:
+            [REF-ROBERT-CASELLA-2004, Section 7.3].
+
+        """
+        function = self.function
+        return function.compiled if isinstance(function, RecordedFunction) else None
 
 
 @_source("REF-GELMAN-RUBIN-1992", where=None, relation="background")
@@ -740,7 +773,7 @@ def _initial_points(
         [REF-GELMAN-RUBIN-1992]. No equation is evaluated.
 
     """
-    items: list[object] = list(initial)
+    items: list[object] = list(map(plain, plain(initial)))
     if not items:
         raise ValueError("initial must be non-empty")
     nested = [
@@ -808,6 +841,114 @@ def _sample_covariance(points: Sequence[Vector], center: Vector) -> Matrix:
     return tuple(tuple(row) for row in entries)
 
 
+@drawn_by("metropolis_walk", 8, lambda *given: sum(given[-1][:2]))
+@_equation("EQ-MCMC-AM-001")
+@_equation("EQ-MCMC-MH-001")
+@_source("REF-HAARIO-SAKSMAN-TAMMINEN-2001", where=None, relation="background")
+@_source(
+    "REF-METROPOLIS-ETAL-1953",
+    where="Eq. (6)",
+    review="locator_checked",
+    relation="background",
+    note="Locator read in the archived open-access copy (www.osti.gov).",
+)
+def _walk(
+    generator: Random,
+    log_density: LogDensity,
+    state: Vector,
+    current: float,
+    covariance: Matrix,
+    lower: Matrix,
+    adaptation: tuple[float, float, int, int] | None,
+    factorize: Callable[[Matrix], Matrix],
+    plan: tuple[int, int, int],
+) -> tuple[list[Vector], list[float], int, int, Matrix]:
+    """Run the iterations of a random-walk Metropolis chain.
+
+    Args:
+        generator: Source of the random numbers.
+        log_density: The checked log-density.
+        state: Starting point.
+        current: Log-density there.
+        covariance: Covariance of the proposals.
+        lower: Its Cholesky factor.
+        adaptation: Scale, number that is added to the diagonal, first history length
+            and interval of the adaptation, or ``None`` for a fixed covariance.
+        factorize: Returns the Cholesky factor of a covariance.
+        plan: Kept draws, warm-up iterations and thinning.
+
+    Returns:
+        Kept points, their log-densities, accepted moves during and after warm-up, and
+        the last covariance.
+
+    References:
+        [EQ-MCMC-MH-001], [EQ-MCMC-AM-001], [REF-METROPOLIS-ETAL-1953, Eq. (6)],
+        [REF-HAARIO-SAKSMAN-TAMMINEN-2001].
+
+    """
+    draws, warmup, thin = plan
+    scale, regularization, first, interval = adaptation or (1.0, 0.0, 2, 1)
+    dimension = len(state)
+    gauss = generator.gauss
+    uniform = generator.random
+    log = math.log
+    fsum = math.fsum
+    mul = operator.mul
+    add = operator.add
+    axes = range(dimension)
+    running_mean = list(state)
+    scatter = [[0.0] * dimension for _ in axes]
+    history = 1
+    warm_accepted = 0
+    kept_accepted = 0
+    samples: list[Vector] = []
+    trace: list[float] = []
+    for iteration in range(warmup + draws * thin):
+        z = [gauss(0.0, 1.0) for _ in axes]
+        # ``lower`` is dimension x dimension and ``z`` has ``dimension``
+        # entries, so ``matvec``'s length check cannot fire; the rows are the
+        # same exactly rounded ``fsum`` of products ``matvec`` takes.
+        proposal = tuple(map(add, state, [fsum(map(mul, row, z)) for row in lower]))
+        proposed = log_density(proposal)
+        accepted = log(1.0 - uniform()) < proposed - current
+        if accepted:
+            state, current = proposal, proposed
+        if iteration < warmup:
+            warm_accepted += accepted
+            if adaptation is not None:
+                history += 1
+                delta = [state[i] - running_mean[i] for i in axes]
+                for i in axes:
+                    running_mean[i] += delta[i] / history
+                after = [state[i] - running_mean[i] for i in axes]
+                for i in axes:
+                    for j in axes:
+                        scatter[i][j] += delta[i] * after[j]
+                if history >= first and (iteration + 1) % interval == 0:
+                    candidate = tuple(
+                        tuple(
+                            scale
+                            * (
+                                0.5 * (scatter[i][j] + scatter[j][i]) / (history - 1)
+                                + (regularization if i == j else 0.0)
+                            )
+                            for j in axes
+                        )
+                        for i in axes
+                    )
+                    try:
+                        lower = factorize(candidate)
+                        covariance = candidate
+                    except ValueError:
+                        pass
+        else:
+            kept_accepted += accepted
+            if (iteration - warmup + 1) % thin == 0:
+                samples.append(state)
+                trace.append(current)
+    return samples, trace, warm_accepted, kept_accepted, covariance
+
+
 @_equation("EQ-MCMC-AM-001")
 @_equation("EQ-MCMC-MH-001")
 @_source("REF-HAARIO-SAKSMAN-TAMMINEN-2001", where=None, relation="background")
@@ -819,24 +960,20 @@ def _sample_covariance(points: Sequence[Vector], center: Vector) -> Matrix:
     note="Locator read in the archived open-access copy (www.osti.gov).",
 )
 def _run_chain(
-    log_density: LogDensity,
+    log_density: _CheckedDensity,
     start: Vector,
     *,
     draws: int,
     warmup: int,
     thin: int,
     covariance: Matrix,
-    adapt: bool,
-    scale: float,
-    regularization: float,
-    adaptation_start: int,
-    adaptation_interval: int,
+    adaptation: tuple[float, float, int, int] | None,
     stream: RandomStream,
 ) -> MarkovChain:
     """Run one random-walk Metropolis chain, optionally adapting in warm-up.
 
     The proposal is ``x' = x + L z`` with ``z ~ N(0, I)`` and ``L L' = C``. The
-    move is accepted when ``log U < log p(x') - log p(x)``. With ``adapt``, the
+    move is accepted when ``log U < log p(x') - log p(x)``. With ``adaptation``, the
     covariance becomes ``s_d (Cov(history) + eps I)`` during warm-up only.
 
     References:
@@ -844,86 +981,28 @@ def _run_chain(
         [REF-HAARIO-SAKSMAN-TAMMINEN-2001].
 
     """
-    generator = stream.generator()
-    dimension = len(start)
-    gauss = generator.gauss
-    uniform = generator.random
-    log = math.log
-    fsum = math.fsum
-    mul = operator.mul
-    add = operator.add
-    axes = range(dimension)
-
-    state = start
-    evaluations = 1
-    current = log_density(state)
+    current = log_density(start)
     if not math.isfinite(current):
         raise ValueError("initial point must have a finite log-density")
-    lower = cholesky(covariance)
-    proposal_covariance = covariance
-    running_mean = list(state)
-    scatter = [[0.0] * dimension for _ in range(dimension)]
-    history = 1
-    warm_accepted = 0
-    kept_accepted = 0
-    samples: list[Vector] = []
-    trace: list[float] = []
-    total = warmup + draws * thin
-    for iteration in range(total):
-        z = [gauss(0.0, 1.0) for _ in axes]
-        # ``lower`` is dimension x dimension and ``z`` has ``dimension``
-        # entries, so ``matvec``'s length check cannot fire; the rows are the
-        # same exactly rounded ``fsum`` of products ``matvec`` takes.
-        proposal = tuple(map(add, state, [fsum(map(mul, row, z)) for row in lower]))
-        evaluations += 1
-        proposed = log_density(proposal)
-        accepted = log(1.0 - uniform()) < proposed - current
-        if accepted:
-            state, current = proposal, proposed
-        if iteration < warmup:
-            warm_accepted += accepted
-            if adapt:
-                history += 1
-                delta = [state[i] - running_mean[i] for i in range(dimension)]
-                for i in range(dimension):
-                    running_mean[i] += delta[i] / history
-                after = [state[i] - running_mean[i] for i in range(dimension)]
-                for i in range(dimension):
-                    for j in range(dimension):
-                        scatter[i][j] += delta[i] * after[j]
-                if (
-                    history >= adaptation_start
-                    and (iteration + 1) % adaptation_interval == 0
-                ):
-                    candidate = tuple(
-                        tuple(
-                            scale
-                            * (
-                                0.5 * (scatter[i][j] + scatter[j][i]) / (history - 1)
-                                + (regularization if i == j else 0.0)
-                            )
-                            for j in range(dimension)
-                        )
-                        for i in range(dimension)
-                    )
-                    try:
-                        lower = cholesky(candidate)
-                        proposal_covariance = candidate
-                    except ValueError:
-                        pass
-        else:
-            kept_accepted += accepted
-            if (iteration - warmup + 1) % thin == 0:
-                samples.append(state)
-                trace.append(current)
+    samples, trace, warm_accepted, kept_accepted, final = _walk(
+        stream.generator(),
+        log_density,
+        start,
+        current,
+        covariance,
+        cholesky(covariance),
+        adaptation,
+        cholesky,
+        (draws, warmup, thin),
+    )
     kept_iterations = draws * thin
     return MarkovChain(
         tuple(samples),
         tuple(trace),
         kept_accepted / kept_iterations,
         warm_accepted / warmup if warmup else math.nan,
-        proposal_covariance,
-        evaluations,
+        final,
+        1 + warmup + kept_iterations,
         stream.seed,
     )
 
@@ -1031,7 +1110,7 @@ def random_walk_metropolis(
         [REF-ROBERT-CASELLA-2004, Section 7.5].
 
     """
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)
     starts = _initial_points(initial, chains)
     dimension = len(starts[0])
@@ -1045,11 +1124,7 @@ def random_walk_metropolis(
             warmup=warmup,
             thin=thin,
             covariance=covariance,
-            adapt=False,
-            scale=1.0,
-            regularization=0.0,
-            adaptation_start=0,
-            adaptation_interval=1,
+            adaptation=None,
             stream=stream,
         )
         for start, stream in zip(starts, streams, strict=True)
@@ -1128,7 +1203,7 @@ def adaptive_metropolis(
         [REF-METROPOLIS-ETAL-1953].
 
     """
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     draws, warmup, chains, thin = _validate_run(draws, warmup, chains, thin)
     if warmup == 0:
         raise ValueError("adaptive_metropolis needs a positive warmup")
@@ -1168,11 +1243,7 @@ def adaptive_metropolis(
             warmup=warmup,
             thin=thin,
             covariance=covariance,
-            adapt=True,
-            scale=factor,
-            regularization=epsilon,
-            adaptation_start=start_at,
-            adaptation_interval=interval,
+            adaptation=(factor, epsilon, start_at, interval),
             stream=stream,
         )
         for start, stream in zip(starts, streams, strict=True)
@@ -1357,8 +1428,12 @@ def _pooled_mean(values: Sequence[float]) -> float:
         [EQ-MC-MEAN-001]. The arithmetic mean.
 
     """
-    shift = _binary_exponent(max(abs(v) for v in values))
-    total = math.fsum(math.ldexp(v, -shift) for v in values)
+    shift = _binary_exponent(max(map(abs, values)))
+    if abs(shift) <= 1022:
+        factor = 2.0**-shift  # the same numbers as with ldexp
+        total = math.fsum([v * factor for v in values])
+    else:
+        total = math.fsum([math.ldexp(v, -shift) for v in values])
     return math.ldexp(total / len(values), shift)
 
 
@@ -1380,10 +1455,11 @@ def _pooled_variance(values: Sequence[float]) -> tuple[float, int]:
 
     """
     deviations, _, exponent = _standardized((values,))
-    variance = math.fsum(d**2 for d in deviations[0]) / (len(values) - 1)
+    variance = math.fsum([d**2 for d in deviations[0]]) / (len(values) - 1)
     return variance, exponent
 
 
+@_compiled("scale_reduction")
 @_equation("EQ-MCMC-RHAT-001")
 @_source("REF-GELMAN-RUBIN-1992", where=None, relation="background")
 def _potential_scale_reduction(chains: tuple[tuple[float, ...], ...]) -> float:
@@ -1450,51 +1526,55 @@ def split_rhat(chains: Sequence[Sequence[float]]) -> float:
     return _potential_scale_reduction(_split_chains(checked))
 
 
-@_equation("EQ-MCMC-RHAT-002")
-@_source("REF-VEHTARI-ETAL-2021", where="Section 4.1", relation="background")
-class _NormalScores(dict[float, float]):
-    """The normal scores of the average ranks among a number of draws.
+#: Every parameter of a run has the same number of draws, so few sizes are in use.
+@lru_cache(maxsize=4)
+@_source("REF-VEHTARI-ETAL-2021", where=None, relation="background")
+def _known_scores(size: int) -> Vector:
+    """Return the normal scores of the ranks ``1, 1.5, 2, ..., size``.
 
-    Those of whole ranks are formed at once, those of equal draws when they are used.
+    Equal draws have the mean of their ranks, which may lie between two whole numbers.
+
+    Args:
+        size: Number of draws.
+
+    References:
+        [REF-VEHTARI-ETAL-2021]. No new equation is introduced.
+
+    """
+    score = _STANDARD_NORMAL.inv_cdf
+    return tuple(
+        [score((0.5 * k - 0.375) / (size + 0.25)) for k in range(2, 2 * size + 1)]
+    )
+
+
+_MOST_KNOWN_SCORES = 100_000
+
+
+@_compiled("normal_scores")
+@_equation("EQ-MCMC-RHAT-002")
+@_source("REF-VEHTARI-ETAL-2021", where=None, relation="background")
+def _looked_up(
+    chains: tuple[tuple[float, ...], ...], scores: Vector, centre: float | None
+) -> tuple[tuple[float, ...], ...]:
+    """Return the scores of the ranks among the draws of all chains.
+
+    Args:
+        chains: Validated equal-length chains.
+        scores: What :func:`_known_scores` returns for the number of all draws.
+        centre: Take the ranks of the distances from this number.
 
     References:
         [EQ-MCMC-RHAT-002], [REF-VEHTARI-ETAL-2021].
 
     """
-
-    @_source("REF-UNCERTIS-API", where=None, relation="background")
-    def __init__(self, size: int) -> None:
-        """Form the scores of the ranks ``1 .. size``.
-
-        References:
-            [EQ-MCMC-RHAT-002].
-
-        """
-        self._size = size
-        score = _STANDARD_NORMAL.inv_cdf
-        super().__init__(
-            {
-                float(rank): score((float(rank) - 0.375) / (size + 0.25))
-                for rank in range(1, size + 1)
-            }
-        )
-
-    @_source("REF-UNCERTIS-API", where=None, relation="background")
-    def __missing__(self, rank: float) -> float:
-        """Return the score of a rank between two whole numbers, and keep it.
-
-        References:
-            [EQ-MCMC-RHAT-002].
-
-        """
-        score = _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (self._size + 0.25))
-        self[rank] = score
-        return score
-
-
-#: Every parameter of a run has the same number of draws, so few sizes are in use.
-_known_scores = lru_cache(maxsize=4)(_NormalScores)
-_MOST_KNOWN_SCORES = 100_000
+    pooled = [value for chain in chains for value in chain]
+    if centre is not None:
+        pooled = [abs(value - centre) for value in pooled]
+    found = [scores[int(2.0 * rank) - 2] for rank in ranks(pooled)]
+    length = len(chains[0])
+    return tuple(
+        tuple(found[k * length : (k + 1) * length]) for k in range(len(chains))
+    )
 
 
 @_equation("EQ-MCMC-RHAT-002")
@@ -1505,23 +1585,27 @@ _MOST_KNOWN_SCORES = 100_000
     relation="background",
 )
 def _rank_normalize(
-    chains: tuple[tuple[float, ...], ...],
+    chains: tuple[tuple[float, ...], ...], centre: float | None = None
 ) -> tuple[tuple[float, ...], ...]:
     """Replace pooled draws by normal scores of their average ranks.
+
+    Args:
+        chains: Validated equal-length chains.
+        centre: Take the ranks of the distances from this number.
 
     References:
         [EQ-MCMC-RHAT-002], [REF-VEHTARI-ETAL-2021].
 
     """
-    pooled = [value for chain in chains for value in chain]
-    size = len(pooled)
+    size = len(chains) * len(chains[0])
     if size <= _MOST_KNOWN_SCORES:
-        scores = list(map(_known_scores(size).__getitem__, ranks(pooled)))
-    else:
-        scores = [
-            _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (size + 0.25))
-            for rank in ranks(pooled)
-        ]
+        return _looked_up(chains, _known_scores(size), centre)
+    if centre is not None:
+        chains = tuple(tuple([abs(v - centre) for v in chain]) for chain in chains)
+    scores = [
+        _STANDARD_NORMAL.inv_cdf((rank - 0.375) / (size + 0.25))
+        for rank in ranks([value for chain in chains for value in chain])
+    ]
     length = len(chains[0])
     return tuple(
         tuple(scores[k * length : (k + 1) * length]) for k in range(len(chains))
@@ -1566,8 +1650,7 @@ def rank_normalized_rhat(chains: Sequence[Sequence[float]]) -> float:
     checked = _split_chains(_validated_chains(chains, minimum=4))
     bulk = _potential_scale_reduction(_rank_normalize(checked))
     center = median([value for chain in checked for value in chain])
-    folded = tuple(tuple(abs(value - center) for value in chain) for chain in checked)
-    tail = _potential_scale_reduction(_rank_normalize(folded))
+    tail = _potential_scale_reduction(_rank_normalize(checked, center))
     if math.isnan(bulk) or math.isnan(tail):
         return math.nan
     return max(bulk, tail)
@@ -1686,6 +1769,7 @@ def _positive_sequence(
     return tuple(found)
 
 
+@_compiled("geyer_size")
 @_equation("EQ-MCMC-ESS-001")
 @_source(
     "REF-BURKNER-ETAL-POSTERIOR",
@@ -1706,7 +1790,9 @@ def _positive_sequence(
     review="locator_checked",
     relation="background",
 )
-def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
+def _geyer_size(
+    checked: tuple[tuple[float, ...], ...], least: float, limit: float | None
+) -> float:
     """Return the Geyer effective sample size of already validated chains.
 
     With within-chain autocovariances ``c_{t,m}`` (divisor ``n``), ``W`` the
@@ -1732,6 +1818,8 @@ def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
 
     Args:
         checked: Validated equal-length chains (at least two draws each).
+        least: Lower bound of ``tau``.
+        limit: Take the chains of the indicators ``I(x <= limit)``.
 
     Returns:
         Effective sample size; ``nan`` if every draw is identical.
@@ -1747,6 +1835,11 @@ def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
     """
     m = len(checked)
     n = len(checked[0])
+    if limit is not None:
+        checked = tuple(
+            tuple([1.0 if value <= limit else 0.0 for value in chain])
+            for chain in checked
+        )
     centered, offsets, _ = _standardized(checked)
     between = math.fsum(o**2 for o in offsets) / (m - 1) if m > 1 else 0.0
     rho_hat = list(_positive_sequence(centered, between))
@@ -1771,8 +1864,44 @@ def _ess(checked: tuple[tuple[float, ...], ...]) -> float:
     # Safety bound of the reference code: tau >= 1 / log10(M n), so the ESS
     # is positive and at most M n log10(M n) even for strongly antithetic
     # chains (lag-one autocorrelation near -1, as static HMC can produce).
-    tau = max(tau, 1.0 / math.log10(m * n))
+    tau = max(tau, least)
     return m * n / tau
+
+
+@_equation("EQ-MCMC-ESS-001")
+@_source(
+    "REF-BURKNER-ETAL-POSTERIOR",
+    where="function ``.ess`` in R/convergence.R",
+    relation="background",
+)
+@_source(
+    "REF-GELMAN-ETAL-2013",
+    where="Section 11.5",
+    review="locator_checked",
+    relation="background",
+    note="Locator read in the archived open-access copy (sites.stat.columbia.edu).",
+)
+@_source("REF-GEYER-1992", where=None, relation="background")
+@_source(
+    "REF-VEHTARI-ETAL-2021",
+    where="Section 3.2 (author manuscript)",
+    review="locator_checked",
+    relation="background",
+)
+def _ess(
+    checked: tuple[tuple[float, ...], ...], limit: float | None = None
+) -> float:
+    """Return the effective sample size of validated chains; see :func:`_geyer_size`.
+
+    Args:
+        checked: Validated equal-length chains (at least two draws each).
+        limit: Take the chains of the indicators ``I(x <= limit)``.
+
+    References:
+        [EQ-MCMC-ESS-001], [REF-VEHTARI-ETAL-2021], [REF-BURKNER-ETAL-POSTERIOR].
+
+    """
+    return _geyer_size(checked, 1.0 / math.log10(len(checked) * len(checked[0])), limit)
 
 
 @_equation("EQ-MCMC-MCSE-001")
@@ -1875,8 +2004,7 @@ def bulk_effective_sample_size(chains: Sequence[Sequence[float]]) -> float:
 
     """
     checked = _split_chains(_validated_chains(chains, minimum=4))
-    pooled = [value for chain in checked for value in chain]
-    if min(pooled) == max(pooled):
+    if min(map(min, checked)) == max(map(max, checked)):
         return math.nan
     return _ess(_z_scale(checked))
 
@@ -1943,16 +2071,8 @@ def quantile_effective_sample_size(
     pooled = [value for chain in checked for value in chain]
     if level == 1.0:
         level = (len(pooled) - 0.5) / len(pooled)
-    threshold = _sample_quantile(pooled, level)
-    indicators = tuple(
-        tuple(1.0 if value <= threshold else 0.0 for value in chain)
-        for chain in checked
-    )
-    split = _split_chains(indicators)
-    flat = [value for chain in split for value in chain]
-    if min(flat) == max(flat):
-        return math.nan
-    return _ess(split)
+    # Equal indicators have no autocorrelations, and the size is not a number then.
+    return _ess(_split_chains(checked), _sample_quantile(pooled, level))
 
 
 @_equation("EQ-MCMC-ESS-002")
@@ -1989,8 +2109,10 @@ def tail_effective_sample_size(chains: Sequence[Sequence[float]]) -> float:
         [REF-VEHTARI-ETAL-2021], [REF-BURKNER-ETAL-POSTERIOR, ``ess_tail``].
 
     """
-    lower = quantile_effective_sample_size(chains, 0.05)
-    upper = quantile_effective_sample_size(chains, 0.95)
+    checked = _validated_chains(chains, minimum=4)
+    limits = quantiles([value for chain in checked for value in chain], (0.05, 0.95))
+    split = _split_chains(checked)
+    lower, upper = [_ess(split, limit) for limit in limits]
     if math.isnan(lower) or math.isnan(upper):
         return math.nan
     return min(lower, upper)
@@ -2033,14 +2155,15 @@ def mcse_quantile(chains: Sequence[Sequence[float]], probability: float) -> floa
         [REF-VEHTARI-ETAL-2021], [REF-BURKNER-ETAL-POSTERIOR, ``mcse_quantile``].
 
     """
-    ess = quantile_effective_sample_size(chains, probability)
+    checked = _validated_chains(chains, minimum=4)
+    ess = quantile_effective_sample_size(checked, probability)
     if math.isnan(ess):
         return math.nan
     level = float(probability)
     law = Beta(ess * level + 1.0, ess * (1.0 - level) + 1.0)
     lower_level = law.quantile(_ONE_SIGMA_LEVELS[0])
     upper_level = law.quantile(_ONE_SIGMA_LEVELS[1])
-    ordered = sorted(value for chain in chains for value in chain)
+    ordered = sorted_floats([value for chain in checked for value in chain])
     size = len(ordered)
     low_index = max(math.floor(lower_level * size), 1)
     high_index = min(math.ceil(upper_level * size), size)
@@ -2102,7 +2225,7 @@ def summarize_draws(
 
     """
     checked = _validated_chains(chains, minimum=4)
-    pooled = sorted(value for chain in checked for value in chain)
+    pooled = sorted_floats([value for chain in checked for value in chain])
     center = _pooled_mean(pooled)
     variance, exponent = _pooled_variance(pooled)
     deviation = _restore_scale(math.sqrt(variance), exponent)
@@ -2402,8 +2525,10 @@ def laplace_approximation(
     receives the exact forward-mode gradient and ``H`` is the exact
     forward-over-forward Hessian (one call). If the log-density does not
     accept duals (it calls ``math.*`` or validates with ``float``), BFGS uses
-    its own finite differences and ``H`` is the central finite-difference
-    Hessian; the result records the methods and the reason. ``"autodiff"``
+    its own finite differences, and ``H`` is the exact Hessian of a copy with
+    ``admath`` (ADR-0766) or, if there is no such copy, a central
+    finite-difference Hessian. The result records the methods and the reason.
+    All other automatic options use the copy for the search too. ``"autodiff"``
     raises instead of falling back, ``"finite-difference"`` never tries
     duals, and a callable is used as the analytic gradient of ``log p`` (the
     Hessian is then still taken by autodiff when possible). ``"reverse"`` and
@@ -2417,7 +2542,9 @@ def laplace_approximation(
         initial: Starting point with finite log-density.
         gradient: ``"auto"``, ``"auto-reverse"``, ``"autodiff"``/``"forward"``,
             ``"reverse"``, ``"finite-difference"``/``"finite"``, an analytic
-            gradient of ``log p``, or ``None`` (same as ``"auto"``).
+            gradient of ``log p``, or ``None`` (same as ``"auto"``). The search needs
+            few gradients, so ``"auto-recorded"`` and ``"recorded"`` mean
+            ``"auto-reverse"`` and ``"reverse"``.
         relative_step: First step of a finite-difference Hessian relative to
             ``max(1, |x_i|)``; a step that does not fit is replaced.
         max_iterations: BFGS iteration limit.
@@ -2446,7 +2573,7 @@ def laplace_approximation(
 
     """
     known_number(relative_step, "relative_step")
-    checked = _checked_log_density(log_density)
+    checked = _CheckedDensity(log_density)
     start = as_vector(initial, name="initial")
     if not start:
         raise ValueError("initial must be non-empty")
@@ -2461,8 +2588,9 @@ def laplace_approximation(
             + ", ".join(map(repr, GRADIENT_OPTIONS))
             + ", a callable, or None"
         )
-    if option == "recorded":
-        option = "reverse"  # The same bits; there are too few gradients for a record.
+    if option in ("recorded", "auto-recorded"):
+        # The same bits; there are too few gradients for a record.
+        option = "reverse" if option == "recorded" else "auto-reverse"
     if option == "forward":
         option = "autodiff"
     elif option == "finite":
@@ -2471,6 +2599,22 @@ def laplace_approximation(
     strict = option in ("autodiff", "reverse")
     automatic_label = "reverse" if reverse else "autodiff"
     dual_calls = 0
+
+    def counted(function: LogDensity, point: Vector) -> object:
+        """Call ``log p`` or its copy, for numbers with derivatives or in comparisons.
+
+        References:
+            [EQ-LAPLACE-001]. No new equation is introduced.
+
+        """
+        nonlocal dual_calls
+        dual_calls += 1
+        return function(point)
+
+    # Differences take less time than the forward mode of a copy with admath. The
+    # curvature is exact all the same.
+    called = partial(counted, log_density)
+    differentiable = Differentiated(called, copies=option != "auto")
 
     def negative(point: Vector) -> float:
         """Return ``-log p``; ``+inf`` outside the support raises in BFGS.
@@ -2481,39 +2625,26 @@ def laplace_approximation(
         """
         return -checked(point)
 
-    def negative_dual(point: tuple[Dual, ...]) -> float | Dual:
-        """Return ``-log p`` on dual numbers (counted).
+    def negated(point: Sequence[object]) -> Any:
+        """Return ``-log p`` for numbers with derivatives.
 
         References:
-            [EQ-LAPLACE-001], [EQ-AD-DUAL-001]. No new equation is introduced.
+            [EQ-LAPLACE-001], [EQ-AD-DUAL-001], [EQ-AD-REVERSE-001].
 
         """
-        nonlocal dual_calls
-        dual_calls += 1
-        return -log_density(point)  # type: ignore[arg-type]
-
-    def negative_tape(point: tuple[ReverseVariable, ...]) -> object:
-        """Return ``-log p`` on reverse-mode variables (counted).
-
-        References:
-            [EQ-LAPLACE-001], [EQ-AD-REVERSE-001]. No new equation is
-            introduced.
-
-        """
-        nonlocal dual_calls
-        dual_calls += 1
-        return -log_density(point)  # type: ignore[arg-type]
+        return -differentiable(point)
 
     gradient_method = "finite-difference"
     fallback: str | None = None
     automatic = option in ("auto", "autodiff", "auto-reverse", "reverse")
     try_duals = automatic or callable(option)
+    first_order = reverse_value_and_gradient if reverse else value_and_gradient
+    second_order = (
+        reverse_value_gradient_and_hessian if reverse else value_gradient_and_hessian
+    )
     if automatic:
         try:
-            if reverse:
-                reverse_value_and_gradient(negative_tape, start)
-            else:
-                value_and_gradient(negative_dual, start)
+            first_order(negated, start)
         except TypeError as error:
             if strict:
                 kind = "reverse-mode variables" if reverse else "Dual numbers"
@@ -2521,7 +2652,8 @@ def laplace_approximation(
                     f"log_density does not support {kind}: {error}"
                 ) from error
             fallback = f"{type(error).__name__}: {error}"
-            try_duals = False
+            try_duals = option == "auto" and with_admath(log_density) is not log_density
+            differentiable = Differentiated(called)
         else:
             gradient_method = automatic_label
     negative_gradient: Callable[[Vector], Sequence[float]] | None = None
@@ -2547,7 +2679,7 @@ def laplace_approximation(
                 [EQ-LAPLACE-001], [EQ-AD-DUAL-001].
 
             """
-            return value_and_gradient(negative_dual, point)[1]
+            return value_and_gradient(negated, point)[1]
 
     elif gradient_method == "reverse":
 
@@ -2558,7 +2690,7 @@ def laplace_approximation(
                 [EQ-LAPLACE-001], [EQ-AD-REVERSE-001].
 
             """
-            return reverse_value_and_gradient(negative_tape, point)[1]
+            return reverse_value_and_gradient(negated, point)[1]
 
     before_search = dual_calls
     optimization = minimize_bfgs(
@@ -2577,14 +2709,7 @@ def laplace_approximation(
         nonlocal fallback, extra_calls
         if try_duals:
             try:
-                if reverse:
-                    value, slope, exact = reverse_value_gradient_and_hessian(
-                        negative_tape, point
-                    )
-                else:
-                    value, slope, exact = value_gradient_and_hessian(
-                        negative_dual, point
-                    )
+                value, slope, exact = second_order(negated, point)
             except (TypeError, ValueError, ArithmeticError) as error:
                 if fallback is None:
                     fallback = f"Hessian: {type(error).__name__}: {error}"

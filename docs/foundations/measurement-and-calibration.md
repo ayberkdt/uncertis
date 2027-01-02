@@ -413,6 +413,51 @@ of GUM-5 Example 13 gives ten temperatures from shared calibration
 coefficients; two of them come from identical, independently measured
 ratios, yet correlate at 0.92 through the coefficients.
 
+A model may call functions of `math` or `admath`. A model that finds a root by
+halving an interval has the right value and no automatic derivative, because
+all numbers on the way are constants. If a model compares more than eight
+numbers with derivatives, `propagate_gum` therefore compares the derivatives
+with the model itself, and raises `LostDerivativeError` if they contradict it
+([EQ-AD-CONFIRM-001], [ADR-0766](../adr/ADR-0766-functions-that-are-differentiated.md)).
+The steps of Newton's method have derivatives. The factor of friction in a pipe
+is an example:
+
+```python
+from uncertis.numerics import LostDerivativeError
+
+def by_halving(x):  # friction factor of Colebrook and White
+    reynolds, rough = x
+    low, high = 1.0, 100.0  # of 1 / sqrt(f)
+    while high - low > 1e-10:
+        mid = 0.5 * (low + high)
+        if mid + 2.0 * math.log10(rough / 3.7 + 2.51 * mid / reynolds) < 0.0:
+            low = mid
+        else:
+            high = mid
+    return (0.5 * (low + high)) ** -2
+
+def by_newton(x):
+    reynolds, rough = x
+    root = 7.0
+    for _ in range(8):
+        inside = rough / 3.7 + 2.51 * root / reynolds
+        miss = root + 2.0 * math.log10(inside)
+        root = root - miss / (1.0 + 2.0 / math.log(10.0) * 2.51 / (reynolds * inside))
+    return root**-2
+
+flow, spread = [1e5, 1e-4], [[2e3**2, 0.0], [0.0, 1e-5**2]]
+abs(by_halving(flow) - by_newton(flow)) < 1e-12  # True
+def refused():
+    try:
+        propagate_gum(by_halving, flow, spread)
+    except LostDerivativeError as error:
+        return str(error)
+refused()[:53]  # 'the automatic derivative of result 0 along input 0 is'
+propagate_gum(by_newton, flow, spread).standard_uncertainties[0] * 1e5  # 8.5787
+steps = propagate_gum(by_halving, flow, spread, derivatives="symmetric")
+steps.standard_uncertainties[0] * 1e5  # 8.5799
+```
+
 Marginal 95 % intervals of five independent outputs cover jointly only 77 %
 (`joint_box_coverage`); use `joint_box_halfwidth` or `chi_square_radius`
 when a statement concerns all outputs together.

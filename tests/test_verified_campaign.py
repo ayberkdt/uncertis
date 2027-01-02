@@ -20,6 +20,7 @@ from uncertis.numerics.verified import Interval, interval, ode
 
 ROOT = Path(__file__).resolve().parents[1]
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+HAS_MPMATH = importlib.util.find_spec("mpmath") is not None
 
 
 def _load():
@@ -54,6 +55,8 @@ class CampaignTests(unittest.TestCase):
             with self.subTest(part=name):
                 if name == "probabilities" and not HAS_NUMPY:
                     self.skipTest("the large samples need NumPy")
+                if name in ("programs", "functions") and not HAS_MPMATH:
+                    self.skipTest("the references need mpmath")
                 run, _ = self.tool.PARTS[name]
                 tally = run(random.Random(f"test-{name}"), count)
                 self.assertEqual(tally.violations, [])

@@ -25,6 +25,7 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 
@@ -105,6 +106,9 @@ def _rule(count: int, values: Values, edge: float) -> tuple[Vector, Vector]:
 
 
 @_equation("EQ-QUAD-GAUSS-001")
+@_scientific_method(
+    "uncertis.uniform_gauss_rule", operation="numerics.quadrature.gauss_rule"
+)
 def uniform_gauss_rule(
     count: int, low: float = -1.0, high: float = 1.0
 ) -> tuple[Vector, Vector]:
@@ -135,6 +139,9 @@ def uniform_gauss_rule(
 
 
 @_equation("EQ-QUAD-GAUSS-001")
+@_scientific_method(
+    "uncertis.normal_gauss_rule", operation="numerics.quadrature.gauss_rule"
+)
 def normal_gauss_rule(count: int) -> tuple[Vector, Vector]:
     """Return the Gauss rule for the standard normal law.
 

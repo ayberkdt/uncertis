@@ -60,6 +60,8 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
+from uncertis.core._checks import is_symmetric, non_negative_real
+from uncertis.core._plain import plain
 from uncertis.inverse.identification.modal import generalized_eigen
 from uncertis.measurement.data.laboratories import TwoDofChain
 from uncertis.numerics.linalg import (
@@ -378,6 +380,7 @@ def _three(value: float | Sequence[float], name: str) -> tuple[float, float, flo
         [EQ-MEAS-LAB-121]. No mathematical equation is evaluated.
 
     """
+    value = plain(value)
     if isinstance(value, Sequence):
         if len(value) != 3:
             raise ValueError(f"{name} needs one number or three")
@@ -405,13 +408,10 @@ def _as_square(matrix: Matrix, size: int, name: str) -> Matrix:
     rows = tuple(tuple(float(v) for v in row) for row in matrix)
     if len(rows) != size or any(len(r) != size for r in rows):
         raise ValueError(f"{name} must be {size} x {size}")
-    scale = max((abs(v) for r in rows for v in r), default=0.0) or 1.0
-    for i in range(size):
-        for j in range(size):
-            if not math.isfinite(rows[i][j]):
-                raise ValueError(f"{name} must be finite")
-            if abs(rows[i][j] - rows[j][i]) > 1e-10 * scale:
-                raise ValueError(f"{name} must be symmetric")
+    if not all(math.isfinite(v) for row in rows for v in row):
+        raise ValueError(f"{name} must be finite")
+    if not is_symmetric(rows):
+        raise ValueError(f"{name} must be symmetric")
     return rows
 
 
@@ -487,7 +487,8 @@ def rayleigh_coefficients(
         that is acceptable.
 
     Raises:
-        ValueError: If the frequencies are not positive and distinct.
+        ValueError: If the frequencies are not positive and distinct, or a
+            damping ratio is negative.
 
     References:
         [EQ-MEAS-LAB-123].
@@ -495,8 +496,8 @@ def rayleigh_coefficients(
     """
     wa = require_finite_real(omega_a, name="omega_a")
     wb = require_finite_real(omega_b, name="omega_b")
-    za = require_finite_real(zeta_a, name="zeta_a")
-    zb = require_finite_real(zeta_b, name="zeta_b")
+    za = non_negative_real(zeta_a, "zeta_a")
+    zb = non_negative_real(zeta_b, "zeta_b")
     if wa <= 0.0 or wb <= 0.0 or wa == wb:
         raise ValueError("frequencies must be positive and distinct")
     gap = wb * wb - wa * wa
@@ -634,6 +635,7 @@ def _positive_vector(
         [EQ-MEAS-LAB-124]. No mathematical equation is evaluated.
 
     """
+    value = plain(value)
     if isinstance(value, Sequence):
         out = tuple(require_finite_real(v, name=name) for v in value)
         if len(out) != size:

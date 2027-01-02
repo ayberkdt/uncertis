@@ -33,6 +33,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, integer_at_least
 
@@ -469,6 +470,9 @@ def _crossing(piece: ChebyshevSeries, low: float, high: float) -> float:
 @_equation("EQ-APX-CHEB-001")
 @_source("REF-TREFETHEN-2019", where=None, relation="background")
 @_source("REF-BATTLES-TREFETHEN-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.approximate", operation="numerics.approximation.chebyshev_series"
+)
 def approximate(
     function: Callable[[float], float],
     low: float,

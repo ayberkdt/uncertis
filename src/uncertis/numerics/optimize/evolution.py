@@ -36,6 +36,7 @@ from operator import mul
 from random import Random
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import (
     finite_entries,
@@ -118,6 +119,7 @@ class _Rates:
 @_equation("EQ-OPT-EVO-001")
 @_equation("EQ-OPT-EVO-002")
 @_source("REF-HANSEN-OSTERMEIER-2001", where=None, relation="background")
+@_scientific_method("uncertis.evolve", operation="numerics.optimize.evolution_strategy")
 def evolve(
     function: Callable[[Vector], float],
     start: Sequence[float],

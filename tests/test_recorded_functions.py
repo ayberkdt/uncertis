@@ -24,6 +24,7 @@ from typing import Any
 
 from test_kernel_interrupts import stopped_inside, watch
 
+from uncertis.core._followed import on_floats
 from uncertis.core.kernels import kernel_answers, use_kernels
 from uncertis.numerics import (
     Dual,
@@ -33,8 +34,10 @@ from uncertis.numerics import (
     RecordingError,
     UnresolvedEventError,
     admath,
+    hessian,
     integrate_fixed_step,
     integrate_to_event,
+    jacobian,
     recorded,
     reverse_value_and_gradient,
     reverse_value_gradient_and_hessian,
@@ -376,6 +379,49 @@ class Paths(Quiet):
         self.assertEqual(len(said), 1)
         self.assertIn("function of its own", str(said[0].message))
 
+    def test_paths_that_are_not_kept(self) -> None:
+        """A point on such a path costs one call of the function."""
+        calls = [0]
+
+        def function(x: Any) -> Any:
+            calls[0] += 1
+            total = x[0]
+            for k in range(200):
+                if x[0] > k:
+                    total = total + 1.0
+            return total * 1.5
+
+        record = recorded(function, 1)
+        for k in range(recording.MOST_PATHS):
+            record((k + 0.5,))
+        for _ in range(300):  # Most points have records.
+            record((3.5,))
+        calls[0] = 0
+        for k in range(70, 190):
+            self.assertEqual(record((k + 0.5,)), 1.5 * (2.0 * k + 1.5))
+        self.assertLessEqual(calls[0], 120 + 2)
+        self.assertEqual(record.report().paths, recording.MOST_PATHS)
+
+    def test_operations_that_are_left_to_python(self) -> None:
+        """The record holds, although a power is too small for the compiled module."""
+        calls = [0]
+
+        def function(x: Any) -> Any:
+            calls[0] += 1
+            part = x[0] ** 40 + 1.0 if x[1] > 0.0 else x[0]
+            return part, x[1] / x[0] if x[0] else x[1]
+
+        for mode in ("off", "on", "check"):
+            record = recorded(function, 2)
+            with use_kernels(mode):
+                for sign in (1.0, -1.0):  # Python also finds the right path.
+                    calls[0] = 0
+                    for k in range(1, 200):
+                        point = 1e-12 * k, sign * k
+                        self.assertEqual(record(point), function(point))
+                    self.assertLess(calls[0] - 199, 16)
+            self.assertEqual(record.report().paths, 2)
+
     def test_part_with_the_comparison(self) -> None:
         """The advice of the warning: two paths for any number of data."""
         limits = [0.01 * k for k in range(300)]
@@ -568,6 +614,25 @@ class Dishonest(Quiet):
                     for _ in range(12):
                         gradient.value_and_gradient((2.0,))
 
+    def test_missing_memory_is_no_other_number(self) -> None:
+        """The comparison has no result then, and the error says what is missing."""
+        for mode in MODES:
+            full = [False]
+
+            def function(x: Any, full: list[bool] = full) -> Any:
+                if full[0]:
+                    raise MemoryError("no room for the matrix")
+                return x[0] * 2.0
+
+            record = recorded(function, 1)
+            with use_kernels(mode), self.subTest(mode=mode):
+                for _ in range(21):  # 20 uses; the next comparison is due at 32
+                    record((2.0,))
+                full[0] = True
+                with self.assertRaisesRegex(MemoryError, "no room"):
+                    for _ in range(12):
+                        record((2.0,))
+
 
 class InsideOfOthers(Quiet):
     """Recorded functions in recorded functions, and in the modes of differentiation."""
@@ -587,6 +652,46 @@ class InsideOfOthers(Quiet):
     def term(u: Any, v: Any) -> Any:
         """Return two numbers, on two paths."""
         return (u * v, u / (1.0 + v * v)) if u > v else (u - v, admath.exp(v - u))
+
+    def test_a_function_inside_that_changes(self) -> None:
+        """A comparison of the outer function calls the inner one as well."""
+        shift = [0.0]
+
+        def inside(x: float) -> float:
+            return x * x + shift[0]
+
+        for mode in MODES[:2]:
+            shift[0] = 0.0
+            inner = recorded(inside, (None,))
+            outer = recorded(lambda x, f=inner: 1.0 + f(x), (None,))
+            with use_kernels(mode), self.subTest(mode=mode):
+                for k in range(10):
+                    self.assertEqual(outer(0.1 * k), 1.0 + (0.1 * k) ** 2)
+                shift[0] = 0.5  # The next comparison is due at the sixteenth use.
+                with self.assertRaisesRegex(RecordingError, "inside"):
+                    for k in range(20):
+                        outer(0.1 * k)
+
+    def test_a_call_behind_a_comparison(self) -> None:
+        """A function that takes only floats is not called on the other branch."""
+        table = {1.0: 3.0, 2.0: 5.0}
+
+        def look_up(x: float) -> float:
+            return table[x]
+
+        def function(x: Any, y: Any) -> Any:
+            most = x * y + math.sin(y)
+            if most * y < 0.0:
+                return most
+            found = on_floats(look_up, x)
+            return found + most if found > 4.0 else found - y
+
+        for mode in MODES[:2]:
+            wrapped = recorded(function, (None, None))
+            with use_kernels(mode), self.subTest(mode=mode):
+                for x in (1.0, 2.0, 1.0, -1.0, 2.0, -7.0, 1.0):
+                    self.assertEqual(wrapped(x, 0.3), function(x, 0.3))
+                self.assertEqual(wrapped.report().paths, 3)
 
     def test_values_and_gradients(self) -> None:
         """The same bits as without any record."""
@@ -622,6 +727,31 @@ class InsideOfOthers(Quiet):
             reverse_value_gradient_and_hessian(function, point),
         )
 
+    def test_math_with_dual_numbers(self) -> None:
+        """The derivatives of a function with ``math`` are those with ``admath``."""
+
+        def plain(t: Any, y: Any) -> Any:
+            speed = 1e3 * math.exp(-5.0 / (1.0 + y[1]))
+            return -speed * y[0], speed * y[0] - math.sin(t) * float(y[1])
+
+        def other(t: Any, y: Any) -> Any:
+            speed = 1e3 * admath.exp(-5.0 / (1.0 + y[1]))
+            return -speed * y[0], speed * y[0] - admath.sin(t) * y[1]
+
+        function, point = recorded(plain, (None, 2)), (0.3, 0.7)
+        with self.assertRaises(TypeError):
+            jacobian(partial(plain, 0.4), point)
+        self.assertEqual(
+            jacobian(partial(function, 0.4), point),
+            jacobian(partial(other, 0.4), point),
+        )
+        # The reverse mode asks for second derivatives in this way.
+        single = recorded(lambda y: math.exp(y[0] * y[1]), 2)
+        self.assertEqual(
+            hessian(single, point),
+            hessian(lambda y: admath.exp(y[0] * y[1]), point),
+        )
+
     def test_kinks(self) -> None:
         """Under the strict policy a kink is an error, before and after."""
         record = recorded(lambda x: abs(x[0]) + x[1], 2)
@@ -632,6 +762,84 @@ class InsideOfOthers(Quiet):
             with strict_kinks():
                 value = record.value_and_gradient((-2.0, 1.0))
             self.assertEqual(value, (3.0, (-1.0, 1.0)))
+
+
+def walled(x: Any) -> Any:
+    """Return the logarithm of a density that is zero outside of a region."""
+    if x[0] <= 0.0 or x[0] + x[1] > 2.0:
+        return -math.inf
+    return admath.log(x[0]) - x[1] * x[1]
+
+
+class InfiniteValues(Quiet):
+    """Where a value is infinite there is a record, but no derivative (ADR-0747)."""
+
+    def test_values_and_gradients(self) -> None:
+        """Every path is recorded once, also those without a gradient."""
+        for mode in MODES:
+            calls = Counter[str]()
+
+            def counted(x: Any, calls: Counter[str] = calls) -> Any:
+                calls["all"] += 1
+                return walled(x)
+
+            stream = random.Random(3)
+            with use_kernels(mode), self.subTest(mode=mode):
+                function = recorded(counted, 2)
+                kinds = set()
+                for _ in range(500):
+                    x = (stream.gauss(0.5, 1.0), stream.gauss(0.0, 1.0))
+                    value, slopes = function.value_and_gradient(x)
+                    self.assertEqual(value, walled(x))
+                    kinds.add(slopes is None)
+                    if slopes is None:
+                        self.assertEqual(value, -math.inf)
+                    else:
+                        found = reverse_value_and_gradient(walled, x)
+                        self.assertEqual((value, slopes), found)
+                self.assertEqual(kinds, {True, False})
+                self.assertEqual(function.report(derivatives=True).paths, 3)
+                self.assertLess(calls["all"], 30)
+
+    def test_a_function_of_an_infinite_value(self) -> None:
+        """A function that uses such a value has derivatives of its own."""
+
+        def outside(value: Callable[[Any], Any]) -> Callable[[Any], Any]:
+            def function(x: Any) -> Any:
+                density = value((x[0], x[1]))
+                return admath.exp(density) * x[0] + 3.0 * x[1]
+
+            return function
+
+        for mode in MODES:
+            inner = recorded(walled, 2)
+            function = recorded(outside(inner), 2)
+            stream = random.Random(4)
+            with use_kernels(mode), self.subTest(mode=mode):
+                for _ in range(300):
+                    x = (stream.gauss(0.5, 1.0), stream.gauss(0.0, 1.0))
+                    # The inner function is one step of the reverse mode here as well.
+                    expected = reverse_value_and_gradient(outside(inner), x)
+                    self.assertEqual(function.value_and_gradient(x), expected)
+                    plain = reverse_value_and_gradient(outside(walled), x)
+                    self.assertAlmostEqual(expected[0], plain[0], delta=1e-13)
+                    for one, two in zip(expected[1], plain[1], strict=True):
+                        self.assertAlmostEqual(one, two, delta=1e-13)
+
+    def test_one_infinite_result_of_several(self) -> None:
+        """A row of derivatives is missing only where a value is infinite."""
+
+        def both(x: Any) -> tuple[Any, Any]:
+            return x[0] * x[1], (x[0] if x[1] > 0.0 else math.inf)
+
+        for mode in MODES:
+            with use_kernels(mode), self.subTest(mode=mode):
+                paths = recorded(both, 2)._derivatives
+                for sign in (1.0, -1.0) * 20:
+                    found = paths.run((3.0, 2.0 * sign))
+                    expected = (6.0, 3.0, 2.0, 3.0, 1.0, 0.0)
+                    self.assertEqual(found, expected if sign > 0 else (-6.0, math.inf))
+                self.assertEqual(len(paths.records), 2)
 
 
 def rates(t: Any, y: Any) -> tuple[Any, ...]:

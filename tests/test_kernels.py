@@ -34,9 +34,14 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import chain_helpers
 import law_helpers
 import loop_helpers
+import matrix_helpers
+import series_helpers
+import solver_helpers
 import sparse_helpers
+from native_calls import Calls
 
 from uncertis.core import kernels
 from uncertis.core.kernels import (
@@ -53,6 +58,11 @@ from uncertis.numerics.linalg.svd import (
     singular_value_decomposition,
 )
 from uncertis.numerics.verified import Interval, compiled_enclosure
+from uncertis.stats.descriptive.descriptive import (
+    _scaled_moments,
+    _squared_spread,
+    standard_deviation,
+)
 from uncertis.uq.surrogates import gaussian_process
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,7 +80,8 @@ def load_users() -> None:
     """
     source = ROOT / "src"
     for path in sorted(source.rglob("*.py")):
-        if "core.kernels import" in path.read_text(encoding="utf-8"):
+        text = path.read_text(encoding="utf-8")
+        if "core.kernels import" in text or "core._draws import" in text:
             names = path.relative_to(source).with_suffix("").parts
             importlib.import_module(".".join(names).removesuffix(".__init__"))
 
@@ -339,6 +350,7 @@ ARGUMENTS: dict[str, Make] = {
     "rounded_sum": one_vector,
     "plain_dot": pair,
     "euclidean_norm": one_vector,
+    "norm": lambda s: (vector(s, s.choice((0, 1, 2, 3, 15, 16, 17, 40))),),
     "matvec": lambda s: (matrix(s, size(s), n := size(s)), vector(s, n)),
     "matmul": chain,
     "sandwich": framed,
@@ -373,10 +385,21 @@ ARGUMENTS: dict[str, Make] = {
     **sparse_helpers.MAKERS,
     **loop_helpers.MAKERS,
     **law_helpers.MAKERS,
+    **chain_helpers.MAKERS,
+    **matrix_helpers.MAKERS,
+    **solver_helpers.MAKERS,
+    **series_helpers.MAKERS,
 }
 #: Number of the last arguments that are not spoiled. The largest degree of a polynomial
 #: is one: with 2**60 the Python function would not end.
-UNTOUCHED = {"basis_row": 1, **law_helpers.UNTOUCHED}
+UNTOUCHED = {
+    "basis_row": 1,
+    **law_helpers.UNTOUCHED,
+    **chain_helpers.UNTOUCHED,
+    **matrix_helpers.UNTOUCHED,
+    **solver_helpers.UNTOUCHED,
+    **series_helpers.UNTOUCHED,
+}
 #: Values that a kernel leaves to the Python function, or that end near its limits.
 SPECIAL: tuple[Any, ...] = (
     *(0.0, -0.0, math.inf, -math.inf, math.nan, 5e-324, 1e-310, 2.0**-537, 1e200),
@@ -404,6 +427,41 @@ def spoiled(stream: random.Random, value: Any) -> Any:
     at = stream.randrange(len(value))
     changed = [spoiled(stream, v) if k == at else v for k, v in enumerate(value)]
     return type(value)(changed)
+
+
+#: Exponents of two that carry numbers of ordinary size to the ends of the range.
+SHIFTS = (-1074, -1060, -1040, -1022, -1000, -700, -540, -500, 0, 500, 540, 900, 1000)
+
+
+def shifted(
+    stream: random.Random, value: Any, shifts: Sequence[int], share: float
+) -> Any:
+    """Return a nested argument, some of its floats multiplied by powers of two."""
+    if type(value) is float:
+        shift = stream.choice(shifts) if stream.random() < share else 0
+        found = value * 2.0 ** (shift // 2) * 2.0 ** (shift - shift // 2)
+        return found if math.isfinite(found) else value
+    if type(value) in (list, tuple):
+        return type(value)([shifted(stream, v, shifts, share) for v in value])
+    return value
+
+
+def far(make: Make, seed: int, untouched: int = 0) -> tuple[Any, ...]:
+    """Return arguments near the ends of the range of floats, but not the last ones.
+
+    All numbers of an argument have the same size, or some of them another one.
+    """
+    stream = random.Random(seed)
+    found = list(make(stream))
+    kind, common = stream.randrange(3), (stream.choice(SHIFTS),)
+    for at in range(len(found) - untouched):
+        if kind == 2:
+            share = stream.choice((0.0, 0.05, 0.3, 1.0))
+            found[at] = shifted(stream, found[at], SHIFTS, share)
+        else:
+            own = (stream.choice(SHIFTS),)
+            found[at] = shifted(stream, found[at], own if kind else common, 1.0)
+    return tuple(found)
 
 
 def made(make: Make, seed: int) -> tuple[Any, ...]:
@@ -444,14 +502,15 @@ class SameResults(unittest.TestCase):
         """No kernel is there without a function and without a test."""
         names = set(MODULE.kernel_names())
         excluded = kernels._layer.excluded
-        used = names - {"norm"} - excluded
+        used = names - excluded
         self.assertEqual({w.kernel for w in MODULE.wrappers}, used)
-        if platform.machine() == "x86_64" and "GCC" in sys.version:
+        usual = platform.machine() == "x86_64" and "GCC" in sys.version
+        if usual and MODULE.SOURCES is not None:  # None: it was changed on purpose.
             self.assertEqual(excluded, set())  # Nothing differs from Python here.
         if not kernels._layer.different:  # The functions behind them are the same.
             self.assertFalse(excluded & kernels._WITH_DRAWS)
             self.assertFalse(excluded & kernels._WITH_NORMAL_QUANTILES)
-        self.assertEqual(set(ARGUMENTS), names - {"norm", "finite_real"})
+        self.assertEqual(set(ARGUMENTS), names - {"finite_real"})
 
     def test_every_kernel_on_ordinary_arguments(self) -> None:
         """The kernel answers and returns the same bits."""
@@ -478,6 +537,17 @@ class SameResults(unittest.TestCase):
                 kept = UNTOUCHED.get(wrapper.kernel, 0)
                 for seed in range(seeds):
                     self.compare(wrapper, partial(wrong, make, seed, kept))
+
+    def test_every_kernel_near_the_ends_of_the_range(self) -> None:
+        """Very small and very large numbers give the same bits or the same error."""
+        for wrapper in MODULE.wrappers:
+            if wrapper.kernel not in ARGUMENTS:
+                continue
+            make = ARGUMENTS[wrapper.kernel]
+            with self.subTest(kernel=wrapper.kernel, module=wrapper.__module__):
+                kept = UNTOUCHED.get(wrapper.kernel, 0)
+                for seed in range(150):
+                    self.compare(wrapper, partial(far, make, seed, kept))
 
     def test_the_check_of_one_number(self) -> None:
         """A float comes back as it is; everything else is decided in Python."""
@@ -606,6 +676,18 @@ class Edges(unittest.TestCase):
                 answer = MODULE.attempt("symmetric_eigen", a)
                 self.assertEqual(answer is NotImplemented, a is not ordinary)
 
+    def test_deviations_below_the_normal_range(self) -> None:
+        """The power of two that makes them ordinary numbers is no float itself."""
+        for exponent in (-969, -970, -971, -972, -973, -1000, -1021, -1022):
+            sample = [math.ldexp(1.0 + k * 2.0**-52, exponent) for k in (0, 0, 0, 1)]
+            with self.subTest(exponent=exponent):
+                self.same(lambda x=sample: _squared_spread(tuple(x)))
+                self.same(lambda x=sample: _scaled_moments(tuple(x)))
+                expected = math.ldexp(1.0, exponent - 53)  # exactly half a last place
+                for mode in ("off", "on"):
+                    with use_kernels(mode):
+                        self.assertEqual(standard_deviation(sample, ddof=1), expected)
+
     def test_columns_that_are_rounding_errors(self) -> None:
         """Their rotations would go on for ever; from a certain sweep they are zero."""
         stream = random.Random(3)
@@ -631,7 +713,7 @@ class RoundedOnce(unittest.TestCase):
         n = stream.randint(1, 60)
         x = [stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-60, 60) for _ in range(n)]
         y = [stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-60, 60) for _ in range(n)]
-        kind = stream.randrange(5)
+        kind = stream.randrange(6)
         if kind == 0:  # everything cancels except one small product
             x, y = [*x, *x, 1.0], [*y, *(-v for v in y), 2.0 ** -stream.randint(1, 900)]
         elif kind == 1:  # a tie, broken by a number far below
@@ -645,24 +727,35 @@ class RoundedOnce(unittest.TestCase):
             x = [float(stream.randint(-3, 3)) for _ in range(n)]
             y = [2.0 ** -stream.randint(50, 56) for _ in range(n)]
             x, y = [*x, 1.0], [*y, 1.0]
+        elif kind == 4:  # the errors of the additions are left
+            total = 0.0
+            for v, w in zip(x, y, strict=True):
+                total += v * w
+            x, y = [*x, -total], [*y, 1.0]
         order = list(range(len(x)))
         stream.shuffle(order)
         return [x[k] for k in order], [y[k] for k in order]
 
     def test_against_fsum(self) -> None:
         """All ways return the sum of the rounded products, rounded once."""
-        stream, decided = random.Random(11), 0
+        stream, decided, later = random.Random(11), 0, 0
         for _ in range(20_000):
             x, y = self.hard(stream)
             expected = math.fsum(map(mul, x, y))
-            for way in (0, 1):
+            for way in (0, 1, 5):
                 self.assertEqual(MODULE.sum_products(x, y, way)[0], expected)
+            self.assertTrue(MODULE.sum_products(x, y, 5)[1])
             value, sure = MODULE.sum_products(x, y, 2)
             if sure:
                 decided += 1
                 self.assertEqual(value, expected)
+            value, still = MODULE.sum_products(x, y, 4)
+            if still:
+                later += not sure
+                self.assertEqual(value, expected)
         self.assertGreater(decided, 5_000)
-        self.assertLess(decided, 19_000)
+        self.assertLess(decided, 15_000)
+        self.assertGreater(later, 2_500)  # Twice the digits decide what cancels.
 
     def test_comparison_with_a_limit(self) -> None:
         """A sum is called small only if it is; otherwise it has every digit."""
@@ -736,12 +829,117 @@ class RoundedOnce(unittest.TestCase):
             again = [math.fsum(map(mul, reversed(x), side)) for side in sides]
             self.assertEqual([-found[0] for found in solved], again)
 
+    def test_tiny_weights_and_large_numbers(self) -> None:
+        """The bound for eight sums side by side does not vanish with the weights.
+
+        The four terms are a number, half a unit in its last place, and a rest far
+        below, beside a pair that cancels. Only the exact sum sees the rest.
+        """
+        terms = (2.0**490, 2.0**430, 2.0**377, 2.0**324, -(2.0**490))
+        for weight in (1.0, 2.0**-1000, 2.0**-1040):
+            above = 2.0**430 * weight * (1.0 + 2.0**-52)
+            with self.subTest(weight=weight):
+                sides = tuple((v,) * 9 for v in terms)
+                found = dense.matmul(((weight,) * 5,), sides)
+                self.assertEqual(found, ((above,) * 9,))
+                unit = [[float(i == j) for j in range(6)] for i in range(5)]
+                lower = [*unit, [*(weight,) * 5, 1.0]]
+                solved = dense.solve_lower_many(lower, [[*terms, 0.0]] * 9)
+                self.assertEqual([x[-1] for x in solved], [-above] * 9)
+                upper = [row[::-1] for row in lower[::-1]]
+                solved = dense.solve_upper_many(upper, [[0.0, *terms[::-1]]] * 9)
+                self.assertEqual([x[0] for x in solved], [-above] * 9)
+
     def test_moderate_numbers_only(self) -> None:
         """The error analysis needs products that stay finite."""
         with self.assertRaisesRegex(ValueError, "moderate"):
             MODULE.sum_products([2.0**500], [1.0], 0)
         with self.assertRaisesRegex(ValueError, "moderate"):
             MODULE.sum_products([1.0], [1.0, 1.0], 0)
+
+
+def beside_a_tie(stream: random.Random) -> list[float]:
+    """Return numbers whose length nearly is the middle between two doubles.
+
+    They are whole numbers, so the sum of their squares is known.
+    """
+    while True:
+        spread = 2 ** stream.randint(1, 50)
+        x = [stream.randrange(spread) for _ in range(stream.randint(8, 60))]
+        middle = 2 * stream.randrange(2**52, 2**53) + 1
+        beside = stream.randrange(2 ** stream.randint(1, 62))
+        left = middle * middle - sum(v * v for v in x)
+        left += stream.choice((0, beside, -beside))
+        while left > 0 and len(x) < 90:
+            x.append(min(math.isqrt(left), 2**53 - 1))
+            left -= x[-1] ** 2
+        if left == 0:
+            stream.shuffle(x)
+            unit = 2.0 ** stream.randint(-300, 300)
+            return [v * unit for v in x]
+
+
+@needs_kernels
+class LengthsOfPython(unittest.TestCase):
+    """The length of a vector in lanes, and the test of its last digit."""
+
+    def setUp(self) -> None:
+        """Without an exact ``fma`` no kernel forms a length."""
+        if not kernels.kernel_answers("norm"):
+            self.skipTest("lengths are left to Python here")
+
+    def test_against_hypot(self) -> None:
+        """All numbers of terms and all sizes of the terms."""
+        stream, sure = random.Random(31), 0
+        for k in range(6_000):
+            size = stream.choice((k % 40, stream.randint(16, 300)))
+            spread = stream.choice((0, 3, 40, 300))
+            x = [
+                stream.gauss(0.0, 1.0) * 2.0 ** stream.randint(-spread, spread)
+                for _ in range(size)
+            ]
+            self.assertEqual(MODULE.attempt("norm", x), math.hypot(*x))
+            if size and any(x):
+                value, certain = MODULE.length_in_lanes(x)
+                sure += certain
+                if certain:
+                    self.assertEqual(value, math.hypot(*x))
+        self.assertGreater(sure, 5_500)
+
+    def test_beside_a_tie(self) -> None:
+        """What is not certain is left to the loop of Python, and it is not much."""
+        stream, sure = random.Random(32), 0
+        for _ in range(4_000):
+            x = beside_a_tie(stream)
+            expected = math.hypot(*x)
+            self.assertEqual(MODULE.attempt("norm", x), expected)
+            value, certain = MODULE.length_in_lanes(x)
+            sure += certain
+            if certain:
+                self.assertEqual(value, expected)
+        self.assertGreater(sure, 1_500)
+        self.assertLess(sure, 3_500)
+
+    def test_the_ends_of_the_range(self) -> None:
+        """The largest and the smallest numbers, zeros and no numbers."""
+        largest = 1.7976931348623157e308
+        cases = [[largest] * 20, [largest, 1.0], [0.0] * 30, [], [-3.0]]
+        cases += [
+            [2.0**exponent] * size
+            for size in (2, 20)
+            for exponent in (1023, 1021, 1020, -999, -1000, -1022, -1074)
+        ]
+        for x in cases:
+            with use_kernels("check"):
+                self.assertEqual(dense.norm(tuple(x)), math.hypot(*x))
+        for x in ([0.0] * 30, [], [-3.0], [1.0] + [2.0**-1000 * k for k in range(40)]):
+            self.assertEqual(MODULE.attempt("norm", x), math.hypot(*x))
+
+    def test_moderate_numbers_only(self) -> None:
+        """The way in lanes is asked for vectors that it is made for."""
+        for x in ([], [0.0], [2.0**-1010] * 20, [math.inf] * 20, "text"):
+            with self.assertRaisesRegex(ValueError, "moderate"):
+                MODULE.length_in_lanes(x)
 
 
 @needs_kernels
@@ -1012,6 +1210,46 @@ class Sources(unittest.TestCase):
         allowed = {"powers.c: atan2(", "programs.c: log1p(", "programs.c: atan2("}
         self.assertEqual({*found}, {*allowed, "replay.c: atan2("})
 
+    def test_names_of_attributes_stay(self) -> None:
+        """No attribute is looked up by a string that is made anew for every call.
+
+        The cache of Python for the attributes of types would keep all these strings.
+        """
+        made_anew = re.compile(r"\bPyObject_(?:\w*AttrString|CallMethod)\s*\(")
+        for path in sorted((ROOT / "native").glob("*.[ch]")):
+            with self.subTest(file=path.name):
+                self.assertIsNone(made_anew.search(path.read_text(encoding="utf-8")))
+
+    @needs_kernels
+    def test_the_tables_name_every_user(self) -> None:
+        """A kernel is left out if something that it uses differs on a machine.
+
+        The tables of the layer say what a kernel uses. Recorded functions are no
+        kernels of this kind: they ask for every function when they are recorded.
+        """
+        calls = Calls(set(MODULE.kernel_names()))
+        self.assertEqual(set(calls.entries), set(MODULE.kernel_names()))
+        records = frozenset({"one_by_one", "run_listed", "summed_in_turn"})
+        groups = [
+            (r"\b(length_as_python|python_length)\(", kernels._WITH_LENGTHS),
+            (r"\b(PLUS_TERM|WITH_REST)\(", kernels._WITH_SUMS),
+            (r"\bADD_PRODUCT\(", kernels._WITH_PRODUCTS),
+            (r"\bfma\([^;]*, -p_?\)", kernels._WITH_RESTS),
+            (r"\bfused_products\b", kernels._WITH_COMPLEX),
+            (r"\bsquare\(", kernels._WITH_SQUARES),
+            (r"\bnext_word\(", kernels._WITH_DRAWS),
+        ]
+        functions = set().union(*kernels._WITH_FUNCTIONS.values())
+        self.assertGreater(len(functions), 8)
+        for name in functions:
+            users = {k for k, used in kernels._WITH_FUNCTIONS.items() if name in used}
+            groups.append((rf"\blibrary_{name}\b", users))
+        for pattern, table in groups:
+            with self.subTest(pattern):
+                found = calls.users(pattern, without=records)
+                self.assertGreater(len(found), 0)
+                self.assertEqual(found - table, set())
+
 
 class PlantedErrors(unittest.TestCase):
     """The errors that ``tools/kernel_checks.py`` plants into the C files."""
@@ -1218,6 +1456,33 @@ class Layer(unittest.TestCase):
                 self.assertEqual({"flow", "pow", "steps"} <= layer.excluded, own)
                 self.assertNotIn("sqrt", layer.different)
 
+    @needs_kernels
+    def test_an_operation_that_rounds_twice(self) -> None:
+        """What needs the exact rest of a product is left to Python, and no more."""
+
+        class Twice:
+            """The module with the function ``fma`` of MinGW."""
+
+            def __getattr__(self, name: str) -> Any:
+                """Pass everything else on."""
+                return getattr(MODULE, name)
+
+            def exact_rests(self) -> bool:
+                """Return that one of the rests was wrong."""
+                return False
+
+        mode = MODULE.set_mode(1)
+        try:
+            layer = self.layer(Twice())
+        finally:
+            MODULE.set_mode(mode)
+        more = {"fit_system", "gp_likelihood", "norm", "rounded_products"}
+        self.assertLessEqual(more, layer.excluded)
+        self.assertEqual(
+            layer.excluded - kernels._layer.excluded,
+            kernels._WITH_RESTS - kernels._layer.excluded,
+        )
+
     def test_modes(self) -> None:
         """The mode of the block ends with the block, also after an error."""
         before = kernel_report().state
@@ -1253,7 +1518,7 @@ class Layer(unittest.TestCase):
         with use_kernels("on"):
             taken, declined = kernel_report().calls[name]
             dense.matvec(((1.0, 2.0),), (3.0, 4.0))
-            dense.matvec(((1, 2),), (3, 4))
+            dense.matvec(((1.0, 2.0),), (Fraction(3), 4.0))
             self.assertEqual(kernel_report().calls[name], (taken + 1, declined + 1))
             self.assertEqual(kernel_report().state, "on")
         with use_kernels("off"):

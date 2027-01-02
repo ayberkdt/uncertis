@@ -37,6 +37,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.dynamics.symmetry._polynomials import derived, read_number
 from uncertis.dynamics.symmetry.conserved import ConservedQuantities
@@ -196,6 +197,10 @@ def _widened(value: Polynomial, size: int) -> Polynomial:
 
 
 @_equation("EQ-SYM-POIS-001")
+@_scientific_method(
+    "uncertis.canonical_bracket",
+    operation="dynamics.symmetry.poisson_bracket_construction",
+)
 def canonical_bracket(
     positions: Sequence[str], momenta: Sequence[str]
 ) -> PoissonBracket:
@@ -228,6 +233,10 @@ def canonical_bracket(
 
 @_equation("EQ-SYM-POIS-001")
 @_source("REF-MARSDEN-RATIU-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.lie_poisson_bracket",
+    operation="dynamics.symmetry.poisson_bracket_construction",
+)
 def lie_poisson_bracket(
     algebra: LieAlgebra, names: Sequence[str] = (), *, sign: int = 1
 ) -> PoissonBracket:
@@ -266,6 +275,10 @@ def lie_poisson_bracket(
 
 
 @_equation("EQ-SYM-POIS-001")
+@_scientific_method(
+    "uncertis.poisson_bracket",
+    operation="dynamics.symmetry.poisson_bracket_construction",
+)
 def poisson_bracket(matrix: Program, names: Sequence[str]) -> PoissonBracket:
     """Return the bracket with a matrix given as a function of the states.
 
@@ -287,6 +300,9 @@ def poisson_bracket(matrix: Program, names: Sequence[str]) -> PoissonBracket:
 
 @_equation("EQ-SYM-POIS-002")
 @_source("REF-MARSDEN-RATIU-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.conserved_algebra", operation="dynamics.symmetry.conserved_algebra"
+)
 def conserved_algebra(
     bracket: PoissonBracket,
     quantities: ConservedQuantities,

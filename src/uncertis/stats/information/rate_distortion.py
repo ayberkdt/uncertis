@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real, integer_at_least
 from uncertis.core.random_streams import RandomStream, resolve_stream
@@ -365,6 +366,9 @@ def _proved_upper(source: Sequence[Interval], rows: Sequence[Sequence[float]]) -
 @_equation("EQ-INFO-RD-001")
 @_source("REF-BLAHUT-1972", where=None, relation="background")
 @_source("REF-CSISZAR-1974", where=None, relation="background")
+@_scientific_method(
+    "uncertis.rate_distortion", operation="stats.information.rate_distortion"
+)
 def rate_distortion(
     source: Iterable[object],
     errors: Iterable[Iterable[object]],
@@ -554,6 +558,10 @@ class ReverseWaterFilling:
 
 @_equation("EQ-INFO-RD-002")
 @_source("REF-COVER-THOMAS-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.reverse_water_filling",
+    operation="stats.information.reverse_water_filling",
+)
 def reverse_water_filling(
     variances: Sequence[float], error: float, *, unit: InformationUnit = "nats"
 ) -> ReverseWaterFilling:
@@ -597,6 +605,9 @@ def reverse_water_filling(
 
 @_equation("EQ-INFO-RD-003")
 @_source("REF-COVER-THOMAS-2006", where=None, relation="background")
+@_scientific_method(
+    "uncertis.squared_error_rate", operation="stats.information.squared_error_rate"
+)
 def squared_error_rate(
     law: ContinuousDistribution, error: float, *, unit: InformationUnit = "nats"
 ) -> tuple[float, float]:
@@ -659,6 +670,9 @@ class Bottleneck:
 
 @_equation("EQ-INFO-RD-004")
 @_source("REF-TISHBY-PEREIRA-BIALEK-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.information_bottleneck", operation="stats.information.bottleneck"
+)
 def information_bottleneck(
     joint: Iterable[Iterable[object]],
     levels: int,

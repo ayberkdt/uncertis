@@ -55,6 +55,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.engineering.risk.conformity.scalar import _conformance_split
 from uncertis.engineering.risk.lot.correlated import _KOROBOV, _PRIMES, _phi
 from uncertis.engineering.risk.regions.ellipsoid import _posterior, _spd, _vector
@@ -144,6 +145,7 @@ class Polyhedron:
             [EQ-MEAS-CONF-080]. No mathematical equation is evaluated.
 
         """
+        lower = plain(lower)
         if len(lower) != len(upper) or not lower:
             raise ValueError("lower and upper must have one length")
         k = len(lower)

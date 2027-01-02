@@ -34,6 +34,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
 from uncertis.core._checks import finite_entries
 from uncertis.core._checks import positive_real as _positive
+from uncertis.core._plain import plain
 from uncertis.core._scalar import fsum_mean as _mean
 from uncertis.core.validation import require_non_negative_integer
 from uncertis.numerics.linalg import Matrix, inverse_spd
@@ -682,6 +683,9 @@ def uniform_maximum_risks(theta: float, n: int) -> tuple[EstimatorRisk, ...]:
         "estimator."
     ),
 )
+@_scientific_method(
+    "uncertis.poisson_zero_indicator", operation="stats.estimate.probability"
+)
 def poisson_zero_indicator(sample: Sample) -> float:
     """Return the crude unbiased estimator ``1{X_1 = 0}`` of ``exp(-lambda)``.
 
@@ -698,6 +702,7 @@ def poisson_zero_indicator(sample: Sample) -> float:
         [REF-CASELLA-BERGER-2002, Section 7.3.3].
 
     """
+    sample = plain(sample)
     if not sample:
         raise ValueError("sample must not be empty")
     return 1.0 if sample[0] == 0 else 0.0
@@ -743,6 +748,7 @@ def poisson_zero_rao_blackwell(sample: Sample) -> float:
 
     """
     finite_entries(sample, "sample")
+    sample = plain(sample)
     if not sample:
         raise ValueError("sample must not be empty")
     size = len(sample)

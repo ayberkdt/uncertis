@@ -18,6 +18,7 @@ import time
 import unittest
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from fractions import Fraction
 from typing import Any
 
 from test_kernel_programs import same
@@ -315,6 +316,8 @@ class AllKernels(unittest.TestCase):
             wrong = []
             for at in order:
                 name, given = jobs[at]
+                if name in COUNTING:
+                    given = made(ARGUMENTS[name], at % 6)
                 found = outcome(lambda n=name, a=given: MODULE.attempt(n, *a))
                 if found != expected[at]:
                     wrong.append(name)
@@ -327,6 +330,10 @@ class AllKernels(unittest.TestCase):
             if found != outcome(lambda: NotImplemented)
         }
         self.assertEqual(answered, set(ARGUMENTS))
+
+
+#: Kernels with an object that counts its calls. Every chain has one of its own.
+COUNTING = {"hamiltonian_stretch", "langevin_walk"}
 
 
 @needs_kernels
@@ -348,7 +355,7 @@ class SharedObjects(unittest.TestCase):
 
     def test_no_call_is_lost(self) -> None:
         """The counters of a kernel and of the objects count every call."""
-        x, y = (1.0, 2.0), (3.0, 4.0)
+        x, y, fractions = (1.0, 2.0), (3.0, 4.0), (Fraction(3), Fraction(4))
         wrapper: Any = dense.dot
         record = recorded(lambda v: v[0] * v[1], 2)
         self.assertEqual(record(x), 2.0)
@@ -357,7 +364,7 @@ class SharedObjects(unittest.TestCase):
         def work(k: int) -> None:
             for _ in range(calls):
                 wrapper(x, y)
-                wrapper(x, (3, 4))  # Integers are left to the Python function.
+                wrapper(x, fractions)  # They are left to the Python function.
 
         before = wrapper.taken, wrapper.declined
         with use_kernels("on"):
@@ -427,7 +434,7 @@ class Levels(unittest.TestCase):
         """
         load_users()
         levels = MODULE.kernel_names()
-        self.assertEqual(set(ARGUMENTS), set(levels) - {"norm", "finite_real"})
+        self.assertEqual(set(ARGUMENTS), set(levels) - {"finite_real"})
         for name, make in ARGUMENTS.items():
             with self.subTest(kernel=name):
                 deepest = 0
@@ -441,7 +448,11 @@ class Levels(unittest.TestCase):
                         if repr(one) == repr(plain[place]):
                             continue  # There is nothing at this level.
                         changed = [*plain[:place], one, *plain[place + 1 :]]
-                        if MODULE.attempt(name, *changed) is not NotImplemented:
+                        try:
+                            found = MODULE.attempt(name, *changed)
+                        except ValueError:  # from the density of a chain
+                            found = None
+                        if found is not NotImplemented:
                             deepest = max(deepest, level + 1)
                 self.assertLessEqual(deepest, levels[name])
                 if levels[name] != 2:  # what counts for most kernels

@@ -125,6 +125,9 @@ def multiply_words(first: str, second: str) -> str:
     relation="background",
 )
 @_source("REF-NIST-SEMATECH-DOE", where=None, relation="background")
+@_scientific_method(
+    "uncertis.full_factorial", operation="measurement.design.factorial_design"
+)
 def full_factorial(k: int) -> tuple[Row, ...]:
     """Return the ``2^k`` two-level full factorial in standard order.
 

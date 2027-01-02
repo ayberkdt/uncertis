@@ -37,6 +37,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core._checks import positive_real
 from uncertis.numerics.tensor.matrix import TensorMatrix
 from uncertis.numerics.tensor.train import TensorTrain
@@ -251,6 +252,9 @@ def _root(n: int, exponent: int, up: bool) -> float:
 
 
 @_equation("EQ-TEN-CERT-001")
+@_scientific_method(
+    "uncertis.certify_distance", operation="numerics.tensor.certified_distance"
+)
 def certify_distance(first: TensorTrain, second: TensorTrain) -> float:
     """Return a proved bound of the Frobenius norm of a difference.
 
@@ -278,6 +282,9 @@ def certify_distance(first: TensorTrain, second: TensorTrain) -> float:
 
 
 @_equation("EQ-TEN-CERT-001")
+@_scientific_method(
+    "uncertis.certify_residual", operation="numerics.tensor.certified_residual"
+)
 def certify_residual(
     matrix: TensorMatrix, solution: TensorTrain, right: TensorTrain
 ) -> float:
@@ -330,6 +337,9 @@ class CertifiedError:
 
 
 @_equation("EQ-TEN-CERT-002")
+@_scientific_method(
+    "uncertis.certify_solution", operation="numerics.tensor.certified_solution"
+)
 def certify_solution(
     matrix: TensorMatrix, solution: TensorTrain, right: TensorTrain, smallest: float
 ) -> CertifiedError:
@@ -370,6 +380,10 @@ def certify_solution(
 
 @_equation("EQ-TEN-CERT-002")
 @_equation("EQ-VER-LIN-002")
+@_scientific_method(
+    "uncertis.certify_kronecker_solution",
+    operation="numerics.tensor.certified_solution",
+)
 def certify_kronecker_solution(
     matrices: Sequence[Rows], solution: TensorTrain, right: TensorTrain
 ) -> CertifiedError:

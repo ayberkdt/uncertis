@@ -44,6 +44,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_real
 from uncertis.core.many_points import Ahead, Composition, takes_many
@@ -90,6 +91,9 @@ _FARTHEST: Final = 1e9
 @_equation("EQ-OPT-FD-001")
 @_equation("EQ-OPT-FD-006")
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@_scientific_method(
+    "uncertis.settled_jacobian", operation="numerics.differentiation.jacobian"
+)
 def settled_jacobian(
     function: VectorFunction,
     x: Sequence[float],
@@ -179,6 +183,9 @@ def _after(function: VectorFunction, point: Vector) -> Vector | None:
 @_equation("EQ-OPT-FD-001")
 @_equation("EQ-OPT-FD-006")
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@_scientific_method(
+    "uncertis.settled_gradient", operation="numerics.differentiation.gradient"
+)
 def settled_gradient(
     function: ScalarFunction,
     x: Sequence[float],
@@ -227,6 +234,10 @@ def _listed(function: ScalarFunction) -> Callable[[Vector], Sequence[float]]:
 @_equation("EQ-OPT-FD-001")
 @_equation("EQ-OPT-FD-006")
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@_scientific_method(
+    "uncertis.settled_directional_derivative",
+    operation="numerics.differentiation.directional_derivative",
+)
 def settled_directional_derivative(
     function: VectorFunction,
     x: Sequence[float],
@@ -341,6 +352,10 @@ def settled_directional_derivative(
 @_equation("EQ-OPT-FD-001")
 @_equation("EQ-OPT-FD-006")
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@_scientific_method(
+    "uncertis.settled_matrix_derivatives",
+    operation="numerics.differentiation.matrix_derivatives",
+)
 def settled_matrix_derivatives(
     function: Callable[[Vector], Sequence[Sequence[float]]],
     x: Sequence[float],
@@ -575,6 +590,9 @@ class _Axes:
 @_equation("EQ-OPT-FD-002")
 @_equation("EQ-OPT-FD-006")
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@_scientific_method(
+    "uncertis.settled_hessian", operation="numerics.differentiation.hessian"
+)
 def settled_hessian(
     function: ScalarFunction,
     x: Sequence[float],
@@ -615,6 +633,9 @@ def settled_hessian(
 @_equation("EQ-OPT-FD-006")
 @_equation("EQ-OPT-FD-007")
 @_source("REF-NOCEDAL-WRIGHT-2006", where="Section 8.1", relation="background")
+@_scientific_method(
+    "uncertis.estimate_hessian", operation="numerics.differentiation.hessian_estimate"
+)
 def estimate_hessian(
     function: ScalarFunction,
     x: Sequence[float],

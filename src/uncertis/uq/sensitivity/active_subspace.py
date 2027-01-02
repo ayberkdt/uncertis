@@ -54,7 +54,10 @@ from uncertis.numerics.linalg import Matrix, Vector, symmetric_eigen
 from uncertis.numerics.optimize._gradients_at import values_and_gradients
 from uncertis.stats.descriptive import quantile
 from uncertis.uq.modeling import ProbabilisticModel
-from uncertis.uq.sensitivity.derivative_based import _dual_value_and_gradient
+from uncertis.uq.sensitivity.derivative_based import (
+    _by_duals,
+    _dual_value_and_gradient,
+)
 
 _INV_SQRT_2PI = 1.0 / math.sqrt(2.0 * math.pi)
 
@@ -630,11 +633,12 @@ def active_subspace(
     points: list[Vector] = list(normal_rows(generator, size, dimension_d))
     values: list[float] = []
     gradients: list[Vector] = []
+    duals = _by_duals(model, copies=gradient == "autodiff")
     while method == "autodiff" and len(values) < size:
         u = points[len(values)]
         x = model.inputs.from_standard_normal(u)
         try:
-            value, physical = _dual_value_and_gradient(model, quantity, x)
+            value, physical = _dual_value_and_gradient(model, quantity, x, duals)
         except TypeError as error:
             if gradient == "autodiff":
                 if isinstance(error, AutodiffUnsupportedError):

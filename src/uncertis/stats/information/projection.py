@@ -44,6 +44,7 @@ from dataclasses import dataclass, field, replace
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.numerics.linalg import cholesky, cholesky_solve
@@ -140,6 +141,9 @@ def _tilted(
 @_equation("EQ-INFO-PROJECT-001")
 @_equation("EQ-INFO-PROJECT-003")
 @_source("REF-CSISZAR-1975", where=None, relation="background")
+@_scientific_method(
+    "uncertis.information_projection", operation="stats.information.projection"
+)
 def information_projection(
     law: Sequence[float],
     features: Sequence[Sequence[float]],
@@ -476,6 +480,7 @@ class FittedTable:
 @_equation("EQ-INFO-PROJECT-002")
 @_equation("EQ-INFO-PROJECT-003")
 @_source("REF-CSISZAR-1975", where=None, relation="background")
+@_scientific_method("uncertis.fit_margins", operation="stats.information.fitted_table")
 def fit_margins(
     table: Mapping[tuple[Hashable, ...], float],
     margins: Mapping[tuple[int, ...], Mapping[tuple[Hashable, ...], float]],

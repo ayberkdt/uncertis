@@ -35,6 +35,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.many_points import Composition
 from uncertis.numerics import normal_gauss_rule, uniform_gauss_rule
@@ -191,6 +192,9 @@ class TensorTrainSurrogate:
 
 @_equation("EQ-TEN-FUN-001")
 @_source("REF-OSELEDETS-TYRTYSHNIKOV-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_tensor_train", operation="uq.surrogates.tensor_train_surrogate"
+)
 def fit_tensor_train(
     model: ProbabilisticModel,
     quantity: str | None = None,

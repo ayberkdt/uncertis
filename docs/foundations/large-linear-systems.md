@@ -63,7 +63,8 @@ is at most twice the sum of the ones that were left out.
 The bound holds for every frequency, not only for the ones that were tried. It has two parts. The first step
 moves the system into a space of about thirty functions; the energy that is lost there is bounded without
 solving the large system again. The second step is balanced truncation of a small system, for which the
-bound is a theorem.
+bound is a theorem. Rounding errors are part of `reduced.error`: it is never below them, even if all states
+are kept.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/guides/few-balanced-states-dark.png"><img alt="Error of small models of a plate against their number of states: for balanced states bound and error fall together, for sine waves the bound falls slowly and lies far above the error" src="../images/guides/few-balanced-states.png"></picture>
 
@@ -321,7 +322,8 @@ symmetric, and the work takes two to three times as long. The numbers are in the
 - **A variance from the factor alone.** `diagonal()` and `image()` use the factor, which is below the solution.
   `quadratic` gives both bounds.
 - **Stable is not enough.** The bounds need an energy that falls from every start. A stable system can let it
-  grow for a while. `ReducedModel.proved` is false then, and `error` is an estimate.
+  grow for a while. `ReducedModel.proved` is false then, and `error` is an estimate. The same holds if rounding
+  errors could make the system unstable, as for modes that are hardly damped.
 - **Many inputs.** The rank grows with the number of inputs or outputs, whichever is computed. With hundreds
   of them a full solver is better.
 - **Units.** Singular values depend on the units of inputs and outputs. A sensor in millikelvin counts a

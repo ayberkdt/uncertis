@@ -33,14 +33,32 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.numerics.linalg._complex_rows import triangular_sylvester
+from uncertis.numerics.linalg._real_schur import complex_triangle, real_schur
 from uncertis.numerics.spectral import _matrices as m
+from uncertis.numerics.spectral._digits import (
+    change_of_projection,
+    corrected,
+    residual,
+    rounding,
+    sides,
+    wandering,
+)
 
-__all__ = ["SchurForm", "schur_form", "spectral_projector"]
+__all__ = [
+    "SchurForm",
+    "eigenvalues_with_errors",
+    "schur_form",
+    "spectral_projector",
+]
 
 Rows = list[list[complex]]
 
 _SWEEPS = 60
+# Matrices whose largest entry lies outside of 2^-200 ... 2^200 are scaled.
+_USUAL = 200
 
 
 @dataclass(frozen=True)
@@ -92,6 +110,7 @@ class SchurForm:
 
 @_equation("EQ-SPEC-SCHUR-001")
 @_source("REF-GOLUB-VANLOAN-2013", where=None, relation="background")
+@_scientific_method("uncertis.schur_form", operation="numerics.spectral.schur_form")
 def schur_form(
     matrix: Sequence[Sequence[Any]],
     *,
@@ -116,9 +135,50 @@ def schur_form(
     return SchurForm(tuple(map(tuple, q)), tuple(map(tuple, t)))
 
 
+@_equation("EQ-SPEC-DIG-002")
+@_source("REF-KATO-1995", where=None, relation="background")
+@_scientific_method(
+    "uncertis.eigenvalues_with_errors", operation="numerics.spectral.eigenvalue_errors"
+)
+def eigenvalues_with_errors(
+    matrix: Sequence[Sequence[Any]], change: float | None = None
+) -> tuple[tuple[complex, float], ...]:
+    """Return every eigenvalue and about how far a change of the matrix can move it.
+
+    The distance is an estimate and can be much too large for groups of eigenvalues. It
+    is a multiple of the change for a simple eigenvalue. If ``k`` vectors belong to one
+    chain, as for a position and a speed, it is a root of the order ``k`` of the change.
+
+    Args:
+        matrix: A square matrix.
+        change: Size of the change in the norm of Frobenius, for example the error of a
+            measured matrix. Four rounding errors of the balanced matrix by default.
+
+    Raises:
+        ValueError: If the change is negative or not finite.
+
+    References:
+        [EQ-SPEC-DIG-002], [REF-KATO-1995].
+
+    """
+    rows = m.checked(matrix)
+    if change is None:
+        t, _ = triangularized(m.balanced(rows)[0])
+        change = 4.0 * rounding(t)
+    else:
+        if not (math.isfinite(change) and change >= 0.0):
+            raise ValueError("the change must be finite and not negative")
+        t, _ = triangularized(rows)
+        change = max(change, rounding(t))
+    return tuple((row[i], wandering(t, i, change)) for i, row in enumerate(t))
+
+
 @_equation("EQ-SPEC-SCHUR-002")
 @_source("REF-KATO-1995", where=None, relation="background")
 @_source("REF-BARTELS-STEWART-1972", where=None, relation="background")
+@_scientific_method(
+    "uncertis.spectral_projector", operation="numerics.spectral.projector"
+)
 def spectral_projector(
     matrix: Sequence[Sequence[Any]], inside: Callable[[complex], bool]
 ) -> tuple[tuple[Any, ...], ...]:
@@ -132,7 +192,8 @@ def spectral_projector(
         inside: Whether an eigenvalue belongs to the space.
 
     Raises:
-        ArithmeticError: If eigenvalues inside and outside are too close.
+        ArithmeticError: If a rounding error decides whether an eigenvalue is inside, or
+            if rounding errors leave no digit of the projection.
 
     References:
         [EQ-SPEC-SCHUR-002], [REF-KATO-1995], [REF-BARTELS-STEWART-1972].
@@ -140,10 +201,11 @@ def spectral_projector(
     """
     rows = m.checked(matrix)
     n = len(rows)
-    t, q = triangularized(rows)
-    ranks = [0 if inside(t[i][i]) else 1 for i in range(n)]
-    ordered(t, q, ranks)
-    k = ranks.count(0)
+    level, units = m.balanced(rows)
+    t, q = triangularized(level)
+    chosen, exposed = sides(t, inside)
+    ordered(t, q, [int(not v) for v in chosen])
+    k = chosen.count(True)
     if k in (0, n):
         value = m.unit(n) if k else m.scaled(m.unit(n), 0.0)
         return m.as_result(value, m.is_real(matrix))
@@ -156,13 +218,50 @@ def spectral_projector(
         [*(1.0 if i == j else 0.0 for j in range(k)), *x[i]] for i in range(k)
     ] + [[0.0] * n for _ in range(n - k)]
     found = m.product(m.product(q, middle), m.adjoint(q))
+    if exposed:
+        change = change_of_projection(t, x, residual((level,), t, q))
+        change = m.product(m.product(q, change), m.adjoint(q))
+        found = corrected(found, change, units, "projection")
     real = m.is_real(matrix) and _symmetric_choice(t, k)
-    return m.as_result(found, real)
+    return m.as_result(m.in_units(found, units), real)
 
 
 @_equation("EQ-SPEC-SCHUR-001")
 def triangularized(rows: Rows) -> tuple[Rows, Rows]:
-    """Return ``T`` and ``Q`` from reflections and shifted steps with rotations.
+    """Return ``T`` and ``Q`` from reflections and shifted steps.
+
+    A matrix without imaginary parts gets its real form first, and only its blocks with
+    conjugate eigenvalues are turned with complex numbers.
+
+    Raises:
+        ArithmeticError: If the iteration does not converge.
+
+    References:
+        [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
+
+    """
+    if any(v.imag for row in rows for v in row):
+        return _turned(rows)
+    real = [[v.real for v in row] for row in rows]
+    top = max([abs(v) for row in real for v in row])
+    exponent = math.frexp(top)[1]
+    if abs(exponent) > _USUAL:
+        # Products of such entries would leave the range of floats.
+        real = [[math.ldexp(v, -exponent) for v in row] for row in real]
+    t, q = complex_triangle(*real_schur(tuple(map(tuple, real)), True))
+    found = list(map(list, t))
+    if abs(exponent) > _USUAL:
+        scale = 2.0 ** (exponent - 1)
+        found = [[2.0 * (v * scale) for v in row] for row in found]
+    return found, list(map(list, q))
+
+
+@_equation("EQ-SPEC-SCHUR-001")
+def _turned(rows: Rows) -> tuple[Rows, Rows]:
+    """Return ``T`` and ``Q`` for a complex matrix from steps with rotations.
+
+    Raises:
+        ArithmeticError: If the iteration does not converge.
 
     References:
         [EQ-SPEC-SCHUR-001]. No other equation is evaluated.
@@ -350,28 +449,6 @@ def _exchanged(t: Rows, q: Rows, k: int) -> None:
             row[k + 1] = c * y - back * x
     t[k][k], t[k + 1][k + 1] = second, first
     t[k + 1][k] = 0.0j
-
-
-@_equation("EQ-SPEC-SCHUR-002")
-def triangular_sylvester(a: Rows, b: Rows, c: Rows) -> Rows:
-    """Return ``X`` with ``A X - X B = C`` for upper triangular ``A`` and ``B``.
-
-    References:
-        [EQ-SPEC-SCHUR-002]. No other equation is evaluated.
-
-    """
-    p, r = len(a), len(b)
-    x = [[0.0j] * r for _ in range(p)]
-    for j in range(r):
-        column = [b[k][j] for k in range(j)]
-        for i in range(p - 1, -1, -1):
-            rest = c[i][j] - sum(a[i][k] * x[k][j] for k in range(i + 1, p))
-            rest += sum(x[i][k] * v for k, v in enumerate(column))
-            gap = a[i][i] - b[j][j]
-            if gap == 0.0:
-                raise ArithmeticError("two eigenvalues that must differ are equal")
-            x[i][j] = rest / gap
-    return x
 
 
 @_equation("EQ-SPEC-SCHUR-002")

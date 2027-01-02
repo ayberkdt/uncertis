@@ -36,6 +36,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, positive_real
 from uncertis.dynamics.control.riccati import plus, times, transposed
@@ -51,6 +52,9 @@ StageCost = Callable[[Any, Sequence[Any], Sequence[Any]], Any]
 
 
 @_equation("EQ-CTL-DDP-001")
+@_scientific_method(
+    "uncertis.runge_kutta_step", operation="dynamics.integration.discretized_step"
+)
 def runge_kutta_step(
     rhs: Callable[[Any, Sequence[Any], Sequence[Any]], Sequence[Any]], step: float
 ) -> Stage:
@@ -353,6 +357,9 @@ def _weighted(values: Sequence[Any], costate: Sequence[Any]) -> Any:
 @_equation("EQ-CTL-DDP-001")
 @_equation("EQ-CTL-DDP-002")
 @_source("REF-TASSA-EREZ-TODOROV-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.optimize_trajectory", operation="dynamics.control.optimal_trajectory"
+)
 def optimize_trajectory(
     dynamics: Stage,
     stage_cost: StageCost,

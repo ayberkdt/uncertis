@@ -596,6 +596,10 @@ def minimal_repair_overhaul(
 
 @_equation("EQ-COST-MINREP-001")
 @_source("REF-BARLOW-PROSCHAN-1965", where=None, relation="background")
+@_scientific_method(
+    "uncertis.periodic_overhaul_cost_rate",
+    operation="engineering.cost.overhaul_cost_rate",
+)
 def periodic_overhaul_cost_rate(
     cumulative_intensity: Callable[[float], float],
     interval: float,

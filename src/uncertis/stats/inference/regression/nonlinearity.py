@@ -42,6 +42,7 @@ from operator import mul
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import confidence_probability, finite_entries, positive_real
 from uncertis.numerics.autodiff.graph import trace_program
@@ -89,6 +90,7 @@ class Nonlinearity:
 @_equation("EQ-LM-NONLIN-001")
 @_equation("EQ-LM-NONLIN-002")
 @_source("REF-BATES-WATTS-1980", where=None, relation="background")
+@_scientific_method("uncertis.nonlinearity", operation="stats.regression.nonlinearity")
 def nonlinearity(
     model: Callable[[Sequence[Any]], Sequence[Any]],
     estimates: Sequence[float],

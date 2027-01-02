@@ -38,6 +38,7 @@ from random import Random
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.dynamics.symmetry._polynomials import combined, derived
@@ -139,6 +140,9 @@ class ConservedQuantities:
 @_equation("EQ-SYM-CON-002")
 @_equation("EQ-SYM-CON-001")
 @_source("REF-MARSDEN-RATIU-1999", where=None, relation="background")
+@_scientific_method(
+    "uncertis.conserved_quantities", operation="dynamics.symmetry.conserved_quantities"
+)
 def conserved_quantities(
     system: PolynomialSystem,
     degree: int,

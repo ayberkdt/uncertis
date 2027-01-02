@@ -75,12 +75,13 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import positive_float as _positive
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.forward import AutodiffUnsupportedError
 from uncertis.numerics.autodiff.reverse import (
     reverse_value_and_gradient,
@@ -292,7 +293,7 @@ class _Vjp:
         """
         if (vjp_y is None) != (vjp_theta is None):
             raise ValueError("supply both vjp_y and vjp_theta, or neither")
-        self.rhs = rhs
+        self.rhs = Differentiated(rhs)
         self.theta = theta
         self.size = size
         self.vjp_y = vjp_y
@@ -342,7 +343,7 @@ class _Vjp:
                 [EQ-NUM-ODE-007]. No mathematical equation is evaluated.
 
             """
-            return rhs(t, tuple(v[:n]), tuple(v[n:]))
+            return cast(Sequence[Any], rhs(t, tuple(v[:n]), tuple(v[n:])))
 
         try:
             both = vector_jacobian_product(slope, [*y, *self.theta], list(w))
@@ -625,6 +626,9 @@ def rk4_adjoint_gradient(
     model = _Model(rhs, parameters, n, None, None, None, None)
     vjp = _Vjp(rhs, parameters, n, vjp_y, vjp_theta)
     counters = {"cost": 0, "cost_gradient": 0}
+    costs = (terminal_cost, running_cost, observation_map)
+    known = [cost if cost is None else Differentiated(cost) for cost in costs]
+    terminal_cost, running_cost, observation_map = known
 
     def node(index: int, t: float, x: Sequence[Any], th: Sequence[Any]) -> Any:
         """Return ``l_k`` at a grid point (running cost plus misfit).

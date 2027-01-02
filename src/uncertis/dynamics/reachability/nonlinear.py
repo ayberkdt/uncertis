@@ -14,6 +14,7 @@ from enum import Enum
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis.core._checks import integer_at_least, positive_real
 from uncertis.dynamics.reachability._norms import WeightedNorm
 from uncertis.numerics.autodiff.forward import admath
@@ -76,6 +77,9 @@ class SafetyResult:
 
 @_equation("EQ-REACH-SAFE-001")
 @_equation("EQ-VER-ODE-001")
+@_scientific_method(
+    "uncertis.verify_safety", operation="dynamics.reachability.safety_verification"
+)
 def verify_safety(
     rhs: Rhs,
     initial: Sequence[tuple[float, float]],
@@ -277,6 +281,9 @@ class DisturbedTube:
 
 
 @_equation("EQ-REACH-TUBE-001")
+@_scientific_method(
+    "uncertis.disturbed_tube", operation="dynamics.reachability.flow_tube"
+)
 def disturbed_tube(
     rhs: Rhs,
     initial: Sequence[object],

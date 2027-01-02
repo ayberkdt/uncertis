@@ -2422,9 +2422,9 @@ def pcn_chain(
         store: Whether to keep the thinned physical samples.
         quantities: Functions of the physical ``x`` whose ESS is reported
             (default: the entries at the first, middle and last index).
-        max_beta: Upper bound of the adapted ``beta`` (``beta = max_beta *
-            sigmoid(theta)``); below one so that a very accurate proposal does
-            not degenerate into a pure independence sampler.
+        max_beta: Upper bound of the adapted ``beta`` in ``(0, 1]`` (``beta =
+            max_beta * sigmoid(theta)``). The default is below one, so that a very
+            accurate proposal does not become a pure independence sampler.
 
     Returns:
         :class:`ChainResult`.

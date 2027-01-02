@@ -146,6 +146,10 @@ def _deterministic(regression: str, t: int) -> list[float]:
 
 @_equation("EQ-TS-ADF-002")
 @_source("REF-MACKINNON-2010", where="Tables 2-4", relation="background")
+@_scientific_method(
+    "uncertis.adf_critical_values",
+    operation="stats.timeseries.unit_root_critical_values",
+)
 def adf_critical_values(nobs: int, regression: str = "c") -> dict[float, float]:
     """Return MacKinnon (2010) Dickey-Fuller critical values for ``T`` observations.
 

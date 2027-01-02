@@ -2285,6 +2285,9 @@ def check_retraction(
 
 
 @_equation("EQ-OPT-RIEM-004")
+@_scientific_method(
+    "uncertis.require_manifold", operation="numerics.optimize.manifold_check"
+)
 def require_manifold(manifold: object) -> Manifold:
     """Return ``manifold`` if it satisfies the :class:`Manifold` protocol.
 

@@ -47,8 +47,8 @@ from uncertis.stats.timeseries import (
     simulate_garch,
     simulate_var,
 )
-from uncertis.stats.timeseries._eigen import eigenvalues
 from uncertis.stats.timeseries.unit_root import _simulated_statistics, _tan_fixed_points
+from uncertis.stats.timeseries.var import _eigenvalues as eigenvalues
 
 A1 = ((0.5, 0.1), (0.4, 0.5))
 A2 = ((0.0, 0.0), (0.25, 0.0))

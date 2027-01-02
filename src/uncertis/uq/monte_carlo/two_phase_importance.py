@@ -294,6 +294,9 @@ class DefensiveMixture:
         "target-to-proposal weights."
     ),
 )
+@_scientific_method(
+    "uncertis.defensive_mixture", operation="uq.monte_carlo.defensive_mixture"
+)
 def defensive_mixture(
     alpha: float,
     target_density: Callable[[float], float],

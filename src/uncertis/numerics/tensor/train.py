@@ -42,6 +42,7 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import nested, plain
 from uncertis.numerics.tensor._kernels import active_kernels
 from uncertis.numerics.tensor._sweeps import Core, Vector, Working, split, split_array
 
@@ -932,6 +933,7 @@ def _flattened(array: Any) -> tuple[list[int], list[float]]:
     """
     if hasattr(array, "tolist"):
         array = array.tolist()
+    array = nested(array)
     shape = []
     level = array
     while isinstance(level, Sequence):
@@ -954,6 +956,7 @@ def _flattened(array: Any) -> tuple[list[int], list[float]]:
             if isinstance(part, Sequence):
                 raise ValueError("the nesting is not regular")
             return [float(part)]
+        part = plain(part)
         if not isinstance(part, Sequence) or len(part) != shape[depth]:
             raise ValueError("the nesting is not regular")
         return [v for item in part for v in entries(item, depth + 1)]

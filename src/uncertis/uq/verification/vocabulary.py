@@ -308,6 +308,9 @@ def evaluate_model(
 
 @_equation("EQ-UQ-001")
 @_source("REF-SMITH-UQ-2024", where="Chapters 1-3", relation="background")
+@_scientific_method(
+    "uncertis.select_outputs", operation="uq.verification.checked_outputs"
+)
 def select_outputs(
     outputs: object, quantities: Sequence[QuantityOfInterest]
 ) -> Mapping[str, float]:

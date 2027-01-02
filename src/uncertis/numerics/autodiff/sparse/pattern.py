@@ -25,6 +25,7 @@ from typing import TypeAlias
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg.sparse import CSCMatrix, CSRMatrix
 
 Graph: TypeAlias = tuple[frozenset[int], ...]
@@ -120,6 +121,7 @@ class SparsityPattern:
             raise TypeError("shape must be a pair (rows, columns)")
         m = _size(shape[0], "shape[0]")
         n = _size(shape[1], "shape[1]")
+        rows = plain(rows)
         if isinstance(rows, str | bytes) or not isinstance(rows, Sequence):
             raise TypeError("rows must be a sequence with one entry per row")
         if len(rows) != m:

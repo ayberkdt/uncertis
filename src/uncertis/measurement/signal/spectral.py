@@ -58,6 +58,7 @@ from uncertis.measurement.signal.signal import (
     idft,
     stability_estimate,
 )
+from uncertis.numerics.linalg import matrix_exponential
 from uncertis.stats.distributions import ChiSquare
 
 __all__ = [
@@ -1111,59 +1112,6 @@ def allan_deviation_interval(
 # ------------------------------------------------------- second-order sensor
 
 
-@_equation("EQ-MEAS-SIG-017")
-def _expm(matrix: list[list[float]]) -> list[list[float]]:
-    """Return the matrix exponential by scaling and squaring.
-
-    Args:
-        matrix: Square matrix as rows.
-
-    Returns:
-        ``exp(matrix)``: a Taylor series of 24 terms on the matrix scaled to
-        infinity norm at most 1/2, squared back.
-
-    References:
-        [EQ-MEAS-SIG-017]. The series is the definition of the exponential.
-
-    """
-    n = len(matrix)
-    norm = max(sum(abs(v) for v in row) for row in matrix)
-    squarings = 0 if norm <= 0.5 else math.ceil(math.log2(norm / 0.5))
-    scale = 2.0**-squarings
-    a = [[v * scale for v in row] for row in matrix]
-
-    def mul(p: list[list[float]], q: list[list[float]]) -> list[list[float]]:
-        """Return the matrix product ``p q``.
-
-        Args:
-            p: Left factor.
-            q: Right factor.
-
-        Returns:
-            The product.
-
-        References:
-            [EQ-MEAS-SIG-017]. Plain matrix multiplication.
-
-        """
-        return [
-            [sum(p[i][k] * q[k][j] for k in range(n)) for j in range(n)]
-            for i in range(n)
-        ]
-
-    result = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
-    term = [row[:] for row in result]
-    for k in range(1, 25):
-        term = [[v / k for v in row] for row in mul(term, a)]
-        result = [
-            [r + t for r, t in zip(rr, tr, strict=True)]
-            for rr, tr in zip(result, term, strict=True)
-        ]
-    for _ in range(squarings):
-        result = mul(result, result)
-    return result
-
-
 @dataclass(frozen=True)
 class ZohSecondOrder:
     """Exact zero-order-hold discretization of a second-order sensor.
@@ -1462,7 +1410,7 @@ class SecondOrderSensor:
 
         ``exp([[A, B], [0, 0]] dt) = [[Ad, Bd], [0, 1]]`` with
         ``A = [[0, 1], [-wn^2, -2 zeta wn]]`` and ``B = [0, K wn^2]``;
-        the matrix exponential is a scaled Taylor series.
+        ``matrix_exponential`` gives the exponential.
 
         Args:
             dt: Sampling interval, seconds, positive.
@@ -1484,7 +1432,7 @@ class SecondOrderSensor:
             [-wn * wn * h, -2.0 * self.zeta * wn * h, self.gain * wn * wn * h],
             [0.0, 0.0, 0.0],
         ]
-        e = _expm(aug)
+        e = [[float(v) for v in row] for row in matrix_exponential(aug)]
         return ZohSecondOrder(
             ((e[0][0], e[0][1]), (e[1][0], e[1][1])), (e[0][2], e[1][2]), h
         )

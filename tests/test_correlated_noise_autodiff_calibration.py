@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import random
 import unittest
+from array import array
 
 from uncertis.inverse import (
     CALIBRATION_GRADIENTS,
@@ -47,7 +48,13 @@ def decay_model(parameters):
 
 
 def float_decay_model(parameters):
-    """Return the same signal with ``math.exp`` (not traceable)."""
+    """Return the same signal from numbers in an array of C (not traceable)."""
+    rate = array("d", [parameters["k"]])[0]
+    return {"y": parameters["A"] * math.exp(-rate * parameters["t"])}
+
+
+def math_decay_model(parameters):
+    """Return the same signal with ``math.exp``; a copy with ``admath`` is traced."""
     return {"y": parameters["A"] * math.exp(-parameters["k"] * parameters["t"])}
 
 
@@ -881,7 +888,7 @@ class ReverseGradientTests(unittest.TestCase):
         self.assertLess(3 * counts["reverse"], counts["central"])
 
     def test_untraceable_problems_raise(self) -> None:
-        """math.exp models, Rosenblatt or discrete priors raise; no fallback."""
+        """Models for floats, Rosenblatt or discrete priors raise; no fallback."""
         float_problem = decay_problem(
             NoiseModel("y", standard_deviation=0.1), model=float_decay_model
         )
@@ -913,6 +920,20 @@ class ReverseGradientTests(unittest.TestCase):
         )
         with self.assertRaises(AutodiffUnsupportedError):
             discrete.log_posterior_and_gradient((5.0, 0.3))
+
+    def test_a_model_with_math(self) -> None:
+        """It has the gradient of its twin with ``admath``, and as many runs."""
+        noise = NoiseModel("y", standard_deviation=0.1)
+        found = []
+        for model in (math_decay_model, decay_model):
+            problem = decay_problem(noise, model=model)
+            before = problem.model.evaluations
+            found.append(problem.standard_log_posterior_and_gradient((0.2, -0.1)))
+            found.append(problem.standard_log_posterior_and_gradient((0.1, 0.3)))
+            found.append(problem.model.evaluations - before)
+        self.assertEqual(found[:2], found[3:5])
+        # The function refuses the first variable, and the value is compared once.
+        self.assertEqual(found[2], found[5] + 2)
 
     def test_gradient_option_validation(self) -> None:
         """Unknown options and reverse with other samplers raise ValueError."""

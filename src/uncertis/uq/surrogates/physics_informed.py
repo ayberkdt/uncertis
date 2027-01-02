@@ -82,9 +82,11 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real as _finite
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.numerics import MLP, admath, integrate_fixed_step
 from uncertis.numerics import reverse_value_and_gradient as _reverse_value_and_gradient
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import householder_qr
 from uncertis.numerics.optimize import adam_minimize, minimize_bfgs
 from uncertis.uq.surrogates.ensemble import DeepEnsemble, fit_deep_ensemble
@@ -179,6 +181,7 @@ def _finite_vector(values: Sequence[float], name: str) -> tuple[float, ...]:
         [REF-UNCERTIS-VALIDATION]. No equation is evaluated.
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     return tuple(
@@ -782,6 +785,7 @@ def fit_pinn_1d(
     network = MLP((1, *_hidden_widths(hidden, "hidden"), 1))
     grid = tuple(low + (high - low) * i / (points - 1) for i in range(points))
     count = network.parameter_count
+    known = Differentiated(residual)
 
     def terms(x: Sequence[Any]) -> tuple[Any, Any, Any]:
         """Return the unweighted residual, condition and data loss terms.
@@ -795,7 +799,7 @@ def fit_pinn_1d(
         residual_sum: Any = 0.0
         for t in grid:
             u, du, d2u = network_jet(network, weights_x, t)
-            r = residual(t, u, du, d2u, theta)
+            r = known(t, u, du, d2u, theta)
             residual_sum = residual_sum + r * r
         condition_sum: Any = 0.0
         for condition in conds:
@@ -1095,6 +1099,7 @@ def fit_hybrid_ode(
         [REF-HAIRER-NORSETT-WANNER-1993, Section II.1].
 
     """
+    trajectories = plain(trajectories)
     if not callable(physics):
         raise TypeError("physics must be callable")
     grid = _finite_vector(times, "times")
@@ -1145,6 +1150,7 @@ def fit_hybrid_ode(
     count = network.parameter_count
     step = spacing / inner
     intervals = len(grid) - 1
+    known = Differentiated(physics)
 
     def loss(x: Sequence[Any]) -> Any:
         """Return the RK4 multiple-shooting loss [EQ-SUR-PIML-004].
@@ -1163,7 +1169,7 @@ def fit_hybrid_ode(
                 [EQ-SUR-PIML-004].
 
             """
-            return _hybrid_rhs(physics, network, components, weights_x, theta, t, y)
+            return _hybrid_rhs(known, network, components, weights_x, theta, t, y)
 
         total: Any = 0.0
         compared = 0

@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.numerics.approximation.chebyshev import (
@@ -120,6 +121,10 @@ def _operators(degree: int) -> tuple[list[float], list[list[float]], list[list[f
 @_equation("EQ-APX-BVP-001")
 @_source("REF-TREFETHEN-2000", where=None, relation="background")
 @_source("REF-TREFETHEN-2019", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_boundary_value_problem",
+    operation="numerics.ode.boundary_value_problem",
+)
 def solve_boundary_value_problem(
     equation: Equation,
     conditions: Equation,

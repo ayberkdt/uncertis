@@ -42,9 +42,11 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real
 from uncertis.numerics import admath
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.graph import trace_program
 from uncertis.numerics.geometry import _entries as entries
 from uncertis.numerics.geometry._entries import Entry, slope, times, total
@@ -89,7 +91,7 @@ class Connection:
         """
         if not callable(function):
             raise TypeError("a connection needs a function of the coordinates")
-        n = chart.dimension
+        n, known = chart.dimension, Differentiated(function)
 
         @_equation("EQ-GEO-CONNECT-001")
         def carried(x: Sequence[Any], v: Sequence[Any], w: Sequence[Any]) -> list[Any]:
@@ -99,7 +101,7 @@ class Connection:
                 [EQ-GEO-CONNECT-001].
 
             """
-            rows = function(x)
+            rows = known(x)
             return [
                 -admath.fsum(
                     [rows[k][i][j] * v[i] * w[j] for i in range(n) for j in range(n)]
@@ -109,7 +111,7 @@ class Connection:
 
         self.chart = chart
         self._symbols: Symbols = lambda point, order: entries.flattened(
-            function(variables(point, order)), n, 3
+            known(variables(point, order)), n, 3
         )
         self._carry: Carry = carried
 
@@ -169,7 +171,7 @@ class Connection:
 
         """
         n, chart, recorded = metric.chart.dimension, metric.chart, _Recorded(metric)
-        weight = 0.5 * finite_real(alpha, "alpha")
+        weight, known = 0.5 * finite_real(alpha, "alpha"), Differentiated(cubic)
 
         @_equation("EQ-GEO-CONNECT-001")
         def symbols(point: Point, order: int) -> list[Entry]:
@@ -181,7 +183,7 @@ class Connection:
             """
             own = metric._symbols(point, order)
             inverse = metric.inverse.expand(point, order)
-            third = entries.flattened(cubic(variables(point, order)), n, 3)
+            third = entries.flattened(known(variables(point, order)), n, 3)
             return [
                 total(
                     (
@@ -207,7 +209,7 @@ class Connection:
 
             """
             own = recorded.carried(x, v, w, True)
-            third, matrix = cubic(x), recorded.at(x)[0]
+            third, matrix = known(x), recorded.at(x)[0]
             right = [
                 weight
                 * admath.fsum(
@@ -469,6 +471,7 @@ class Connection:
 
 @_equation("EQ-GEO-CONNECT-003")
 @_source("REF-LEE-2018", where=None, relation="background")
+@_scientific_method("uncertis.holonomy_angles", operation="numerics.geometry.holonomy")
 def holonomy_angles(
     metric: Metric,
     loop: Callable[[Any], Sequence[Any]],

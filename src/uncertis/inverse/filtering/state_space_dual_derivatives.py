@@ -37,12 +37,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from typing import cast
 
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics import Dual
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.linalg import as_vector
 
 __all__ = [
@@ -172,6 +172,7 @@ def dual_matrix_derivatives(
         or n_parameters < 1
     ):
         raise ValueError("n_parameters must be a positive integer")
+    known = Differentiated(function)
 
     def derivatives(
         theta: Sequence[float],
@@ -194,7 +195,7 @@ def dual_matrix_derivatives(
             [REF-GRIEWANK-WALTHER-2008, Chapter 3].
 
         """
-        matrix = function(cast("Sequence[float]", _seeds(theta, n_parameters)))
+        matrix = known(_seeds(theta, n_parameters))
         rows = [list(row) for row in matrix]
         if not rows or not rows[0] or any(len(r) != len(rows[0]) for r in rows):
             raise ValueError("matrix function must return a non-empty rectangle")
@@ -261,6 +262,7 @@ def dual_vector_derivatives(
         or n_parameters < 1
     ):
         raise ValueError("n_parameters must be a positive integer")
+    known = Differentiated(function)
 
     def derivatives(theta: Sequence[float]) -> tuple[tuple[float, ...], ...]:
         """Return the vectors ``dv / dtheta_i`` at one parameter value.
@@ -281,7 +283,7 @@ def dual_vector_derivatives(
             [REF-GRIEWANK-WALTHER-2008, Chapter 3].
 
         """
-        vector = list(function(cast("Sequence[float]", _seeds(theta, n_parameters))))
+        vector = list(known(_seeds(theta, n_parameters)))
         if not vector:
             raise ValueError("vector function must return a non-empty vector")
         tangents = [

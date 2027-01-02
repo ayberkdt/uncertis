@@ -51,6 +51,9 @@ class HoldoutSplit:
 
 
 @_source("REF-JCGM-200-2012", where="entry 2.39", relation="background")
+@_scientific_method(
+    "uncertis.split_holdout", operation="measurement.calibration.data_split"
+)
 def split_holdout(table: IndicationTable, holdout_reference: float) -> HoldoutSplit:
     """Separate the records at one reference value from the rest.
 

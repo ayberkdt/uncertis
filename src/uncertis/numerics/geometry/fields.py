@@ -14,8 +14,9 @@ Main entry points:
     ``pullback``: a field with lower indices on the source of a map.
 
 Assumptions:
-    Functions are written with operators and :class:`~uncertis.numerics.admath` and have
-    as many derivatives as are needed: two for a curvature, three for its derivative.
+    Functions are written with operators and functions of ``math`` or
+    :class:`~uncertis.numerics.admath`. They have as many derivatives as are needed: two
+    for a curvature, three for its derivative.
 
 Common pitfalls:
     - The partial derivatives of the components are not a tensor. Use the covariant
@@ -34,7 +35,9 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.geometry import _entries as entries
 from uncertis.numerics.geometry._entries import Entry, slope, times, total
 from uncertis.numerics.geometry.charts import (
@@ -103,8 +106,9 @@ class TensorField:
             raise TypeError("function must be callable")
         self.chart, self.indices = chart, checked_kinds(indices)
         rank, n = len(indices), chart.dimension
+        known = Differentiated(function)
         self._expansion: Expansion = lambda point, order: entries.flattened(
-            function(variables(point, order)), n, rank
+            known(variables(point, order)), n, rank
         )
         self._known: dict[Point, tuple[int, list[Entry]]] = {}
 
@@ -406,6 +410,7 @@ class TensorField:
 
 
 @_equation("EQ-GEO-FIELD-001")
+@_scientific_method("uncertis.scalar_field", operation="numerics.geometry.scalar_field")
 def scalar_field(chart: Chart, function: Callable[[Sequence[Any]], Any]) -> TensorField:
     """Return a function on a chart as a field without indices.
 
@@ -421,6 +426,7 @@ def scalar_field(chart: Chart, function: Callable[[Sequence[Any]], Any]) -> Tens
 
 
 @_equation("EQ-GEO-FIELD-001")
+@_scientific_method("uncertis.vector_field", operation="numerics.geometry.vector_field")
 def vector_field(chart: Chart, function: Callable[[Sequence[Any]], Any]) -> TensorField:
     """Return a vector field, with one upper index.
 
@@ -437,6 +443,7 @@ def vector_field(chart: Chart, function: Callable[[Sequence[Any]], Any]) -> Tens
 
 @_equation("EQ-GEO-FIELD-001")
 @_source("REF-LEE-2012", where=None, relation="background")
+@_scientific_method("uncertis.pullback", operation="numerics.geometry.pullback")
 def pullback(change: CoordinateMap, field: TensorField) -> TensorField:
     """Return a field with lower indices on the source of a map.
 
@@ -484,6 +491,9 @@ def pullback(change: CoordinateMap, field: TensorField) -> TensorField:
 
 @_equation("EQ-GEO-FIELD-002")
 @_source("REF-LEE-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.lie_derivative", operation="numerics.geometry.lie_derivative"
+)
 def lie_derivative(vector: TensorField, field: TensorField) -> TensorField:
     """Return the rate of change of a field along the flow of a vector field.
 
@@ -538,6 +548,7 @@ def lie_derivative(vector: TensorField, field: TensorField) -> TensorField:
 
 @_equation("EQ-GEO-FIELD-002")
 @_source("REF-LEE-2012", where=None, relation="background")
+@_scientific_method("uncertis.lie_bracket", operation="numerics.geometry.lie_bracket")
 def lie_bracket(first: TensorField, second: TensorField) -> TensorField:
     """Return the commutator of two vector fields.
 

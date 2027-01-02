@@ -326,7 +326,7 @@ def experiment_eight_schools() -> ppl.PosteriorSamples:
     assert hamiltonian is not None
     print(
         f"   non-centred: {hamiltonian.divergences} divergences, max R-hat "
-        f"{rhat:.3f}, {elapsed:.1f} s (finite-difference gradients)"
+        f"{rhat:.3f}, {elapsed:.2f} s ({hamiltonian.gradient_method} gradients)"
     )
     print("   running centred NUTS: 2 chains x 300 iterations ...", flush=True)
     centered = ppl.sample(

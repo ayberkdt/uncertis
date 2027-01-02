@@ -34,6 +34,7 @@ from unittest import mock
 from linalg_helpers import no_dense_guard
 from math_infra_oracles import mat, mat_mul, solve, transpose, vec
 
+from uncertis.core.kernels import use_kernels
 from uncertis.numerics.linalg import (
     CSCMatrix,
     CSRMatrix,
@@ -350,6 +351,30 @@ class PivotingTests(unittest.TestCase):
         self.assertEqual((swap.diagonal_pivots, keep.diagonal_pivots), (0, 2))
         for f in (swap, keep):
             self.assertLess(max_error(f.solve([1.0, 2.0]), exact), 1e-12)
+
+    def test_a_zero_on_the_diagonal_is_no_pivot(self) -> None:
+        """The threshold times the largest candidate may be zero in floats.
+
+        The second diagonal entry cancels, and the only candidate is 1e-30. Without
+        the entry to the right of the zero the matrix is singular.
+        """
+        dense = [[1.0, 1.0, 0.0], [1.0, 1.0, 1e-30], [0.0, 1e-30, 1.0]]
+        exact = exact_solution(dense, [1.0, 2.0, 3.0])
+        singular = [dense[0], [1.0, 1.0, 0.0], dense[2]]
+        for mode in ("off", "on"):
+            for u in (1.0, 1e-300, 5e-324):
+                with self.subTest(mode=mode, u=u), use_kernels(mode):
+                    f, refused = (
+                        sparse_lu_factor(
+                            *(from_dense(rows), "natural"),
+                            pivot_threshold=u,
+                            pivot_tolerance=0.0,
+                        )
+                        for rows in (dense, singular)
+                    )
+                    self.assertEqual(f.row_permutation, (0, 2, 1))
+                    self.assertLess(max_error(f.solve([1.0, 2.0, 3.0]), exact), 1e-14)
+                    self.assertEqual(refused.status, "singular")
 
     def test_partial_pivoting_bounds_l_on_random_matrices(self) -> None:
         """``|L| <= 1`` for ``u = 1`` and ``|L| <= 1/u`` otherwise (exact factors)."""

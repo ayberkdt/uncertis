@@ -35,6 +35,9 @@ from uncertis.engineering.risk import DecisionProblem
 
 @_equation("EQ-COST-UNREL-001")
 @_source("REF-BLANK-TARQUIN-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.discounted_rate_factor", operation="engineering.cost.discount_factor"
+)
 def discounted_rate_factor(horizon: float, discount_rate: float = 0.0) -> float:
     """Return ``int_0^H exp(-r t) dt``: present value of a unit cost rate.
 
@@ -252,6 +255,10 @@ def cost_effectiveness_ratio(cost: float, effectiveness: float) -> float:
 
 @_equation("EQ-COST-CER-001")
 @_source("REF-FABRYCKY-BLANCHARD-1991", where=None, relation="background")
+@_scientific_method(
+    "uncertis.incremental_cost_effectiveness",
+    operation="engineering.cost.incremental_ratio",
+)
 def incremental_cost_effectiveness(
     cost_a: float, effectiveness_a: float, cost_b: float, effectiveness_b: float
 ) -> float:

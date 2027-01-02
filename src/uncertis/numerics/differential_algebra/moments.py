@@ -60,6 +60,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
+from uncertis.core._plain import plain
 from uncertis.numerics.differential_algebra.maps import TaylorMap
 from uncertis.numerics.differential_algebra.monomials import (
     DEFAULT_MAX_COEFFICIENTS,
@@ -140,6 +141,7 @@ def _covariance_matrix(
         evaluated.
 
     """
+    covariance = plain(covariance)
     if isinstance(covariance, str | bytes) or not isinstance(covariance, Sequence):
         raise TypeError("covariance must be a sequence of rows")
     if len(covariance) != dimension:
@@ -148,6 +150,7 @@ def _covariance_matrix(
         )
     matrix: list[list[Coefficient]] = []
     for i, row in enumerate(covariance):
+        row = plain(row)
         if isinstance(row, str | bytes) or not isinstance(row, Sequence):
             raise TypeError(f"covariance[{i}] must be a sequence of real numbers")
         if len(row) != dimension:
@@ -290,6 +293,7 @@ def gaussian_monomial_moments(
         raise TypeError("degree must be an integer")
     if degree < 0:
         raise ValueError(f"degree must be nonnegative, got {degree}")
+    covariance = plain(covariance)
     if isinstance(covariance, str | bytes) or not isinstance(covariance, Sequence):
         raise TypeError("covariance must be a sequence of rows")
     dimension = len(covariance)

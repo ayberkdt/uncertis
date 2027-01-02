@@ -20,15 +20,29 @@ static double log1p_of(double x)
     return x == 0.0 ? x : log1p(x);
 }
 
+/* For the compiler of Microsoft the address of a function of its library can be unknown until the
+ * program runs, and the table below needs constants. */
+#if defined(_MSC_VER)
+#define FROM_LIBRARY(name) static double name##_of(double x) { return name(x); }
+#define ENTRY(name) {#name, name##_of}
+FROM_LIBRARY(sqrt) FROM_LIBRARY(exp) FROM_LIBRARY(expm1) FROM_LIBRARY(log) FROM_LIBRARY(log2)
+FROM_LIBRARY(log10) FROM_LIBRARY(sin) FROM_LIBRARY(cos) FROM_LIBRARY(tan) FROM_LIBRARY(asin)
+FROM_LIBRARY(acos) FROM_LIBRARY(atan) FROM_LIBRARY(sinh) FROM_LIBRARY(cosh) FROM_LIBRARY(tanh)
+FROM_LIBRARY(erf) FROM_LIBRARY(erfc)
+#else
+#define ENTRY(name) {#name, name}
+#endif
+
 static const struct {
     const char *name;
     Function call;
 } functions[] = {
-    {"sqrt", sqrt},   {"exp", exp},     {"expm1", expm1}, {"log", log},   {"log1p", log1p_of},
-    {"log2", log2},   {"log10", log10}, {"sin", sin},     {"cos", cos},   {"tan", tan},
-    {"asin", asin},   {"acos", acos},   {"atan", atan},   {"sinh", sinh}, {"cosh", cosh},
-    {"tanh", tanh},   {"erf", erf},     {"erfc", erfc},
+    ENTRY(sqrt), ENTRY(exp),  ENTRY(expm1), ENTRY(log),  {"log1p", log1p_of},
+    ENTRY(log2), ENTRY(log10), ENTRY(sin),  ENTRY(cos),  ENTRY(tan),
+    ENTRY(asin), ENTRY(acos), ENTRY(atan),  ENTRY(sinh), ENTRY(cosh),
+    ENTRY(tanh), ENTRY(erf),  ENTRY(erfc),
 };
+#undef ENTRY
 #define FUNCTIONS ((int)(sizeof functions / sizeof functions[0]))
 
 int python_functions(void)
@@ -58,7 +72,8 @@ static int is_finite(double value)
     return value - value == 0.0;
 }
 
-/* Call a Python function of one float. 0 if it fails or returns something else. */
+/* Call a Python function of one float. 0 if it fails or returns something else, also with an
+ * exception that has to go on. */
 static int call_python(PyObject *function, double argument, double *value)
 {
     PyObject *given = PyFloat_FromDouble(argument);
@@ -67,7 +82,7 @@ static int call_python(PyObject *function, double argument, double *value)
     if (fine)
         *value = PyFloat_AS_DOUBLE(found);
     else
-        PyErr_Clear();
+        taken_back();
     Py_XDECREF(given);
     Py_XDECREF(found);
     return fine;
@@ -228,7 +243,7 @@ static PyObject *results_at(Program *self, PyObject *given)
     PyObject *result = NULL;
     if (fine)
         result = PyTuple_New(self->outputs);
-    else
+    else if (PyErr_Occurred() == NULL)
         result = Py_NewRef(Py_None);
     for (Py_ssize_t k = 0; fine && result != NULL && k < self->outputs; k++) {
         const int place = self->output[k];
@@ -405,7 +420,11 @@ static PyObject *expanded(Series *self, PyObject *const *args)
     if (fine)
         grow_alone(self, s, order, &lost);
     fine = fine && !lost;
-    PyObject *result = fine ? PyList_New(self->states) : Py_NewRef(Py_None);
+    PyObject *result = NULL;
+    if (fine)
+        result = PyList_New(self->states);
+    else if (PyErr_Occurred() == NULL)
+        result = Py_NewRef(Py_None);
     for (Py_ssize_t j = 0; fine && result != NULL && j < self->states; j++) {
         PyObject *line = PyList_New(wide);
         if (line != NULL)
@@ -600,8 +619,8 @@ static PyObject *program_calls(PyObject *module, PyObject *unused)
 {
     (void)module;
     (void)unused;
-    static const char *const names[LOOPS] = {"program", "series", "flow",  "record",
-                                             "steps",   "boxes",  "transform"};
+    static const char *const names[LOOPS] = {"program", "series", "flow",      "record",
+                                             "steps",   "boxes",  "transform", "stiff"};
     PyObject *calls = PyDict_New();
     for (int k = 0; calls != NULL && k < LOOPS; k++) {
         PyObject *pair = Py_BuildValue("(KK)", COUNT_OF(answered[k]), COUNT_OF(passed_on[k]));

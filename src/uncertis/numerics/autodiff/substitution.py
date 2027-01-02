@@ -16,13 +16,18 @@ Assumptions:
     What the function calls is found by its name: in its own module, in the function
     around it, or in another module of the user. It may also stand in a list, a tuple or
     a dictionary with up to 64 entries that has such a name. Methods of objects and
-    functions of other packages run as they are.
+    functions of other packages run as they are. Functions of this library do so too,
+    but a function of the user that one of them holds is reached. A function with a
+    cache of ``functools`` gets a new cache for every use of the copy.
 
 Common pitfalls:
     - A copy sees the global names of its module as they were when it was made. It is
       meant for one use.
     - ``math.floor``, ``math.ceil`` and ``int`` return integers. They are not replaced,
       and other numbers than floats are refused there.
+    - A search that is steered by comparisons, such as a bisection, returns a constant.
+      It has the right value and no slope
+      (:mod:`uncertis.numerics.autodiff.differentiated`).
 
 References:
     [REF-PYTHON-DATAMODEL], [REF-PYTHON-MATH], [REF-GRIEWANK-WALTHER-2008].
@@ -40,8 +45,10 @@ from operator import mul
 from types import CellType, CodeType, FunctionType, MethodType, ModuleType
 from typing import Any, Final, TypeVar, cast
 
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._followed import Followed, on_floats
+from uncertis.numerics.autodiff._watch import COPIES
 from uncertis.numerics.autodiff.forward import Dual, _TapeOperand, admath
 
 __all__ = ["with_admath"]
@@ -416,6 +423,75 @@ class _Float(float, metaclass=_FloatKind):
         return value if _is_tracked(value) else float(value)
 
 
+@_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+def _key_of(value: Any) -> Any:
+    """Return a key for an argument; numbers with derivatives count by their identity.
+
+    References:
+        [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+    """
+    if type(value) is tuple:
+        return tuple([_key_of(part) for part in value])
+    return (_Memory, id(value)) if _is_tracked(value) else value
+
+
+class _Memory:
+    """What a copy finds in the place of a function with a cache of ``functools``.
+
+    Numbers with derivatives are equal if their values are. Such a cache would return
+    the result of an earlier call with the derivatives of then. Here they are told apart
+    by their identity. A copy is made for one use, and so is its memory.
+
+    Attributes:
+        function: The copy of the function behind the cache.
+
+    References:
+        [REF-PYTHON-DATAMODEL].
+
+    """
+
+    __slots__ = ("_known", "function")
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __init__(self) -> None:
+        """Start without a result; the function is added later.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        self.function: Callable[..., Any] = len
+        self._known: dict[Any, tuple[Any, Any]] = {}
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def __call__(self, *given: Any, **named: Any) -> Any:
+        """Return the result for these arguments, the one of before if there is one.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        arguments = (*given, *named.values())
+        key = (len(given), *named, *map(_key_of, arguments))
+        if key not in self._known:
+            # The arguments are kept, so that no other number gets their identity.
+            self._known[key] = arguments, self.function(*given, **named)
+        return self._known[key][1]
+
+    @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
+    def cache_clear(self) -> None:
+        """Forget all results.
+
+        References:
+            [REF-PYTHON-DATAMODEL]. No equation is evaluated.
+
+        """
+        self._known.clear()
+
+
+#: Type of what ``functools.lru_cache`` and ``functools.cache`` return
+_CACHED: Final = type(lru_cache(len))
 #: Most entries of a list or a dictionary in which functions are looked for.
 _LARGEST_TABLE: Final = 64
 #: Functions of floats without a rule for derivatives. A record calls them.
@@ -510,7 +586,7 @@ def _is_code(value: Any) -> bool:
         [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
     """
-    kinds = (FunctionType, MethodType, partial, ModuleType)
+    kinds = (FunctionType, MethodType, partial, ModuleType, _CACHED)
     return id(value) in _REPLACED or isinstance(value, kinds)
 
 
@@ -541,6 +617,8 @@ def _packages_of(function: Any) -> set[str]:
         return set().union(*found)
     if kind is MethodType:
         return _packages_of(function.__func__)
+    if kind is _CACHED:
+        return _packages_of(function.__wrapped__)
     if kind is FunctionType:
         return {_package(function.__globals__.get("__name__"))}
     return {_package(kind.__module__)}
@@ -678,6 +756,15 @@ class _Copies:
         kind = type(value)
         if kind is FunctionType:
             return self._function(value)
+        if kind is _CACHED:
+            behind = value.__wrapped__
+            names = getattr(behind, "__globals__", None)
+            if names is None or not self._are_copied(names):
+                return value
+            self.needed = True
+            memory = self._remember(value, _Memory())
+            memory.function = self._instead_of(behind)
+            return memory
         if kind is MethodType:
             function = self._instead_of(value.__func__)
             same = function is value.__func__
@@ -718,19 +805,24 @@ class _Copies:
     def _function(self, given: FunctionType) -> Any:
         """Return the copy of a function of the user, and others as they are.
 
-        Functions of one module share the copy of its global names.
+        Functions of one module share the copy of its global names. A function of this
+        library that was made inside of another one keeps its names. Only what stands in
+        its cells is replaced: there may be functions of the user.
 
         References:
             [REF-PYTHON-DATAMODEL]. No equation is evaluated.
 
         """
-        if not self._are_copied(given.__globals__):
-            return given
-        scope = self._scopes.get(id(given.__globals__))
-        if scope is None:
-            scope = {**given.__globals__, "__builtins__": self._builtins}
-            self._scopes[id(given.__globals__)] = scope
-            self._kept.append(given.__globals__)
+        names = given.__globals__
+        scope = self._scopes.get(id(names))
+        if not self._are_copied(names):
+            if not given.__closure__ or _package(names.get("__name__")) != "uncertis":
+                return given
+            scope = names
+        elif scope is None:
+            scope = {**names, "__builtins__": self._builtins}
+            self._scopes[id(names)] = scope
+            self._kept.append(names)
         cells = tuple(
             [
                 CellType() if self._may_change(self._content(cell)) else cell
@@ -757,11 +849,13 @@ class _Copies:
         for old, new in cells:
             if new is not old:
                 new.cell_contents = self._instead_of(self._content(old))
-        made.__defaults__ = self._each(given.__defaults__)
+        made.__defaults__ = self._each(given.__defaults__) or None
         if given.__kwdefaults__:
             values = self._each(tuple(given.__kwdefaults__.values()))
             made.__kwdefaults__ = dict(zip(given.__kwdefaults__, values, strict=True))
         scope = made.__globals__
+        if scope is given.__globals__:
+            return  # A function of this library keeps its names.
         for name in _names_in(given.__code__):
             if name in scope:
                 scope[name] = self._instead_of(scope[name])
@@ -822,6 +916,7 @@ class _Copies:
 @_source("REF-PYTHON-MATH", where=None, relation="background")
 @_source("REF-PYTHON-DATAMODEL", where=None, relation="background")
 @_source("REF-GRIEWANK-WALTHER-2008", where=None, relation="background")
+@_scientific_method("uncertis.with_admath", operation="numerics.autodiff.function_copy")
 def with_admath(function: F) -> F:
     """Return a copy of a function that uses ``admath`` in the place of ``math``.
 
@@ -863,4 +958,7 @@ def with_admath(function: F) -> F:
         call = next((kind["__call__"] for kind in kinds if "__call__" in kind), None)
         if type(call) is FunctionType:
             made = cast(F, MethodType(copies.of(call), function))
-    return cast(F, made) if copies.needed else function
+    if not copies.needed:
+        return function
+    COPIES[0] += 1
+    return cast(F, made)

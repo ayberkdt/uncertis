@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_real
+from uncertis.core._plain import plain
 from uncertis.core.validation import require_non_negative_integer
 from uncertis.numerics.linalg.dense import Matrix, Vector
 
@@ -52,6 +53,7 @@ def point(value: object) -> Vector:
         Project API policy [REF-UNCERTIS-API]. No equation is evaluated.
 
     """
+    value = plain(value)
     if isinstance(value, Sequence) and not isinstance(value, str):
         return tuple(finite_real(x, "design point") for x in value)
     return (finite_real(value, "design point"),)

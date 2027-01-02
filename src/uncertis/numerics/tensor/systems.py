@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real, seeded_generator
 from uncertis.numerics.tensor._acting import (
@@ -148,6 +149,7 @@ class TensorSolution:
 
 @_equation("EQ-TEN-RES-001")
 @_equation("EQ-TEN-TT-002")
+@_scientific_method("uncertis.tensor_residual", operation="numerics.tensor.residual")
 def tensor_residual(
     matrix: TensorMatrix, solution: TensorTrain, right: TensorTrain
 ) -> float:
@@ -225,6 +227,9 @@ def residual_train(
 @_equation("EQ-TEN-ALS-003")
 @_source("REF-HOLTZ-ROHWEDDER-SCHNEIDER-2012", where=None, relation="background")
 @_source("REF-DOLGOV-SAVOSTYANOV-2014", where=None, relation="background")
+@_scientific_method(
+    "uncertis.solve_tensor_system", operation="numerics.tensor.linear_system"
+)
 def solve_tensor_system(
     matrix: TensorMatrix,
     right: TensorTrain,

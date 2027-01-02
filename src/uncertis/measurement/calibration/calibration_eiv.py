@@ -48,7 +48,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real
-from uncertis.core._checks import finite_entries
+from uncertis.core._checks import finite_entries, is_symmetric
 from uncertis.measurement.calibration.calibration import (
     InversePrediction,
     inverse_prediction,
@@ -553,9 +553,8 @@ def _point_covariances(
             vxx = require_finite_real(c[0][0], name="covariance")
             vyy = require_finite_real(c[1][1], name="covariance")
             vxy = require_finite_real(c[0][1], name="covariance")
-            if abs(vxy - require_finite_real(c[1][0], name="covariance")) > 1e-12 * (
-                1.0 + abs(vxy)
-            ):
+            mirror = require_finite_real(c[1][0], name="covariance")
+            if not is_symmetric(((vxx, vxy), (mirror, vyy))):
                 raise ValueError("every covariance must be symmetric")
             out.append((vxx, vxy, vyy))
     else:
@@ -1013,11 +1012,7 @@ def multichannel_line_fit(
         )
         if len(sx) != m or any(len(row) != m for row in sx):
             raise ValueError("reference_covariance must be m by m")
-        if any(
-            abs(sx[i][j] - sx[j][i]) > 1e-12 * (1.0 + abs(sx[i][j]))
-            for i in range(m)
-            for j in range(i)
-        ):
+        if not is_symmetric(sx):
             raise ValueError("reference_covariance must be symmetric")
         low = cholesky_semidefinite(sx)
         for c in range(m):

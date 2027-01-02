@@ -478,12 +478,16 @@ covariance has to pass.
   the functions of a user return, solves with many right-hand sides, both tails of the
   normal law, modules that are loaded when they are needed, functions and models of the user in
   compiled code, kernels on other systems and without the global lock of Python, studies that
-  do not fit into memory, resampling, and special functions that were compared with proved
-  enclosures at 100,000 points each (ADR-0699 to ADR-0729); report in
+  do not fit into memory, resampling, special functions that were compared with proved
+  enclosures at 100,000 points each, chains of samplers, general matrices and sparse systems in
+  compiled code, arrays at every function, functions of matrices that were compared with ball
+  arithmetic, and derivatives that are compared with the values of a function
+  (ADR-0699 to ADR-0767); report in
   [research/computing-core](research/computing-core/verification.md).
+- [x] Contracts for every exported function in the YKN registry, with their assumptions, limits and
+  bounds in numbers, and with the code that a reference shares with its method (ADR-0768).
 - [ ] An independent review of the new areas, and promotion of the names that proved
   useful from experimental to provisional.
-- [ ] Contracts for the new public functions in the YKN registry.
 
 ## Beyond the current scope
 

@@ -41,6 +41,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.stats.information._units import InformationUnit, unit_factor
@@ -203,6 +204,9 @@ class ContextTrees:
 @_source("REF-WILLEMS-SHTARKOV-TJALKENS-1995", where=None, relation="background")
 @_source("REF-KONTOYIANNIS-ETAL-2022", where=None, relation="background")
 @_source("REF-WASSERMAN-RAMDAS-BALAKRISHNAN-2020", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_context_trees", operation="stats.information.context_trees"
+)
 def fit_context_trees(
     sequence: Sequence[int],
     depth: int,

@@ -564,6 +564,9 @@ def sp8007_design_thickness(
 
 @_equation("EQ-AERO-BUCK-006")
 @_source("REF-MELCHERS-BECK-2018", where=None, relation="background")
+@_scientific_method(
+    "uncertis.lognormal_from_mean_cov", operation="stats.distribution.from_moments"
+)
 def lognormal_from_mean_cov(mean: float, cov: float) -> LogNormal:
     """Return the lognormal law with the given mean and coefficient of variation.
 
@@ -769,7 +772,7 @@ def compare_knockdowns(
     Args:
         imperfection: Law of the imperfection amplitude (m).
         radius: ``R`` (m), positive.
-        radius_to_thickness: Values of ``R/t``, each in ``(1, 1500)``.
+        radius_to_thickness: Values of ``R/t``, each positive and below 1500.
         probability: ``p`` in ``(0, 1)``.
         coefficient: Koiter constant ``c > 0``.
 

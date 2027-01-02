@@ -25,6 +25,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 
@@ -334,6 +335,7 @@ def optimal_level_allocation(
         [REF-GILES-2008, Section 5, Eq. (5.1)], [REF-GILES-2015].
 
     """
+    variances = plain(variances)
     if len(variances) != len(costs) or not variances:
         raise ValueError("variances and costs must be non-empty and equal length")
     target = require_finite_real(target_variance, name="target_variance")

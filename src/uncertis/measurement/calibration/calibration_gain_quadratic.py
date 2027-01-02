@@ -66,6 +66,7 @@ from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
 from uncertis.core._dense import zeros as _zeros
+from uncertis.core._plain import floats_by_the_first
 from uncertis.measurement.calibration.calibration_gain_eiv import (
     _coefficients,
     _flatten,
@@ -209,6 +210,7 @@ def joint_reference_covariance(
     """
     size = n * q
     out = _zeros(size, size)
+    spec = floats_by_the_first(spec)
     if isinstance(spec, bool):
         raise ValueError("reference_covariance must be numeric")
     if isinstance(spec, int | float):
@@ -706,6 +708,10 @@ def joint_eiv_observed_information(
 
 
 @_equation("EQ-MEAS-CAL-081")
+@_scientific_method(
+    "uncertis.joint_eiv_expected_information",
+    operation="measurement.calibration.information_matrix",
+)
 def joint_eiv_expected_information(
     gain: Sequence[Sequence[float]],
     offset: Sequence[float],

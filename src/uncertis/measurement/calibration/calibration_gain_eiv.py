@@ -48,6 +48,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core import RandomStream, require_finite_real, resolve_stream
+from uncertis.core._plain import floats_by_the_first
 from uncertis.measurement.calibration.calibration_matrix_gain import (
     MatrixGainFit,
     MatrixGainInverse,
@@ -121,6 +122,7 @@ def _reference_covariances(spec: object, n: int, q: int) -> tuple[Matrix, ...]:
         [EQ-MEAS-CAL-070]. No mathematical equation is evaluated.
 
     """
+    spec = floats_by_the_first(spec)
     if isinstance(spec, bool):
         raise ValueError("reference_covariance must be numeric")
     if isinstance(spec, int | float):

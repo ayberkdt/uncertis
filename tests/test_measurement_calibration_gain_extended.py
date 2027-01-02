@@ -797,6 +797,7 @@ class JointFitTests(unittest.TestCase):
             fit.gain, fit.offset, self.xm, self.ys, self.sigma_x, JSE
         )
         self.assertLess(scaled_gap(stated, fit.expected_information), 1e-10)
+        self.assertLess(scaled_gap(stated, expected), 1e-8)
 
     def test_reduction_to_common_covariance_fit(self) -> None:
         """Equal uncorrelated blocks give the existing common-covariance fit.

@@ -200,7 +200,8 @@ stage by stage. It is therefore the derivative of the discrete map, not of the
 exact flow; the two differ by the global error `O(h^4)`. The derivatives of
 `f` come either from dual numbers or from user `jacobian_y` and
 `jacobian_theta`. For dual numbers the right-hand side must use arithmetic
-operators and `admath`.
+operators and functions of `math` or `admath`
+([ADR-0766](../adr/ADR-0766-functions-that-are-differentiated.md)).
 
 `numerics.rk4_event_sensitivity` stops when an event function
 `g(t, x, theta)` goes from positive to non-positive. It locates the crossing
@@ -864,8 +865,8 @@ expected Fisher information from the same recursions, without forming the
 stacked covariance.
 
 Any of the six objects `F`, `Q`, `H`, `R`, `m_0`, `P_0` may depend on the
-parameters. When they are written with arithmetic and `admath`,
-`dual_matrix_derivatives` and `dual_vector_derivatives` supply exact
+parameters. When they are written with arithmetic and functions of `math` or
+`admath`, `dual_matrix_derivatives` and `dual_vector_derivatives` supply exact
 derivatives from dual numbers, one call of the model function per evaluation.
 Without them the model uses central differences. The tests check the score
 against the readings written as one Gaussian vector with exact derivatives, to
@@ -2624,12 +2625,14 @@ the outer product of scores is not an information, and an expectation would need
 simulation; a sandwich estimator is not implemented. The unscented filter,
 controls and step-dependent objects are not covered. The covariances are checked
 as `NonlinearStateSpace` checks them (`R` positive definite, `Q` and `P_0`
-positive semidefinite, symmetric to 1e-12), and a model function that calls
-`math.cos` or `float()` on a dual raises `AutodiffUnsupportedError` naming the
-function and the reason.
+positive semidefinite, symmetric to 1e-12). Functions of `math` in a model
+function are fine, because a copy with `admath` takes its place. A model
+function that needs floats for another reason raises `AutodiffUnsupportedError`
+naming the function and the reason.
 
 ```python
 import math
+from array import array
 
 from uncertis.inverse.filtering import ExtendedKalmanObjective, extended_kalman_filter
 from uncertis.numerics import AutodiffUnsupportedError, admath
@@ -2661,17 +2664,20 @@ def difference(i, h=1e-5):
     return (model.log_likelihood(up, data) - model.log_likelihood(down, data)) / (2 * h)
 [round(difference(i), 3) for i in range(3)]  # [0.655, 1.38, -17.254]
 result.step_scores[2]  # (0.0, 0.0, 0.0)
-bad = ExtendedKalmanObjective(
-    model.transition, model.observation, model.transition_jacobian,
-    lambda x, th: ((math.cos(x[0]), 0.0),),
-    model.process_covariance, model.observation_covariance,
-    model.initial_mean, model.initial_covariance,
-    n_parameters=3, state_dimension=2, observation_dimension=1,
-)
-round(bad.log_likelihood(theta, data), 6)  # -0.591193
+def with_jacobian(slope):
+    return ExtendedKalmanObjective(
+        model.transition, model.observation, model.transition_jacobian,
+        lambda x, th: ((slope(x), 0.0),),
+        model.process_covariance, model.observation_covariance,
+        model.initial_mean, model.initial_covariance,
+        n_parameters=3, state_dimension=2, observation_dimension=1,
+    )
+with_jacobian(lambda x: math.cos(x[0])).score(theta, data) == result.score  # True
+for_floats = with_jacobian(lambda x: math.cos(array("d", x)[0]))
+round(for_floats.log_likelihood(theta, data), 6)  # -0.591193
 def refusal():
     try:
-        bad.score(theta, data)
+        for_floats.score(theta, data)
     except AutodiffUnsupportedError as error:
         return str(error)
 refusal().startswith("observation_jacobian rejected a dual number")  # True
@@ -2933,9 +2939,10 @@ g.parse_requirement("ruff>=0.6,<0.17")["constraint"]  # '>=0.6,<0.17'
   time, which is `O(h^3)` accurate against the exact flow.
   `event_derivative="flow"` is `O(h^4)` accurate against the exact flow but
   differs from the derivative of the computed time by `O(h^3)`.
-- A right-hand side that calls `math.exp` (or `float`) on its arguments raises
-  `AutodiffUnsupportedError` under the default forward-mode derivatives. Use
-  `admath`, or pass `jacobian_y` and `jacobian_theta`.
+- A right-hand side that puts its arguments into an array of C, or calls a
+  method of an object that uses `math`, raises `AutodiffUnsupportedError` under
+  the default forward-mode derivatives. So does one with a bisection inside,
+  whose result has no derivative. Pass `jacobian_y` and `jacobian_theta` then.
 - A touch of zero that RK4 cannot resolve at a coarse step is not detected.
   The run then returns a later root of `g` as the event, or goes to
   `max_steps`. Use a finer step.
@@ -2990,10 +2997,11 @@ g.parse_requirement("ruff>=0.6,<0.17")["constraint"]  # '>=0.6,<0.17'
   shrinks like the square of the difference step. It does not match a
   derivative of the exact continuous solution; the two differ by the global
   error of the method.
-- A right-hand side that calls `math.exp` (or any `math` function) on its
-  arguments cannot be traced by the tape. `rk4_adjoint_gradient` refuses it
-  with `AutodiffUnsupportedError`; write it with `admath` or pass both `vjp_y`
-  and `vjp_theta`. A `vjp_y` that forgets the transpose gives a wrong gradient
+- A right-hand side may call functions of `math`: a copy with `admath` is
+  traced by the tape. What cannot be traced (a method of an object that uses
+  `math`, an array of C) and what has no derivative (the result of a bisection)
+  is refused with `AutodiffUnsupportedError`; pass both `vjp_y` and `vjp_theta`
+  then. A `vjp_y` that forgets the transpose gives a wrong gradient
   with no error. Check it with the dot-product identity.
 - A matching hash is integrity, not authenticity, and the manifest holds only
   what was declared. Units are compared with the file's units row but never
@@ -3029,9 +3037,10 @@ g.parse_requirement("ruff>=0.6,<0.17")["constraint"]  # '>=0.6,<0.17'
   section 15 is the gradient of the number the filter returns, so it agrees
   with central differences of `log_likelihood` (the error shrinks like the
   square of the step) and with the exact derivative of the stacked Gaussian.
-- A model function that calls `math.exp` (or any `math` function) cannot take
-  dual numbers and raises `AutodiffUnsupportedError`. Write it with `admath`,
-  or give hand-written derivatives. An overflow in the log-density is refused
+- A model function that cannot take dual numbers, for example because a method
+  of an object in it calls `math.exp`, raises `AutodiffUnsupportedError`. Write
+  it with `admath`, or give hand-written derivatives. Calls of `math` in the
+  function itself are fine. An overflow in the log-density is refused
   with the step number, as an overflow; the model validation already excludes
   an indefinite `R`, `Q` or `P_0`.
 - Looking at a fixed-sample 95 percent interval after every batch and
@@ -3167,11 +3176,11 @@ g.parse_requirement("ruff>=0.6,<0.17")["constraint"]  # '>=0.6,<0.17'
   piecewise smooth: a finite difference across that change disagrees with the
   gradient of either branch.
 - The event function and the cost are recorded on the reverse tape, so they must
-  be written with arithmetic operators and `admath` (or the event gradient
-  supplied); a `math.exp` on a variable is refused with
-  `AutodiffUnsupportedError`. A cost that depends on `theta` alone has `phi_t =
-  phi_x = 0`, so its jump multiplier is zero and its gradient is the explicit
-  `phi_theta`.
+  be written with arithmetic operators and functions of `math` or `admath` (or
+  the event gradient supplied); a variable that is put into an array of C is
+  refused with `AutodiffUnsupportedError`. A cost that depends on `theta` alone
+  has `phi_t = phi_x = 0`, so its jump multiplier is zero and its gradient is
+  the explicit `phi_theta`.
 - A `PerStep` of `T` entries is refused for a record of another length (also a
   longer one); the exact-derivative `PerStep` of an object must be a `PerStep`
   too, with `None` at a step that is to be differenced.
@@ -3255,8 +3264,8 @@ g.parse_requirement("ruff>=0.6,<0.17")["constraint"]  # '>=0.6,<0.17'
   `after_steps`. Holding the post-reset step fixed instead of `(T - t*)/N` drops
   the term `S_t dt*/dtheta` and gives a wrong gradient.
 - After the reset the right-hand side and the reset map are evaluated with a
-  dual (forward) or tape (reverse) time. Write a time-dependent `f` with
-  `admath` (`math.cos(t)` is refused there); an autonomous `f` is unaffected.
+  dual (forward) or tape (reverse) time. A time-dependent `f` that calls
+  `math.cos(t)` is copied then; an autonomous `f` is unaffected.
   A rebound that is tiny but leaves the surface is not an immediate
   re-crossing; a real Zeno sequence is refused at its second impact as a second
   event. A reset with zero rebound velocity is a degenerate (sticking) reset,
@@ -3272,9 +3281,9 @@ g.parse_requirement("ruff>=0.6,<0.17")["constraint"]  # '>=0.6,<0.17'
   Jacobian functions you pass as the program: a Jacobian that is not the
   derivative of its map defines a different objective, and no error is raised.
   Every model function (`f`, `h`, both Jacobians, `Q`, `R`, `m_0`, `P_0`) must
-  use arithmetic and `admath`; a `math` call on a dual raises
-  `AutodiffUnsupportedError` naming the function, but the float route
-  `log_likelihood` still runs, so run `score` once before an optimiser.
+  use arithmetic and functions of `math` or `admath`; one that needs floats all
+  the same raises `AutodiffUnsupportedError` naming the function, but the float
+  route `log_likelihood` still runs, so run `score` once before an optimiser.
 - No expected information is offered for the EKF objective: it is not the
   model's likelihood, so its score need not have mean zero under the model and
   an outer product of `step_scores` is not an information (a sandwich with the

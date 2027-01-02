@@ -10,9 +10,11 @@ from __future__ import annotations
 import math
 import random
 import unittest
+from array import array
 from fractions import Fraction
+from typing import Any
 
-import mpmath
+from arbitrary_precision import mpmath
 
 from uncertis.numerics import Dual, admath
 from uncertis.numerics.autodiff.forward import (
@@ -130,7 +132,33 @@ class TracedPrograms(unittest.TestCase):
         with self.assertRaises(AutodiffUnsupportedError):
             trace_program(lambda x: x[0] if x[0] > 0 else -x[0], 1)
         with self.assertRaises(AutodiffUnsupportedError):
-            trace_program(lambda x: math.sin(float(x[0])), 1)
+            trace_program(lambda x: math.sin(x[0]) if x[0] > 0 else 0.0, 1)
+        with self.assertRaises(AutodiffUnsupportedError):
+            trace_program(lambda x: math.sin(array("d", x)[0]), 1)
+
+    def test_a_function_with_math_is_recorded_from_a_copy(self) -> None:
+        """It has the operations of its twin, and the function is called twice."""
+        calls = []
+
+        def function(x: Any) -> Any:
+            calls.append(len(x))
+            return [math.sin(x[0]) * x[1], math.fsum([x[0], float(x[1]), math.pi])]
+
+        program = trace_program(function, 2)
+        twin = trace_program(
+            lambda x: [
+                admath.sin(x[0]) * x[1],
+                admath.fsum([x[0], x[1], math.pi]),
+            ],
+            2,
+        )
+        point = (0.3, 2.0)
+        self.assertEqual(calls, [2, 2])
+        self.assertEqual(program.evaluate(point), tuple(function(point)))
+        self.assertEqual(
+            program.jacobian().evaluate(point), twin.jacobian().evaluate(point)
+        )
+        self.assertEqual(program.operation_count, twin.operation_count)
 
     def test_results_of_another_recording_are_refused(self) -> None:
         """Results of another recording are refused."""

@@ -54,7 +54,7 @@ from uncertis.core import (
     require_probability,
     resolve_stream,
 )
-from uncertis.core._checks import known_number
+from uncertis.core._checks import known_number, open_level
 from uncertis.inverse.identification.profile import profile_interval, profile_likelihood
 from uncertis.numerics.linalg.dense import Matrix, Vector
 from uncertis.numerics.optimize import (
@@ -701,8 +701,8 @@ def simulation_based_calibration(
 
     Raises:
         ValueError: If the sizes are not positive integers, ``S + 1`` is not
-            a multiple of ``bins``, or the sampler returns the wrong number
-            of draws.
+            a multiple of ``bins``, ``alpha`` is not strictly between zero and
+            one, or the sampler returns the wrong number of draws.
 
     Equation:
         [EQ-MEAS-FUS-017].
@@ -722,7 +722,7 @@ def simulation_based_calibration(
             raise ValueError(f"{name} must be a positive integer")
     if bins < 2 or (draws + 1) % bins != 0:
         raise ValueError("bins must be at least 2 and divide draws + 1")
-    a = require_probability(alpha, name="alpha")
+    a = open_level(alpha, "alpha")
     stream = resolve_stream(seed)
     rng = stream.child("sbc").generator()
     ranks: list[int] = []
@@ -780,7 +780,8 @@ def sbc_from_ranks(
         The bin counts, the test and the shape tags.
 
     Raises:
-        ValueError: If the sizes are invalid or a rank is out of range.
+        ValueError: If the sizes are invalid, a rank is out of range or
+            ``alpha`` is not strictly between zero and one.
 
     Equation:
         [EQ-MEAS-FUS-017].
@@ -793,7 +794,7 @@ def sbc_from_ranks(
         raise ValueError("bins must be at least 2 and divide draws + 1")
     if not ranks or any(r < 0 or r > draws for r in ranks):
         raise ValueError("ranks must be a non-empty sequence in 0 .. draws")
-    a = require_probability(alpha, name="alpha")
+    a = open_level(alpha, "alpha")
     replications = len(ranks)
     width = (draws + 1) // bins
     counts = [0] * bins

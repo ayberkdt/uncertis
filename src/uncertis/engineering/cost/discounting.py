@@ -324,6 +324,9 @@ def nominal_rate(real: float, inflation: float) -> float:
 
 @_equation("EQ-COST-DISC-001")
 @_source("REF-BLANK-TARQUIN-2012", where=None, relation="background")
+@_scientific_method(
+    "uncertis.continuous_rate", operation="engineering.cost.rate_conversion"
+)
 def continuous_rate(discrete: float) -> float:
     """Return the continuous rate equivalent to a discrete rate.
 

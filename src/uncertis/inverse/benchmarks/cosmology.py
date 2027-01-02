@@ -87,6 +87,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core._checks import count_at_least as _positive_int
 from uncertis.core._checks import finite_real as _finite_real
 from uncertis.core._checks import non_negative_real as _nonneg
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import resolve_stream
 from uncertis.inverse.benchmarks.catalog import _noise
 from uncertis.inverse.benchmarks.imaging_pde import NonlinearBenchmark, _real_positive
@@ -161,6 +162,7 @@ def _real_sequence(values: object, name: str) -> tuple[float, ...]:
         Project validation policy [REF-UNCERTIS-VALIDATION].
 
     """
+    values = plain(values)
     if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
         raise TypeError(f"{name} must be a sequence of reals")
     out = tuple(_finite_real(v, name) for v in values)
@@ -264,6 +266,7 @@ class ExpansionHistoryModel:
             raise ValueError("omega_m must lie in (0, 1)")
         hubble0 = _real_positive(h0, "h0")
         count = _positive_int(panels, "panels")
+        nuisance = plain(nuisance)
         if isinstance(nuisance, (str, bytes)) or not isinstance(nuisance, Sequence):
             raise TypeError("nuisance must be a sequence of names")
         names = tuple(nuisance)
@@ -433,6 +436,7 @@ class ExpansionHistoryModel:
             Project validation policy [REF-UNCERTIS-VALIDATION].
 
         """
+        x = plain(x)
         if isinstance(x, (str, bytes)) or not isinstance(x, Sequence):
             raise TypeError("x must be a sequence of reals")
         values = tuple(x)
@@ -670,6 +674,7 @@ class ExpansionHistoryModel:
 
         """
         rows = self._linearize(x)
+        w = plain(w)
         if isinstance(w, (str, bytes)) or not isinstance(w, Sequence):
             raise TypeError("w must be a sequence of reals")
         weights = [_finite_real(a, "w") for a in w]
@@ -1462,6 +1467,7 @@ class BaoDistanceModel:
             [EQ-INV-APP-COSMO-003].
 
         """
+        nuisance = plain(nuisance)
         if isinstance(nuisance, (str, bytes)) or not isinstance(nuisance, Sequence):
             raise TypeError("nuisance must be a sequence of names")
         names = tuple(nuisance)
@@ -1549,6 +1555,7 @@ class BaoDistanceModel:
             [EQ-INV-APP-COSMO-003].
 
         """
+        x = plain(x)
         if isinstance(x, (str, bytes)) or not isinstance(x, Sequence):
             raise TypeError("x must be a sequence of reals")
         if len(x) != self.input_dimension:
@@ -2421,6 +2428,7 @@ def greedy_redshift_design(
     """
     if not isinstance(calibration, CalibrationNoise):
         raise TypeError("calibration must be a CalibrationNoise")
+    base_redshifts = plain(base_redshifts)
     if isinstance(base_redshifts, (str, bytes)) or not isinstance(
         base_redshifts, Sequence
     ):

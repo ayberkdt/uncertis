@@ -97,7 +97,7 @@ from dataclasses import dataclass
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
-from uncertis.core._checks import integer_at_least
+from uncertis.core._checks import integer_at_least, is_symmetric
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import (
     require_finite_real,
@@ -230,12 +230,8 @@ def _prior(prior_covariance: Sequence[Sequence[float]], width: int) -> Matrix:
     cov = as_matrix(prior_covariance, name="prior_covariance")
     if len(cov) != width or any(len(row) != width for row in cov):
         raise ValueError("prior_covariance must match the basis length")
-    for i in range(width):
-        for j in range(i):
-            if abs(cov[i][j] - cov[j][i]) > 1e-12 * (
-                1.0 + abs(cov[i][j]) + abs(cov[j][i])
-            ):
-                raise ValueError("prior_covariance must be symmetric")
+    if not is_symmetric(cov):
+        raise ValueError("prior_covariance must be symmetric")
     cholesky(cov)
     return cov
 

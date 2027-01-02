@@ -49,6 +49,7 @@ from uncertis.core import (
 )
 from uncertis.core._checks import known_number
 from uncertis.core._checks import positive_integer as _positive_integer
+from uncertis.core._plain import plain
 from uncertis.core._scalar import STANDARD_NORMAL
 from uncertis.numerics import integrate
 from uncertis.numerics.linalg import (
@@ -561,6 +562,7 @@ def smallest_degrees_of_freedom(laws: Sequence[object]) -> float | None:
     relation="background",
     note="Directly draws independent input quantities from their assigned PDFs.",
 )
+@_scientific_method("uncertis.draw_independent", operation="uq.gum.independent_draws")
 def draw_independent(
     laws: Sequence[Any], size: int, seed: int | RandomStream
 ) -> list[tuple[float, ...]]:
@@ -604,6 +606,9 @@ def draw_independent(
         "Documents normal vector input and the sampling reference; treatment of "
         "semidefinite covariance is local."
     ),
+)
+@_scientific_method(
+    "uncertis.draw_multivariate_normal", operation="uq.gum.multivariate_normal_sample"
 )
 def draw_multivariate_normal(
     mean: Sequence[float],
@@ -658,6 +663,9 @@ def draw_multivariate_normal(
         "A multivariate Gaussian draw is scaled using an independent "
         "chi-squared draw."
     ),
+)
+@_scientific_method(
+    "uncertis.draw_multivariate_t", operation="uq.gum.multivariate_t_sample"
 )
 def draw_multivariate_t(
     location: Sequence[float],
@@ -808,9 +816,10 @@ def _as_floats(output: object) -> tuple[float, ...]:
         [EQ-MEAS-GUM-007]. No mathematical equation is evaluated.
 
     """
+    output = plain(output)
     if isinstance(output, Sequence) and not isinstance(output, str | bytes):
         return tuple(float(v) for v in output)
-    return (float(output),)  # type: ignore[arg-type]
+    return (float(output),)
 
 
 @_equation("EQ-MEAS-GUM-007")
@@ -1051,6 +1060,9 @@ def monte_carlo_vector(
 
 @_equation("EQ-MEAS-GUM-007")
 @_source("REF-JCGM-GUM-5-2026", where=None, relation="background")
+@_scientific_method(
+    "uncertis.batch_standard_deviations", operation="uq.gum.batch_standard_deviations"
+)
 def batch_standard_deviations(
     values: Sequence[float], batches: int
 ) -> tuple[float, ...]:

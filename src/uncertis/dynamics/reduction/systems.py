@@ -10,14 +10,17 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from operator import mul
 
 from uncertis._scimeta import equation as _equation
 from uncertis.numerics.linalg import CSCMatrix, CSRMatrix
 from uncertis.numerics.matrix_equations import (
     ShiftedSystem,
+    StableForm,
     low_rank_lyapunov,
-    lyapunov_factor,
 )
+from uncertis.numerics.matrix_equations._rounding import Motion
+from uncertis.numerics.matrix_equations.columns import inner
 
 Matrix = tuple[tuple[float, ...], ...]
 Rows = Sequence[Sequence[float]]
@@ -141,18 +144,21 @@ class LinearSystem:
         return tuple(found)
 
     @_equation("EQ-REDUCE-SYS-001")
+    @_equation("EQ-MATEQ-LYAP-002")
     def noise_deviation(self) -> tuple[tuple[float, float], ...]:
         """Return bounds of the standard deviation of each output driven by noise.
 
         ``u`` is white noise with unit intensity, ``M dx = A x dt + B dW``, and the
-        system has forgotten its start.
+        system has forgotten its start. For a full matrix the bounds differ by the
+        rounding errors. If these could make the system unstable, the upper bound is
+        infinite.
 
         Raises:
             ValueError: If the system is not stable, if noise reaches an output
                 directly, or if the energy of a sparse system need not fall.
 
         References:
-            [EQ-REDUCE-SYS-001]. No other equation is evaluated.
+            [EQ-REDUCE-SYS-001], [EQ-MATEQ-LYAP-002]. No other equation is evaluated.
 
         """
         if self.feedthrough is not None and any(v for r in self.feedthrough for v in r):
@@ -165,22 +171,27 @@ class LinearSystem:
         else:
             assert not isinstance(self.state, CSRMatrix | CSCMatrix)
             assert not isinstance(self.mass, CSRMatrix | CSCMatrix)
-            root = lyapunov_factor(self.state, self.inputs, mass=self.mass)
-            values = [_square(row, root) for row in self.outputs]
-            slack = 64.0 * self.size * 2.0**-53
-            pairs = [(v * (1.0 - slack), v * (1.0 + slack)) for v in values]
+            form = StableForm(self.state, self.mass)
+            columns = [*zip(*form.reached(self.inputs), strict=True)]
+            found = [deviation(row, columns) for row in self.outputs]
+            lost, safe = Motion(form, self.inputs, self.outputs).blurred(self.outputs)
+            if not safe:
+                return tuple((0.0, math.inf) for _ in found)
+            return tuple(
+                (max(value - doubt - more, 0.0), value + doubt + more)
+                for (value, doubt), more in zip(found, lost, strict=True)
+            )
         return tuple((math.sqrt(low), math.sqrt(high)) for low, high in pairs)
 
 
 @_equation("EQ-REDUCE-SYS-001")
-def _square(row: Sequence[float], root: Matrix) -> float:
-    """Return ``c L L' c'``.
+def deviation(row: Sequence[float], columns: Rows) -> tuple[float, float]:
+    """Return ``|c L|`` for the columns of ``L``, and what rounding does in the sum.
 
     References:
         [EQ-REDUCE-SYS-001]. No other equation is evaluated.
 
     """
-    return math.fsum(
-        math.fsum(c * r[j] for c, r in zip(row, root, strict=True)) ** 2
-        for j in range(len(root[0]))
-    )
+    parts = math.hypot(*(math.hypot(*map(mul, row, c)) for c in columns))
+    doubt = 64.0 * len(row) * 2.0**-53 * parts
+    return math.hypot(*(inner(row, c) for c in columns)), doubt

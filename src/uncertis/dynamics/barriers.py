@@ -20,8 +20,10 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least, positive_real
+from uncertis.core._plain import plain
 from uncertis.dynamics._certificates import centred, optimized, rate_of
 from uncertis.numerics.linalg._subspaces import fraction_of
 from uncertis.numerics.optimize.polynomial.algebra import Polynomial, monomials
@@ -131,6 +133,9 @@ class BarrierCertificate:
 @_equation("EQ-DYN-BARRIER-001")
 @_equation("EQ-DYN-BARRIER-003")
 @_source("REF-PRAJNA-JADBABAIE-PAPPAS-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.find_barrier", operation="dynamics.barrier.certificate_search"
+)
 def find_barrier(
     rhs: Field,
     dimension: int,
@@ -311,6 +316,9 @@ class ReachProbabilityBound:
 @_equation("EQ-DYN-BARRIER-002")
 @_equation("EQ-DYN-BARRIER-003")
 @_source("REF-PRAJNA-JADBABAIE-PAPPAS-2007", where=None, relation="background")
+@_scientific_method(
+    "uncertis.bound_reach_probability", operation="dynamics.barrier.reach_probability"
+)
 def bound_reach_probability(
     drift: Field,
     diffusion: Field,
@@ -669,7 +677,7 @@ def _spread(diffusion: Field, n: int) -> list[list[Polynomial]]:
     """
     names = [Polynomial.variable(n, i) for i in range(n)]
     rows = []
-    for row in diffusion(names):
+    for row in map(plain, plain(diffusion(names))):
         entries = row if isinstance(row, Sequence) else (row,)
         rows.append(
             [

@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core.many_points import Composition, takes_many
 from uncertis.numerics.tensor.cross import interpolate_tensor
@@ -239,6 +240,9 @@ class FunctionTrain:
 
 @_equation("EQ-TEN-FUN-001")
 @_source("REF-OSELEDETS-TYRTYSHNIKOV-2010", where=None, relation="background")
+@_scientific_method(
+    "uncertis.fit_function_train", operation="numerics.tensor.function_train"
+)
 def fit_function_train(
     function: Callable[[Vector], float],
     rules: Sequence[Rule],

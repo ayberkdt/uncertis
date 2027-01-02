@@ -1138,6 +1138,9 @@ def product_blocks(
 
 
 @_equation("EQ-MEAS-DOE-145")
+@_scientific_method(
+    "uncertis.rectangular_product_design", operation="measurement.design.block_design"
+)
 def rectangular_product_design(
     blocks_rows: Sequence[Sequence[int]],
     v_rows: int,
@@ -1180,6 +1183,9 @@ def rectangular_product_design(
 
 
 @_equation("EQ-MEAS-DOE-145")
+@_scientific_method(
+    "uncertis.cubic_product_design", operation="measurement.design.block_design"
+)
 def cubic_product_design(blocks: Sequence[Sequence[int]], s: int) -> ThreeClassDesign:
     """Build a cubic design from one design used on all three coordinates.
 

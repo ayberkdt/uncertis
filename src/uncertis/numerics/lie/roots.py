@@ -35,6 +35,7 @@ from fractions import Fraction
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.lie.algebra import LieAlgebra
 from uncertis.numerics.linalg import _subspaces as exact
@@ -181,6 +182,9 @@ class Classification:
 
 @_equation("EQ-LIE-ROOT-001")
 @_source("REF-DE-GRAAF-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.cartan_subalgebra", operation="numerics.lie.cartan_subalgebra"
+)
 def cartan_subalgebra(algebra: LieAlgebra) -> Basis:
     """Return a nilpotent subalgebra that is its own normalizer.
 
@@ -227,6 +231,7 @@ def cartan_subalgebra(algebra: LieAlgebra) -> Basis:
 @_equation("EQ-LIE-ROOT-001")
 @_source("REF-DE-GRAAF-2000", where=None, relation="background")
 @_source("REF-HALL-2015", where=None, relation="background")
+@_scientific_method("uncertis.root_system", operation="numerics.lie.root_system")
 def root_system(algebra: LieAlgebra) -> RootSystem:
     """Return the roots of a semisimple Lie algebra.
 
@@ -256,6 +261,7 @@ def root_system(algebra: LieAlgebra) -> RootSystem:
 @_equation("EQ-LIE-ALG-004")
 @_equation("EQ-LIE-ROOT-001")
 @_source("REF-DE-GRAAF-2000", where=None, relation="background")
+@_scientific_method("uncertis.classify", operation="numerics.lie.classification")
 def classify(algebra: LieAlgebra) -> Classification:
     """Return the type of the Levi factor and the size of the radical.
 
@@ -288,6 +294,7 @@ def classify(algebra: LieAlgebra) -> Classification:
 
 @_equation("EQ-LIE-ALG-004")
 @_source("REF-HALL-2015", where=None, relation="background")
+@_scientific_method("uncertis.familiar_name", operation="numerics.lie.common_name")
 def familiar_name(algebra: LieAlgebra) -> str:
     """Return the usual name of a Lie algebra, or a description of its parts.
 

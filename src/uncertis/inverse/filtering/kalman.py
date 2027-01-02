@@ -319,8 +319,8 @@ class SteadyStateKalman:
         predicted_covariance: Fixed point ``P^-`` of the predicted covariance.
         filtered_covariance: Corresponding filtered covariance ``P``.
         gain: Steady-state Kalman gain ``K``.
-        iterations: Riccati iterations performed.
-        converged: Whether the relative change met the tolerance.
+        iterations: Steps of the Riccati recursion that the result stands for.
+        converged: Whether the covariance no longer depends on the start.
 
     References:
         [REF-SIMON-2006, Chapter 7], [REF-BAR-SHALOM-LI-KIRUBARAJAN-2001,
@@ -405,6 +405,9 @@ def _observation_vector(observation: Sequence[float], size: int) -> Vector:
         "Gives the quadratic and log-determinant terms of the zero-mean "
         "Gaussian innovation log density."
     ),
+)
+@_scientific_method(
+    "uncertis.gaussian_log_density", operation="inverse.filtering.log_density"
 )
 def gaussian_log_density(residual: Vector, covariance: Matrix) -> float:
     """Return ``log N(residual; 0, covariance)`` through a Cholesky factor.
@@ -498,6 +501,9 @@ def _spread(design: Matrix, covariance: Matrix) -> tuple[Matrix, Matrix]:
         "covariance. The implementation obtains it through Cholesky solves."
     ),
 )
+@_scientific_method(
+    "uncertis.gain_from_cross_covariance", operation="inverse.filtering.gain"
+)
 def gain_from_cross_covariance(cross: Matrix, innovation_covariance: Matrix) -> Matrix:
     """Return ``K = C S^-1`` by Cholesky solves, never by explicit inversion.
 
@@ -536,6 +542,9 @@ def gain_from_cross_covariance(cross: Matrix, innovation_covariance: Matrix) -> 
     ),
 )
 @_source("REF-SIMON-2006", where="Chapter 5", relation="background")
+@_scientific_method(
+    "uncertis.linear_gaussian_update", operation="inverse.filtering.measurement_update"
+)
 def linear_gaussian_update(
     predicted: GaussianState,
     observation: Sequence[float],
@@ -1246,21 +1255,25 @@ def steady_state_kalman(
     model: LinearGaussianStateSpace,
     *,
     tolerance: float = 1e-12,
-    max_iterations: int = 10_000,
+    max_iterations: int = 10**15,
 ) -> SteadyStateKalman:
-    """Iterate the discrete Riccati recursion to its fixed point.
+    """Return the fixed point of the discrete Riccati recursion.
 
     ``P^-_(k+1) = F (P^-_k - P^-_k H' S_k^-1 H P^-_k) F' + Q`` starting from
-    ``P^-_1 = F P_0 F' + Q``. Convergence requires the usual detectability and
-    stabilizability conditions; ``converged=False`` is reported rather than
-    raised when the iteration limit is hit.
+    ``P^-_1 = F P_0 F' + Q``. The covariances after 1, 2, 4, 8, ... steps are computed
+    by doubling, until they no longer depend on ``P_0``. This requires the usual
+    detectability and stabilizability conditions; ``converged=False`` is reported rather
+    than raised if they do not hold. A state without process noise that does not decay,
+    such as a constant bias, has the limit zero, which is approached like ``1/k``; it
+    does not converge either.
 
     Args:
         model: Time-invariant linear-Gaussian model.
-        tolerance: Relative change that declares convergence: the largest
-            entry change of ``P^-`` divided by its largest entry magnitude,
-            so the criterion does not depend on the units of the state.
-        max_iterations: Maximum number of Riccati iterations.
+        tolerance: Largest influence of the start on an entry of ``P^-``, relative to
+            the standard deviations of its two states. So small states count as much as
+            large ones in any units.
+        max_iterations: Largest number of steps of the recursion. Fifteen steps need
+            four doublings, a billion thirty.
 
     Returns:
         Steady-state predicted/filtered covariances and gain.
@@ -1283,51 +1296,28 @@ def steady_state_kalman(
         raise ValueError("tolerance must be positive")
     if isinstance(max_iterations, bool) or max_iterations < 1:
         raise ValueError("max_iterations must be a positive integer")
-    predicted = add(
-        sandwich(model.transition_matrix, model.initial_covariance),
+    from uncertis.numerics.matrix_equations._doubling import steady_covariance
+
+    f, h = model.transition_matrix, model.observation_matrix
+    start = add(sandwich(f, model.initial_covariance), model.process_covariance)
+    root = cholesky(model.observation_covariance)
+    seen = tuple([solve_lower(root, column) for column in zip(*h, strict=True)])
+    predicted, steps, converged = steady_covariance(
+        f,
+        matmul(seen, transpose(seen)),  # H' R^(-1) H
         model.process_covariance,
+        start,
+        tolerance,
+        max_iterations,
     )
-    observation = model.observation_matrix
     zero = tuple(0.0 for _ in range(model.observation_dimension))
-    for iteration in range(1, max_iterations + 1):
-        update = linear_gaussian_update(
-            GaussianState(model.initial_mean, predicted),
-            zero,
-            zero,
-            observation,
-            model.observation_covariance,
-        )
-        following = add(
-            sandwich(model.transition_matrix, update.state.covariance),
-            model.process_covariance,
-        )
-        # Purely relative: an absolute floor (such as max(1, |P|)) would let
-        # covariances far below one in magnitude "converge" on the first step.
-        scale = max(abs(v) for row in following for v in row)
-        change = max(
-            abs(a - b)
-            for row_a, row_b in zip(following, predicted, strict=True)
-            for a, b in zip(row_a, row_b, strict=True)
-        )
-        predicted = following
-        if change <= tolerance * scale:
-            final = linear_gaussian_update(
-                GaussianState(model.initial_mean, predicted),
-                zero,
-                zero,
-                observation,
-                model.observation_covariance,
-            )
-            return SteadyStateKalman(
-                predicted, final.state.covariance, final.gain, iteration, True
-            )
     final = linear_gaussian_update(
         GaussianState(model.initial_mean, predicted),
         zero,
         zero,
-        observation,
+        h,
         model.observation_covariance,
     )
     return SteadyStateKalman(
-        predicted, final.state.covariance, final.gain, max_iterations, False
+        predicted, final.state.covariance, final.gain, steps, converged
     )

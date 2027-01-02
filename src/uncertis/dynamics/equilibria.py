@@ -36,9 +36,11 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from operator import gt
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, known_number
 from uncertis.dynamics.continuation import (
@@ -49,8 +51,13 @@ from uncertis.dynamics.continuation import (
 )
 from uncertis.numerics.autodiff.graph import Program, trace_program
 from uncertis.numerics.autodiff.recurrences import TaylorRecurrence
-from uncertis.numerics.linalg import balance, eigen_nonsymmetric
+from uncertis.numerics.linalg import (
+    balance,
+    eigen_nonsymmetric,
+    eigenvalues_nonsymmetric,
+)
 from uncertis.numerics.linalg.nonsymmetric import _complex_solve, typical_sizes
+from uncertis.numerics.spectral.schur import eigenvalues_with_errors
 
 __all__ = [
     "Bifurcation",
@@ -74,37 +81,54 @@ class Equilibrium:
         state: The point.
         parameter: Value of the parameter.
         eigenvalues: By decreasing real part.
+        margins: About how far rounding errors can move each eigenvalue, an estimate.
 
     References:
-        [EQ-DYN-EQ-001], [REF-KUZNETSOV-2004].
+        [EQ-DYN-EQ-001], [EQ-SPEC-DIG-002], [REF-KUZNETSOV-2004].
 
     """
 
     state: tuple[float, ...]
     parameter: float
     eigenvalues: tuple[complex, ...]
+    margins: tuple[float, ...] = ()
 
     @property
     @_source("REF-KUZNETSOV-2004", where=None, relation="background")
     def unstable(self) -> int:
         """Return the number of eigenvalues with a positive real part.
 
+        Eigenvalues that rounding errors can move to the imaginary axis do not count.
+
         References:
             [REF-KUZNETSOV-2004]. No mathematical equation is evaluated.
 
         """
-        return sum(1 for v in self.eigenvalues if v.real > 0.0)
+        return sum(map(gt, [v.real for v in self.eigenvalues], self._least()))
 
     @property
     @_source("REF-KUZNETSOV-2004", where=None, relation="background")
     def stable(self) -> bool:
         """Return whether all eigenvalues have a negative real part.
 
+        If rounding errors can move one of them to the imaginary axis, as for a position
+        and a speed that nothing holds, the answer is no.
+
         References:
             [REF-KUZNETSOV-2004]. No mathematical equation is evaluated.
 
         """
-        return all(v.real < 0.0 for v in self.eigenvalues)
+        return all(map(gt, [-v.real for v in self.eigenvalues], self._least()))
+
+    @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+    def _least(self) -> tuple[float, ...]:
+        """Return the smallest distances from the axis that tell the side.
+
+        References:
+            [REF-KUZNETSOV-2004]. No mathematical equation is evaluated.
+
+        """
+        return self.margins or (0.0,) * len(self.eigenvalues)
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,15 +289,18 @@ class _Family:
         """Return the equilibrium at ``u = (x, p)`` with its eigenvalues.
 
         References:
-            [EQ-DYN-EQ-001]. The eigenvalues of ``f_x`` are computed.
+            [EQ-DYN-EQ-001], [EQ-SPEC-DIG-002]. The eigenvalues of ``f_x`` are computed.
 
         """
         n = self.dimension
         rows = [row[:n] for row in self.problem(u)[1]]
-        values = eigen_nonsymmetric(rows)[0]
-        return Equilibrium(
-            tuple(u[:n]), u[n], tuple(sorted(values, key=lambda v: (-v.real, v.imag)))
-        )
+        values = eigenvalues_nonsymmetric(rows)
+        values = tuple(sorted(values, key=lambda v: (-v.real, v.imag)))
+        errors, margins = eigenvalues_with_errors(rows), []
+        for value in values:
+            distances = [abs(v - value) for v, _ in errors]
+            margins.append(errors[distances.index(min(distances))][1])
+        return Equilibrium(tuple(u[:n]), u[n], values, tuple(margins))
 
     @_equation("EQ-DYN-NF-001")
     def along(
@@ -418,6 +445,9 @@ def turning(value: complex, values: Sequence[complex]) -> bool:
 
 @_equation("EQ-DYN-NF-001")
 @_source("REF-KUZNETSOV-2004", where="Section 5.4", relation="background")
+@_scientific_method(
+    "uncertis.fold_coefficient", operation="dynamics.equilibria.normal_form_coefficient"
+)
 def fold_coefficient(
     function: ParametricField, state: Sequence[float], parameter: float
 ) -> float:
@@ -461,6 +491,9 @@ def _fold(family: _Family, u: Sequence[float]) -> float:
 
 @_equation("EQ-DYN-NF-002")
 @_source("REF-KUZNETSOV-2004", where="Section 5.4, Eq. (5.62)", relation="background")
+@_scientific_method(
+    "uncertis.hopf_coefficient", operation="dynamics.equilibria.normal_form_coefficient"
+)
 def hopf_coefficient(
     function: ParametricField, state: Sequence[float], parameter: float
 ) -> tuple[float, float]:
@@ -504,7 +537,7 @@ def _hopf(family: _Family, u: Sequence[float]) -> tuple[float, float, Complex]:
     """
     n = family.dimension
     rows = [row[:n] for row in family.problem(u)[1]]
-    values = eigen_nonsymmetric(rows)[0]
+    values = eigenvalues_nonsymmetric(rows)
     pairs = [v for v in values if v.imag > 0.0 and turning(v, values)]
     if not pairs:
         raise ContinuationError("there is no complex pair of eigenvalues")
@@ -559,6 +592,7 @@ def _pair_sums(values: Sequence[complex]) -> float:
 
 @_equation("EQ-DYN-EQ-001")
 @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+@_scientific_method("uncertis.find_equilibrium", operation="dynamics.equilibria.root")
 def find_equilibrium(
     function: ParametricField,
     guess: Sequence[float],
@@ -622,6 +656,9 @@ def _settled(family: _Family, state: list[float], parameter: float) -> list[floa
 @_equation("EQ-DYN-EQ-001")
 @_equation("EQ-DYN-CONT-001")
 @_source("REF-KUZNETSOV-2004", where=None, relation="background")
+@_scientific_method(
+    "uncertis.continue_equilibria", operation="dynamics.equilibria.branch_tracing"
+)
 def continue_equilibria(
     function: ParametricField,
     state: Sequence[float],

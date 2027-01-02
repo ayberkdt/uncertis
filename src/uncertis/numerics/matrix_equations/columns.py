@@ -12,7 +12,8 @@ from collections.abc import Sequence
 from operator import mul
 
 from uncertis._scimeta import equation as _equation
-from uncertis.numerics.linalg import lu_solve, symmetric_eigen
+from uncertis.numerics.linalg import lu_solve, lu_solve_many, symmetric_eigen
+from uncertis.numerics.linalg._rounded_products import rounded_products
 
 Column = list[float]
 Columns = list[Column]
@@ -53,6 +54,44 @@ def small_solution(
 
     """
     return list(lu_solve(tuple(map(tuple, rows)), tuple(right)))
+
+
+@_equation("EQ-MATEQ-ADI-001")
+@_equation("EQ-LINALG-EXACT-001")
+def corrected_solutions(
+    rows: Sequence[Sequence[float]], columns: Sequence[Sequence[float]]
+) -> Columns:
+    """Return ``M^(-1) W`` with columns that are right in nearly all digits.
+
+    The first solution has the relative error of ``M`` times its condition. Residuals
+    that are rounded only once take this error away.
+
+    Raises:
+        ValueError: If the matrix is singular, or so close to it that the corrections do
+            not become small.
+
+    References:
+        [EQ-MATEQ-ADI-001], [EQ-LINALG-EXACT-001]. No other equation is evaluated.
+
+    """
+    matrix = tuple(map(tuple, rows))
+    minus = tuple(tuple(-v for v in row) for row in matrix)
+    goal = tuple(map(tuple, columns))
+    start = tuple(zip(*goal, strict=True))
+    found = lu_solve_many(matrix, goal)
+    for _ in range(4):
+        rest = rounded_products(start, ((minus, tuple(zip(*found, strict=True))),))
+        steps = lu_solve_many(matrix, tuple(zip(*rest, strict=True)))
+        found = tuple(
+            tuple(x + y for x, y in zip(c, s, strict=True))
+            for c, s in zip(found, steps, strict=True)
+        )
+        if all(
+            math.hypot(*s) <= 2.0**-30 * math.hypot(*c)
+            for c, s in zip(found, steps, strict=True)
+        ):
+            return [list(c) for c in found]
+    raise ValueError("the matrix is too close to a singular one")
 
 
 @_equation("EQ-MATEQ-ADI-001")

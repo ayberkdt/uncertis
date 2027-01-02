@@ -116,7 +116,7 @@ model executions per coordinate) otherwise. The method and the reason for a
 fallback are recorded in `posterior.gradient_method` and
 `posterior.gradient_fallback_reason`.
 
-*Reverse mode* (ADR-0069, the PPL default). The model is executed once on
+*Reverse mode* (ADR-0069). The model is executed once on
 `uncertis.numerics.ReverseVariable` inputs. Every arithmetic operation and
 every `uncertis.numerics.admath` function appends a node to a tape: the
 indices of its operands and its local partial derivatives `c_ij`. One
@@ -129,14 +129,17 @@ Section 3.2]). Recording the tape on dual numbers and sweeping once gives the
 Hessian used by `laplace` (forward over reverse, [EQ-AD-FOR-001],
 [REF-PEARLMUTTER-1994]).
 
-*The same, recorded* (`gradient="recorded"`, ADR-0715). The tape of the
+*The same, recorded* (ADR-0715, the PPL default since ADR-0734). The tape of the
 reverse mode is written once for every way through the model and then repeated
 without Python objects. The gradients, and so the draws, have the bits of the
-reverse mode. Two chains of eight schools with 100 + 100 transitions take 0.10
-instead of 0.71 s with the compiled kernels and 0.14 s without them. A model
-whose log-density depends on something else than its parameters is refused with
-`RecordingError`: the model is run again after 1, 2, 4, 8, ... gradients and has
-to return the same.
+reverse mode. Two chains of a regression with 60 data and 100 + 100 transitions
+take 0.03 instead of 1.4 s with the compiled kernels and 0.17 s without them. The
+model is run again after 1, 2, 4, 8, ... gradients and has to return the same. A
+model whose log-density depends on something else than its data and its latent
+values, such as on a counter outside of it, raises `RecordingError` then. With
+`gradient="auto-reverse"` the model is run for every gradient. If a program
+cannot be recorded, the reverse mode is used without a word;
+`gradient="recorded"` gives a warning with the reason.
 
 *Forward mode* (`gradient="autodiff"` or `"forward"`, ADR-0065) carries a
 length-`d` tangent through every operation ([EQ-AD-DUAL-001]). It also needs
@@ -147,8 +150,10 @@ differences (200 model executions); at `d = 10` the three were 56-57, 80-87
 and 50-55 (ADR-0069, Verification). The saving that does not depend on the
 machine is the number of model executions: one instead of `2 d + 1`.
 
-*Traceable programs.* Model code and distribution objects must use
-operators and `admath` rather than `math` or `float()`. The library laws
+*Traceable programs.* Model code and distribution objects may use operators,
+`admath`, `math` and `float()`. Where they use the last two, the numbers with
+derivatives go to a copy of the function that has `admath` in the place of
+`math` ([ADR-0766](../adr/ADR-0766-functions-that-are-differentiated.md)). The library laws
 qualify (ADR-0090): every family of `uncertis.stats.distributions` with real
 parameters, `stats.multivariate.Multinomial` and the mean of
 `stats.multivariate.MultivariateNormal` accept dual numbers and tape variables,
@@ -160,11 +165,13 @@ family keeps a float-only kernel for accuracy (large gamma, beta, F and
 Student-t shapes, the truncated-normal mass), the value comes from that
 kernel and the derivatives from the closed form ([EQ-DIST-AD-001]); float
 results are bit-identical to the float-only code. Duck-typed distributions
-whose `log_pdf` uses `admath` are traceable as well. Programs fall back to
-central differences when a support bound depends on a latent value
+whose `log_pdf` uses `math` or `admath` are traceable as well. Programs fall
+back to central differences when a support bound depends on a latent value
 (`Uniform(0, t)` with a latent `t`: reason "upper must be a real number"),
 when a law takes float parameters only (a latent Dirichlet concentration, a
-latent covariance), or when the model calls `math`. Leapfrog stays
+latent covariance), or when the model calls a method of an object, and this
+method uses `math`: only functions that are called by their names are copied,
+not what belongs to an object. Leapfrog stays
 volume-preserving and reversible with an approximate force, so a fallback
 costs efficiency, not correctness. Before ADR-0090 the eight-schools
 program fell back to central differences. Forced back onto them
@@ -739,8 +746,10 @@ suits the gradient-based engines [REF-GODSILL-2001].
   mode (ADR-0090), and the section-1 run reports `"reverse"`. A program
   still falls back to central differences, at `2d + 1` model executions per
   gradient, when a support bound depends on a latent value
-  (`Uniform(0.0, t)`) or a law takes floats only (integer parameters,
-  `Empirical`, the composite laws, a latent `Dirichlet` concentration).
+  (`Uniform(0.0, t)`), a law takes floats only (integer parameters,
+  `Empirical`, the composite laws, a latent `Dirichlet` concentration), a
+  method of an object of yours uses `math`, or the model finds a number by a
+  search that is steered by comparisons, such as a bisection.
   Check `posterior.gradient_method` and `posterior.gradient_fallback_reason`.
 - **Read the convergence warnings.** NUTS, HMC, and Metropolis runs emit
   `ConvergenceWarning` when the rank-normalized R-hat exceeds 1.01 or the

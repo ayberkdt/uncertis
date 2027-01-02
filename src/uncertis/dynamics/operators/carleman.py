@@ -45,9 +45,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import finite_entries, integer_at_least, known_number
 from uncertis.dynamics.operators._columns import image, inner, length
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.differential_algebra import (
     TruncatedSeries,
     monomial_basis,
@@ -197,13 +199,14 @@ class CarlemanSystem:
         self._basis = monomial_basis(n, self.order)
         self.unknowns = self._basis.size - 1
         unit = tuple(tuple(float(i == j) for j in range(n)) for i in range(n))
-        first = self._frame(vector_field, unit)
+        known = Differentiated(vector_field)
+        first = self._frame(known, unit)
         self._frames = [first]
         slope = [
             [first.terms[i].get(_unit(j, n), 0.0) for j in range(n)] for i in range(n)
         ]
         for change in _coordinates(slope):
-            self._frames.append(self._frame(vector_field, change))
+            self._frames.append(self._frame(known, change))
 
     @_equation("EQ-CARL-001")
     def _frame(
@@ -513,6 +516,9 @@ class CarlemanSystem:
 
 @_equation("EQ-CARL-001")
 @_source("REF-LIU-ETAL-2021", where=None, relation="background")
+@_scientific_method(
+    "uncertis.carleman_system", operation="dynamics.operators.linear_embedding"
+)
 def carleman_system(
     vector_field: Callable[[Sequence[Any]], Sequence[Any]],
     center: Sequence[float],

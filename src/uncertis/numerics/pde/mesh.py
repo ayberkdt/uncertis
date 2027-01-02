@@ -29,6 +29,7 @@ import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import integer_at_least
 from uncertis.core._keeping import kept
@@ -298,6 +299,7 @@ def _bisected(cell: Cell, middle: Mapping[Cell, int]) -> list[Cell]:
 
 
 @_equation("EQ-PDE-MESH-001")
+@_scientific_method("uncertis.interval_mesh", operation="numerics.pde.interval_mesh")
 def interval_mesh(low: float, high: float, cells: int) -> SimplexMesh:
     """Return a mesh of an interval with the ends ``"left"`` and ``"right"``.
 
@@ -318,6 +320,7 @@ def interval_mesh(low: float, high: float, cells: int) -> SimplexMesh:
 
 
 @_equation("EQ-PDE-MESH-001")
+@_scientific_method("uncertis.rectangle_mesh", operation="numerics.pde.rectangle_mesh")
 def rectangle_mesh(
     low: Sequence[float], high: Sequence[float], cells: Sequence[int]
 ) -> SimplexMesh:

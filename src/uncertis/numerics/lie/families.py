@@ -39,6 +39,7 @@ import itertools
 import re
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.numerics.lie.algebra import LieAlgebra
 
@@ -51,6 +52,7 @@ _NAME = re.compile(r"([a-z]+)(?:_(\d+))?\((\d+)(?:,(\d+))?\)")
 
 @_equation("EQ-LIE-ALG-001")
 @_source("REF-HALL-2015", where=None, relation="background")
+@_scientific_method("uncertis.named_algebra", operation="numerics.lie.named_algebra")
 def named_algebra(name: str) -> LieAlgebra:
     """Return a Lie algebra of the table of this module.
 

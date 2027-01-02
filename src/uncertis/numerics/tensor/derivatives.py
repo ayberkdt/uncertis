@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from uncertis._scimeta import equation as _equation
+from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._checks import known_number, positive_real
 from uncertis.numerics.autodiff.reverse import NonDifferentiableError
@@ -66,6 +67,9 @@ __all__ = [
 
 @_equation("EQ-TEN-DIFF-001")
 @_equation("EQ-TEN-TT-001")
+@_scientific_method(
+    "uncertis.contract_numbers", operation="numerics.tensor.contraction"
+)
 def contract_numbers(table: TensorTrain, vectors: Sequence[Sequence[Any]]) -> Any:
     """Return ``sum T[i_1, ..., i_d] v_1[i_1] ... v_d[i_d]`` for any kind of number.
 
@@ -110,6 +114,9 @@ def contract_numbers(table: TensorTrain, vectors: Sequence[Sequence[Any]]) -> An
 
 
 @_equation("EQ-TEN-DIFF-001")
+@_scientific_method(
+    "uncertis.core_gradients", operation="numerics.tensor.core_gradients"
+)
 def core_gradients(table: TensorTrain, gradient: TensorTrain) -> tuple[Core, ...]:
     """Return the derivatives with respect to the entries of the cores.
 
@@ -160,6 +167,9 @@ def core_gradients(table: TensorTrain, gradient: TensorTrain) -> tuple[Core, ...
 
 
 @_equation("EQ-TEN-DIFF-001")
+@_scientific_method(
+    "uncertis.core_direction", operation="numerics.tensor.core_direction"
+)
 def core_direction(table: TensorTrain, changes: Sequence[Core]) -> TensorTrain:
     """Return the change of a table for small changes of its cores.
 
@@ -338,6 +348,9 @@ class AdjointSolution:
 
 @_equation("EQ-TEN-DIFF-002")
 @_source("REF-PIERCE-GILES-2000", where=None, relation="background")
+@_scientific_method(
+    "uncertis.adjoint_solution", operation="numerics.tensor.adjoint_solution"
+)
 def adjoint_solution(
     matrix: TensorMatrix,
     right: TensorTrain,
@@ -399,6 +412,9 @@ def adjoint_solution(
 
 
 @_equation("EQ-TEN-DIFF-003")
+@_scientific_method(
+    "uncertis.solution_jacobian", operation="numerics.tensor.solution_jacobian"
+)
 def solution_jacobian(
     matrix: TensorMatrix,
     solution: TensorTrain,
@@ -474,6 +490,9 @@ class TruncationDerivative:
 
 
 @_equation("EQ-TEN-DIFF-004")
+@_scientific_method(
+    "uncertis.truncation_derivative", operation="numerics.tensor.truncation_derivative"
+)
 def truncation_derivative(
     table: TensorTrain, direction: TensorTrain, rank: int, *, smallest_gap: float = 1e-8
 ) -> TruncationDerivative:

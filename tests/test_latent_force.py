@@ -13,11 +13,15 @@ import os
 import unittest
 
 from uncertis.core.random_streams import resolve_stream
-from uncertis.numerics.linalg import cholesky, log_det_spd, solve_spd
+from uncertis.numerics.linalg import (
+    cholesky,
+    log_det_spd,
+    matrix_exponential,
+    solve_spd,
+)
 from uncertis.uq.surrogates import StationaryKernel, fit_multi_output_gp
 from uncertis.uq.surrogates.latent_force import (
     LatentForceChannel,
-    _expm,
     _mm,
     _mt,
     fit_latent_force_model,
@@ -836,7 +840,7 @@ class StateSpaceTests(unittest.TestCase):
             ]
             self.assertLess(max(abs(v) for row in lyap for v in row), 1e-11)
             for tau in (0.0, 0.3, 1.1):
-                trans = _expm([[v * tau for v in row] for row in f])
+                trans = matrix_exponential([[v * tau for v in row] for row in f])
                 cov = _mm(p, _mt(trans))
                 self.assertAlmostEqual(
                     cov[0][0], matern_kernel(tau, nu, 0.7), delta=1e-13

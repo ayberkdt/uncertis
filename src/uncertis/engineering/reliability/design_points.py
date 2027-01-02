@@ -119,6 +119,10 @@ def bulge_value(
     Returns:
         ``sum_j B_j(u)``.
 
+    Raises:
+        ValueError: If a radius is not positive, a height is negative, or the
+            lists do not have one entry per design point.
+
     Equation:
         [EQ-REL-MDP-001].
 
@@ -128,6 +132,8 @@ def bulge_value(
     """
     total = 0.0
     for center, radius, height in zip(centers, radii, heights, strict=True):
+        if not (radius > 0.0 and height >= 0.0):
+            raise ValueError("radii must be positive and heights not negative")
         distance = math.fsum((a - b) ** 2 for a, b in zip(u, center, strict=True))
         ratio = distance / (radius * radius)
         if not ratio >= 1.0:  # a missing number stays visible in the sum

@@ -108,6 +108,7 @@ from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
 from uncertis.core._dense import hypot_norm as _norm2
+from uncertis.core._plain import plain
 from uncertis.core.random_streams import RandomStream, resolve_stream
 from uncertis.core.validation import require_finite_real
 from uncertis.inverse.nonlinear.approximation_error import ApproximationErrorModel
@@ -303,6 +304,7 @@ def measure_cost_model(
         [EQ-INV-MFX-001].
 
     """
+    points = plain(points)
     if not callable(fine) or not callable(coarse):
         raise TypeError("fine and coarse must be callable")
     if isinstance(repeats, bool) or not isinstance(repeats, int):
@@ -1432,6 +1434,9 @@ def _expand(
     note="Locator read in the archived arXiv copy.",
 )
 @_source("REF-GILES-2015", where=None, relation="background")
+@_scientific_method(
+    "uncertis.multilevel_mcmc", operation="inverse.sampling.multilevel_expectation"
+)
 def multilevel_mcmc(
     log_densities: Sequence[LogFunction],
     quantity: Quantity | Sequence[Quantity],
@@ -1510,6 +1515,7 @@ def multilevel_mcmc(
     burns = _expand(burn_in, levels, "burn_in", minimum=0)
     sub = _expand(subsampling, levels - 1, "subsampling", minimum=1)
     start = as_vector(initial, name="initial")
+    step = plain(step)
     if isinstance(step, Sequence):
         scales = tuple(require_finite_real(s, name="step") for s in step)
         if len(scales) != len(start):
@@ -1740,6 +1746,7 @@ def _per_level(value: object, count: int, name: str) -> list[object]:
         [EQ-INV-MFX-011].
 
     """
+    value = plain(value)
     if isinstance(value, (list, tuple)):
         if len(value) != count:
             raise ValueError(f"{name} must have one entry per level ({count})")
@@ -2216,6 +2223,7 @@ def validate_sensitivities(
         [EQ-INV-MFX-012], [EQ-INV-MFX-013], [REF-NOCEDAL-WRIGHT-2006].
 
     """
+    points = plain(points)
     for label, model in (("fine", fine), ("approximate", approximate)):
         if not isinstance(model, DifferentiableForward):
             raise TypeError(f"{label} must implement DifferentiableForward")

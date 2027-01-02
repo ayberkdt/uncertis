@@ -77,9 +77,10 @@ from typing import Any, Literal, Self, SupportsIndex, TypeAlias, TypeVar
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
 from uncertis.core.kernels import compiled
 from uncertis.numerics.linalg.dense import Matrix, Vector
-from uncertis.numerics.linalg.operators import _vector
+from uncertis.numerics.linalg.operators import Parts, _vector
 
 SparseFormat: TypeAlias = Literal["csr", "csc"]
 ExplicitZeros: TypeAlias = Literal["keep", "drop"]
@@ -753,6 +754,19 @@ class _CompressedMatrix:
 
         """
         return self._data
+
+    @_equation("EQ-LINALG-SPARSE-002")
+    def _loop_parts(self) -> Parts | None:
+        """Return the arrays of the matrix for a compiled loop.
+
+        References:
+            [EQ-LINALG-SPARSE-002]. No equation is evaluated.
+
+        """
+        if type(self) not in (CSRMatrix, CSCMatrix):
+            return None
+        kind = "rows" if self._ROW_MAJOR else "columns"
+        return (kind, *self._shape, self._indptr, self._indices, self._data, ())
 
     @property
     @_equation("EQ-LINALG-SPARSE-001")
@@ -1774,6 +1788,7 @@ class COOBuilder:
 
 
 @_equation("EQ-LINALG-SPARSE-001")
+@_scientific_method("uncertis.from_triplets", operation="numerics.linalg.sparse_matrix")
 def from_triplets(
     shape: tuple[int, int],
     triplets: Iterable[tuple[int, int, float]],
@@ -1814,6 +1829,7 @@ def from_triplets(
 
 
 @_equation("EQ-LINALG-SPARSE-001")
+@_scientific_method("uncertis.from_dense", operation="numerics.linalg.sparse_matrix")
 def from_dense(
     rows: Sequence[Sequence[float]],
     *,
@@ -1879,6 +1895,7 @@ def to_csr(source: object) -> CSRMatrix:
         return source.to_csr()
     if isinstance(source, COOBuilder):
         return source.to_csr()
+    source = plain(source)
     if isinstance(source, (tuple, list)):
         converted = from_dense(source, format="csr")
         assert isinstance(converted, CSRMatrix)
@@ -1913,6 +1930,7 @@ def to_csc(source: object) -> CSCMatrix:
         return source.to_csc()
     if isinstance(source, COOBuilder):
         return source.to_csc()
+    source = plain(source)
     if isinstance(source, (tuple, list)):
         converted = from_dense(source, format="csc")
         assert isinstance(converted, CSCMatrix)
@@ -2136,6 +2154,9 @@ def sparse_kron(a: CSRMatrix | CSCMatrix, b: CSRMatrix | CSCMatrix) -> CSRMatrix
 
 
 @_equation("EQ-LINALG-SPARSE-004")
+@_scientific_method(
+    "uncertis.sparse_poisson_1d", operation="numerics.linalg.model_matrix"
+)
 def sparse_poisson_1d(size: int, *, scale: float = 1.0) -> CSRMatrix:
     """Return the Dirichlet Poisson stencil ``scale * tridiag(-1, 2, -1)``.
 
@@ -2183,6 +2204,9 @@ def sparse_poisson_1d(size: int, *, scale: float = 1.0) -> CSRMatrix:
 
 
 @_equation("EQ-LINALG-SPARSE-004")
+@_scientific_method(
+    "uncertis.sparse_poisson_2d", operation="numerics.linalg.model_matrix"
+)
 def sparse_poisson_2d(nx: int, ny: int | None = None) -> CSRMatrix:
     """Return the five-point Dirichlet Laplacian as a Kronecker sum.
 

@@ -73,6 +73,8 @@ from typing import Any
 from uncertis._scimeta import equation as _equation
 from uncertis._scimeta import scientific_method as _scientific_method
 from uncertis._scimeta import source as _source
+from uncertis.core._plain import plain
+from uncertis.numerics.autodiff.differentiated import Differentiated
 from uncertis.numerics.autodiff.reverse import reverse_value_and_gradient
 from uncertis.numerics.autodiff.sparse import (
     SparseHessian,
@@ -121,6 +123,7 @@ def _point(x: Sequence[float], name: str = "x") -> tuple[float, ...]:
         evaluated.
 
     """
+    x = plain(x)
     if isinstance(x, str | bytes) or not isinstance(x, Sequence):
         raise TypeError(f"{name} must be a sequence of real numbers")
     values: list[float] = []
@@ -186,7 +189,7 @@ class SparseJacobianProvider:
             raise TypeError("function must be callable")
         if pattern is not None and not isinstance(pattern, SparsityPattern):
             raise TypeError("pattern must be a SparsityPattern")
-        self._function = function
+        self._function = Differentiated(function)
         self._supplied = pattern
         self._pattern: SparsityPattern | None = None
         self._value_dependent: bool | None = None
@@ -368,6 +371,7 @@ class SparseJacobianProvider:
         point = _point(x)
         output = self._function(point)
         self.value_evaluations += 1
+        output = plain(output)
         if isinstance(output, str | bytes) or not isinstance(output, Sequence):
             raise TypeError("function must return a sequence")
         return tuple(float(value) for value in output)
@@ -450,7 +454,7 @@ class SparseHessianProvider:
             raise TypeError("function must be callable")
         if pattern is not None and not isinstance(pattern, SparsityPattern):
             raise TypeError("pattern must be a SparsityPattern")
-        self._function = function
+        self._function = Differentiated(function)
         self._supplied = pattern
         self._pattern: SparsityPattern | None = None
         self._value_dependent: bool | None = None
@@ -788,7 +792,7 @@ class SparseWeightedHessianProvider:
         """
         if not callable(function):
             raise TypeError("function must be callable")
-        self._function = function
+        self._function = Differentiated(function)
         self._pattern: SparsityPattern | None = None
         self._value_dependent: bool | None = None
         self._method = method
@@ -1009,6 +1013,7 @@ def _rows(
     if not callable(function):
         raise TypeError(f"{name} must be callable")
     output = function(start)
+    output = plain(output)
     if isinstance(output, str | bytes) or not isinstance(output, Sequence):
         raise TypeError(f"{name} must return a sequence")
     if not output:
@@ -1143,6 +1148,7 @@ def sparse_derivative_problem(
     if not callable(objective):
         raise TypeError("objective must be callable")
     hessian = SparseHessianProvider(objective, method=method, order=order)
+    known = Differentiated(objective)
 
     def value(x: Sequence[float]) -> float:
         """Return ``f(x)`` by a plain evaluation.
@@ -1160,7 +1166,7 @@ def sparse_derivative_problem(
             [EQ-AD-REVERSE-001], [REF-GRIEWANK-WALTHER-2008].
 
         """
-        return reverse_value_and_gradient(objective, _point(x))[1]
+        return reverse_value_and_gradient(known, _point(x))[1]
 
     equality_block = equality_jacobian = equality_hessian = None
     if equality is not None:

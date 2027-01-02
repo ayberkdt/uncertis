@@ -53,6 +53,7 @@ from uncertis._scimeta import source as _source
 from uncertis.core import require_finite_real, require_probability
 from uncertis.core._checks import positive_real as _positive
 from uncertis.core._checks import seeded_generator
+from uncertis.core._plain import plain
 from uncertis.numerics.linalg import (
     cholesky,
     cholesky_solve,
@@ -513,7 +514,8 @@ def equivalence_from_summary(
     level = require_probability(alpha, name="alpha")
     if not 0.0 < level < 0.5:
         raise ValueError("alpha must lie in (0, 0.5)")
-    if isinstance(margin, tuple):
+    margin = plain(margin)
+    if isinstance(margin, tuple | list):
         low, high = _real(margin[0], "margin"), _real(margin[1], "margin")
     else:
         high = _positive(margin, "margin")
@@ -1157,6 +1159,9 @@ def difference_significance(
         "isotope-fraction weighted average of the two masses."
     ),
 )
+@_scientific_method(
+    "uncertis.isotope_atomic_weight", operation="measurement.data.atomic_weight"
+)
 def isotope_atomic_weight(
     delta: float, light_fraction_reference: float, light_mass: float, heavy_mass: float
 ) -> float:
@@ -1218,6 +1223,10 @@ def isotope_atomic_weight(
         "example uses Monte Carlo with uncertain isotope masses; the function "
         "uses a first-order approximation with fixed masses."
     ),
+)
+@_scientific_method(
+    "uncertis.isotope_atomic_weight_uncertainty",
+    operation="measurement.data.atomic_weight_uncertainty",
 )
 def isotope_atomic_weight_uncertainty(
     delta: float,
